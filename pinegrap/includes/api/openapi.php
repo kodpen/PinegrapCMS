@@ -1340,6 +1340,9 @@ function api_openapi_objects()
         'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
         'StorefrontCart' => 'api_storefront_cart_schema',
+        'StorefrontCheckoutTotals' => 'api_storefront_checkout_totals_schema',
+        'StorefrontCheckoutDocument' => 'api_storefront_checkout_document_schema',
+        'StorefrontPaymentMethod' => 'api_storefront_payment_method_schema',
         'StorefrontCheckout' => 'api_storefront_checkout_schema',
         'StorefrontShippingMethod' => 'api_storefront_shipping_method_schema',
         'Me'             => 'api_auth_me_schema',
@@ -1484,7 +1487,8 @@ function api_openapi_dry_run_schema()
  * What one route answers with, as the 200 content.
  *
  * A route declares it as 'returns' => 'Product' for the object itself, or
- * array('list' => 'Product') for the listing envelope around it; a listing
+ * array('list' => 'Product') for the listing envelope around it, or with the
+ * row's fields in place, array('list' => array('label' => 'string')); a listing
  * that carries a field of its own beside data and page names it there too,
  * array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean'). A route that
  * returns something with no shape worth naming - the OpenAPI document, the
@@ -1509,7 +1513,7 @@ function api_openapi_success_schema($route)
         unset($beside['list']);
 
         return api_openapi_type_spec(array(
-            'data' => $returns['list'] . '[]',
+            'data' => array($returns['list']),
             'page' => 'Paging'
         ) + $beside);
 

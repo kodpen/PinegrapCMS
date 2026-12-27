@@ -69,14 +69,22 @@ function page_cache_forms_script_run($scenario, $before = '')
 				} }; } };
 			}
 		};
+		function question(f) {
+			f.block = { style: {}, getBoundingClientRect: function () { return { height: 47 }; } };
+			f.label = { textContent: 'place', style: {}, getBoundingClientRect: function () { return { bottom: 48, height: 48 }; }, closest: function () { return f.block; } };
+			f.line = { textContent: '', getAttribute: function () { return 'changed'; } };
+			f.box = { value: '', readOnly: true, getBoundingClientRect: function () { return { top: 48 }; }, log: [], blur: function () { this.log.push('blur'); }, focus: function () { this.log.push(f.label.textContent); } };
+			f.key = { value: '' }; f.fake = { value: '' };
+		}
 		function form(id, kind, action, kept) {
 			var f = new HTMLFormElement();
 			f.id = id; f.nodeName = 'FORM'; f.token = { value: '' };
 			f.getAttribute = function (k) { return { 'data-pg-values': kind, action: action }[k] || null; };
-			if (String(kind).indexOf('form:') === 0) { f.issued = { value: '' }; f.drawing = { value: '' }; }
+			if (String(kind).indexOf('form:') === 0) { f.issued = { value: '' }; f.drawing = { value: '' }; if (kept === 'question') { question(f); } }
 			f.querySelector = function (s) {
-				var name = s.match(/name=.(\w+)/)[1];
-				return { token: f.token, pg_kept: kept === false ? null : {}, pg_form_issued: f.issued, pg_form_drawing: f.drawing }[name] || null;
+				var name = (s.match(/name=.(\w+)/) || [])[1];
+				if (!s.match(/^input/)) { return s === '[data-pg-captcha]' ? f.label : (s === '[data-pg-captcha-changed]' ? f.line : null); }
+				return { token: f.token, captcha_submitted_answer: f.box, captcha_validation: f.key, captcha_correct_answer: f.fake, pg_kept: kept === false ? null : {}, pg_form_issued: f.issued, pg_form_drawing: f.drawing }[name] || null;
 			};
 			f.closest = function (s) { return s === 'form' ? f : null; };
 			f.requestSubmit = function (b) { press(f, b || null); };
@@ -340,4 +348,43 @@ function test_page_cache_forms_script_leaves_a_page_without_a_mark_alone()
 
 	$own = array('site', 'submit', 'own');
 	pg_assert_same(array('calls' => 0, 'sent' => array($own, $own), 'says' => array(), 'history' => null), $r);
+}
+
+// The question goes into its place once, keeps the block's height, and stays
+// until the server gives another, which alone is told.
+function test_page_cache_forms_script_puts_the_question_in_its_place()
+{
+	$r = page_cache_forms_script_run("
+		function reply(t, k) { var a = given(t, 1); if (k) { a.forms['form:12'].captcha = { question: 'What is ' + k + ' ?', key: k, fake: '9' }; } last().answer(200, a); pass(0); }
+		function look() { return [site.label.textContent, site.key.value, site.fake.value, site.box.value, site.box.readOnly, site.line.textContent]; }
+		document.activeElement = site.box;
+		touch(site); r.asked = last().options.body; reply('A', 'k1'); r.first = look(); r.height = [site.block.style.minHeight, site.label.style.cssText]; r.focus = site.box.log;
+		site.box.value = '7'; document.activeElement = null;
+		winOn.pageshow({ persisted: true }); touch(site); r.holds = last().options.body.split('&')[1]; reply('B'); r.stays = look();
+		winOn.pageshow({ persisted: true }); touch(site); reply('C', 'k2'); r.another = look(); r.quiet = site.box.log.length;", "
+		var site = form('site', 'form:12', '/pinegrap/custom_form.php', 'question'); all = [site];");
+
+	if ($r === null) {
+		return;
+	}
+
+	$name = rawurlencode('captcha[form:12]');
+	pg_assert_same(array('asked' => 'forms=' . rawurlencode('form:12') . '&' . $name . '=', 'first' => array(' What is k1 ?', 'k1', '9', '', false, ''),
+		'height' => array('47px', 'display:inline-flex;align-items:flex-end;min-height:48px'), 'focus' => array('blur', ' What is k1 ?'), 'holds' => $name . '=k1', 'stays' => array(' What is k1 ?', 'k1', '9', '7', false, ''),
+		'another' => array(' What is k2 ?', 'k2', '9', '', false, 'changed'), 'quiet' => 2), $r);
+}
+
+// Pressed before the question came: the form does not wait its three seconds
+// to say that the answer is missing.
+function test_page_cache_forms_script_a_press_without_an_answer()
+{
+	$r = page_cache_forms_script_run("
+		press(site, part(site)); r.held = sent.length; site.valid = false; last().answer(200, given('A', 1)); pass(0); r.gone = sent.length;", "
+		var site = form('site', 'form:12', '/pinegrap/custom_form.php', 'question'); all = [site];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('held' => 0, 'gone' => 1), $r);
 }

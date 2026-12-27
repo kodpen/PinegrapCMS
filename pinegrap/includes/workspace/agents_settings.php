@@ -301,6 +301,13 @@ function ws_agents_settings_write($viewer, $checked)
 
     log_activity(lang(array('string' => 'the agent @{var:1} was saved', 'vars' => $checked['values']['handle'])), $_SESSION['sessionusername'] ?? '');
 
+    // A new application agent's security test begins with its first save. One
+    // that cannot be tested yet (no application, not active) is left as it is.
+    if (!$checked['current'] && ($checked['values']['kind'] === 'app') && ($saved_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+        ws_agent_test_begin($saved_id, (int) $viewer['id'], time());
+    }
+
     return $saved_id;
 }
 
@@ -340,6 +347,7 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
             // A run of its test under way ends with it (model_test_run.php).
             pg_config_text_save('ws_model_test_run_' . (int) $current['id'], '');
             pg_config_text_save('ws_model_test_spent_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_door_ask_' . (int) $current['id'], '');
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
         }
@@ -996,9 +1004,10 @@ function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
  * @param string     $later     the address its Requests are read from when the
  *                              drawer first opens (pg_settings_later_url()); ''
  *                              draws them now from $counts
+ * @param string     $later_test the same for an application agent's Security test
  * @return string HTML
  */
-function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null, $later = '')
+function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_dialog, $requests = null, $later = '', $later_test = '')
 {
     $admin = ((int) $viewer['role'] === 0);
     $foot = ws_agents_settings_buttons($agent, $admin, $form);
@@ -1017,6 +1026,10 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $state = ws_agent_door_state_words($agent, $now);
     $door_error = ws_agent_door_error_shown($agent);
     $error = ($state !== '') ? '<p class="pg-text-2 mb-0" data-ws-agent-door-state>' . h($state) . '</p>' : '';
+    // What an administrator decided about the push door it asked for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+    $asked = $admin ? ws_agent_door_ask_words($agent, $now) : '';
+    $error .= ($asked !== '') ? '<p class="pg-text-meta mb-0" data-ws-agent-door-ask>' . h($asked) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
     // Its requests hold no field: a pane with a later address draws skeleton
@@ -1028,14 +1041,21 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     }
     $role = ws_agent_role_label($agent['role'] ?? '');
     $test = '';
+    $security = '';
 
-    if ($agent['kind'] === 'model') {
+    if (in_array($agent['kind'], array('model', 'app'), true)) {
         // Its script is every card's: it stands in the first drawer alone.
         static $scripted = false;
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
-        $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . (($admin && !$scripted) ? ws_model_test_card_script() : '');
+        $script = ($admin && !$scripted) ? ws_model_test_card_script() : '';
         $scripted = true;
+
+        if ($agent['kind'] === 'model') {
+            $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . $script;
+        } else {
+            $security = '<section class="ws-agset-section">' . (($later_test !== '') ? pg_settings_later_html($later_test) : ws_settings_agent_test_html((int) $agent['id'], $admin)) . '</section>' . $script;
+        }
     }
 
     // Who it is at the top, then what it is doing now, its requests, how to
@@ -1046,6 +1066,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         . '<div class="pg-text-meta">' . h(ws_agents_settings_summary($agent)) . '</div></div></div>';
     $body = $head
         . '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Now')) . '</h4>' . ws_agents_settings_facts_html($agent, $requests, $now) . $error . '</section>'
+        . $security
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')
         . $test
         . ws_agent_start_box($agent)
@@ -1077,14 +1098,29 @@ function ws_agents_settings_connected($provider)
 }
 
 /**
- * The agent a later part names: agent-requests-<id>. Pure.
+ * The agent a later part names: agent-requests-<id>, agent-test-<id>. Pure.
  *
  * @param string $part
  * @return int the agent's id, 0 for any other name
  */
 function ws_settings_agents_later_id($part)
 {
-    return (is_string($part) && preg_match('/^agent-requests-([1-9][0-9]{0,9})$/', $part, $match)) ? (int) $match[1] : 0;
+    return (is_string($part) && preg_match('/^agent-(?:requests|test)-([1-9][0-9]{0,9})$/', $part, $match)) ? (int) $match[1] : 0;
+}
+
+/**
+ * An application agent's Security test in its drawer.
+ *
+ * @param int  $id
+ * @param bool $admin
+ * @return string|null HTML, null when there is no such agent
+ */
+function ws_settings_agent_test_html($id, $admin)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test_card.php');
+    $agent = ws_agent_test_agent($id);
+
+    return $agent ? ws_agent_test_card($agent, $admin, time()) : null;
 }
 
 /**
@@ -1092,7 +1128,8 @@ function ws_settings_agents_later_id($part)
  * (includes/settings/later.php): its figures and its waiting and failed
  * requests with their buttons, which post the settings form by its id.
  *
- * @param string $part      agent-requests-<id>
+ * @param string $part      agent-requests-<id>; agent-test-<id>, an application
+ *                          agent's Security test
  * @param array  $user      validate_user()
  * @param bool   $in_dialog the Site Settings dialog asks, not the page
  * @return string|null HTML, null when the agent is not there
@@ -1108,6 +1145,11 @@ function ws_settings_agents_later_part($part, $user, $in_dialog)
     // The pane's gate was asked; the Agents card is drawn for every reader
     // of the pane once the agents' table is there.
     $viewer = ws_viewer($user);
+
+    if (strpos($part, 'agent-test-') === 0) {
+        return ws_settings_agent_test_html($id, (int) $viewer['role'] === 0);
+    }
+
     $form = $in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form';
     $agent = ws_agent($id);
 

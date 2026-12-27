@@ -290,7 +290,7 @@ function api_reports_visitors($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	// by is one of the route's values, each kept in the summary.
-	$figures = pg_visitor_breakdown($summary_dimensions[$by], $window['first'], $window['last'], $limit);
+	$figures = pg_visitor_breakdown($summary_dimensions[$by], $window['first'], $window['last'], $limit, isset($params['sort']) ? (string)$params['sort'] : 'visits');
 
 	$out = array();
 
@@ -467,6 +467,8 @@ function api_reports_search($params) {
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 25;
 
+	$sort = isset($params['sort']) ? (string)$params['sort'] : 'clicks';
+
 	$linked = pg_gsc_schema_ready() && pg_gsc_linked();
 
 	$latest = $linked ? pg_gsc_latest_day() : '';
@@ -492,13 +494,13 @@ function api_reports_search($params) {
 
 		}
 
-		foreach (pg_gsc_top('query', $window['first'], $window['last'], $limit) as $row) {
+		foreach (pg_gsc_top('query', $window['first'], $window['last'], $limit, $sort) as $row) {
 
 			$out['queries'][] = array_merge(array('query' => (string)$row['name']), api_search_figures($row));
 
 		}
 
-		foreach (pg_gsc_top('page', $window['first'], $window['last'], $limit) as $row) {
+		foreach (pg_gsc_top('page', $window['first'], $window['last'], $limit, $sort) as $row) {
 
 			$out['pages'][] = array_merge(array('url' => (string)$row['name']), api_search_figures($row));
 

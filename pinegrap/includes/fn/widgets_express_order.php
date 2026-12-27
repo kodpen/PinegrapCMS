@@ -1407,7 +1407,10 @@ function _eo_fit_state_lists(&$tree, $lf, $ship_rid = 0)
 function _eo_state_list_place()
 {
     static $place = null;
-    if ($place === null) $place = _pg_acct_states();
+    if ($place === null) {
+        pg_widget_load('account');
+        $place = _pg_acct_states();
+    }
     return $place;
 }
 

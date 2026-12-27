@@ -178,7 +178,7 @@ function ws_ai_screen_reach($user_id)
 function ws_ai_screen_refusal($why)
 {
     $reasons = array(
-        'off'  => 'The screen cannot be seen: the person has not turned on "Watch my screen". Only they turn it on; do not ask them to.',
+        'off'  => 'The screen cannot be seen: the person has not turned on "Watch my screen". Only their own press turns it on, so never ask them to in words. Where ask_to_watch_screen is one of your tools (for Claude: where the brief names it), it asks them, once in a conversation; otherwise help as well as you can without the screen.',
         'shut' => 'The screen cannot be seen: the person\'s Assistant column is shut.',
         'late' => 'The screen cannot be seen: the person\'s screen did not answer in time.',
     );

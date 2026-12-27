@@ -4243,7 +4243,8 @@ function ws_flow_retry_wait($step, $node, $text, $data = array(), $from = 'runni
     $said = lang(array('string' => '{var:1} Tries again at {var:2} (try {var:3} of {var:4}).', 'vars' => array(rtrim($text), pg_short_time_text($until), $attempt + 1, $config['retry'] + 1)));
     $key = ws_flow_retry_key($until);
     $data['earlier'] = ws_flow_earlier((string) ($step['result'] ?? ''));
-    $data['earlier'][] = array('at' => time(), 'why' => mb_substr(rtrim($text), 0, 300));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $data['earlier'][] = array('at' => time(), 'why' => ws_fail_short($text, 300));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e($key) . "', wake_at = '" . $until . "',

@@ -416,7 +416,12 @@ function ws_api_claude_questions($params)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
 
-    $args = array('questions' => $params['questions'] ?? null);
+    $args = empty($params['screen']) ? array('questions' => $params['questions'] ?? null) : array('screen' => true);
+
+    if (!empty($params['screen']) && !empty($params['questions'])) {
+        api_fail_validation(lang('Ask about the screen and your own questions in two requests: the screen first.'), 'screen');
+    }
+
     $ready = ws_talk_questions_prepare($row, array(), $args);
 
     if ($ready['code'] !== '') {
@@ -456,6 +461,10 @@ function ws_api_claude_questions_fail($code, $error)
 
         case 'asked':
             api_fail(409, 'already_asked', lang('This job has already asked its questions.'));
+            break;
+
+        case 'screen_asked':
+            api_fail(409, 'already_asked', lang('The person was already asked about their screen in this conversation.'));
             break;
 
         case 'waiting':

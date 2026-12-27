@@ -295,7 +295,7 @@ function api_returns_list($params) {
 	$limit = (int)$params['limit'];
 
 	$rows = pg_returns_ready()
-		? pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit)))
+		? pg_return_rows_stated(pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit))))
 		: array();
 
 	$next = null;
@@ -316,6 +316,9 @@ function api_returns_list($params) {
 		$rows[$index]['items'] = isset($items[(int)$row['id']]) ? $items[(int)$row['id']] : array();
 
 	}
+
+	// Before the payments, which ask each row whether its refund still falls due.
+	$rows = pg_return_rows_exchanged($rows);
 
 	$reasons = pg_return_reasons();
 
@@ -379,8 +382,11 @@ function api_return_load_or_fail($id) {
 
 // A return with the amount its screen suggests giving back: the goods' worth
 // less the parts of a set the buyer kept. Only while it can be refunded; the
-// plan reads the whole order, so a list of returns does not carry it.
+// plan reads the whole order, so a list of returns does not carry it. The row
+// comes back with what its exchange order says, asked once.
 function api_return_with_suggestion($row) {
+
+	$row = api_order_returns_with_parts(array($row))[0];
 
 	$plan = pg_return_can_refund($row) ? pg_return_refund_plan($row) : null;
 

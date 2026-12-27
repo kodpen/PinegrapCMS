@@ -11,7 +11,10 @@
  * words, key (the talk's own name on this screen), log (the scrolling
  * talk), foot (the stack stands first in it), field, plain (a
  * line's text without its markup), send (a function given {request_id,
- * answers, skip} and answering a jQuery promise), sent (told the data of a
+ * answers, skip; watch, place and what was read for a yes to the question
+ * about the screen} and answering a jQuery promise), screen (called with that
+ * yes, "watch" or "picture", in the press; a promise of {fields, done(on)} or
+ * null) and place where the screen has the switch, sent (told the data of a
  * Send the server took) and look (reads the talk again: a refused Send's
  * questions may have been answered elsewhere).
  * take(given, quietly) draws the questions the server gave, null for
@@ -68,6 +71,23 @@
                 other_text: own
             };
         });
+    }
+
+    // The yes to the question about the screen among the answers going:
+    // "watch", "picture", or "". screen: its two option ids. Pure.
+    function screenYes(answers, screen) {
+        var ticked = (screen && answers[0] && answers[0].option_ids) || [];
+
+        return (screen && ticked.indexOf(screen.picture) >= 0) ? "picture" : ((screen && ticked.indexOf(screen.watch) >= 0) ? "watch" : "");
+    }
+
+    // A question's layout here: the click ticks, and the one Send answers, for
+    // a question without words of the person's own too. Pure.
+    function ticked(layout) {
+        layout.direct = false;
+        layout.send = layout.can_answer;
+
+        return layout;
     }
 
     // How high the card may stand in a talk's column, narrower than a
@@ -201,6 +221,7 @@
         var drafts = parts.drafts;
         var sending = false;
         var round = 0;
+        var screen = null;
         var view = Object.create(parts.methods);
 
         function ids() {
@@ -263,23 +284,56 @@
                 host.look();
             }
 
-            host.send(request).done(function (answer) {
-                if (!answer || (answer.status !== "success") || !answer.data) {
-                    refused(answer);
+            // watched: told whether the server turned "Watch my screen" on.
+            function go(watched) {
+                host.send(request).done(function (answer) {
+                    var on = !!(answer && (answer.status === "success") && answer.data && answer.data.watch);
+
+                    if (watched) {
+                        watched(on);
+                    }
+                    if (!answer || (answer.status !== "success") || !answer.data) {
+                        refused(answer);
+                        return;
+                    }
+
+                    stored(sent, null);
+                    // The questions leave with their answers: nothing is said
+                    // about what was ticked in them.
+                    view.take(answer.data.questions || {request_id: 0, stamp: "", total: 0, items: []});
+                    asked.forEach(function (id) {
+                        delete parts.busy[id];
+                        delete drafts[id];
+                    });
+                    busy(false);
+                    host.sent(answer.data);
+                }).fail(function () {
+                    if (watched) {
+                        watched(false);
+                    }
+                    refused(null);
+                });
+            }
+
+            var yes = skip ? "" : screenYes(request.answers, screen);
+
+            if (yes) {
+                $.extend(request, {watch: 1, place: host.place});
+            }
+            if (!yes || !host.screen) {
+                go(null);
+                return;
+            }
+            // Within the press: the browser asks for the tab only there.
+            host.screen(yes).then(function (read) {
+                if (!read) {
+                    busy(false);
+                    view.drawQuestions();
                     return;
                 }
-
-                stored(sent, null);
-                // The questions leave with their answers: nothing is said
-                // about what was ticked in them.
-                view.take(answer.data.questions || {request_id: 0, stamp: "", total: 0, items: []});
-                asked.forEach(function (id) {
-                    delete parts.busy[id];
-                    delete drafts[id];
-                });
-                busy(false);
-                host.sent(answer.data);
-            }).fail(function () {
+                $.extend(request, read.fields);
+                go(read.done);
+            }, function () {
                 refused(null);
             });
         }
@@ -299,6 +353,10 @@
         view.questions = {channelId: host.key, stamp: "", items: [], total: 0, front: 0};
 
         view.questionRoom = stackRoom;
+
+        view.pollLayout = function (poll, picture) {
+            return ticked(parts.methods.pollLayout.call(view, poll, picture));
+        };
 
         // Who asks is the talk's own assistant.
         view.questionSaid = function (item) {
@@ -358,7 +416,7 @@
 
             if (send) {
                 send.disabled = sending || !answered(drafts[item.poll_id]);
-                send.textContent = t(ready ? "send" : "qs_next");
+                send.textContent = t((ready || (all.length === 1)) ? "send" : "qs_next");
                 send.classList.toggle("pg-button-fill", ready);
                 send.classList.toggle("pg-button-quiet", !ready);
             }
@@ -431,6 +489,7 @@
                 stored(round, null);
             }
             round = given.request_id || 0;
+            screen = given.screen || null;
 
             if (quietly) {
                 view.takeQuestions(given);

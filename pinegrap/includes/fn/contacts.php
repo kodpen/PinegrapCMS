@@ -2937,6 +2937,8 @@ function pg_affiliate_codes_open_for($contact_id, $user_id)
  */
 function pg_affiliate_commissions_are_own($contact_id, $affiliate_code)
 {
+    pg_widget_load('affiliate_sign_up');
+
     if (!pg_aff_code_earned($affiliate_code)) {
         return false;
     }

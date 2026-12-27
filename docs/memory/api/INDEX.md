@@ -124,6 +124,7 @@
 - api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-folder-readers-ended-access.md: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #17968)
 - api-folders-hunt.md: Bug hunt of the external API folders resource (includes/api/resources/folders.php, PR #13615): what was read, the three faults fixed, what read clean
+- api-follows-order.md: The Site API, MCP, the webhooks, the flows and the assistant name an order and the one that follows it (an exchange, goods sent again): the fields, who is told, what a page of orders and returns costs
 - api-form-facts.md: What GET /forms/{id} and /forms/{id}/fields tell a client before it writes a record: framework, is_collection, record_url_pattern; rich_text, html_allowed and max_length on a rich text area
 - api-form-field-facts.md: FormField facts of GET /forms/{id}/fields beside the type: format, multiple, kind_target, upload, help, role, writable, a Status option's publishes; where each is read, what is not stored
 - api-form-record-view.md: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): page, design, bound parts in drawn order, body, live_when, lists; a submission's visible, preview_url and preview_kind [decision: here]
@@ -176,6 +177,7 @@
 - api-openapi-nullable-fields.md: When an external API field is declared nullable (string? in the resource's *_schema()), what decides it, and the tests that guard it
 - api-openapi-oauth-scheme.md: The OpenAPI document's oauth2 security scheme: named only while the site's OAuth application exists, the site's own authorize and token addresses, the ceiling's scopes, why operations do not list it
 - api-openapi-time-formats.md: How a time field is declared in the API document: datetime (date-time) for a moment, date for a day, read from the presenter; the word map and its check
+- api-openapi-whole-document.md: tests/api_openapi_whole_test.php builds the whole OpenAPI document with the modules on and off and refuses a PHP warning or a $ref without its schema; a listing's row declared in place
 - api-order-marketplace-notes.md: marketplace_notes on GET /orders/{id} (#15486): the marketplace package notes View Order shows (map note, warned and dropped lines) for a team device client
 - api-order-money-fields.md: The external API's order totals, the gift card and instalment amounts, and payment_installment (PR #3842)
 - api-order-payment-and-refund.md: POST /orders/{id}/payment, /payment/undo and /refund (a cancelled order's): the screen's gates and writers, amount check, part, repeats, customer_notice, the sign-in gate [decision: here]
@@ -228,6 +230,7 @@
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
+- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, tax number and VAT check, store credit, minimum order, documents
 - api-storefront-checkout.md: The checkout over the storefront API (/storefront/checkout): what it takes beside the cart, whose checkout a call opens, what missing lists, why its amounts are named cart_totals
 - api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured [decision: here]
 - api-storefront-customer-account.md: A signed-in shopper's profile and orders over the storefront API (GET/PATCH /storefront/customer, /orders, /orders/{number}): whose orders, what an answer leaves out, the shared profile writer

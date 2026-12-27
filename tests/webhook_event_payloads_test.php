@@ -698,6 +698,11 @@ function webhook_payloads_test_written()
 		}
 	}
 
+	// What pg_announce() itself adds to the events of an order.
+	foreach (array_keys($events) as $event) {
+		$add($event, array_keys(array_diff_key(pg_event_order_follow($event, array('id' => -1)), array('id' => 1))));
+	}
+
 	// An ERP helper's call: the keys of the erp_event() call in its body, the
 	// $payload['…'] keys it adds for some events, and the extra fields the
 	// caller lays over them.

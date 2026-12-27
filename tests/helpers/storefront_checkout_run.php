@@ -21,6 +21,7 @@ if (PHP_SAPI !== 'cli') {
 define('PG_API_ENTRY', true);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('ECOMMERCE_SHIPPING', true);
+define('ECOMMERCE_TAX', true);
 
 $_SESSION = array();
 
@@ -34,6 +35,7 @@ class S
 	public static $payment = 'free';
 	public static $locked = false;
 	public static $changes = 0;
+	public static $checks = 0;
 }
 
 function api_row($sql) { $row = S::$pdo->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
@@ -51,7 +53,7 @@ function api_value($sql)
 	}
 
 	if (strpos($sql, 'FROM countries') !== false) {
-		return (preg_match("/code = '(US|DE)'/i", $sql, $code) === 1) ? strtoupper($code[1]) : null;
+		return (preg_match("/code = '(US|DE|FR|TR)'/i", $sql, $code) === 1) ? strtoupper($code[1]) : null;
 	}
 
 	$value = S::$pdo->query($sql)->fetchColumn();
@@ -84,11 +86,31 @@ function generate_order_reference_code() { static $n = 0; return 'NEW' . (++$n);
 function pg_order_item_active_sql($table = 'order_items') { return ' AND (saved_for_later = 0)'; }
 function pg_cart_saved_touch($order_id) {}
 function pg_buyer($set = null) { static $buyer = null; $buyer = ($set === null) ? $buyer : $set; return $buyer; }
+function api_ok($data, $status = 200) { throw new Answered((string) $status); }
 function pg_market_cart_place($set) {}
 // The first step of the answer: the call was taken.
 function pg_stock_hold_release($order_id) { throw new Answered('taken'); }
-function pg_vat_order_fields_empty() { return array(); }
-function pg_vat_order_write($order_id, $fields) { S::$changes++; S::$pdo->exec("UPDATE orders SET vat_id = '' WHERE id = " . (int) $order_id); }
+function db_item($sql) { return api_row($sql); }
+function pg_checkout_tax_number($number, $country) { return trim($number); }
+
+// The EU's service knows FRGOOD and not FRBAD; what it says lands on the order
+// in the website's own step.
+function pg_erp_store_country() { return 'DE'; }
+function pg_vat_order_ready() { return true; }
+function pg_vat_order_id($order_id) { return (string) api_value('SELECT vat_id FROM orders WHERE id = ' . (int) $order_id); }
+function pg_vat_checkout_applies($number, $country, $site) { return ($number !== '') && ($country === 'FR'); }
+function pg_vat_check($number, $options) { S::$checks++; return array('known' => $number === 'FRGOOD'); }
+function pg_vat_exempt_decision($check, $country, $site) { return array(); }
+function pg_vat_checkout_outcome($check, $decision) { return array('error' => $check['known'] ? '' : 'Unknown'); }
+function pg_tax_exempt_box_start($order) { return (((string) $order['tax_exempt'] === '1') && ($order['vat_id'] === '')) ? '1' : ''; }
+function pg_vat_checkout_notices_take($form) { return array(); }
+function pg_vat_checkout_apply($form, $asked, $order_id)
+{
+	$known = ($form->get_field_value('billing_country') === 'FR') && ($form->get_field_value('tax_number') === 'FRGOOD');
+	S::$pdo->exec("UPDATE orders SET vat_id = '" . ($known ? 'FRGOOD' : '') . "' WHERE id = " . (int) $order_id);
+
+	return $known ? 1 : $asked;
+}
 function validate_email_address($text) { return strpos($text, '@') !== false; }
 function pg_place_city_fix($country, $state, $city) { return $city; }
 function pg_ship_to_address_needs($country) { return array('state' => ($country === 'US'), 'zip_code' => ($country !== '')); }
@@ -106,16 +128,19 @@ class liveform
 	private $values = array();
 	public function __construct($name) {}
 	public function assign_field_value($field, $value) { $this->values[$field] = $value; }
+	public function get_field_value($field) { return $this->values[$field] ?? ''; }
 	public function field_error_texts() { return ($this->values['phone_number'] === 'abc') ? array('phone_number' => 'Phone') : array(); }
 	public function remove() {}
 }
 function pg_address_liveform_lengths($form) {}
+function pg_address_required_error($slot, $country) { return $slot . ' is required.'; }
 
 require_once __DIR__ . '/sqlite.php';
 require_once __DIR__ . '/file_alone.php';
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php', array('cart_ended_notices.php', 'liveform.class.php'));
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php', array('liveform.class.php'));
-pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php');
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php', array('liveform.class.php'));
+require_once PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/order_note.php';
 
@@ -125,7 +150,7 @@ function fresh()
 	$columns = implode(' TEXT, ', pg_order_billing_columns()) . ' TEXT';
 	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete', order_number INT,
 		special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 1, currency_code TEXT DEFAULT 'EUR', last_modified_timestamp INT, " . $columns . ",
-		po_number TEXT, notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1)");
+		po_number TEXT, tax_number TEXT DEFAULT '', tax_office TEXT DEFAULT '', notes TEXT, tax_exempt INT DEFAULT 0, vat_id TEXT DEFAULT '', billing_complete INT DEFAULT 1)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, product_name TEXT, saved_for_later INT DEFAULT 0)');
 	S::$pdo->exec('CREATE TABLE contacts (id INT, member_id TEXT, expiration_date TEXT)');
 	// 1 a guest's; 2 a guest's whose one line waits; 3 the account 2's; 4 another guest's, its checkout under way.
@@ -194,6 +219,26 @@ $out['market'] = sent('update', array('country' => 'US'), array('market_id', 'cu
 S::$pdo->exec("UPDATE orders SET tax_exempt = 1, vat_id = 'DE1', billing_country = 'DE' WHERE id = 1");
 $out['exempt_city'] = sent('update', array('city' => 'Bonn'), array('tax_exempt', 'vat_id'));
 $out['exempt_moved'] = sent('update', array('country' => 'US'), array('tax_exempt', 'vat_id'));
+
+// The tax number: its form, what the EU's service says, and its office.
+fresh();
+$tax = array('tax_number', 'tax_office', 'vat_id', 'tax_exempt');
+sent('create', array('email' => 'a@example.com', 'country' => 'TR'));
+$out['tax_form'] = sent('update', array('tax_number' => '12'), $tax);
+$out['tax_kept'] = sent('update', array('tax_number' => '1234567890', 'tax_office' => 'Moda'), $tax);
+$out['tax_new_number'] = sent('update', array('tax_number' => '1234567891'), $tax);
+sent('update', array('country' => 'FR', 'tax_number' => ''));
+$out['vat_unknown'] = sent('update', array('tax_number' => 'FRBAD'), $tax);
+S::$checks = 0;
+S::$dry = true;
+$out['vat_rehearsed'] = array(sent('update', array('tax_number' => 'FRBAD'), $tax), S::$checks);
+S::$dry = false;
+$out['vat_known'] = sent('update', array('tax_number' => 'FRGOOD'), $tax);
+$out['vat_then_unknown'] = sent('update', array('tax_number' => 'FRBAD'), $tax);
+S::$checks = 0;
+$out['vat_not_asked_again'] = array(sent('update', array('city' => 'Lyon'), $tax), S::$checks);
+$out['vat_moved'] = sent('update', array('country' => 'DE'), $tax);
+$out['exempt_said'] = sent('update', array('tax_exempt' => true), $tax);
 
 // Nobody else's, not while it is paid for, held or ordered.
 $calls = array('create' => array('email' => 'x@example.com'), 'get' => array(), 'update' => array('email' => 'x@example.com'));

@@ -256,7 +256,8 @@ function pg_counter_event_last(array $lines, $line_id)
 
 /**
  * Gives a line its date, or takes it off where the product is sold without
- * one too. A line of the same ticket on that date already takes its pieces.
+ * one too. A line of the same ticket on that date already takes its pieces;
+ * a date without room for them says how many more it has.
  *
  * @param int   $line_id
  * @param mixed $value "event-number", '' for no date
@@ -283,18 +284,18 @@ function pg_counter_event_set($line_id, $value)
     }
 
     $same = 0;
+    $joined = (int) $line['quantity'];
 
     foreach ($lines as $id => $other) {
         if (($id !== $line_id) && ((int) $other['added_by_offer'] === 0) && ((int) $line['added_by_offer'] === 0) && ((int) $other['product_id'] === (int) $line['product_id'])
             && ((int) $other['calendar_event_id'] === $date[0]) && ((int) $other['recurrence_number'] === $date[1])) {
             $same = $id;
-            $line['quantity'] = (int) $line['quantity'] + (int) $other['quantity'];
+            $joined += (int) $other['quantity'];
         }
     }
 
-    unset($lines[$same]);
     $lines[$line_id] = array('calendar_event_id' => $date[0], 'recurrence_number' => $date[1]) + $line;
-    $error = ((int) $line['quantity'] > 9999) ? local_sale_add_qty_error($line['quantity'], 0) : pg_counter_event_last($lines, $line_id);
+    $error = ($joined > 9999) ? local_sale_add_qty_error($joined, 0) : pg_counter_event_last($lines, $line_id);
 
     if ($error !== '') {
         return local_sale_fail($error, array('level' => 'warning'));
@@ -305,7 +306,7 @@ function pg_counter_event_set($line_id, $value)
     }
 
     db_q("UPDATE order_items SET calendar_event_id = ?, recurrence_number = ?, quantity = ? WHERE (id = ?) AND (order_id = ?)",
-        array((string) $date[0], (string) $date[1], (string) (int) $line['quantity'], (string) $line_id, (string) $order_id));
+        array((string) $date[0], (string) $date[1], (string) $joined, (string) $line_id, (string) $order_id));
 
     return local_sale_ok('', array('line_id' => $line_id));
 }
@@ -392,7 +393,7 @@ function pg_counter_event_line_html(array $line, array $sold, $label)
 
 /**
  * What the date window shows for a line: the ticket, the first day of the
- * list and the dates with enough places.
+ * list and the dates with the places the cart's other lines leave.
  *
  * @param int   $line_id
  * @param mixed $from  YYYY-MM-DD
@@ -404,7 +405,9 @@ function pg_counter_event_window($line_id, $from, $limit)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 
-    $line = pg_counter_event_cart(local_sale_order_id())[(int) $line_id] ?? null;
+    $lines = pg_counter_event_cart(local_sale_order_id());
+    $line = $lines[(int) $line_id] ?? null;
+    unset($lines[(int) $line_id]);
 
     if ($line === null) {
         return array('ok' => false, 'message' => lang('That line is no longer in the cart.'));
@@ -422,7 +425,7 @@ function pg_counter_event_window($line_id, $from, $limit)
     return array('ok' => true, 'html' => '<div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-3"><strong class="text-break">' . (int) $line['quantity'] . ' × ' . h($name) . '</strong>'
         . '<div><label class="pg-field-label" for="pg_sale_date_from">' . h(lang('From day')) . '</label>'
         . '<input type="date" class="pg-input" id="pg_sale_date_from" min="' . h($today) . '" value="' . h($from) . '" autocomplete="off" data-pg-date></div></div>'
-        . $without . '<div role="radiogroup" aria-labelledby="pg_sale_date_title">' . pg_event_ticket_move_dates_html(pg_counter_event_wanted($line), array('role' => 0), $from, $limit, $now, true) . '</div>');
+        . $without . '<div role="radiogroup" aria-labelledby="pg_sale_date_title">' . pg_event_ticket_move_dates_html(array('beside' => $lines) + pg_counter_event_wanted($line), array('role' => 0), $from, $limit, $now, true) . '</div>');
 }
 
 /**

@@ -588,8 +588,57 @@ function pg_order_parts_unasked($order_id)
 }
 
 /**
- * The one line View Order says about them, while a line that holds such a
- * part still waits to be sent; '' for none.
+ * The lines of an order whose own product form has a required field without
+ * an answer: a payment that came back is never stopped for one, and an order
+ * of a marketplace or the API was not asked.
+ *
+ * @param int|string $order_id
+ * @return array order item id => list of "Product: Field" for the staff, plain
+ *               text
+ */
+function pg_order_lines_unasked($order_id)
+{
+    $lines = array();
+    $fields = array();
+    $answers = array();
+    $out = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.quantity, products.form_quantity_type, products.name AS code, " . pg_order_line_title_sql() . " AS short_description,
+            form_fields.id AS field_id, form_fields.name, form_fields.label, form_fields.type, form_fields.required
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        INNER JOIN form_fields ON (form_fields.product_id = products.id) AND (form_fields.form_type = 'product')
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (products.form = '1')
+            AND (form_fields.type != 'information')" . pg_order_item_active_sql('order_items') . "
+        ORDER BY order_items.id, form_fields.sort_order, form_fields.id") as $row) {
+        $lines[(int) $row['id']] = $row;
+        $fields[(int) $row['id']][(int) $row['field_id']] = array('id' => $row['field_id']) + $row;
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    foreach ((array) db_items(
+        "SELECT order_item_id, quantity_number, form_field_id, name, data, file_id
+        FROM form_data
+        WHERE (order_item_id IN (" . implode(',', array_keys($lines)) . "))" . pg_form_data_part_sql(0)) as $answer) {
+        $answers[(int) $answer['order_item_id']][] = $answer;
+    }
+
+    foreach ($lines as $id => $line) {
+        foreach (pg_product_form_sold_missing($fields[$id], pg_product_form_pieces($line['form_quantity_type'], $line['quantity'], 0), $answers[$id] ?? array()) as $field) {
+            $out[$id][] = pg_order_part_name($line['short_description'], $line['code'], 'both') . ': ' . $field;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The one line View Order says about them and about the lines' own forms,
+ * while such a line still waits to be sent; '' for none.
  *
  * @param int|string $order_id
  * @param string     $status   orders.status
@@ -597,7 +646,17 @@ function pg_order_parts_unasked($order_id)
  */
 function pg_order_parts_unasked_html($order_id, $status)
 {
-    if (in_array((string) $status, array('incomplete', 'cancelled'), true) || !($unasked = pg_order_parts_unasked($order_id))) {
+    if (in_array((string) $status, array('incomplete', 'cancelled'), true)) {
+        return '';
+    }
+
+    $unasked = pg_order_parts_unasked($order_id);
+
+    foreach (pg_order_lines_unasked($order_id) as $order_item_id => $names) {
+        $unasked[$order_item_id] = array_merge($names, $unasked[$order_item_id] ?? array());
+    }
+
+    if (!$unasked) {
         return '';
     }
 
@@ -607,7 +666,7 @@ function pg_order_parts_unasked_html($order_id, $status)
 
     foreach ($unasked as $order_item_id => $parts) {
         if (($units[$order_item_id]['to_send'] ?? 0) > 0) {
-            $names += $parts;
+            $names = array_merge($names, array_values($parts));
         }
     }
 
@@ -618,7 +677,7 @@ function pg_order_parts_unasked_html($order_id, $status)
     return '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert" data-pg-parts-unasked>
                 <i class="bi bi-pencil-square" aria-hidden="true"></i>
                 <div class="flex-grow-1 text-break">'
-        . h(lang(array('string' => 'The buyer was not asked for the details of {var:1}. Ask for them before you prepare the order.', 'vars' => array(implode(', ', $names))))) . '</div>
+        . h(lang(array('string' => 'The buyer was not asked for the details of {var:1}. Ask for them before you prepare the order.', 'vars' => array(implode(', ', array_unique($names)))))) . '</div>
             </div>';
 }
 
@@ -870,37 +929,6 @@ function pg_bundle_order_parts_missing($order_id)
     }
 
     return $missing;
-}
-
-/**
- * Those fields as the page that places the order tells them: a sentence for
- * each part and field, the last with the way back to the page that asks them.
- *
- * @param int|string $order_id
- * @return array control name => escaped HTML
- */
-function pg_bundle_order_parts_missing_told($order_id)
-{
-    $told = array();
-
-    foreach (pg_bundle_order_parts_missing($order_id) as $missing) {
-        $told += array($missing['label'] => $missing['name']);
-    }
-
-    $errors = array();
-
-    foreach ($told as $label => $name) {
-        $errors[$name] = lang(array('string' => '{var:1} is required.', 'vars' => h($label)));
-    }
-
-    $page_id = (int) ($_SESSION['ecommerce']['shopping_cart_page_id'] ?? ($_SESSION['ecommerce']['express_order_page_id'] ?? 0));
-    $page = ($page_id > 0) ? (string) get_page_name($page_id) : '';
-
-    if ($errors && ($page !== '')) {
-        $errors[$name] .= ' <a href="' . OUTPUT_PATH . h(encode_url_path($page)) . '">' . h(lang('Fill it in in the cart')) . '</a>';
-    }
-
-    return $errors;
 }
 
 /**

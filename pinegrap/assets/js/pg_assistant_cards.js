@@ -506,6 +506,19 @@
 
         data.rows.forEach(function (row, index) {
             var line = el("div", "pg-assistant-card-row");
+            var drawn = line;
+            // The words about a picture stand beside it.
+            if (row.picture) {
+                line.className += " ws-change-beside";
+                if (row.picture.url) {
+                    var small = el("img", "");
+                    small.alt = "";
+                    small.addEventListener("error", function () { small.remove(); });
+                    small.src = row.picture.url;
+                    line.appendChild(small);
+                }
+                line = line.appendChild(el("div", ""));
+            }
             if (row.label) {
                 line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
             }
@@ -525,6 +538,10 @@
             } else if (row.state !== "refused") {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
+            if (row.about) {
+                line.appendChild(el("div", "pg-text-meta", row.about));
+            }
+            line = drawn;
             // What a row of a card of work came to (bulk_work.php).
             if (row.mark) {
                 line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
@@ -726,13 +743,13 @@
 
         if (data.can_apply) {
             var applying = function (word) {
-                var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
+                var missing = choices ? choices.querySelector("[data-ws-choice]:invalid") : null;
                 if (missing) {
                     missing.reportValidity();
                     return;
                 }
-                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
-                    return box.getAttribute("data-ws-choice");
+                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked, [data-ws-choice][type=email]") : [], function (box) {
+                    return box.getAttribute("data-ws-choice") + (box.type === "email" ? "=" + encodeURIComponent(box.value) : "");
                 });
                 var apply = word + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
@@ -822,7 +839,7 @@
             buttons: buttons,
             open: words.card_open,
             decided: pending ? null : {
-                icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
+                icon: (data.status === "applied" && !data.nothing) ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
@@ -875,6 +892,12 @@
             list.appendChild(el("li", "", one));
         });
         box.appendChild(list);
+        // The order whose money is still to be given back.
+        if (data.link) {
+            var link = el("a", "", data.link.text);
+            link.href = data.link.url;
+            box.appendChild(link);
+        }
         if (data.fix && mend) {
             var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
             fix.addEventListener("click", function () {

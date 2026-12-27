@@ -532,7 +532,7 @@ function pg_dashboard_v2_ai_digest_data($facts)
  */
 function pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel_id, $from, $to, $answered)
 {
-    $row = db_item("SELECT status, error, reply_message_id FROM ws_ai_requests
+    $row = db_item("SELECT status, error, reply_message_id" . (pg_schema_has('ws_ai_requests', 'note_reply') ? ', note_reply' : '') . " FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel_id . "' AND message_id = 0 AND note_text = '" . e(WS_CLAUDE_SUMMARY_MARK) . "'
             AND created_at >= '" . (int) $from . "' AND created_at < '" . (int) $to . "'"
             . ($answered ? " AND status = 'answered' AND reply_message_id > 0" : '')
@@ -543,7 +543,8 @@ function pg_dashboard_v2_ai_digest_request($viewer, $writer, $channel_id, $from,
         return null;
     }
 
-    $out = array('status' => (string) $row['status'], 'error' => (string) $row['error'], 'rows' => array(), 'message_url' => '', 'message_id' => 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $out = array('status' => (string) $row['status'], 'error' => ws_fail_said($row), 'rows' => array(), 'message_url' => '', 'message_id' => 0);
     $message = ((int) $row['reply_message_id'] > 0) ? ws_message((int) $row['reply_message_id']) : null;
 
     if ($message && ((int) $message['deleted_at'] === 0) && ((int) $message['channel_id'] === (int) $channel_id)) {

@@ -140,7 +140,7 @@ function pg_explorer_delete_page_ids($pages, $folders, $inside = null)
     $inside = ($inside === null) ? null : array_flip($inside);
 
     foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE " . implode(' OR ', $where)) as $page) {
-        if ((($inside === null) || isset($inside[(int) $page['page_folder']])) && check_edit_access($page['page_folder'])) {
+        if ((($inside === null) || isset($inside[(int) $page['page_folder']])) && pg_page_edit_access($page['page_id'], $page['page_folder'])) {
             $page_ids[] = (int) $page['page_id'];
         }
     }
@@ -434,7 +434,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
                     break;
                 }
 
-                if (check_edit_access($page['page_folder']) == false) {
+                if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }

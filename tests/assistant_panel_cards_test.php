@@ -156,7 +156,11 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_false(ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applying'), array('progress' => $progress, 'mine' => false)), '')['step'], 'only the one who applied it carries it on');
 
 	$done = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false), array('progress' => $progress)), '');
-	pg_assert_same('Applied · 15:24', $done['line']);
+	pg_assert_same('Applied · 15:24 · 2 could not be changed', $done['line'], 'the folded line says what was not done');
+	pg_assert_false($done['nothing']);
+	$none = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24'), array('progress' => array('done' => 0, 'skipped' => 42, 'failed' => 0, 'total' => 42, 'errors' => array()))), '');
+	pg_assert_same('Applied · 15:24 · nothing was changed', $none['line'], 'never plainly applied when nothing was');
+	pg_assert_true($none['nothing'], 'and no tick beside it');
 	pg_assert_same('30 changed · 8 left as they were · 2 could not be changed', $done['note']);
 	pg_assert_false($done['step']);
 

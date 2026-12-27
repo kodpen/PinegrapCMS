@@ -7077,6 +7077,11 @@ body.toolbar {
 .pg-assistant-card-dismiss {
   margin-left: auto;
 }
+/* The one field a card may ask with (pgAssistantAsk). */
+.pg-assistant-card-field {
+  max-width: 28rem;
+  margin-top: 8px;
+}
 /* A picture an assistant drew in the talk: the picture on the sunken
    surface, its name and size, then its foot. */
 .pg-assistant-picture-frame {
@@ -16695,7 +16700,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   flex: none;
   place-items: center;
   width: 16px;
-  height: 20px;
+  height: 24px;
   color: var(--pg-fg-3);
 }
 .ws-agset-test-mark .is-passed {
@@ -21202,6 +21207,44 @@ textarea.pg-input.ws-words {
 }
 .ws-qs-host:empty {
   display: none;
+}
+/* An agent asks for a push door (workspace_agent_door.js): over the question
+   stack, on the surface of the message box; low screens scroll it. */
+.ws-door-asks {
+  max-width: 38rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding-bottom: .5rem;
+}
+.ws-door-asks:empty {
+  display: none;
+}
+.ws-door-asks > .pg-assistant-card {
+  margin-top: 0;
+}
+.ws-door-asks > .pg-assistant-card + .pg-assistant-card {
+  margin-top: .5rem;
+}
+/* A picture has no baseline to share with the icon before it. */
+.ws-door-asks .pg-assistant-card-title {
+  align-items: center;
+}
+.ws-door-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-door-picture {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.ws-door-host {
+  font-size: var(--pg-text-2);
+}
+.ws-door-path {
+  color: var(--pg-fg-2);
 }
 /* In a talk with an assistant, and in the sheet at the end of the page, the
    Workspace's own names are not set (body.workspace, .ws-app). */
@@ -32548,8 +32591,15 @@ button.ws-cal-more {
     --pg-icon-button-size-sm: 44px;
   }
   /* The stack too, but for the one whose words are being written in it. */
-  body.ws-keyboard .ws-qs-host:not(:focus-within) {
+  body.ws-keyboard :is(.ws-qs-host, .ws-door-asks):not(:focus-within) {
     display: none;
+  }
+  .ws-door-asks {
+    --pg-icon-button-size-sm: 44px;
+    padding-bottom: .375rem;
+  }
+  .ws-door-asks .pg-assistant-card-foot .pg-button {
+    min-height: 44px;
   }
   /* The expanded box (Aa) rides on the keyboard as the one-line box does:
      its 50vh cap reads the layout viewport, so the field alone could take
@@ -33102,6 +33152,26 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   background: var(--pg-bg-2);
 }
 .ws-change-picture figcaption {
+  overflow-wrap: anywhere;
+}
+/* A small picture beside the words about it: a product's picture and its
+   alt text. */
+.ws-change-beside {
+  display: flex;
+  align-items: flex-start;
+  gap: .5rem;
+}
+.ws-change-beside > img {
+  flex: none;
+  width: 3.5rem;
+  height: 2.75rem;
+  object-fit: contain;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-2);
+}
+.ws-change-beside > div {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .ws-change-warning {
@@ -52794,7 +52864,9 @@ main#content.pg-install {
 .pg-order-ghost { opacity: .4; }
 /* Create and Edit Event, "Ticket kinds" (pg_ticket_kinds.js): with one plain
    row only its product is seen, under its label; with more the head names the
-   columns, and on a phone each box has its own label again. */
+   columns, and where its card is narrow, on a phone or beside a second
+   column of cards, each box has its own label again. */
+.pg-tk { container-type: inline-size; }
 .pg-tk.is-single .pg-tk-more { display: none; }
 .pg-tk .pg-tk-table > * > tr > * { background-color: transparent; }
 .pg-tk-help > :last-child, .pg-tk:not(.is-single) ~ .pg-tk-help > :first-child { display: none; }
@@ -52807,7 +52879,7 @@ main#content.pg-install {
 .pg-tk-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pg-tk-close > input { width: 6rem; }
 .pg-tk-close > select { width: 9rem; }
-@media (max-width: 575.98px) {
+@container (max-width: 38rem) {
   .pg-tk:not(.is-single) .pg-tk-table thead { display: none; }
   .pg-tk:not(.is-single) .pg-tk-table tr { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--pg-border-color-translucent); }
   .pg-tk:not(.is-single) .pg-tk-table td { padding: 0; border: 0; width: auto; align-self: end; }

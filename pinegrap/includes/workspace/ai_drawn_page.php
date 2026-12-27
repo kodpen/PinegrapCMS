@@ -358,14 +358,16 @@ function ws_ai_drawn_page_refused($row, $asker, $page)
         return '';
     }
 
-    if (!ws_viewer_folder_open($asker, (int) $page['page_folder'])) {
+    $folder = pg_page_judged_folder((int) ($page['page_id'] ?? 0), (int) $page['page_folder']);
+
+    if (!ws_viewer_folder_open($asker, $folder)) {
         return WS_AI_DRAWN_PAGE_NONE;
     }
 
     $readers = ws_ai_drawn_page_readers($row, $asker);
 
     foreach ((array) $readers as $reader) {
-        if (!ws_viewer_folder_open($reader, (int) $page['page_folder'])) {
+        if (!ws_viewer_folder_open($reader, $folder)) {
             $readers = null;
             break;
         }

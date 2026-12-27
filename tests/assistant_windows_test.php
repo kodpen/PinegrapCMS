@@ -71,6 +71,8 @@ function assistant_windows_load()
 		'ws_record_ai_kinds'           => 'return array();',
 		'ws_ai_channel_request_words'  => 'return "";',
 		'ws_message'                   => 'return null;',
+		// Where the screen may be asked for: tests/assistant_screen_question_test.php.
+		'ws_talk_screen_ask_tools'     => 'return array();',
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
 		// Which memory a window reads: tests/assistant_memory_test.php.
 		'ws_assistant_memory_place'    => 'return array();',

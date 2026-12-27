@@ -222,9 +222,11 @@ function ws_talk_card($change)
         $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+
     return array(
         'title'  => trim((string) ($change['action'] ?? '') . ' ' . (string) ($change['record_type'] ?? '') . (($id > 0) ? ' #' . $id : '')),
-        'state'  => (string) ($change['status'] ?? ''),
+        'state'  => (string) ($change['status'] ?? '') . ws_order_money_state_told($change),
         'rows'   => $rows,
         // The name read_card reads it back by (ai_cards.php).
         'handle' => function_exists('ws_ai_card_handle') ? ws_ai_card_handle('c', (int) ($change['id'] ?? 0)) : '',
@@ -792,6 +794,12 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     // A call that ran out of time is tried again with less.
     if ((int) ($row['ai_attempts'] ?? 0) > 0) {
         $limit = (int) floor($limit / 2);
+    }
+
+    // Too long for its model, whose window can be far below the talk's limit
+    // (ai_refusal.php).
+    if (!empty($row['talk_most'])) {
+        $limit = min($limit, (int) $row['talk_most']);
     }
 
     $told = ws_talk_told_text(ws_talk_told_turns($asker, $channel, (int) $row['message_id']), $limit, (int) ($channel['assistant_compact_after'] ?? 0));

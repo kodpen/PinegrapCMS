@@ -1073,6 +1073,8 @@ function api_subscription_address_amounts($change) {
 // shows to choose it by and nothing else of it.
 function api_subscription_address_choice_present($entry) {
 
+	pg_widget_load('account');
+
 	$who = trim(trim((string)$entry['first_name'] . ' ' . (string)$entry['last_name']) . ' · ' . (string)$entry['company'], ' ·');
 
 	return array(

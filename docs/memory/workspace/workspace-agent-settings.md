@@ -14,7 +14,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 
 ## What does the drawer hold?
 - "Add an agent" opens with "Start from an application" (Application Access, #10864).
-- Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), "Requests", start text, then the form in sections.
+- Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), "Security test" ([[agent-security-test-card]]), "Requests", start text, then the form in sections.
 - "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`).
 
 ## What does the form show?
@@ -25,7 +25,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 ## Which names does the dialog post?
 - Fields `ws_agent[<id>][<field>]` (0 for a new agent; `lists` entry `ws_agent` 2), joined to the settings form by `form=` ([[settings-drawer-card-form]]); no `required`.
 - Named submit buttons: `ws_agent_save`, `ws_agent_delete` (value the agent's id); a request row's `ws_agent_request_cancel`, `_retry`, `_knock` (value the request's id).
-- A redraw keeps these names and values (the save and keep-place logic read them).
+- A redraw keeps these names and values.
 
 ## What happens after a save?
 - The dialog keeps the scroll and reopens the agent's drawer ("The agent was saved." toast); after a new model assistant's first save its own drawer opens; after Delete or an application agent it stays shut ([[settings-modal-save-place]]).

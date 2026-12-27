@@ -2889,6 +2889,7 @@
 
         el.halt.hidden = !joins;
         el.hint.hidden = !joins || runs.agent !== state.agent;
+        el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
@@ -3112,7 +3113,7 @@
         }
 
         if (req.status === 'failed' && req.error) {
-            html += '<div class="sd-ai-answer">' + esc(req.error) + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.error) + '</div>';
         }
 
         // Only the newest request offers to take it up: one filled button

@@ -3840,6 +3840,7 @@ function ws_note_claude_state($viewer, $note_id)
     }
 
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach ((array) db_items("SELECT * FROM ws_ai_requests
         WHERE note_id = '" . (int) $note_id . "' AND note_done = 0 AND status IN ('queued', 'sent', 'running', 'answered', 'failed')
@@ -3848,7 +3849,7 @@ function ws_note_claude_state($viewer, $note_id)
             'id'     => (int) $row['id'],
             'status' => (string) $row['status'],
             'text'   => ws_plain_text($viewer, (string) $row['note_text']),
-            'error'  => (string) $row['error'],
+            'error'  => ws_fail_said($row),
             // Why it is not worked on yet, '' while nothing holds it.
             'waits'  => ws_request_waits_line($viewer, $row),
             'agent'  => (string) ($row['agent'] ?? 'claude'),

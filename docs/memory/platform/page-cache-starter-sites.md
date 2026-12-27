@@ -24,7 +24,7 @@ module: page_cache, widgets
 
 ## Does looking at a calendar end the cache for the visit?
 - Not any more (#21031). `pg_sw_keep_calendar_address()` writes `software.last_calendar_view_url`, which made the session personal: after one look every page of the visit was drawn. 16 templates have a calendar and kept pages: once it was looked at they gave none of their 474 kept pages from the cache, now all (681 to 1,155 over all templates).
-- The key is on the session allow-list. The page that writes it (`personal_calendar`) and the event page that prints it as "Back to Calendar" (`personal_calendar_back`, with or without an address in the session) are drawn each time. A new reader of the key must call `pg_page_cache_personal()` too; the test lists the readers.
+- The key is on the session allow-list. While `page_cache_forms` is off the page that writes it (`personal_calendar`) and the event page that prints it (`personal_calendar_back`) are drawn each time; on: `page-cache-calendar-page.md`, `page-cache-event-address.md`. A new reader of the key must call `pg_page_cache_personal()`; the test lists the readers.
 - The classic calendar page also writes `software.calendar_views`, the visitor's own date and view: that one stays personal.
 
 Tests: `tests/page_cache_calendar_visit_test.php`. Related: docs/memory/platform/page-cache-gate.md, docs/memory/platform/page-cache-decisions.md, docs/memory/platform/page-cache-record-address.md, docs/memory/ui/calendar-back-address.md

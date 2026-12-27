@@ -113,6 +113,24 @@ function test_designer_ai_browser_hook_first()
 	pg_assert_same(2, substr_count($res['head'], '</script>'), 'the hook holds no closing script tag of its own');
 }
 
+// An element with an empty address asks for no file and is no failed load;
+// one whose file does not come is.
+function test_designer_ai_browser_empty_address_is_no_failed_load()
+{
+	$res = _designer_ai_browser_node('var on = {}; var w = { addEventListener: function (t, f) { (on[t] = on[t] || []).push(f); } };'
+		. ' var hook = /<script>([\s\S]*?)<\/script>/.exec(C.withHook("<p>x</p>"))[1];'
+		. ' new Function("window", "document", "console", "PerformanceObserver", hook)(w, w, {}, undefined);'
+		. ' function fail(name, given, url) { var t = { tagName: "X", getAttribute: function (n) { return n === name ? given : null; } }; t[name] = url; on.error[0]({ target: t }); }'
+		. ' fail("src", "", "https://example.test/"); fail("href", " ", "https://example.test/"); fail("src", "/a.png", "https://example.test/a.png");'
+		. ' console.log(JSON.stringify(w.__pgAiCheck.loads));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('url' => 'https://example.test/a.png', 'status' => 0)), $res);
+}
+
 // The summary counts each failed try and each kind of finding once.
 function test_designer_ai_browser_summary()
 {

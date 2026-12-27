@@ -8,6 +8,9 @@ description: Claude asks the person one to four questions before a job in their 
 - The rules and the server functions are those of Pinegrap AI's `ask_person` (`assistant-job-questions.md`), no second set: `ws_talk_questions_prepare()` reads and refuses, `ws_talk_questions_ask()` writes. The person's stack, its one Send and "Go on without answering" are the same screen (`assistant-question-stack.md`).
 - The request ends as answered with its questions: no `/answer` after them.
 
+## Can Claude ask to see the screen?
+- Yes, by the same route: `screen: true` in place of `questions` (`assistant-screen-question.md`). Both together are refused; a second time in the conversation is 409 `already_asked`.
+
 ## Which request may ask?
 - One of the person's own talk with Claude, claimed and running; only the key of the application chosen for Claude, scope `workspace:write` (`ws_api_claude_guard()`). Not the person's own session (`ws_api_claude_session_routes()`): it would ask itself.
 - Not a channel, a task, a note, the Studio or a flow's job.
@@ -17,7 +20,7 @@ description: Claude asks the person one to four questions before a job in their 
 
 ## What is refused, and with which code?
 - 403 another application, a missing scope; 404 an unknown request; 422 on `questions` says which question is not whole.
-- 409: `closed` (answered or stopped), `not_talk`, `not_claimed`, `editing` / `edited` (`edit_hold.php`), `begun` (the request made or proposed something: `ws_talk_questions_claude_begun()`), `already_asked` (a second round of a job), `waiting` (an earlier job's questions stand in the talk), `not_offered`.
+- 409: `closed` (answered or stopped), `not_talk`, `not_claimed`, `editing` / `edited` (`edit_hold.php`), `begun` (the request made or proposed something: `ws_talk_questions_begun()`), `already_asked` (a second round of a job), `waiting` (an earlier job's questions stand in the talk), `not_offered`.
 - A dry run answers after every refusal and writes nothing.
 
 ## Who has the MCP tool?

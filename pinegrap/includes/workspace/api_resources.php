@@ -8066,6 +8066,7 @@ function ws_api_change_present($row, $entry, $people)
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
         'error'               => (string) ($entry['error'] ?? $row['error']),
+        'left_to_do'          => (!empty($entry['found']['owed']) && empty($entry['hidden'])) ? $entry['found']['lines'] : array(),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
@@ -8102,6 +8103,7 @@ function ws_api_change_schema()
         'fields'              => array(array('name' => 'string', 'label' => 'string', 'from_shown' => 'string?', 'to_shown' => 'string?')),
         'reason'              => 'string',
         'error'               => 'string',
+        'left_to_do'          => 'string[]',
         'requested_by'        => 'WorkspacePerson?',
         'decided_by'          => 'WorkspacePerson?',
         'decided_at'          => 'datetime?',
@@ -8661,6 +8663,7 @@ function ws_api_assistant_request_present($viewer, $row, $people)
     }
 
     $label = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     if ($registry !== '') {
         $state = ws_agent_request_state(array_merge($row, array('agent' => $registry)));
@@ -8683,7 +8686,7 @@ function ws_api_assistant_request_present($viewer, $row, $people)
         'node_id'          => (($page_id > 0) && ((string) ($row['node_id'] ?? '') !== '')) ? (string) $row['node_id'] : null,
         'requested_by'     => ws_api_person_ref($row['requested_by'], $people),
         'reply_message_id' => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
-        'error'            => (string) $row['error'],
+        'error'            => ws_fail_said($row),
         'created_at'       => api_time($row['created_at']),
         'sent_at'          => api_time($row['sent_at']),
         'claimed_at'       => api_time($row['claimed_at']),

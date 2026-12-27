@@ -336,6 +336,13 @@ function pg_minimum_order_of_group($group_id)
  */
 function pg_minimum_order_customer()
 {
+    $buyer = function_exists('pg_buyer') ? pg_buyer() : array('named' => false);
+
+    // The shopper a storefront API call names.
+    if ($buyer['named']) {
+        return $buyer['signed_in'] ? $buyer['contact_id'] : 0;
+    }
+
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !empty($_SESSION['software']['ghost'])) {
         return 0;
     }

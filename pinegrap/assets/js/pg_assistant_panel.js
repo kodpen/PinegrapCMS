@@ -257,14 +257,77 @@
             if (!watching) {
                 watch(true);
             }
-            picture.start(function () {
+            pictureStart("");
+        }
+
+        // refused: what is said when the person or the browser said no.
+        function pictureStart(refused) {
+            return picture.start(function () {
                 // Stopped in the browser: the text stays.
                 pictureSay("");
             }).then(function () {
                 pictureSay("");
             }, function (error) {
                 var kind = error ? (error.message || error.name || "") : "";
-                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : ""));
+                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : refused));
+            });
+        }
+
+        // The first frame, once the covers of the secret parts stand still;
+        // the answer does not wait longer than this for it, milliseconds.
+        var FRAME = 3000;
+
+        function firstFrame(since) {
+            var frame = screenPicture();
+
+            if (frame || !watching || !picture || !picture.on() || (Date.now() - since > FRAME)) {
+                return Promise.resolve(frame);
+            }
+            return new Promise(function (go) {
+                window.setTimeout(go, 200);
+            }).then(function () {
+                return firstFrame(since);
+            });
+        }
+
+        // The person's yes to an assistant's question about the screen
+        // (pg_assistant_questions.js), called in their press: the browser
+        // asks for the tab only there. What is read goes with the answer,
+        // which turns the switch on. Resolves with fields for the answer and
+        // done(on), called with what came of it; null once "Stop" was pressed
+        // meanwhile.
+        function watchAsked(kind) {
+            var before = watching;
+
+            watching = true;
+            drawWatch();
+
+            return ((picture && kind === "picture") ? pictureStart(watchWords.picture_no).then(function () {
+                return firstFrame(Date.now());
+            }) : Promise.resolve("")).then(function (frame) {
+                if (!watching) {
+                    return null;
+                }
+
+                var text = screenText();
+                var fields = text ? {screen_view: text, screen_form: screenForm()} : {};
+
+                if (text && frame) {
+                    fields.screen_picture = frame;
+                }
+
+                return {fields: fields, done: function (on) {
+                    if (on) {
+                        if (tabs && watching) {
+                            tabs.postMessage({on: true});
+                        }
+                        lookLater(0);
+                    } else if (!before) {
+                        watching = false;
+                        pictureNote = "";
+                        drawWatch();
+                    }
+                }};
             });
         }
 
@@ -883,6 +946,7 @@
 
                         return text ? {text: text, form: screenForm()} : "";
                     },
+                    watchAsked: watchButton ? watchAsked : null,
                     // With "Also as a picture", a frame beside it.
                     lookPicture: function () {
                         return screenPicture();

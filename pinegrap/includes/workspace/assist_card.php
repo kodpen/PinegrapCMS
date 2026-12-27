@@ -684,7 +684,8 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['line'] = lang(array('string' => 'Applied · approved by {var:1}', 'vars' => $by));
         }
 
-        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array()));
+        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array(),
+            !empty($entry['found']['owed']) ? array((string) $entry['found']['line']) : array()));
 
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
@@ -989,6 +990,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
                 }
             }
         }
+
+        // A failed job's line says the assistant's reason whole.
+        if ((string) $job['status'] === 'failed') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $job['error'] = ws_fail_job_said($job);
+        }
+
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
         // The hand-over and the second pair of eyes (assist_second.php).
         $card = ws_assist_second_card($card, $job);

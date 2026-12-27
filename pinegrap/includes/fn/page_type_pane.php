@@ -738,7 +738,7 @@ function pg_page_type_pane_request($user, $page_id)
         }
     }
 
-    if (check_edit_access($row['page_folder']) == false) {
+    if (pg_page_edit_access($row['page_id'], $row['page_folder']) == false) {
         log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
         $reply(403, array('ok' => false, 'message' => lang('Access denied.')));
     }
