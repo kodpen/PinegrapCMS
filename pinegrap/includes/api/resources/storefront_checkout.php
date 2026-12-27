@@ -53,7 +53,7 @@ function api_storefront_checkout_schema() {
 		'totals'      => 'StorefrontCheckoutTotals?',
 		'payment_required' => 'boolean?',
 		'store_credit'     => array('available' => 'integer', 'used' => 'boolean'),
-		'missing'     => array(array('field' => 'string', 'recipient_id' => 'integer?', 'message' => 'string')),
+		'missing'     => array(array('field' => 'string', 'recipient_id' => 'integer?', 'line_id' => 'integer?', 'message' => 'string')),
 		'messages'    => $cart['messages']
 	);
 
@@ -138,8 +138,9 @@ function api_storefront_checkout_columns() {
 }
 
 // What the website's checkout would still ask of the cart, each with the name
-// it is sent by. $recipients as the cart's answer tells them. Pure.
-function api_storefront_checkout_missing($order, $needs, $recipients, $offered, $filled, $today) {
+// it is sent by. $recipients as the cart's answer tells them, $forms as
+// pg_product_form_cart_missing() does. Pure.
+function api_storefront_checkout_missing($order, $needs, $recipients, $offered, $filled, $today, $forms = array()) {
 
 	$missing = array();
 	$names = array('billing_email_address' => 'email') + array_flip(api_storefront_checkout_columns());
@@ -168,6 +169,29 @@ function api_storefront_checkout_missing($order, $needs, $recipients, $offered, 
 		if (!empty($offered) && (!isset($offered[(int)$recipient['arrival_date_id']]) || pg_arrival_date_passed((string)$recipient['arrival_date'], $today))) {
 
 			$missing[] = array('field' => 'arrival_date_id', 'recipient_id' => $recipient['id'], 'message' => lang('Requested Arrival Date is required.'));
+
+		}
+
+	}
+
+	foreach ($missing as $key => $row) {
+
+		$missing[$key] = array('field' => $row['field'], 'recipient_id' => $row['recipient_id'], 'line_id' => null, 'message' => $row['message']);
+
+	}
+
+	// A field once a line, however many pieces leave it empty.
+	$told = array();
+
+	foreach ($forms as $form) {
+
+		$line_id = (preg_match('/\Aorder_item_([0-9]+)_/', $form['name'], $part) === 1) ? (int)$part[1] : null;
+
+		if (!isset($told[$line_id . ':' . $form['label']])) {
+
+			$told[$line_id . ':' . $form['label']] = true;
+			$missing[] = array('field' => 'form', 'recipient_id' => null, 'line_id' => $line_id,
+				'message' => api_storefront_plain(lang(array('string' => '{var:1} is required.', 'vars' => h($form['label'])))));
 
 		}
 
@@ -237,11 +261,12 @@ function api_storefront_checkout_state($order_id, $messages = array(), $credit =
 	$recipients = (ECOMMERCE_SHIPPING == true) ? $cart['recipients'] : array();
 	$offered = empty($recipients) ? array() : pg_arrival_dates_offered();
 	$text = function ($column) use ($order) { return (string)$order[$column]; };
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 	$tax = pg_order_tax_own($order_id);
 	$totals = null;
 	$vat_id = trim((string)pg_vat_order_id($order_id));
 	$missing = api_storefront_checkout_missing($order, pg_ship_to_address_needs($text('billing_country')), $recipients, $offered,
-		api_storefront_checkout_filled($order_id), date('Y-m-d'));
+		api_storefront_checkout_filled($order_id), date('Y-m-d'), pg_product_form_cart_missing($order_id));
 
 	// The sum exists once nothing that decides it is missing. The tax is not
 	// taken before: a delivery without an address yet would be taxed as none.

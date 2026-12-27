@@ -22,6 +22,7 @@ module: order_billing
 - What `submit_order.php` and `express_order.php` would refuse, each by the name a call sends (`field`, `recipient_id`): `pg_order_billing_missing()`, a recipient without a method, one without an arrival date while the store offers any. `tests/order_billing_test.php` holds the list against `submit_order.php`.
 - An arrival date no longer offered, or whose day is over, is asked again.
 - Not asked: the custom fields and forms of an express order page, since a call has no page.
+- `form` with `line_id`: a required answer of a product, or of a set's part, still empty (`pg_product_form_cart_missing()`); it is filled in on the website.
 - A gift card or a product with a form, put in on the website, is a message of type `error`, code `unsupported_cart`.
 
 ## Why is it cart_totals and not totals?

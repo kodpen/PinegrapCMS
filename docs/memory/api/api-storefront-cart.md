@@ -24,7 +24,7 @@ description: The cart over the storefront API (/storefront/cart, lines, coupon):
 ## What is refused?
 - `pg_add_to_cart_refusal()` (`add_to_cart.php`) for the site's button and the API: closed page, form pieces, stock, pre-order, open amount. A raised line is asked as an add of its new units; a line may always be lowered.
 - Minimum, maximum, the customer's maximum and stock sold meanwhile are not refused: the cart page's checks set the line, and `messages[]` says it once.
-- 422 `unsupported_cart`: a gift card, a product with form fields, a donation without a price, an event's ticket.
+- 422 `unsupported_cart`: a gift card, a product with form fields, a set of one, a donation without a price, an event's ticket.
 
 ## Where do the amounts come from?
 - `pg_cart_totals()` (`includes/fn/widgets_cart.php`), which the cart page prints too. No gift card and no surcharge: the checkout takes them.

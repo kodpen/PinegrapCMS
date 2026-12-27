@@ -135,6 +135,21 @@ function test_storefront_checkout_lists_what_is_missing()
 	pg_assert_same(array(), $fields($order, array(array('arrival_date_id' => null, 'arrival_date' => null) + $recipient)), 'a shop that offers none asks for none');
 }
 
+function test_storefront_checkout_names_the_empty_forms_of_its_products()
+{
+	$order = array_fill_keys(pg_order_billing_columns(), 'x');
+	$empty = function ($line, $piece, $label) { return array('name' => 'order_item_' . $line . '_quantity_number_' . $piece . '_form_field_7', 'label' => $label); };
+	$missing = api_storefront_checkout_missing($order, array('state' => false, 'zip_code' => false), array(), array(), true, '2027-01-01',
+		array($empty(12, 1, 'Text'), $empty(12, 2, 'Text'), $empty(12, 1, 'Cup: Name & date'), $empty(13, 1, 'Text')));
+
+	pg_assert_same(array(array('form', 12), array('form', 12), array('form', 13)), array_map(function ($row) { return array($row['field'], $row['line_id']); }, $missing), 'once a line and field');
+	pg_assert_contains('Cup: Name & date', $missing[1]['message'], 'plain text');
+
+	foreach (array_merge($missing, api_storefront_checkout_missing(array(), array('state' => true, 'zip_code' => true), array(), array(), false, '2027-01-01')) as $row) {
+		pg_assert_same(array_keys(api_storefront_checkout_schema()['missing'][0]), array_keys($row));
+	}
+}
+
 function test_storefront_checkout_routes_say_what_they_take()
 {
 	$routes = _storefront_checkout_routes();
