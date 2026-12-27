@@ -4,7 +4,8 @@
  *
  * Runs ws_change_covers_lay() in a process of its own, with the database,
  * the canvas and the file writer stood in for: message 12 carries a drawn
- * canvas, message 13 one whose picture nobody has drawn. Prints as JSON what
+ * canvas, message 13 one whose picture nobody has drawn, message 14 one with
+ * a text in its drawing. Prints as JSON what
  * was laid, saved and taken away, for tests/workspace_change_cover_test.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -36,7 +37,10 @@ function pg_image_editor_export_formats() { return array('jpeg', 'png'); }
 function ws_message($id) { return array('id' => $id, 'file_id' => $id, 'channel_id' => 2, 'file_name' => 'Cover.png', 'deleted_at' => 0); }
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_read_channel($viewer, $channel) { return true; }
-function ws_canvas_open_doc($file_id) { return (object) array('layers' => array()); }
+function ws_canvas_open_doc($file_id)
+{
+	return (object) array('layers' => ($file_id === 14) ? array((object) array('type' => 'svg', 'markup' => '<g><text>Sale</text></g>')) : array());
+}
 function ws_canvas_message_state($file_id) { return array('pending' => $file_id === 13); }
 function ws_canvas_draw_now($message) { $GLOBALS['cover_drawn']++; return false; }
 function ws_change_log($text) {}
@@ -71,5 +75,6 @@ $cover_canvas = function ($id) {
 $cover_laid = $cover_run(array('cover' => $cover_canvas(12), 'second' => $cover_canvas(12), 'pdf' => array('id' => 3, 'name' => 'a.pdf', 'new' => 1)));
 $cover_out = array('laid' => $cover_laid, 'saved' => $cover_saved);
 $cover_out['pending'] = $cover_run(array('cover' => $cover_canvas(12), 'second' => $cover_canvas(13)));
+$cover_out['said'] = array(ws_change_cover_said($cover_canvas(12)), substr(ws_change_cover_said($cover_canvas(14)), 0, 16));
 
 echo json_encode($cover_out + array('drawn' => $cover_drawn, 'forgotten' => $cover_forgotten));

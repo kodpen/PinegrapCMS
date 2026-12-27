@@ -35,7 +35,6 @@ function test_ws_change_cover_value()
 	}
 
 	pg_assert_same(0, ws_cp_canvas(12), 'a file');
-	pg_assert_same('cover: ' . lang('A canvas'), ws_cp_show($field, array('cover' => array('id' => 0, 'canvas' => 12))), 'told');
 }
 
 // An empty field that gets a canvas is a change, and a required one is filled.
@@ -142,6 +141,7 @@ function test_ws_change_cover_applied()
 	pg_assert_same(array('format' => 'png', 'folder' => 4), $out['saved'], 'with its layers, in the open folder');
 	pg_assert_true(isset($out['pending']['error']) && !isset($out['pending']['fields']), 'not drawn yet');
 	pg_assert_same(1, $out['drawn'], 'the server was asked to draw it');
+	pg_assert_same(array('A canvas', 'A canvas. 1 text'), $out['said'], 'told without its name, with the texts of its drawing');
 	pg_assert_same(array(90), $out['forgotten'], 'the first file goes when the second cannot be made');
 
 	$apply = pg_test_function_source('ws_change_apply');

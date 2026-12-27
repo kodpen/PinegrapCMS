@@ -4,7 +4,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 ---
 
 ## What can a person ask? (#20696)
-- In the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the title on the left". It reads the guide, draws drafts, looks at them and lays the good one on the canvas; the full size follows. "Undo" under the answer takes all of it back.
+- In the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the title on the left". It reads the guide, draws drafts, looks and lays the good one; the full size follows. "Undo" under the answer takes all of it back.
 - Photo > 3D > "Ask the assistant for a scene" opens the tab with "Draw a 3D scene on this canvas:" begun in an empty field (`drawing3dAskScene()`, `begin` of `pgAssistantTalk.mount()`).
 - Claude: `assistant-claude-3d-drawings.md`. A talk's design, a channel's canvas: `assistant-design-3d-drawings.md`.
 
