@@ -5,8 +5,9 @@
  * Runs ws_change_covers_lay() in a process of its own, with the database,
  * the canvas and the file writer stood in for: message 12 carries a drawn
  * canvas, message 13 one whose picture nobody has drawn, message 14 one with
- * a text in its drawing. Prints as JSON what
- * was laid, saved and taken away, for tests/workspace_change_cover_test.php.
+ * a text in its drawing. Files 71 and 73 are pictures drawn in a conversation
+ * without a message, 73 not drawn yet; 75 is in a closed one, 76 a site's
+ * file. Prints as JSON what was laid, saved and taken away, for tests/workspace_change_cover_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,6 +37,13 @@ function pg_folder_binned($id) { return false; }
 function pg_folder_edit_access($id, $user_id, $role) { return in_array($id, $GLOBALS['cover_edits'], true); }
 function pg_picture_load() {}
 function pg_image_editor_export_formats() { return array('jpeg', 'png'); }
+function ws_cp_canvas($value) { $canvas = is_array($value) ? ($value['canvas'] ?? 0) : 0; return (strpos((string) $canvas, 'file:') === 0) ? $canvas : (int) $canvas; }
+function ws_cp_file($id) { return array('id' => $id, 'name' => 'Drawn.png', 'folder' => 30, 'attachment' => 0); }
+function ws_cp_thumb($name) { return ''; }
+function ws_file_rows($ids) { return array(array('id' => $ids[0], 'name' => 'Drawn.png', 'folder' => ($ids[0] === 76) ? 4 : 30, 'attachment' => 0)); }
+function ws_files_opened($viewer, $rows) { return ($rows[0]['id'] === 75) ? array() : array($rows[0]['id'] => true); }
+function pg_files_places($rows) { return ($rows[0]['folder'] === 30) ? array($rows[0]['id'] => array('channel' => 2, 'note' => 0)) : array(); }
+function ws_talk_picture_copied($file, $folder, $user) { $GLOBALS['cover_copied'][] = array($file['id'], $folder); return array('id' => 91, 'name' => 'Drawn-1.png'); }
 function ws_message($id) { return array('id' => $id, 'file_id' => $id, 'channel_id' => 2, 'file_name' => 'Cover.png', 'deleted_at' => 0); }
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_read_channel($viewer, $channel) { return true; }
@@ -43,7 +51,7 @@ function ws_canvas_open_doc($file_id)
 {
 	return (object) array('layers' => ($file_id === 14) ? array((object) array('type' => 'svg', 'markup' => '<g><text>Sale</text></g>')) : array());
 }
-function ws_canvas_message_state($file_id) { return array('pending' => $file_id === 13); }
+function ws_canvas_message_state($file_id) { return array('pending' => ($file_id === 13) || ($file_id === 73)); }
 function ws_canvas_draw_now($message) { $GLOBALS['cover_drawn']++; return false; }
 function ws_change_log($text) {}
 function pg_drawing_3d_wanted($doc) { return false; }
@@ -84,5 +92,23 @@ foreach (array(array(array(4, 7), array(4, 7)), array(array(7), array(4, 7)), ar
 	list($cover_open, $cover_edits) = $cover_case;
 	$cover_out['folders'][] = ws_change_cover_folder(array('id' => 7, 'role' => 3), 3);
 }
+
+$cover_open = $cover_edits = array(4, 7);
+$cover_copied = array();
+$cover_forgotten_first = $cover_forgotten;
+$cover_drawn_first = $cover_drawn;
+$cover_viewer = array('id' => 7, 'role' => 2);
+$cover_out['drawn_file'] = array(
+	'laid'    => $cover_run(array('cover' => $cover_canvas('file:71'))),
+	'copied'  => $cover_copied,
+	'pending' => $cover_run(array('cover' => $cover_canvas('file:73'))),
+	'closed'  => $cover_run(array('cover' => $cover_canvas('file:75'))),
+	'copies'  => count($cover_copied),
+	'tried'   => $cover_drawn - $cover_drawn_first,
+	'refused' => array_map(function ($id) use ($cover_viewer) { return ws_change_cover_refusal($cover_viewer, 'file:' . $id, 3); }, array(71, 75, 76)),
+	'shown'   => array(ws_change_cover_shown('file:71', 2)['name'], ws_change_cover_shown('file:71', 9)['name']),
+);
+$cover_forgotten = $cover_forgotten_first;
+$cover_drawn = $cover_drawn_first;
 
 echo json_encode($cover_out + array('drawn' => $cover_drawn, 'forgotten' => $cover_forgotten));

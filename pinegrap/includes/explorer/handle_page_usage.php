@@ -27,24 +27,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/rename_follow.php');
 // directories. No host known (a run without a request) takes any.
 function pg_explorer_page_link_site()
 {
-    $hosts = array();
-
-    foreach (array('HOSTNAME_SETTING', 'HOSTNAME') as $constant) {
-        if (defined($constant) && ((string) constant($constant) !== '')) {
-            $hosts[] = pg_explorer_page_link_host(constant($constant));
-        }
-    }
-
     return array(
-        'hosts' => array_values(array_unique($hosts)),
+        'hosts' => pg_link_own_hosts(),
         'path' => defined('PATH') ? (string) PATH : '/',
         'languages' => function_exists('pg_tr_prefix_map') ? array_map('strval', array_keys(pg_tr_prefix_map())) : array());
-}
-
-// A host as it is compared: without letter case, a port and "www.".
-function pg_explorer_page_link_host($host)
-{
-    return preg_replace('~^www\.|:\d+$~', '', strtolower((string) $host));
 }
 
 // Whether what an address carries before the page's name leads to this
@@ -66,12 +52,12 @@ function pg_explorer_page_link_start_ours($start, $in_href, $site)
         $rest = substr($start, 6);
     } else {
         if (preg_match('~^(?:https?:)?//([^/?#]+)(/.*)$~is', $start, $parts)) {
-            if ($site['hosts'] && !in_array(pg_explorer_page_link_host($parts[1]), $site['hosts'], true)) {
+            if ($site['hosts'] && !in_array(pg_link_host_plain($parts[1]), $site['hosts'], true)) {
                 return false;
             }
 
             $start = $parts[2];
-        } elseif (preg_match('~^([^/?#]+\.[^/?#]+|localhost(?::\d+)?)(/.*)$~is', $start, $parts) && in_array(pg_explorer_page_link_host($parts[1]), $site['hosts'], true)) {
+        } elseif (preg_match('~^([^/?#]+\.[^/?#]+|localhost(?::\d+)?)(/.*)$~is', $start, $parts) && in_array(pg_link_host_plain($parts[1]), $site['hosts'], true)) {
             // A host typed without https:// in a plain text.
             $start = $parts[2];
         }
