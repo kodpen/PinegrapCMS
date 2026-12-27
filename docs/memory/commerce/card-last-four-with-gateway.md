@@ -20,7 +20,7 @@ module: order_card_data
 ## Who may?
 - Card data is removed from an order by somebody who may view card data: `pg_order_card_data_open_to()`, the rule of `pg_card_number_for_user()`. It holds for every order with a full card number or a security code, with a gateway or without.
 - `pg_order_card_data_split()` is the one place that says which selected orders are taken; the question (`view_orders.php`) and the action (`edit_orders.php`) both ask it. The right is the person's, not the order's: all of the selection or none of it. Only orders that hold card data (`pg_order_card_data_held_where()`, the SQL of `pg_card_data_needs_clearing()`) are counted as left out.
-- A filter compares the value the screen shows to that person: `pg_order_card_number_sql($user)` is what the Card Number filters of the Orders list and the Order Report compare (`orders-filters-one-module.md`, `order-report-filters.md`).
+- A filter compares the value the screen shows to that person: `pg_order_card_number_sql($user)` is what the Card Number filter of the Orders list compares (`orders-filters-one-module.md`). The Order Report's compares the last four digits for everybody (`card-number-filter-last-four.md`).
 - For anybody else the filter does nothing and the list does not draw Remove Card Data for Selected. A request that comes anyway is refused by the question and by the action: the text names the right by its label on Edit User ("View card data") and says how many of the selected orders hold card data.
 - The order status move, the export and the hourly sweep clear card data by themselves and ask nobody.
 
