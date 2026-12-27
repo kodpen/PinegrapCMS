@@ -305,6 +305,7 @@
 - counter-sale-order-history.md: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
 - counter-sale-order-screen.md: Order screen of a counter sale (type local): Walk-in customer, no Opt-In or IP row, the operator as "Sold by", Payment from the ERP receipts or "Paid at the counter"
 - counter-sale-overview.md: Start file of the counter sale notes (Create Order, add_order.php, type local): what the counter sale is and which note holds what
+- counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in [decision: here]
 - counter-sale-phone.md: Counter sale (add_order.php) on a phone: no F2/F4/F9 hints without a keyboard, one "Complete the sale" with the floating bar, placeholder "Barcode or product" (#12930)
 - counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629) [decision: here]
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
@@ -441,6 +442,7 @@
 - event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out [decision: decisions-made-product-64.md, decisions-made-schema-25.md, decisions-made-schema-29.md, decisions-made-schema-30.md]
 - exchange-rates-update.md: Update Exchange Rates (button and scheduled job) writes one Site Log line with the count, and a success notice only when a rate was written
 - explorer-handlers-hunt.md: The bug hunt of the File Manager's short link and folder settings handlers (2026-12-10, #14815): the two faults fixed, what was read clean, what was left open
+- express-order-bundle-part-forms.md: Both Express Orders ask the product forms of a set's parts: where each form is drawn, how often, which posted field is taken, how an answer keeps its part, what it costs
 - express-order-code-with-purchase.md: Express Order and order preview: an offer, affiliate or gift card code typed and sent with the purchase button is taken first and the page shown again (#18837, #18855); which pages have the boxes
 - express-order-field-labels.md: Express order widget's accessible names: labels follow the walker's shipping_<rid>_ renames, fallback aria-labels for the quantity, offer code and custom arrival date boxes (#4799)
 - express-order-hunt.md: Express order widget bug hunt (#15958): pick lists kept on redraw, quantity side effects; what read clean (prices, recipients, totals, escaping, script text) and what was left

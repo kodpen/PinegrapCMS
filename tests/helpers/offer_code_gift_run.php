@@ -83,36 +83,18 @@ function db_items($sql) { return db_q(pg_numbers($sql))->fetchAll(\PDO::FETCH_AS
 function db_item($sql) { return db_q(pg_numbers($sql))->fetch(\PDO::FETCH_ASSOC) ?: null; }
 function db_value($sql) { $value = db_q(pg_numbers($sql))->fetchColumn(); return ($value === false) ? '' : $value; }
 
-// The named functions of a file, or the whole file without its includes.
-$take = function ($file, array $names = array()) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
-	$code = '';
-
-	foreach ($names as $name) {
-		$start = strpos($source, "\nfunction " . $name . '(');
-
-		if ($start !== false) {
-			$code .= substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start);
-		}
-	}
-
-	eval('namespace PgOfferCodeGift; ' . ($names ? $code : preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', $source)));
-};
-
-$take('offer_gift_stock.php');
-$take('order_offer_code.php');
-$take('ecommerce.php', array('pg_offer_code_key', 'pg_offer_codes_same', 'pg_offer_is_running', 'pg_order_used_offers'));
-$take('order_completion.php', array('pg_order_key_code'));
-$take('bundles.php', array('pg_bundle_cart_allowance', 'pg_bundle_stock_at_location', 'pg_bundle_stock_less_held'));
-$take('whatsapp_offer.php', array('pg_whatsapp_offer_usable', 'pg_whatsapp_offer_enabled'));
-$take('cart_ended_notices.php', array('pg_cart_ended_offer_ids', 'pg_cart_ended_keep', 'pg_cart_ended_notices', 'pg_cart_ended_offers_keep'));
-
-// These two load a module by themselves; it is here already.
-foreach (array('order_completion.php' => 'pg_order_complete_key_code', 'form_gives.php' => 'pg_form_give_key_code') as $file => $name) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
-	$start = strpos($source, "\nfunction " . $name . '(');
-	eval('namespace PgOfferCodeGift; ' . preg_replace('/^\s*require_once.*$/m', '', substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start)));
-}
+// The named functions of a file, or all of them, without its includes.
+require_once(__DIR__ . '/function_text.php');
+\pg_test_functions_define(array(
+	'includes/fn/offer_gift_stock.php' => array_keys(\pg_test_functions_of_file('includes/fn/offer_gift_stock.php')),
+	'includes/fn/order_offer_code.php' => array_keys(\pg_test_functions_of_file('includes/fn/order_offer_code.php')),
+	'includes/fn/ecommerce.php' => array('pg_offer_code_key', 'pg_offer_codes_same', 'pg_offer_is_running', 'pg_order_used_offers'),
+	'includes/fn/order_completion.php' => array('pg_order_key_code', 'pg_order_complete_key_code'),
+	'includes/fn/bundles.php' => array('pg_bundle_cart_allowance', 'pg_bundle_stock_at_location', 'pg_bundle_stock_less_held'),
+	'includes/fn/whatsapp_offer.php' => array('pg_whatsapp_offer_usable', 'pg_whatsapp_offer_enabled'),
+	'includes/fn/cart_ended_notices.php' => array('pg_cart_ended_offer_ids', 'pg_cart_ended_keep', 'pg_cart_ended_notices', 'pg_cart_ended_offers_keep'),
+	'includes/fn/form_gives.php' => array('pg_form_give_key_code'),
+), 'PgOfferCodeGift', function ($code) { return preg_replace('/^\s*require_once.*$/m', '', $code); });
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);

@@ -61,7 +61,7 @@ function test_privacy_gift_name_needs_the_phone_or_the_address()
 	$elsewhere = array('address_1' => 'Başka Cad. 9', 'city' => 'İzmir', 'state' => 'İzmir', 'zip_code' => '35000');
 
 	pg_assert_false(privacy_gift_test_matches($elsewhere), 'the name alone');
-	pg_assert_false(privacy_gift_test_matches($elsewhere + array('phone_number' => '0532 999 99 99')), 'the name and another number');
+	pg_assert_false(privacy_gift_test_matches($elsewhere + array('phone_number' => '0555 555 55 55')), 'the name and another number');
 
 	foreach (array('05321234567', '+90 532 123 45 67', '532 123 4567', '0090 (532) 123-45-67', '90 532 1234567') as $phone) {
 		pg_assert_true(privacy_gift_test_matches($elsewhere + array('phone_number' => $phone)), 'the name and the number as ' . $phone);

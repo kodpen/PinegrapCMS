@@ -297,6 +297,26 @@ function check_pr_growth_warnings(array $growth, array $listed, $limit)
 	return $warnings;
 }
 
+// One warning per new file below tests/ (path => content) that cuts product
+// functions out of their file by a list of names and runs them: it breaks
+// when another change makes one of them call a new function. The way to do
+// it is tests/helpers/function_text.php.
+function check_pr_copied_function_warnings(array $added)
+{
+	$warnings = array();
+
+	foreach ($added as $path => $content) {
+		$by_name = '/function (?:&\?)?[\'"] \. \$|\bpg_test_function_(?:source|text)\([^()\']*\$/';
+
+		if ((substr($path, -4) === '.php') && (strpos($content, 'eval(') !== false) && preg_match($by_name, $content)) {
+			$warnings[] = $path . ' copies functions out of a product file by a list of names; pg_test_functions_followed() or pg_test_functions_define() '
+				. 'also brings what they call (docs/memory/workflow/unit-test-copied-functions.md)';
+		}
+	}
+
+	return $warnings;
+}
+
 // What is wrong with the files a change touches (path => changed lines, from
 // check_pr_parse_numstat()), as a list of messages. pinegrap/data/config.php
 // fails on every branch: the diff is taken with --no-renames, so a rename to
@@ -915,6 +935,18 @@ if (!$exempt && !$identity_exempt) {
 
 	foreach (check_pr_growth_warnings(check_pr_parse_growth($numstat), check_pr_no_growth_files(), PG_CHECK_PR_GROWTH_LIMIT) as $message) {
 		fwrite(STDOUT, ($annotate ? '::warning title=Large file::' : 'WARNING: ') . $message . "\n");
+	}
+
+	$added = array();
+
+	foreach (explode("\0", (string) check_pr_git(array('-c', 'core.quotePath=false', 'diff', '--name-only', '-z', '--diff-filter=A', $merge_base, $head, '--', 'tests'))) as $path) {
+		if (substr($path, -4) === '.php') {
+			$added[$path] = (string) check_pr_git(array('show', $head . ':' . $path));
+		}
+	}
+
+	foreach (check_pr_copied_function_warnings($added) as $message) {
+		fwrite(STDOUT, ($annotate ? '::warning title=Copied functions::' : 'WARNING: ') . $message . "\n");
 	}
 }
 

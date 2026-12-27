@@ -50,7 +50,7 @@ define('WS_SIDE_READ_SECONDS', 45);
 function ws_side_read_tool_names()
 {
     return array('search_records', 'read_record', 'read_site', 'read_module', 'read_report', 'read_page_as_visitor', 'read_posts',
-        'read_channel', 'read_task', 'search_messages', 'list_mail', 'read_mail_conversation', 'read_flow_runs', 'list_waiting');
+        'read_channel', 'read_task', 'search_messages', 'list_mail', 'read_mail_conversation', 'read_flow_runs', 'list_waiting', 'read_memory');
 }
 
 /**
@@ -136,10 +136,14 @@ function ws_side_read_open($row, &$state, $args)
         return array('error' => 'There is nothing this request may read aside.');
     }
 
+    // The site's limits and style hold for what is read apart as well: the
+    // memory of the request's own place, first, as it stands from read to read.
+    $memory = ws_assistant_memory_told($row, ws_ai_viewer((int) ($row['requested_by'] ?? 0)));
+
     $state['aside'] = array(
         'messages' => array(
             array('role' => 'system', 'content' => ws_side_read_system()),
-            array('role' => 'user', 'content' => ws_ai_moment_line() . "\n\nThe question:\n" . pg_ai_data_block('request', mb_substr($question, 0, 4000))),
+            array('role' => 'user', 'content' => implode("\n", array_merge($memory, array(ws_ai_moment_line()))) . "\n\nThe question:\n" . pg_ai_data_block('request', mb_substr($question, 0, 4000))),
         ),
         'turns'    => 0,
         'read'     => array(),

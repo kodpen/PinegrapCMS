@@ -147,6 +147,7 @@ foreach ((db_items(pg_ad_list_select() . ($conditions ? " WHERE " . implode(' AN
 
 $list = pg_list_table_printed(array(
     'list' => 'view_ads',
+    'records' => 'ad',
     'columns' => $columns,
     'levels' => $sort_levels,
     'rows' => $list_rows,

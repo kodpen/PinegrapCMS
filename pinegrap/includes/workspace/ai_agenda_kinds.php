@@ -316,15 +316,16 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
  * Whether a new submission may be made from these answers: each named field
  * is a text field of the form (text box, text area, e-mail address) with a
  * valid address where it takes one, and a completed record leaves no
- * required field empty. Fields of other kinds (choices, uploads, dates) are
+ * required field empty. Fields of other kinds (choices, dates) are
  * filled on the submitted form's screen. Pure but for lang().
  *
  * @param array $fields   the form's writable fields (pg_submitted_form_fields())
  * @param array $answers  field name => text
  * @param bool  $complete
+ * @param array $files    upload field name => array(id): an answer as well
  * @return string why not, or ''
  */
-function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
+function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
     $text = array();
 
@@ -349,7 +350,7 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
     }
 
     foreach ((array) $fields as $field) {
-        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '')) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
@@ -787,8 +788,9 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
     });
 
     $answers = (array) ($values['answers'] ?? array());
-    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']));
+    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']), (array) ($values['files'] ?? array()));
 
+    $refusal = ($refusal !== '') ? $refusal : ws_cp_files_refusal($viewer, (int) $form['page_id'], $values['files'] ?? array());
     $refusal = ($refusal !== '') ? $refusal : ws_ai_agenda_form_customer($viewer, $values, $all)['error'];
 
     if ($refusal !== '') {
@@ -873,7 +875,8 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         $fields[$i]['number_read'] = true;
     }
 
-    pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, array());
+    $files = ws_cp_new_files($fields, $values['files'] ?? array());
+    pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, $files);
     $errors = $liveform->field_error_texts();
 
     if ($errors) {
@@ -882,7 +885,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => strip_tags((string) current($errors)), 'id' => 0);
     }
 
-    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, array(), false, $named['customer']);
+    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, $files, false, $named['customer']);
     $liveform->remove_form();
 
     if ($created === false) {
@@ -981,7 +984,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
 
         // Narrowed before the limit, or a user's own calendar older than the
         // newest ones would not be found.
-        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events" . ws_ai_changed_sql('calendars') . "
             FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
     }
 
@@ -997,7 +1000,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
         : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
-    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . "
+    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . ws_ai_changed_sql('bookings', 'b') . "
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
 
