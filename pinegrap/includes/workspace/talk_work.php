@@ -68,17 +68,18 @@ function ws_ai_tw_kinds()
 
     $kinds['message_mark'] = $on_message(lang('Message mark'), $scopes['message_mark']['scopes'][0], array(
         'mark' => array('enum', array('decision', 'note', 'none'), lang('Marked as'), '__mark'),
-    ), 'Marks a message as a decision or a note of its channel, none takes the mark off: id is the message\'s, the number in <#message:ID>. It then reads as marked by the person who applies it, so propose it only for what was really decided and never for your own words. Asked every time', array('person_only' => true));
+    ), 'Marks a message as a decision or a note of its channel, none takes the mark off: id is the message\'s, the number in <#message:ID>. It then reads as marked by the person who applies it, so propose it only for what was really decided and never for your own words. Asked every time', array('area' => 'channels', 'hint' => 'decision, note', 'person_only' => true));
 
     if (ws_task_work_ready()) {
         $kinds['message_task'] = $on_message(lang('Make a task'), $scopes['message_task']['scopes'][0], array(
             'item' => array('int', array(0, 999), lang('Checklist item'), ''),
-        ), 'Makes one item of a message\'s checklist ("- [ ] " lines) a task in the message\'s channel: id is the message\'s, item counted from 0 in the message\'s order. The item\'s words are read as /task reads them (people, days, times), and the item then shows the task. Work a message only tells of is a new task with the message in refs');
+        ), 'Makes one item of a message\'s checklist ("- [ ] " lines) a task in the message\'s channel: id is the message\'s, item counted from 0 in the message\'s order. The item\'s words are read as /task reads them (people, days, times), and the item then shows the task. Work a message only tells of is a new task with the message in refs', array('area' => 'tasks', 'hint' => 'message\'s item to task'));
     }
 
     if (ws_approvals_ready()) {
         $kinds['approval'] = array(
             'label'      => lang('Approval request'),
+            'area'       => 'tasks',
             'right'      => '',
             'tag'        => '',
             'scope'      => $scopes['approval']['scopes'][0],

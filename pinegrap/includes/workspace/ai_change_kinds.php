@@ -4,7 +4,8 @@
  *
  * Workspace - Pinegrap AI: the rules of a kind of change, given when needed.
  *
- * propose_change names every kind a person may change in one short line. The
+ * propose_change names every kind a person may change by its key, an area a
+ * line (ws_ai_change_areas()), with a word where the key does not say it. The
  * fields and rules of a kind are long, and a step is sent all of them again,
  * so only the kinds a request is about have theirs in the tool: the ones its
  * tags, its screen, its words or the lines before it name
@@ -13,8 +14,9 @@
  * no card, as a value written before its field was read may be wrong and
  * still fit (a price in whole units).
  *
- * A kind is a row of ws_change_types() and needs nothing here; 'words' in the
- * row adds everyday names to its label and its key.
+ * A kind is a row of ws_change_types() and needs nothing here: the row names
+ * its 'area', in 'hint' what the key does not say, and 'words' adds everyday
+ * names to its label and its key.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,6 +33,62 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * together; an answer that gives rules keeps under what a tool may answer.
  */
 define('WS_AI_CHANGE_KINDS_ROOM', 8300);
+
+/**
+ * The areas the kinds not told stand under, in the order they are listed: a
+ * row of ws_change_types() names its own in 'area', and in 'hint' a word or
+ * two where its key does not say what it is. For the model, so not
+ * translated. Pure.
+ *
+ * @return array area => title
+ */
+function ws_ai_change_areas()
+{
+    return array(
+        'products'     => 'Products and offers',
+        'orders'       => 'Orders',
+        'shipping'     => 'Shipping, taxes, currencies',
+        'accounting'   => 'Accounting',
+        'contacts'     => 'Contacts and e-mail',
+        'pages'        => 'Pages',
+        'site'         => 'Site',
+        'forms'        => 'Forms and records',
+        'translations' => 'Translations',
+        'calendar'     => 'Calendar and bookings',
+        'tasks'        => 'Tasks',
+        'board'        => 'Task board',
+        'notes'        => 'Notes',
+        'channels'     => 'Channels, tables, flows',
+        'own'          => 'The person\'s own',
+    );
+}
+
+/**
+ * The kinds not told, a line an area. A kind whose area is no known one is
+ * listed last under Other, so it is never left out. Pure.
+ *
+ * @param array $areas area => the keys, each with its hint
+ * @return string[]
+ */
+function ws_ai_change_areas_lines($areas)
+{
+    $lines = array();
+    $other = array();
+
+    foreach (ws_ai_change_areas() as $area => $title) {
+        if (!empty($areas[$area])) {
+            $lines[] = $title . ': ' . implode(', ', $areas[$area]);
+        }
+
+        unset($areas[$area]);
+    }
+
+    foreach ($areas as $keys) {
+        $other = array_merge($other, $keys);
+    }
+
+    return $other ? array_merge($lines, array('Other: ' . implode(', ', $other))) : $lines;
+}
 
 /**
  * The everyday names of the kinds most asked for, as word beginnings; several
@@ -231,10 +289,10 @@ function ws_ai_change_kinds_bulk($kinds)
 
 /**
  * What a call is answered when it names a kind whose rules the request was
- * not given: the rules, and no card. A second call of the same turn was
- * written before they were read and is not taken either. On the request's
- * last turn for a call it is taken as it is, but for an amount of money,
- * which is said to be missing.
+ * not given: its label, its actions and rules, and no card. A second call of
+ * the same turn was written before they were read and is not taken either. On
+ * the request's last turn for a call it is taken as it is, but for an amount
+ * of money, which is said to be missing.
  *
  * @param array    $row
  * @param array    $state by reference: kinds_told, kind => the step it was
@@ -293,6 +351,7 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     }
 
     $rules = array();
+    $names = array();
     $length = 0;
 
     foreach ($new as $kind) {
@@ -304,6 +363,7 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
         }
 
         $rules[] = $text;
+        $names[] = $kind . ' (' . (string) ($types[$kind]['label'] ?? $kind) . ')';
         $length += strlen($text);
         $state['kinds_told'][$kind] = $step;
 
@@ -314,6 +374,6 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
 
     return array(
         'rules' => $rules ? implode("\n", $rules) : 'They are in the answer above.',
-        'note'  => 'Nothing is proposed yet and nothing went wrong: these are the fields and rules of ' . implode(', ', $new ?: $kinds) . '. Make the call again, with the fields as they are told here.',
+        'note'  => 'Nothing is proposed yet and nothing went wrong: these are the fields and rules of ' . implode(', ', $names ?: $kinds) . '. Make the call again, with one of the actions and the fields as they are told here.',
     );
 }

@@ -322,6 +322,7 @@ function ws_assist_fn_kinds()
     return array(
         'form_new' => array(
             'label'    => lang('New form'),
+            'area'     => 'forms', 'hint' => 'the form itself',
             'right'    => '',
             'tag'      => 'page',
             'table'    => 'page',

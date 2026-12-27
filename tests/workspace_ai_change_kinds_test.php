@@ -70,6 +70,7 @@ function test_ws_ai_change_kinds_first_call_gets_the_rules()
 	$told = ws_ai_change_kinds_test_gate(array('id' => 1, 'ai_steps' => 2), $state, array('product'), array('price' => 50));
 
 	pg_assert_same('RULES OF product', $told['rules']);
+	pg_assert_contains('product (' . ws_change_types()['product']['label'] . ')', $told['note'], 'with the label its short line leaves out');
 	pg_assert_false(isset($told['error']), 'no failed try');
 	pg_assert_true(ws_ai_holds_answer('propose_change', $told), 'an answer of the same turn waits');
 	pg_assert_true(ws_ai_change_kinds_test_gate(array('id' => 1, 'ai_steps' => 2), $state, array('product')) !== null, 'a second call of the turn was written before they were read');
@@ -102,6 +103,124 @@ function test_ws_ai_change_kinds_on_the_last_turn()
 
 	pg_assert_same(null, ws_ai_change_kinds_test_gate($row, $state, array('contact'), array('first_name' => 'Ada')));
 	pg_assert_contains('No turn is left', ws_ai_change_kinds_test_gate($row, $state, array('product'), array('price' => 50))['error']);
+}
+
+// What propose_change says on a site with every kind there is.
+function ws_ai_change_kinds_test_guides()
+{
+	static $guides = null;
+
+	if ($guides === null) {
+		$guides = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' guides 2>&1'), true);
+	}
+
+	return (array) $guides;
+}
+
+// A kind not told is its key alone, on the line of its area, with a word where
+// the key does not say what it is.
+function test_ws_ai_change_kinds_by_area()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+	$areas = ws_ai_change_areas();
+	$named = array();
+
+	pg_assert_true(count($guides['kinds']) >= 100, 'every kind there is');
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		pg_assert_true(isset($areas[$entry['area'] ?? '']), $kind . ' says its area, a key of ws_ai_change_areas(), beside its label');
+		pg_assert_true(strlen($entry['hint'] ?? '') <= 40, $kind . ': a word or two');
+
+		// The memory has tools of its own.
+		if ($kind !== 'memory_record') {
+			$named[$entry['area']][] = $kind . (isset($entry['hint']) ? ' (' . $entry['hint'] . ')' : '');
+		}
+	}
+
+	pg_assert_same(array(), array_diff(array_keys($areas), array_keys($named)), 'no area without a kind');
+
+	foreach ($named as $area => $kinds) {
+		pg_assert_contains("\n" . $areas[$area] . ': ' . implode(', ', $kinds) . "\n", $guides['short'], $areas[$area]);
+	}
+
+	pg_assert_false(strpos($guides['short'], "\n- ") !== false, 'no kind has a line of its own');
+	pg_assert_same(array('Orders: order', 'Other: some_new, x (y)'), ws_ai_change_areas_lines(array('' => array('some_new'), 'nope' => array('x (y)'), 'orders' => array('order'))), 'a kind with no known area is listed all the same');
+}
+
+// A kind that is made in, or from, a record of another area says so in its key
+// or in the words beside it: its own area's line would not lead to it.
+function test_ws_ai_change_kinds_say_the_record_of_another_area()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+	$met = array();
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		foreach ((array) ($entry['required'] ?? array()) as $field) {
+			$of = preg_replace('/_ids?$/', '', $field);
+
+			if (($of !== $field) && isset($guides['kinds'][$of]) && ($guides['kinds'][$of]['area'] !== $entry['area'])) {
+				$met[] = $kind;
+				pg_assert_contains($of, $kind . ' ' . ($entry['hint'] ?? ''), $kind . ' needs a ' . $of . ' and says so');
+			}
+		}
+	}
+
+	pg_assert_true(in_array('note_word', $met, true), 'a note sent to a channel is one of them: ' . implode(', ', $met));
+}
+
+// Who reads every kind whole reads no word of the areas.
+function test_ws_ai_change_kinds_whole_guide_as_it_was()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+
+	pg_assert_true(strlen($guides['whole']) > 60000, 'the whole guide');
+	pg_assert_same($guides['plain'], $guides['whole'], 'the same with and without the areas');
+
+	foreach (ws_ai_change_areas() as $title) {
+		pg_assert_false(strpos($guides['whole'], "\n" . $title . ': ') !== false, $title);
+	}
+}
+
+// The rules hold what the short line leaves out: the actions with the fields.
+function test_ws_ai_change_kinds_rules_name_the_actions()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		pg_assert_true((string) $entry['label'] !== '', $kind . ' has a label');
+
+		if ($kind !== 'memory_record') {
+			pg_assert_same(0, strpos($guides['told'][$kind], '- ' . $kind . ' (' . implode(', ', $entry['actions']) . '): '), $kind);
+			pg_assert_contains($guides['told'][$kind], $guides['whole'], $kind . ' is told in the words of the whole guide');
+		}
+	}
+}
+
+// An action a kind does not have: the kind not told yet is answered with its
+// rules and the actions it takes, a told one with its actions.
+function test_ws_ai_change_kinds_an_action_it_does_not_have()
+{
+	if (!function_exists('ws_ai_change_kinds_test_propose')) {
+		eval(str_replace(
+			array('function ws_ai_propose_change(', 'ws_ai_asker($row)', 'ws_ai_change_kinds_gate('),
+			array('function ws_ai_change_kinds_test_propose(', "array('id' => 3)", 'ws_ai_change_kinds_test_gate('),
+			pg_test_function_source('ws_ai_propose_change')
+		));
+	}
+
+	$state = array('change_kinds' => array());
+	$call = array('type' => 'stock', 'action' => 'delete', 'id' => 5);
+	$first = ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 1), $state, $call);
+
+	pg_assert_same('RULES OF stock', $first['rules'] ?? '');
+	pg_assert_contains('A stock takes these actions: update.', $first['note']);
+	pg_assert_false(isset($first['error']), 'no failed try');
+
+	$second = ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 2), $state, $call);
+	pg_assert_same(array('error' => 'A stock takes these actions: update.'), $second);
+
+	$whole = array();
+	pg_assert_same($second, ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 1), $whole, $call), 'as before for who was given every rule');
 }
 
 function test_ws_ai_change_kinds_are_asked_before_a_card()

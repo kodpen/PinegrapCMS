@@ -184,6 +184,7 @@ function ws_change_types()
     $types = array(
         'product' => array(
             'label'    => lang('Product'),
+            'area'     => 'products',
             'right'    => 'ecommerce',
             'tag'      => 'product',
             'table'    => 'products',
@@ -333,6 +334,7 @@ function ws_change_types()
         ),
         'stock' => array(
             'label'   => lang('Stock'),
+            'area'    => 'products',
             'right'   => 'ecommerce',
             'tag'     => 'product',
             'table'   => 'products',
@@ -344,6 +346,7 @@ function ws_change_types()
         ),
         'order' => array(
             'label'   => lang('Order'),
+            'area'    => 'orders', 'hint' => 'ship, paid, refund',
             'right'   => 'ecommerce',
             'tag'     => 'order',
             'table'   => 'orders',
@@ -401,6 +404,7 @@ function ws_change_types()
         ),
         'contact' => array(
             'label'    => lang('Contact'),
+            'area'     => 'contacts',
             'right'    => 'contacts',
             'tag'      => 'contact',
             'table'    => 'contacts',
@@ -455,6 +459,7 @@ function ws_change_types()
         ),
         'erp_account' => array(
             'label'    => lang('ERP account'),
+            'area'     => 'accounting', 'hint' => 'customer or supplier',
             'right'    => 'erp',
             'tag'      => 'erp_account',
             'table'    => 'erp_accounts',
@@ -506,6 +511,7 @@ function ws_change_types()
         // never one of these.
         'erp_quote' => array(
             'label'   => lang('Sales quote'),
+            'area'    => 'accounting', 'hint' => 'sales quote',
             'right'   => 'erp',
             'tag'     => 'erp_quote',
             'table'   => 'erp_quotes',
@@ -552,6 +558,7 @@ function ws_change_types()
         // e-document, e-mailed and paid (change_erp_invoice.php).
         'erp_invoice' => array(
             'label'      => lang('Invoice'),
+            'area'       => 'accounting', 'hint' => 'new, issue, payment',
             'right'      => 'erp',
             'tag'        => 'invoice',
             'table'      => 'erp_invoices',
@@ -587,6 +594,7 @@ function ws_change_types()
         ),
         'product_group' => array(
             'label'    => lang('Product group'),
+            'area'     => 'products', 'hint' => 'category',
             'right'    => 'ecommerce',
             'tag'      => 'product_group',
             'table'    => 'product_groups',
@@ -623,6 +631,7 @@ function ws_change_types()
         // products, changed as those.
         'variant_set' => array(
             'label'    => lang('Variant set'),
+            'area'     => 'products',
             'right'    => 'ecommerce',
             'tag'      => 'product_group',
             'table'    => 'product_groups',
@@ -686,6 +695,7 @@ function ws_change_types()
         ),
         'channel' => array(
             'label'   => lang('Channel'),
+            'area'    => 'channels', 'hint' => 'summary',
             // No right of its own: whoever may post in the channel may write
             // its summary, as on the summary tab.
             'right'   => '',
@@ -701,6 +711,7 @@ function ws_change_types()
         // administrator or to themselves (ws_change_check()).
         'user' => array(
             'label'   => lang('User'),
+            'area'    => 'site', 'hint' => 'role',
             'right'   => 'users',
             'tag'     => 'user_account',
             'table'   => 'user',
@@ -721,6 +732,7 @@ function ws_change_types()
         // folder are tier 3 (visitors' links, who may open the page).
         'page' => array(
             'label'   => lang('Page'),
+            'area'    => 'pages', 'hint' => 'title, address',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',
@@ -759,6 +771,7 @@ function ws_change_types()
         // its create-only fields keep it a reversible change.
         'file' => array(
             'label'    => lang('File'),
+            'area'     => 'site', 'hint' => 'save, move, describe',
             'right'    => '',
             'tag'      => 'file',
             'table'    => 'files',
@@ -788,6 +801,7 @@ function ws_change_types()
         // its create-only fields keep it asked.
         'offer' => array(
             'label'    => lang('Offer'),
+            'area'     => 'products', 'hint' => 'discount, coupon',
             'right'    => 'ecommerce',
             'tag'      => 'offer',
             'table'    => 'offers',
@@ -819,6 +833,7 @@ function ws_change_types()
         // is deleted with its files and thread (ai_agenda_kinds.php).
         'form' => array(
             'label'   => lang('Form'),
+            'area'    => 'forms', 'hint' => 'a submission, a post',
             'right'   => 'forms',
             'tag'     => 'form',
             'table'   => 'forms',
@@ -861,6 +876,7 @@ function ws_change_types()
         // the event screen.
         'calendar_event' => array(
             'label'    => lang('Calendar Event'),
+            'area'     => 'calendar', 'hint' => 'on the site\'s calendars',
             'right'    => 'calendars',
             'tag'      => 'calendar_event',
             'table'    => 'calendar_events',
@@ -904,6 +920,7 @@ function ws_change_types()
         // and the cover change a task that is there.
         'task' => array(
             'label'    => lang('Task'),
+            'area'     => 'tasks',
             'right'    => '',
             'tag'      => 'task',
             'table'    => 'ws_tasks',
@@ -953,6 +970,7 @@ function ws_change_types()
         // an assistant (delegation.php) the task is that one unless named.
         'task_note' => array(
             'label'    => lang('Task note'),
+            'area'     => 'tasks', 'hint' => 'comment on it',
             'right'    => '',
             'tag'      => 'task',
             'table'    => 'ws_task_notes',
@@ -973,6 +991,7 @@ function ws_change_types()
         // points at the task.
         'task_file' => array(
             'label'    => lang('Task file'),
+            'area'     => 'tasks', 'hint' => 'attach a file',
             'right'    => '',
             'tag'      => 'task',
             'table'    => 'ws_tasks',
@@ -992,6 +1011,7 @@ function ws_change_types()
         // changed in place, its whole text replaced (ai_ws_writes.php).
         'note' => array(
             'label'    => lang('Workspace note'),
+            'area'     => 'notes', 'hint' => 'text',
             'right'    => '',
             'tag'      => '',
             'table'    => 'ws_notes',
@@ -1013,6 +1033,7 @@ function ws_change_types()
         // action, flow or agent applies one.
         'setting' => array(
             'label'   => lang('Site Settings'),
+            'area'    => 'site', 'hint' => 'company details, formats',
             'right'   => '',
             'tag'     => '',
             'table'   => 'config',

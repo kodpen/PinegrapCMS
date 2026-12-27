@@ -41,6 +41,7 @@ function ws_memory_record_kind($scope)
 {
     return array(
         'label'    => lang('Memory'),
+        'area'     => 'own',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scope,

@@ -76,6 +76,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (!defined('CALENDARS') || (CALENDARS === true)) {
         $kinds['calendar'] = array(
             'label'    => lang('Calendar'),
+            'area'     => 'calendar',
             'right'    => 'calendars',
             'tag'      => '',
             'scope'    => $scopes['calendar']['read'],
@@ -94,6 +95,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
         $kinds['booking'] = array(
             'label'      => lang('Booking'),
+            'area'       => 'calendar', 'hint' => 'an appointment',
             'right'      => '',
             'tag'        => '',
             'scope'      => $scopes['booking']['read'],

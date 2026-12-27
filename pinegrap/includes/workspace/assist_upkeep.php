@@ -69,6 +69,7 @@ function ws_assist_up_types()
         // A comment published or hidden, answered, or deleted.
         'comment' => array(
             'label'   => lang('Comment'),
+            'area'    => 'pages', 'hint' => 'show, hide, reply',
             'right'   => '',
             // Read with the scope of GET /comments; proposed with the
             // Workspace's own, since a person decides it.
@@ -87,6 +88,7 @@ function ws_assist_up_types()
         // An address of the 404 log sent on to a page of the site.
         'redirect' => array(
             'label'   => lang('Redirection'),
+            'area'    => 'pages', 'hint' => 'address not found',
             'right'   => '',
             'tag'     => '',
             'table'   => 'not_found_log',
