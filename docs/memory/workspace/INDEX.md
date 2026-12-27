@@ -165,6 +165,7 @@
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
 - assistant-booking-rooms.md: The assistants read rooms and devices of bookings and a service's needs, and propose changes to them as cards: kinds booking_room and booking_needs, their lines, who applies, always asked
+- assistant-bulk-card-told.md: What Pinegrap AI is told of a card of many rows (orders, tasks, plan items): records and rows counted apart, the records of each step by name, refused rows; the later turn and read_card
 - assistant-bulk-work.md: Work given out or changed as one bulk card (AA5): task and plan_item rows, tasks changed by filter or hand-over, refused rows named, one row applied alone, Undo of the whole card
 - assistant-canvas-3d-drawings.md: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide, draw_3d, the add drawing3d of change_canvas, words on a thing (on), names d1 d2, the limits, what is told where 3D is off
 - assistant-canvas-live.md: change_canvas on the canvas a person has open is applied by their browser inside the request: the ask, who takes it, the wait and its ends, what the assistant is told, and what is late
@@ -869,6 +870,7 @@
 - site-content-look.md: The look for the same subject before an assistant writes a new article: when draft_post is held, what similar_content in the API answer is, how two articles are compared, what is not held and why
 - site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate [decision: here]
+- site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
