@@ -499,7 +499,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         $refusal = ws_assist_pn_check($viewer, 'page_new', 'delete', $record, array());
 
         if (($refusal === '') && !ws_change_recycle_ready()) {
-            $refusal = lang('This site has no recycle bin, so a page is not deleted from here.');
+            $refusal = lang('This site has no Recycle Bin, so a page is not deleted from here.');
         }
 
         $binned = ($refusal === '') ? pg_recycle_page((int) $record['id'], $viewer) : array('status' => 'error', 'message' => $refusal);

@@ -927,6 +927,7 @@ function pg_form_reply_request_thread($submitted_form_id, $request)
 
     $host = preg_replace('/[^a-z0-9.\-]/', '', strtolower($host));
     $message_id = pg_form_reply_message_id_prefix() . (int) $submitted_form_id . '.' . bin2hex(random_bytes(8)) . '@' . (($host !== '') ? $host : 'localhost');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $answered = ws_mail_reply_answered((int) $request['conversation']['id']);
 
     return array('message_id' => $message_id, 'answered' => $answered, 'headers' => ws_mail_reply_headers($answered, $message_id));
@@ -955,6 +956,7 @@ function pg_form_reply_request_write($request, $thread, $user_id, $to, $subject,
     $conversation_id = (int) $conversation['id'];
     $now = time();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $written = db_q(
         "INSERT INTO ws_mail_items (
             box_id, conversation_id, direction, rfc_message_id, rfc_message_hash, in_reply_to, reference_ids,

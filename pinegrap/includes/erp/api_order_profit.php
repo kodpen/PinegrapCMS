@@ -30,6 +30,7 @@ if (!defined('PG_ERP_ENTRY')) {
     define('PG_ERP_ENTRY', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profitability.php');
 
 /**
@@ -73,13 +74,15 @@ function erp_api_profit_figures_out_schema()
  * @param int        $order_id
  * @param array|null $profit  erp_order_profit row
  * @param array      $costs   erp_order_costs rows: kind, source, source_ref, amount
+ * @param mixed      $order_number  orders.order_number
  * @return array
  */
-function erp_api_order_profit_present($order_id, $profit, $costs)
+function erp_api_order_profit_present($order_id, $profit, $costs, $order_number = '')
 {
     $computed = is_array($profit);
     $out = array(
         'order_id' => (int) $order_id,
+        'order_number' => api_record_number($order_number, 'orders:read'),
         'computed' => $computed,
         'currency' => function_exists('erp_base_currency') ? erp_base_currency() : '',
         'channel' => $computed ? (string) $profit['channel'] : null,
@@ -133,6 +136,7 @@ function erp_api_order_profit_schema()
 {
     return array(
         'order_id' => 'integer',
+        'order_number' => 'string?',
         'computed' => 'boolean',
         'currency' => 'string',
         'channel' => 'string?',
@@ -313,7 +317,7 @@ function erp_api_orders_profit($params)
 
     $order_id = (int) $params['id'];
 
-    $order = db_item("SELECT id, status" . pg_order_card_rate_select_sql() . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
+    $order = db_item("SELECT id, order_number, status" . pg_order_card_rate_select_sql() . " FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
 
     if (!is_array($order)) {
         api_fail_not_found(lang('Order'));
@@ -339,7 +343,7 @@ function erp_api_orders_profit($params)
         }
     }
 
-    api_ok(erp_api_order_profit_present($order_id, $profit, $costs));
+    api_ok(erp_api_order_profit_present($order_id, $profit, $costs, $order['order_number']));
 }
 
 function erp_api_profitability($params)

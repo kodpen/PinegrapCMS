@@ -29,12 +29,14 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // A booking row as the API shows it. $services and $staff are
-// pg_booking_agenda_services() and pg_booking_agenda_staff(). The manage
-// token never leaves the site. Pure.
-function api_booking_present($row, $services, $staff) {
+// pg_booking_agenda_services() and pg_booking_agenda_staff(), $took the rooms
+// and devices of this booking (pg_booking_resource_uses()). The manage token
+// never leaves the site. Pure.
+function api_booking_present($row, $services, $staff, $took = array()) {
 
 	$service_id = (int)$row['service_id'];
 
@@ -73,6 +75,11 @@ function api_booking_present($row, $services, $staff) {
 		'paid_at'      => ($deposit['paid_at'] > 0) ? api_time($deposit['paid_at']) : null,
 		'deposit_state'    => pg_booking_deposit_state_name($deposit),
 		'deposit_refunded' => ($deposit['order_id'] > 0) ? (int)($deposit['back']['back'] ?? 0) : null,
+		'resources'    => array_map(function ($resource) {
+
+			return array('id' => (int)$resource['id'], 'name' => (string)$resource['name'], 'customer_sees' => ((int)$resource['customer_sees'] === 1));
+
+		}, array_values((array)$took)),
 		'created_at'   => api_time($row['created_at']),
 		'updated_at'   => api_time($row['updated_at']),
 	);
@@ -103,8 +110,21 @@ function api_booking_schema() {
 		'paid_at'      => 'datetime?',
 		'deposit_state'    => 'string?',
 		'deposit_refunded' => 'integer?',
+		'resources'    => 'BookingTaken[]',
 		'created_at'   => 'datetime?',
 		'updated_at'   => 'datetime?',
+	);
+
+}
+
+// A room or device a booking took. customer_sees false: its name is for the
+// staff alone.
+function api_booking_taken_schema() {
+
+	return array(
+		'id'            => 'integer',
+		'name'          => 'string',
+		'customer_sees' => 'boolean',
 	);
 
 }
@@ -253,7 +273,9 @@ function api_booking_answer($id, $scope, $status_code = 200) {
 	$row = api_booking_load_or_fail($id, $scope);
 	$row = pg_booking_deposit_rows(array($row))[0];
 
-	api_ok(api_booking_present($row, pg_booking_agenda_services(), pg_booking_agenda_staff()), $status_code);
+	$took = pg_booking_resource_uses(array((int)$row['id']));
+
+	api_ok(api_booking_present($row, pg_booking_agenda_services(), pg_booking_agenda_staff(), $took[(int)$row['id']] ?? array()), $status_code);
 
 }
 
@@ -320,6 +342,12 @@ function api_bookings_list_for($owner, $params) {
 
 	}
 
+	if (isset($params['resource_id'])) {
+
+		$where[] = pg_booking_took_one_sql($params['resource_id']);
+
+	}
+
 	if (isset($params['from'])) {
 
 		$where[] = "bookings.start_at >= '" . (int)$params['from'] . "'";
@@ -367,11 +395,13 @@ function api_bookings_list_for($owner, $params) {
 
 	$staff = pg_booking_agenda_staff();
 
+	$took = pg_booking_resource_uses(array_column($rows, 'id'));
+
 	$out = array();
 
 	foreach (pg_booking_deposit_rows($rows) as $row) {
 
-		$out[] = api_booking_present($row, $services, $staff);
+		$out[] = api_booking_present($row, $services, $staff, $took[(int)$row['id']] ?? array());
 
 	}
 
@@ -439,7 +469,7 @@ function api_bookings_slots_for($owner, $params) {
 
 		}
 
-		$staff = pg_booking_move_targets(pg_booking_agenda_staff(), $booking, $scope);
+		$staff = pg_booking_move_targets(pg_booking_agenda_staff(), $booking, $scope, $services[$service_id]);
 
 	} else {
 
@@ -459,7 +489,8 @@ function api_bookings_slots_for($owner, $params) {
 
 		}
 
-		$staff = api_bookings_offered_staff($scope);
+		// A service no staff member takes: its own times, under staff_id 0.
+		$staff = pg_booking_agenda_takers($services[$service_id], api_bookings_offered_staff($scope), $scope);
 
 	}
 
@@ -479,7 +510,7 @@ function api_bookings_slots_for($owner, $params) {
 
 	foreach ($staff as $id => $member) {
 
-		if (in_array($service_id, $member['service_ids'], true)) {
+		if (in_array($service_id, $member['service_ids'], true) || pg_booking_unstaffed($services[$service_id])) {
 
 			$starts[$id] = $booking
 				? pg_booking_move_slots($booking, $services[$service_id], $member, $day, $now)
@@ -508,7 +539,7 @@ function api_bookings_create($params) {
 
 	$fields = array(
 		'service_id' => (int)$params['service_id'],
-		'staff_id'   => (int)$params['staff_id'],
+		'staff_id'   => api_booking_create_staff($params),
 		'start_at'   => (int)$params['start_at'],
 		'name'       => isset($params['name']) ? (string)$params['name'] : '',
 		'email'      => isset($params['email']) ? (string)$params['email'] : '',
@@ -518,7 +549,7 @@ function api_bookings_create($params) {
 
 	$services = api_bookings_offered_services();
 
-	$staff = api_bookings_offered_staff($scope);
+	$staff = pg_booking_agenda_takers($services[$fields['service_id']] ?? null, api_bookings_offered_staff($scope), $scope);
 
 	foreach (pg_booking_agenda_check($fields, $services, $staff) as $field => $message) {
 
@@ -679,6 +710,23 @@ function api_bookings_status($params) {
 
 }
 
+// The staff id a create call asks for: 0 when it is left out, which
+// pg_booking_agenda_check() takes only for a service no staff member takes. Pure.
+function api_booking_create_staff($params) {
+
+	return isset($params['staff_id']) ? (int)$params['staff_id'] : 0;
+
+}
+
+// Whether a move that names no time would take the booking from a staff member
+// to none or back: only a call that sends start too does that. Pure.
+function api_booking_move_crosses($params, $row) {
+
+	return isset($params['staff_id']) && !isset($params['start'])
+		&& (((int)$params['staff_id'] === 0) !== ((int)$row['staff_id'] === 0));
+
+}
+
 // Where a move takes the booking: what the call leaves out stays as the
 // booking has it. day is the start's in the site's zone. Pure.
 function api_booking_move_choice($params, $row) {
@@ -768,7 +816,13 @@ function api_bookings_move($params) {
 
 	}
 
-	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope);
+	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope, $service);
+
+	if (isset($targets[$choice['staff_id']]) && api_booking_move_crosses($params, $row)) {
+
+		api_fail_validation(lang('Send start too: staff_id alone does not take a booking from a staff member to none or back.'), 'start');
+
+	}
 
 	$tell = !isset($params['notify']) || (bool)$params['notify'];
 

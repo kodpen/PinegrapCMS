@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // Runs $script over the sources of $functions, with the accounts $disabled
 // disabled. The script echoes JSON; null when PHP cannot be started again.
@@ -43,11 +43,7 @@ function ws_change_viewer_for_id($id) { return ((int) $id > 0) ? ws_viewer(array
 function pg_user_id_is_disabled($id) { return in_array((int) $id, $GLOBALS['disabled'], true); }
 PHP;
 
-	$sources = '';
-
-	foreach ($functions as $function) {
-		$sources .= pg_test_function_source($function) . "\n";
-	}
+	$sources = implode("\n", pg_test_functions_followed($functions, $setup . $script));
 
 	file_put_contents($file, '<?php' . "\n" . $setup . "\n"
 		. '$GLOBALS[\'disabled\'] = ' . var_export($disabled, true) . ";\n"
@@ -76,7 +72,7 @@ function test_workspace_assistant_disabled_reader_channel()
 			array("id" => 2, "requested_by" => 8, "status" => "queued"),
 			array("id" => 3, "requested_by" => 7, "status" => "queued")); }
 		function ws_app_reads_channel($viewer, $channel) { return !empty($viewer["member"]) && ($viewer["id"] !== 7); }
-		$asker = ws_claude_channel_asker(array("id" => 30));
+		$asker = ws_claude_channel_asker(array("id" => 30), 0);
 		echo json_encode(array("asker" => $asker ? $asker["id"] : null));';
 
 	foreach (array(array(array(), 9, 'all enabled: the first request\'s asker'), array(array(9), 8, 'a disabled asker: the next request\'s asker'), array(array(9, 8), null, 'nobody left: null')) as $case) {
@@ -112,9 +108,10 @@ function test_workspace_assistant_disabled_reader_task_of_a_run()
 // The kinds of change and the records of a request are its asker's.
 function test_workspace_assistant_disabled_reader_request()
 {
-	$script = 'function lang($text) { return $text; }
+	$script = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+		function lang($text) { return $text; }
 		function api_fail_not_found($what) { echo json_encode(array("asker" => 0, "missing" => $what)); exit(0); }
-		$asker = ws_api_claude_asker(array("requested_by" => 9));
+		$asker = ws_api_claude_asker(array("id" => 0, "requested_by" => 9));
 		echo json_encode(array("asker" => $asker["id"], "missing" => ""));';
 
 	foreach (array(array(array(), array('asker' => 9, 'missing' => '')), array(array(9), array('asker' => 0, 'missing' => 'Request'))) as $case) {

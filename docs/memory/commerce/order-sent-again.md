@@ -7,7 +7,7 @@ module: order_send_again, order_send_again_make
 ## How is a parcel sent again?
 - "Send again" in the three-dots menu of View Order opens a dialog: the delivery (only when there are several), its lines with a quantity box each, the reason, the address read-only with "Change". The press makes an order at no price and opens it.
 - The new order names the one the button was pressed on (`orders.follows_order_id`) and the reason (`orders.follows_kind`: `resend_broken`, `resend_lost`, `resend_wrong`, `resend_other`). One order may be sent again more than once.
-- `includes/fn/order_send_again.php` reads and draws, View Order loads it; `order_send_again_make.php` checks the sent form and makes the order, loaded only by the press. The order itself is written by `order_follow.php`.
+- `includes/fn/order_send_again.php` reads and draws, View Order loads it; `order_send_again_make.php` checks the sent form and makes the order, loaded only by the press. The order itself is written by `order_follow.php`. Which order follows which is named by `order_follow_names.php` (`order-follow-named.md`).
 
 ## When is it refused?
 - A marketplace's order (`marketplace_order_map` or the order's type), an order that is not completed, one whose customer was erased, one nothing was shipped of. The button is not drawn and the server refuses.

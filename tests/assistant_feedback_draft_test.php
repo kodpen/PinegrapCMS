@@ -332,7 +332,7 @@ JS
 	pg_assert_same('Changed', $out['after'], 'a refusal keeps the text');
 	pg_assert_same(array('include_site' => 1) + $send, array('include_site' => $out['second'][0]['include_site']) + $out['second'][0]);
 	pg_assert_same(array('action' => 'assistant_talk_decide', 'assistant' => 'ai', 'change_id' => 'feedback:1', 'decision' => 'sent'), $out['second'][1]);
-	pg_assert_same(' t · sent', $out['sent']);
+	pg_assert_same(" t\u{00A0}· sent", $out['sent']);
 	pg_assert_true($out['closed']);
 	pg_assert_same(array(0, 'empty'), $out['empty']);
 	pg_assert_same(array('dismiss'), array_column($out['dismissed'], 'decision'), 'Dismiss sends nothing');

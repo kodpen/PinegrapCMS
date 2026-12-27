@@ -172,10 +172,78 @@ function test_change_twins_the_model_is_told()
 {
 	$run = pg_test_twins_run('told');
 	pg_assert_true(strpos($run['same'], 'One card stands for it now') !== false);
-	pg_assert_true(strpos($run['same'], 'c1 of an earlier answer') !== false);
+	pg_assert_contains('c1 closes as a whole, marked "Replaced"', $run['same']);
+	pg_assert_contains('again true', $run['same']);
 	pg_assert_true(strpos($run['other'], 'One card stands for it now') !== false);
 	pg_assert_true(strpos($run['other'], 'earlier answer') === false, 'nothing is repeated');
 	pg_assert_true(strpos($run['again'], 'earlier answer') === false);
+}
+
+function test_change_twins_told_of_cards_a_bulk_change_replaces()
+{
+	$run = pg_test_twins_run('told_bulk');
+	pg_assert_contains('c1, c2, c3 close as a whole, marked "Replaced"', $run['told']);
+	pg_assert_contains('The person has nothing to do for it', $run['told']);
+	pg_assert_contains('never write that c1, c2, c3 still wait, must not be applied or must be removed', $run['told']);
+	pg_assert_contains('The moment your answer is sent with this card under it', $run['told'], 'nothing is gone before that');
+	pg_assert_same(array('pending', 'pending', 'pending'), $run['before']);
+	pg_assert_same(array('dismissed Replaced', 'dismissed Replaced', 'dismissed Replaced'), $run['after'], 'as it was told');
+	pg_assert_true(strpos($run['told'], 'again true') === false, 'only a new record can be asked for once more');
+}
+
+function test_change_twins_told_of_a_bulk_card_over_the_answer()
+{
+	$run = pg_test_twins_run('told_rows');
+	pg_assert_contains('c1 loses 1 of its rows to this answer and still waits with the other 2', $run['one']);
+	pg_assert_same(array('pending 13,14'), $run['one_left']);
+	pg_assert_contains('c1 loses 1 of its rows to this answer and still waits with the other 1', $run['two']);
+	pg_assert_contains('c1 closes as a whole, marked "Replaced"', $run['three'], 'the two cards together take every row');
+	pg_assert_same(array('pending 13,14'), $run['before']);
+	pg_assert_same(array('dismissed Replaced 13,14'), $run['after']);
+
+	pg_assert_same('', $run['dropped'], 'the other card of the answer still takes a row of it');
+	pg_assert_contains('c1 loses 1 of its rows', $run['alone'], 'one that is not kept is not counted');
+	pg_assert_contains('c1 of an earlier answer still waits as it is', $run['none']);
+}
+
+function test_change_twins_told_when_the_older_card_stays()
+{
+	$run = pg_test_twins_run('told_stays');
+
+	foreach (array('refused' => 'c1', 'refused_bulk' => 'c1', 'refused_new' => 'c2') as $case => $card) {
+		pg_assert_contains('Nothing of this call is kept, so it takes no card\'s place: ' . $card . ' of an earlier answer still waits as it is.', $run[$case], $case);
+	}
+
+	pg_assert_same('', $run['refused_other'], 'another record');
+	pg_assert_same(array('pending', 'pending'), $run['stands']);
+	pg_assert_same('', $run['refused_after'], 'a card of this answer took its place before');
+	pg_assert_contains('so that still waits beside them', $run['chain']);
+	pg_assert_true(strpos($run['job'], 'Replaced') === false, 'a job sets no card aside');
+	pg_assert_contains('c1 closes as a whole', $run['note'], 'a note\'s cards stand in the talk');
+	pg_assert_true(strpos($run['named'], 'Replaced') === false, 'a card other changes name stays');
+	pg_assert_contains('c5 closes as a whole', $run['corrected'], 'corrected by its handle, whatever its rows');
+
+	pg_assert_contains('Mug is not kept: no price. It takes no card\'s place then: c1', ws_ai_new_told(1, array('cards' => 0, 'twins' => 0,
+		'left' => array(array('name' => 'Mug', 'why' => 'no price.', 'stays' => ' It takes no card\'s place then: c1 of an earlier answer still waits as it is.'))), false));
+}
+
+// Each way a proposal is answered brings the words.
+function test_change_twins_told_wherever_a_proposal_is_answered()
+{
+	$code = function ($file, $function) {
+		preg_match('/^function ' . $function . '\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file)), $found);
+
+		return (string) ($found[0] ?? '');
+	};
+
+	pg_assert_contains('$state, $key)', $code('ai.php', 'ws_ai_propose_change'));
+	pg_assert_contains('$state, $key)', $code('ai.php', 'ws_ai_propose_bulk'));
+	pg_assert_contains("\$state, 'draft:'", $code('ai.php', 'ws_ai_task_twins_told'));
+	pg_assert_contains('ws_change_twins_refused_told(', $code('ai.php', 'ws_ai_step'));
+	pg_assert_contains('ws_change_twins_chain_told(', $code('ai.php', 'ws_ai_propose_change'));
+	pg_assert_contains('ws_change_twins_left_told(', $code('ai_new_records.php', 'ws_ai_new_settle'));
+	pg_assert_contains('ws_change_twins_left_told(', $code('ai_new_records.php', 'ws_ai_new_take_out'));
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php'), 'never write that it still waits') !== false, 'Claude\'s answer writes words and changes in one call');
 }
 
 function pg_test_twins_checked($spec, $matched = 1, $sample = array())

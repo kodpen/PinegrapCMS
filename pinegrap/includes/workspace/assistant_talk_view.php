@@ -304,6 +304,13 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out = ws_talk_think_marks($out);
     }
 
+    // A line of the person's written while the assistant worked says whether
+    // it was taken in (assistant_talk_added.php).
+    if ($extras && $out) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+        $out = ws_talk_added_marks($out, (int) (reset($rows)['channel_id'] ?? 0));
+    }
+
     // Under each answer: its request's work list, its proposals' cards and
     // its link buttons (assistant_talk_cards.php).
     return ($extras && function_exists('ws_talk_extras')) ? ws_talk_extras($viewer, $rows, $changes, $out) : $out;
@@ -416,6 +423,21 @@ function ws_talk_held_name($open)
         AND status IN ('queued', 'sent', 'running') AND held_until > '" . time() . "' ORDER BY id LIMIT 1");
 
     return is_array($row) ? ws_edit_hold_agent_name($row) : '';
+}
+
+/**
+ * Why the talk's assistant does not work on the open requests yet
+ * (ws_request_waits_line() of the first), '' while nothing holds it.
+ *
+ * @param array $viewer ws_viewer()
+ * @param int[] $open   ws_talk_open_requests()
+ * @return string
+ */
+function ws_talk_waits_line($viewer, $open)
+{
+    $row = $open ? db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) reset($open) . "'") : null;
+
+    return is_array($row) ? ws_request_waits_line($viewer, $row) : '';
 }
 
 /**

@@ -14,7 +14,7 @@ description: ERP VAT report: the one place tax totals are added up (vat_report.p
 - By tax name: erp-vat-report-by-name.md.
 - Base currency throughout. Foreign lines convert via `erp_vat_line_bases()` (rounding gap on the last line), so By rate adds up to the Summary; returns: erp-vat-report-returns-rest.md. Drafts count for nothing; a cancelled document or expense is listed and marked, never in a total.
 - Expenses come from `erp_expenses_period($from, $to)` (`includes/erp/expenses.php`): every expense of the period, oldest first, no cap; the accountant pack reads the same. Never `erp_expenses_list()`: it serves the list screen, stops at 5000 rows newest first, and a period with more lost its oldest. Test: `tests/erp_vat_report_expense_cap_test.php`.
-- Also shown: the period's completed orders without an invoice and their tax (`erp_vat_uninvoiced_orders()`): a sale the report cannot see.
+- Also shown: completed orders without an invoice and their tax (`erp_vat_uninvoiced_orders()`), less refunds and exchanged goods: sales it cannot see
 
 ## What does the screen draw over its tables?
 - The report screens' shared view (`ui/report-view.md`, #8827) where the four figure cards stood: `pg_report_view_vat_figures()` gives Calculated, Deductible, Difference and, with withholding, Withholding, each with the card's note; a negative difference's note is marked `bad`. Money is `erp_money_out()` text, from the same `erp_vat_report()` totals.

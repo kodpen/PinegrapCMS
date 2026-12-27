@@ -1089,8 +1089,20 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-408.md: Which agent may not?
 - decisions-made-product-408.md: May a dump in the repository carry a person?
 - decisions-made-product-408.md: How do a channel's share links stop piling up?
+- decisions-made-product-409.md: What is the Site keeper?
+- decisions-made-product-409.md: How does the keeper get its rights?
+- decisions-made-product-409.md: How many keepers, and whose allowance?
+- decisions-made-product-409.md: Who sets its wakes?
+- decisions-made-product-409.md: What must it know and reach?
+- decisions-made-product-409.md: What did the owner settle for the keeper's open points?
+- decisions-made-product-409.md: Is an agent's answer refused until the request's files were fetched?
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
+- decisions-made-product-410.md: Where is the Site keeper offered? (owner, 2026-12-27, said to the architect directly)
+- decisions-made-product-410.md: May a keeper that is an outside agent do work that cannot be undone? (owner, 2026-12-27)
+- decisions-made-product-410.md: Whose allowance does work with the keeper spend? (owner, 2026-12-27)
+- decisions-made-product-410.md: Is the daily digest the keeper's work? (owner, 2026-12-27)
+- decisions-made-product-410.md: Where do the rules of writing content for a site live? (owner, 2026-12-27)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
 - decisions-made-product-42.md: Are the picker's drawn screens approved? (owner, 2026-11-10)
 - decisions-made-product-42.md: When does a clip edit change the image editor document's length? (owner, 2026-11-10)
@@ -1884,6 +1896,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/ad-conversions.md: Server-side ad events to Meta CAPI, GA4 MP and TikTok Events API: the start file, which file holds each part, the rules every change keeps, C1 to C12 with PRs, what is not built
 - api/agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out
 - api/ai-connections.md: One connection per AI provider (CX9a): where its key is kept, the key an assistant calls with, the 11.0.240 data step that moved the keys, its page on Connections and who may change it
+- api/api-booking-resources.md: Rooms and devices over the Site API and MCP: the routes, a room's day, what a service needs, what a booking took, whose rights count, which checks and words the writes share with Settings, no delete
 - api/api-change-rules.md: How the external API may change: by adding only, no version in the address, English endpoint texts, the checks every API change keeps, and what the 2026-11-17 test measured that is still open
 - api/api-channel-notes-hunt.md: The bug hunt of the site API's channel-note endpoints (api_channel_notes.php): what was fixed, what read clean, what was left
 - api/api-conditional-discovery-hunt.md: Bug hunt of the Site API's conditional requests (ETag, 304, If-Match, Range, no-store, CORS) and the discovery document (2026-12-19): two fixes, what read clean, what was left
@@ -1912,6 +1925,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-shipping-state.md: shipping_state on GET /orders, GET /orders/{id} and each shipment: the panel's Shipping pill as a fixed value, its values, null, and what it costs on a page of 250 orders
 - api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
+- api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
+- api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm needs
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
@@ -1976,6 +1991,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
 - commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
+- commerce/booking-without-staff.md: A bookable service nobody takes (own_hours): offered while its room or device is free, what refuses an overlap, the lane of its bookings, what each reader says in place of a staff member
 - commerce/card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep
 - commerce/carrier-rates-united-states.md: The built-in UPS and USPS rates are for parcels sent from the United States, in US dollars: where the owner reads it, what a shop elsewhere uses instead, a rate in another currency than the shop's
 - commerce/cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart
@@ -1994,6 +2010,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on
 - commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
 - commerce/counter-sale-cash-rounding.md: A cash payment is rounded to the smallest coin of the currency it is paid in: which payments and refunds, the one list of rules with its sources, what the ERP writes, the switch
+- commerce/counter-sale-pasted-list.md: Create Order takes a pasted list of codes and quantities (#19418): the window behind "Paste a list", which codes it reads, what a line answers, the order the products go in
 - commerce/counter-sale-required-product.md: Create Order adds the product another product requires (a bottle or keg deposit) as its own line, says which product asks for it, and the order's history says who took it off (#20629)
 - commerce/counter-sale-tax-exempt.md: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880)
 - commerce/counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751)
@@ -2084,6 +2101,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-delete.md: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it
 - commerce/order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750)
 - commerce/order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was
+- commerce/order-exchange-revenue.md: What an exchange counts in the revenue figures: the money that came in, by one expression for an order's money (PHP and SQL), and the returned lines taken off by product on the exchange's day
 - commerce/order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589)
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
@@ -2137,7 +2155,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note
 - commerce/pick-pack-nothing-here.md: A pick list line with nothing in the shop asks for no tick and does not hold the wave from "All picked"; when it is judged, goods that arrive meanwhile, the printed list, the API
 - commerce/pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
-- commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), a part sent address's rest too, the count movement note
+- commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by orders not yet sent), unpaid ones and those without an address too
 - commerce/pick-pack-slip.md: The packing slip for a "Packing only" user: which address's slip prints, what the paper leaves out for that right, where Print Packing Slip stands on Pack and on a wave's Addresses
 - commerce/pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
@@ -2716,6 +2734,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-order-profit-screens.md: Where an order's profit is seen (#10664): the Profit card of view_order.php, the order list's Profit column and "Sold at a loss" filter, the gate, includes/erp/order_profit_view.php
 - erp/erp-order-refund-lines-noted.md: The order screen's refund by lines notes the lines it gave back on order_refunds.notes (lines:, or lines@<invoice>: when invoiced), so no line is refunded twice (#7129, #17070)
 - erp/erp-order-tax-number-difference.md: The order's tax number not on its ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307)
+- erp/erp-own-debt-covers.md: What the firm owes an account on due purchase invoices covers its overdue sales: reminders, late payment fee, letter, My Invoices, Aging; the order, the days, what is not due
 - erp/erp-papers-recipient.md: Which address of an ERP account a paper is e-mailed to: an invoice the invoice address first, a quote, purchase order and reconciliation letter the main address first; reminders the main one alone
 - erp/erp-parasut-devhub-application.md: Paraşüt's partner application (2026-11-26): what was entered, the two fixed redirect addresses, the staging client and company, a partner client on a self-hosted site
 - erp/erp-parasut-overview.md: Paraşüt as a whole: connection card, the ERP's e-document driver, the order screen's legacy Create Invoice and E-Shipment, inbox, export; its decisions and which erp-parasut-* file holds each part
@@ -2747,6 +2766,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-stock-plan-owed-units.md: Where Stock Planning reads the units sold on back order and still owed to customers: the lines goods coming in are given to (pg_stock_waiting_lines()), 90 days, no new column
 - erp/erp-stock-plan-returns.md: Why a customer's return is not taken off the units sold in Stock Planning: the speed is demand, and units put back are in the stock already
 - erp/erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687
+- erp/erp-stock-return-average-kept.md: The average cost from before a return to the supplier is kept on the return's stock move and put back when the return is cancelled; when it is not, returns made before 11.0.441, the base move
 - erp/erp-store-credit-other-currency.md: An order paid in another currency than its invoice's and given back as store credit on the ERP account: the rate the money counts at, the exchange difference, part returns, money above the invoice
 - erp/erp-taxpayer-lookup.md: Asking GİB about a tax number from the account form and the New account dialog (Query button, erp_taxpayer_lookup.php): e-Invoice user, mailboxes, registered name, what is kept on the card
 - erp/erp-till-back-dated-outflow.md: A payment, transfer or expense payment dated back is held against what the cash till held on its own date and every later day (#15948); the sentence that names the day; entry order
@@ -3108,6 +3128,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count
 - ui/open-screen-follows-assistant.md: An open panel list or edit screen shows what an assistant just changed: the event of kind and id, rows drawn again in place, a form's fields filled or the line "This record has changed." with "Reload"
 - ui/page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask
+- ui/panel-account-button-phone.md: Account button of the panel top bar on a phone: the 34px avatar is the button, no second disc at rest, and the licence gem on its rim clear of the initials, at every width
 - ui/panel-covered-page-still.md: While the Settings window, a drawer or a dialog is open, <html> carries pg-page-covered; the page behind pauses its endless animations and draws no backdrop-filter
 - ui/panel-drawer-backdrop.md: A drawer's and the Settings window's backdrop only dim the page with --pg-scrim, never blur it (backdrop-filter none, no filter in the transition); where the rules sit
 - ui/panel-drawer-default.md: Every panel drawer's default: 12 px gap (8 under 576 px), 20 px corner, the card's surface, paddings, the bottom sheet's safe area and height; where the rules sit
@@ -3118,7 +3139,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/panel-screenshots.md: tools/screenshots/shoot.js shoots panel screens (light/dark, wide/phone) on a setup_sandbox.sh instance with sample records: running it, adding a screen, telling what was seen
 - ui/panel-shell-foot.md: Panel foot at the window's bottom, none on the Workspace channel view; top bar description ends 16px before the search field; no Ctrl+K there on Workspace screens
 - ui/panel-toasts.md: Every panel toast comes from pgToast() with one look (Look A: toasts), Close at the end edge and centred; why it drifted, the options, the screens that call it
-- ui/panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the initials alone, no quick note below 576px, Ask the assistant from 360px, why, the test
+- ui/panel-top-bar-phone.md: Panel top bar on a phone: the mascot alone down to 320px, the account button the 34px avatar itself, no quick note below 576px, Ask the assistant from 360px, why, the test
 - ui/phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens
 - ui/picker-field.md: The picker field pg_picker_field() (PK5): combobox with the chosen value and its picture, search list, Browse, clear, phone sheet, marks; which screens use it and who prints the script
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
@@ -3318,7 +3339,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
 - workspace/agent-activity-hunt.md: Bug hunt of the Agents card's activity block and the token counting and monthly limit behind it (includes/workspace/agent_activity.php): the faults fixed and what read clean
 - workspace/agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638)
-- workspace/agent-browser-wait.md: held_until's third use: a Pinegrap AI request waiting for the person's browser (a Studio Console line) is held, the loop goes on with the others; start, step, answer, watchdog, edit hold
+- workspace/agent-browser-wait.md: held_until's third use: a request waiting for the person's browser (a Studio Console line, a page's check) is held, the loop goes on; start, step, answer, watchdog, edit hold
 - workspace/agent-canvas-chart-colour.md: Which colour the chart canvas operation gives its marks: the channel's colour for one series at a tone that reads on the board, the guide's palette otherwise
 - workspace/agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins
 - workspace/agent-canvas-chart.md: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, which value it writes (highlight), the refusals
@@ -3375,8 +3396,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
+- workspace/assistant-claude-request-reads.md: Claude's general reads over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, and what a record kept back answers (#21837)
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
 - workspace/assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press
@@ -3388,7 +3411,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so
 - workspace/assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block
 - workspace/assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered
-- workspace/assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time
+- workspace/assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk
 - workspace/assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579)
 - workspace/assistant-talk-cards-read.md: An assistant reads back a card it made in a talk (PP15): the card handles in the told block, Pinegrap AI's read_card, Claude's talk/cards/{handle} route, the scope
 - workspace/assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads

@@ -71,6 +71,58 @@ function pg_order_card_data_open_to($user): bool
 }
 
 /**
+ * The card number as the person is shown it, for a filter or an order over
+ * the orders: the column itself for somebody who may see card data, for
+ * anybody else its masked form (protect_credit_card_number()). An encrypted
+ * number cannot be read in SQL: masked, it says that there is one.
+ *
+ * @param array|null $user        Row with 'role' and 'view_card_data'; null
+ *                                reads as somebody who may not
+ * @param bool       $keep_sealed answers an encrypted number as stored, for a
+ *                                reader that passes each value through
+ *                                pg_order_card_number_shown()
+ * @return string SQL
+ */
+function pg_order_card_number_sql($user, $keep_sealed = false): string
+{
+    if (pg_order_card_data_open_to($user)) {
+        return 'orders.card_number';
+    }
+
+    return "(CASE WHEN (orders.card_number = '') OR (orders.card_number LIKE '*%') THEN orders.card_number"
+        . ' WHEN CHAR_LENGTH(orders.card_number) > 16 THEN ' . ($keep_sealed ? 'orders.card_number' : "'" . str_repeat('*', 12) . "'")
+        . " ELSE CONCAT(REPEAT('*', CHAR_LENGTH(orders.card_number) - 4), RIGHT(orders.card_number, 4)) END)";
+}
+
+/**
+ * A stored card number as the person is shown it: masked by
+ * pg_card_number_for_user(), an encrypted one read first, "[decryption
+ * error]" for one that cannot be read. An answer given back in is kept.
+ *
+ * @param string|null $stored orders.card_number, or an answer of this function
+ * @param array|null  $user   Row with 'role' and 'view_card_data'
+ * @return string '' for no number
+ */
+function pg_order_card_number_shown($stored, $user): string
+{
+    $number = (string) $stored;
+
+    if (($number === '') || in_array(mb_substr($number, 0, 1), array('*', '['), true)) {
+        return $number;
+    }
+
+    if (mb_strlen($number) > 16) {
+        $number = (defined('ENCRYPTION_KEY') && extension_loaded('openssl')) ? (string) decrypt_credit_card_number($number, ENCRYPTION_KEY) : '';
+
+        if (!is_numeric($number)) {
+            return '[' . lang('decryption error') . ']';
+        }
+    }
+
+    return pg_order_card_data_open_to($user) ? $number : protect_credit_card_number($number);
+}
+
+/**
  * Whether the Orders list is narrowed to these orders: its filter set, by
  * somebody who may see card data. Pure.
  *

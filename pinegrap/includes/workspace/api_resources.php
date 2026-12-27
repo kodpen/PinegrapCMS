@@ -22,11 +22,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
+
 /** The largest file GET /workspace/messages/{id}/file/content hands out as JSON. */
 define('WS_API_FILE_CONTENT_MAX', 1048576);
 
 /**
- * The reader behind the current application: its owner.
+ * The reader behind the current application: its owner. A read by Claude's
+ * own key is one for the answer it writes (ws_api_claude_reader()).
  *
  * @return array
  */
@@ -45,7 +48,7 @@ function ws_api_viewer()
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
     }
 
-    return $viewer;
+    return ws_api_claude_reader($viewer);
 }
 
 /**
@@ -67,7 +70,8 @@ function ws_api_reader($viewer)
  */
 function ws_api_app_id()
 {
-    $app = api_current_app();
+    // A panel's request may have this file without the API's sign-in.
+    $app = function_exists('api_current_app') ? api_current_app() : null;
 
     return (int) ($app['id'] ?? 0);
 }
@@ -3214,14 +3218,14 @@ function ws_api_message_preamble($params)
     $memory = $channel ? ws_ai_memory_parts($viewer, $channel) : array();
 
     if ($memory) {
-        $place .= "\n\n" . $memory[0];
+        $place .= "\n\n" . rtrim(implode("\n", $memory));
     }
 
     $text = ws_ai_agent_preamble(
         ws_ai_briefing_head($asker, 'agent', ($name !== '') ? $name : lang('Application')),
         $place,
         '',
-        ws_ai_request_language((string) $message['body'])
+        ws_ai_request_language((string) $message['body'], true)
     );
 
     api_ok(array('message_id' => (int) $message['id'], 'text' => $text));
@@ -6924,6 +6928,7 @@ function ws_api_task_note_present($viewer, $row)
         'task_id'    => (int) $row['task_id'],
         'author'     => $author,
         'text'       => ws_plain_text($viewer, (string) $row['body']),
+        'via'        => ws_api_message_via($row, ws_message_via_names(array($row))),
         'edited'     => ((int) $row['edited_at'] > 0),
         'created_at' => api_time($row['created_at']),
     );
@@ -6937,6 +6942,7 @@ function ws_api_task_note_schema()
         'task_id'    => 'integer',
         'author'     => array('kind' => 'string', 'id' => 'integer', 'name' => 'string'),
         'text'       => 'string',
+        'via'        => 'WorkspaceMessageVia?',
         'edited'     => 'boolean',
         'created_at' => 'datetime',
     );
@@ -6973,7 +6979,10 @@ function ws_api_task_notes_create($params)
 
     api_dry_run_stop('created', 'workspace_task_note', array('task_id' => (int) $task['id']));
 
-    $result = ws_task_note_add($viewer, $task, (string) $params['text'], ws_api_writer_app_id());
+    // Written as a message is: a connection's note is its person's, with the
+    // connection kept beside it.
+    $writer = ws_api_message_writer_of(api_current_device(), ws_api_app_id(), ws_task_note_via_ready());
+    $result = ws_task_note_add($viewer, $task, (string) $params['text'], $writer['app_id'], true, $writer['via_client_id']);
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'text');
@@ -7002,17 +7011,26 @@ function ws_api_task_note_or_404($task, $note_id)
 
 /**
  * Whose note the caller may change or delete: the person's own from their
- * team devices session, an application's own with its key. A note does not
- * keep which OAuth connection wrote it, so a connection changes none.
+ * team devices session, an application's own with its key, and what an OAuth
+ * connection wrote for the person through that connection. A note from before
+ * the connection was kept is changed by none.
  *
+ * @param array $viewer
+ * @param array $note
  * @return int the application whose notes alone they are, 0 for the person's
  */
-function ws_api_task_note_own_words()
+function ws_api_task_note_own_words($viewer, $note)
 {
     $app_id = ws_api_key_own_app();
 
     if ($app_id > 0) {
         return $app_id;
+    }
+
+    $client = (int) (api_current_device()['oauth_client_id'] ?? 0);
+
+    if (($client > 0) && ws_api_message_written_by($note, $client, (int) $viewer['id'], 0)) {
+        return 0;
     }
 
     ws_api_own_words_only(lang('Only the person\'s own team devices session (POST /auth/login) can change or delete their notes; an OAuth connection cannot do it for them, and an application key changes only the notes it wrote itself.'));
@@ -7026,7 +7044,7 @@ function ws_api_task_notes_update($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    $as_app = ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words($viewer, $note);
 
     // The checks ws_task_note_edit() makes, made first so that a dry run
     // meets the same refusals.
@@ -7042,7 +7060,7 @@ function ws_api_task_notes_update($params)
 
     api_dry_run_stop('updated', 'workspace_task_note', array('id' => (int) $note['id'], 'task_id' => (int) $task['id']));
 
-    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text'], $as_app);
+    $result = ws_task_note_edit($viewer, $task, $note, (string) $params['text'], $as_app, !ws_api_device_writes_as_person(api_current_device()));
 
     if (!$result['ok']) {
         api_fail_validation($result['error'], 'text');
@@ -7057,7 +7075,7 @@ function ws_api_task_notes_delete($params)
     $task = ws_api_task_or_404($viewer, $params['id']);
     $note = ws_api_task_note_or_404($task, $params['note_id']);
 
-    $as_app = ws_api_task_note_own_words();
+    $as_app = ws_api_task_note_own_words($viewer, $note);
 
     $checked = ws_task_note_delete_check($viewer, $note, $as_app);
 
@@ -8155,6 +8173,12 @@ function ws_api_task_seen_sql($viewer, $alias)
 
     $channel_ids = array_map('intval', array_keys(ws_timeline_channels($viewer)));
 
+    // An answer others read draws on a channel's tasks and on the one it is
+    // written on, as ws_can_see_task() says.
+    if (ws_viewer_answers_others($viewer)) {
+        return "(" . $alias . ".id = '" . (int) $viewer['answers_in']['task'] . "'" . ($channel_ids ? " OR " . $alias . ".channel_id IN (" . implode(',', $channel_ids) . ")" : '') . ")";
+    }
+
     if (!empty($channel_ids)) {
         $or[] = $alias . ".channel_id IN (" . implode(',', $channel_ids) . ")";
     }
@@ -9008,7 +9032,7 @@ function ws_api_note_or_404($viewer, $note_id)
  * Whether the current application reaches a note the owner may read: always,
  * except for the application Claude works through and a note that reached
  * the owner only through a channel Claude may not be asked in, a channel's
- * note of such a channel too (ws_note_claude_reach_of()).
+ * note of such a channel too (ws_note_assistant_reached()).
  *
  * @param array $viewer
  * @param array $note with access (ws_note_for())
@@ -9020,10 +9044,7 @@ function ws_api_note_reachable($viewer, $note)
         return true;
     }
 
-    $shares = (ws_note_channel_of($note) > 0) ? array()
-        : (array) db_items("SELECT user_id, channel_id FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
-
-    return ws_note_claude_reach_of((int) $viewer['id'], $note, $shares, function ($channel_id) use ($viewer) {
+    return ws_note_assistant_reached($viewer, $note, function ($channel_id) use ($viewer) {
         $channel = ws_channel($channel_id);
 
         return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
@@ -9218,6 +9239,16 @@ function ws_api_notes_list($params)
     ));
 
     $out = array();
+
+    // What an answer others read may draw on, and no count of the rest.
+    $others = ws_viewer_answers_others($viewer);
+
+    if ($others) {
+        $page['total'] = null;
+        $page['rows'] = array_values(array_filter($page['rows'], function ($note) use ($viewer) {
+            return ws_api_note_reachable($viewer, array_intersect_key((array) ws_note((int) $note['id']), array('owner_channel_id' => 1)) + $note);
+        }));
+    }
 
     foreach (ws_note_places_add($viewer, $page['rows']) as $note) {
         $out[] = ws_api_note_present($viewer, $note);
@@ -9422,6 +9453,7 @@ function ws_api_task_time_present($row)
         'note'       => (string) $row['note'],
         'billable'   => ((int) $row['billable'] === 1),
         'invoice_id' => ((int) $row['invoice_id'] > 0) ? (int) $row['invoice_id'] : null,
+        'invoice_number' => api_record_number($row['invoice_number'] ?? '', 'erp:read'),
         'running'    => $running,
         'started_at' => ((int) $row['started_at'] > 0) ? api_time($row['started_at']) : null,
         'created_at' => api_time($row['created_at']),
@@ -9440,6 +9472,7 @@ function ws_api_task_time_schema()
         'note'       => 'string',
         'billable'   => 'boolean',
         'invoice_id' => 'integer?',
+        'invoice_number' => 'string?',
         'running'    => 'boolean',
         'started_at' => 'datetime?',
         'created_at' => 'datetime',
@@ -9501,7 +9534,7 @@ function ws_api_task_time_list($params)
     list(, $task) = ws_api_task_time_task($params);
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' ORDER BY worked_on DESC, id DESC LIMIT 500") as $row) {
+    foreach (api_rows_numbered((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' ORDER BY worked_on DESC, id DESC LIMIT 500"), array('invoice_id')) as $row) {
         $out[] = ws_api_task_time_present($row);
     }
 
@@ -9587,7 +9620,7 @@ function ws_api_time_list_for($viewer, $params)
     $page = ws_task_time_range($viewer, $range['from'], $range['to'], $after, $limit);
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (api_rows_numbered($page['rows'], array('invoice_id')) as $row) {
         $out[] = ws_api_task_time_range_present($row, $row['task']);
     }
 

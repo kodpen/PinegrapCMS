@@ -112,6 +112,8 @@ function ws_api_commands_list($params)
  */
 function ws_api_commands_list_for($viewer, $params)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $out = ws_api_commands_present(ws_commands($viewer, true));
 
     api_ok_list($out, count($out));
@@ -199,6 +201,8 @@ function ws_api_commands_register($params)
 {
     ws_api_viewer();
     $app_id = ws_api_command_app_id();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
     // args left out is no key here and keeps the stored definition; null or
     // [] arrives as '' or an empty list and removes it.
     $check = ws_app_command_save_check($app_id, $params);
@@ -227,6 +231,8 @@ function ws_api_commands_delete($params)
 {
     ws_api_viewer();
     $app_id = ws_api_command_app_id();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
     $row = ws_app_command_find(ltrim((string) $params['name'], '/'), ws_app_commands_rows($app_id));
 
     if ($row === null) {
@@ -353,6 +359,8 @@ function ws_api_command_options($params)
  */
 function ws_api_command_kind($body, $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $split = ws_command_split($body);
 
     if ($split === null) {
@@ -422,6 +430,8 @@ function ws_api_commands_run($params)
     }
 
     if (api_dry_run_requested()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
         $split = ws_command_split($body);
         $preview = ws_api_command_preview($viewer, $channel, $body, $options);
 
@@ -430,6 +440,8 @@ function ws_api_commands_run($params)
             'preview' => $preview,
         ));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     $command = ws_api_as_owner(function () use ($viewer, $channel, $body, $options) {
         return ws_command_run($viewer, $channel, $body, $options);

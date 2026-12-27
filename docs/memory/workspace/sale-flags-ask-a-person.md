@@ -21,7 +21,7 @@ description: Putting a product on sale and switching an offer are asked of a per
 - A scheduled action has nobody to ask: a run an agent started does not start one that makes such a change.
 
 ## What does the card say?
-- "Allow" (filled) and "No", from `ws_change_asks_words()`, on this change alone: "Apply all" and "Approve all" leave it out. "Writes the new values to this record. You can undo it for 7 days." A bulk change says "This cannot be undone."
+- "Allow" (filled) and "No", from `ws_change_asks_words()`, on this change alone: "Apply all" and "Approve all" leave it out. "Writes the new values to this record. You can undo it for 7 days." A bulk change has no Undo and says nothing of it: the field is switched back (`assistant-card-way-back.md`).
 - "Is there a standing permission" is asked in `ws_change_standing_permission()`; the kinds that may ever have one are `ws_change_standing_kinds()`: product `enabled`, offer `status`. How one is given and when it holds: `assistant-standing-leave.md`.
 
 ## Why does this card have Undo after a person pressed Allow?

@@ -16,6 +16,8 @@ if (!defined('PG_INIT_LOADED')) {
     http_response_code(403);
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 ?>
 <main id="content" class="container-fluid">
     <?php // What the editor left behind after a save or a delete. ?>
@@ -184,6 +186,10 @@ if (!defined('PG_INIT_LOADED')) {
         // and its toggle's name follow the answer, and a row the chip in use
         // no longer matches is hidden.
         if (root) {
+            root.addEventListener('pg-list-table:again', function () {
+                applyFilter();
+                recount();
+            });
             root.addEventListener('pg-list-table:saved', function (event) {
                 var row = (event.detail && event.detail.data) ? event.detail.data.row : null;
                 var tr = event.detail ? event.detail.row : null;

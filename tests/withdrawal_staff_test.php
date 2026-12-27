@@ -42,7 +42,7 @@ function test_withdrawal_staff_are_told()
 {
 	$run = _withdrawal_staff_run();
 
-	pg_assert_same(array('log: A buyer stated a withdrawal from order 1005 online (statement 1).', 'bell: order_withdrawal 1 stated', 'mail: orders@example.test Withdrawal from order #1005'), $run['told']);
+	pg_assert_same(array('log: A buyer stated a withdrawal from order 1005 online (statement 1).', 'event: order.withdrawal.received', 'bell: order_withdrawal 1 stated', 'mail: orders@example.test Withdrawal from order #1005'), $run['told']);
 	pg_assert_contains('https://shop.example.test/pinegrap/view_withdrawal.php?id=1', $run['body']);
 	pg_assert_contains('2 × Mug', $run['body']);
 	pg_assert_contains('24/12/2026', $run['body'], 'the money is due 14 days after the 10th');
@@ -100,7 +100,7 @@ function test_withdrawal_refused()
 
 	pg_assert_same('reason', $run['no reason']);
 	pg_assert_same(array(true, true, array(
-		'audit: update order_withdrawal 1', 'log: Withdrawal 1 from order 1005 was refused.',
+		'audit: update order_withdrawal 1', 'log: Withdrawal 1 from order 1005 was refused.', 'event: order.withdrawal.refused',
 		'mail: zoe@example.com About your withdrawal from order #1005', 'mail: home@example.com About your withdrawal from order #1005'), true, 3), $run['refused'], 'mailed why, and its pieces can be named again');
 	pg_assert_same(array('home@example.com'), $run['erased'], 'nothing is mailed to an erased address');
 }

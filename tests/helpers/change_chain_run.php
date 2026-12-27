@@ -30,6 +30,7 @@ define('PG_INIT_LOADED', true);
 define('DB_DATABASE', 'test');
 define('DB_HOST', 'here');
 require_once(__DIR__ . '/sqlite.php');
+require_once(__DIR__ . '/function_text.php');
 
 class db { public static $con = null; }
 
@@ -40,12 +41,14 @@ $log = array();
 $rights = array();   // kind => false: a right taken away
 $holds = array();    // the rights to modules of whoever asks and presses
 $fails = array();    // kind.action => the writer's refusal
+$kinds = array();    // kinds a scene adds, each with check(record, values) and write(record, values) where it has its own
 $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
 $cards = null;       // what ws_changes_map() answers, a function of its ids
 $work = array();     // request => its work file
 
 $pdo = pg_test_sqlite(array(
+	'IF' => function ($if, $then, $else) { return $if ? $then : $else; },
 	'GET_LOCK'     => function ($name) { if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
 	'RELEASE_LOCK' => function ($name) { unset($GLOBALS['locks'][$name]); return 1; },
 ));
@@ -57,6 +60,9 @@ $pdo->exec("INSERT INTO ws_ai_requests (id, requested_by, reply_message_id) VALU
 $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
+$pdo->exec("CREATE VIEW orders AS SELECT id, status, 'local' AS type FROM records WHERE kind = 'order'");
+$stock = array('here' => 0, 'sent' => 0); // what a cancelled order offers to put back
+function pg_order_cancel_stock_offer($id) { return $GLOBALS['stock']; }
 
 // A step of a chain is no twin of a card (change_twins.php): nothing to close.
 function ws_change_twins_stored($request) {}
@@ -105,14 +111,17 @@ function lang($text)
 
 function h($text) { return htmlspecialchars((string) $text); }
 
+function ws_change_enum_label($type, $value) { return $value; }
+
 function ws_change_types()
 {
-	return array(
+	return $GLOBALS['kinds'] + array(
 		// An order that is cancelled takes no change until it is open again.
 		'order'   => array('label' => 'Order', 'tag' => 'order', 'actions' => array_merge(array('update'), ws_order_document_actions()), 'names' => array('title'), 'fields' => array(
 			'title'  => array('text', 50, 'Title', 'title'),
 			'status' => array('text', 50, 'Status', 'status'),
 			'place'  => array('text', 50, 'Place', 'place'),
+			'address_id' => array('int', 10, 'Shipping address', ''),
 		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
 			'tell' => array('form' => 'switch', 'actions' => array('update'), 'label' => 'Tell them'),
 			'sure' => array('form' => 'tick', 'actions' => array('update'), 'label' => 'I counted it'),
@@ -186,6 +195,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 		return 'No right to ' . $type . '.';
 	}
 
+	if (isset($GLOBALS['kinds'][$type]['check'])) {
+		return $GLOBALS['kinds'][$type]['check']($record, $values);
+	}
+
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_check($viewer, $action, $record, $values);
 	}
@@ -211,6 +224,10 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
+	}
+
+	if (isset($GLOBALS['kinds'][$type]['write'])) {
+		return $GLOBALS['kinds'][$type]['write']($record, $values, $action);
 	}
 
 	$GLOBALS['did'][] = $at . ' ' . ($record['id'] ?? 'new') . ' ' . json_encode($values) . ($set ? ' +' . implode(',', $set) : '');
@@ -258,6 +275,7 @@ function ws_change_site_before($type, $action, $id) { return array(); }
 function ws_change_site_after($type, $action, $id, $site) { return array(); }
 function ws_change_site_keep($id, $site) { }
 function ws_change_told_job($change) { }
+function ws_assist_trial_refusal($change) { return ''; }
 function ws_change_decision_named($viewer, $type, $record, $channel, $about = array()) { return true; }
 function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ''; }
 function ws_ai_tw_undone() { return array(); }
@@ -303,46 +321,42 @@ define('WS_CHANGE_NEW_NAME_MAX', 40);
 define('WS_CHANGES_PER_ANSWER', 10);
 define('WS_MESSAGE_MAX', 5000);
 
-// Defines functions of the Workspace as they are written, on this database.
-function take($file, $names = null)
+// Defines functions of a file of the Workspace as they are written, on this
+// database, with what they call there and in any file of changes: one added
+// later is found by itself. What the scene, or the script it is told of,
+// declares stays; a call to a table or a file the scene does not have is
+// answered above. Without names the whole file is taken.
+function take($file, $names = null, $script = '')
 {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'));
-	$source = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $source);
-	$source = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $source);
+	$named = array('includes/workspace/agent_tiers.php' => array());
 
-	if ($names === null) {
-		eval('?>' . $source);
-
-		return;
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
+		$named['includes/workspace/' . basename($path)] = array();
 	}
 
-	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\(.*?^}$/ms', $source, $code)) {
-			exit('no ' . $name . ' in ' . $file . '.php');
-		}
+	$names = $names ?? array_keys(pg_test_functions_of_file('includes/workspace/' . $file . '.php'));
+	$named['includes/workspace/' . $file . '.php'] = array_filter($names, function ($name) { return !function_exists($name); });
 
-		if (!function_exists($name)) {
-			eval($code[0]);
-		}
-	}
+	pg_test_functions_define($named, '', function ($code) {
+		$code = str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('$GLOBALS[\'affected\']', 'insert_id()'), $code);
+
+		return preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);
+	}, $script);
 }
 
-take('change_choices', array('ws_change_choices_set', 'ws_change_choices_missing', 'ws_change_choices_keep'));
-take('change_moves', array('ws_change_moves', 'ws_change_does_something'));
-take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_new_split', 'ws_change_new_refusal', 'ws_change_new_refs', 'ws_change_new_bound', 'ws_change_new_state', 'ws_change_new_laid', 'ws_change_new_counted', 'ws_change_new_rows', 'ws_change_new_lay', 'ws_change_new_resolve', 'ws_change_new_short', 'ws_change_new_sentence', 'ws_change_new_of_step'));
-take('changes', array('ws_change_standing_leave', 'ws_change_stood_on', 'ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
-take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
-take('assist_card', array('ws_assist_decide_all_takes'));
-take('change_after_look', array('ws_after_look_change', 'ws_after_look_keep', 'ws_after_look_found', 'ws_after_look_told', 'ws_after_look_open', 'ws_after_look_chain_waits', 'ws_after_look_more', 'ws_after_look_within', 'ws_after_look_may_fix'));
-take('change_order_documents');
-take('change_order_advice');
-take('change_record_title', array('ws_change_is_submission'));
-take('change_fields');
-take('proposals', array('ws_proposal_changes_flat'));
-take('change_chain');
-take('change_chain_steps');
-take('change_chain_card');
-take('change_chain_apply');
+take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
+take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
+take('proposals', array('ws_proposal_changes_flat'), $argv[1]);
+// The scene and the tests call these files themselves.
+take('change_after_look', null, $argv[1]);
+take('change_order_documents', null, $argv[1]);
+take('change_order_label', null, $argv[1]);
+take('change_fields', null, $argv[1]);
+
+// The chain files whole.
+foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain*.php') as $path) {
+	take(basename($path, '.php'), null, $argv[1]);
+}
 
 // Proposes the steps and stores them; the ids, or the refusal.
 function propose($steps, $asker = 1)

@@ -102,6 +102,7 @@ function ws_ai_store_kinds()
             'scope'      => $scopes['return']['read'],
             'table'      => 'order_returns',
             'hangs'      => array('order' => 'order_id'),
+            'follows'    => true,
             'actions'    => array('update'),
             'names'      => array(),
             'fields'     => array(
@@ -116,7 +117,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it; its moves may be steps of one chain, in order, with one refund an order: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -382,6 +383,18 @@ function ws_ai_store_gift_card_refusal($action, $record, $values)
 }
 
 /**
+ * The moves a return takes now, by the words its status field takes.
+ *
+ * @param array $record an order_returns row
+ * @return string[]
+ */
+function ws_ai_store_return_moves($record)
+{
+    return array_merge(pg_return_staff_actions((string) ($record['status'] ?? ''), $record), pg_return_can_take_up($record) ? array('not_sent') : array(),
+        pg_return_can_waive_goods($record) ? array('without_goods') : array(), pg_return_can_refund($record) ? array('refunded') : array());
+}
+
+/**
  * ws_change_check() for this file's kinds: asked when the change is
  * proposed and again when it is applied.
  *
@@ -412,9 +425,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        $moves = array_merge(pg_return_staff_actions($status, $record), pg_return_can_take_up($record) ? array('not_sent') : array(),
-            pg_return_can_waive_goods($record) ? array('without_goods') : array(), pg_return_can_refund($record) ? array('refunded') : array());
-        $refusal = ws_ai_store_return_refusal($status, (array) $values, $moves);
+        $refusal = ws_ai_store_return_refusal($status, (array) $values, ws_ai_store_return_moves($record));
 
         if (($refusal !== '') || empty($values['goods'])) {
             return $refusal;
@@ -804,7 +815,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
         // refunded, but nobody knows whether the money went back: its words
         // (look on the service's own screen, do not send it again) are shown
         // as on the return's screen, never "applied".
-        return ws_ai_store_refund_answer($done, $id);
+        return ws_ai_store_refund_answer($done, $id) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done);
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');
@@ -818,7 +829,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
     if ($to === 'without_goods') {
         $done = pg_return_waive_goods($id, $options + (isset($values['note']) ? array('note' => (string) $values['note']) : array()), (int) $viewer['id']);
 
-        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id);
+        return array('ok' => $done['ok'], 'error' => $done['error'], 'id' => $id) + ws_ai_store_return_unmailed($to, $done);
     }
 
     $options += ws_ai_store_return_options($to, $values,
@@ -837,7 +848,25 @@ function ws_change_write_return($viewer, $action, $record, $values)
 
     return empty($done['ok'])
         ? array('ok' => false, 'error' => (string) $done['error'], 'id' => $id)
-        : array('ok' => true, 'error' => '', 'id' => $id);
+        : array('ok' => true, 'error' => '', 'id' => $id) + ws_ai_store_return_unmailed($to, $done);
+}
+
+/**
+ * What the person who applied a return's move is told when the e-mail it
+ * sends did not go, as the return's screen says it.
+ *
+ * @param string $to   the move, '' for one that writes to nobody
+ * @param array  $done the answer of the return's function: ok, mailed,
+ *                     mail_error
+ * @return array told (lines), or empty
+ */
+function ws_ai_store_return_unmailed($to, $done)
+{
+    if (empty($done['ok']) || (($done['mailed'] ?? null) !== false) || !in_array($to, array('approved', 'rejected', 'without_goods', 'refunded'), true)) {
+        return array();
+    }
+
+    return array('told' => array(pg_return_mail_failure_text(lang('The customer could not be told by e-mail.'), (string) ($done['mail_error'] ?? ''))));
 }
 
 /**
@@ -1826,11 +1855,11 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     if ($kind === 'gift_card') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($try !== '') ? "notes LIKE '%" . $like . "%'" : '1 = 1'));
-        $rows = (array) db_items("SELECT * FROM gift_cards WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT *" . ws_ai_changed_sql('gift_cards') . " FROM gift_cards WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
     } elseif ($kind === 'product_attribute') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "(name LIKE '%" . $like . "%' OR label LIKE '%" . $like . "%')" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, name, label FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT id, name, label" . ws_ai_changed_sql('product_attributes') . " FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
 
         foreach ($rows as $index => $row) {
             $rows[$index]['__options'] = (array) db_items("SELECT * FROM product_attribute_options
@@ -1841,13 +1870,13 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "c.id = '" . (int) $id . "'" : ($digits ? "(c.id = '" . (int) $try . "' OR c.order_id = '" . (int) $try . "' OR o.order_number = '" . e($try) . "')"
             : (($status !== '') ? "c.status = '" . e($status) . "'"
             : (($try !== '') ? "(c.affiliate_code LIKE '%" . $like . "%' OR c.reference_code LIKE '%" . $like . "%')" : '1 = 1')));
-        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.created_timestamp, c.last_modified_timestamp, c.order_id, o.order_number
+        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.created_timestamp, c.last_modified_timestamp, c.order_id, o.order_number" . ws_ai_changed_sql('commissions', 'c') . "
             FROM commissions c LEFT JOIN orders o ON o.id = c.order_id WHERE " . $where . " ORDER BY c.id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
     } else {
         $status = in_array(strtolower($try), array('open', 'ordered', 'cancelled'), true) ? strtolower($try) : '';
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR contact_id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($status !== '') ? "status = '" . e($status) . "'" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, contact_id, status, valid_until, order_id FROM cart_quotes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT id, contact_id, status, valid_until, order_id" . ws_ai_changed_sql('cart_quotes') . " FROM cart_quotes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
 
         foreach ($rows as $index => $row) {
             $rows[$index]['__lines'] = pg_cart_quote_lines((int) $row['id']);
@@ -1857,7 +1886,8 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_ai_store_read_line($kind, $row);
+        $line = ws_ai_store_read_line($kind, $row);
+        $out[] = ($id > 0) ? ws_ai_changed_line($line + ws_ai_changed_of($row)) : $line;
         ws_ai_seen_record($state, $kind, (int) $row['id']);
     }
 
@@ -1907,6 +1937,10 @@ function ws_ai_store_read(&$state, $kind, $id)
 
     return empty($found) ? array('error' => 'There is no such record.') : $found[0];
 }
+
+// When a record read was last changed, and by whom: read by the kinds of
+// this file and of those below.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_changed.php');
 
 // The store's settings: shipping, taxes, countries, currencies and the rest.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_setting_kinds.php');

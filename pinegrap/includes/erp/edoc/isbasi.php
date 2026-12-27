@@ -711,12 +711,13 @@ function erp_edoc_isbasi_check_taxpayer($vkn)
  *
  * @param array $options  'party' (erp_edoc_invoice_party() output) when the caller has it
  * @return array ['success' => bool, 'external_id' => string, 'gib_uuid' => string,
- *                'gib_number' => string, 'status' => 'created', 'error' => string]
+ *                'gib_number' => string, 'status' => 'created', 'error' => string,
+ *                'unclear' => bool, with a failure: İşbaşı may have written it]
  */
 function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
 {
-    $fail = function ($error) {
-        return array('success' => false, 'external_id' => '', 'gib_uuid' => '', 'gib_number' => '', 'status' => 'error', 'error' => $error);
+    $fail = function ($error, $unclear = false) {
+        return array('success' => false, 'external_id' => '', 'gib_uuid' => '', 'gib_number' => '', 'status' => 'error', 'error' => $error, 'unclear' => $unclear);
     };
 
     if ((string) ($invoice['direction'] ?? 'sales') !== 'sales') {
@@ -762,7 +763,7 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
     }
 
     if (!erp_edoc_isbasi_ok($result)) {
-        return $fail(erp_edoc_isbasi_error_text($result));
+        return $fail(erp_edoc_isbasi_error_text($result), erp_edoc_isbasi_answer_unsure($result));
     }
 
     // Documented as data.invoiceId; a bare scalar in data is read too.
@@ -770,7 +771,7 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
     $external_id = is_array($data) ? erp_edoc_isbasi_pick($data, array('invoiceId', 'id')) : trim((string) $data);
 
     if ($external_id === '') {
-        return $fail(lang(array('string' => 'İşbaşı accepted the invoice but returned no invoice id (fields: {var:1}).', 'vars' => erp_edoc_isbasi_key_names($result['body']))));
+        return $fail(lang(array('string' => 'İşbaşı accepted the invoice but returned no invoice id (fields: {var:1}).', 'vars' => erp_edoc_isbasi_key_names($result['body']))), true);
     }
 
     return array(
@@ -781,6 +782,57 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
         'status' => 'created',
         'error' => '',
     );
+}
+
+/**
+ * Whether an answer that is not a success leaves it open that İşbaşı did the
+ * work: no answer at all (a timeout, a dropped connection), a 5xx (a gateway
+ * that gave up while the server went on), or a 2xx that is not İşbaşı's own
+ * envelope. An envelope that names an error is a refusal. Pure.
+ *
+ * @param array $result  erp_edoc_isbasi_request() answer
+ * @return bool
+ */
+function erp_edoc_isbasi_answer_unsure($result)
+{
+    $code = (int) ($result['http_code'] ?? 0);
+
+    if (($code === 0) || ((string) ($result['error'] ?? '') !== '') || ($code >= 500)) {
+        return true;
+    }
+
+    return ($code >= 200) && ($code <= 299) && !is_array($result['body'] ?? null);
+}
+
+/**
+ * Whether the last create of this invoice ended without a usable answer, so
+ * that a draft of it may stand at İşbaşı although the row names none. İşbaşı
+ * has no question that finds an invoice by the store's own number, so the
+ * record of the calls (erp_edoc_log, kept 30 days) is what tells it.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return array ['success' => true, 'lost' => bool]
+ */
+function erp_edoc_isbasi_send_lost($invoice)
+{
+    $out = array('success' => true, 'lost' => false);
+
+    if (((string) ($invoice['edoc_status'] ?? 'none') !== 'error') || (trim((string) ($invoice['edoc_external_id'] ?? '')) !== '')) {
+        return $out;
+    }
+
+    $call = db_item("SELECT http_code, response_excerpt FROM erp_edoc_log
+        WHERE doc_type = 'invoice' AND doc_id = '" . (int) $invoice['id'] . "' AND provider = 'isbasi'
+            AND method = 'POST' AND path LIKE '%/invoices/integrationInvoices%'
+        ORDER BY id DESC LIMIT 1");
+
+    if (is_array($call)) {
+        $code = (int) $call['http_code'];
+        $refused = (bool) preg_match('/"isError"\s*:\s*true/i', (string) $call['response_excerpt']);
+        $out['lost'] = ($code === 0) || ($code >= 500) || (($code >= 200) && ($code <= 299) && !$refused);
+    }
+
+    return $out;
 }
 
 /**
@@ -797,12 +849,13 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
  *
  * @param array  $invoice      An erp_invoices row
  * @param string $external_id  İşbaşı's invoice id; the row's own when omitted
- * @return array ['success' => bool, 'status' => string, 'message' => string, 'error' => string]
+ * @return array ['success' => bool, 'status' => string, 'message' => string, 'error' => string,
+ *                'unclear' => bool, with a failure: GİB may have it all the same]
  */
 function erp_edoc_isbasi_submit_invoice($invoice, $external_id = '')
 {
-    $fail = function ($error) {
-        return array('success' => false, 'status' => '', 'message' => '', 'error' => $error);
+    $fail = function ($error, $unclear = false) {
+        return array('success' => false, 'status' => '', 'message' => '', 'error' => $error, 'unclear' => $unclear);
     };
 
     $external_id = trim((string) (($external_id !== '') ? $external_id : ($invoice['edoc_external_id'] ?? '')));
@@ -843,7 +896,9 @@ function erp_edoc_isbasi_submit_invoice($invoice, $external_id = '')
             );
         }
 
-        return $fail(erp_edoc_isbasi_error_text($result));
+        // A refusal is only certain when the document itself still answers
+        // as a draft: the 400 alone is what a hand-over that worked gets.
+        return $fail(erp_edoc_isbasi_error_text($result), empty($after['success']) || erp_edoc_isbasi_answer_unsure($result));
     }
 
     $data = $result['body']['data'] ?? null;

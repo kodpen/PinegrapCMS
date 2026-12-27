@@ -20,6 +20,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php). Answered in JSON before anything below runs: the
@@ -439,7 +440,7 @@ if(defined('ENABLE_PARASUT') && ENABLE_PARASUT != 0){
 // figure of the strip and of Summary is taken over this distinct set.
 // Its total is in base units (pg_order_base_sql()), so every sum over it
 // adds one currency.
-$orders_filtered_select = "SELECT DISTINCT orders.id, " . pg_order_base_sql('orders.total') . " AS total, orders.order_date, orders.payment_method, " . (pg_schema_has('orders', 'type') ? 'orders.type' : "'' AS type") . "
+$orders_filtered_select = "SELECT DISTINCT orders.id, " . pg_order_revenue_base_sql() . " AS total, orders.order_date, orders.payment_method, " . (pg_schema_has('orders', 'type') ? 'orders.type' : "'' AS type") . "
     FROM orders
     LEFT JOIN user ON orders.user_id = user.user_id
     LEFT JOIN contacts on orders.contact_id = contacts.id
@@ -462,9 +463,11 @@ $orders_filtered_sql = $orders_filtered_select . "
 // method: the server answers ties in any order. Answered as markup for the
 // strip's script.
 if (($_GET['summary'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
     $top_products = array();
+    $top_back = pg_order_exchange_lines("orders.id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)");
 
-    foreach ((array) db_items(
+    foreach (pg_order_exchange_lines_rank((array) db_items(
         "SELECT
             order_items.product_id,
             MAX(COALESCE(NULLIF(products.short_description, ''), order_items.product_name)) AS name,
@@ -474,7 +477,7 @@ if (($_GET['summary'] ?? '') === '1') {
         WHERE order_items.order_id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)
         GROUP BY order_items.product_id
         ORDER BY quantity DESC, order_items.product_id
-        LIMIT 5") as $top_row) {
+        LIMIT " . (5 + count(array_unique(array_column($top_back, 'product_id'))))), $top_back, 5, 'product_id', 'quantity') as $top_row) {
 
         $top_products[] = array('label' => pg_product_title_text($top_row['name']), 'value' => (float) $top_row['quantity']);
     }
@@ -1078,7 +1081,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // Read together with the refunds still owed, explained below: both are
     // totals over every order of the shop.
     $all_time_totals = db_item(
-        "SELECT SUM(CASE WHEN (status IN ('complete', 'exported')) AND (type IN ('online', 'marketplace')) THEN " . pg_order_base_sql('orders.total') . " END) AS online,
+        "SELECT SUM(CASE WHEN (status IN ('complete', 'exported')) AND (type IN ('online', 'marketplace')) THEN " . pg_order_revenue_base_sql() . " END) AS online,
             " . ($refund_columns_exist
             ? "SUM(CASE WHEN refund_status IN ('manual_required', 'failed', 'pending') THEN " . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . " END)"
             : '0') . " AS refund_pending

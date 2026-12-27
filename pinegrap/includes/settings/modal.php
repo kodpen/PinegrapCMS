@@ -38,14 +38,13 @@ function pg_settings_modal_reader($user)
 
     $id = isset($user['id']) ? (int) $user['id'] : 0;
 
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
     if (!isset($readers[$id])) {
-
-        if (!defined('PG_SETTINGS_MENU')) {
-            define('PG_SETTINGS_MENU', true);
-        }
-
-        include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
-
         $readers[$id] = pg_settings_reader($user);
     }
 

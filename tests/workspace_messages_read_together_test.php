@@ -414,7 +414,7 @@ function pg_user_has_disabled_at() { return true; }
 function pg_user_id_is_disabled($id) { return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = " . (int) $id) > 0; }
 function pg_user_is_disabled($row) { return (int) ($row['user_disabled_at'] ?? 0) > 0; }
 function api_time($time) { return (int) $time; }
-function ws_api_file_url($id) { return 'file/' . $id; }
+foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.test', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap') as $name => $value) { defined($name) || define($name, $value); }
 $GLOBALS['pdo']->exec('ALTER TABLE user ADD COLUMN user_disabled_at INTEGER DEFAULT 0; ALTER TABLE ws_ai_requests ADD COLUMN note_text TEXT; ALTER TABLE ws_ai_requests ADD COLUMN agent_id INTEGER');
 put('user', array('user_id' => 6, 'user_role' => 0, 'user_username' => 'person6', 'user_disabled_at' => 5));
 table('api_apps', 'id owner_user_id', 'name');
@@ -557,7 +557,6 @@ function pg_user_has_disabled_at() { return true; }
 function pg_user_id_is_disabled($id) { return (int) db_value("SELECT user_disabled_at FROM user WHERE user_id = " . (int) $id) > 0; }
 function pg_user_is_disabled($row) { return (int) ($row['user_disabled_at'] ?? 0) > 0; }
 function api_time($time) { return (int) $time; }
-function ws_api_reader($viewer) { return $viewer; }
 $GLOBALS['pdo']->exec('ALTER TABLE user ADD COLUMN user_disabled_at INTEGER DEFAULT 0; DROP TABLE ws_ai_requests; DROP TABLE ws_tasks; DROP TABLE ws_channel_agents');
 put('user', array('user_id' => 6, 'user_role' => 0, 'user_username' => 'person6', 'user_disabled_at' => 5));
 table('api_apps', 'id owner_user_id', 'name');
@@ -574,7 +573,7 @@ $GLOBALS['pdo']->exec("UPDATE ws_agents SET status = 'active'");
 put('ws_channels', array('id' => 4, 'kind' => 'public', 'name' => 'channel4', 'created_by' => 5));
 foreach (array(1, 2, 3) as $id) { put('ws_channel_agents', array('channel_id' => $id, 'agent_id' => 1, 'allowed' => 1)); }
 put('ws_channel_agents', array('channel_id' => 4, 'agent_id' => 1, 'allowed' => 0));
-foreach (array('api_claude', 'request_place', 'api_requests_read', 'agent_wait') as $file) { require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'; }
+foreach (array('api_resources', 'api_claude', 'request_place', 'api_requests_read', 'agent_wait') as $file) { require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'; }
 $last = 0;
 // Channel 1 is open, 2 has two members, 4 lets no agent be asked; the asker
 // of each task is on it. One in eight is answered, one is in the bin.

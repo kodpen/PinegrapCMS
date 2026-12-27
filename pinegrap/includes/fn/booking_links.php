@@ -193,7 +193,7 @@ function pg_booking_link_services($services, $member)
     $offered = array();
 
     foreach ((array) $services as $service) {
-        if (is_array($service) && in_array((int) $service['id'], $own, true) && (pg_booking_deposit_due($service) === null)) {
+        if (is_array($service) && !pg_booking_unstaffed($service) && in_array((int) $service['id'], $own, true) && (pg_booking_deposit_due($service) === null)) {
             $offered[] = $service;
         }
     }
@@ -281,9 +281,7 @@ function pg_booking_link_meeting_ready()
 function pg_booking_link_meeting_url_clean($value)
 {
     // The public page runs without the Workspace bootstrap.
-    if (!function_exists('ws_meeting_url_clean')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
 
     $url = ws_meeting_url_clean($value);
 

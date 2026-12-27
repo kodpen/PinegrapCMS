@@ -44,7 +44,7 @@ function api_guide_route_ids_for($schema, $scopes, $money, $mcp = false) {
 
 	foreach ($schema as $route) {
 
-		if (!isset($route['id'], $route['scope']) || !api_has_scope($scopes, (string)$route['scope'])) {
+		if (!isset($route['id'], $route['scope']) || !api_has_scope($scopes, api_route_scope($route, $scopes))) {
 
 			continue;
 

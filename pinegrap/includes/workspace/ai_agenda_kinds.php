@@ -39,6 +39,9 @@ function ws_ai_agenda_scopes()
     return array(
         'calendar' => array('read' => 'calendars:read', 'write' => 'calendars:write'),
         'booking'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        // ai_booking_room_kinds.php.
+        'booking_room'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        'booking_needs' => array('read' => 'bookings:read', 'write' => 'bookings:write'),
     );
 }
 
@@ -100,7 +103,7 @@ function ws_ai_agenda_kinds($bookings = null)
                 'status' => array('enum', ws_ai_agenda_booking_statuses(), lang('Status'), 'status'),
                 'reason' => array('long', 500, lang('Reason'), ''),
                 // A move or a hand-over (change_booking_move.php).
-                'staff_id' => array('int', array(1, 2147483647), lang('Staff member'), 'staff_id'),
+                'staff_id' => array('int', array(0, 2147483647), lang('Staff member'), 'staff_id'),
                 'start_at' => array('datetime', 0, lang('Time'), '__start'),
                 'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
@@ -113,11 +116,11 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id, start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (0 for a service no staff member takes), start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
         );
     }
 
-    return $kinds;
+    return $kinds + ws_ai_br_kinds($bookings);
 }
 
 /**
@@ -277,7 +280,7 @@ function ws_ai_agenda_booking_label($id)
 
     ws_ai_agenda_load();
 
-    return ws_ai_agenda_booking_label_of($row + array('staff' => pg_booking_agenda_staff()[(int) $row['staff_id']]['name'] ?? ''));
+    return ws_ai_agenda_booking_label_of($row + array('staff' => ((int) $row['staff_id'] === 0) ? lang('No staff member') : (pg_booking_agenda_staff()[(int) $row['staff_id']]['name'] ?? '')));
 }
 
 /**
@@ -316,15 +319,16 @@ function ws_ai_agenda_calendar_refusal($action, $values, $taken = false, $events
  * Whether a new submission may be made from these answers: each named field
  * is a text field of the form (text box, text area, e-mail address) with a
  * valid address where it takes one, and a completed record leaves no
- * required field empty. Fields of other kinds (choices, uploads, dates) are
+ * required field empty. Fields of other kinds (choices, dates) are
  * filled on the submitted form's screen. Pure but for lang().
  *
  * @param array $fields   the form's writable fields (pg_submitted_form_fields())
  * @param array $answers  field name => text
  * @param bool  $complete
+ * @param array $files    upload field name => array(id): an answer as well
  * @return string why not, or ''
  */
-function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
+function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files = array())
 {
     $text = array();
 
@@ -349,7 +353,7 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete)
     }
 
     foreach ((array) $fields as $field) {
-        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '')) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
@@ -434,7 +438,7 @@ function ws_ai_agenda_allowed($viewer, $type, $record_id = 0)
         return (bool) db_value("SELECT id FROM bookings WHERE bookings.id = '" . (int) $record_id . "'" . pg_booking_agenda_scope_sql($scope));
     }
 
-    return null;
+    return ws_ai_br_allowed($viewer, $type);
 }
 
 /**
@@ -480,7 +484,8 @@ function ws_ai_agenda_booking_create_refusal($viewer, $values)
 {
     $fields = ws_ai_agenda_booking_fields($values);
     $services = ws_ai_agenda_services();
-    $staff = pg_booking_offered_staff(pg_booking_agenda_staff(), ws_ai_agenda_booking_scope($viewer));
+    $scope = ws_ai_agenda_booking_scope($viewer);
+    $staff = pg_booking_agenda_takers($services[$fields['service_id']] ?? null, pg_booking_offered_staff(pg_booking_agenda_staff(), $scope), $scope);
     $errors = pg_booking_agenda_check($fields, $services, $staff);
 
     if (!empty($errors)) {
@@ -787,8 +792,9 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
     });
 
     $answers = (array) ($values['answers'] ?? array());
-    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']));
+    $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']), (array) ($values['files'] ?? array()));
 
+    $refusal = ($refusal !== '') ? $refusal : ws_cp_files_refusal($viewer, (int) $form['page_id'], $values['files'] ?? array());
     $refusal = ($refusal !== '') ? $refusal : ws_ai_agenda_form_customer($viewer, $values, $all)['error'];
 
     if ($refusal !== '') {
@@ -836,6 +842,8 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The submission could not be deleted.'), 'id' => $id);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+
         // Its unpaid fee order went with it; nobody asked for an e-mail.
         pg_form_fee_delete_results();
         ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was deleted in the Workspace.', 'vars' => (string) $record['reference_code'])));
@@ -873,7 +881,8 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         $fields[$i]['number_read'] = true;
     }
 
-    pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, array());
+    $files = ws_cp_new_files($fields, $values['files'] ?? array());
+    pg_submitted_form_create_check($liveform, $fields, $form_id, $complete, true, $pretty_urls, $files);
     $errors = $liveform->field_error_texts();
 
     if ($errors) {
@@ -882,7 +891,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => strip_tags((string) current($errors)), 'id' => 0);
     }
 
-    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, array(), false, $named['customer']);
+    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, $files, false, $named['customer']);
     $liveform->remove_form();
 
     if ($created === false) {
@@ -925,7 +934,7 @@ function ws_ai_agenda_read_kinds()
     return array(
         'calendar' => array('label' => 'Calendars', 'scope' => 'calendars:read'),
         'booking'  => array('label' => 'Bookings', 'scope' => 'bookings:read'),
-    );
+    ) + ws_ai_br_read_kinds();
 }
 
 /**
@@ -940,6 +949,12 @@ function ws_ai_agenda_read_right($viewer, $kind)
 {
     if ($kind === 'calendar') {
         return !empty($viewer['calendars']) && (!defined('CALENDARS') || (CALENDARS === true));
+    }
+
+    // The rooms and the needs are changed by who may open Site Settings; a
+    // staff member reads them with read_module.
+    if (ws_ai_br_is($kind)) {
+        return (ws_ai_br_kinds() !== array()) && ws_ai_br_allowed($viewer, $kind);
     }
 
     return ws_ai_agenda_bookings_ready() && (ws_ai_agenda_booking_scope($viewer) !== false);
@@ -981,8 +996,12 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
 
         // Narrowed before the limit, or a user's own calendar older than the
         // newest ones would not be found.
-        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
+        return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events" . ws_ai_changed_sql('calendars') . "
             FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
+    }
+
+    if (ws_ai_br_is($kind)) {
+        return ws_ai_br_rows($kind, $try, (int) $id, (int) $max);
     }
 
     $scope = ws_ai_agenda_booking_scope($viewer);
@@ -997,7 +1016,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
     $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
         : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
-    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . "
+    $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone" . pg_booking_row_took_sql('b') . ws_ai_changed_sql('bookings', 'b') . "
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
 
@@ -1007,7 +1026,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
 
     foreach ($rows as $i => $row) {
         $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
-        $rows[$i]['staff'] = (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
+        $rows[$i]['staff'] = ((int) $row['staff_id'] === 0) ? lang('No staff member') : (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
         unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until'], $rows[$i]['resources_told']);

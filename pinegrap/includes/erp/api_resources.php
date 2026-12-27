@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LO
 }
 
 require_once(dirname(dirname(__FILE__)) . '/api/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/api/record_numbers.php');
 require_once(dirname(dirname(__FILE__)) . '/fn/erp_settled.php');
 
 /* ---------------------------------------------------------------------------
@@ -968,6 +969,8 @@ function erp_api_accounts_reconciliation($params)
 
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+
     api_ok(erp_api_reconciliation_present(
         erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
         $options['as_of'],
@@ -1172,11 +1175,21 @@ function erp_api_payment_method_code($code)
     return isset($map[$code]) ? $map[$code] : strtolower($code);
 }
 
+// The names an invoice's row holds the ids of numbered records under.
+function erp_api_invoice_numbered_ids()
+{
+    return array('order_id', 'parent_invoice_id', 'quote_id', 'purchase_order_id');
+}
+
 function erp_api_invoice_present($row, $lines)
 {
     // A draft is owed by nobody until it is issued.
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
     $named = array_column($lines, 'tax_lines');
+
+    if (array_filter($named)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+    }
 
     return array(
         'id' => (int) $row['id'],
@@ -1190,11 +1203,15 @@ function erp_api_invoice_present($row, $lines)
         'account_title' => (trim((string) ($row['account_title'] ?? '')) !== '') ? (string) $row['account_title'] : (string) ($row['live_account_title'] ?? ''),
         'account_tax_number' => (string) ($row['account_tax_number'] ?? ''),
         'order_id' => (int) $row['order_id'],
+        'order_number' => api_record_number($row['order_number'] ?? '', 'orders:read'),
         'parent_invoice_id' => (int) $row['parent_invoice_id'],
+        'parent_invoice_number' => api_record_number($row['parent_invoice_number'] ?? ''),
         // The quote the invoice was made from (8.58); 0 for none.
         'quote_id' => (int) ($row['quote_id'] ?? 0),
+        'quote_number' => api_record_number($row['quote_number'] ?? ''),
         // The purchase order a purchase invoice was made from (10.58); 0 for none.
         'purchase_order_id' => (int) ($row['purchase_order_id'] ?? 0),
+        'purchase_order_number' => api_record_number($row['purchase_order_number'] ?? ''),
         // On a late payment fee invoice, the last day it charges (10.61); null otherwise.
         'late_fee_through' => erp_api_date($row['late_fee_through'] ?? ''),
         'supplier_invoice_no' => (string) $row['supplier_invoice_no'],
@@ -1245,6 +1262,29 @@ function erp_api_invoice_present($row, $lines)
     );
 }
 
+// What erp_api_edocument_present() (api_edocument.php) returns.
+function erp_api_edocument_schema()
+{
+    return array(
+        'invoice_id' => 'integer',
+        'number' => 'string',
+        'status' => 'string',
+        'kind' => 'string',
+        'provider' => 'string',
+        'external_id' => 'string',
+        'gib_number' => 'string',
+        'gib_uuid' => 'string',
+        'sent_at' => 'datetime?',
+        'message' => 'string',
+        'is_test' => 'boolean',
+        'can_send' => 'boolean',
+        'send_refusal' => 'string?',
+        'send_refusal_message' => 'string?',
+        'can_hand_over' => 'boolean',
+        'can_refresh' => 'boolean',
+    );
+}
+
 // What erp_api_invoice_present() returns, declared for the OpenAPI document.
 function erp_api_invoice_schema()
 {
@@ -1260,9 +1300,13 @@ function erp_api_invoice_schema()
         'account_title' => 'string',
         'account_tax_number' => 'string',
         'order_id' => 'integer',
+        'order_number' => 'string?',
         'parent_invoice_id' => 'integer',
+        'parent_invoice_number' => 'string?',
         'quote_id' => 'integer',
+        'quote_number' => 'string?',
         'purchase_order_id' => 'integer',
+        'purchase_order_number' => 'string?',
         'late_fee_through' => 'date?',
         'supplier_invoice_no' => 'string',
         'issue_date' => 'date?',
@@ -1401,7 +1445,7 @@ function erp_api_invoices_list($params)
 
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (api_rows_numbered($page['rows'], erp_api_invoice_numbered_ids()) as $row) {
         $out[] = erp_api_invoice_present($row, $lines[(int) $row['id']] ?? array());
     }
 
@@ -1425,7 +1469,7 @@ function erp_api_invoice_row($invoice_id, $drafts = false)
         api_fail_not_found(lang('Invoice'));
     }
 
-    return $row;
+    return api_rows_numbered(array($row), erp_api_invoice_numbered_ids())[0];
 }
 
 function erp_api_invoices_get($params)
@@ -1596,6 +1640,7 @@ function erp_api_receipt_present($row, $settlements)
         'held_deposit' => ($mark === 1),
         'deposit_left' => api_money(($mark === 1) ? $left : 0),
         'gives_back_receipt_id' => (($mark === 2) && ((int) ($row['gives_back_receipt_id'] ?? 0) > 0)) ? (int) $row['gives_back_receipt_id'] : null,
+        'gives_back_receipt_number' => ($mark === 2) ? api_record_number($row['gives_back_receipt_number'] ?? '') : null,
         // What the money stands for less the cash that moved.
         'cash_rounding' => api_money($row['cash_rounding'] ?? 0),
         'created_at' => api_time($row['created_at']),
@@ -1631,6 +1676,7 @@ function erp_api_receipt_schema()
         'held_deposit' => 'boolean',
         'deposit_left' => 'integer',
         'gives_back_receipt_id' => 'integer?',
+        'gives_back_receipt_number' => 'string?',
         'cash_rounding' => 'integer',
         'created_at' => 'datetime?',
     );
@@ -1684,7 +1730,7 @@ function erp_api_receipts_list($params)
 
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (api_rows_numbered($page['rows'], array('gives_back_receipt_id')) as $row) {
         $out[] = erp_api_receipt_present($row, $settlements[(int) $row['ledger_id']] ?? array());
     }
 
@@ -1699,7 +1745,7 @@ function erp_api_receipt_row($cash_id)
         api_fail_not_found(lang('Receipt'));
     }
 
-    return $row;
+    return api_rows_numbered(array($row), array('gives_back_receipt_id'))[0];
 }
 
 function erp_api_receipts_get($params)
@@ -4060,6 +4106,7 @@ function erp_api_aging_account_present($account)
         'total' => api_money($account['total']),
         'unallocated' => api_money($account['unallocated']),
         'held_deposit' => api_money($account['held_deposit']),
+        'own_debt' => api_money($account['own_debt']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -4080,6 +4127,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'total' => api_money($folded['totals']['total']),
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
+        'own_debt' => api_money($folded['totals']['own_debt']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -4096,6 +4144,7 @@ function erp_api_aging_report_schema()
         'total' => 'integer',
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
+        'own_debt' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -4105,6 +4154,7 @@ function erp_api_aging_report_schema()
             'total' => 'integer',
             'unallocated' => 'integer',
             'held_deposit' => 'integer',
+            'own_debt' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

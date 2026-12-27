@@ -87,7 +87,7 @@ function pg_folder_edit_access($folder, $user_id, $role)
 
 function pg_folder_access_tree()
 {
-	return array('rows' => array(3 => array('folder_parent' => 0)));
+	return array('rows' => array(3 => array('folder_id' => 3, 'folder_parent' => 0, 'folder_access_control_type' => 'private')), 'bin' => 0);
 }
 
 function ws_person_name($id)
@@ -227,6 +227,12 @@ function ws_flow_anchor_normalize($kind, $config)
 function ws_flow_anchor_rule($kind, $config)
 {
 	return array('type' => $kind) + $config;
+}
+
+// No memory goes along (tests/assistant_memory_test.php).
+function ws_ai_test_site()
+{
+	return true;
 }
 
 function ws_ai_cards_load()

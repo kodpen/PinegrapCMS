@@ -232,7 +232,8 @@ function test_tr_district_box_twins()
 function test_tr_district_box_saved_and_shown()
 {
 	$eo = tr_district_box_test_source('express_order.php');
-	pg_assert_contains("pg_ship_to_district_address_sql(\$liveform->get(\$prefix . 'district'), \$liveform->get(\$prefix . 'country'), \$shipping_method['id'] ?? 0, \$liveform->get(\$prefix . 'city'))", $eo, 'the city goes with it');
+	pg_assert_contains("'city', 'district', 'state'", $eo, 'read with the address');
+	pg_assert_contains("pg_ship_to_district_address_sql(\$address['district'] ?? '', \$address['country'] ?? '', \$method['id'] ?? 0, \$address['city'] ?? '')", tr_district_box_test_source('includes/fn/ship_to_choice.php'), 'the city goes with it');
 	pg_assert_contains("\$pg_prefix . 'district'", $eo, 'one value per post');
 
 	$sa = tr_district_box_test_source('shipping_address_and_arrival.php');

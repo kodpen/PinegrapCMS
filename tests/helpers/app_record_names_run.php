@@ -147,6 +147,12 @@ function pg_row_own_name($name)
 	return $name;
 }
 
+// The folder rules of the site, as every request has them.
+foreach (array('pg_folder_in_bin_chain', 'pg_folder_access_resolve') as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}$/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php'), $code);
+	eval($code[0]);
+}
+
 function pg_page_is_draft($folder_id)
 {
 	return false;
@@ -180,15 +186,12 @@ foreach (array('access', 'frame', 'groups', 'customer', 'refs', 'render', 'comma
 }
 
 // The rest of these files brings the whole catalogue of kinds.
-foreach (array('changes' => array('ws_change_field', 'ws_changes_ready'), 'ai' => array('ws_ai_type_scope'),
-	'scheduled' => array('ws_scheduled_ready', 'ws_scheduled_decode', 'ws_scheduled_change_said')) as $file => $functions) {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
-
-	foreach ($functions as $function) {
-		preg_match('/^function ' . $function . '\(.*?^}$/ms', $source, $code);
-		eval($code[0]);
-	}
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/workspace/changes.php' => array('ws_change_field', 'ws_changes_ready'),
+	'includes/workspace/ai.php' => array('ws_ai_type_scope'),
+	'includes/workspace/scheduled.php' => array('ws_scheduled_ready', 'ws_scheduled_decode', 'ws_scheduled_change_said'),
+));
 
 $person = array('id' => 1, 'role' => 0, 'member' => true, 'ecommerce' => true, 'contacts' => true);
 $out = array();

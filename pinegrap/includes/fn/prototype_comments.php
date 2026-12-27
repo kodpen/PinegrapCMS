@@ -1593,6 +1593,7 @@ function pg_proto_comment_task_open(array $user, $comment_id, $style_id)
         return $fail(lang('This page is no longer there.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $opened = ws_followup_task_open($viewer, pg_proto_comment_task_input($row, pg_row_own_name($page_name, $row['page_id']), date('Y-m-d')), false);
 
     return $opened['ok']

@@ -32,5 +32,6 @@ ob_start();
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 
 ws_github_webhook_receive();

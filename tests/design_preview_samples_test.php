@@ -155,12 +155,13 @@ function test_design_preview_samples_add_to_cart_answers()
 	pg_assert_same('{{page:cart}}', $marks($tpl)[0]['value'], 'the template\'s own cart page');
 	pg_assert_same(array('cart' => 'Cart'), pg_design_template_visitor_pages($tpl), 'which the tour then lists');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_forms.php');
 	$foot = _pg_tpl_preview_foot('<button data-pg-preview-cart="">');
 	pg_assert_contains(h(lang('This is a preview of the template: it takes no order.')), $foot);
 	pg_assert_contains('role="status"', $foot);
 	$plain = _pg_tpl_preview_foot('<p></p>');
 	pg_assert_contains('preventDefault', $plain, 'nothing is submitted');
-	pg_assert_false(strpos($plain, 'pg-preview-note') !== false, 'no line where nothing is sold');
+	pg_assert_false(strpos($plain, 'pg-preview-note') !== false, 'no line where nothing is sold or sent');
 }
 
 // The editor's case of each sign-in kind run in Node, against its PHP twin.

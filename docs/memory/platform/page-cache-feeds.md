@@ -18,7 +18,7 @@ module: page_cache, widgets
 - Not kept, built as before: another query (a list's own filter), a record's name before `?rss=true`, a product's own feed, an answer that is no 200, a feed without an item, one over 16 MB (a page: 2 MB).
 
 ## Which feed is never kept?
-- The gate's reader rules hold (`page-cache-gate.md`): signed in, a personal session, `pg_nc`, a consent cookie, maintenance, a page not public.
+- The gate's reader rules hold (`page-cache-gate.md`): signed in, a personal session, `pg_nc`, maintenance, a page not public.
 - A teaser feed (its detail page is not public) and one whose list compares with the viewer: their builders call `pg_page_cache_personal()`. A new feed builder that asks who reads must do the same.
 - Another language is another address, so a copy of its own.
 

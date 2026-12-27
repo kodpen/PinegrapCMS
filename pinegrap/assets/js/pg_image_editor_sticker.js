@@ -19,11 +19,9 @@
     var Editor = X.Editor, M = X.M, SVGNS = X.SVGNS, find = X.find, t = X.t, el = X.el, config = X.config, swatches = X.swatches;
 
     // System fonts only: the stage and the saved overlay draw the same
-    // letters without waiting for a web font.
-    var FONTS = {
-        display: 'Impact, Haettenschweiler, "Arial Narrow Bold", "Franklin Gothic Bold", sans-serif',
-        sans: 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
-    };
+    // letters without waiting for a web font. The stacks are the text
+    // layers' own; a label in the poster one is drawn regular, never bold.
+    var FONTS = M.TEXT_FONTS;
 
     var TITLES = { burst: 'stickerBurst', check: 'stickerCheck', star: 'stickerStar', heart: 'stickerHeart' };
 

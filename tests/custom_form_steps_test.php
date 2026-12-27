@@ -124,6 +124,7 @@ function test_custom_form_steps_tree_grouped()
 	pg_assert_same('content', $col[1]['type'], 'then the progress line');
 	pg_assert_true(strpos($col[1]['props']['html'], 'aria-current="step"') !== false, 'the first step is current');
 	pg_assert_true(strpos($col[1]['props']['html'], 'Two &amp; more') !== false, 'titles escaped');
+	pg_assert_true(preg_match('/<div class="progress-bar" data-pg-step-bar style="width: 50%; min-height: var\(--bs-progress-height\)">/', $col[1]['props']['html']) === 1, 'the bar keeps its height where a theme sets height: auto');
 	pg_assert_same('fieldset', $col[2]['props']['tag'], 'a step is a fieldset');
 	pg_assert_same('legend', $col[2]['children'][0]['props']['tag'], 'with the title as its legend');
 	pg_assert_same('One', $col[2]['children'][0]['props']['text'], 'legend text');

@@ -214,13 +214,13 @@ function ws_ai_dp_rows($kind, $id, $like, $max)
 {
     $type = ws_ai_dp_kinds()[$kind];
     $key = $type['key'] ?? 'id';
-    $rows = (array) db_items("SELECT * FROM " . $type['table'] . " WHERE " . (($id > 0) ? $key . " = '" . (int) $id . "'" : $type['names'][0] . ' ' . $like)
+    $rows = (array) db_items("SELECT *" . ws_ai_changed_sql($type['table'], '', $key) . " FROM " . $type['table'] . " WHERE " . (($id > 0) ? $key . " = '" . (int) $id . "'" : $type['names'][0] . ' ' . $like)
         . (($kind === 'common_region') ? " AND cregion_designer_type = 'no'" : '') . " ORDER BY " . $key . " DESC LIMIT " . (int) $max);
     $out = array();
 
     foreach ($rows as $row) {
         $row = ws_ai_dp_record_of($kind, $row);
-        $line = array('id' => (int) $row[$key]);
+        $line = array('id' => (int) $row[$key]) + ws_ai_changed_of($row);
 
         foreach ($type['fields'] as $name => $field) {
             $value = ws_change_current_value($field, $row);

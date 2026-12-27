@@ -51,7 +51,7 @@ function ws_change_tier3_types()
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking', 'restock', 'restock_sent'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),
@@ -97,7 +97,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -191,8 +191,36 @@ function ws_agent_tier_clean($tier)
 define('WS_AGENT_UNDO_SECONDS', 7 * 86400);
 
 /**
+ * Whether a waiting change replaces or takes off a file uploaded for the
+ * record, which the save deletes for good (ws_cp_deletes_upload()): it is
+ * asked of a person every time. Reads the database only for a change of a
+ * form's files.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_deletes_upload($row)
+{
+    if (((string) ($row['record_type'] ?? '') !== 'form') || ((string) ($row['action'] ?? 'update') !== 'update')
+        || in_array((string) ($row['status'] ?? ''), array('applied', 'undone'), true)) {
+        return false;
+    }
+
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (($item['name'] ?? '') === 'files') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+
+            return ws_cp_deletes_upload((int) ($row['record_id'] ?? 0), (array) ($item['from'] ?? array()));
+        }
+    }
+
+    return false;
+}
+
+/**
  * The tier of one ws_ai_changes row, from its kind, action and the names of
- * the fields it writes. Pure but for the catalogue.
+ * the fields it writes; tier 3 where it deletes a file for good. Pure but for
+ * the catalogue and that file.
  *
  * @param array      $row   ws_ai_changes (record_type, action, fields as JSON)
  * @param array|null $types
@@ -207,7 +235,8 @@ function ws_change_row_tier($row, $types = null)
         $names[] = (string) ($item['name'] ?? '');
     }
 
-    return ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+    return ws_change_deletes_upload($row) ? WS_TIER_IRREVERSIBLE
+        : ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
 }
 
 /**
@@ -411,6 +440,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         // A kind that moves money or reaches the customer on every change
         // (a return's move, a gift card) waits for a person whatever the tier.
         if (!empty($types[(string) ($row['record_type'] ?? '')]['ask_always'])) {
+            return false;
+        }
+
+        // So does a change that deletes a file for good.
+        if (ws_change_deletes_upload($row)) {
             return false;
         }
 

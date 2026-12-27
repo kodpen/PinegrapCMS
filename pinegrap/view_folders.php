@@ -539,7 +539,7 @@ $explorer_lang = array(
     'delete_permanently' => lang('Delete Permanently'),
     'page_style' => lang('Page Style'),
     'bin_banner' => lang('Items here are deleted permanently after {var:1} days.'),
-    'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.'),
+    'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the Recycle Bin will be permanently deleted.'),
     'open_forms' => lang('Open Forms'),
     'make_home_again' => lang('Make it the home page again'),
     'open_name_holder' => lang('Open the folder holding the name'),
@@ -635,7 +635,7 @@ $explorer_lang = array(
     'short_link_url_note' => lang('Enter URL that visitor should be redirected to'),
     'short_link_named' => lang('The short link has been created. Now give it the name people will type.'),
     'short_link_name_note' => lang('What people type after the address of the site. Renaming it changes the link; the old one stops working.'),
-    'short_link_delete_confirm' => lang('{var:1} short link(s) will be deleted for good. Short links have no recycle bin.'),
+    'short_link_delete_confirm' => lang('{var:1} short link(s) will be deleted for good. Short links have no Recycle Bin.'),
     'link_mode' => lang('How it opens'),
     'link_mode_permanent' => lang('Permanent: an address you name, for good'),
     'link_mode_once' => lang('One-time: a generated address, for the first visit only'),
@@ -671,7 +671,7 @@ $explorer_lang = array(
     'extract_here' => lang('Extract here'),
     'extract_confirm' => lang('{var:1} will be extracted into a new folder. File types that can run on a web site (php, htaccess, web.config and similar) are not extracted.'),
     'archive_name' => lang('archive'),
-    'backup_delete_confirm' => lang('{var:1} item(s) will be deleted from the server for good. There is no recycle bin for backups. Continue?'),
+    'backup_delete_confirm' => lang('{var:1} item(s) will be deleted from the server for good. There is no Recycle Bin for backups. Continue?'),
     'permissions' => lang('Permissions'),
     'current_permissions' => lang('Current permissions'),
     'apply_to_contents' => lang('Apply to everything inside as well'),
@@ -1800,7 +1800,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #file_scope_label { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 }</style>
 
-<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>">
+<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>"<?php echo ($explorer_area == 'catalog') ? ' data-pg-records="product_group product"' : ''; ?>>
     <!-- Drawn in the order of a phone's two rows: New, the search box and
          the more menu, then the tools on one line that scrolls sideways.
          From 768 px up each part takes its old place in the one bar by
@@ -4818,6 +4818,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function reload(done) {
         load(insideCatalog() ? state.groupId : state.folderId, done);
     }
+
+    // A group or a product was changed elsewhere (pg_record_follow.js): the
+    // listing is read again and what was selected stays selected. While a
+    // name is typed it waits for the box to be left.
+    document.getElementById('explorer_app').pgRecordsList = {
+        again: function again() {
+            var typing = document.activeElement;
+
+            if (state.mode !== 'catalog') { return; }
+            if (typing && typing.closest('#explorer_content') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
+                typing.addEventListener('blur', function () { window.setTimeout(again, 1000); }, { once: true });
+                return;
+            }
+
+            var kept = selectedItems();
+
+            return new Promise(function (done) {
+                reload(function () {
+                    kept = kept.map(function (item) { return findItem(item.kind, item.id); }).filter(Boolean);
+                    if (kept.length) { setSelection(kept, kept[0]); }
+                    done();
+                });
+            });
+        }
+    };
 
     // Expansion follows navigation: exactly the folders on the current path
     // stay open, so stepping back up folds what was opened on the way down.

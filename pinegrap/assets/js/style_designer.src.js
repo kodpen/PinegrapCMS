@@ -22687,7 +22687,7 @@ const StyleDesigner = (function () {
             __return_reason: _sdT('Wrong size'), __return_customer_note: _sdT('The shirt is too small.'),
             __return_customer_note_html: _sdT('The shirt is too small.'), __return_decision_note: _sdT('Please send it back within 14 days.'),
             __return_decision_note_html: _sdT('Please send it back within 14 days.'), __return_how: _sdT('By cargo, with the code below'),
-            __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_refund_deadline: day,
+            __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_exchanged: '', __return_exchange_html: '', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
             // A proof of one of its lines (order.proofs).
@@ -40103,6 +40103,26 @@ const StyleDesigner = (function () {
         }
     }
 
+    // The JS rows of the canvas with the names a published page gives them
+    // ahead of them: software_$, the software's own jQuery with jQuery UI
+    // (pg_canvas_names.js). A classic design's script that uses it would
+    // stop at that line and lose everything after it. frontend.js, which
+    // makes the name on the page, is not loaded: it also starts what belongs
+    // to a visit. A design without a script of its own gets no row; a name
+    // nobody gives still stops its script and shows in the Console.
+    function _sdCanvasPageNames(rows) {
+        var fwUrl = _sdFrameworkInfo().js || '';
+        var own = rows.some(function (f) {
+            var c = String(f.content || '').trim();
+            return !!c && f.type !== 'json' && f.meta !== 'bootstrap-js' && f.meta !== 'jquery-js' && c !== fwUrl;
+        });
+        if (!own) return rows;
+        var stamp = _SD_ASSET_STAMP ? '?v=' + _SD_ASSET_STAMP : '';
+        return ['lib/Jquery/jquery.min.js', 'lib/Jquery/ui/jquery-ui.min.js', 'js/pg_canvas_names.js'].map(function (file) {
+            return { type: 'external-js', name: file.replace(/^.*\//, ''), content: '{path}{software_directory}/assets/' + file + stamp };
+        }).concat(rows);
+    }
+
     // What the canvas scripts are made of: every JS entry the page on the
     // canvas loads, with the stamp of a managed file so saving its body
     // counts as a change (and a tab whose page loads other scripts gets a
@@ -40111,6 +40131,197 @@ const StyleDesigner = (function () {
         return JSON.stringify(_sdAssetsInPlay(jsFiles).map(function (f) {
             return [f.type || '', f.name || '', f.type === 'external-js' ? _sdAssetHref(f) : (f.content || ''), f.module ? 1 : 0];
         }));
+    }
+
+    // Lets the scripts added to the drawn canvas document see it as a page
+    // that is still loading. Until release(), document.readyState answers
+    // "loading" and the DOMContentLoaded and load listeners they register
+    // (window.onload too) are kept under a name of their own; release()
+    // calls them once and takes everything off again. Without it a jQuery
+    // before version 3 runs a ready function at once, in the middle of the
+    // script that registers it, and a DOMContentLoaded listener is never
+    // called. Held are the scripts marked _sdOwn and what runs outside a
+    // script element (a timer, a module); any other script on the canvas
+    // sees the document as it is.
+    function _sdCanvasHold(doc) {
+        var win = doc.defaultView, name = 'sd-held:';
+        var native = Object.getOwnPropertyDescriptor(win.Document.prototype, 'readyState');
+        var state = 'loading', over = false, kept = [], undo = [];
+        var own = function () {
+            var s = doc.currentScript;
+            return !over && (!s || !!s._sdOwn);
+        };
+        [doc, win].forEach(function (t) {
+            var add = t.addEventListener, remove = t.removeEventListener;
+            var holds = function (type) {
+                return (type === 'DOMContentLoaded' && state !== 'loaded') || (type === 'load' && t === win);
+            };
+            var heldAdd = function (type, fn, opt) {
+                if (!holds(type) || !own()) return add.call(t, type, fn, opt);
+                kept.push([t, type, fn, opt]);
+                add.call(t, name + type, fn, opt);
+            };
+            var heldRemove = function (type, fn, opt) {
+                remove.call(t, type, fn, opt);
+                if (type === 'DOMContentLoaded' || type === 'load') remove.call(t, name + type, fn, opt);
+            };
+            t.addEventListener = heldAdd;
+            t.removeEventListener = heldRemove;
+            undo.push(function () {
+                // A script may have put its own function in place since.
+                if (t.addEventListener === heldAdd) delete t.addEventListener;
+                if (t.removeEventListener === heldRemove) delete t.removeEventListener;
+            });
+        });
+        Object.defineProperty(doc, 'readyState', {
+            configurable: true,
+            get: function () { return own() ? (state === 'loading' ? 'loading' : 'interactive') : native.get.call(doc); }
+        });
+        undo.push(function () { delete doc.readyState; });
+        var onload = Object.getOwnPropertyDescriptor(win, 'onload'), handler = null;
+        if (onload && onload.configurable && onload.set) {
+            var callHandler = function (e) { if (typeof handler === 'function') handler.call(win, e); };
+            Object.defineProperty(win, 'onload', {
+                configurable: true,
+                enumerable: onload.enumerable,
+                get: function () { return handler || onload.get.call(win); },
+                set: function (fn) {
+                    if (!own()) { onload.set.call(win, fn); return; }
+                    if (!handler) win.addEventListener('load', callHandler);
+                    handler = fn;
+                }
+            });
+            undo.push(function () {
+                var now = Object.getOwnPropertyDescriptor(win, 'onload');
+                if (now && now.set) Object.defineProperty(win, 'onload', onload);
+            });
+        }
+        // The event keeps the name its listeners know. What a listener
+        // throws is reported like any script error and stops no other.
+        var fire = function (t, type) {
+            var e = new win.Event(name + type, { bubbles: t === doc });
+            Object.defineProperty(e, 'type', { value: type });
+            t.dispatchEvent(e);
+        };
+        return {
+            // The classic scripts have run, the modules follow.
+            parsed: function () { state = 'interactive'; },
+            mark: function () { return kept.length; },
+            // Forgets the listeners registered since mark().
+            forget: function (from) {
+                kept.splice(from).forEach(function (k) { k[0].removeEventListener(k[1], k[2], k[3]); });
+            },
+            release: function () {
+                state = 'interactive';
+                fire(doc, 'DOMContentLoaded');
+                state = 'loaded';
+                var end = function () {
+                    fire(win, 'load');
+                    over = true;
+                    undo.forEach(function (f) { f(); });
+                };
+                // jQuery 3 runs its ready functions in a timer of its own;
+                // on the page they come before load.
+                win.setTimeout(function () {
+                    if (native.get.call(doc) === 'complete') end();
+                    else win.EventTarget.prototype.addEventListener.call(win, 'load', end, { once: true });
+                }, 0);
+            }
+        };
+    }
+
+    // Starts the design's scripts on the drawn canvas in the page's order
+    // (get_page_content.php): the linked files, the JSON blocks, the inline
+    // files, then the modules, which a page runs last. Each group waits for
+    // the one before it, and the document counts as loading until all have
+    // run (_sdCanvasHold()). A file that is missing or throws holds up
+    // nothing.
+    function _sdCanvasScriptsStart(doc, jsRows) {
+        var hold = _sdCanvasHold(doc);
+        var linked = [], json = [], inline = [], modules = [];
+        // The framework bundle already on the canvas (_sdInitCanvasDoc())
+        // is not loaded a second time: two copies of Bootstrap answer
+        // every delegated click twice (a collapse opens and shuts again).
+        var fwJs = doc._sdFwJs || '', fwUrl = _sdFrameworkInfo().js || '';
+        var jsIdx = 0;
+        jsRows.forEach(function (f) {
+            if (f.type !== 'external-js' || !f.content || !f.content.trim()) return;
+            var src = _sdAssetHref(f);
+            if (fwJs && src === fwJs) return;
+            var scr = doc.createElement('script');
+            scr.id = 'pg-ext-js-' + (jsIdx++);
+            if (f.module) scr.type = 'module';
+            // Dynamically inserted scripts are async by default; the
+            // page runs them in their order (jQuery before what uses it).
+            scr.async = false;
+            scr.src = src;
+            // The framework's bundle starts on the canvas as it always
+            // does; the editor works its components.
+            scr._sdOwn = f.meta !== 'bootstrap-js' && src !== fwUrl;
+            (f.module ? modules : linked).push(scr);
+        });
+        jsRows.forEach(function (f, idx) {
+            if (f.type === 'external-js' || !f.content) return;
+            var scr = doc.createElement('script');
+            scr.id = 'pg-inline-js-' + idx;
+            if (f.type === 'json') {
+                scr.type = 'application/json';
+                scr.id = f.name.replace(/"/g, '') || scr.id;
+            } else if (f.module) {
+                scr.type = 'module';
+                scr.async = false;
+            }
+            scr.textContent = _sdSitePath(f.content);
+            // Named, so the Console's rows read "slider.js:3".
+            if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
+            scr._sdOwn = true;
+            (f.type === 'json' ? json : (f.module ? modules : inline)).push(scr);
+        });
+        var put = function (scr) { doc.head.appendChild(scr); };
+
+        var startModules = function () {
+            hold.parsed();
+            if (!modules.length) { hold.release(); return; }
+            // A module that hands out components is a framework (Bootstrap
+            // 6): what it would start by itself stays with
+            // _sdBootModuleWidgets(). Its exports arrive right after it ran.
+            var from = hold.mark();
+            doc.addEventListener('sd:fw-module', function () {
+                var mods = doc.defaultView.__sdFwModules || [], m = mods[mods.length - 1];
+                var fw = !!m && Object.keys(m).some(function (k) {
+                    return !!m[k] && typeof m[k].getOrCreateInstance === 'function';
+                });
+                if (fw) hold.forget(from);
+                from = hold.mark();
+            });
+            doc.addEventListener('sd:scripts-run', function () { hold.release(); }, { once: true });
+            modules.forEach(function (scr) {
+                put(scr);
+                // A module's exports are out of the page's reach; they are
+                // handed over for _sdBootModuleWidgets().
+                if (scr.src) _sdShareModule(scr.src);
+            });
+            // Modules run in the order they were added, so this one is last.
+            var last = doc.createElement('script');
+            last.type = 'module';
+            last.async = false;
+            last.textContent = 'document.dispatchEvent(new Event("sd:scripts-run"));';
+            put(last);
+        };
+        var startInline = function () {
+            json.forEach(put);
+            inline.forEach(put);
+            startModules();
+        };
+
+        var left = linked.length;
+        if (!left) { startInline(); return; }
+        var arrived = function () { if (--left === 0) startInline(); };
+        linked.forEach(function (scr) {
+            scr.addEventListener('load', arrived);
+            scr.addEventListener('error', arrived);
+            put(scr);
+        });
     }
 
     // Inject / update custom CSS and JS into the canvas iframe.
@@ -40125,7 +40336,7 @@ const StyleDesigner = (function () {
         var assets = _readAssetsFromFields();
         // Only the rows the page on the canvas loads (_sdAssetsInPlay()).
         var cssRows = _sdAssetsInPlay(assets.cssFiles);
-        var jsRows  = _sdAssetsInPlay(assets.jsFiles);
+        var jsRows  = _sdCanvasPageNames(_sdAssetsInPlay(assets.jsFiles));
 
         // A script change first: the fresh document applies everything again.
         var jsSig = _sdCanvasJsSig(assets.jsFiles);
@@ -40233,47 +40444,7 @@ const StyleDesigner = (function () {
         // has to stay.
         if (canvasDoc._sdJsSig === undefined && canvasDoc._sdDrawn) {
             canvasDoc._sdJsSig = jsSig;
-            // The framework bundle already on the canvas (_sdInitCanvasDoc())
-            // is not loaded a second time: two copies of Bootstrap answer
-            // every delegated click twice (a collapse opens and shuts again).
-            var _fwJs = canvasDoc._sdFwJs || '';
-            var jsIdx = 0;
-            jsRows.forEach(function(f) {
-                if (f.type === 'external-js' && f.content && f.content.trim()) {
-                    var src = _sdAssetHref(f);
-                    if (_fwJs && src === _fwJs) return;
-                    var scr = canvasDoc.createElement('script');
-                    scr.id = 'pg-ext-js-' + (jsIdx++);
-                    if (f.module) scr.type = 'module';
-                    // Dynamically inserted scripts are async by default; the
-                    // page runs them in their order (jQuery before what uses it).
-                    scr.async = false;
-                    scr.src = src;
-                    canvasDoc.head.appendChild(scr);
-                    // A module's exports are out of the page's reach. Those of
-                    // a framework (Bootstrap 6) start some components on
-                    // DOMContentLoaded, which the canvas is drawn after; they
-                    // are handed over to start them here (_sdBootModuleWidgets()).
-                    if (f.module) _sdShareModule(scr.src);
-                }
-            });
-
-            // ── JS: inline (one <script> block per file, keyed by id) ──
-            jsRows.forEach(function(f, idx) {
-                if (f.type === 'external-js' || !f.content) return;
-                var scr = canvasDoc.createElement('script');
-                scr.id = 'pg-inline-js-' + idx;
-                if (f.type === 'json') {
-                    scr.type = 'application/json';
-                    scr.id = f.name.replace(/"/g, '') || scr.id;
-                } else if (f.module) {
-                    scr.type = 'module';
-                }
-                scr.textContent = _sdSitePath(f.content);
-                // Named, so the Console's rows read "slider.js:3".
-                if (f.type !== 'json') scr.textContent += '\n//# sourceURL=' + _sdConsoleSourceName(f.name, idx);
-                canvasDoc.head.appendChild(scr);
-            });
+            _sdCanvasScriptsStart(canvasDoc, jsRows);
         }
 
         // Note: Google Font overlay CSS rules are shown informatively in the Overlays panel
@@ -44079,7 +44250,38 @@ const StyleDesigner = (function () {
         return '<span class="sd-tr-state sd-tr-machine"><i class="bi bi-robot"></i> ' + esc(_sdT('Machine')) + '</span>';
     }
 
+    // One text's box for somebody who edits content only: words, not markup.
+    //   source    the source as the page reads it
+    //   shown     what the box starts with: the translation's words; without
+    //             one, the source's own where it holds formatting, to be
+    //             written over, as the server asks for the same tags
+    //   over      the box starts with the source's words
+    //   set()     the box's words now (_sdWordsOpen())
+    //   text()    what is sent: markup for an inline text; a plain one with
+    //             its signs escaped, which the server reads back as typed
+    function _sdTrWords(seg, text) {
+        var inline = seg.format === 'inline';
+        var source = inline ? _sdWordsOpen(seg.source).shown() : seg.source;
+        var over = inline && !text && !seg.locked && /<[a-z]/i.test(seg.source);
+        var words = inline ? _sdWordsOpen(text || (over ? seg.source : '')) : null;
+        var typed = String(text || '');
+        return {
+            source: source,
+            over: over,
+            shown: words ? words.shown() : typed,
+            set: function (value, caret) {
+                typed = String(value);
+                if (words) words.set(value, caret);
+            },
+            text: function () {
+                if (typed.trim() === '') return '';
+                return words ? words.stored() : typed.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+        };
+    }
+
     function _sdTrDraw(box, data) {
+        var asWords = _sdIsContentLevel();
         var cfg = _sdTrConfig();
         var segs = data.segments || [];
         if (!segs.length) {
@@ -44092,7 +44294,7 @@ const StyleDesigner = (function () {
             var tr = seg.translations || {};
             html += '<div class="sd-tr-seg" data-seg="' + si + '">' +
                 (segs.length > 1 ? '<div class="sd-tr-field">' + esc(_sdTrFieldLabel(seg.field)) + '</div>' : '') +
-                '<div class="sd-tr-src" title="' + esc(_sdT('Source text') + ' (' + cfg.source + ')') + '">' + esc(seg.source) + '</div>' +
+                '<div class="sd-tr-src" title="' + esc(_sdT('Source text') + ' (' + cfg.source + ')') + '">' + esc(asWords ? _sdTrWords(seg, '').source : seg.source) + '</div>' +
                 (seg.string_id ? '' : '<div class="sd-tr-note">' + esc(_sdT('New wording: a translation entered here applies once the page is saved.')) + '</div>') +
                 // One translation serves every place that draws the text, so
                 // a text shared with places this user may not edit is shown
@@ -44102,7 +44304,8 @@ const StyleDesigner = (function () {
                 var t = tr[lang.code] || null;
                 html += '<div class="sd-tr-lang" data-lang="' + esc(lang.code) + '">' +
                     '<div class="sd-tr-head"><span class="sd-tr-code">' + esc(lang.code) + '</span><span class="sd-tr-label">' + esc(lang.label) + '</span>' + _sdTrStateBadge(t) + '</div>' +
-                    '<textarea class="form-control form-control-sm sd-tr-input' + (seg.format === 'inline' ? ' sd-tr-inline' : '') + '" rows="2" spellcheck="true" lang="' + esc(lang.code) + '"' + (seg.locked ? ' readonly' : '') + '>' + esc(t ? t.text : '') + '</textarea>' +
+                    '<textarea class="form-control form-control-sm sd-tr-input' + (seg.format === 'inline' && !asWords ? ' sd-tr-inline' : '') + '" rows="2" spellcheck="true" lang="' + esc(lang.code) + '"' + (seg.locked ? ' readonly' : '') + '>' + esc(t ? t.text : '') + '</textarea>' +
+                    (asWords && _sdTrWords(seg, t ? t.text : '').over ? '<div class="sd-tr-note sd-tr-over">' + esc(_sdT('Write over these words part by part: a bold word, a link or a line break keeps its place.')) + '</div>' : '') +
                     (seg.locked ? '' :
                     '<div class="sd-tr-actions">' +
                         '<button type="button" class="btn btn-sm btn-solid theme-primary sd-tr-save" disabled>' + esc(_sdT('Save')) + '</button>' +
@@ -44120,13 +44323,22 @@ const StyleDesigner = (function () {
             var seg = segs[parseInt(segEl.getAttribute('data-seg'), 10)];
             var code = langEl.getAttribute('data-lang');
             var input = langEl.querySelector('.sd-tr-input');
+            var current = function () { var t = (seg.translations || {})[code]; return t ? t.text : ''; };
+            var words = null;
+            // Puts the kept translation in the box.
+            var fill = function () {
+                words = asWords ? _sdTrWords(seg, current()) : null;
+                input.value = words ? words.shown : current();
+                var note = langEl.querySelector('.sd-tr-over');
+                if (note) note.hidden = !words || !words.over;
+            };
+            if (asWords) fill();
             if (seg.locked) {
                 // Keys typed in the read-only box stay out of the editor's shortcuts.
                 input.addEventListener('keydown', function (e) { e.stopPropagation(); });
                 return;
             }
             var saveBtn = langEl.querySelector('.sd-tr-save');
-            var current = function () { var t = (seg.translations || {})[code]; return t ? t.text : ''; };
             var redrawLang = function () {
                 var t = (seg.translations || {})[code];
                 var head = langEl.querySelector('.sd-tr-state');
@@ -44139,17 +44351,17 @@ const StyleDesigner = (function () {
                 }
                 rest();
             };
-            var same = function () { return input.value === current(); };
+            var same = function () { return input.value === (words ? words.shown : current()); };
             var rest = function () { _sdButtonRest(saveBtn, same); };
             var save = function () {
                 if (saveBtn.disabled || same() || _sdButtonIsBusy(saveBtn)) return;
                 _sdButtonBusy(saveBtn, true);
-                _sdTrCall({ action: 'save', language: code, string_id: seg.string_id || 0, source: seg.source, format: seg.format, text: input.value }).then(function (res) {
+                _sdTrCall({ action: 'save', language: code, string_id: seg.string_id || 0, source: seg.source, format: seg.format, text: words ? words.text() : input.value, words: words ? 1 : 0 }).then(function (res) {
                     seg.string_id = res.string_id || seg.string_id;
                     if (!seg.translations || Array.isArray(seg.translations)) seg.translations = {};
                     if (res.text) seg.translations[code] = { text: res.text, state: res.state, engine: res.engine, suspicious: res.suspicious };
                     else delete seg.translations[code];
-                    input.value = res.text;
+                    fill();
                     _sdButtonBusy(saveBtn, false);
                     redrawLang();
                     sdToast(esc(_sdT('Translation saved ({var}).', code)), 'success');
@@ -44158,7 +44370,10 @@ const StyleDesigner = (function () {
                     sdToast(esc(err.message), 'error');
                 });
             };
-            input.addEventListener('input', rest);
+            input.addEventListener('input', function () {
+                if (words) words.set(input.value, input.selectionEnd);
+                rest();
+            });
             input.addEventListener('keydown', function (e) {
                 e.stopPropagation();
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
@@ -53141,7 +53356,7 @@ const StyleDesigner = (function () {
         '__filters_button', '__filters_offcanvas', '__filters_offcanvas_inner_html', '__clear_filters_button',
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
-        '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
+        '__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html',
         '__proof_note_html', '__proof_answer_note_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
@@ -59848,6 +60063,7 @@ const StyleDesigner = (function () {
                         _sdPartEl('strong', '', _sdT('Return code'), _sdPartValue('__return_code', '', 'not_empty'))
                     ]),
                     detail(_sdT('Tracking number'), '__return_tracking_number', ''),
+                    _sdPartEl('div', 'small mb-1', _sdT('Exchange'), Object.assign(_sdPartWhen('__return_exchanged', 'not_empty'), { text: '', _bindings: { text: '__return_exchange_html', show_if: '__return_exchanged' } })),
                     detail(_sdT('Refund due by'), '__return_refund_deadline', ''),
                     _sdPartEl('div', '', _sdT('The customer\'s moves'), {}, _sdPartOrderReturnMoves()),
                     _sdPartEl('div', 'mt-2', _sdT('Return label'), _sdPartWhen('__return_has_label', 'not_empty'), [
@@ -79573,6 +79789,8 @@ const StyleDesigner = (function () {
                 ['__return_how',                _sdT('How to send the goods back')],
                 ['__return_code',               _sdT('Return code')],
                 ['__return_tracking_number',    _sdT('Tracking number')],
+                ['__return_exchanged',          _sdT('The return was exchanged (1 or empty)')],
+                ['__return_exchange_html',      _sdT('What the return was exchanged for (HTML)')],
                 ['__return_refund_deadline',    _sdT('Refund due by')],
                 ['__return_actions_html',       _sdT('The customer\'s moves: sent, withdraw (HTML)')],
                 ['__return_can_mark_sent',      _sdT('The customer may say the parcel is sent (1 or empty)')],
@@ -90584,6 +90802,14 @@ const StyleDesigner = (function () {
                 + (_pvUserStylesCss ? '    <style id="pg-user-styles">\n'   + _pvUserStylesCss + '    </style>\n' : '');
             html = html.replace('</head>', _pvCssBlock + '</head>');
         }
+        // The design's theme file, last of the stylesheets as on the page and
+        // the canvas: a rule both it and the design set is the theme's.
+        var _pvThemeFile = _sdThemeInUse();
+        if (_pvThemeFile && _pvThemeFile.name.indexOf('.css') !== -1) {
+            html = html.replace('</head>', function () {
+                return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
+            });
+        }
         // Custom JS
         var _pvExtJs = '';
         var _pvInlineJs = '';
@@ -97260,7 +97486,9 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+        // The theme file is in the document but not in the markup.
+        var theme = _sdThemeInUse();
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,
@@ -115963,6 +116191,8 @@ const StyleDesigner = (function () {
                 var p = _pgActivePage();
                 return p ? { key: p.key, page_id: p.page_id || 0, page_name: p.page_name || '' } : null;
             },
+            // The shared component this editor holds on its own, 0 for none.
+            component: function () { return _sdComponentOnly() ? (parseInt(_design.componentOnly.id, 10) || 0) : 0; },
             mayEdit: function () { return !!_collab.mayEdit; },
             // The page lock's first answer has come (or the feature is
             // absent), and whether another person's editor holds the page.

@@ -629,6 +629,8 @@ function ws_step_assist_form($viewer)
     $permissions = ws_assist_areas_offer($viewer);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates_assist.php');
+
     return array(
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),

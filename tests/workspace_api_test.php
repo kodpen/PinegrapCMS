@@ -51,7 +51,7 @@ function test_ws_api_routes_reach_a_handler()
 		$ids[$route['id']] = true;
 
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ': ' . $route['handler'] . '() exists');
-		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen'), true), $route['id'] . ' asks for one of the module\'s scopes');
+		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'memory:read', 'memory:write', 'workspace:screen'), true), $route['id'] . ' asks for one of the module\'s scopes');
 	}
 }
 
@@ -150,8 +150,12 @@ function test_ws_api_own_words_routes_are_no_tools()
 {
 	$gates = array('ws_api_own_words_only(');
 
+	// ws_api_task_note_own_words() lets a connection at the notes it wrote
+	// and refuses it only the others.
+	$let = array('ws_api_own_words_only', 'ws_api_task_note_own_words');
+
 	foreach (get_defined_functions()['user'] as $name) {
-		if ((strpos($name, 'ws_api_') === 0) && ($name !== 'ws_api_own_words_only') && (strpos(ws_api_test_handler_source($name), 'ws_api_own_words_only(') !== false)) {
+		if ((strpos($name, 'ws_api_') === 0) && !in_array($name, $let, true) && (strpos(ws_api_test_handler_source($name), 'ws_api_own_words_only(') !== false)) {
 			$gates[] = $name . '(';
 		}
 	}

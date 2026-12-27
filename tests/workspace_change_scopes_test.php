@@ -67,7 +67,7 @@ function workspace_change_scopes_test_no_record()
 		// Words of the record's own.
 		'images', 'address', 'keywords', 'search_keywords', 'answers', 'words', 'fields.form_new', 'cells', 'paragraphs', 'checklist', 'checklist_add',
 		'options.product_attribute', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings', 'choices', 'lists', 'tracking_numbers', 'parcels', 'steps', 'role', 'code',
-		'member_id', 'base_rates', 'first_item_excluded', 'offered_on', 'handling_on', 'transit_on', 'excluded_transit_dates', 'shipping_cutoffs', 'weekdays',
+		'member_id', 'base_rates', 'first_item_excluded', 'offered_on', 'handling_on', 'transit_on', 'excluded_transit_dates', 'days_out_of_use', 'shipping_cutoffs', 'weekdays',
 		// A tax's name and rate, typed on its zone.
 		'taxes.tax_zone',
 		// Codes of countries and states, no record of the store.
@@ -161,7 +161,8 @@ function test_workspace_change_scopes_every_value()
 {
 	$all = workspace_change_scopes_test_all();
 	$known = ws_change_named_kinds();
-	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'));
+	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'),
+		'record_files' => array('cover' => array('id' => 41, 'name' => 'a.jpg')), 'page_picture' => array('tags' => array(array('name' => 'og:image', 'content' => 'https://example.com/a.jpg')), 'file' => 41, 'name' => 'a.jpg'));
 
 	foreach (workspace_change_scopes_test_kinds() as $type => $entry) {
 		foreach ($entry['fields'] as $name => $field) {

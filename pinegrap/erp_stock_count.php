@@ -120,6 +120,7 @@ if ($_POST) {
         log_activity(lang(array('string' => 'erp stock count ({var:1}) was applied: {var:2} of {var:3} product(s) changed', 'vars' => array((string) $count['title'], $applied['changed'], $applied['lines']))), $_SESSION['sessionusername']);
         $liveform->add_notice(h(lang(array('string' => 'The count was applied: the stock of {var:1} of {var:2} product(s) changed.', 'vars' => array($applied['changed'], $applied['lines'])))));
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
         foreach (pg_stock_waiting_texts() as $waiting_text) {
             $liveform->add_notice(h($waiting_text));
         }

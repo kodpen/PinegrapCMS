@@ -2399,6 +2399,8 @@ function ws_mcp_settings_tools($self_url, $server, $admin, $form = null)
     $reads = 0;
     $unsaid_off = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($tools as $name => $tool) {
         $can = ws_mcp_tool_can_run($tool);
         $field = 'ws_mcp_' . (int) $server['id'] . '_tool_' . substr(md5($name), 0, 10);

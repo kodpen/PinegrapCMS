@@ -90,7 +90,7 @@ function pg_agent_guide_registry() {
 			'title'  => 'Store',
 			'when'   => 'Before work on products, orders or the store\'s settings.',
 			'module' => 'store',
-			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'store.')
+			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'withdrawals.', 'store.')
 		),
 		'workspace' => array(
 			'title'  => 'Workspace',
@@ -213,7 +213,7 @@ function pg_agent_guide_route_ids($routes, $scopes) {
 
 	foreach ((array)$routes as $route) {
 
-		if (isset($route['id'], $route['scope']) && api_has_scope($scopes, (string)$route['scope'])) {
+		if (isset($route['id'], $route['scope']) && api_has_scope($scopes, api_route_scope($route, $scopes))) {
 
 			$ids[] = (string)$route['id'];
 

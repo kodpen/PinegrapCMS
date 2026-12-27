@@ -624,7 +624,7 @@ function test_customer_values_a_market_order_counts_at_its_rate()
 function test_customer_values_total_spent_is_less_the_refunds()
 {
 	pg_assert_same('o.total', pg_customer_value_order_amount_sql('o', false), 'a site without the column');
-	pg_assert_same('GREATEST(0, CAST(o.total AS SIGNED) - CAST(COALESCE(o.refunded_amount, 0) AS SIGNED))', pg_customer_value_order_amount_sql('o', true));
+	pg_assert_same('(CAST(o.total AS SIGNED) - ' . pg_customer_value_order_refunded_sql('o', true) . ')', pg_customer_value_order_amount_sql('o', true));
 
 	foreach (array('includes/fn/audiences.php' => "'orders'", 'mailchimp.php' => "'orders'", 'includes/workspace/search_ai.php' => "'o'") as $file => $table) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);

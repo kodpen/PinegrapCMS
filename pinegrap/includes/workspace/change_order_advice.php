@@ -123,23 +123,6 @@ function ws_order_seller_gap($state)
 }
 
 /**
- * Whether the order's screen has Paraşüt's own invoice and e-shipment
- * buttons, which need no e-document provider of the ERP.
- *
- * @return bool
- */
-function ws_order_parasut_buttons()
-{
-    if (!defined('ENABLE_PARASUT') || !ENABLE_PARASUT) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
-
-    return parasut_order_buttons_on() && !parasut_order_documents_in_erp();
-}
-
-/**
  * What a site without an e-document provider has, and where one is chosen.
  *
  * @return string

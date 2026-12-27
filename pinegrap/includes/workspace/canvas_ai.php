@@ -339,9 +339,25 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+
+    // From an open canvas a file of its own is made only when asked for.
+    $beside = ($name === 'draw_canvas') && ws_talk_canvas_asked((int) ($row['id'] ?? 0));
+
+    if ($beside) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+        $refused = ws_canvas_own_refusal($state);
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+    }
+
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     // Claude's own turns are not made here: no picture reaches them.
-    $sees = ($by === null) && ws_ai_vision();
+    $made_here = ($by === null);
+    $sees = $made_here && ws_ai_vision();
     ws_ai_cards_load();
 
     if ($task) {
@@ -372,7 +388,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         if (($args['drawing'] ?? '') !== '') {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
             $three = ws_canvas_design3d_known((int) $row['id'], array(array('op' => 'redraw')));
             $made = ws_canvas_design3d_made($args, $three, ws_canvas_split_resolver((int) $channel['id'], false), ws_canvas_write_file_resolver((int) $channel['id'], false));
 
@@ -409,7 +424,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         $loops = array('ids' => array(), 'told' => '');
 
         if ($placing > 0) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
             $loops = ws_canvas_loop3d_order($doc);
         }
 
@@ -469,7 +483,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
 
         // file is what make_video takes.
         return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => 1,
-            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.')
+                . ($beside ? ' It is a file of its own: the open canvas was not changed by it, so never say that it was.' : '') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
             + ws_canvas_look($row, $state, $message, $doc, 1, $drawn, $asker, $sees) + ($made['words'] ?? array());
     }
 
@@ -480,7 +495,10 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if ($name === 'read_canvas') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
         $read = ws_canvas_ai_read($target['message'], $target['doc']);
+        // Read over the Site API its times stay in UTC.
+        $read = $made_here ? ws_ai_times_versions($read) : $read;
 
         // "Make the cup green" named no 3D drawing: its tools come now.
         if (array_filter(array_column($read['layers'], 'drawing3d'))) {
@@ -509,7 +527,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if (ws_canvas_ai_drawing_near((int) $row['id'], $operations)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
         $three = ws_canvas_design3d_known((int) $row['id'], $operations);
         $placing = ws_canvas_design3d_count($operations);
     }
@@ -590,7 +607,6 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => $refused);
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
         $loops = ws_canvas_loop3d_order($doc, array(), $target['doc']);
     }
 

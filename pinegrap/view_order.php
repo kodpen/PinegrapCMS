@@ -544,17 +544,7 @@ if (!$_POST) {
         
         $expiration_month = $row['expiration_month'];
         $expiration_year = $row['expiration_year'];
-        $card_verification_number = $row['card_verification_number'];
-        
-        // if the card verification number is not already protected,
-        // and the user does not have access to view card data,
-        // then protect it
-        if (
-            (mb_substr($card_verification_number, 0, 1) != '*')
-            && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-        ) {
-            $card_verification_number = protect_card_verification_number($card_verification_number);
-        }
+        $card_verification_number = pg_card_verification_number_for_user($row['card_verification_number'], $user);
     }
 
     if ($row['opt_in']) {
@@ -1307,6 +1297,10 @@ if (!$_POST) {
                     $shipment_label_chooser_shown = !empty($shipment_label_chooser_shown) || $shipment_label_choose;
 
                     if (($shipment_label_drivers || $shipment_label_by_marketplace) && !in_array($status, array('incomplete', 'cancelled'), true)) {
+                        if ($shipment_label_by_marketplace) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/labels.php');
+                        }
+
                         // The label buttons sit at the right of the card's title.
                         $output_shipment_label_actions = '<span class="d-contents">'
                             . ($shipment_label_by_marketplace
@@ -2353,6 +2347,8 @@ if (!$_POST) {
 
         $erp_refund_dialog = '';
         if (is_array($erp_refund)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             $erp_refund_dialog = erp_order_refund_dialog($erp_refund, $id, $refunded_amount_cents, $refund_remaining_cents, $charged_code);
         }
 
@@ -3544,6 +3540,7 @@ if (!$_POST) {
             }
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
         foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
             $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
         }
@@ -3567,6 +3564,8 @@ if (!$_POST) {
             // As after a refund by lines: the return invoice comes next.
             $liveform_return = new liveform('add_erp_return');
             $liveform_return->add_notice(h($attempt_done['text']) . ' ' . h(lang('Issue the return invoice for the same lines to finish.')));
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $attempt_booked['source']['invoice_id'],
                 'back_order' => (int) $id,
@@ -3684,6 +3683,8 @@ if (!$_POST) {
             } elseif ($refund_told !== null) {
                 $liveform_return->add_notice(lang('The buyer was told by e-mail.'));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
             go(PATH . SOFTWARE_DIRECTORY . '/add_erp_return.php?' . http_build_query(array(
                 'invoice_id' => (int) $refund_done['source']['invoice_id'],
                 'back_order' => $order_id,

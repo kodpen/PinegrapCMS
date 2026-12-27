@@ -253,7 +253,7 @@ function ws_task_time_last_seen($row, $day)
     return max(
         ($username === '') ? 0 : (int) db_value("SELECT MAX(log_timestamp) FROM log WHERE " . $between('log_timestamp') . " AND log_user = '" . e($username) . "'"),
         (int) db_value("SELECT MAX(created_at) FROM ws_messages WHERE sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at')),
-        (int) db_value("SELECT MAX(created_at) FROM ws_task_notes WHERE task_id = '" . (int) $row['task_id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at'))
+        (int) db_value("SELECT MAX(created_at) FROM ws_task_notes WHERE task_id = '" . (int) $row['task_id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "'" . (ws_task_note_via_ready() ? ' AND via_client_id = 0' : '') . " AND " . $between('created_at'))
     );
 }
 
@@ -2307,7 +2307,20 @@ function ws_task_time_range($viewer, $from, $to, $after, $limit)
         return $out;
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_task_time WHERE " . ws_task_time_range_where($viewer['id'], $from, $to, $after)
+    // In an answer others read, the time on the tasks it may tell of.
+    $told = '';
+
+    if (ws_viewer_answers_others($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        $channel_ids = array_filter(array_keys(ws_timeline_channels($viewer)), function ($channel_id) use ($viewer) {
+            return ws_answer_tells_of($viewer, (int) $channel_id);
+        });
+        $told = " AND task_id IN (SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND (id = '" . (int) $viewer['answers_in']['task'] . "'"
+            . ($channel_ids ? " OR channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ")" : '') . "))";
+    }
+
+    $rows = (array) db_items("SELECT * FROM ws_task_time WHERE " . ws_task_time_range_where($viewer['id'], $from, $to, $after) . $told
         . " ORDER BY worked_on DESC, id DESC LIMIT " . ($limit + 1));
 
     if (count($rows) > $limit) {
@@ -2330,7 +2343,7 @@ function ws_task_time_range($viewer, $from, $to, $after, $limit)
     }
 
     $out['total_minutes'] = (int) db_value("SELECT COALESCE(SUM(minutes), 0) FROM ws_task_time WHERE "
-        . ws_task_time_range_where($viewer['id'], $from, $to, null));
+        . ws_task_time_range_where($viewer['id'], $from, $to, null) . $told);
 
     return $out;
 }

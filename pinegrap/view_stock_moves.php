@@ -57,6 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stock_done['ok']) {
             $liveform->remove_form('view_stock_moves');
             $liveform = new liveform('view_stock_moves');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
             $liveform->add_notice(pg_stock_transfer_notice_html((int) $_POST['transfer_quantity'], $stock_product['name'], $stock_done)
                 . h(' ' . implode(' ', pg_stock_waiting_texts())));
         } else {

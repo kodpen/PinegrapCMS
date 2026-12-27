@@ -88,5 +88,5 @@ function test_shipping_method_choice_is_the_submits_answer_too()
 	pg_assert_contains("'choice' => \$choice", $shipping, 'the list says which one is ticked');
 
 	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
-	pg_assert_contains('$complete ? \'\' : ", shipping_cost = 0, original_shipping_cost = 0, offer_id = 0"', $submit);
+	pg_assert_contains('pg_ship_to_choice_write($recipient[\'id\'], $recipient_address, $arrival_date, $shipping_method, $zone);', $submit, 'a method that is gone takes its cost along (ship_to_choice_test.php)');
 }

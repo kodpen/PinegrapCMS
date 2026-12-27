@@ -132,7 +132,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 		'includes/migrations/2026.11.0.php',
 		'includes/workspace/change_fields.php', 'includes/workspace/change_names.php', 'includes/fn/order_send_again_make.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
 		// order_withdrawals.staff_note, the answer to a buyer's statement.
-		'includes/fn/withdrawal_staff.php', 'includes/fn/withdrawals.php', 'view_withdrawal.php',
+		'includes/api/resources/withdrawals.php', 'includes/fn/withdrawal_staff.php', 'includes/fn/withdrawals.php', 'view_withdrawal.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
@@ -200,7 +200,8 @@ function test_order_staff_note_is_in_no_flow_and_unnamed_before_a_customer()
 {
 	pg_assert_contains("!in_array(\$field[3] ?? '', array('staff_note'), true)", pg_test_function_source('ws_scheduled_record_types'));
 
-	pg_assert_contains("unset(\$allowed['staff_note']);", pg_test_function_source('ws_scheduled_action_input'), 'nor writes over it');
+	pg_assert_contains("array('staff_note' => true)", pg_test_function_source('ws_scheduled_change_fields'), 'nor writes over it');
+	pg_assert_contains('ws_scheduled_change_fields($allowed)', pg_test_function_source('ws_scheduled_action_input'), 'as the step\'s input asks');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 

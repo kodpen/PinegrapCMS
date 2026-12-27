@@ -40,6 +40,8 @@ function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return htmlspecialchars((string) $text); }
 function ws_change_log($text) { said('log'); }
 function check_if_pretty_urls_are_enabled($page_id) { return true; }
+function ws_cp_form_write($record, $files) { said('file'); }
+function db_items($sql) { return array(array('id' => 5, 'name' => 'Cover')); }
 function update_submitted_form_address_name($id) { said('address name'); }
 function pg_email_one_spelling($text) { return $text; }
 function pg_submitted_form_field_caption($field) { return $field['name']; }
@@ -49,7 +51,8 @@ function pg_submitted_form_quick_stored_fields($id, $page_id)
 		array('id' => 1, 'name' => 'Full name', 'type' => 'text box', 'required' => 1),
 		array('id' => 2, 'name' => 'City', 'type' => 'text box', 'required' => 1),
 		array('id' => 3, 'name' => 'Note', 'type' => 'text box', 'required' => 0),
-	), 'stored' => $GLOBALS['site']['answers']);
+		array('id' => 5, 'name' => 'Cover', 'type' => 'file upload', 'required' => $GLOBALS['site']['cover'] ?? 0),
+	), 'stored' => $GLOBALS['site']['answers'] + array('5' => ''));
 }
 function pg_submitted_form_rule_hidden($page_id, $id, $given = array()) { return $GLOBALS['site']['hidden']; }
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array()) { return $GLOBALS['site']['sends']; }
@@ -110,6 +113,7 @@ function take($file, array $names)
 take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_complete'));
 take('/includes/workspace/changes.php', array('ws_change_write_form', 'ws_change_value'));
 take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
+take('/includes/workspace/change_picture.php', array('ws_cp_form_given'));
 
 function record($complete = 0)
 {
@@ -158,6 +162,31 @@ function test_change_form_complete_counts_the_answers_given_with_it()
 	pg_assert_same('To open the submission again, use Convert Incomplete on its own screen.', $got['written']['notice'], 'its result says where it is opened again');
 	pg_assert_same(array('taken', 'answer', 'address name', 'forms complete 1', 'revision workspace', 'status 0 1', 'sent 77', 'translated', 'log'), $got['log'],
 		'the answers are stored before the record is sent, in one revision');
+}
+
+function test_change_form_complete_counts_the_file_given_with_it()
+{
+	$got = workspace_change_form_complete_test_run('
+		$site["cover"] = 1;
+		$values = array("complete" => true, "answers" => array("City" => "Ankara"));
+		$file = function ($id) use ($values) { return $values + array("files" => array("Cover" => array("id" => $id, "name" => "a.jpg"))); };
+		$out["none"] = ws_change_form_complete_refusal(record(), $values);
+		$out["taken_off"] = write($file(0));
+		$out["refused_log"] = $log;
+		$out["proposed"] = ws_change_form_complete_refusal(record(), $file(9));
+		$out["written"] = write($file(9));');
+
+	if ($got === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_same('Cover is required.', $got['none'] ?? $got, 'a required file nobody gave');
+	pg_assert_same('Cover is required.', $got['taken_off']['error'], 'one the change takes off is empty');
+	pg_assert_same(array(), $got['refused_log'], 'and the file is not touched where completing is refused');
+	pg_assert_same('', $got['proposed'], 'the file the change gives fills its field');
+	pg_assert_true($got['written']['ok'], 'written');
+	pg_assert_same(array('taken', 'file', 'answer', 'address name', 'forms complete 1', 'revision workspace', 'status 0 1', 'sent 77', 'translated', 'log'), $got['log'],
+		'the file is stored before the record is sent, in the same revision');
 }
 
 function test_change_form_complete_sends_once()

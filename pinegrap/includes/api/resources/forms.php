@@ -769,6 +769,7 @@ function api_form_submission_present($row, $values) {
 		// The order whose line made the record when it completed, not the one
 		// that pays the form's fee (order_number).
 		'made_by_order_id'      => $made_by['made_by_order_id'],
+		'made_by_order_number'  => $made_by['made_by_order_number'],
 		'made_by_order_item_id' => $made_by['made_by_order_item_id'],
 		// Its order cancelled or its ticket given back (pg_order_made_states()),
 		// set by the handler beside the row; null for one that stands and for
@@ -1630,7 +1631,7 @@ function api_form_submissions_for($owner, $params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores($ids);
+	$seo_scores = pg_seo_record_scores($ids, true);
 
 	$tickets = pg_order_made_states($ids);
 
@@ -1741,7 +1742,7 @@ function api_form_submission_owned($form_id, $submission_id, $owner) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
-	$seo_scores = pg_seo_record_scores(array((int)$row['id']));
+	$seo_scores = pg_seo_record_scores(array((int)$row['id']), true);
 
 	$row['seo_score'] = isset($seo_scores[(int)$row['id']]) ? $seo_scores[(int)$row['id']] : null;
 
@@ -4074,6 +4075,7 @@ function api_form_submission_schema() {
 		'paid'              => 'boolean?',
 		'fee_ended'         => 'string?',
 		'made_by_order_id'      => 'integer?',
+		'made_by_order_number'  => 'string?',
 		'made_by_order_item_id' => 'integer?',
 		'ticket_state'          => 'string?',
 		'ticket_units_back'     => 'integer?',

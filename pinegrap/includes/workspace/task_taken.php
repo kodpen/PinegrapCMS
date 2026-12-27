@@ -171,7 +171,7 @@ function ws_task_taken_keep($inbox_id, $of)
     $row = ws_bell_ready() ? db_item("SELECT * FROM ws_inbox WHERE id = '" . (int) $inbox_id . "'") : null;
 
     if (is_array($row)) {
-        $described = ws_task_taken_describe(ws_rights_for_id((int) $row['user_id']) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+        $described = ws_task_taken_describe(ws_rights_for_id((int) $row['user_id']), $row);
 
         db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "'
             WHERE action = 'workspace' AND reference_id = '" . (int) $inbox_id . "'");

@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // How a cell is read as a date or a number.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
 
 /**
  * The column types an import guesses or lets the person choose; a list is
@@ -69,6 +70,8 @@ function ws_wtable_import_names($header)
     $most = ws_wtable_limits()['name'];
     $names = array();
     $seen = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach (array_values((array) $header) as $i => $name) {
         $name = trim(preg_replace('/\s+/u', ' ', (string) $name));
@@ -289,6 +292,8 @@ function ws_wtable_import_guess($values, $known = null)
         return array('type' => 'checkbox', 'options' => array());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach (array('date', 'money', 'number', 'status') as $type) {
         if ($type === 'money') {
             $marked = array();
@@ -422,6 +427,8 @@ function ws_wtable_import_options($type, $values, $currency = '')
         case 'status':
             $labels = array();
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ($values as $value) {
                 $labels[ws_fold($value)] = isset($labels[ws_fold($value)]) ? $labels[ws_fold($value)] : $value;
             }
@@ -504,6 +511,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return (($date['time'] === '') || ($date['time'] === '00:00')) ? $date['date'] : $text;
 
         case 'status':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ((array) ($options['choices'] ?? array()) as $choice) {
                 if ((ws_fold((string) $choice['label']) === ws_fold($text)) || ((string) $choice['key'] === $text)) {
                     return (string) $choice['key'];
@@ -518,6 +527,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return ($tick === null) ? $text : $tick;
 
         case 'person':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return $people[ws_fold($text)] ?? (ctype_digit($text) ? (int) $text : $text);
 
         case 'link':
@@ -528,6 +539,8 @@ function ws_wtable_import_cell($column, $text, $people = array())
         // the store refuses it (not_row).
         case 'row':
             $rows = (array) ($people[WS_WTABLE_LINKS_KEY][(string) ($column['id'] ?? '')] ?? array());
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $folded = ws_fold($text);
 
             return $rows[$folded] ?? ($rows['#' . ltrim($folded, '#')] ?? $text);
@@ -628,6 +641,8 @@ function ws_wtable_import_currencies()
  */
 function ws_wtable_import_match($names, $columns, $known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $key = function ($name) {
         return ws_fold(trim(preg_replace('/\s+/u', ' ', (string) $name)));
     };
@@ -1023,7 +1038,7 @@ function ws_wtable_import_note_cell($text, $names = array())
         return $match[2] . ':' . $match[3];
     }, (string) $text);
 
-    $text = preg_replace('/\[([^\]]*)\]\([^)\s]*\)/u', '$1', $text);
+    $text = preg_replace('/\[([^\]]*|' . pg_markdown_words_nested() . ')\]\([^)\s]*\)/u', '$1', $text);
     $text = trim($text);
 
     while (preg_match('/^(\*\*|__|~~|==|`|\*|_)(\S(?:.*\S)?)\1$/us', $text, $match)) {
@@ -1355,6 +1370,8 @@ function ws_wtable_import_people($viewer = null, $columns = array())
     foreach ((array) ws_team_members() as $person) {
         foreach (array('name', 'username') as $key) {
             if (isset($person[$key]) && ((string) $person[$key] !== '')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
                 $people[ws_fold((string) $person[$key])] = (int) $person['id'];
             }
         }
@@ -1706,6 +1723,8 @@ function ws_wtable_import_suggest($names, $rows, $known = null)
     $names = array_values((array) $names);
     $headings = array();
     $used = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($names as $index => $name) {
         $heading = ws_wtable_import_heading($name);

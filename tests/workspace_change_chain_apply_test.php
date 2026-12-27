@@ -384,13 +384,12 @@ return array($ids, array_map("intval", array_column(db_items("SELECT id, chain_i
 function test_workspace_change_chain_apply_form_mail_mark()
 {
 	$ran = workspace_change_chain_apply_test_run('
-require_once(PG_FUNCTIONS_DIR . "/includes/workspace/change_form_complete.php");
 function pg_submitted_form_completing_sends($page_id, $id, $contact_id, array $given = array()) { return array("visitor" => ((int) $page_id === 5), "staff" => 1, "campaigns" => false); }
 foreach (array("page_id", "contact_id", "complete") as $column) { db("ALTER TABLE records ADD COLUMN " . $column . " INTEGER DEFAULT 0"); }
 db("INSERT INTO records (id, kind, title, page_id, complete) VALUES (30, \'form\', \'A\', 5, 0), (31, \'form\', \'A\', 5, 1), (32, \'form\', \'A\', 6, 0)");
 $marks = function ($id, $complete) {
 	$row = array("record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => 0, "to" => $complete))));
-	return array_column(ws_change_chain_marks($row, ws_change_types()), "key");
+	return array_column(ws_change_chain_marks($row, ws_change_types() + array("form" => array())), "key");
 };
 return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, true));');
 

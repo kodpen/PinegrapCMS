@@ -335,6 +335,7 @@ function pg_customer_rhythm_from_pairs($pairs, $from)
  */
 function pg_customer_rhythm_customer($orders, $store_median, $now, $closed = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $times = array();
     $amounts = array();
 
@@ -345,7 +346,11 @@ function pg_customer_rhythm_customer($orders, $store_median, $now, $closed = arr
             continue;
         }
 
-        $times[] = $time;
+        // Nobody came back to buy an exchange: only its money counts.
+        if (pg_order_is_own_sale($order)) {
+            $times[] = $time;
+        }
+
         $amounts[] = array($time, pg_customer_value_order_base($order));
     }
 

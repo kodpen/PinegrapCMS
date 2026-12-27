@@ -2071,6 +2071,7 @@ function _pg_catalog_return_url($url)
 
 function _render_system_widget_catalog_listing($product_group_id, $tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
     $product_group_id = (int)$product_group_id;  // 0 = all groups
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
@@ -2386,7 +2387,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // currencies, shown by has_currency_choice.
     $_pg_currencies = array();
     if (strpos((string)$tree_json, 'currency_id') !== false) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+        pg_widget_load('cart');
         $_pg_currencies = pg_sw_currency_rows();
         pg_sw_currency_picker($tree_decoded, $widget_id, $_pg_currencies, defined('VISITOR_CURRENCY_ID') ? (int)VISITOR_CURRENCY_ID : 0);
     }
@@ -3214,7 +3215,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 '$1 form="' . $_pg_atc_form_id . '"',
                 $rendered
             );
-            $rendered = '<form id="' . $_pg_atc_form_id . '" method="post" action="' . h($atc_action_url) . '"'
+            $rendered = '<form id="' . $_pg_atc_form_id . '" method="post" action="' . h($atc_action_url) . '"' . pg_form_values_mark('cart')
                       . ' class="d-none" onsubmit="this.querySelector(\'button[type=submit]\')?.setAttribute(\'disabled\',\'\')">'
                       . $_pg_atc_hidden
                       . '</form>'
@@ -4015,7 +4016,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // history.replaceState so a refresh doesn't re-fire the toast.
     $toast_html = $atc_back
         ? pg_sw_cart_toast_script(isset($cfg['add_to_cart_toast_message']) ? $cfg['add_to_cart_toast_message'] : '',
-                                  function_exists('pg_sw_cart_url') ? pg_sw_cart_url($atc_next_pid) : '')
+                                  pg_sw_cart_url($atc_next_pid))
         : '';
 
     // $chips_html is the legacy all-filters chip block (cat + sort + price +
@@ -4573,8 +4574,13 @@ function _pg_cart_item_forms_keep($items, $form = 'form')
             $products[(int)$it['product_id']] = array();
             $lines[(int)$it['item_id']] = array();
         }
+        // The forms of a set's parts, on a page that asks them.
+        foreach ($it['part_forms'] ?? array() as $part => $asked) {
+            $products[(int)$part] = array();
+            $lines[(int)$it['item_id']] = array();
+        }
     }
-    if ((count($lines) < 2) || !pg_db_is_keeping()) return;
+    if (((count($lines) < 2) && (count($products) < 2)) || !pg_db_is_keeping()) return;
     $deal = function ($rows, $column, &$groups) {
         foreach ($rows as $row) {
             $id = (int)$row[$column];
@@ -6810,6 +6816,7 @@ function pg_civ_quantity_refusal($quantity, $cfg)
 function _render_system_widget_catalog_item_view($product_group_id, $tree_json, $widget_id, $cfg = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
     $product_group_id = (int)$product_group_id;  // 0 = no group filter
     $widget_id        = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
@@ -6954,7 +6961,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // The back-in-stock form the field and the button belong to.
             'stock_notify_form'      => $_civ_notify_form,
             'stock_notify_sms'       => ($_civ_notify_form !== '') && pg_stock_notify_phone_asked(),
-            'stock_notify_email'     => pg_preview_as_viewer()['signed_in'] ? pg_preview_as_viewer()['email'] : '',
+            'stock_notify_email'     => pg_preview_as_viewer()['signed_in'] ? pg_preview_as_viewer()['email'] : pg_stock_notify_typed_email(),
             // A classic layout's search form (_civ_search_form_node()).
             'search_form_id'         => $_civ_search_form,
             'search_param'           => $_civ_catalog ? $_civ_catalog['param'] : '',
@@ -6981,7 +6988,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // currencies, by their own form after the widget's.
     $_civ_currencies = array();
     if (strpos((string)$tree_json, 'currency_id') !== false) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+        pg_widget_load('cart');
         $_civ_currencies = pg_sw_currency_rows();
         pg_sw_currency_picker($tree_decoded, $widget_id, $_civ_currencies, defined('VISITOR_CURRENCY_ID') ? (int)VISITOR_CURRENCY_ID : 0);
     }
@@ -8454,7 +8461,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         . ($next_page_id > 0 ? '' : '<input type="hidden" name="next_url" value="' . h(_pg_sw_append_query($_civ_current_url, 'cart_added', (string)$_civ_pid_for_form)) . '">');
     $_civ_toast = ($next_page_id > 0) ? ''
         : pg_sw_cart_toast_script(isset($cfg['add_to_cart_toast_message']) ? $cfg['add_to_cart_toast_message'] : '',
-                                  function_exists('pg_sw_cart_url') ? pg_sw_cart_url(0) : '');
+                                  pg_sw_cart_url(0));
 
     // ── Variant chooser script + data payload ────────────────────────────
     // Only emitted when the URL slug pointed at a select-type product group
@@ -8522,7 +8529,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // select group's page the variant script moves its product_id with the
     // variant picked (data-pg-stock-notify on the widget's form).
     $_civ_notify_html = (($_civ_notify_form !== '') && ($_civ_pid_for_form > 0) && (strpos($_civ_html, 'form="' . $_civ_notify_form . '"') !== false))
-        ? '<form id="' . h($_civ_notify_form) . '" action="' . h($_civ_out_path . $_civ_sw_dir . '/stock_notify.php') . '" method="post" class="d-none">'
+        ? '<form id="' . h($_civ_notify_form) . '" action="' . h($_civ_out_path . $_civ_sw_dir . '/stock_notify.php') . '" method="post" class="d-none"' . pg_form_values_mark('cart') . '>'
             . get_token_field()
             . '<input type="hidden" name="product_id" value="' . $_civ_pid_for_form . '">'
             . '<input type="hidden" name="send_to" value="' . h($_civ_current_url) . '">'
@@ -8536,12 +8543,13 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_notify_html .= pg_stock_notify_withdraw_form_once('product', $_civ_out_path . $_civ_sw_dir . '/stock_notify.php', $_civ_current_url);
     }
 
+    pg_widget_load('cart');
     // No auto-prepended messages placeholder — designer controls placement
     // via a Messages content node inside the widget tree.
     return _pg_widget_layout_css_once()
          . $_civ_flag_css
          . $_civ_choice_css
-         . '<form action="' . h($_civ_action) . '" method="post" data-pg-civ-form="1"'
+         . '<form action="' . h($_civ_action) . '" method="post" data-pg-civ-form="1"' . pg_form_values_mark('cart')
          . ($_civ_notify_html !== '' ? ' data-pg-stock-notify="' . h($_civ_notify_form) . '"' : '') . '>'
          . $_civ_hidden
          . $_civ_html

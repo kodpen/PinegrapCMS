@@ -1088,7 +1088,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
     if ($state['phase'] === 'walk') {
         $present = array();
 
-        foreach (array('follows_kind', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+        foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
             if (pg_schema_has('orders', $column)) {
                 $present[] = $column;
             }

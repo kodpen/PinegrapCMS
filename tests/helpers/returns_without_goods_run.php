@@ -117,6 +117,22 @@ function pg_return_refund_plan($return)
 		'refunded' => 0, 'remaining' => 5000, 'payment_waiting' => false, 'gift_card_owed' => 0, 'credit_remaining' => 5000, 'driver' => 'bank', 'driver_label' => 'Bank', 'erp' => array(),
 		'given' => 0, 'exchanged' => 0, 'rest' => 5000);
 }
+// So none settled its return, and the buyer is told of none.
+function pg_return_exchange_settled($return)
+{
+	return false;
+}
+
+function pg_return_exchange_rows($returns)
+{
+	return $returns;
+}
+
+function pg_return_exchange_shown($shown, $return, $order)
+{
+	return $shown;
+}
+
 // The exchange order it paid was cancelled: every one there is.
 function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }

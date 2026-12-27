@@ -194,7 +194,7 @@ function test_ai_prompt_framing_request_builder()
 	pg_assert_false(strpos($briefing, '$parts[] = $request_text;') !== false, 'the request is never added bare');
 	pg_assert_contains("ws_ai_briefing(\$row, \$asker, 'ai')", $start, 'ws_ai_start takes the shared briefing');
 	pg_assert_false(strpos($start, 'pg_ai_data_block(') !== false, 'ws_ai_start frames nothing of its own');
-	pg_assert_contains("\$parts[] = 'Answer in ' . ws_ai_request_language(\$request_text) . '.';", $start, 'the language line stays outside the blocks');
+	pg_assert_contains("\$parts[] = 'Answer in ' . \$language . '.';", $start, 'the language line stays outside the blocks');
 	pg_assert_contains('pg_design_ai_brief(', $briefing, 'Claude reads the editor\'s page brief');
 	pg_assert_contains('ws_ai_briefing_text(', $briefing, 'the whole briefing ends with the rules');
 }
@@ -208,7 +208,7 @@ function test_ai_prompt_framing_briefing_agent()
 	$briefing = ai_prompt_framing_test_source('ws_ai_briefing');
 
 	pg_assert_contains("\$claude ? 'ws_claude_channel_allowed' : 'ws_ai_loop_channel_allowed'", $briefing, 'the channel check per agent');
-	pg_assert_contains('GET /workspace/channels/{id}/context?limit=<n> reads them', $briefing, 'Claude reads more of a channel over the API');
+	pg_assert_contains("GET /workspace/channels/{id}/context?limit=<n>&request=' . (int) (\$row['id'] ?? 0) . ' reads them", $briefing, 'Claude reads more of a channel over the API');
 	pg_assert_false(strpos($briefing, 'ws_ai_channel_allowed($channel)') !== false, 'no channel check by Pinegrap AI\'s rule alone');
 }
 

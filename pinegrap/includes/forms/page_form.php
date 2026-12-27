@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The variables card of the custom form e-mails' subjects and bodies.
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/form_item_view_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+// Whether a page has a style or a layout to be drawn in, and its sentence.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_no_design.php');
 
 /**
  * The help under a Search Engine Optimization field on Create Page and Edit
@@ -43,6 +45,47 @@ function pg_page_form_seo_help($id, $line, $more, $class = '')
         . '<summary class="pg-field-help">' . h(lang('How does this work?')) . '</summary>'
         . '<div class="form-text mt-1">' . h($more) . '</div>'
         . '</details>';
+}
+
+/**
+ * The Web Browser Title and Web Browser Description rows of the Search Engine
+ * Optimization card on Create Page and Edit Page. The place under each box is
+ * filled by the character counters (pg_page_form_search_text_counters()).
+ *
+ * @param string $title       the title the box is drawn with
+ * @param string $description the description the box is drawn with
+ * @param array  $beside      what stands beside the labels, '' or missing for
+ *                            none: 'title_button' and 'description_button'
+ *                            (pg_ai_write_button()), 'title_marker' and
+ *                            'description_marker' (pg_ai_fields_marker())
+ * @return string HTML
+ */
+function pg_page_form_search_text_rows($title, $description, $beside = array())
+{
+    return '<div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $beside['title_button'] ?? '', $beside['title_marker'] ?? '') . '
+                                                    <input type="text" value="' . h((string) $title) . '" name="title" id="title" class="form-control" maxlength="255"/>
+                                                    <div id="seo_c_title"></div>
+                                                </div>
+                                                <div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>', $beside['description_button'] ?? '', $beside['description_marker'] ?? '') . '
+                                                    <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h((string) $description) . '</textarea>
+                                                    <div id="seo_c_meta_description"></div>
+                                                </div>';
+}
+
+/**
+ * The script call that counts the characters of the two boxes above against
+ * the lengths a search result shows, for the screen's own script block.
+ *
+ * @return string JavaScript
+ */
+function pg_page_form_search_text_counters()
+{
+    return 'initSeoCounters([
+        { sel: "#title",            counterId: "seo_c_title",            min: 50,  max: 60  },
+        { sel: "#meta_description", counterId: "seo_c_meta_description", min: 150, max: 160 }
+    ]);';
 }
 
 /**
@@ -4959,31 +5002,6 @@ function pg_page_rename_notice($said, $location, $edit_url)
 }
 
 /**
- * Whether a page has nothing to be drawn in: no page style of its own, none
- * on its folder or above, and no layout made in the Page Design Studio.
- * Visitors are then answered with an empty page. Pure.
- *
- * @param int    $page_style   page.page_style
- * @param int    $folder_style get_style() of the page's folder
- * @param string $tree_code    page.page_tree_code
- * @return bool
- */
-function pg_page_form_design_missing($page_style, $folder_style, $tree_code)
-{
-    return ((int) $page_style === 0) && ((int) $folder_style === 0) && (trim((string) $tree_code) === '');
-}
-
-/**
- * The sentence for such a page, on Edit Page and after Create Page.
- *
- * @return string plain text
- */
-function pg_page_form_design_missing_text()
-{
-    return lang('This page has no page style, so visitors see an empty page. Choose a page style here, or make the page in the Page Design Studio instead: open your design there and press "Add Page".');
-}
-
-/**
  * The number boxes of the System Options a save refuses, as field id =>
  * message: a quiz pass percentage outside 0-100, a day count that is not a
  * whole number of 0 or more (trial, private access and offer length, read
@@ -5271,6 +5289,24 @@ function pg_page_form_style_ok($posted, $device, $style, $stored, $mobile_on)
     }
 
     return ($layout !== 'one_column_mobile') && ($layout !== 'visual_designer');
+}
+
+/**
+ * The two style ids a new page is stored with. A basic user chooses none: a
+ * style named in the request is not taken, and 0, never NULL, says that the
+ * page takes its folder's. Pure.
+ *
+ * @param int   $role   The user's role
+ * @param array $source The submitted fields
+ * @return string[] page_style, mobile_style_id
+ */
+function pg_page_form_new_page_styles($role, $source)
+{
+    if ((int) $role >= 3) {
+        return array('0', '0');
+    }
+
+    return array((string) (int) ($source['style'] ?? 0), (string) (int) ($source['mobile_style_id'] ?? 0));
 }
 
 /**

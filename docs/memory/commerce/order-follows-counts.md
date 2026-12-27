@@ -14,9 +14,9 @@ module: order_follow_counts
 - Points, membership, folder access, the contact group and course dates ask `gave`. Gift cards, tickets, commission, referral reward, recurring profiles and access that waits for the payment are read from the order's own rows, which a sent-again order does not have.
 
 ## Which figures leave it out?
-- Own sales only: the offers' "new customer" and usage limits, order counts of a customer (View Order's "First order", segments, value, rhythm), first customer act, a referred friend's earlier orders, units and orders of a product, best sellers, bought together, Sales watch, the goal and pipeline order counts, the digest, Mailchimp, the assistant's sales figures.
+- Own sales only: the offers' "new customer" and usage limits, order counts of a customer (View Order's "First order", segments, value, rhythm), first customer act, a referred friend's earlier orders, orders of a product, bought together, Sales watch, the goal and pipeline order counts, the digest, Mailchimp, the assistant's sales figures.
 - `gave` (an exchange counts, a sent-again order does not): a product's maximum for one customer and "bought this" of a review.
-- Sums of money keep all: the Order Report names such orders in a line under its table, only when there are any. Amount spent joins the customer's latest order.
+- Sums of money count an exchange by what came in, units of a product and best sellers by `gave` less the goods taken back: [[order-exchange-revenue]]. The Order Report names such orders in a line under its table, only when there are any. Amount spent joins the customer's latest order.
 
 ## Which stay as they are?
 - A figure that counts the rows its link's list shows ("Orders today", All Orders' totals), work to do (parcels, stock pace) and the order lists.

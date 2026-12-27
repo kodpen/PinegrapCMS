@@ -130,6 +130,7 @@ function test_open_screen_screens_joined()
 function test_open_screen_list_draws_rows_in_place()
 {
 	$got = list_table_js_test_node(<<<'JS'
+var CustomEvent = function (type) { this.type = type; };
 var document = {activeElement: null, createElement: function () { return {setAttribute: function (n, v) { this[n] = v; }}; }};
 function Row(id) { this.id = String(id); this.marks = []; this.told = null; }
 Row.prototype = {getAttribute: function () { return this.id; }, contains: function (el) { return !!el && el.row === this.id; }, querySelector: function () { return this.told; },
@@ -144,6 +145,7 @@ function list(ids, answer) {
 	self.paint = function () { log.painted++; };
 	self.showDetails = function () {};
 	self.say = function (text) { log.said.push(text); };
+	self.root = {dispatchEvent: function (event) { log.told = event.type; }};
 	self.log = log;
 	return self;
 }
@@ -152,7 +154,7 @@ var all = function (ids) { return ids.map(function (id) { return {id: id}; }); }
 var out = {};
 (async function () {
 	var one = list(range(60), all);
-	await one.again(range(40), []); out.many = [one.log.asked.length, one.log.asked[0].length, one.log.drawn.length, one.log.said, one.log.painted];
+	await one.again(range(40), []); out.many = [one.log.asked.length, one.log.asked[0].length, one.log.drawn.length, one.log.said, one.log.painted, one.log.told];
 	var none = list(range(5), all);
 	await none.again(['70', '71'], []); out.none = [none.log.asked.length, none.log.said.length];
 	var left = list(range(5), function (ids) { return all(ids).filter(function (row) { return row.id !== '2'; }); });
@@ -175,7 +177,7 @@ JS
 		return;
 	}
 
-	pg_assert_same(array(1, 40, 40, array('40 rows'), 1), $got['many'], 'forty changes are one request, drawn and told once');
+	pg_assert_same(array(1, 40, 40, array('40 rows'), 1, 'pg-list-table:again'), $got['many'], 'forty changes are one request, drawn and told once');
 	pg_assert_same(array(0, 0), $got['none'], 'no row of theirs on the screen: nothing is asked');
 	pg_assert_same(array(array('2', '3'), array('3'), 'changed', 'gone', 'Deleted', array('3 rows')), $got['left'], 'a row out of the filter stays marked, a deleted one says so and is not asked');
 	pg_assert_same(1, $got['again'], 'the same mark is not told twice');
@@ -184,8 +186,9 @@ JS
 	pg_assert_same('changed', $got['lost'], 'no answer: the row does not pass for the new one');
 }
 
-// A page with one form in Node, the script run over it, then $script.
-function open_screen_follows_form($script)
+// A page with one form in Node, the script run over it, then $script; $first
+// runs before it.
+function open_screen_follows_form($script, $first = '')
 {
 	@exec('node --version 2>&1', $version, $status);
 	$file = ($status === 0) ? @tempnam(sys_get_temp_dir(), 'pgfollow') : false;
@@ -202,10 +205,10 @@ Form.prototype = {getAttribute: function (n) { return n === 'data-pg-records' ? 
 	contains: function () { return true; }, querySelector: function () { return this.dialog || null; }, querySelectorAll: function (what) { return what.indexOf('script') === 0 ? this.scripts : []; }, dispatchEvent: function (event) { this.heard.push(event.type); }};
 function El(tag) { this.tag = tag; this.children = []; this.attrs = {}; }
 El.prototype = {setAttribute: function (n, v) { this.attrs[n] = v; }, getAttribute: function (n) { return this.attrs[n]; }, appendChild: function (c) { this.children.push(c); }, addEventListener: function (n, f) { this[n] = f; }};
-var hears = {}, said = [], put = [], fetched = 0, fresh = null, live = null, sent = [];
+var hears = {}, said = [], put = [], fetched = 0, fresh = null, live = null, views = [], sent = [];
 var CustomEvent = function (type, more) { this.type = type; this.detail = more && more.detail; };
 var DOMParser = function () { this.parseFromString = function () { return {title: 'New', querySelector: function () { return fresh; }}; }; };
-var document = {get forms() { return live ? [live] : []; }, readyState: 'complete', hidden: false, title: 'Old', querySelectorAll: function () { return live ? [live] : []; }, addEventListener: function (n, f) { (hears[n] = hears[n] || []).push(f); },
+var document = {get forms() { return live ? [live] : []; }, readyState: 'complete', hidden: false, title: 'Old', querySelectorAll: function (what) { return ((live && (what.indexOf('-view') < 0)) ? [live] : []).concat((what.indexOf('form[') < 0) ? views : []); }, addEventListener: function (n, f) { (hears[n] = hears[n] || []).push(f); },
 	dispatchEvent: function (event) { (hears[event.type] || []).forEach(function (f) { f(event); }); }, createElement: function (tag) { return new El(tag); }};
 var window = {location: {pathname: '/edit_product.php', search: '?id=12', replace: function () {}}, setTimeout: setTimeout, clearTimeout: clearTimeout, addEventListener: function () {},
 	BroadcastChannel: function (name) { this.postMessage = function (data) { sent.push([name, data]); }; window.other = this; },
@@ -217,7 +220,7 @@ var window = {location: {pathname: '/edit_product.php', search: '?id=12', replac
 var wait = function (ms) { return new Promise(function (done) { setTimeout(done, ms); }); };
 
 JS
-		. "live = new Form([new Field('price', '1.234,50'), new Field('name', 'Mug'), new Field('price_was', '1234,50', {type: 'hidden'}), new Field('token', 'a', {type: 'hidden'})]);\nif (typeof before === 'function') { before(); }\n"
+		. "live = new Form([new Field('price', '1.234,50'), new Field('name', 'Mug'), new Field('price_was', '1234,50', {type: 'hidden'}), new Field('token', 'a', {type: 'hidden'})]);\nif (typeof before === 'function') { before(); }\n" . $first
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_record_follow.js') . "\n"
 		. "var tell = function (records) { window.pgRecordsChanged(records); return wait(260); };\n"
 		. "var out = function () { return {values: live.elements.map(function (el) { return el.value; }), put: put, fetched: fetched, said: said, lines: live.lines.map(function (bar) { return [bar.attrs.role, bar.attrs['data-pg-records-line'], bar.children.length]; }), heard: live.heard}; };\n"
@@ -381,5 +384,5 @@ function test_open_screen_every_road_tells()
 	pg_assert_same(5, substr_count($talk, 'cards.told('), 'Apply, Apply all, a leave, an answer applied as it came, a talk read again');
 	pg_assert_contains('window.pgAssistantCards.told(', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js'), 'the Studio\'s own tab');
 	pg_assert_contains('window.pgRecordsChanged(json.data.changed)', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'a channel\'s card');
-	pg_assert_same(5, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_action_changed(') - 1, 'apply, a bulk change\'s last slice, a job\'s Approve all, its undo, one undo');
+	pg_assert_same(6, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_action_changed(') - 1, 'apply, a bulk change\'s last slice, a job\'s Approve all, its undo, one undo, the step of a chain');
 }

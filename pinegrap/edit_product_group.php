@@ -551,7 +551,7 @@ if (!$_POST) {
                 ' . ($group_binned
                     ? '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3" role="alert"><span class="bi bi-trash3"></span><span class="me-auto">' . lang('This product group is in the Recycle Bin. Restore it from the Recycle Bin in the Catalog Manager before changing it.') . '</span><a class="btn btn-sm btn-outline theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_product_groups.php?view=bin">' . lang('Open the Recycle Bin') . '</a></div>'
                     : '') . '
-                <form name="form" action="edit_product_group.php" method="post" class="product_group_form">
+                <form name="form" action="edit_product_group.php" method="post" class="product_group_form"' . pg_record_form_attributes('product_group', $id, (bool) $posted) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '">
                     <input type="hidden" name="listed_product_ids" value="' . h(implode(',', $listed_product_ids)) . '" />' . (($member_entries !== null) ? '

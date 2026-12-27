@@ -113,7 +113,7 @@ function ws_change_decision_unsaid($type)
     $unsaid = array(
         'user'             => array('email'),
         'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
-        'form'             => array('answers', 'message'),
+        'form'             => array('answers', 'files', 'message'),
         // An event is open by one of its calendars, not by each of them.
         'calendar_event'   => array('calendar_ids'),
         'form_new'         => array('notify_email'),
@@ -460,7 +460,7 @@ function ws_change_reader_shown($type, $items)
 function ws_change_record_gated()
 {
     return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'message_mark', 'message_task', 'task_restore',
-        'short_link', 'glossary_term');
+        'short_link', 'glossary_term', 'booking_room', 'booking_needs');
 }
 
 /**
@@ -840,7 +840,7 @@ function ws_change_sees($viewer, $type, $right, $row)
         return ($table_id > 0) && (ws_wtable_access($viewer, ws_wtable($table_id)) !== '');
     }
 
-    return in_array((string) $type, array('short_link', 'glossary_term'), true) && ws_change_allowed($viewer, $type, 0);
+    return in_array((string) $type, array('short_link', 'glossary_term', 'booking_room'), true) && ws_change_allowed($viewer, $type, 0);
 }
 
 /**
@@ -993,7 +993,7 @@ function ws_change_decision_kinds()
             // People, customers and accounts.
             'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote',
             // Calendars and bookings.
-            'calendar', 'calendar_event', 'event_location', 'booking',
+            'calendar', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
             // The site's content, on its own screens.
             'bundle_publish', 'common_region', 'ad', 'ad_region', 'auto_dialog', 'menu_item', 'short_link', 'redirect', 'folder',
             'form', 'record_new', 'record_translation', 'record_review_date', 'glossary_term', 'translation_update',
@@ -1418,6 +1418,8 @@ function ws_change_reader_record($viewer, $type, $id)
         case 'contact_group':
         case 'event_location':
         case 'glossary_term':
+        case 'booking_room':
+        case 'booking_needs':
         case 'group_members':
         case 'bundle_publish':
         case 'ad':

@@ -1865,6 +1865,7 @@ function pg_submitted_form_list_kept_source($user)
 
     return pg_list_table_source(array(
         'list' => 'view_submitted_forms',
+        'records' => 'form',
         'columns' => $columns,
         'from' => $tables,
         'where' => $filter['condition'],
@@ -2406,6 +2407,7 @@ function pg_submitted_form_answer_columns($columns, $fields)
 
     foreach ($fields as $key => $field) {
         $twin = ($used[mb_strtolower($headings[$key], 'UTF-8')] > 1) && ($headings[$key] !== $field['name']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
         $answers[$key] = array(
             'heading' => pg_form_answers_label($headings[$key] . ($twin ? ' (' . $field['name'] . ')' : ''), !empty($field['retired'])),
             'width' => ($field['type'] === 'text area') ? '16rem' : '12rem',

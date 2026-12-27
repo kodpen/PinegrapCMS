@@ -438,6 +438,7 @@ function ws_direct_action_classes()
         'ws_canvas_restore'    => 'item',
         'ws_share_link_make'   => 'item',
         'ws_share_link_revoke' => 'item',
+        'ws_share_links_stop_all' => 'item',
         'ws_share_link_board_make' => 'item',
         'ws_highlight_set'     => 'item',
         'ws_check'             => 'item',
@@ -909,6 +910,7 @@ function ws_direct_event_quiet($event, $payload)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/groups.php');
     $channel_id = ws_webhook_event_channel_id((array) $payload);
 
     if ($channel_id <= 0) {

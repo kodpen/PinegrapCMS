@@ -261,6 +261,8 @@ function ws_customer_card_roadmap_offer($viewer, $identity, $base)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
     return array(
         'contact_id' => $contact_id,
         'new_url'    => $base . 'workspace_my_calendar.php?view=list&new_plan=1&contact=' . $contact_id,
@@ -437,6 +439,8 @@ function ws_personal_plans_export($contact_ids, $limit)
  */
 function ws_personal_plan_contact_js_strings()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
     return array(
         'plan_customer'      => lang('Customer (optional)'),
         'plan_customer_help' => lang('The plan shows on the customer\'s card and history, only to those who may see the plan.'),

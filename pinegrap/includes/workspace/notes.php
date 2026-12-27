@@ -651,6 +651,33 @@ function ws_note_claude_reach_of($viewer_id, $note, $shares, $allowed)
 }
 
 /**
+ * Whether a note its reader may open is given to an assistant that reads
+ * for them (ws_note_claude_reach_of()). In an answer others read the
+ * person's own reach of it is no reason, only a channel's the answer may
+ * draw on.
+ *
+ * @param array    $viewer
+ * @param array    $note    with access (ws_note_for())
+ * @param callable $allowed channel id => the reader reads it and the
+ *                          assistant may tell of it
+ * @return bool
+ */
+function ws_note_assistant_reached($viewer, $note, $allowed)
+{
+    $shares = (ws_note_channel_of($note) > 0) ? array()
+        : (array) db_items("SELECT user_id, channel_id FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
+
+    if (ws_viewer_answers_others($viewer)) {
+        $note['access'] = 'view';
+        $shares = array_filter($shares, function ($share) {
+            return (int) $share['channel_id'] > 0;
+        });
+    }
+
+    return ws_note_claude_reach_of((int) $viewer['id'], $note, $shares, $allowed);
+}
+
+/**
  * A note the person may reach at least as far as asked.
  *
  * @param array  $viewer
@@ -901,6 +928,7 @@ function ws_notes_present($viewer, $rows, $full = false)
             // person last had it open; Claude's state: waiting | answered.
             'unread'     => !empty($news[$id]['unread']),
             'claude_state' => (string) ($news[$id]['claude'] ?? ''),
+            'claude_waits' => (string) ($news[$id]['waits'] ?? ''),
             'channel'    => $made ? array('id' => (int) $made['id'], 'name' => (string) $made['name'], 'url' => $base . 'workspace.php?channel=' . (int) $made['id']) : null,
             // The channel it belongs to (a note written there); 0 for a
             // person's own note.
@@ -3803,7 +3831,7 @@ function ws_note_answer_heading($agent)
  *
  * @param array $viewer
  * @param int   $note_id
- * @return array[] id, status, text, error, agent, name ('' for the two others)
+ * @return array[] id, status, text, error, waits, agent, name ('' for the two others)
  */
 function ws_note_claude_state($viewer, $note_id)
 {
@@ -3821,6 +3849,8 @@ function ws_note_claude_state($viewer, $note_id)
             'status' => (string) $row['status'],
             'text'   => ws_plain_text($viewer, (string) $row['note_text']),
             'error'  => (string) $row['error'],
+            // Why it is not worked on yet, '' while nothing holds it.
+            'waits'  => ws_request_waits_line($viewer, $row),
             'agent'  => (string) ($row['agent'] ?? 'claude'),
             'name'   => (ws_talk_model_id((string) ($row['agent'] ?? '')) > 0) ? ws_talk_assistant_name((string) $row['agent']) : '',
         );
@@ -4043,7 +4073,8 @@ function ws_note_mark_seen($viewer, $note_id)
  *
  * @param array $viewer
  * @param int[] $note_ids
- * @return array note id => [unread => bool, claude => waiting|answered|'']
+ * @return array note id => [unread => bool, claude => waiting|answered|'',
+ *               waits => why it is not worked on yet, '' for nothing]
  */
 function ws_note_news_map($viewer, $note_ids)
 {
@@ -4063,13 +4094,14 @@ function ws_note_news_map($viewer, $note_ids)
     }
 
     if (ws_note_claude_ready()) {
-        foreach ((array) db_items("SELECT note_id, status FROM ws_ai_requests
+        foreach ((array) db_items("SELECT id, note_id, status, error" . (ws_ai_schema_ready() ? ', agent' : '') . " FROM ws_ai_requests
             WHERE note_id IN (" . implode(',', $note_ids) . ") AND note_done = 0
             AND status IN ('queued', 'sent', 'running', 'answered')") as $row) {
             $state = ($row['status'] === 'answered') ? 'answered' : 'waiting';
 
             if (($out[(int) $row['note_id']]['claude'] ?? '') !== 'answered') {
                 $out[(int) $row['note_id']]['claude'] = $state;
+                $out[(int) $row['note_id']]['waits'] = ($state === 'waiting') ? ws_request_waits_line($viewer, $row) : '';
             }
         }
     }
@@ -4209,6 +4241,7 @@ function ws_notes_js_strings()
         'notes_news'            => lang('Changed since you last opened it'),
         'notes_claude_answered' => lang('Claude answered'),
         'notes_claude_working'  => lang('Claude is on it'),
+        'notes_claude_held'     => lang('Waiting'),
         'notes_search'          => lang('Search the notes'),
         // The bar's short hint, which fits beside the buttons on a phone;
         // notes_search stays the field's name.

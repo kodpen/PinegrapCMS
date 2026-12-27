@@ -85,6 +85,7 @@ function api_console_group_labels() {
 		'workspace'      => lang('Workspace'),
 		'translations'   => lang('Translations'),
 		'returns'        => lang('Returns'),
+		'withdrawals'    => lang('Withdrawals'),
 		'cart_quotes'    => lang('Cart quotes'),
 		'audit_log'      => lang('Audit trail'),
 		'changes'        => lang('Deleted records'),
@@ -433,7 +434,7 @@ function api_console_endpoints_html($try_hint = '') {
 				<h3 class="doc-ep-head">
 					<span class="doc-m ' . $method_class . '">' . h($route['method']) . '</span>
 					<code class="doc-path">' . h($route['path']) . '</code>
-					' . ($route['scope'] !== '' ? '<span class="doc-scope"><i class="bi bi-shield-check"></i> ' . h($route['scope']) . '</span>' : '') . '
+					' . ($route['scope'] !== '' ? '<span class="doc-scope"><i class="bi bi-shield-check"></i> ' . h(implode(' / ', array_merge(array($route['scope']), isset($route['also_scopes']) ? (array)$route['also_scopes'] : array()))) . '</span>' : '') . '
 				</h3>
 				<div class="doc-ep-body">
 					<p class="doc-summary">' . h($route['summary']) . $accepts . '</p>

@@ -71,6 +71,26 @@ function pg_zone_form_post_values($post)
 }
 
 /**
+ * A stored zone as Edit Shipping Zone shows it, field => value.
+ *
+ * @param array $row its zones row
+ * @return array  as pg_zone_form_post_values() returns a posted one
+ */
+function pg_zone_form_now(array $row)
+{
+    $now = array('name' => (string) $row['name']);
+
+    foreach (array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate') as $rate) {
+        $now[$rate] = pg_money_box($row[$rate], pg_shop_currency_code());
+    }
+
+    $now['allowed_countries'] = (array) db_values("SELECT country_id FROM zones_countries_xref WHERE zone_id = '" . (int) $row['id'] . "'");
+    $now['allowed_states'] = (array) db_values("SELECT state_id FROM zones_states_xref WHERE zone_id = '" . (int) $row['id'] . "'");
+
+    return $now;
+}
+
+/**
  * The message for a blank zone name, or '': a zone with no name is an empty
  * row in the zone list and in the product and shipping method pickers.
  *
