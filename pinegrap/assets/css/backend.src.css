@@ -16700,7 +16700,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   flex: none;
   place-items: center;
   width: 16px;
-  height: 20px;
+  height: 24px;
   color: var(--pg-fg-3);
 }
 .ws-agset-test-mark .is-passed {
