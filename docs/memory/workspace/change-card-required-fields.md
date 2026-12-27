@@ -8,6 +8,10 @@ description: A change card never empties a field its kind requires (product code
 - The fields are the kind's `required` list in `ws_change_types()`; there is no second list. A kind that gets a required field gets it there.
 - Refused with "Product ID / SKU is required": the field by its label.
 
+## What if a required field holds a list? (#22135)
+- A new record's check (`ws_change_create_check()`) asks a list for an entry that is not empty (`ws_change_value_filled()`). It was turned into the text "Array": a warning in the log, and an empty list counted as filled in.
+- The cart quote's `lines` is the one such field. An empty list never made a card, its own check refused it; it is now refused as a required field left out is.
+
 ## How is a list of several read?
 - A contact keeps one of its identity fields (`core/contact-identity-doors.md`), counted with what the same change fills.
 - Any other list of several is what a new record needs one of. A note's title and text may both be emptied, as on its screen.
