@@ -1602,6 +1602,10 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         });
         ws_ai_thinking(false);
         ws_ai_usage_request(0);
+        // Closed: a line that came too late for it is asked now, and is the
+        // next one answered (assistant_talk_added.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+        ws_talk_added_settle((int) $row['id']);
 
         if ($step === 'held') {
             $status = 'held';
@@ -1883,6 +1887,10 @@ function ws_ai_step($row)
     if ($steps >= $most - 1) {
         return ws_ai_final($row, $state, $model);
     }
+
+    // What the person wrote meanwhile (assistant_talk_added.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_take($row, $state);
 
     // Pictures go as image_url parts, read now (ai_images.php).
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
@@ -2284,8 +2292,9 @@ function ws_ai_step($row)
 
         // A long answer is cut by its shape, what is left out said
         // (ai_answer_shapes.php). The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        $hint = ws_side_read_hint($row, $state, $name, $call['args'], $result);
         $result = ws_ai_answer_shaped($name, $call['args'], $result);
-        $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
+        $state['messages'][] = ws_ai_tool_message($call['id'], $result, $hint, ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
     // Their English is not the answer's (ai_request_language.php).

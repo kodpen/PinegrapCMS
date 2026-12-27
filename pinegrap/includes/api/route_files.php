@@ -29,6 +29,8 @@ function api_route_files() {
 		'auth.'                              => 'account',
 		'batch'                              => 'batch',
 		'bookings.'                          => 'bookings',
+		'bookings.resources.'                => 'booking_rooms',
+		'bookings.services.'                 => 'booking_rooms',
 		'calendars.'                         => 'calendars',
 		'calendars.event_tickets'            => 'event_tickets',
 		'campaigns.'                         => 'campaigns',
@@ -80,6 +82,7 @@ function api_route_files() {
 		'orders.'                            => 'orders',
 		'orders.answers.'                    => 'order_answers',
 		'orders.create'                      => 'orders_create',
+		'orders.labels.cancel'               => 'order_label_cancel',
 		'orders.packs'                       => 'pick_waves',
 		'orders.payment.'                    => 'order_payment_refund',
 		'orders.proofs'                      => 'order_proofs',
@@ -109,6 +112,7 @@ function api_route_files() {
 		'reports.traffic'                    => 'visitors',
 		'reports.visitors'                   => 'visitors',
 		'returns.'                           => 'returns',
+		'withdrawals.'                       => 'withdrawals',
 		'security_scan.'                     => 'security_scan',
 		'seo.'                               => 'seo',
 		'shipments.'                         => 'shipments',
@@ -175,6 +179,14 @@ function api_route_file($id) {
 // looked for in every resource file, so a route whose file is not listed
 // answers all the same, only with more memory.
 function api_route_load($route) {
+
+	// A module's route whose handler is not among the files its module loads
+	// for every call names its own file, under includes/.
+	if (isset($route['file'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/' . $route['file']);
+
+	}
 
 	$file = api_route_file(isset($route['id']) ? $route['id'] : '');
 

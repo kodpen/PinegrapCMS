@@ -2433,12 +2433,41 @@ function pg_shipment_label_numbers_after_cancel($numbers, $number)
 }
 
 /**
+ * Why a label is not cancelled from here, from its row and its driver alone:
+ * no service is asked.
+ *
+ * @param array $row shipment_labels row
+ * @return array code ('' when it can be cancelled; asked, cancelled or
+ *               no_service), error
+ */
+function pg_shipment_label_cancel_check($row)
+{
+    if ($row['state'] === 'asked') {
+        return array('code' => 'asked', 'error' => lang('The service did not say whether this label was created. If the shipment is there, cancel it there.'));
+    }
+
+    if ($row['state'] !== 'active') {
+        return array('code' => 'cancelled', 'error' => lang('This label is already cancelled.'));
+    }
+
+    $driver = (string) $row['driver'];
+
+    if (!pg_label_can($driver, 'cancel') || !pg_label_ready($driver)) {
+        return array('code' => 'no_service', 'error' => lang('Its carrier label service is not switched on or cannot cancel a label. Cancel it at the service.'));
+    }
+
+    return array('code' => '', 'error' => '');
+}
+
+/**
  * Cancel a label at its service, one label of an address at a time: under
  * the lock a create takes too, so a second press never sends the
  * cancellation again.
  *
  * @param int $id shipment_labels.id
- * @return array ok, error, order_id
+ * @return array ok, code (not_found, busy, or as pg_shipment_label_cancel_check();
+ *               '' when the service itself refused), unclear (the service did
+ *               not say whether it cancelled), error, order_id
  */
 function pg_shipment_label_cancel($id)
 {
@@ -2446,7 +2475,7 @@ function pg_shipment_label_cancel($id)
     $lock = pg_shipment_label_lock_name($ship_to_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
-        return array('ok' => false, 'error' => lang('A label of this address is being created or cancelled. Wait a moment, then open the order again.'), 'order_id' => 0);
+        return array('ok' => false, 'code' => 'busy', 'unclear' => false, 'error' => lang('A label of this address is being created or cancelled. Wait a moment, then open the order again.'), 'order_id' => 0);
     }
 
     $result = pg_shipment_label_cancel_locked($id);
@@ -2462,31 +2491,25 @@ function pg_shipment_label_cancel($id)
  * the shipment write path. A return label has no parcel row.
  *
  * @param int $id shipment_labels.id
- * @return array ok, error, order_id
+ * @return array as pg_shipment_label_cancel()
  */
 function pg_shipment_label_cancel_locked($id)
 {
-    $out = array('ok' => false, 'error' => '', 'order_id' => 0);
+    $out = array('ok' => false, 'code' => '', 'unclear' => false, 'error' => '', 'order_id' => 0);
     $row = pg_shipment_labels_ready() ? db_item("SELECT * FROM shipment_labels WHERE id = '" . (int) $id . "'") : null;
 
     if (!$row) {
+        $out['code'] = 'not_found';
         $out['error'] = lang('Record not found.');
         return $out;
     }
 
     $out['order_id'] = (int) $row['order_id'];
     $driver = (string) $row['driver'];
+    $check = pg_shipment_label_cancel_check($row);
 
-    if ($row['state'] !== 'active') {
-        $out['error'] = ($row['state'] === 'asked')
-            ? lang('The service did not say whether this label was created. If the shipment is there, cancel it there.')
-            : lang('This label is already cancelled.');
-        return $out;
-    }
-
-    if (!pg_label_can($driver, 'cancel') || !pg_label_ready($driver)) {
-        $out['error'] = lang('Its carrier label service is not switched on or cannot cancel a label. Cancel it at the service.');
-        return $out;
+    if ($check['code'] !== '') {
+        return $check + $out;
     }
 
     $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
@@ -2494,7 +2517,8 @@ function pg_shipment_label_cancel_locked($id)
     $update = pg_shipment_label_cancel_update($answer, time());
 
     if (!$update) {
-        $out['error'] = $answer['unclear']
+        $out['unclear'] = !empty($answer['unclear']);
+        $out['error'] = $out['unclear']
             ? lang('The service did not say whether the label was cancelled. Check the shipment there.')
             : lang(array('string' => 'The service refused to cancel the label: {var:1}', 'vars' => array($answer['error'])));
         return $out;

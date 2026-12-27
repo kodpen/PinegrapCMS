@@ -10,7 +10,7 @@ description: The work's list of a request in the Studio's Assistant tab (SA2): a
 - Words are chosen when shown (`pg_design_ai_work_present()`, `lang()`); the file keeps kind, tool, where, count, words, ok, time.
 
 ## How does Stop work?
-- While the person's own request on the page runs, Send is Stop (quiet round button, `bi-stop-fill`). `ai_cancel` now stops a running request too (`pg_design_ai_cancel()`), not only a waiting one; the queued card's Cancel link is gone. An assistant at work finds the request closed: `ws_ai_save()` and `ws_ai_deliver()` already write only an open request.
+- While the person's own request on the page runs, Stop (quiet round button, `bi-stop-fill`) stands beside Send (Claude: in its place). `ai_cancel` stops a running request too (`pg_design_ai_cancel()`), not only a waiting one. An assistant at work finds the request closed: `ws_ai_save()` and `ws_ai_deliver()` already write only an open request.
 - After Stop the card is asked for again (`ai_status`) so its list and buttons come back.
 
 ## What do "Go on" and "Start again" do?

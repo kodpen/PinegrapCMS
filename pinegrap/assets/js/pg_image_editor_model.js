@@ -1955,6 +1955,10 @@
         mono: 'ui-monospace, Menlo, Consolas, "Liberation Mono", monospace'
     };
 
+    // The system families above that have one weight, and which. Asked for a
+    // bold, a browser thickens such a face by itself till its letters touch.
+    var TEXT_ONE_WEIGHT = { 'Impact': 400, 'Haettenschweiler': 400, 'Arial Narrow Bold': 400, 'Franklin Gothic Bold': 400 };
+
     // The server's twin: pg_image_text_weights() (image_text_weights.php).
     var TEXT_WEIGHTS = [300, 400, 500, 600, 700, 800, 900];
 
@@ -1985,9 +1989,78 @@
         return TEXT_FONTS[f] || TEXT_FONTS.sans;
     }
 
+    // The weights a system stack is drawn in: { min, max } when the first
+    // of its families this computer has (has(name)) has one weight, null
+    // when that family has a bold of its own or none is there.
+    function textStackRange(font, has) {
+        var names = String(TEXT_FONTS[font] || '').split(',').map(function (n) { return n.replace(/"/g, '').trim(); }), i, w;
+
+        if (!names.some(function (n) { return TEXT_ONE_WEIGHT.hasOwnProperty(n); })) {
+            return null;
+        }
+
+        for (i = 0; i < names.length; i += 1) {
+            if (has(names[i])) {
+                w = TEXT_ONE_WEIGHT.hasOwnProperty(names[i]) ? TEXT_ONE_WEIGHT[names[i]] : 0;
+
+                return w ? { min: w, max: w } : null;
+            }
+        }
+
+        return null;
+    }
+
+    // The weights a web font has: { min, max } over its faces (document.fonts:
+    // { family, weight, style, status }) in the slant asked, over all when it
+    // lacks that slant; null while none is linked. A face that failed to
+    // load is not one: the next family draws in its place.
+    function textFaceRange(faces, family, italic) {
+        var own = [], slant, out = null;
+
+        faces.forEach(function (f) {
+            if ((f.status !== 'error') && (String(f.family).replace(/["']/g, '').toLowerCase() === String(family).toLowerCase())) {
+                own.push(f);
+            }
+        });
+        slant = own.filter(function (f) { return /^(italic|oblique)/.test(String(f.style || '')) === !!italic; });
+        (slant.length ? slant : own).forEach(function (f) {
+            // One weight, a variable face's two, or their names.
+            String(f.weight || 'normal').split(/\s+/).forEach(function (s) {
+                var w = (s === 'normal') ? 400 : ((s === 'bold') ? 700 : Number(s));
+
+                if (w > 0) {
+                    out = out ? { min: Math.min(out.min, w), max: Math.max(out.max, w) } : { min: w, max: w };
+                }
+            });
+        });
+
+        return out;
+    }
+
+    // What the page knows of a font's weights: function (font, italic) =>
+    // { min, max } or null when it cannot tell (pg_image_editor_text.js).
+    var textRanger = null;
+
+    function textRangeFrom(fn) {
+        textRanger = fn;
+    }
+
+    function textRange(l) {
+        return textRanger ? textRanger(String(l.font || ''), !!l.italic) : null;
+    }
+
+    // The weight a text is drawn and measured in: its own, but the font's
+    // heaviest where a browser would make a bold up (600 or more asked of a
+    // font whose faces all are lighter). The layer keeps the weight chosen.
+    function textWeightDrawn(l) {
+        var w = Number(l.weight) || 400, range = (w >= 600) ? textRange(l) : null;
+
+        return (range && (range.max < 600)) ? range.max : w;
+    }
+
     // The canvas font string of a layer (also what document.fonts loads).
     function textFont(l) {
-        var w = Number(l.weight) || 400;
+        var w = textWeightDrawn(l);
 
         return (l.italic ? 'italic ' : '') + w + ' ' + textRound(Math.max(0.5, Number(l.size) || 1)) + 'px ' + textFamily(l.font);
     }
@@ -2838,7 +2911,8 @@
     }
 
     var TEXT = {
-        TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textDefaults: textDefaults, textFamilyName: textFamilyName,
+        TEXT_FONTS: TEXT_FONTS, TEXT_WEIGHTS: TEXT_WEIGHTS, textStackRange: textStackRange, textFaceRange: textFaceRange, textRangeFrom: textRangeFrom,
+        textRange: textRange, textWeightDrawn: textWeightDrawn, textDefaults: textDefaults, textFamilyName: textFamilyName,
         textFamily: textFamily, textFont: textFont, textFontLetters: textFontLetters, textLayout: textLayout, textTyped: textTyped, textFit: textFit, textShown: textShown, textMiddleX: textMiddleX, textResize: textResize,
         textEffects: textEffects, textArc: textArc, textCurve: textCurve, textPic: textPic, textFill: textFill, textPicCover: textPicCover,
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
@@ -10488,7 +10562,7 @@
             }
 
             return Object.assign(box, {
-                kind: 'text', text: l.text, font: font, size: l.size, bold: (Number(l.weight) || 400) >= 600, italic: !!l.italic,
+                kind: 'text', text: l.text, font: font, size: l.size, bold: !TEXT_ONE_WEIGHT.hasOwnProperty(font) && (textWeightDrawn(l) >= 600), italic: !!l.italic,
                 align: (['center', 'right'].indexOf(l.align) >= 0) ? l.align : 'left', lineHeight: slideNumber(l.lineHeight) ? l.lineHeight : 1.2,
                 spacing: slideNumber(l.spacing) ? l.spacing : 0, color: l.color.toLowerCase()
             });

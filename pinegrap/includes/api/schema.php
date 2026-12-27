@@ -1401,7 +1401,7 @@ function api_schema() {
 			'returns' => 'OrderShipmentLabel',
 			'summary' => 'Create a carrier label',
 			'description' => 'Buys a shipment from the label service of the address\'s carrier, as Create Label on the order screen: the label is kept, its tracking number recorded as a parcel (no POST /orders/{id}/shipment). is_return makes a return label to the store, not a parcel. Each call buys a shipment: read the order before repeating. 409 order_not_completed, no_shipping_address, label_exists, label_busy, no_label_service, pack_not_checked, cod_not_collected or refunded_before_sending (ask, then confirm_*), label_refused, label_unclear (check at the service first).',
-			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it in the panel first), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 proof_not_approved while the buyer has not approved the proof of goods of the address, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 refunded_before_sending while units refunded before they were sent are in the address\'s packed box or nothing is left to send to it: with confirm_refunded true the label is made, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created, and for every later call until a person looked at the shipment there: with confirm_unclear true another label is made, 503 service_unavailable before the software update that keeps labels and when the label\'s record cannot be written (the service was not asked). The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
+			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it first: POST /orders/{id}/shipments/labels/{label_id}/cancel), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 proof_not_approved while the buyer has not approved the proof of goods of the address, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 refunded_before_sending while units refunded before they were sent are in the address\'s packed box or nothing is left to send to it: with confirm_refunded true the label is made, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created, and for every later call until a person looked at the shipment there: with confirm_unclear true another label is made, 503 service_unavailable before the software update that keeps labels and when the label\'s record cannot be written (the service was not asked). The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}. Optional while the order ships to one address; required when it ships to several.'),
@@ -1410,6 +1410,24 @@ function api_schema() {
 				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.'),
 				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.'),
 				array('name' => 'proof_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why the goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone, and the pack is then not asked for. Not read for a return label.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.labels.cancel',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/shipments/labels/{label_id}/cancel',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_orders_label_cancel',
+			'dry_run' => true,
+			'returns' => 'OrderShipmentLabel',
+			'summary' => 'Cancel a carrier label',
+			'description' => 'Cancels an active label at the service it was bought from, as Cancel Label on the order screen: the label stays with state cancelled, its cost leaves the order and its number the address\'s parcels. It cannot be undone. 404 when the label is not one of this order\'s. 409 label_busy (a label of the address is being created or cancelled), label_cancelled (already), no_label_service (its service is switched off or cannot cancel: cancel it there), label_refused (the service\'s reason), label_unclear: the service did not say whether it was created or cancelled, nothing changed here; a person checks the shipment there.',
+			'details' => 'The label\'s id is in shipments[].labels of GET /orders/{id}. A parcel the carrier has already taken is usually refused by the service. What the service gives back of the price is between the store and the service. A dry run makes the same checks and asks no service.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'label_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
 		),
 
@@ -1713,6 +1731,86 @@ function api_schema() {
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
 				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. With erp_cash:write the amount also comes off the invoice named. Left out, that refund is refused.')
+			)
+		),
+
+		/* ----- Withdrawals -------------------------------------------------- */
+
+		array(
+			'id'      => 'withdrawals.list',
+			'method'  => 'GET',
+			'path'    => '/withdrawals',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_list',
+			'returns' => array('list' => 'OrderWithdrawal'),
+			'summary' => 'Buyers\' statements of withdrawal',
+			'description' => 'The statements by which buyers withdrew from the contract of an order, newest first, cursor paged: the order, the lines named, the buyer\'s name, address and note, the status (received, handled or refused), the day the money is due while it waits, and the returns opened from it. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor. period, moves and done are null here: GET /withdrawals/{id} has the first two.',
+			'details' => 'email is null once the buyer\'s personal data was erased. source is link (from a mail), lookup (order number and address), account (My Account), panel or api. On a site whose database has not been updated to keep statements every call here answers 503 service_unavailable, never an empty list. The statements are read whether or not the function is switched on.',
+			'params'  => array(
+				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('received', 'handled', 'refused')),
+				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the statements about this order.'),
+				array('name' => 'modified_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only statements changed at or after this moment (modified_at), oldest change first.'),
+				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.get',
+			'method'  => 'GET',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_get',
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'One statement of withdrawal',
+			'description' => 'One statement with period (the last day of the legal period, whether that day is estimated, whether the statement came late) and moves, what can be done with it now: open_return lists the deliveries a return can take back, and cancel_order, when nothing was sent and the whole order is withdrawn from, names the call that cancels the order. That call answers the statement by itself.',
+			'details' => 'waits_for_payment is true when goods sent to no address (event tickets) cannot be returned until the order is paid. cancel_order is null when a cancellation is not the way.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.create',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/withdrawals',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_create',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'status'  => array(201, 200),
+			'summary' => 'Record a statement of withdrawal for a buyer',
+			'description' => 'Records that a buyer withdrew from an order, as the shop\'s page does. The buyer is mailed the receipt the law asks for, staff are told. Send whole: true, or items. Without name and email the order\'s are used. The same statement again within 60 seconds is answered with 200 and the first one; nothing else happens. 409 withdrawals_off (switched off in Site Settings), order_not_withdrawable (the message says why: the period ended, nothing left, a marketplace order, ...), withdrawal_in_progress (retry), withdrawals_too_often.',
+			'details' => 'The receipt goes to the address sent and, when it is another one, to the order\'s address too. Announced as order.withdrawal.received, once a statement. A line that may not be withdrawn from, or more pieces than are left of it, is 422 on items.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'whole', 'in' => 'body', 'type' => 'bool', 'description' => 'true: everything of the order that can still be withdrawn from. Not with items.'),
+				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 200, 'description' => 'Objects of {order_item_id, quantity}: lines of GET /orders/{id}, each once. Not with whole.'),
+				array('name' => 'name',  'in' => 'body', 'type' => 'string', 'max_length' => 150, 'description' => 'Who withdraws; left out, the order\'s billing name.'),
+				array('name' => 'email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where the receipt goes; left out, the order\'s address.'),
+				array('name' => 'note',  'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'What the buyer wrote. No reason is needed.')
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.update',
+			'method'  => 'POST',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_update',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'Answer a statement of withdrawal',
+			'description' => 'The screen\'s moves on a statement that waits: open_return opens the return of one delivery and approves it, mark_handled closes the statement with a note for staff, refuse mails the buyer the reason in note. The answer\'s done says what happened. To cancel the order instead, make the call moves.cancel_order names (POST /orders/{id}). 409 withdrawal_changed (already answered), withdrawal_returned (refuse after a return was opened), nothing_to_return, withdrawal_in_progress (retry), return_refused.',
+			'details' => 'Made by the application\'s owner. No money moves here: POST /returns/{id} refunds the return. open_return without a carrier uses the screen\'s suggestion, a carrier alone its latest code; the statement is handled by itself once returns took everything it names. done.return_approved false: the return stands but was not approved, done.message says why, and POST /returns/{id} approves it. A withdrawal within the legal period needs no reason and may not be refused; that is for staff to judge. A field the action does not read is refused. Announced as order.withdrawal.handled or order.withdrawal.refused.',
+			'params'  => array(
+				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'action',       'in' => 'body', 'type' => 'enum', 'values' => array('open_return', 'mark_handled', 'refuse'), 'required' => true, 'description' => 'The move to make.'),
+				array('name' => 'ship_to_id',   'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'open_return: the delivery, one of moves.open_return; 0 for goods sent to no address. May be left out while there is only one.'),
+				array('name' => 'carrier',      'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'open_return: the carrier the goods go back with, a carrier key such as dhl or its name.'),
+				array('name' => 'carrier_code', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'open_return: the code the buyer gives the carrier.'),
+				array('name' => 'note',         'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'open_return: words to the buyer, required without a carrier, a code and a site address. mark_handled: what was done, for staff, required. refuse: the reason the buyer is mailed, required.'),
+				array('name' => 'notify',       'in' => 'body', 'type' => 'bool', 'description' => 'open_return: false, the buyer is not mailed where the goods go.')
 			)
 		),
 
@@ -8022,11 +8120,12 @@ function api_schema() {
 			'returns' => array('list' => 'Booking'),
 			'summary' => 'Appointment bookings',
 			'description' => 'The bookings of the staff agenda by start time, earliest first, cursor paged. status: held (a visitor\'s slot kept ten minutes while the form is filled, until hold_until), requested, confirmed, cancelled, no_show or done; without status every one but held is listed. Times are ISO-8601 UTC. source: site, panel or api. A booking of a service with a deposit gives order_id, order_number and paid_at of its deposit order. An owner with the user role reaches only their own staff member\'s bookings.',
-			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. 503 service_unavailable until the database update that adds bookings has run.',
+			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. resources names the rooms and devices the booking took, an empty list when it took none; a cancelled booking keeps them as a record while they are free again. Where customer_sees is false the name is for the staff: do not tell it to the customer. 503 service_unavailable until the database update that adds bookings has run.',
 			'params'  => array(
 				array('name' => 'status',     'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One status or a comma list of them.'),
 				array('name' => 'staff_id',   'in' => 'query', 'type' => 'int', 'min' => 1),
 				array('name' => 'service_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
+				array('name' => 'resource_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only bookings that took this room or device.'),
 				array('name' => 'from',       'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or after this moment.'),
 				array('name' => 'to',         'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or before this moment; a bare day counts whole.'),
 				array('name' => 'limit',      'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -8050,6 +8149,128 @@ function api_schema() {
 				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
 				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
 				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_list',
+			'returns' => array('list' => 'BookingResource'),
+			'summary' => 'Rooms and devices of bookings',
+			'description' => 'The rooms and devices a booked service may need, switched off ones included, in the order the site picks them: of each need a booking takes the first free one. days_out_of_use holds the days it cannot be booked; with hours, it is in use for those alone. An empty list: the site has none.',
+			'details' => 'The row Rooms and equipment of Site Settings, Bookings. customer_sees says whether messages to the customer name it. 503 service_unavailable until the database update that adds bookings has run.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.get',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_get',
+			'returns' => 'BookingResource',
+			'summary' => 'One room or device',
+			'description' => 'As in the list.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.day',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}/day',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_day',
+			'returns' => 'BookingResourceDay',
+			'summary' => 'A day of a room or device',
+			'description' => 'When it is taken on a day of the site\'s zone (named in timezone): bookings lists what holds it, earliest first, out_of_use the hours it cannot be booked. Between two bookings the larger of the two buffers stays free. An owner with the user role reads of other staff members\' bookings only when they are. For the times a service can be booked, use GET /bookings/slots.',
+			'details' => 'A cancelled booking, a no-show and a hold that ran out hold nothing and are left out. One switched off (enabled false) is offered at no time, whatever its day says.',
+			'params'  => array(
+				array('name' => 'id',  'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'day', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/services',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_services_list',
+			'returns' => array('list' => 'BookingService'),
+			'summary' => 'Bookable services and what they need',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.create',
+			'method'  => 'POST',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_create',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'BookingResource',
+			'summary' => 'Add a room or device',
+			'description' => 'One a service can need (POST /bookings/services/{id}/needs). Its name stands once in the list. Ten alike are ten resources. For an owner who may open Site Settings.',
+			'details' => 'As Add a room or device in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false: no booking takes it.'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the site picks the first free one. Last by default.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_update',
+			'dry_run' => true,
+			'returns' => 'BookingResource',
+			'summary' => 'Change a room or device',
+			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it. For an owner who may open Site Settings.',
+			'details' => 'As its drawer in Site Settings, Bookings, with the same checks. Days out of use keep new bookings away; the bookings on those days stay. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the others make room.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.needs',
+			'method'  => 'POST',
+			'path'    => '/bookings/services/{id}/needs',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_services_needs',
+			'dry_run' => true,
+			'returns' => 'BookingService',
+			'summary' => 'Set what a service needs',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'needs', 'in' => 'body', 'type' => 'list', 'of' => array('resource_ids' => 'integer[]'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {resource_ids}: any one of them is enough. Read them at GET /bookings/resources.')
 			)
 		),
 
