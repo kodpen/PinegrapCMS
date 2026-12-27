@@ -9,10 +9,15 @@ description: An assistant finds what was said in the person's earlier conversati
 
 ## When is it offered?
 - For an open request asked in the person's own talk whose own line speaks of something said before (`ws_past_called()`, Turkish and English; a time alone, "last month's orders", does not). Architect (2026-12-27): so a talk never reaches into the past by itself. `load_tools` does not bring it; the look asks the same again.
-- Where it is not offered and the talk has earlier conversations, the brief says never to offer a look (a "yes" does not open it) and how the person asks: "Ask me what we said about ..." (`ws_past_told()`).
+- Where it is not offered and the talk has earlier conversations, the brief says never to offer a look (a "yes" does not open it) and how the person asks: a new line that asks what the two said about it before (`ws_past_told()`). The way is described, not quoted: a model copies an English sentence into a Turkish answer.
 - Never for a channel's request, "Remember" or not, a job, a note or the digest.
 - `ws_past_on()` is the one place the person's switch is asked: `ws_profiles.assistant_past` (step 11.0.447), on for everybody at the start, off when the read fails or before the column is there. It is asked again at the look, so an open request finds it off.
 - The switch "Look in my past conversations" stands in the "…" menu of the Assistant column, for every assistant (`ws_past_view()`, api.php `assistant_talk_past`; drawn by `pg_assistant_plans.js` as "Read my plans" is, without a pill). It goes with the profile's row at an erasure and an account's deletion.
+
+## The switch is off and the person asks what was said before?
+- The request is told that the earlier conversations were not looked at because the switch is off, and where it is switched on (`ws_past_told()`). Before, it was told nothing, searched messages and tasks, and answered that nothing had been said (#22261).
+- Only for a line `ws_past_called()` finds, and whether or not there are earlier conversations: the line says nothing of them, not even that one holds the word.
+- The switch is named by its label in the panel's language, as the menu shows it. A failed read and a missing column are not "off" (`ws_past_switch()` gives null): nothing is claimed then.
 
 ## Of which conversations?
 - Architect (2026-12-27): where "Continue with" would ask before this assistant gets a conversation, no word of it is given. Both ask `ws_talk_continue_ask()`, so they cannot drift.
