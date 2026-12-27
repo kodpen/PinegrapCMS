@@ -146,7 +146,7 @@ PHP
 	pg_assert_same('', $run['offered'][0], 'Pinegrap AI has the tool itself');
 	pg_assert_contains('/workspace/claude/requests/2/talk/past?', $run['offered'][1]);
 	pg_assert_contains('never offer to look', $run['not offered'][0]);
-	pg_assert_contains('Ask me what we said about', $run['not offered'][0]);
+	pg_assert_contains('a new line that asks what the two of you said about it before', $run['not offered'][0], 'described, not quoted: a quoted sentence is copied in English');
 	pg_assert_same($run['not offered'][0], $run['not offered'][1], 'the same words for every assistant');
 	pg_assert_same(array(array('', ''), array('', '')), array($run['answered'], $run['never put away']), 'nothing to look for, nothing told');
 }
@@ -179,8 +179,49 @@ PHP
 	pg_assert_true($run['one field'], 'the profile\'s other fields stay');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
-	pg_assert_contains("AND assistant_past = 0\") === '0'", $source, 'off when the read fails');
+	pg_assert_contains("return (\$off === '') ? null : (\$off === '0');", $source, 'a failed read is neither on nor off');
 	pg_assert_same(3, substr_count($source, "pg_schema_has('ws_profiles', 'assistant_past')"), 'off, not kept and not drawn before the column is there');
+}
+
+// Off, the assistant says that it did not look; it is told nothing of the
+// earlier conversations, not even whether there are any.
+function test_assistant_past_says_it_did_not_look_with_the_switch_off()
+{
+	$run = assistant_past_test_run(<<<'PHP'
+function db_q($sql, $values) { global $pdo; $pdo->prepare('INSERT OR REPLACE INTO ws_profiles (user_id, assistant_past, updated_at) VALUES (?, ?, ?)')->execute($values); }
+$told = function ($who = 'ai', $claude = false, $changed = array()) use ($requests) { return implode(' ', ws_past_told($changed + $requests[$who], ws_channel($requests[$who]['channel_id']), $claude)); };
+ws_past_keep(5, false);
+$out = array('lines' => array());
+foreach (array('Dün ya da bugün seninle G-17 görevini konuşmuştuk, ne demiştim?', 'What did we say about G-17?', 'PG-TEST-LAMBA hakkında daha önce ne konuşmuştuk?', 'Önceki konuşmalarımızda kupaların fiyatı için ne kararlaştırmıştık?') as $line) {
+	$out['lines'][] = $told();
+}
+$out['claude'] = $told('claude', true);
+$out['closed'] = $told('ai', false, array('status' => 'answered'));
+$pdo->exec('UPDATE ws_channels SET era_floor = 0 WHERE id = 7');
+ws_channel_floor_forget();
+$out['never put away'] = $told();
+$line = 'How many orders came yesterday?';
+$out['other'] = $told();
+$line = 'What did we say about G-17?';
+$unread = 'FROM ws_profiles';
+$out['not known'] = array(ws_past_switch(5), $told());
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$said = $run['lines'][0];
+
+	foreach (array('were not looked at', '"Look in my past conversations" is off', '"…" menu of the Assistant column', 'Never say that nothing was said') as $part) {
+		pg_assert_contains($part, $said);
+	}
+
+	pg_assert_same(array($said), array_values(array_unique(array_merge($run['lines'], array($run['claude'], $run['never put away'])))), 'the same words whoever is asked and whatever there is');
+	pg_assert_same(array('', ''), array($run['closed'], $run['other']), 'only an open request whose line speaks of something said before');
+	pg_assert_same(array(null, ''), $run['not known'], 'a failed read claims nothing of the switch');
 }
 
 function test_assistant_past_looks_by_words_and_days()

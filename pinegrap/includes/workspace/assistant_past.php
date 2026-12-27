@@ -37,22 +37,36 @@ define('WS_PAST_HITS_OF_ONE', 3);
 define('WS_PAST_TEXT', 300);
 
 /**
- * Whether assistants may look in this person's past conversations: their
- * switch "Look in my past conversations" (ws_profiles.assistant_past), on
- * until they turn it off. The one place that is asked.
+ * The person's switch "Look in my past conversations"
+ * (ws_profiles.assistant_past), on until they turn it off. The one place
+ * that is asked.
  *
  * @param int $user_id
- * @return bool false before the column is there
+ * @return bool|null null when it is not known: nobody, a failed read, or
+ *                   before the column is there
  */
-function ws_past_on($user_id)
+function ws_past_switch($user_id)
 {
     if (((int) $user_id <= 0) || !pg_schema_has('ws_profiles', 'assistant_past')) {
-        return false;
+        return null;
     }
 
     // A person without a profile row never turned it off; a failed read is
-    // no '0', and nothing is looked through then.
-    return (string) db_value("SELECT COUNT(*) FROM ws_profiles WHERE user_id = '" . (int) $user_id . "' AND assistant_past = 0") === '0';
+    // neither '0' nor a count.
+    $off = (string) db_value("SELECT COUNT(*) FROM ws_profiles WHERE user_id = '" . (int) $user_id . "' AND assistant_past = 0");
+
+    return ($off === '') ? null : ($off === '0');
+}
+
+/**
+ * Whether assistants may look in this person's past conversations.
+ *
+ * @param int $user_id
+ * @return bool false when the switch is not known
+ */
+function ws_past_on($user_id)
+{
+    return ws_past_switch($user_id) === true;
 }
 
 /**
@@ -358,6 +372,20 @@ function ws_past_tool_names()
 }
 
 /**
+ * Whether a request's own line, as the person wrote it, speaks of something
+ * said before.
+ *
+ * @param array $row
+ * @return bool
+ */
+function ws_past_asked($row)
+{
+    $message = ((int) ($row['message_id'] ?? 0) > 0) ? ws_message((int) $row['message_id']) : null;
+
+    return is_array($message) && ws_past_called(ws_talk_person_words((string) $message['body'], (string) ($message['asked_place'] ?? '')));
+}
+
+/**
  * Whether a request may look: open, asked in the person's own talk, and its
  * own line speaks of something said before, so a talk never reaches into the
  * past by itself.
@@ -368,13 +396,7 @@ function ws_past_tool_names()
  */
 function ws_past_offered($row, $channel)
 {
-    if (!is_array($channel) || (ws_talk_read_refused($row, $channel) !== '') || !ws_past_on((int) ($row['requested_by'] ?? 0)) || ((int) ($row['message_id'] ?? 0) <= 0)) {
-        return false;
-    }
-
-    $message = ws_message((int) $row['message_id']);
-
-    return is_array($message) && ws_past_called(ws_talk_person_words((string) $message['body'], (string) ($message['asked_place'] ?? '')));
+    return is_array($channel) && (ws_talk_read_refused($row, $channel) === '') && ws_past_on((int) ($row['requested_by'] ?? 0)) && ws_past_asked($row);
 }
 
 /**
@@ -402,7 +424,9 @@ function ws_past_tools($tool, $row, $channel)
  * What a request of the talk is told of the look: Claude its route where it
  * is offered (Pinegrap AI has the tool's own words). Where it is not, how the
  * person asks for one: a "yes" to an offered look speaks of nothing said
- * before and would open none.
+ * before and would open none. With the person's switch off, a line that
+ * speaks of something said before is told that nothing was looked at, never
+ * what there is.
  *
  * @param array $row
  * @param array $channel the talk
@@ -417,10 +441,20 @@ function ws_past_told($row, $channel, $claude)
             : array();
     }
 
-    // A talk never put away has nothing to look for.
-    if ((ws_talk_read_refused($row, $channel) !== '') || !ws_past_on((int) ($row['requested_by'] ?? 0)) || (ws_channel_floor((int) $channel['id']) <= 0)) {
+    if (ws_talk_read_refused($row, $channel) !== '') {
         return array();
     }
 
-    return array('You cannot look in the person\'s EARLIER conversations for this line. When what they need may stand in one, never offer to look ("shall I look?"): their "yes" would not open it. Tell them how to ask, in their language: "Ask me what we said about ...".');
+    $on = ws_past_switch((int) ($row['requested_by'] ?? 0));
+
+    if (($on === false) && ws_past_asked($row)) {
+        return array('The person speaks of something said before. EARLIER conversations between you were not looked at, and you cannot look: the person\'s switch "' . lang('Look in my past conversations') . '" is off. Unless this conversation itself holds what they ask for, tell them, in the answer\'s language, that you did not look in the earlier ones because that switch is off, and that they can turn it on in the "…" menu of the Assistant column and ask again. Never say that nothing was said or that there is no record of it: a search of messages, tasks or memory that finds nothing tells nothing of those conversations.');
+    }
+
+    // A talk never put away has nothing to look for.
+    if (!$on || (ws_channel_floor((int) $channel['id']) <= 0)) {
+        return array();
+    }
+
+    return array('You cannot look in the person\'s EARLIER conversations for this line. When what they need may stand in one, never offer to look ("shall I look?"): their "yes" would not open it. Tell them how to ask, in their language: with a new line that asks what the two of you said about it before.');
 }
