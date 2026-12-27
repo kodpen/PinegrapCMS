@@ -136,6 +136,13 @@ function ws_order_document_plan($action, $state, $facts, $values)
     if ($action === 'edocument') {
         $now = $step('edoc');
 
+        // The card draws no such step, so there is no reason of its own.
+        if (((string) $state['provider'] === '') && ($now['reason'] === '') && ($now['state'] === '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_advice.php');
+
+            return $no(ws_order_no_provider_text());
+        }
+
         if (!$issued) {
             return $no($now['reason'], (!is_array($invoice) && ((string) $state['provider'] !== '')) ? 'no_invoice' : '');
         }
@@ -223,9 +230,10 @@ function ws_order_document_plan($action, $state, $facts, $values)
         return ($why === '') ? $yes('invoice_return') : $no($why);
     }
 
-    // Paper may be with the customer; an official document is returned once
-    // it can no longer be cancelled.
-    if (($facts['kept'] === '') && (((string) $state['provider'] !== '') || $facts['edoc'])) {
+    // An official document is returned once it can no longer be cancelled;
+    // paper may be with the customer, which the card of a cancelled order
+    // leaves to the person.
+    if (($facts['kept'] === '') && (!$cancelled || ((string) $state['provider'] !== '') || $facts['edoc'])) {
         return $no(lang('This invoice can still be cancelled, so it takes no return invoice: cancel the order and then its invoice.'));
     }
 
@@ -404,7 +412,8 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
 }
 
 /**
- * The invoice an action is about and what is left on it, or ''.
+ * The invoice an action is about and what is left on it, or what one about
+ * to be issued would lack of the shop; or ''.
  *
  * @param string $action
  * @param array  $read   ws_order_document_read()
@@ -413,6 +422,13 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
 function ws_order_document_named($action, $read)
 {
     $row = $read['facts']['row'] ?? null;
+
+    // What the invoice would lack of the shop cannot be added afterwards.
+    if (($action === 'invoice') && ($read['run'] !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_advice.php');
+
+        return ws_order_seller_gap($read['state']);
+    }
 
     if (!in_array($action, array('edocument', 'unbill', 'return_inv'), true) || !is_array($row) || ((string) $row['status'] === 'draft')) {
         return '';

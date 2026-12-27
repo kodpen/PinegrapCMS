@@ -211,14 +211,14 @@ function pg_invoice_seller_gaps($address, $number, $tax)
 function pg_invoice_seller_gaps_text(array $gaps)
 {
     if (count($gaps) > 1) {
-        return lang('The invoice would show neither your address nor your tax number, and an issued invoice cannot take them later.');
+        return lang('The shop\'s own address and tax number are not filled in (Site Settings › General › Organization): the invoice would show neither, and an issued invoice cannot take them later.');
     }
 
     if ($gaps === array('address')) {
-        return lang('The invoice would not show your address, and an issued invoice cannot take it later.');
+        return lang('The shop\'s own address is not filled in (Site Settings › General › Organization): the invoice would not show it, and an issued invoice cannot take it later.');
     }
 
-    return ($gaps === array('number')) ? lang('The invoice would not show your tax number, and an issued invoice cannot take it later.') : '';
+    return ($gaps === array('number')) ? lang('The shop\'s own tax number is not filled in (Site Settings › General › Organization): the invoice would not show it, and an issued invoice cannot take it later.') : '';
 }
 
 /**
