@@ -840,6 +840,8 @@
 - shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel [decision: here]
 - shift-hand-over-hunt.md: Bug hunt of a team that works in shifts and hands its day over in the Workspace (2026-12-24): midnight, quiet hours, what stays open for the next shift; what was fixed, what read clean, what was left
 - side-stripe-hunt.md: Screen hunt of the Workspace without the coloured left bar (2026-12-11): high task badge colour, status button word on a phone, notes unread dot, pinned line read aloud
+- site-content-look.md: The look for the same subject before an assistant writes a new article: when draft_post is held, what similar_content in the API answer is, how two articles are compared, what is not held and why
+- site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: A keeper's duty is a flow with one start box and one assistant box; who acts in its runs, and what the code would need for an actor that is no user (read, not tried) [decision: here]
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
@@ -1505,6 +1507,7 @@
 - workspace-followups-callers.md: Who opens a Workspace follow-up besides the customer card (ERP jobs, Content review, prototype comments, Hot Contacts, survey scores), as whom, where, with $once or not
 - workspace-followups-hunt.md: Bug hunt of Workspace follow-ups (followups.php, Remind me on the customer card and Hot Contacts, the API route, the jobs' calls, 2026-12-19): one fault fixed, what read clean, what was left
 - workspace-followups.md: Workspace follow-ups (followups.php, #1790): ws_followup_task_open() opens a tagged, reminded task; "Remind me" on the customer card; quote expiry and overdue receivable jobs [decision: decisions-made-product-11.md]
+- workspace-forward-assistants.md: What an assistant or an agent reads of a forwarded message (#21949): the copies' words beside the message that carries them, as data and never as the asker's request
 - workspace-groups-hunt.md: Hunt of 2026-12-05 on the Workspace channel groups and the colour palette (includes/workspace/groups.php): what was read, the two faults fixed, what was left
 - workspace-growth-terms.md: Shared names and single owners of the Workspace growth work (2026-10-23): workflow tables, Workspace canvas, quote kinds, registries, engine words, agent keys, one proposal route, personal by default
 - workspace-guest-cleared-room.md: A guest's requests on one message (file address, tick, reaction, vote, answer's quote) reach only the room's current conversation, after its clear floor, as the guest page lists it
