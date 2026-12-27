@@ -4,6 +4,10 @@ description: A booking deposit paid with a gateway that posts the visitor back k
 module: booking_deposit_pay
 ---
 
+## Which ways to pay do a deposit and a form's fee offer?
+- `pg_form_payment_methods()` decides for both: the hosted card, the redirect methods, offline payment.
+- Pay with iyzico was missing from it (issue #22181): the list came from `pg_payment_checkout_driver_methods()`, which leaves the built-in methods to the classic checkout pages that draw them themselves. A store with iyzico alone got no deposit and no form fee.
+
 ## What did the visitor see?
 - A booking deposit paid with Pay With iyzico (or any driver whose service posts the visitor back, as a 3-D Secure page does) ended on "The payment could not be found.", and the visitor's session (sign-in, cart) was replaced by a new one.
 - The service's return to `booking_slots.php?mode=<return mode>` is a cross-site POST. The Lax session cookie does not follow it, so `pg_booking_pay_return()` found no `software.booking_pay` and PHP started a new session whose cookie replaced the visitor's.
