@@ -237,6 +237,7 @@ function ws_change_erp_quote_load() { return true; }
 function erp_quote($id) { return ($id === 30) ? $GLOBALS["quote"] : null; }
 function erp_quote_state($quote) { return ($quote["status"] === "open") ? "expired" : $quote["status"]; }
 function erp_quote_invoice_refusal($quote) { return ($quote["status"] === "rejected") ? "Rejected." : ""; }
+db("DROP VIEW IF EXISTS orders");
 db("CREATE TABLE orders (id INTEGER, status TEXT)");
 db("INSERT INTO orders VALUES (7, \'complete\')");
 $return = function ($id) { return ws_change_record("return", $id); };
