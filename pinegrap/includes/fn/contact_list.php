@@ -1935,6 +1935,10 @@ function pg_contact_list_rows($user, $filter, $groups, $shows_groups, $contacts)
     // The Hot Contacts view's "Followed by": the page's follow-ups and the
     // people holding them, in one query each.
     $followers = ($filter == 'hot_contacts') ? pg_contact_list_followers($contact_ids, pg_contact_list_workspace_on()) : array();
+    if ($followers) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     $people = $followers ? ws_people(array_merge(...array_values($followers))) : array();
 
     $rows = array();

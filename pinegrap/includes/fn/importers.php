@@ -1163,6 +1163,7 @@ function pg_import_write($import, $related, $item)
     }
 
     if (($kind === 'contact') && !empty($item['data']['tax_exempt'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
         $answer = pg_import_contact_tax_exempt($answer, $item, $related);
     }
 
