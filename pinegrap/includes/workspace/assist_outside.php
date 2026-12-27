@@ -746,6 +746,8 @@ function ws_assist_outside_run($job, &$state, $args)
     $source = strtolower(trim((string) ($args['source'] ?? '')));
     $item = isset($state['item']) ? (int) $state['item'] : 0;
     $servers = ws_assist_outside_job_servers($config);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $servers = ws_keeper_job_is($job) ? ws_keeper_servers($servers, ws_keeper_job_duty($job)) : $servers;
 
     if (($source !== 'web') && ($source !== 'mcp')) {
         return ws_assist_outside_list_answer($config['web'], $servers);

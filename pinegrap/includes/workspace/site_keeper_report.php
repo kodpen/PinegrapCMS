@@ -72,11 +72,11 @@ function ws_keeper_report($report)
  */
 function ws_keeper_report_to($keeper)
 {
-    $allowed = $keeper['permission']['allowed']['report_to'] ?? null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $allowed = ws_keeper_permission($keeper)['allowed'];
 
-    return is_array($allowed)
-        ? array_values(array_intersect(ws_keeper_report($keeper['report'] ?? null)['to'], ws_scheduled_draft_addresses($allowed)))
-        : array();
+    return $allowed ? array_values(array_intersect(ws_keeper_report($keeper['report'] ?? null)['to'], $allowed['report_to'])) : array();
 }
 
 /**
@@ -469,7 +469,9 @@ function ws_keeper_report_sentences($lines, $codes, $numbers)
  */
 function ws_keeper_report_duties($keeper)
 {
-    $plan = ws_keeper_plan($keeper['permission']['allowed'] ?? null);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $plan = ws_keeper_permission($keeper)['allowed'];
     $names = array();
 
     foreach (($plan !== null) ? $plan['duties'] : array() as $duty) {
