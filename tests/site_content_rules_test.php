@@ -361,3 +361,29 @@ function test_site_content_rules_example_lines()
 	pg_assert_contains("></textarea>", $card, 'and the field stays empty until one is pressed');
 	pg_assert_contains(h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')), $card);
 }
+
+// A flow's job is judged by what it read, and its box says beforehand when a
+// text of it may wait.
+function test_site_content_rules_flow_box()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+
+	// An assistant outside the site reads in a job by the token's routes.
+	foreach (ws_assist_api_record_routes() as $prefix => $record) {
+		pg_assert_false(ws_content_rules_private_call('read_record', array('type' => $record[0])), 'a job\'s token opens nothing private: ' . $prefix . '. When it does, the read has to mark the job\'s changes (ws_content_rules_stamp())');
+	}
+
+	pg_assert_contains("(int) (\$request['assist_job_id'] ?? 0) === 0) && (\$agent !== 'ai')", pg_test_function_source('ws_content_rules_stamp'), 'so it does not wait for being outside');
+
+	$box = function ($assistant, $areas) {
+		return array('assistant' => $assistant, 'areas' => $areas + array('workspace' => 'read'));
+	};
+
+	pg_assert_true(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'apply'), 'it applies posts and may read the Workspace');
+	pg_assert_true(ws_content_rules_box_may_wait($box('model:3', array('products' => 'apply')), 'apply'), 'a model assistant too');
+	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply', 'workspace' => 'off')), 'apply'), 'the Workspace is off');
+	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'propose'), 'the site applies nothing by itself');
+	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'propose', 'redirects' => 'apply')), 'apply'), 'what it applies is no content');
+	pg_assert_false(ws_content_rules_box_may_wait($box('claude', array('records' => 'apply')), 'apply'), 'Claude reads none of it in a job');
+}

@@ -468,8 +468,8 @@ function ws_content_rules_private_read($request_id, $set = null)
  * Whether a proposed change waits for a person's press whatever leave, box or
  * tier would apply it: it writes a text on a kind visitors read, the site has
  * content rules, and its request read private material, so a line of the rules
- * cannot carry that out unseen. What an assistant outside the site read cannot be
- * known, so its change waits too. Pure.
+ * cannot carry that out unseen. What an assistant outside the site read for a talk or
+ * a channel cannot be known, so its change waits too. Pure.
  *
  * @param array $change  type, action, fields (a list with name)
  * @param bool  $private the request read private material
@@ -503,6 +503,62 @@ function ws_content_rules_waits($change, $private, $outside, $rules)
 }
 
 /**
+ * Whether a flow's box that applies by itself may find its texts waiting: it
+ * applies a kind visitors read, and it may read the Workspace (mail, messages,
+ * notes, plans). An assistant outside the site reads none of these in a job.
+ * Pure.
+ *
+ * @param array  $config  ws_step_assist_normalize()
+ * @param string $ceiling the site's highest level
+ * @return bool
+ */
+function ws_content_rules_box_may_wait($config, $ceiling)
+{
+    $assistant = (string) ($config['assistant'] ?? '');
+    $areas = (array) ($config['areas'] ?? array());
+
+    if ((($assistant !== 'ai') && (strpos($assistant, 'model:') !== 0)) || (($areas['workspace'] ?? 'read') === 'off')) {
+        return false;
+    }
+
+    foreach (ws_assist_area_rows() as $key => $row) {
+        if (array_intersect_key($row['kinds'], ws_content_rules_kinds()) && (ws_assist_level_min((string) ($areas[$key] ?? 'read'), (string) $ceiling) === 'apply')) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * What a flow's reader is told of such a box, on a site that has rules.
+ *
+ * @param array $graph ws_flow_graph_normalize()
+ * @return array[] as ws_flow_warnings()
+ */
+function ws_content_rules_flow_warnings($graph)
+{
+    $boxes = array_filter((array) $graph['nodes'], function ($node) {
+        return (string) $node['kind'] === 'assist';
+    });
+
+    if (!$boxes || !function_exists('ws_assist_site_settings') || (ws_content_rules() === '')) {
+        return array();
+    }
+
+    $names = ws_flow_box_names($graph['nodes']);
+    $out = array();
+
+    foreach ($boxes as $node) {
+        if (ws_content_rules_box_may_wait((array) $node['config'], (string) ws_assist_site_settings()['ceiling'])) {
+            $out[] = ws_flow_problem('content_rules_wait', (string) $node['id'], null, lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person once it has read mail, messages, notes or plans, because the site has content rules. Turn the area Workspace off on its Permissions tab to keep it from reading them.', 'vars' => array($names[(string) $node['id']] ?? ''))), true);
+        }
+    }
+
+    return $out;
+}
+
+/**
  * A change's snapshot with the mark that it waits, as it is stored. The mark
  * stays with the change: emptying the rules later lifts nothing.
  *
@@ -526,7 +582,9 @@ function ws_content_rules_stamp($request, $row)
     }
 
     $private = ws_content_rules_private_read((int) $request['id']) || ws_content_rules_private_place($request, $channel);
-    $outside = ($agent !== 'ai') && (strpos($agent, 'model:') !== 0);
+    // A flow's job reads with its token, which opens no private kind
+    // (ws_assist_api_record_routes()); an MCP agent's job reads nothing here.
+    $outside = ((int) ($request['assist_job_id'] ?? 0) === 0) && ($agent !== 'ai') && (strpos($agent, 'model:') !== 0);
 
     return ws_content_rules_waits($row, $private, $outside, true) ? array('rules_wait' => 1) + (array) $snapshot : $snapshot;
 }
