@@ -11,7 +11,8 @@
  *
  * What the screen posts:
  *   booking_resource[<id>|new][name], [enabled], [customer_sees], and the days
- *       out of use as rows [x_from][], [x_to][], [x_open][], [x_close][]
+ *       out of use as rows [x_from][], [x_to][], [x_open][], [x_close][];
+ *       new has [count] too, how many of them to add
  *   booking_resource_order              every id in the list's order
  *   booking_need[<service id>|new][seen]
  *   booking_need[<service id>|new][<n>][]   the resources of one need; each
@@ -32,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // need_group is a TINYINT; far fewer needs than it holds are of use.
 const PG_BOOKING_NEEDS_MAX = 100;
+
+// The most rooms or devices "How many" adds in one save; the next save goes on.
+const PG_BOOKING_RESOURCES_AT_ONCE = 100;
 
 /**
  * The id of a room's or device's drawer in the Bookings pane: its id, or
@@ -117,6 +121,55 @@ function pg_booking_resource_days_ahead($exceptions, $today)
 }
 
 /**
+ * Names for several rooms or devices of one kind: the name with the first
+ * numbers no other one has, "Desk 1" to "Desk 40", and on from 41 the next
+ * time. A name that ends in a number counts from it ("Room 101"), its leading
+ * zeros kept. One alone keeps its name while it is free. Pure.
+ *
+ * @param string $name
+ * @param int    $count
+ * @param array  $taken lower-case names in use, as keys
+ * @return string[] none longer than the column's 100 characters
+ */
+function pg_booking_resource_names($name, $count, $taken)
+{
+    $name = trim((string) $name);
+
+    if (($count <= 1) && !isset($taken[mb_strtolower($name, 'UTF-8')])) {
+        return array($name);
+    }
+
+    $number = ($count <= 1) ? 2 : 1;
+    $digits = 1;
+
+    if (preg_match('/^(.*\D)(\d{1,6})$/su', $name, $match) === 1) {
+        $name = $match[1];
+        $number = (int) $match[2];
+        $digits = strlen($match[2]);
+    } else {
+        $name .= ' ';
+    }
+
+    // Room for the number, however far it counts.
+    if (mb_strlen($name, 'UTF-8') > 93) {
+        $name = rtrim(mb_substr($name, 0, 92, 'UTF-8')) . ' ';
+    }
+
+    $names = array();
+
+    while (count($names) < $count) {
+
+        $next = $name . str_pad((string) $number++, $digits, '0', STR_PAD_LEFT);
+
+        if (!isset($taken[mb_strtolower($next, 'UTF-8')])) {
+            $names[] = $next;
+        }
+    }
+
+    return $names;
+}
+
+/**
  * The posted rooms and devices, checked: which rows to write and which boxes
  * are wrong. A name is needed and stands once in the list, whatever its case,
  * against the rows of this post as they will be and the others as they are; a
@@ -128,14 +181,16 @@ function pg_booking_resource_days_ahead($exceptions, $today)
  * @param bool   $adding the add drawer's own Save was pressed, so its empty
  *                       name is refused instead of passed over
  * @return array rows => id => columns of the rows that changed, new => columns
- *               or null, errors => list of array(key, box, reason), reason
- *               one of name, twice, days, long, unknown
+ *               or null, with names => the list of names when several are
+ *               added, errors => list of array(key, box, reason), reason one
+ *               of name, twice, count, days, long, unknown
  */
 function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
 {
     $known = array_column($stored, null, 'id');
     $answer = array('rows' => array(), 'new' => null, 'errors' => array());
     $values = array();
+    $count = 1;
 
     foreach ((is_array($posted) ? $posted : array()) as $key => $row) {
 
@@ -157,6 +212,16 @@ function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
 
         if ($name === '') {
             $answer['errors'][] = array($key, 'name', 'name');
+        }
+
+        if (($key === 'new') && isset($row['count'])) {
+
+            $count = filter_var($row['count'], FILTER_VALIDATE_INT, array('options' => array('min_range' => 1, 'max_range' => PG_BOOKING_RESOURCES_AT_ONCE)));
+
+            if ($count === false) {
+                $answer['errors'][] = array($key, 'count', 'count');
+                $count = 1;
+            }
         }
 
         if ($days['bad'] || $days['long']) {
@@ -186,7 +251,8 @@ function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
 
     foreach ($values as $key => $row) {
 
-        if (($row['name'] === '') || (isset($known[$key]) && ($row['name'] === (string) $known[$key]['name']))) {
+        // Several take the numbers that are left once every other name stands.
+        if (($row['name'] === '') || (($key === 'new') && ($count > 1)) || (isset($known[$key]) && ($row['name'] === (string) $known[$key]['name']))) {
             continue;
         }
 
@@ -200,7 +266,7 @@ function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
     foreach ($values as $key => $row) {
 
         if ($key === 'new') {
-            $answer['new'] = $row;
+            $answer['new'] = $row + ((($count > 1) && ($row['name'] !== '')) ? array('names' => pg_booking_resource_names($row['name'], $count, $taken)) : array());
         } elseif (($row['name'] !== (string) $known[$key]['name'])
             || ($row['enabled'] !== (int) $known[$key]['enabled'])
             || ($row['customer_sees'] !== (int) $known[$key]['customer_sees'])
@@ -224,6 +290,7 @@ function pg_booking_resource_refusal_text($reason)
     $texts = array(
         'name'    => lang('Type a name for the room or device.'),
         'twice'   => lang('Another room or device has this name: give each its own.'),
+        'count'   => lang(array('string' => 'Type how many to add, from 1 to {var:1}.', 'vars' => PG_BOOKING_RESOURCES_AT_ONCE)),
         'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
         'days'    => lang('A row of the days out of use is not right: the first day must be a date, the last day not before it, and the hours must end after they start.'),
         'long'    => lang('A row of the days out of use covers a year at most. Split a longer time into rows of up to a year, or switch off Can be booked.'),
@@ -444,11 +511,12 @@ function pg_booking_needs_unmet($groups, $resources)
 }
 
 /**
- * Write the rooms and devices: the changed rows, the new one at the end of
+ * Write the rooms and devices: the changed rows, the new ones at the end of
  * the list, and the places that changed. Runs after the check.
  *
  * @param array      $rows   id => columns, as pg_booking_resources_checked()
- * @param array|null $new    columns of the one to add
+ * @param array|null $new    columns of the one to add; names => the names of
+ *                           several that share them
  * @param array      $places id => sort_order, as pg_booking_resources_places()
  * @param int        $now
  * @return bool false when a write failed
@@ -468,11 +536,45 @@ function pg_booking_resources_save($rows, $new, $places, $now)
 
     if ($new !== null) {
         $last = (int) db_value("SELECT COALESCE(MAX(sort_order) + 1, 0) FROM booking_resources");
-        $written = db_q("INSERT INTO booking_resources (name, enabled, customer_sees, sort_order, exceptions, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            array($new['name'], $new['enabled'], $new['customer_sees'], min(65535, $last), json_encode((object) $new['exceptions']), (int) $now, (int) $now)) && $written;
+        $values = array();
+
+        foreach (($new['names'] ?? array($new['name'])) as $place => $name) {
+            array_push($values, $name, $new['enabled'], $new['customer_sees'], min(65535, $last + $place), json_encode((object) $new['exceptions']), (int) $now, (int) $now);
+        }
+
+        $written = db_q("INSERT INTO booking_resources (name, enabled, customer_sees, sort_order, exceptions, created_at, updated_at) VALUES "
+            . implode(', ', array_fill(0, (int) (count($values) / 7), '(?, ?, ?, ?, ?, ?, ?)')), $values) && $written;
     }
 
     return $written;
+}
+
+/**
+ * Add rooms or devices of one kind beside those there are, in use and seen by
+ * the customer; a name in use is numbered on.
+ *
+ * @param string $name
+ * @param int    $count
+ * @param int    $now
+ * @return int[] their ids in order, none when they could not all be written
+ */
+function pg_booking_resources_add($name, $count, $now)
+{
+    $taken = array();
+
+    foreach ((array) db_values("SELECT name FROM booking_resources") as $other) {
+        $taken[mb_strtolower((string) $other, 'UTF-8')] = true;
+    }
+
+    $names = pg_booking_resource_names($name, $count, $taken);
+
+    if (!pg_booking_resources_save(array(), array('names' => $names, 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => array()), array(), $now)) {
+        return array();
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT id FROM booking_resources WHERE name IN ('" . implode("','", array_map('e', $names)) . "') ORDER BY sort_order, id"));
+
+    return (count($ids) === count($names)) ? $ids : array();
 }
 
 /**

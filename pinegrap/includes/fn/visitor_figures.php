@@ -386,11 +386,12 @@ function pg_visitor_figures_of($row)
  * spelling kept. A summary rest row (is_rest) is never listed; it counts in
  * the totals only. Largest first, then by value. Pure.
  *
- * @param array $lists list of row lists, each row array('value', figure => int)
- * @param int   $limit
+ * @param array  $lists list of row lists, each row array('value', figure => int)
+ * @param int    $limit
+ * @param string $sort  the figure ranked by, of pg_visitor_summary_figures()
  * @return array list of array('value' => string, figure => int, ...)
  */
-function pg_visitor_merge_rows($lists, $limit)
+function pg_visitor_merge_rows($lists, $limit, $sort = 'visits')
 {
     $merged = array();
 
@@ -415,9 +416,11 @@ function pg_visitor_merge_rows($lists, $limit)
 
     $merged = array_values($merged);
 
-    usort($merged, function ($a, $b) {
-        if ($a['visits'] !== $b['visits']) {
-            return ($a['visits'] > $b['visits']) ? -1 : 1;
+    usort($merged, function ($a, $b) use ($sort) {
+        foreach (array($sort, 'visits') as $figure) {
+            if ($a[$figure] !== $b[$figure]) {
+                return ($a[$figure] > $b[$figure]) ? -1 : 1;
+            }
         }
 
         return strcmp($a['value'], $b['value']);
@@ -570,8 +573,8 @@ function pg_visitor_no_page_line($count)
 }
 
 /**
- * Visits of a window counted by one dimension, largest first, with the
- * window's totals.
+ * Visits of a window counted by one dimension, largest first by $sort, with
+ * the window's totals.
  *
  * $dimension is a key of pg_visitor_summary_dimensions(): its raw SQL counts
  * the rows, its name finds the summary rows. An empty value is a visit that
@@ -581,12 +584,14 @@ function pg_visitor_no_page_line($count)
  * @param string|int $from  Y-m-d or first moment
  * @param string|int $to    Y-m-d or last moment counted
  * @param int        $limit
+ * @param string     $sort  a figure of pg_visitor_summary_figures(); another
+ *                          is visits
  * @return array|false array('totals' => figures, 'rows' => list of
  *                     array('value', figure => int), 'summary_days',
  *                     'raw_days', 'summary_to'); false for an unknown
  *                     dimension
  */
-function pg_visitor_breakdown($dimension, $from, $to, $limit = 50)
+function pg_visitor_breakdown($dimension, $from, $to, $limit = 50, $sort = 'visits')
 {
     $dimensions = pg_visitor_summary_dimensions();
 
@@ -595,6 +600,8 @@ function pg_visitor_breakdown($dimension, $from, $to, $limit = 50)
     }
 
     $limit = max(1, (int) $limit);
+    $sort = in_array($sort, pg_visitor_summary_figures(), true) ? $sort : 'visits';
+    $ranked = (($sort !== 'visits') ? $sort . ' DESC, ' : '') . 'visits DESC, value ASC';
     $parts = pg_visitor_day_sources($from, $to);
     $where = pg_visitor_parts_sql($parts);
 
@@ -627,7 +634,7 @@ function pg_visitor_breakdown($dimension, $from, $to, $limit = 50)
             FROM visitor_stats_daily
             WHERE (dimension = '" . e($dimension) . "') AND (is_rest = 0) AND " . $where['summary'] . "
             GROUP BY value
-            ORDER BY visits DESC, value ASC
+            ORDER BY " . $ranked . "
             LIMIT " . (int) $depth);
     }
 
@@ -638,7 +645,7 @@ function pg_visitor_breakdown($dimension, $from, $to, $limit = 50)
             FROM visitors" . pg_visitor_text_joins($expression) . "
             WHERE " . $where['raw'] . "
             GROUP BY value
-            ORDER BY visits DESC, value ASC
+            ORDER BY " . $ranked . "
             LIMIT " . (int) $depth);
     }
 
@@ -648,7 +655,7 @@ function pg_visitor_breakdown($dimension, $from, $to, $limit = 50)
 
     return array(
         'totals' => $totals,
-        'rows' => pg_visitor_merge_rows($lists, $limit),
+        'rows' => pg_visitor_merge_rows($lists, $limit, $sort),
     ) + $note;
 }
 

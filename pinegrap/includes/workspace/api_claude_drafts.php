@@ -104,6 +104,7 @@ function ws_api_claude_drafts($params)
 function ws_api_claude_drafts_read($asker, $kind, $of)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
 
     $owner = api_load_owner((int) $asker['id']);
     $scopes = ($owner === null) ? array() : api_effective_scopes((array) api_current_scopes(), $owner);
@@ -122,7 +123,7 @@ function ws_api_claude_drafts_read($asker, $kind, $of)
             }, array_values($homes)));
         }
 
-        return array('drafts' => isset($homes[$of]) ? ws_ai_draft_reads_fit(ws_ai_draft_reads_posts($asker, $caller, $homes[$of], WS_AI_DRAFT_READS_MAX)) : array());
+        return array('drafts' => isset($homes[$of]) ? ws_ai_draft_reads_fit(ws_ai_rt_posts($asker, $homes[$of]['kind'], ws_ai_draft_reads_posts($asker, $caller, $homes[$of], WS_AI_DRAFT_READS_MAX))) : array());
     }
 
     list($route, $scope, $path) = ($kind === 'invoices')
@@ -133,9 +134,9 @@ function ws_api_claude_drafts_read($asker, $kind, $of)
         return array('drafts' => array());
     }
 
-    return ws_ai_draft_reads_extra($kind, array('of_id' => $of), $asker, function ($query) use ($route, $path, $caller) {
+    return ws_ai_draft_reads_extra($kind, array('of_id' => $of), $asker, ws_ai_rt_run(function ($query) use ($route, $path, $caller) {
         return ws_ai_posts_route_run($route, $path, $query, $caller);
-    }, array());
+    }, $kind), array());
 }
 
 // What ws_api_claude_drafts() returns.

@@ -24,6 +24,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The fewest characters of a screen's line that was cut, its "…" counted: one
+ * less than PG_ASSISTANT_PANEL_VIEW_MAX, as a space before the cut is dropped.
+ */
+define('WS_TALK_SCREEN_LINE_CUT', 299);
+
+/**
  * The parts of a list's line at the end of a request: while its about line
  * is open the column sends the line the screen named itself with
  * ("Orders · Status: Unpaid · Sort: Date ↓ · Rows shown: 1–50 / 312") in
@@ -50,13 +56,112 @@ function ws_talk_screen_line_parts($body)
 
     array_shift($parts);
 
-    foreach ($parts as $part) {
-        if (!preg_match('/^[^:]+: \S/u', $part)) {
-            return array();
+    // A line cut at the longest a screen may send is cut anywhere, inside a
+    // label too: that part names nothing and is left out.
+    $length = mb_strlen($line) - mb_strlen(implode(" \u{00B7} ", $parts));
+
+    foreach ($parts as $index => $part) {
+        $length += mb_strlen($part);
+
+        if (!preg_match('/^[^:]+: \S/u', $part) || preg_match('/: \x{2026}$/u', $part)) {
+            if (($length < WS_TALK_SCREEN_LINE_CUT) || (mb_substr($part, -1) !== "\u{2026}")) {
+                return array();
+            }
+
+            unset($parts[$index]);
+        }
+
+        $length += 3;
+    }
+
+    return array_values($parts);
+}
+
+/**
+ * What the person wrote, for a rule that judges a request by its words: the
+ * text without the line the Assistant column writes behind them, "(Orders ·
+ * Period: This month)", which is the site's and in the panel's language. The
+ * line ends a message, but a recording's words or the next message of the
+ * person may follow it. A line that is the screen's name alone is known by
+ * the place it was asked at. The model is sent the text whole. Pure but for
+ * lang().
+ *
+ * @param string $text
+ * @param string $tag  ws_messages.asked_place, '' when not known
+ * @return string
+ */
+function ws_talk_person_words($text, $tag = '')
+{
+    $text = (string) $text;
+    $name = ws_talk_screen_line_name($tag);
+    $names = ($name !== '') ? array($name, lang($name)) : array();
+    $pieces = preg_split('/(\r\n|\r|\n|(?=\[voice message, (?:not transcribed|machine transcript)))/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($text);
+
+    foreach ($pieces as $index => $piece) {
+        if (ws_talk_screen_line_parts($piece) || in_array(ws_talk_screen_line_text($piece), $names, true)) {
+            $piece = rtrim($piece);
+            $pieces[$index] = substr($piece, 0, -strlen('(' . ws_talk_screen_line_text($piece) . ')'));
         }
     }
 
-    return $parts;
+    return implode('', $pieces);
+}
+
+/**
+ * ws_talk_person_words() of lines, each by its own place.
+ *
+ * @param array[] $rows ws_talk_lines() or the turns made of them
+ * @param string  $key  what holds the words
+ * @return string[]
+ */
+function ws_talk_rows_words($rows, $key)
+{
+    return array_map(function ($row) use ($key) {
+        return ws_talk_person_words($row[$key], (string) ($row['asked_on'] ?? ''));
+    }, $rows);
+}
+
+/**
+ * The English name a screen gives its line, for the screens of
+ * pg_assistant_panel_view_screens() whose name is one fixed text. Products,
+ * Contacts, Users and Pages are named by their filter, the tax report by
+ * the site's tax. Pure.
+ *
+ * @param string $tag ws_messages.asked_place
+ * @return string '' for any other place
+ */
+function ws_talk_screen_line_name($tag)
+{
+    $names = array(
+        'view_orders.php' => 'View Orders', 'view_offers.php' => 'All Offers', 'view_submitted_forms.php' => 'Forms',
+        'view_bookings.php' => 'Bookings', 'erp_invoices.php' => 'Invoices', 'erp_accounts.php' => 'Accounts',
+        'erp_waybills.php' => 'Delivery Notes', 'erp_quotes.php' => 'Quotes', 'view_order_report.php' => 'Order Report',
+        'visitors.php' => 'Visitors', 'search_console.php' => 'Google Search Console', 'view_not_found_log.php' => '404 Log',
+        'erp_profit.php' => 'Profit and loss', 'erp_aging.php' => 'Aging report',
+    );
+
+    return (strpos((string) $tag, 'panel:') === 0) ? ($names[substr($tag, 6)] ?? '') : '';
+}
+
+/**
+ * The tool groups the screen a line was asked on calls for by itself,
+ * whatever the words: a report screen's block names its report, so the tool
+ * that reads it is given. A list needs none, search_records is always given.
+ *
+ * @param string $tag ws_messages.asked_place
+ * @return string[] keys of ws_ai_tool_groups()
+ */
+function ws_talk_screen_groups($tag)
+{
+    $place = ws_talk_place_parse($tag);
+
+    if (!$place || ($place['screen'] === '') || ($place['kind'] !== '')) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
+    return (strpos((string) (pg_assistant_panel_view_screens()[$place['screen']] ?? ''), 'report:') === 0) ? array('report') : array();
 }
 
 /**

@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/gift_cards.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');

@@ -575,10 +575,11 @@ function ws_assist_followup_failed($row, $job, $reason)
 
     $item = ($kind === 'answer') ? ws_assist_request_item($row) : null;
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     if ($item) {
-        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(mb_substr((string) $reason, 0, 500), time(), (int) $item['id']));
+        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(ws_fail_short($reason, 500), time(), (int) $item['id']));
     } else {
         ws_assist_reply_post($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
     }

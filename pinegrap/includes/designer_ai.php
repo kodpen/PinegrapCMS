@@ -4348,6 +4348,9 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     // One that failed keeps what it had made by then under its reason.
     $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
+
     return array_merge(array(
         'id'           => (int) $row['id'],
         // Its line in the talk (0 for a request asked before the tab
@@ -4364,10 +4367,11 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         'page_id'      => (int) $row['page_id'],
         'scope'        => pg_design_ai_is_site_request($row) ? 'site' : 'page',
         'node_id'      => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
-        'answer'       => pg_design_ai_tab_words(pg_design_ai_tab_viewer(array('id' => (int) $viewer_id)), (string) ($row['note_reply'] ?? '')),
+        // One that failed has no answer: note_reply holds its reason whole.
+        'answer'       => (ws_fail_said($row) === (string) $row['error']) ? pg_design_ai_tab_words($reader, (string) ($row['note_reply'] ?? '')) : '',
         // The cards of what it proposes beside the page, null for none.
         'records'      => $records,
-        'error'        => (string) $row['error'],
+        'error'        => pg_design_ai_tab_words($reader, ws_fail_said($row)),
         'requested_by' => (int) $row['requested_by'],
         'by'           => function_exists('ws_person_name') ? ws_person_name($row['requested_by']) : '',
         'created_at'   => (int) $row['created_at'],
@@ -6855,6 +6859,9 @@ function pg_design_ai_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
     $before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
+    // The kinds of change told once load_tools brings propose_change.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $kinds = ws_ai_change_kinds_start($row, $asker, (string) $row['note_text'], (string) $row['note_text'], '');
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
@@ -6870,6 +6877,7 @@ function pg_design_ai_start($row, $asker)
             'seen'       => array(),
             'request'    => (string) $row['note_text'],
             'language'   => $language,
+            'change_kinds' => $kinds,
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
@@ -6892,6 +6900,7 @@ function pg_design_ai_start($row, $asker)
         'seen'      => array(),
         'request'   => (string) $row['note_text'],
         'language'  => $language,
+        'change_kinds' => $kinds,
         'design'    => 1,
         // The first message carries the page: it counts as read.
         'pages_read' => array((int) $page['page_id'] => 1),

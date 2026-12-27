@@ -86,7 +86,12 @@ function test_returns_events_payload_shape()
 			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null, 'exchange_product_id' => null),
 			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null, 'exchange_product_id' => null),
 		),
+		'exchange_order_id'     => null,
+		'exchange_order_number' => null,
 	), $payload);
+
+	$made = pg_return_event_payload(returns_events_test_row(array('exchange_made' => array('id' => '9002', 'order_number' => '99002'))), '99001');
+	pg_assert_same(array(9002, '99002'), array($made['exchange_order_id'], $made['exchange_order_number']), 'the order it was exchanged for');
 }
 
 // A line names the pieces the return holds, as GET /orders/{id}/returns does;
@@ -135,7 +140,7 @@ function test_returns_events_payload_refunded_extras()
 	pg_assert_same(12500, $payload['amount']);
 	pg_assert_same('driver', $payload['refund_method']);
 	pg_assert_same(true, $payload['unclear']);
-	pg_assert_same(array('id', 'order_number', 'return_id', 'ship_to_id', 'status', 'source', 'reason', 'without_goods', 'items', 'amount', 'refund_method', 'unclear'),
+	pg_assert_same(array('id', 'order_number', 'return_id', 'ship_to_id', 'status', 'source', 'reason', 'without_goods', 'items', 'exchange_order_id', 'exchange_order_number', 'amount', 'refund_method', 'unclear'),
 		array_keys($payload), 'the extras come after the return');
 }
 

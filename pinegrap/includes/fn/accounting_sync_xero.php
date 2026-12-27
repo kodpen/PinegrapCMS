@@ -1537,7 +1537,7 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
     $collection = ($type === 'ACCREC') ? 'Invoices' : 'CreditNotes';
     $made = pg_accounting_sync_xero_create($context, $collection, ($type === 'ACCREC') ? 'InvoiceID' : 'CreditNoteID',
         pg_accounting_sync_xero_document($document + array('type' => $type, 'contact_id' => $contact['id'], 'lines' => $xero_lines)),
-        pg_accounting_sync_key($row, 'create'));
+        pg_accounting_sync_key($row, (string) ($document['operation'] ?? 'create')));
 
     // Sent again on a later pass, not at once: Xero answers the row's key
     // with this refusal for six minutes.
@@ -1938,6 +1938,12 @@ function pg_accounting_sync_xero_pay(array $context, array $row, $kind, $remote_
  */
 function pg_accounting_sync_xero_refund(array $context, array $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
+    if ($row['local_table'] === 'orders') {
+        return pg_accounting_sync_exchange_send($context, $row, 'xero');
+    }
+
     if ($row['local_table'] !== 'order_refunds') {
         return pg_accounting_sync_xero_erp_document($context, $row, 'ACCRECCREDIT');
     }
@@ -1966,7 +1972,7 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
         }
 
         $lines = array();
-        $parts = pg_accounting_sync_refund_parts((int) $refund['amount_cents'], $order['lines'], $order['gift_card_products']);
+        $parts = pg_accounting_sync_refund_shares($refund, $order);
 
         if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
             return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
@@ -1981,7 +1987,7 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
                 'quantity'    => 1,
                 'unit_price'  => $part['amount'],
                 'tax_rate'    => $part['tax_rate_id'] / 1000,
-                'tax_total'   => pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']),
+                'tax_total'   => $part['tax'],
             );
         }
 

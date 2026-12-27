@@ -558,7 +558,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,7 +578,7 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
@@ -590,7 +590,7 @@ function ws_scheduled_record_types()
         // only a kind's card sets (`card`) is not offered either. The staff's note
         // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
+            return !in_array($field[0], array('answers', 'images', 'image_alts', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
                 && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 

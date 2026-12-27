@@ -72,7 +72,7 @@ function test_workspace_ai_report_tools_named_offered_handled()
 
 	pg_assert_same(1, count($made));
 	pg_assert_same('read_report', $made[0]['name']);
-	pg_assert_same(array('report', 'period', 'by', 'page_id'), array_keys($made[0]['properties']), 'its arguments');
+	pg_assert_same(array('report', 'period', 'by', 'order', 'page_id'), array_keys($made[0]['properties']), 'its arguments');
 	pg_assert_same(array('sales', 'vat'), $made[0]['properties']['report']['enum'], 'the enum is the reports offered');
 	pg_assert_same(array('report'), $made[0]['required']);
 	pg_assert_contains('Figures only', $made[0]['description']);
@@ -95,7 +95,7 @@ function test_workspace_ai_report_tools_routes_and_scopes()
 
 	$catalogue = ws_report_ai_catalogue();
 
-	pg_assert_same(array('sales', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'), array_keys($catalogue));
+	pg_assert_same(array('sales', 'products_sold', 'visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'lead_sources', 'cart_recovery', 'customer_value', 'delivery', 'vitals', 'seo_issues', 'not_found', 'aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'), array_keys($catalogue));
 
 	foreach ($catalogue as $key => $report) {
 		pg_assert_true(isset($routes[$report['route']]), $key . ': ' . $report['route'] . ' is declared');
@@ -114,7 +114,7 @@ function test_workspace_ai_report_tools_offered()
 	pg_assert_same(array('aging', 'vat', 'profit', 'erp_dashboard'), ws_report_ai_keys_for(array('erp:read'), true), 'the cash flow needs its own scope');
 	pg_assert_same(array('cash_flow', 'cash_forecast'), ws_report_ai_keys_for(array('erp_cash:read'), true));
 	pg_assert_same(array(), ws_report_ai_keys_for(array('erp:read', 'erp_cash:read'), false), 'the ERP switched off');
-	pg_assert_same(array('sales', 'cart_recovery', 'customer_value', 'delivery'), ws_report_ai_keys_for(array('orders:read'), false));
+	pg_assert_same(array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery'), ws_report_ai_keys_for(array('orders:read'), false));
 	pg_assert_true(in_array('page', ws_report_ai_keys_for(array('visitors:read'), false), true), 'one page\'s figures under the visitor right');
 
 	$asker = array('id' => 1, 'member' => true);
@@ -376,7 +376,7 @@ function test_workspace_ai_report_tools_owner_reports()
 	pg_assert_same(array('total' => 5), ws_report_ai_figures('erp_dashboard', array('receivables' => array('total' => 5, 'top_overdue' => array(array('title' => 'A'))), 'payables' => array('top_overdue' => array())))['receivables'], 'no account named');
 	pg_assert_same(array('net' => 3), ws_report_ai_figures('cash_forecast', array('net' => 3, 'items' => array(array('title' => 'A')))), 'no item named');
 
-	$route = ws_report_ai_route_for(array('id' => 'reports.sales', 'handler' => 'api_reports_sales'), array('id' => 1), array('id' => 1));
+	$route = ws_report_ai_route_for(array('id' => 'reports.sales', 'handler' => 'api_reports_sales'), array('id' => 1, 'role' => 0), array('id' => 1));
 
 	pg_assert_same('api_reports_sales', $route['handler'], 'a handler that reads no application runs as it is');
 }

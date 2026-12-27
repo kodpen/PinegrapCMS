@@ -180,7 +180,7 @@ function shop(array $told = array(), array $left = array())
 	db::$address = 'Musterweg 1';
 
 	foreach (array(
-		"CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, reference_code TEXT, status TEXT, type TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, order_date INT, billing_email_address TEXT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT)",
+		"CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number TEXT, reference_code TEXT, status TEXT, type TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, order_date INT, billing_email_address TEXT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, total INT DEFAULT 1000, gift_card_discount INT DEFAULT 0)",
 		"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, name TEXT, delivered_told_at INT DEFAULT 0)",
 		"CREATE TABLE products (id INT, short_description TEXT, withdrawal_exempt TEXT DEFAULT '', gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0, gives_tickets INT DEFAULT 0)",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
@@ -189,10 +189,10 @@ function shop(array $told = array(), array $left = array())
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT, exchange_product_id INT DEFAULT 0)",
-		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, exchange_order_id INT DEFAULT 0, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', requested_by INT, requested_at INT, decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0)",
+		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, exchange_order_id INT DEFAULT 0, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, carrier TEXT DEFAULT '', carrier_code TEXT DEFAULT '', tracking_number TEXT DEFAULT '', requested_by INT, requested_at INT, decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, refund_amount INT DEFAULT 0, withdrawal_id INT DEFAULT 0, refund_due_notified_at INT DEFAULT 0, refund_overdue_notified_at INT DEFAULT 0)",
 		"CREATE TABLE order_withdrawals (id INTEGER PRIMARY KEY, order_id INT, user_id INT, name TEXT, email TEXT, whole INT, note TEXT, source TEXT, language TEXT, status TEXT, submitted_at INT, receipt_sent_at INT DEFAULT 0, handled_at INT DEFAULT 0, handled_by INT DEFAULT 0, staff_note TEXT, updated_at INT)",
 		"CREATE TABLE order_withdrawal_items (id INTEGER PRIMARY KEY, withdrawal_id INT, order_item_id INT, quantity INT)",
-		"INSERT INTO orders VALUES (5, '1005', 'REF5', 'complete', 'online', 0, 0, " . (time() - 3 * 86400) . ", 'zoe@example.com', 'Zoe', 'Weiss', 'DE')",
+		"INSERT INTO orders VALUES (5, '1005', 'REF5', 'complete', 'online', 0, 0, " . (time() - 3 * 86400) . ", 'zoe@example.com', 'Zoe', 'Weiss', 'DE', 1000, 0)",
 		"INSERT INTO products (id, short_description) VALUES (1, 'Mug'), (2, 'Ring'), (3, 'Lid')",
 		"INSERT INTO ship_tos (id, order_id, name) VALUES (9, 5, 'Zoe'), (10, 5, 'Erna')",
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity) VALUES (11, 5, 9, 1, 'mug', 3), (12, 5, 9, 2, 'ring', 1), (13, 5, 10, 3, 'lid', 2)",

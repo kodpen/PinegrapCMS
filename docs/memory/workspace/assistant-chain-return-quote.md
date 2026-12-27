@@ -21,9 +21,10 @@ description: The chains of a return request and of a sales quote: a return's mov
 
 ## What does can_now say of a return and of a quote?
 - `read_record` of a return: the states it may become and whether a refund is possible with why not (`ws_change_return_now()`). A cancelled order's return offers neither a refund nor "without the goods".
-- Of a quote: its state and whether it can be invoiced (`ws_change_quote_now()`); it needs `erp:read`, and a read-only ERP user is told why not.
+- Of a quote: its state and, for the invoice and each move, whether it is possible (`ws_change_quote_now()`); it needs `erp:read`, and a read-only ERP user is told why not.
 
 ## Where does a new step go?
+- A new move of a quote: `ws_quote_moves()` and `ws_quote_left()` (`assistant-chain-quote-moves.md`).
 - A new move of a return: its line in `ws_change_chain_left_return()`, which says what row the move leaves; without it the next step is checked against the wrong state.
 - An action that makes another record (a return's invoice, a label): `makes` on its kind.
 - An action with no field of its own: the list of such actions in `ws_change_chain_later()`.

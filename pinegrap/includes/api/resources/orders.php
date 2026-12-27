@@ -84,7 +84,51 @@ function api_order_row_shipping($row) {
 
 }
 
+// The orders these follow and are followed by (pg_orders_follow_chain()), for a
+// caller that may read orders; nothing is read, or told, for another one: a key
+// that only changes orders, a customer signed in to the storefront.
+function api_orders_follow_chain($rows) {
+
+	if (!api_has_scope(api_current_scopes(), 'orders:read')) {
+
+		return array();
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_fields.php');
+
+	return pg_orders_follow_chain($rows);
+
+}
+
+// One order's place in its chain, from its item of api_orders_follow_chain().
+function api_order_follow_present($row, $chain) {
+
+	$followed_by = array();
+
+	foreach ($chain['followed_by'] ?? array() as $follower) {
+
+		$followed_by[] = array(
+			'order_id'     => (int)$follower['id'],
+			'order_number' => $follower['order_number'],
+			'follows_kind' => (string)$follower['follows_kind'],
+			'status'       => (string)$follower['status']
+		);
+
+	}
+
+	return array(
+		'order_id'     => (($chain !== null) && ((int)($row['follows_order_id'] ?? 0) > 0)) ? (int)$row['follows_order_id'] : null,
+		'order_number' => $chain['number'] ?? null,
+		'followed_by'  => $followed_by
+	);
+
+}
+
 function api_order_present($row, $items = null, $shipments = null) {
+
+	// follow_chain: this order's item of a page's own read, null for none.
+	$follow = api_order_follow_present($row, array_key_exists('follow_chain', $row) ? $row['follow_chain'] : (api_orders_follow_chain(array($row))[(int)$row['id']] ?? null));
 
 	$order = array(
 		'id'           => (int)$row['id'],
@@ -164,6 +208,14 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The payment money given back so far, in minor units. What gift cards
 		// or store credit paid is not part of it, as it is not of totals.total.
 		'refunded_amount'     => array_key_exists('refunded_amount', $row) ? api_money(round((float)$row['refunded_amount'])) : null,
+		// What a return paid of an exchange order, in minor units: a part of
+		// totals.total, which stays what the order costs.
+		'return_paid'          => array_key_exists('return_paid', $row) ? api_money(max(0, (int)$row['return_paid'])) : null,
+		// '' for a sale of its own, exchange, or why goods were sent again.
+		'follows_kind'         => array_key_exists('follows_kind', $row) ? (string)$row['follows_kind'] : null,
+		'follows_order_id'     => $follow['order_id'],
+		'follows_order_number' => $follow['order_number'],
+		'followed_by'          => $follow['followed_by'],
 		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
 		// the reverse charge, which is decided line by line.
 		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
@@ -461,15 +513,16 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 
 // The order's kind, cancellation state, EU VAT id, payment time, the part
 // its gift cards left unpaid, the driver that took its payment, the buyer's
-// note and the staff's, each added by a later migration (type 2026.1.4, refunded_amount
+// note and the staff's, the order it follows and what a return paid of it, each added by a later migration (type 2026.1.4, refunded_amount
 // 2026.1.14, the cancellation 2026.1.26, refund_status 2026.1.27, paid_at
-// 2026.4.4, the VAT id, gift_card_short, payment_driver and notes 2026.11.0):
+// 2026.4.4, the VAT id, gift_card_short, payment_driver, notes and
+// the last three 2026.11.0):
 // the API also answers while an update has yet to run them, so a site without one
 // still answers, with that field null (gift_card_short only feeds
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code', 'staff_note');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code', 'staff_note', 'follows_order_id', 'follows_kind', 'return_paid');
 
 }
 
@@ -784,9 +837,11 @@ function api_orders_list($params) {
 
 	$states = api_orders_shipping_states($rows);
 
+	$chain = api_orders_follow_chain($rows);
+
 	foreach ($rows as $row) {
 
-		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array(), 'shipping_word' => $states[(int)$row['id']]['shipping'] ?? null));
+		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array(), 'shipping_word' => $states[(int)$row['id']]['shipping'] ?? null, 'follow_chain' => $chain[(int)$row['id']] ?? null));
 
 	}
 
@@ -796,7 +851,14 @@ function api_orders_list($params) {
 
 function api_orders_get($params) {
 
-	$order = api_order_full((int)$params['id']);
+	api_orders_get_for(api_current_app()['owner'], $params);
+
+}
+
+// The order for $owner; the assistant passes the person who asked.
+function api_orders_get_for($owner, $params) {
+
+	$order = api_order_full((int)$params['id'], $owner);
 
 	if ($order === null) {
 
@@ -841,8 +903,9 @@ function api_order_parasut_invoice_total($id) {
 }
 
 // One order as GET /orders/{id} answers it: the order with its lines and its
-// shipments; null when there is no such order.
-function api_order_full($id) {
+// shipments; null when there is no such order. $owner is whose rights it is
+// read with, the calling application's owner when left out (api_reads_for()).
+function api_order_full($id, $owner = null) {
 
 	require_once(dirname(__FILE__) . '/order_proofs.php');
 
@@ -885,7 +948,7 @@ function api_order_full($id) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
 
-	$made = pg_order_made_forms_api($id, (array)(api_current_app()['owner'] ?? null), api_current_scopes());
+	$made = pg_order_made_forms_api($id, api_reads_for($owner), api_current_scopes());
 
 	$answers = api_order_item_answers($id);
 
@@ -2306,7 +2369,8 @@ function api_return_stock_moves_present($changes) {
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
 // return windows, prepared once per request by api_order_return_windows().
 // refund_deadline and payment_recorded are read from $payments, prepared by
-// api_order_return_payments(): both null while no refund falls due.
+// api_order_return_payments(): both null while no refund falls due, as is
+// refund_may_wait: the money of a withdrawal, whose goods are not on their way.
 function api_order_return_present($row, $reasons = null, $windows = array(), $payments = array()) {
 
 	if ($reasons === null) {
@@ -2348,6 +2412,17 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 
 	$payment = isset($payments[(int)$row['order_id']]) ? $payments[(int)$row['order_id']] : null;
 
+	// The exchange order, for a caller that may read orders.
+	$made = null;
+
+	if (((int)($row['exchange_order_id'] ?? 0) > 0) && api_has_scope(api_current_scopes(), 'orders:read')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+
+		$made = pg_return_exchange_order($row);
+
+	}
+
 	$refund_due = ($payment !== null) ? pg_return_refund_due($row, $payment['status'], $payment['money']) : '';
 
 	return array(
@@ -2388,17 +2463,25 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// recorded, in full or in part, to give back by then.
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
 		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null,
+		'refund_may_wait'  => ($refund_due !== '') ? pg_return_refund_waits($row) : null,
 		// What the return's screen suggests giving back, where one return was
 		// asked for and it can be refunded (api_return_with_suggestion()).
-		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null
+		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null,
+		// The order the return was exchanged for, null for none and for one
+		// cancelled since.
+		'exchange_order_id'     => ($made !== null) ? (int)$made['id'] : null,
+		'exchange_order_number' => ($made !== null) ? $made['order_number'] : null
 	);
 
 }
 
 // These returns with the parts of their sets beside them (part_rows: order
-// line id => product id => row), read once for all of them
-// (pg_return_stock_part_rows()).
+// line id => product id => row) and what their exchange orders say, each read
+// once for all of them (pg_return_stock_part_rows(),
+// pg_return_rows_exchanged()).
 function api_order_returns_with_parts($rows) {
+
+	$rows = pg_return_rows_exchanged($rows);
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 
@@ -2430,8 +2513,10 @@ function api_order_return_payments($rows) {
 // expected delivery date), the last day of the return period, and whether
 // the request was made by then. Read from the delivery as it is known today,
 // so a delivery date learned later moves the deadline and can change the
-// answer. null when no date is known for the delivery, when the delivery is
-// gone, or when $windows was not prepared for it.
+// answer. A return opened from a statement of withdrawal came in time when the
+// statement did, whatever an estimated delivery says. null when no date is
+// known for the delivery, when the delivery is gone, or when $windows was not
+// prepared for it.
 function api_order_return_withdrawal_present($row, $windows) {
 
 	$ship_to_id = (int)$row['ship_to_id'];
@@ -2440,7 +2525,7 @@ function api_order_return_withdrawal_present($row, $windows) {
 
 	$requested_day = ((int)$row['requested_at'] > 0) ? date('Y-m-d', (int)$row['requested_at']) : '';
 
-	$timing = pg_return_timing($window, $requested_day);
+	$timing = pg_return_timing($window, $requested_day, $windows['statements'][(int)($row['withdrawal_id'] ?? 0)] ?? null);
 
 	if ($timing === null) {
 
@@ -2475,7 +2560,8 @@ function api_order_return_shipping_present($row, $windows) {
 // The return window of each delivery the returns name, read once per
 // delivery (pg_return_delivery_state() as of today), so a page of an order's
 // returns asks for each delivery once. ship_to_id => pg_return_window(), or
-// null when the delivery has no date or is gone.
+// null when the delivery has no date or is gone; under 'statements', where a
+// return was opened from one, statement id => pg_return_statement_timing().
 function api_order_return_windows($rows) {
 
 	$windows = array();
@@ -2483,6 +2569,14 @@ function api_order_return_windows($rows) {
 	foreach ((array)$rows as $row) {
 
 		$ship_to_id = (int)$row['ship_to_id'];
+
+		$statement_id = (int)($row['withdrawal_id'] ?? 0);
+
+		if (($statement_id > 0) && !array_key_exists($statement_id, $windows['statements'] ?? array())) {
+
+			$windows['statements'][$statement_id] = pg_return_statement_timing($row);
+
+		}
 
 		if (array_key_exists($ship_to_id, $windows)) {
 
@@ -2557,6 +2651,9 @@ function api_orders_returns($params) {
 	$reasons = pg_return_reasons();
 
 	$rows = api_rows_numbered(pg_returns_of_order($id));
+
+	// Before the payments, which ask each row whether its refund still falls due.
+	$rows = pg_return_rows_exchanged($rows);
 
 	$windows = api_order_return_windows($rows);
 
@@ -2966,7 +3063,10 @@ function api_order_return_schema() {
 		'return_shipping_paid_by' => 'string?',
 		'refund_deadline' => 'date?',
 		'payment_recorded' => 'boolean?',
-		'refund_suggested' => 'integer?'
+		'refund_may_wait'  => 'boolean?',
+		'refund_suggested' => 'integer?',
+		'exchange_order_id' => 'integer?',
+		'exchange_order_number' => 'string?'
 	);
 
 }
@@ -3076,6 +3176,16 @@ function api_order_schema() {
 		'cancellation_reason' => 'string?',
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
+		'return_paid'         => 'integer?',
+		'follows_kind'        => 'string?',
+		'follows_order_id'    => 'integer?',
+		'follows_order_number' => 'string?',
+		'followed_by'         => array(array(
+			'order_id'     => 'integer',
+			'order_number' => 'string?',
+			'follows_kind' => 'string',
+			'status'       => 'string'
+		)),
 		'tax_exempt'          => 'boolean?',
 		'reverse_charge'      => 'boolean?',
 		'vat_id'              => 'string?',

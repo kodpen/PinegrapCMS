@@ -119,6 +119,12 @@ function ws_change_chain_already($row)
         return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
     }
 
+    if (($type === 'erp_quote') && ($action !== 'update')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+
+        return ws_quote_already($row, $record) ? $same : null;
+    }
+
     if (($action !== 'update') || !$fields) {
         return null;
     }

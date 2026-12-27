@@ -142,7 +142,7 @@ function ws_ai_parity()
             'label'  => 'Memory',
             'area'   => 'workspace',
             'routes' => array('workspace.memory.*', 'workspace.claude.requests.memory'),
-            'tools'  => array('read_memory', 'read_module', 'propose_change'),
+            'tools'  => array('read_memory', 'remember', 'correct_memory', 'forget_memory', 'read_module', 'propose_change'),
         ),
         'ai_allowance' => array('label' => 'What is left of today\'s AI allowance', 'area' => 'workspace', 'routes' => array('workspace.ai_allowance.get'), 'tools' => array('read_ai_allowance')),
         // Read only in the person's own talk, while they let it (ai_own_plans.php).

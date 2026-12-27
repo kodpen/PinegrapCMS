@@ -212,24 +212,27 @@ $booking_price = function (array $prices) use ($base_currency) {
     return 100 * (isset($prices[$base_currency]) ? $prices[$base_currency] : $prices['USD']);
 };
 
+// The staffed hours: a room or a desk is booked inside them.
+$booking_hours = array_fill_keys(array(1, 2, 3, 4, 5), array(array('08:00', '18:00')));
+
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.2.12',
+    'version'     => '2.2.13',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
-    // minor units, the weekly hours of the staff member.
+    // minor units. No staff member takes a booking: a room is free or it is
+    // not, and a desk for the day is any of the open floor's.
     'booking'     => array(
-        'services' => array(
-            array('name' => $spaces['boardroom']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['boardroom']['price'])),
-            array('name' => $spaces['huddle']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['huddle']['price'])),
+        'resources' => array(
+            'boardroom' => array('name' => $spaces['boardroom']['name']),
+            'huddle'    => array('name' => $spaces['huddle']['name']),
+            'desk'      => array('name' => lang('Desk'), 'count' => $spaces['floor']['seats']),
         ),
-        'staff'    => array('hours' => array(
-            1 => array(array('08:00', '18:00')),
-            2 => array(array('08:00', '18:00')),
-            3 => array(array('08:00', '18:00')),
-            4 => array(array('08:00', '18:00')),
-            5 => array(array('08:00', '18:00')),
-        )),
+        'services' => array(
+            array('name' => $spaces['boardroom']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['boardroom']['price']), 'needs' => array('boardroom'), 'hours' => $booking_hours),
+            array('name' => $spaces['huddle']['name'], 'minutes' => 60, 'price' => $booking_price($spaces['huddle']['price']), 'needs' => array('huddle'), 'hours' => $booking_hours),
+            array('name' => lang('Day desk'), 'minutes' => 480, 'price' => $booking_price($spaces['floor']['price']), 'needs' => array('desk'), 'hours' => $booking_hours),
+        ),
     ),
     // Sample events Publish makes while the site has no calendar event to
     // come (includes/fn/design_template_events.php): days after the day of

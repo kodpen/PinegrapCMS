@@ -18,7 +18,9 @@
  * back from the browser's history or its tab is shown again. A site form
  * (form:12) then takes the new token alone: its drawing's key stays with it,
  * by which the server knows the same form sent twice, and so does its drawn
- * time until the server would refuse it as old.
+ * time until the server would refuse it as old. Its CAPTCHA question, for
+ * which the copy has only the place, stays while the server can take its
+ * answer: the call names it, and a new one comes only when it cannot.
  *
  * Printed by includes/fn/page_cache_forms.php; data-url is the address.
  *
@@ -83,6 +85,15 @@
         return list.slice(0, 10).join(',');
     }
 
+    // The key of the question each form with a place for one holds.
+    function questions() {
+        return forms().filter(site).map(function (form) {
+            var key = form.querySelector('[data-pg-captcha]') ? field(form, 'captcha_validation') : null;
+
+            return key ? '&' + encodeURIComponent('captcha[' + form.getAttribute('data-pg-values') + ']') + '=' + encodeURIComponent(key.value) : '';
+        }).join('');
+    }
+
     function fresh() {
         return came > 0 && Date.now() - came < FRESH;
     }
@@ -102,6 +113,45 @@
         return Array.prototype.indexOf.call(document.getElementsByName('pg_form_drawing'), box) + 1;
     }
 
+    // The question goes into its place: the label of the answer box, which is
+    // read-only until then. The block keeps its height, and so does a label
+    // that stands above its box, so nothing moves; the question then stands
+    // right above the box. Only a question in place of another is told.
+    function putQuestion(form, question) {
+        var box = field(form, 'captcha_submitted_answer');
+        var key = field(form, 'captcha_validation');
+        var label = form.querySelector('[data-pg-captcha]');
+        var line = form.querySelector('[data-pg-captcha-changed]');
+        var block = label ? label.closest('.captcha') : null;
+
+        if (!box || !key || !label || !question || !question.key) {
+            return;
+        }
+        var place = label.getBoundingClientRect();
+
+        if (block) {
+            block.style.minHeight = block.getBoundingClientRect().height + 'px';
+        }
+        if (box.getBoundingClientRect().top >= place.bottom - 1) {
+            label.style.cssText = 'display:inline-flex;align-items:flex-end;min-height:' + place.height + 'px';
+        }
+        if (line) {
+            line.textContent = key.value ? line.getAttribute('data-pg-captcha-changed') : '';
+        }
+        label.textContent = ' ' + question.question;
+        field(form, 'captcha_correct_answer').value = question.fake;
+        key.value = question.key;
+        box.value = '';
+        box.readOnly = false;
+
+        // Entered before it could be typed in: entered again, so a phone
+        // brings its keys and a screen reader the question.
+        if (document.activeElement === box) {
+            box.blur();
+            box.focus();
+        }
+    }
+
     function fillSite(form, given) {
         var issued = field(form, 'pg_form_issued');
         var drawing = field(form, 'pg_form_drawing');
@@ -111,6 +161,7 @@
             issued.value = given.pg_form_issued;
             issued.pgCame = Date.now();
         }
+        putQuestion(form, given.captcha);
         if (drawing && !drawing.value && given.pg_form_drawing) {
             drawing.value = given.pg_form_drawing;
             try {
@@ -186,7 +237,7 @@
             credentials: 'same-origin',
             cache: 'no-store',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: 'forms=' + encodeURIComponent(kinds())
+            body: 'forms=' + encodeURIComponent(kinds()) + questions()
         }).then(function (answer) {
             return answer.ok ? answer.json() : null;
         }).then(end, function () { end(null); });
@@ -242,7 +293,7 @@
             say(false);
             held = null;
             send(press.form, press.button, press.bare);
-        }, filled ? rest(press.form) : 0);
+        }, (filled && (press.bare || !refused(press.form, press.button))) ? rest(press.form) : 0);
     }
 
     // Whether the form goes as it is; otherwise it is held until it has its
