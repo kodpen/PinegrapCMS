@@ -400,6 +400,18 @@ function ws_assist_tools_api_run($params)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
         $told = ws_contact_values_read($row, $name, ws_assist_tool_run($row, $state, $name, (array) ($params['arguments'] ?? array())));
 
+        // The change that follows comes in another call: private material is
+        // given only once the job is marked for it (content_rules.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+        if (ws_content_rules_job_read_is($name, (array) ($params['arguments'] ?? array()), $told)) {
+            if (!ws_content_rules_job_mark((int) $job['id'])) {
+                return array('error' => 'This could not be read just now. Call it again.');
+            }
+
+            $state['read_private'] = 1;
+        }
+
         // Drafted here: no step of the site's own assistant follows.
         return !empty($state['scheduled_todo']) ? array('ok' => true, 'note' => ws_scheduled_draft_ai_drafted($row, $state)) : $told;
     }, $open['apart']);

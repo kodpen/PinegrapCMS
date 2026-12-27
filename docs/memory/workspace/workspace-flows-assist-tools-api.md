@@ -8,6 +8,7 @@ description: The job tools of the "Complete with an assistant" box for Claude an
 - The job's own tool runs (`ws_assist_tool_run()`), so its gate, limits, trial and log line are those of Pinegrap AI's job. A new tool of a job reaches Claude with no route of its own.
 - Not listed: ending and reading by records, which have their routes, and `view_image`, which shows a picture to a model's own step alone (`ws_assist_tools_api_left_out()`).
 - A dry run says whether the job is open and offers the tool, then stops: the tool does not run, so what it would refuse itself is not told.
+- A private read (mail, messages, a note) marks the job before it is answered, or is refused: the change comes in another call (`ws_content_rules_job_mark()`).
 
 ## With whose rights?
 - The person's the flow runs for, and never past the scopes of the application that calls: while the call runs `ws_ai_app()` answers that application (`ws_assist_tools_api_as()`), not Pinegrap AI's. "Content sent to outside assistants" holds as for any reading of the job.
