@@ -26,7 +26,7 @@ The plan's holder marks lines `free`; a line without the word waits. Each step r
 - SF2 (M) after SF1: the `storefront:*` scopes and the customer token: sign-in, sign-up, refresh, sign-out, reset (`-callers.md`, `-customer-token.md`, `-errors.md`).
 - SF3 (M) after SF2: the cart token, `pg_storefront_with_cart()`, the cart routes, shipping methods and choice.
 - SF4 (M) after SF3: checkout routes and the totals parity test.
-- SF5 (M) after SF4: payment intent, confirm, the input split of `submit_order()`.
+- SF5 after SF4, cut in four, SF5a to SF5d (`-checkout-steps.md`): the input split of `submit_order()`, confirm, the payment services.
 - SF6 (M) after SF2, beside SF3 when its files are free: profile, orders, addresses, returns.
 - SF7 (M) after SF5: the ACP translators and signed order webhooks; the open questions of `-acp-ucp.md` go to the architect first.
 - SF8 (S) after SF7: the UCP manifest and the feed's checkout eligibility.
