@@ -17133,6 +17133,8 @@
     "the order was refunded": "sipariş iade edildi",
     "the order's items changed after the visitor was sent to pay": "ziyaretçi ödemeye yönlendirildikten sonra siparişin ürünleri değişti",
     "the page \"{var:1}\"": "\"{var:1}\" sayfası",
+    "the page cache was set to draw pages with a form at every visit": "sayfa önbelleği, formu olan sayfaları her ziyarette yeniden çizecek şekilde ayarlandı",
+    "the page cache was set to keep pages with a form": "sayfa önbelleği, formu olan sayfaları saklayacak şekilde ayarlandı",
     "the page cache was turned off": "sayfa önbelleği kapatıldı",
     "the page cache was turned on with a lifetime of {var:1} seconds": "sayfa önbelleği {var:1} saniyelik ömürle açıldı",
     "the page sent by e-mail": "e-postayla gönderilen sayfa",
