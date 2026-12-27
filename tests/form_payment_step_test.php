@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 /* ---------------------------------------------------------------------------
    The payment choices
@@ -39,6 +40,109 @@ function test_form_payment_methods_decide()
 
 	pg_assert_same(array('Credit/Debit Card'), pg_form_payment_methods_decide(true, array('Credit/Debit Card', 'Offline Payment', ''), true, 0),
 		'a built-in method among the driver methods is not offered twice');
+}
+
+/* ---------------------------------------------------------------------------
+   The choices of a store, from its own settings
+   --------------------------------------------------------------------------- */
+
+// What the step and the checkout offer in stores set as given, each in a
+// process of its own, as the settings are constants.
+function _test_form_payment_store_choices($stores)
+{
+	$answers = array();
+
+	foreach ($stores as $name => $store) {
+		$answers[$name] = pg_test_php_run('$store = json_decode(' . var_export(json_encode($store), true) . ', true);
+require $pg_dir . "/functions.php";
+foreach ($store["config"] as $constant => $value) {
+	define($constant, $value);
+}
+$steps = array();
+foreach (array(1, 0) as $form_offline) {
+	$steps[] = pg_form_payment_methods($form_offline);
+}
+echo json_encode(array("checkout" => pg_payment_checkout_methods(), "step" => $steps[0], "step_no_offline" => array_keys($steps[1]), "left_out" => pg_form_payment_left_out()));');
+	}
+
+	return $answers;
+}
+
+function _test_form_payment_store($config = array(), $without = array())
+{
+	return array('config' => array_diff_key($config + array(
+		'BASE_CURRENCY_CODE' => 'TRY',
+		'ECOMMERCE_CREDIT_DEBIT_CARD' => '0',
+		'ECOMMERCE_OFFLINE_PAYMENT' => '0',
+		'ECOMMERCE_PAYMENT_GATEWAY' => '',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT' => false,
+		'ECOMMERCE_PAY_WITH_IYZICO' => true,
+		'ECOMMERCE_IYZIPAY_API_KEY' => 'made-up-key',
+		'ECOMMERCE_IYZIPAY_SECRET_KEY' => 'made-up-secret',
+	), array_flip($without)));
+}
+
+function test_form_payment_methods_of_a_store_with_pay_with_iyzico()
+{
+	$answers = _test_form_payment_store_choices(array(
+		'iyzico alone'   => _test_form_payment_store(),
+		'iyzico off'     => _test_form_payment_store(array('ECOMMERCE_PAY_WITH_IYZICO' => false)),
+		'no api key'     => _test_form_payment_store(array(), array('ECOMMERCE_IYZIPAY_API_KEY')),
+		'empty secret'   => _test_form_payment_store(array('ECOMMERCE_IYZIPAY_SECRET_KEY' => '')),
+		'with offline'   => _test_form_payment_store(array('ECOMMERCE_OFFLINE_PAYMENT' => '1')),
+		'with Stripe'    => _test_form_payment_store(array('ECOMMERCE_CREDIT_DEBIT_CARD' => '1', 'ECOMMERCE_PAYMENT_GATEWAY' => 'Stripe PaymentIntents')),
+		'raw card'       => _test_form_payment_store(array('ECOMMERCE_CREDIT_DEBIT_CARD' => '1', 'ECOMMERCE_PAYMENT_GATEWAY' => 'Iyzipay')),
+		'offline alone'  => _test_form_payment_store(array('ECOMMERCE_PAY_WITH_IYZICO' => false, 'ECOMMERCE_OFFLINE_PAYMENT' => '1')),
+	));
+
+	if ($answers['iyzico alone'] === null) {
+		return;
+	}
+
+	$expected = array(
+		'iyzico alone'  => array(array('Pay With Iyzico'), array('Pay With Iyzico')),
+		'iyzico off'    => array(array(), array()),
+		'no api key'    => array(array(), array()),
+		'empty secret'  => array(array(), array()),
+		'with offline'  => array(array('Pay With Iyzico', 'Offline Payment'), array('Pay With Iyzico')),
+		'with Stripe'   => array(array('Credit/Debit Card', 'Pay With Iyzico'), array('Credit/Debit Card', 'Pay With Iyzico')),
+		'raw card'      => array(array('Pay With Iyzico'), array('Pay With Iyzico')),
+		'offline alone' => array(array('Offline Payment'), array()),
+	);
+
+	foreach ($expected as $name => $methods) {
+		pg_assert_same($methods, array(array_keys($answers[$name]['step'] ?? array('error')), $answers[$name]['step_no_offline'] ?? $answers[$name]), $name);
+	}
+
+	pg_assert_same('Pay with iyzico', $answers['iyzico alone']['step']['Pay With Iyzico'] ?? '', 'its name on the step');
+}
+
+// Whatever the checkout offers and the step does not stands in one list with
+// its reason.
+function test_form_payment_methods_leave_out_only_what_is_listed()
+{
+	$answers = _test_form_payment_store_choices(array('everything on' => _test_form_payment_store(array(
+		'ECOMMERCE_CREDIT_DEBIT_CARD' => '1',
+		'ECOMMERCE_PAYMENT_GATEWAY' => 'Iyzipay',
+		'ECOMMERCE_OFFLINE_PAYMENT' => '1',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT' => true,
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_USERNAME' => 'made-up-user',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_PASSWORD' => 'made-up-password',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_SIGNATURE' => 'made-up-signature',
+	))));
+	$answer = $answers['everything on'];
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment'), $answer['checkout'] ?? $answer, 'the checkout offers all four');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_values(array_diff($answer['checkout'] ?? array(), array_keys($answer['step'] ?? array()))), 'what the step leaves out');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_keys($answer['left_out'] ?? array()), 'the list names the same two');
+
+	foreach ($answer['left_out'] ?? array() as $method => $reason) {
+		pg_assert_true(strlen($reason) > 20, $method . ' has its reason');
+	}
 }
 
 /* ---------------------------------------------------------------------------
