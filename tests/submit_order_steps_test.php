@@ -198,8 +198,8 @@ function test_submit_steps_a_pages_own_code_finds_its_variables()
 {
 	$kept = array(
 		'type_value', 'page_id', 'payment_blik_code', 'posted_page_id', 'settings_page_id', 'liveform', 'ghost', 'payment_return_method', 'go_to_step',
-		'query', 'ask_shipping_again', 'shipping_changes', 'incomplete_recipient_id', 'billing_complete', 'user_id', 'contact_id', 'contact_made_here',
-		'return_customer', 'result', 'row', 'gift_card_balance', 'credit_balance', 'applied_gift_cards', 'gift_card_plural_suffix', 'key', 'card_rate',
+		'ask_shipping_again', 'shipping_changes', 'incomplete_recipient_id', 'billing_complete', 'user_id', 'contact_id', 'contact_made_here',
+		'return_customer', 'gift_card_balance', 'credit_balance', 'applied_gift_cards', 'gift_card_plural_suffix', 'key', 'card_rate',
 		'applied_gift_card', 'gift_card', 'balance', 'error_message', 'custom_field_1_label', 'custom_field_1_required', 'custom_field_2_label',
 		'custom_field_2_required', 'form', 'opt_in', 'tax_exempt', 'vat_id_shown', 'vat_notices', 'address_verified', 'opt_in_written', 'billing_salutation',
 		'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
@@ -218,15 +218,34 @@ function test_submit_steps_a_pages_own_code_finds_its_variables()
 		'legal_label', 'payment_returned', '_pg_inst_chosen', '_pg_inst_method', '_pg_skip_total_check', 'old_total', 'minimum_order', 'offer_use',
 		'customer_quantity', 'stock_hold', 'stock_hold_order_id', 'sms_code_posted', 'sms_code_kept', 'sms_code_refusal',
 	);
-	// Not kept: a loop's or a query's own names, which said nothing once it was
-	// over. They stand in order_checks.php and checkout_contact.php now.
+	// Not kept, with the reason. All but the last three stand in
+	// order_checks.php and checkout_contact.php now.
 	$not_kept = array(
-		'sql_fax', 'sql_tax', 'sql_opt_in', 'contact_old_email', 'audit_before', 'product_description', 'tax_rule_notice', 'over_line_id', 'over_line_error',
-		'form_field_name', 'form_field_error', 'lines_in_order', 'required_product', 'free_line', 'index', 'over',
+		'product_description' => 'the words of a notice, already on the form',
+		'tax_rule_notice'     => 'a loop over notices, already on the form',
+		'over_line_id'        => 'a loop over errors, already on the form',
+		'over_line_error'     => 'a loop over errors, already on the form',
+		'form_field_name'     => 'a loop over errors, already on the form',
+		'form_field_error'    => 'a loop over errors, already on the form',
+		'index'               => 'a loop over $customer_quantity, which is kept',
+		'over'                => 'a loop over $customer_quantity, which is kept',
+		'lines_in_order'      => 'the line ids before a required product was added',
+		'required_product'    => 'the name of the last required product added',
+		'free_line'           => 'a loop over the free lines, the first of them on the form',
+		'sql_fax'             => 'a piece of the contact\'s UPDATE',
+		'sql_tax'             => 'a piece of the contact\'s UPDATE',
+		'sql_opt_in'          => 'a piece of the contact\'s UPDATE; $opt_in_written is kept',
+		'contact_old_email'   => 'the contact\'s address before the UPDATE, for its waiting mail',
+		'audit_before'        => 'the contact before the UPDATE, for the audit trail',
+		'query'               => 'whichever query ran last',
+		'result'              => 'whichever query ran last',
+		'row'                 => 'whichever query ran last',
 	);
+	$still_written = array('query', 'result', 'row');
 	$names = _submit_steps_names();
 
+	pg_assert_same(19, count($not_kept), 'the list is closed');
 	pg_assert_same(array(), array_values(array_diff($kept, $names)), 'a name a page may read is gone');
-	pg_assert_same(array(), array_values(array_diff($names, $kept)), 'a new name: list it as kept');
-	pg_assert_same(array(), array_values(array_intersect($not_kept, $names)), 'back again: list it as kept');
+	pg_assert_same(array(), array_values(array_diff($names, $kept, $still_written)), 'a name in neither list');
+	pg_assert_same(array(), array_values(array_diff(array_intersect(array_keys($not_kept), $names), $still_written)), 'back again: list it as kept');
 }
