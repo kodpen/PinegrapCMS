@@ -19,6 +19,15 @@ description: Changes asked for in one sentence on one record and what hangs on i
 ## Does the order of single cards follow the request?
 - They stand as they were proposed, tasks before changes; the code cannot know the order asked for. Only a chain keeps it.
 
-Tests: `tests/workspace_ai_asked_together_test.php`.
+## What when the model still leaves a card outside?
+- Told once an answer (`ws_ai_apart_told()`, `ai_chain_apart.php`; issue #22143: the task came first and the chain without it, or three cards and no chain): right after a chain is kept, and before the answer is taken. The model sends the whole chain again with the card as a step, or says why it stands apart. The second time all is kept as sent.
+- Nothing is taken away by it: the chain and the cards stay kept until a chain that holds them is taken, so a second call that fails, or never comes, loses nothing.
+- Only when the cards really make one chain: they are checked as the chain they would be (kinds, two to eight steps, one record, the asker's rights). Never in a flow's job.
+- A new record named otherwise in the second chain still takes its card's place, when that chain makes one more of the kind than the one before.
+
+## Which cards are left apart?
+- Those the person asked for in sentences of their own, and those of a request that says "separately", "ayrı ayrı", "tek tek". One sentence that asks holds them together; of several, one with as many parts as there are cards. Greetings and questions are not counted.
+
+Tests: `tests/workspace_ai_asked_together_test.php`, `tests/workspace_ai_chain_apart_test.php`.
 
 Related: assistant-chain-card.md, assistant-chain-apply.md, assistant-chains-overview.md, assistant-change-fields-one-call.md
