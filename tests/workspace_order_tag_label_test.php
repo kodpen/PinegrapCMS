@@ -41,12 +41,3 @@ function test_workspace_order_without_a_number_named_on_a_card()
 	pg_assert_same('', ws_change_record_name('order', array('status' => 'incomplete')), 'the values of a change alone name nothing');
 	pg_assert_same('', ws_change_record_name('contact', array('id' => '969', 'status' => 'incomplete')), 'orders alone');
 }
-
-function test_panel_search_order_without_a_number()
-{
-	require_once(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
-
-	pg_assert_same('#1729', pg_panel_search_order_title('1729', 16));
-	pg_assert_same('Incomplete #969', pg_panel_search_order_title('', 969));
-	pg_assert_same('Incomplete #969', pg_panel_search_order_title(null, '969'));
-}

@@ -331,7 +331,7 @@ function pg_panel_backend_search($request, $action)
             $add(
                 'order',
                 $r['id'],
-                pg_panel_search_order_title($r['order_number'], $r['id']),
+                '#' . $r['order_number'],
                 $customer,
                 pg_panel_search_score($r['order_number'], $words, $customer)
             );
@@ -535,15 +535,6 @@ function pg_panel_search_compare($a, $b)
         return strcmp($a['type'], $b['type']);
     }
     return (int) $a['id'] - (int) $b['id'];
-}
-
-// An order as a result names it: "#1729", or View Order's title for one that
-// has no number yet ("Incomplete #969"), which read "#" alone. Not escaped.
-function pg_panel_search_order_title($number, $id)
-{
-    $number = trim((string) $number);
-
-    return ($number !== '') ? '#' . $number : pg_order_view_head_title('', $id);
 }
 
 // Relevance score of one result: exact=100, starts-with=60, contains=30, plus

@@ -17,7 +17,7 @@ description: Pinegrap AI's read_site on orders reads as the Orders list opens (p
 ## What is an order without a number called?
 - As View Order titles it, "Incomplete #969" with the row's id (`pg_order_view_head_title()`), while it holds a line; "Open cart" for one without a line. The first words are the screen's, so seven carts in one answer are told apart and found on their pages; before, each read "Order #".
 - One function names it: `ws_order_ref_label()` (`refs.php`), for the tag, the search and the picker that show the tag's label, and through `ws_change_record_name()` for cards, quick edit, bulk and scheduled changes, which had no name for it. It needs `cart_kept` (`ws_order_ref_kept_sql()`). Any other order without a number is "Order".
-- The panel's search names it by the same title (`pg_panel_search_order_title()`); it read "#" alone.
+- The panel's search, the order search of `search_records` and a customer's orders list placed orders alone, so they never name one.
 - `order_number` is given when the order is placed; the model told the id in its place. `ws_ai_reads_carts_told()` marks such a row `open_cart`, in a list or read by its id, and says once to name it by its tag and that its id is no order number.
 - Claude and apps are told the same in `orders.list`'s `status` parameter and the skills `orders` and `site-tour`: `status` "complete,exported,cancelled" with `sort` "placed_desc". The route itself is unchanged.
 
