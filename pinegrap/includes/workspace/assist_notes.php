@@ -296,7 +296,7 @@ function ws_assist_notes_run($job, $args)
  * @param array[] $entries ws_assist_memory_entries()
  * @param array   $job
  * @param array   $actor
- * @return array[] id, title, text
+ * @return array[] id, channel_id, title, text
  */
 function ws_assist_notes_with($entries, $job, $actor)
 {
@@ -312,7 +312,7 @@ function ws_assist_notes_with($entries, $job, $actor)
         return $entries;
     }
 
-    $entries[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
+    $entries[] = array('id' => (int) $row['id'], 'channel_id' => (int) $row['channel_id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
 
     return $entries;
 }

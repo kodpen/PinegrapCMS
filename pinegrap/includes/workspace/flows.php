@@ -2864,7 +2864,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'graph'     => $graph,
         'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
-        'warnings'  => ws_flow_warnings($graph),
+        'warnings'  => array_merge(ws_flow_warnings($graph), ws_step_assist_left_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'draft_rev' => $draft_rev,
     );
 }
@@ -4310,8 +4310,12 @@ function ws_flow_js_strings()
         'fl_assist_mem_selected' => lang('Chosen'),
         'fl_assist_mem_one'   => lang('One'),
         'fl_assist_mem_tag'   => lang('Tag'),
-        'fl_assist_mem_general_help' => lang('The job reads the general memory and the memory of the channel it reports to. In a channel shared with a guest it reads that channel\'s records alone.'),
-        'fl_assist_mem_named_help' => lang('The job reads the records chosen here. In a channel shared with a guest it reads only those of that channel.'),
+        'fl_assist_mem_general_help' => lang('The job reads the general memory and the memory of the channel it reports to, as far as everybody who reads what it writes may open them.'),
+        'fl_assist_mem_named_help' => lang('The job reads those of the records chosen here that everybody who reads what it writes may open.'),
+        // The chosen records it leaves out (ws_assist_memory_warnings()).
+        'fl_assist_mem_left_readers' => ws_js_template('Left out: {var:1}. Not everybody who reads what the job writes may open it.', 1),
+        'fl_assist_mem_left_assistant' => ws_js_template('Left out: {var:1}. The assistant is not let into its channel.', 1),
+        'fl_assist_mem_left_tag' => lang('Some records of this tag are left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.'),
         'fl_assist_mem_pick'  => lang('Choose an entry'),
         'fl_assist_mem_add'   => lang('Add'),
         'fl_assist_mem_remove' => ws_js_template('Take out {var:1}', 1),

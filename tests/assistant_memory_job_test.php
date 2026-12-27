@@ -71,14 +71,18 @@ function test_assistant_memory_job_general_reads_two_memories()
 	pg_assert_same(array(), $cases['second']['opens'], 'the second pair of eyes reads the proposals alone');
 }
 
-// The box's choice stands where the team alone reads the answer.
+// Of the chosen records those every reader of the report channel may open:
+// the general memory's, a public channel's and its own.
 function test_assistant_memory_job_named_records()
 {
 	$cases = assistant_memory_job_cases();
 
-	pg_assert_same(array('GENERAL-PINNED', 'CHANNEL-FIVE', 'CHANNEL-SEVEN', 'OWN-NOTE'), $cases['selected_team']['texts']);
+	pg_assert_same(array('GENERAL-PINNED', 'CHANNEL-FIVE', 'CHANNEL-SIX', 'OWN-NOTE'), $cases['selected_team']['texts'], 'not another private channel\'s');
+	pg_assert_same(1, $cases['selected_team']['left'], 'the run\'s line says that one was left out');
+	pg_assert_same(array('GENERAL-PINNED', 'CHANNEL-FIVE', 'CHANNEL-SIX'), $cases['selected_talk']['texts'], 'a discussion is read as its channel');
+	pg_assert_same(array('GENERAL-PINNED', 'OWN-NOTE'), $cases['closed']['texts'], 'nor a channel\'s the assistant is not let into');
 	pg_assert_same(array('GENERAL-PINNED', 'OWN-NOTE'), $cases['one_team']['texts']);
-	pg_assert_same(array('GENERAL-PINNED', 'CHANNEL-SEVEN', 'CHANNEL-FIVE', 'OWN-NOTE'), $cases['tag_team']['texts'], 'never the person\'s own record of that tag');
+	pg_assert_same(array('GENERAL-PINNED', 'CHANNEL-SIX', 'CHANNEL-FIVE', 'OWN-NOTE'), $cases['tag_team']['texts'], 'never the person\'s own record of that tag');
 	pg_assert_same(array('OWN-NOTE'), $cases['none_team']['texts'], 'No memory: the box\'s own notes alone');
 
 	foreach (array('selected', 'one', 'tag', 'none') as $kind) {
@@ -102,6 +106,37 @@ function test_assistant_memory_job_guests_channel_in_both_orders()
 
 	pg_assert_same(array(3, 6, 7), $cases['general_shared']['opens'], 'nor is another record opened by its number');
 	pg_assert_same($cases['general']['texts'], $cases['general_other_shared']['texts'], 'another channel\'s share says nothing here');
+}
+
+// A share made while a run is under way counts from the job's next request on,
+// in one process that asked before it, and so does its end.
+function test_assistant_memory_job_share_while_the_run_is_under_way()
+{
+	$cases = assistant_memory_job_cases();
+
+	pg_assert_same(array(false, false, true), $cases['asked_again'], 'the answer kept for the process is forgotten where a job is handed its memory');
+	pg_assert_contains('ws_channel_share_open(null, true);', pg_test_function_source('ws_digest_ai_start'));
+}
+
+// The box is told by the records' numbers, and nothing stops the flow.
+function test_assistant_memory_job_left_out_is_a_warning()
+{
+	$cases = assistant_memory_job_cases();
+
+	$told = $cases['warned_selected'][0];
+	pg_assert_same('memory_left_out', $told['code']);
+	pg_assert_true($told['warning']);
+	pg_assert_same(array('readers' => array(5), 'assistant' => array(8)), $told['left']);
+	pg_assert_contains('#5, #8', $told['text']);
+	pg_assert_false(strpos($told['text'], 'Other') !== false, 'never by its title');
+	pg_assert_same(array(), $cases['warned_none'], 'a box whose records are all handed over');
+	pg_assert_same(null, $cases['warned_tag'][0]['left'], 'a tag names none');
+	pg_assert_false(strpos($cases['warned_tag'][0]['text'], '#') !== false);
+	pg_assert_same(array(), $cases['warned_general']);
+
+	foreach (array('flows.php', 'flow_catalogue.php') as $file) {
+		pg_assert_contains('ws_step_assist_left_warnings(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file);
+	}
 }
 
 // The real answer of model_test.php, which the place loads itself.

@@ -1291,6 +1291,7 @@
     "{var:1} check{suffix:1} met": "{var:1} kontrol",
     "{var:1} cheque(s) or note(s)": "{var:1} çek ya da senet",
     "{var:1} chosen": "{var:1} seçildi",
+    "{var:1} chosen record{suffix:1} left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel": "seçilen {var:1} kayıt dışarıda kaldı: işin yazdığını okuyan herkes açamıyor ya da asistan kanalına alınmamış",
     "{var:1} chosen tables could not be found.": "Seçilen {var:1} tablo bulunamadı.",
     "{var:1} chosen · at most {var:2}": "{var:1} seçildi · en çok {var:2}",
     "{var:1} class names in its selectors renamed: a design on Bootstrap 5.3.8 gets a copy of its own.": "Seçicilerindeki {var:1} sınıf adı yeniden adlandırılır: Bootstrap 5.3.8 üzerindeki bir tasarım bunun kendine ait bir kopyasını alır.",

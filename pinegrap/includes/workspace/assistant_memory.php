@@ -362,8 +362,9 @@ function ws_assistant_memory_told($row, $asker, $claude = false)
  * The memory a flow's job is handed, by its box's Memory choice, decided as
  * each of its requests starts. General: what the place may read of the
  * general memory and of the report channel's (ws_memory_brief()). Any other
- * choice: the records it names, whole; in a channel a guest reads, those of
- * that channel alone. The box's working notes come last with every choice.
+ * choice: the records it names, whole, of them only what everybody may open
+ * who reads the answer (assist_readers.php). The box's working notes come
+ * last with every choice. A share of the channel is asked anew.
  *
  * @param array  $row   ws_ai_requests, with assist_job_id
  * @param array  $job   ws_assist_jobs
@@ -371,23 +372,29 @@ function ws_assistant_memory_told($row, $asker, $claude = false)
  * @param string $by    ai (Pinegrap AI, a model assistant), claude, or app
  *                      (an application or an MCP agent, which has no way to
  *                      read one record in a job: it is given no index)
- * @return array text, ids (given whole), cut, rule ('' for named records)
+ * @return array text, ids (given whole), cut, rule ('' for named records), left (chosen
+ *               records left out, how many)
  */
 function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+    ws_channel_share_open(null, true);
     $memory = ws_assist_job_settings($job)['memory'];
     $reader = ($by === 'app') ? '' : ws_assistant_memory_reader($row, $by === 'claude');
     $place = ws_assistant_memory_place($row, $actor, $by !== 'ai');
     $brief = $place ? ws_memory_brief($actor, $place, $reader, false) : array('text' => '', 'whole' => '', 'ids' => array());
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
-    $only = ws_memory_guests_read(ws_channel((int) $job['channel_id'])) ? (int) $job['channel_id'] : 0;
-    $named = ws_assist_memory_text(ws_assist_notes_with(($memory['kind'] === 'general') ? array() : ws_assist_memory_entries($actor, $memory, $only), $job, $actor), WS_ASSIST_MEMORY_MAX);
+    // Listed as the person reads them: what the place holds back is counted.
+    $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory);
+    $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), ws_assist_places_of(array((int) $job['channel_id'])), (string) $job['assistant']);
+    $named = ws_assist_memory_text($read['given'], WS_ASSIST_MEMORY_MAX);
 
     return array(
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),
         'ids'  => array_merge($brief['ids'], $named['ids']),
         'cut'  => $named['cut'] || ($told !== $brief['text']),
         'rule' => ($told !== '') ? ws_assistant_memory_rule($reader) : '',
+        'left' => count(array_intersect(array_keys($read['left']), array_column($chosen, 'id'))),
     );
 }
 
