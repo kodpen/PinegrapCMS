@@ -329,6 +329,12 @@ function test_panel_frame_workspace_what_the_frame_calls_is_there()
 				continue;
 			}
 
+			// So does this one's, for the reader of an answer alone.
+			if ($name === 'ws_answer_tells_of') {
+				pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');", pg_test_function_source('ws_can_see_task'), 'the answer\'s file is loaded where it is asked');
+				continue;
+			}
+
 			pg_assert_true(!empty($probe['found'][$name]), basename($file) . ' asks for ' . $name . ', there with the frame file alone');
 		}
 	}

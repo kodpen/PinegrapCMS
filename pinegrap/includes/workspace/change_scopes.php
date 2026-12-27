@@ -51,6 +51,7 @@ function ws_change_named_kinds()
         'erp_account'    => lang('Current account'),
         'invoice'        => lang('Invoice'),
         'waybill'        => lang('Delivery Note'),
+        'label'          => lang('Shipping Label'),
         'receipt'        => lang('Cash receipt'),
         'edoc'           => lang('Incoming e-invoice'),
         'erp_quote'      => lang('Sales quote'),
@@ -97,6 +98,7 @@ function ws_change_named_kinds()
         'calendar'          => array('scope' => 'calendars:read', 'label' => lang('Calendar')),
         'booking_staff'     => array('scope' => 'bookings:read', 'label' => lang('Staff member')),
         'booking_service'   => array('scope' => 'bookings:read', 'label' => lang('Service')),
+        'booking_room'      => array('scope' => 'bookings:read', 'label' => lang('Room or device')),
         'contact_group'     => array('scope' => 'contact_groups:read', 'label' => lang('Contact Group')),
         // The shop.
         'product_attribute' => array('scope' => 'products:read', 'label' => lang('Product Attribute')),
@@ -151,6 +153,7 @@ function ws_change_named_fields()
         'page'                 => array('folder_id' => 'folder', 'style' => 'style', 'mobile_style' => 'style', 'share_image' => 'file'),
         'page_new'             => array('folder' => 'folder', 'template' => 'page', 'form' => 'form_page'),
         'file'                 => array('folder_id' => 'folder', 'canvas' => 'canvas'),
+        'booking_needs'        => array('needs' => 'booking_room'),
         'folder'               => array('parent_id' => 'folder'),
         'form'                 => array('form_id' => 'form_page', 'files' => 'file'),
         'record_new'           => array('form' => 'form_page', 'files' => 'file'),
@@ -947,13 +950,14 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     }
 
     $values = array_column($fields, 'to', 'name');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 
     // A sales quote's decision tags the draft it became.
     $invoice_id = preg_match('/<#invoice:(\d+)>/', $told, $match) ? (int) $match[1] : 0;
 
     if (!$undone) {
         return ws_ai_voice(ws_change_decision_text($types, $type, $action, $fields, $values, null, $record_id,
-            array('binned' => ws_change_binned($type), 'invoice_id' => $invoice_id), '', false)['body'], $change);
+            array('binned' => ($action === 'delete') && (ws_change_bin_of($type) === 'site'), 'invoice_id' => $invoice_id), '', false)['body'], $change);
     }
 
     $way = ($action === 'create') ? 'delete' : 'update';
@@ -965,43 +969,73 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
 }
 
 /**
- * The boxes of a run as an application reads them: a box says what it read
- * of a record, or passed on of one, only with the scopes that read it
- * (flow_scopes.php). A person reads what is stored.
+ * The boxes of a run as its reader reads them: a box says what it read of a
+ * record, or passed on of one, only to a person who may see the record, and
+ * to an application only with the scopes that read it as well
+ * (flow_scopes.php).
  *
+ * @param array         $viewer
  * @param array[]       $steps  ws_flow_run_steps rows of one run
  * @param array         $graph  the version the run follows
  * @param string[]|null $scopes ws_change_reader_scopes()
  * @param array|null    $run    ws_flow_runs row
+ * @param array[]|null  $reader ws_flow_reader() of a list of runs, null to ask for this one
  * @return array[]
  */
-function ws_flow_steps_as_read($steps, $graph, $scopes, $run = null)
+function ws_flow_steps_as_read($viewer, $steps, $graph, $scopes, $run = null, $reader = null)
 {
-    if (empty($steps) || ws_change_kinds_all_read($scopes)) {
+    if (empty($steps)) {
         return $steps;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $reader = $reader ?? ws_flow_reader($viewer, $scopes, array(array('graph' => $graph, 'run' => $run, 'steps' => $steps)));
 
-    return ws_flow_steps_scoped((array) $steps, $graph, $scopes, $run);
+    return ws_flow_steps_channels(ws_flow_steps_scoped((array) $steps, $graph, ws_flow_reader_misses($graph, $reader, $run, $steps)), $graph, $reader[0]['channels']);
 }
 
 /**
- * What trying a box says it would do, read as the box of a run is.
+ * What trying boxes says they would do, read as the boxes of a run are.
  *
- * @param array         $tried  ws_flow_box_try() or a step of ws_flow_trial()
+ * @param array         $viewer
+ * @param array[]       $tried  ws_flow_box_try() answers, or the steps of ws_flow_trial()
  * @param array         $graph
  * @param string[]|null $scopes ws_change_reader_scopes()
- * @param array|null    $run    ws_flow_runs row its values are read from
- * @return array
+ * @param array|null    $run    ws_flow_runs row their values are read from
+ * @param array[]|null  $reader ws_flow_reader(), null to ask for these
+ * @return array[]
  */
-function ws_flow_tried_as_read($tried, $graph, $scopes, $run = null)
+function ws_flow_tried_as_read($viewer, $tried, $graph, $scopes, $run = null, $reader = null)
 {
-    if (ws_change_kinds_all_read($scopes)) {
+    if (empty($tried)) {
         return $tried;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $steps = array_merge(((int) ($run['id'] ?? 0) > 0) ? (array) ws_flow_run_steps($run['id']) : array(), ws_flow_tried_steps($tried));
+    $texts = array_merge(...array_values(array_map(function ($box) {
+        return array_merge(array_values((array) ($box['texts'] ?? array())), array(array('text' => (string) ($box['said'] ?? '')), array('text' => (string) ($box['refusal'] ?? ''))));
+    }, $tried)));
+    $reader = $reader ?? ws_flow_reader($viewer, $scopes, array(array('graph' => $graph, 'run' => $run, 'steps' => $steps, 'tried' => $texts)));
+    $unread = ws_flow_reader_misses($graph, $reader, $run, $steps);
 
-    return ws_flow_tried_scoped($tried, $graph, $scopes, $run);
+    return array_map(function ($box) use ($graph, $unread, $reader) {
+        return ws_flow_tried_channels(ws_flow_tried_scoped($box, $graph, $unread, $reader), $graph, $reader[0]['channels']);
+    }, $tried);
+}
+
+/**
+ * The run a trial about a customer stands in for (ws_flow_trial_record()).
+ *
+ * @param array|null $run        the run chosen
+ * @param int        $contact_id the customer chosen
+ * @return array|null
+ */
+function ws_flow_trial_about($run, $contact_id)
+{
+    if ($run || ((int) $contact_id <= 0)) {
+        return $run ?: null;
+    }
+
+    return array('id' => 0, 'subject_type' => 'contact', 'subject_id' => (int) $contact_id, 'context' => '{"trigger":"manual"}');
 }

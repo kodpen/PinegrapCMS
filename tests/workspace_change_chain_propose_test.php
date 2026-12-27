@@ -105,8 +105,8 @@ function test_workspace_change_chain_propose_an_order_says_what_can_be_done_now(
 {
 	$ran = pg_test_change_chain('
 define("ERP_ENABLED", true);
-$GLOBALS["pdo"]->exec("CREATE TABLE orders (id INTEGER, status TEXT)");
-db("INSERT INTO orders VALUES (5, \'complete\')");
+db("INSERT INTO records (id, kind, status) VALUES (5, \'order\', \'complete\')");
+function pg_shipment_label_create_check($id) { return array("ok" => true, "code" => "", "error" => "", "driver" => "x"); }
 function pg_order_status_move($from, $to) { return ($from === $to) ? "none" : (($to === "exported") ? "refuse" : "move"); }
 function erp_order_flow_state($id) { return array("steps" => array(
 	"invoice" => array("label" => "Invoice", "state" => "open", "action" => "invoice", "reason" => ""),
@@ -114,7 +114,9 @@ function erp_order_flow_state($id) { return array("steps" => array(
 	"ewaybill" => array("label" => "e-Delivery Note", "state" => "ready", "action" => "ewaybill", "reason" => ""))); }
 function erp_order_flow_return_offered($state) { return false; }
 function erp_order_flow_actions() { return array("invoice" => array("Create the invoice")); }
-function ws_order_ship_addresses($id) { return array(array("id" => 1)); }
+function ws_order_ship_addresses($id) { return array(array("id" => 1, "city" => "İzmir")); }
+function pg_person_name($first, $last, $country = "") { return trim($first . " " . $last); }
+function pg_shipment_label_rows($id) { return array(); }
 function ws_order_ship_load() { }
 function ws_order_ship_refusal() { return ""; }
 function pg_order_ship_mark_read($id, $address) { return array("offered" => true); }
@@ -124,7 +126,7 @@ return array(
 	ws_change_order_now($who, 5, array("erp:read")),
 	ws_change_order_now($who, 5, array("orders:read")),
 	ws_change_order_now(array("erp" => false) + $who, 5, array("erp:read")),
-	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][0],
+	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][1],
 	ws_change_order_now(array("ecommerce" => false) + $who, 5, array("erp:read")),
 	ws_change_order_now($who, 6, array("erp:read")),
 	ws_change_order_now_added(array("id" => 5), $who, "visit", 5, array()),
@@ -138,13 +140,15 @@ return array(
 	$whole = $ran['out'][0];
 	pg_assert_same(array('now' => 'complete', 'may_become' => array('cancelled')), $whole['status']);
 	pg_assert_same(array('possible' => true, 'addresses_left' => 1), $whole['ship']);
+	$label = array('step' => 'label', 'label' => 'Shipping Label', 'address_id' => 1, 'state' => 'ready', 'propose' => 'label');
 	pg_assert_same(array(
+		$label,
 		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'open', 'can' => 'Create the invoice', 'propose' => 'invoice'),
 		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'wait', 'why_not' => 'The invoice comes first.'),
 		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'ready', 'why_not' => 'No e-Delivery Note is sent from here: propose the paper delivery note.'),
 	), $whole['documents']);
-	pg_assert_false(isset($ran['out'][1]['documents']), 'an application without erp:read reads no document');
-	pg_assert_false(isset($ran['out'][2]['documents']), 'nor for a person without the ERP');
+	pg_assert_same(array($label), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label');
+	pg_assert_same(array($label), $ran['out'][2]['documents'], 'nor does a person without the ERP');
 	pg_assert_false(isset($ran['out'][3]['can']) || isset($ran['out'][3]['propose']), 'whoever only reads the ERP is offered nothing');
 	pg_assert_same(array(array(), array(), array('id' => 5), array('error' => 'no')), array_slice($ran['out'], 4));
 }

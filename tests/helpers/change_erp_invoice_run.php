@@ -100,6 +100,7 @@ function erp_edoc_invoice_party_missing($row) { return array('label' => 'Provide
 function erp_edoc_invoice_document_missing($row) { return array('fields' => array()); }
 function erp_edoc_invoice_can_send($row) { return ($row['edoc_status'] === 'none') ? array('ok' => true, 'provider' => 'x') : array('ok' => false, 'reason' => 'Already sent.'); }
 function erp_edoc_invoice_send_stalled($row) { return false; }
+function erp_edoc_call($operation, $arguments, $provider) { return array('success' => true, 'lost' => !empty($GLOBALS['site']['lost'])); }
 function erp_edoc_invoice_submit_refusal($row) { return ''; }
 function erp_edoc_active() { return $GLOBALS['site']['provider']; }
 function erp_edoc_in_use() { return $GLOBALS['site']['provider'] !== ''; }

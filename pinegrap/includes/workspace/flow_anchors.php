@@ -488,6 +488,9 @@ function ws_flow_event_outputs()
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
 
+    // A statement of withdrawal (pg_withdrawal_event_payload()).
+    $withdrawal = array($order, $value('withdrawal_id', 'number', lang('Withdrawal')), $value('refund_due_by', 'text', lang('Refund due by')));
+
     // A proof of an order line (pg_order_proof_event_payload()).
     $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
@@ -503,6 +506,9 @@ function ws_flow_event_outputs()
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.withdrawal.received' => $withdrawal,
+        'order.withdrawal.handled' => $withdrawal,
+        'order.withdrawal.refused' => $withdrawal,
         'order.proof.sent'       => $proof,
         'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
         'order.proof.changes_requested' => $proof,
@@ -1683,7 +1689,7 @@ function ws_flow_run_now($viewer, $flow, $data = array())
     }
 
     $kept = db_item("SELECT detail FROM ws_scheduled_runs WHERE action_id = '" . (int) $anchor['id'] . "' AND by_hand = 1 ORDER BY id DESC LIMIT 1");
-    $said = is_array($kept) ? ws_scheduled_run_summary($kept) : '';
+    $said = is_array($kept) ? ws_scheduled_runs_said($viewer, $anchor, array($kept))[0] : '';
 
     return $refuse(($said !== '') ? $said : lang('The run could not be started.'));
 }

@@ -567,7 +567,7 @@ function pg_panel_file_explorer($request, $action)
 
                         $style = '';
                         // If the folder style is not set to zero then set the page style name.
-                        if ($page['page_style'] != '0') {
+                        if ((int) $page['page_style'] !== 0) {
                             $style = '<span class="fs-lg bi bi-palette" title="' . lang('Style') . ': ' . h($page['style_name']) . '"></span>';
                         }
 

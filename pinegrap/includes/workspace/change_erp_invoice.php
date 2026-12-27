@@ -25,6 +25,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The ERP's functions, loaded where the module is on and brought up to date.
+ *
+ * @return bool
+ */
+function ws_erp_invoice_load()
+{
+    if (!ws_change_erp_quote_load()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return true;
+}
+
+/**
  * The invoice's values under the names the sales quote's helpers read: its
  * due date is what the quote is valid until. Pure.
  *
@@ -60,7 +76,7 @@ function ws_erp_invoice_built($lines, $currency)
  */
 function ws_erp_invoice_draft_refusal($values)
 {
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return lang('The ERP module is off.');
     }
 
@@ -194,11 +210,16 @@ function ws_erp_invoice_edocument_refusal($invoice)
         return (string) $gate['reason'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
+    // A second send could write a second document.
+    if (erp_edoc_invoice_send_stalled($invoice) || (erp_edoc_supports('send_lost', $gate['provider']) && !empty(erp_edoc_call('send_lost', array($invoice), $gate['provider'])['lost']))) {
+        return lang('The last send of this invoice ended without an answer, so the document may already be at the e-document provider. Look there first; when it is not there, send it on the invoice\'s own screen.');
+    }
+
     $party = erp_edoc_invoice_party_missing($invoice);
     $document = erp_edoc_invoice_document_missing($invoice);
     $fields = array_merge((array) $party['fields'], (array) $document['fields']);
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 
     return empty($fields) ? '' : lang(array('string' => '{var:1} will not take the document until these are filled in: {var:2}.',
         'vars' => array((string) erp_edoc_info($gate['provider'])['label'], erp_edoc_fix_summary($fields))));
@@ -238,7 +259,7 @@ function ws_erp_invoice_read($action, $id)
 {
     $out = array('why' => '', 'key' => '', 'invoice' => null, 'lines' => array());
 
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return array('why' => lang('The ERP module is off.')) + $out;
     }
 
@@ -303,7 +324,7 @@ function ws_erp_invoice_read($action, $id)
  */
 function ws_erp_invoice_never($action)
 {
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return lang('The ERP module is off.');
     }
 
@@ -362,7 +383,7 @@ function ws_erp_invoice_check($action, $record, $values)
  */
 function ws_erp_invoice_fill($action, $record, $list)
 {
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return $list;
     }
 
@@ -499,7 +520,7 @@ function ws_erp_invoice_address($account_id, $by_itself = false)
  */
 function ws_erp_invoice_mails_itself($row)
 {
-    if (((string) $row['action'] !== 'issue') || !ws_change_erp_quote_load() || !erp_mail_ready() || !erp_mail_auto_on() || erp_edoc_in_use()) {
+    if (((string) $row['action'] !== 'issue') || !ws_erp_invoice_load() || !erp_mail_ready() || !erp_mail_auto_on() || erp_edoc_in_use()) {
         return '';
     }
 
@@ -519,7 +540,7 @@ function ws_erp_invoice_mails_itself($row)
  */
 function ws_erp_invoice_rows($row, $fields, $rows)
 {
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return $rows;
     }
 
@@ -574,7 +595,7 @@ function ws_erp_invoice_warning($row)
         return lang('This writes a draft: it has no number and nothing is posted to the account. It is changed or deleted on its own screen until it is issued.');
     }
 
-    if (!ws_change_erp_quote_load()) {
+    if (!ws_erp_invoice_load()) {
         return '';
     }
 
@@ -616,6 +637,8 @@ function ws_change_write_erp_invoice($viewer, $action, $record, $values)
     if ($refusal !== '') {
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     if ($action === 'create') {
         $saved = erp_invoice_draft_save(ws_change_erp_quote_data(ws_erp_invoice_as_quote($values), $user_id));

@@ -176,6 +176,8 @@ function ws_bulk_file_table($path, $file_name)
         return array('ok' => false, 'error' => lang('Products are made from a CSV, Excel or OpenDocument file.'), 'table' => array());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
     $read = ws_wtable_import_file_table($path, $file_name, WS_BULK_CREATE_MAX + 2);
 
     return array('ok' => $read['ok'], 'error' => $read['error'], 'table' => $read['table'], 'set' => $read['set']);

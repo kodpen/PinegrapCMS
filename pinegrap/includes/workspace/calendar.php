@@ -326,7 +326,9 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     // ── The reader's own calendars, a read-only layer only they see ──
 
-    if ((($person_id === 0) || ($person_id === (int) $viewer['id'])) && function_exists('ws_personal_ical_layer')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
+    if (($person_id === 0) || ($person_id === (int) $viewer['id'])) {
         $layer = array_filter(ws_personal_ical_layer((int) $viewer['id']), function ($event) use ($from_ts, $to_ts) {
             return ((int) $event['starts_at'] <= $to_ts) && ((int) $event['ends_at'] >= $from_ts);
         });
@@ -345,6 +347,8 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     // person and department filters leave it as it is ──
 
     if ($site_calendars) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
+
         $days = ws_site_calendar_days($days, $viewer);
     }
 

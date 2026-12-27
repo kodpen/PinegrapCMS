@@ -69,8 +69,8 @@ function test_workspace_ai_record_tools_handed_over()
 
 	pg_assert_contains('$kinds = ws_record_ai_kinds($row, $asker);', $run);
 	pg_assert_contains('$readable += $kinds;', $run);
-	pg_assert_contains('return ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row));', $run);
-	pg_assert_contains('return ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args[\'id\'] ?? 0), $row));', $run);
+	pg_assert_contains('ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row))', $run);
+	pg_assert_contains('ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args[\'id\'] ?? 0), $row))', $run);
 	pg_assert_true(strpos($run, 'ws_record_ai_read(') < strpos($run, '$present = ws_ai_money_record($type, ws_ai_record_present($asker, $type'), 'before the tagged record\'s present (note is also a change kind)');
 
 	$start = workspace_ai_record_tools_source('includes/workspace/ai.php', 'ws_ai_start');
@@ -90,7 +90,9 @@ function test_workspace_ai_record_tools_channel_gate()
 	pg_assert_contains('ws_can_read_channel($asker, $channel)', $gate);
 	pg_assert_false(ws_record_ai_channel_passes(array('id' => 1), null), 'no channel');
 
-	pg_assert_contains('ws_note_claude_reach_of(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_note_reached'), 'notes as Claude\'s');
+	pg_assert_contains('ws_note_assistant_reached(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_note_reached'), 'notes as Claude\'s');
+	pg_assert_contains('ws_note_assistant_reached(', workspace_ai_record_tools_source('includes/workspace/api_resources.php', 'ws_api_note_reachable'), 'one rule with the API');
+	pg_assert_contains('ws_note_claude_reach_of(', workspace_ai_record_tools_source('includes/workspace/notes.php', 'ws_note_assistant_reached'));
 	pg_assert_contains('ws_wtable_reach_through(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_table_reached'));
 	pg_assert_contains('ws_wtable_reach_through(', workspace_ai_record_tools_source('includes/workspace/api_wtables.php', 'ws_api_wtable_reachable'), 'one rule with the API');
 }

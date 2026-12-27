@@ -203,6 +203,8 @@ function ws_scheduled_convert_drawing($row)
     $owner = (int) $row['created_by'];
     $viewer = ws_change_viewer_for_id($owner);
     $viewer = is_array($viewer) ? $viewer : array('id' => $owner, 'member' => false, 'role' => 3);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $made = ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row['id']);
     $graph = ws_flow_graph_normalize($made['graph']);
 
@@ -339,6 +341,8 @@ function ws_scheduled_flow_copy($viewer, $row)
     if ($flow) {
         $made = array('graph' => ws_flow_graph_of($flow), 'left' => array());
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $made = ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row['id']);
     }
 

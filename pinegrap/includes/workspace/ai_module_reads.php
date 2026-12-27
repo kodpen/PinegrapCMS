@@ -104,8 +104,11 @@ function ws_ai_module_reads_catalogue()
         'calendar_events'       => $kind('calendars', 'calendars.events', 'calendars.event_get', 'calendars:read', $dated('calendar_id', 'starts_after', 'starts_before', array('search' => 'search')), 'calendar events (of_id: a calendar)'),
         'calendar_locations'    => $kind('calendars', 'calendars.locations', 'calendars.location_get', 'calendars:read', array(), 'event locations'),
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
-        'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked'),
+        'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('of' => 'resource_id', 'status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked, each with the rooms and devices it took (of_id: a room or device; a name with customer_sees false is not for the customer)'),
         'booking_times'         => $kind('bookings', 'bookings.slots', '', 'bookings:read', array('of' => 'booking', 'search' => 'service', 'from' => 'day'), 'the free times of one day, by staff member, in the site\'s time zone (from: the day, needed; of_id: a booking, for the times it may move to and whom it may go to; else search: a service\'s id, for a new one)'),
+        'booking_rooms'         => $kind('bookings', 'bookings.resources.list', 'bookings.resources.get', 'bookings:read', array(), 'the rooms and devices bookings take, with their days out of use'),
+        'booking_room_day'      => $kind('bookings', 'bookings.resources.day', '', 'bookings:read', array('of' => '{id}', 'from' => 'day'), 'when a room or device is taken on one day, in the site\'s time zone (of_id: the room or device; from: the day, needed)'),
+        'booking_services'      => $kind('bookings', 'bookings.services.list', '', 'bookings:read', array(), 'the services booked, each with the rooms and devices it needs'),
         'volunteer_programmes'  => $kind('volunteers', 'volunteer.programmes', '', 'customers:read', array('status' => 'state'), 'volunteer programmes and their roles'),
         'volunteer_shifts'      => $kind('volunteers', 'volunteer.shifts', '', 'customers:read', $dated('programme_id', 'from', 'to', array('search' => 'place')), 'volunteer shifts and who is signed up (of_id: a programme; search: a place)'),
         'volunteer_hours'       => $kind('volunteers', 'volunteer.hours', '', 'customers:read', $dated('programme_id', 'from', 'to', array('status' => 'status')), 'volunteer hours logged (of_id: a programme)'),
@@ -468,6 +471,10 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         }
     }
 
+    // Of the API the scopes and the times its rows are told with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
     $contacts = array();
 
     if ($ids && ws_event_contacts_ready()) {
@@ -519,6 +526,8 @@ function ws_ai_module_reads_memory($row, $asker, $args)
         || (($channel_id !== (int) ($here['id'] ?? 0)) && !ws_assistant_memory_elsewhere($place))) {
         return array('error' => 'Name a channel the person who asked may read, with of_id.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 
     $terms = ws_memory_search_terms(is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
     $out = array();
@@ -604,7 +613,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }
 
-        return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return isset($read['error']) ? $read : array('kind' => $key, 'read' => ws_ai_times_tell($read));
     }
 
     $one = (($id > 0) && ($kind['get'] !== '')) || ($kind['list'] === '');
@@ -642,12 +653,23 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $route['path_values'] = $path['values'];
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $effective, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $effective, $key, $readable) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        return $done;
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);
-    $done = ws_ai_reads_run_fit($drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
+    $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    $query = $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params);
+    if (!empty($row['whole_rows'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
+    }
+
+    $done = empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, $query) : ws_side_read_whole($run, $query, $one ? array() : (array) ($route['params'] ?? array()));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
@@ -663,9 +685,10 @@ function ws_ai_module_reads_read($row, $asker, $args)
             : 'The ' . $key . ' records could not be read' . (($message !== '') ? ': ' . $message : '.'));
     }
 
-    $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
+    $body = in_array($key, array('booking_times', 'booking_room_day'), true) ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
     return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 
@@ -679,6 +702,6 @@ function ws_ai_module_reads_group()
     return array(
         'tools' => array('read_module'),
         'about' => 'list and read accounting records (accounts, invoices, receipts, cheques, stock, expenses, quotes and their templates), translations and their progress, calendar events, bookings, volunteers, forms and their submissions, e-mail and SMS campaigns, the team\'s plan, the planning board, departments, the day, time written, a task\'s notes, checklist, repeat and time entries, the deleted tasks, the / commands, the meeting link, the decisions taken in the channels and the channel\'s memory',
-        'words' => array('karar', 'kararlaş', 'decision', 'decid', 'agreed', 'tekrar', 'repeat', 'sayaç', 'sayac', 'timer', 'kontrol listesi', 'checklist', 'görev not', 'gorev not', 'task note', 'silinen görev', 'deleted task', 'çöp kutusu', 'recycle bin', 'cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
+        'words' => array('karar', 'kararlaş', 'decision', 'decid', 'agreed', 'tekrar', 'repeat', 'sayaç', 'sayac', 'timer', 'kontrol listesi', 'checklist', 'görev not', 'gorev not', 'task note', 'silinen görev', 'deleted task', 'çöp kutusu', 'recycle bin', 'cari', 'hesap', 'account', 'fatura', 'invoice', 'irsaliye', 'waybill', 'makbuz', 'tahsilat', 'receipt', 'çek', 'cek', 'cheque', 'senet', 'kasa', 'banka', 'cash', 'gider', 'masraf', 'expense', 'stok', 'stock', 'karlılık', 'karlilik', 'kâr', 'profit', 'muhasebe', 'accounting', 'satın alma', 'purchase', 'çeviri', 'ceviri', 'tercüme', 'translat', 'dil', 'language', 'sözlük', 'glossary', 'takvim', 'calendar', 'etkinlik', 'event', 'randevu', 'booking', 'appointment', 'oda', 'cihaz', 'room', 'device', 'izin', 'toplantı', 'toplanti', 'meeting', 'ziyaret', 'visit', 'plan', 'hafıza', 'hafiza', 'memory', 'hatırla', 'hatirla', 'remember', 'form', 'başvuru', 'basvuru', 'submission', 'kampanya', 'campaign', 'bülten', 'bulten', 'newsletter', 'gönüllü', 'gonullu', 'volunteer', 'vardiya', 'shift', 'şablon', 'sablon', 'template', 'günüm', 'gunum', 'my day', 'mesai', 'timesheet', 'time entries', 'departman', 'department', 'komut', 'command', 'toplantı linki', 'meeting link', 'planlama', 'pano'),
     );
 }

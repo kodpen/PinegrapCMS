@@ -380,7 +380,7 @@ function ws_scheduled_message_present($viewer, $row)
 
     if ((string) $row['status'] === 'failed') {
         $run = db_item("SELECT status, detail FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' ORDER BY id DESC LIMIT 1");
-        $error = is_array($run) ? ws_scheduled_run_summary($run) : '';
+        $error = is_array($run) ? ws_scheduled_runs_said($viewer, $row + array('rules' => array(), 'action' => $action, 'follow' => array()), array($run))[0] : '';
     }
 
     return array(

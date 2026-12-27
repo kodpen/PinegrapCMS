@@ -1018,10 +1018,11 @@ function pg_sw_raw_token_keys()
         '__field_value_html',
         '__field_info_html',
         '__gift_card_message_html',
-        // Order view: a return's notes with their line breaks and the
-        // customer's moves, forms built by returns.php.
+        // Order view: a return's notes with their line breaks, the order it
+        // was exchanged with and the customer's moves, built by returns.php.
         '__return_customer_note_html',
         '__return_decision_note_html',
+        '__return_exchange_html',
         '__return_actions_html',
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
@@ -5187,6 +5188,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
         if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
     }
     // Before the sections: an order history without rows leaves the tree.
@@ -5763,6 +5765,33 @@ function _pg_member_page_url($page_id)
     $name = $names[$page_id];
     if ($name === '') return '';
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($name);
+}
+
+/**
+ * Address of the visitor's cart page, '' when the site has none.
+ *
+ * The chosen page first; then the cart (or express order) page this visitor
+ * last saw, as the legacy cart region does; then the site's own.
+ */
+function pg_sw_cart_url($page_id = 0)
+{
+    $page_id = (int)$page_id;
+    if ($page_id > 0) {
+        $url = _pg_member_page_url($page_id);
+        if ($url !== '') return $url;
+    }
+    foreach (array('shopping_cart_page_id', 'express_order_page_id') as $key) {
+        $seen = isset($_SESSION['ecommerce'][$key]) ? (int)$_SESSION['ecommerce'][$key] : 0;
+        if ($seen > 0) {
+            $url = _pg_member_page_url($seen);
+            if ($url !== '') return $url;
+        }
+    }
+    foreach (array('shopping cart', 'express order') as $type) {
+        $url = get_page_type_url($type);
+        if ($url) return (string)$url;
+    }
+    return '';
 }
 
 // A same-origin path from the query string, or '' — the caller decides the
@@ -9560,6 +9589,22 @@ function pg_ov_stamp_surcharge_row(&$node)
     unset($child);
 }
 
+// The text bindings (tokens) and control names in a node's subtree.
+function _pg_op_subtree_marks($node)
+{
+    $marks = array('tokens' => array(), 'controls' => array());
+    if (!is_array($node)) return $marks;
+    if (!empty($node['props']['_bindings']['text'])) $marks['tokens'][(string)$node['props']['_bindings']['text']] = true;
+    $name = _pg_member_control_name($node);
+    if ($name !== '') $marks['controls'][$name] = true;
+    foreach ((array)($node['children'] ?? array()) as $child) {
+        $sub = _pg_op_subtree_marks($child);
+        $marks['tokens'] += $sub['tokens'];
+        $marks['controls'] += $sub['controls'];
+    }
+    return $marks;
+}
+
 // The order view's payment card printed its label over nothing on an order
 // that names no payment method. The outermost node that names the method and
 // no value of anything but the payment gets has_payment_method; a node that
@@ -9821,6 +9866,7 @@ function pg_ov_layout_flags_named($tree_json)
 // (pg_sw_item_missing()).
 function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array())
 {
+    pg_widget_load('express_order');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -10723,6 +10769,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The buyer's note, in the order e-mail, whose copy the shop reads, and on
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
+    // The orders this one follows or is followed by, for its owner; a return
+    // that paid one is told here where the layout's returns do not say it.
+    if ($is_owner && empty($sw_ctx['email'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+        $_ov_tree_told .= pg_order_follow_buyer_html(array('id' => $order['id']), $current_user_id,
+            pg_return_exchange_unplaced(is_array($_ov_returns) ? $_ov_returns['returns'] : array(), json_encode($tree_decoded)));
+    }
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // Before the gift card's line, which is made from one of these rows.
     if (empty($sw_ctx['email'])) {
@@ -10757,9 +10810,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     pg_ov_stamp_payment_card($tree_decoded);
     pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
-    if (function_exists('_eo_apply_visibility_bindings')) {
-        _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
-    }
+    _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
     // Where the money of a bank transfer still awaited goes.
     pg_transfer_order_into_tree($tree_decoded, (int)$order['id']);
 
@@ -11487,6 +11538,11 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         );
         $cf_enctype = $cf_has_file ? ' enctype="multipart/form-data"' : '';
 
+        // The page cache may keep the form without its token, drawn time and
+        // drawing's key: not a form with a payment, nor the staff view.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+        $cf_values = ($cf_payment['kind'] === '' && !$cf_staff) ? pg_form_values_mark('form:' . $form_page_id) : '';
+
         // Bootstrap's own validation: `novalidate` stops the browser's native
         // bubbles, `needs-validation` + the snippet turn on the styled
         // :invalid feedback on the first submit attempt. Nothing is prevented
@@ -11494,7 +11550,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         // `pattern` are checked again in custom_form.php, this only moves the
         // first "no" to before the round trip.
         $form_open = '<form action="' . h($cf_action) . '" method="post" novalidate' .
-                     ' class="needs-validation pg-cf-form"' . $cf_enctype . '>' .
+                     ' class="needs-validation pg-cf-form"' . $cf_enctype . $cf_values . '>' .
                      (function_exists('get_token_field') ? get_token_field() : '') .
                      '<input type="hidden" name="page_id" value="' . $form_page_id . '">' .
                      '<input type="hidden" name="send_to" value="' . h($cf_send_to) . '">' .

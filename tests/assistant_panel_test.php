@@ -373,7 +373,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -644,4 +644,19 @@ function test_assistant_panel_log_gives_the_room_between_its_parts()
 	pg_assert_true((bool) preg_match('/\.pg-assistant-log > \.pg-assistant-steps \+ \.pg-assistant-wait\s*\{\s*margin-top:\s*10px;/', $css), 'one turn');
 	pg_assert_contains(".pg-assistant-line-me + .pg-assistant-quiet {\n  margin-top: var(--pg-assistant-gap);", $css);
 	pg_assert_contains(".pg-assistant-answer > :first-child {\n  margin-top: 0;", $css);
+}
+
+function test_assistant_panel_box_stays_open_while_it_works()
+{
+	$words = pg_assistant_panel_words();
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+
+	pg_assert_same('The assistant is working. What you write is taken into the work.', $words['hint_working']);
+	pg_assert_same('Waiting for the next step', $words['added_waiting']);
+	pg_assert_same('Taken into the work', $words['added_taken']);
+	pg_assert_contains('var takes = assistant.key !== "claude";', $talk, 'Claude takes no line into its work');
+	pg_assert_contains('halt.hidden = !joins;', $talk, 'Stop beside Send');
+	pg_assert_contains('if (busy() && !takes) {', $talk, 'Send is Stop in Claude\'s talk alone');
+	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
+	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }

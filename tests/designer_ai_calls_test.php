@@ -76,6 +76,8 @@ function designer_ai_calls_load()
 		$answers['pg_design_ai_' . $name] = $done;
 	}
 
+	$answers['ws_design_browser_panel'] = $done;
+
 	$code = '';
 
 	foreach ($answers as $name => $body) {
@@ -175,7 +177,7 @@ function test_designer_ai_calls_read_by_the_asker()
 	$other = array('id' => 4, 'role' => 1);
 	$ids = array('words' => array(1, 3, 4, 5, 7), 'changes' => array(1, 3, 4, 5), 'own' => array(1, 2, 3, 4, 5, 7), 'own_or_none' => array(1, 2, 3, 4, 5, 7), 'proposal' => array(11, 13, 14, 15), 'picture' => array(31, 33));
 	$taking = designer_ai_calls_taking();
-	pg_assert_same(16, count($taking), 'the calls that take an id');
+	pg_assert_same(17, count($taking), 'the calls that take an id');
 
 	foreach ($taking as $sub => $take) {
 		$missing = designer_ai_calls_ask($sub, $take[0], 999, $other);
@@ -319,8 +321,11 @@ function test_designer_ai_calls_every_id_asked()
 	// page_id and node_id are the canvas's, kind and id the file picker's,
 	// before a line of the person's own talk; call_id goes with request_id.
 	$plain = array('page_id', 'node_id', 'scope', 'agent', 'prompt', 'tree_json', 'mode', 'attachments', 'console_json', 'fix', 'findings_json', 'size',
-		'kind', 'id', 'version', 'picture', 'call_id', 'outcome', 'rows_json', 'before', 'details_json', 'result_json');
+		'kind', 'id', 'version', 'picture', 'call_id', 'outcome', 'rows_json', 'before', 'details_json', 'result_json', 'look');
 	$ids = pg_design_ai_call_ids();
+
+	// The shared component open on its own, for the words of a refusal.
+	$plain[] = 'component_id';
 
 	foreach (designer_ai_calls_cases() as $sub => $body) {
 		preg_match_all("/\\\$request\['([a-z_]+)'\]/", $body, $m);

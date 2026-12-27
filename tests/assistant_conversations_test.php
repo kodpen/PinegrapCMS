@@ -53,7 +53,13 @@ $caller = null;
 class db { public static $con = true; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => implode(',', (array) $text['vars']))) : $text; }
-function db($sql) { global $pdo, $queries; $queries[] = $sql; return $pdo->query($sql); }
+function db($sql)
+{
+	global $pdo, $queries;
+	$queries[] = $sql;
+	// SQLite knows neither the index named to MySQL nor its CONVERT().
+	return $pdo->query(preg_replace(array('/ FORCE INDEX \\(\\w+\\)/', '/CONVERT\\(([\\w.]+) USING \\w+\\)/'), array('', '$1'), $sql));
+}
 function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
 function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -381,9 +387,10 @@ function assistant_conversations_test_view($scenario)
 	return assistant_conversations_test_run(<<<'PHP'
 $open_files = array();
 $pdo->exec("ALTER TABLE ws_channels ADD COLUMN folder_id INT DEFAULT 0; UPDATE ws_channels SET folder_id = id * 10 WHERE kind = 'assistant';
+CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, status TEXT);
 CREATE TABLE files (id INTEGER PRIMARY KEY, folder INT); INSERT INTO files VALUES (1, 70), (2, 170), (3, 5), (4, 6);");
 foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) {
-	eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
+	eval(preg_replace("~require_once\\(PG_FUNCTIONS_DIR \\. '/includes/workspace/assistant_conversations(_search)?\\.php'\\);~", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
 }
 function ws_assistants() { return array('ai' => array('avatar' => 'ai.svg')); }
 function ws_agent_avatar_url($agent) { return 'any.svg'; }
@@ -595,8 +602,8 @@ PHP
 function test_assistant_conversations_view_is_no_road_of_the_api()
 {
 	// No route of the Site API, none of MCP and no Workspace action reads
-	// the list: only the three actions of a signed-in person's panel do.
-	$own = array('assistant_conversations.php', 'assistant_conversations_view.php');
+	// the list: only the four actions of a signed-in person's panel do.
+	$own = array('assistant_conversations.php', 'assistant_conversations_search.php', 'assistant_conversations_view.php');
 	$readers = array();
 
 	foreach ($own as $file) {
@@ -612,11 +619,11 @@ function test_assistant_conversations_view_is_no_road_of_the_api()
 			continue;
 		}
 
-		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_view/', (string) file_get_contents($file));
+		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_(search|view)/', (string) file_get_contents($file));
 		pg_assert_same(0, $found, basename($file) . ' reads no conversation');
 	}
 
-	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true) as $name => $write) {
+	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true, 'assistant_conversation_pin' => true) as $name => $write) {
 		$action = pg_panel_actions()[$name];
 		pg_assert_same(array('assistant.php', 'pg_panel_' . $name, true, true, $write), array($action['file'], $action['handler'], $action['exempt'], $action['token'], $action['write']), $name);
 	}
@@ -626,7 +633,7 @@ function test_assistant_conversations_script_heads_and_command()
 {
 	$script = 'var window = {}, document = {};' . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_conversations.js') . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_context.js')
 		. 'var P = window.pgAssistantConversations; function shown(rows, after) { return P.headed(rows, after).map(function (one) { return one.heading || one.row.key; }); }'
-		. 'console.log(JSON.stringify([shown([{key: "now-7", heading: ""}, {key: "3", heading: "Today"}, {key: "2", heading: "Today"}, {key: "1", heading: "May"}], ""), shown([{key: "0", heading: "May"}, {key: "9", heading: "April"}], "May"), window.pgAssistantContext.parse("/history"), window.pgAssistantContext.parse("/previous").name]));';
+		. 'console.log(JSON.stringify([shown([{key: "now-7", heading: ""}, {key: "3", heading: "Today"}, {key: "2", heading: "Today"}, {key: "1", heading: "May"}], ""), shown([{key: "0", heading: "May"}, {key: "9", heading: "April"}], "May"), window.pgAssistantContext.parse("/history"), window.pgAssistantContext.parse("/previous").name, window.pgAssistantContext.parse("/resume  Kırmızı araba"), ["a", " ab ", "", "i\u0307", "日", null, "a  b"].map(P.sought)]));';
 	$out = array();
 	$status = 1;
 	$file = tempnam(sys_get_temp_dir(), 'pgconv');
@@ -638,6 +645,202 @@ function test_assistant_conversations_script_heads_and_command()
 		return;
 	}
 
-	pg_assert_same(array(array('now-7', 'Today', '3', '2', 'May', '1'), array('0', 'April', '9'), array('name' => 'history', 'value' => ''), 'unknown'), json_decode(implode("\n", $out), true), 'a heading once, also over two pages');
+	pg_assert_same(array(array('now-7', 'Today', '3', '2', 'May', '1'), array('0', 'April', '9'), array('name' => 'history', 'value' => ''), 'unknown', array('name' => 'resume', 'value' => 'Kırmızı araba'), array('', 'ab', '', "i\u{0307}", '日', '', 'a b')), json_decode(implode("\n", $out), true), 'a heading once, also over two pages');
 	pg_assert_same('history', pg_assistant_panel_command('/history')['name'], 'the server reads the line the same way');
+	pg_assert_same(array('name' => 'resume', 'value' => 'Kırmızı araba'), pg_assistant_panel_command('/resume  Kırmızı araba'));
+}
+
+/**
+ * Runs $scenario in the world of assistant_conversations_test_view() with
+ * the search field's readers loaded, over the search box's own rule
+ * (search_words.php). ws_message_hides holds what a person deleted for
+ * themselves.
+ *
+ * @param string $scenario echoes one JSON value
+ * @return mixed
+ */
+function assistant_conversations_test_search($scenario)
+{
+	return assistant_conversations_test_view(<<<'PHP'
+function escape_like($text) { return addcslashes($text, '\\%_'); }
+function ws_voice_schema_ready() { return false; }
+function ws_message_hides_ready() { return true; }
+function ws_rows_as_read($viewer, $rows) { return array_map(function ($row) { return ((int) $row['id'] === ($GLOBALS['titled'] ?? 0)) ? array('body' => 'A title held back') + $row : $row; }, $rows); }
+foreach (array('name_search', 'unspaced_text') as $file) { require_once $pg_dir . '/includes/fn/' . $file . '.php'; }
+eval(str_replace('function pg_list_search_connection_charset(', 'function real_search_charset(', substr((string) file_get_contents($pg_dir . '/includes/fn/list_paging.php'), 5)));
+function pg_list_search_connection_charset() { return 'utf8mb4'; }
+foreach (array('search_words', 'assistant_conversations_search') as $file) {
+	eval(preg_replace(array('/^ *require_once.*$/m', '/function ws_search_people\(/'), array('', 'function real_search_people('), substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
+}
+function ws_search_people() { return array(6 => ws_search_fold('Zoë')); }
+// Of commands.php and palette.php the letters' and the excerpt's functions alone.
+foreach (array('commands' => array('ws_fold', 'ws_text_like_sql'), 'palette' => array('ws_palette_text_columns', 'ws_palette_snippet', 'ws_palette_nearest', 'ws_palette_cut')) as $file => $names) {
+	$source = (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php');
+	foreach ($names as $name) { preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found); eval($found[0]); }
+}
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT 'message'; ALTER TABLE ws_messages ADD COLUMN parent_id INT DEFAULT 0; ALTER TABLE ws_messages ADD COLUMN file_id INT DEFAULT 0;
+CREATE TABLE ws_message_hides (message_id INT, user_id INT); CREATE TABLE ws_refs (source_type TEXT, source_id INT, ref_type TEXT, ref_id INT); INSERT INTO ws_refs VALUES ('message', 23, 'user', 6);");
+$find = function ($viewer, $query, $before = '') { $answer = ws_conversations_answer($viewer, array('query' => $query, 'before' => $before))['data']; return array_map(function ($row) { return array($row['key'], isset($row['hit']) ? (int) $row['hit']['id'] : null); }, $answer['rows']); };
+
+PHP
+		. $scenario);
+}
+
+function test_assistant_conversations_search_finds_the_persons_own_kept_lines()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (2, 7, 'Çiçek 🙂 siparişi'), (12, 8, 'Çiçek yine'), (13, 8, 'silinen'), (14, 8, 'saklanan'), (32, 9, 'ISPARTA kırmızı'), (63, 7, 'Çiçek şimdi'), (42, 17, 'gone'), (99, 7, 'later')");
+$pdo->exec("UPDATE ws_messages SET deleted_at = 5 WHERE id = 13; INSERT INTO ws_message_hides VALUES (14, 5), (12, 6); UPDATE ws_messages SET body = 'Çiçek of six', sender_id = 6 WHERE id = 42");
+$out = array('all' => $find($five, 'Çiçek'), 'two' => $find($five, 'yine Çiçek'), 'deleted' => $find($five, 'silinen'), 'hidden' => $find($five, 'saklanan'),
+	'letters' => array($find($five, 'ısparta'), $find($five, 'KIRMIZI'), $find($five, 'isparta')), 'name' => $find($five, 'the first'), 'writer' => $find($five, 'of the writer'), 'mark' => $find($five, 'New conversation'),
+	'tag' => array($find($five, 'user'), $find($five, 'Zoë')), 'short' => $find($five, 'x'), 'percent' => $find($five, '%%'),
+	'six' => array($find($six, 'secret'), $find($six, 'Çiçek'), $find($six, 'what is new')), 'five of six' => $find($five, 'secret'));
+// Left out of the talk: a decision's line under a card, a design's line under its answer.
+$pdo->exec("INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, kind, parent_id, body, file_name) VALUES (28, 7, 'app', 1, 'decision', 22, 'unseen one', ''), (29, 7, 'app', 1, 'message', 23, 'unseen two', 'a.png'), (30, 7, 'user', 5, 'message', 0, '', 'Fatura.pdf')");
+$out['left out'] = $find($five, 'unseen');
+$out['file'] = $find($five, 'fatura');
+$titled = 30 + 2;
+$out['held back'] = $find($five, 'kırmızı');
+// A kept conversation that was deleted leaves no line to find.
+$pdo->exec('DELETE FROM ws_channel_eras WHERE id = 4');
+$titled = 0;
+$out['no row'] = $find($five, 'kırmızı');
+$caller = array('id' => 1);
+$out['a key'] = $find($five, 'Çiçek');
+$caller = null;
+$out['a request'] = $find(array('of_request' => true) + $five, 'Çiçek');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('now-7', 63), array('2', 12)), $run['all'], 'over every talk, a continued one once at its newest line, that of now first; nobody else\'s');
+	pg_assert_same(array(array('2', 12)), $run['two'], 'every word, in any order');
+	pg_assert_same(array(array(), array()), array($run['deleted'], $run['hidden']), 'a line deleted for everybody or for the person');
+	pg_assert_same(array_fill(0, 3, array(array('4', 32))), $run['letters'], 'the dotted and the dotless i are one');
+	pg_assert_same(array(array('2', null)), $run['name'], 'by its name, with no line shown');
+	pg_assert_same(array(array('4', null)), $run['writer']);
+	pg_assert_same(array(), $run['mark'], 'the line New conversation writes is none');
+	pg_assert_same(array(array(), array(array('3', 23))), $run['tag'], 'the letters of a tag are no word, the name it stands for is');
+	pg_assert_same(array(array(), array()), array($run['short'], $run['percent']), 'one letter asks nothing, a sign is a sign');
+	pg_assert_same(array(array(array('now-17', 55), array('5', 41)), array(array('5', 42)), array()), $run['six'], 'an administrator finds their own alone');
+	pg_assert_same(array(), $run['five of six']);
+	pg_assert_same(array(), $run['left out'], 'a line the talk does not draw');
+	pg_assert_same(array(array('3', 30)), $run['file']);
+	pg_assert_same(array(), $run['held back'], 'words its reader is given otherwise');
+	pg_assert_same(array(array(), array(), array()), array($run['no row'], $run['a key'], $run['a request']));
+}
+
+function test_assistant_conversations_search_is_paged_and_reads_once()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$fill = function ($rows) use ($pdo) {
+	$pdo->exec('DELETE FROM ws_channel_eras; DELETE FROM ws_messages');
+	for ($id = 1; $id <= $rows; $id++) {
+		$pdo->exec("INSERT INTO ws_channel_eras (id, channel_id, first_message_id, last_message_id, pinned_at) VALUES ($id, " . (7 + $id % 2) . ", " . ($id * 100) . ", " . ($id * 100 + 9) . ", " . (($id === 3) ? 5 : 0) . ")");
+		for ($line = 0; $line < 8; $line++) { $pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES (" . ($id * 100 + $line) . ", " . (7 + $id % 2) . ", 'Word $line')"); }
+	}
+};
+$pdo->exec('UPDATE ws_channels SET era_floor = 99999');
+$out = array();
+foreach (array(1, 70) as $rows) {
+	$fill($rows);
+	ws_conversations_found($five, 'word');
+	$GLOBALS['queries'] = array();
+	$first = ws_conversations_found($five, 'word');
+	$out['queries'][] = count($GLOBALS['queries']);
+}
+$second = ws_conversations_found($five, 'word', $first['next']);
+$third = ws_conversations_found($five, 'word', $second['next']);
+$out['pages'] = array_map(function ($page) { return array((int) $page['rows'][0]['key'], (int) end($page['rows'])['key'], count($page['rows']), $page['next']); }, array($first, $second, $third));
+$out['bad'] = count(ws_conversations_found($five, 'word', 'kept-500')['rows']);
+$found = ws_conversations_answer($five, array('query' => 'word 7'))['data'];
+$list = ws_conversations_answer($five, array('query' => '  '))['data'];
+$out['pinned'] = array($list['rows'][0]['key'], $list['rows'][0]['heading'], $list['rows'][0]['pinned'], $found['rows'][0]['key'], in_array('Pinned', array_column($found['rows'], 'heading'), true));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run['queries'][0], $run['queries'][1], 'the same queries for 1 and for 70');
+	pg_assert_same(array(array(70, 41, 30, 'found-4109'), array(40, 11, 30, 'found-1109'), array(10, 1, 10, '')), $run['pages']);
+	pg_assert_same(0, $run['bad']);
+	pg_assert_same(array('3', 'Pinned', true, '70', false), $run['pinned'], 'the pin leads the list, what was found stands by its day');
+}
+
+function test_assistant_conversations_search_marks_the_words()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$marked = function ($text, $query) { return implode('', array_map(function ($piece) { return $piece['mark'] ? '[' . $piece['text'] . ']' : $piece['text']; }, ws_conversation_marked($text, $query))); };
+echo json_encode(array($marked('🙂 IĞDIR ve İstanbul', 'ığdır istanbul'), $marked('Ağaç <b>ağaç</b>', 'AĞAÇ'), $marked('nothing here', 'yok'), $marked(str_repeat('önce ', 60) . 'şeker' . str_repeat(' sonra', 60), 'Şeker')));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('🙂 [IĞDIR] ve [İstanbul]', '[Ağaç] <b>[ağaç]</b>', 'nothing here'), array_slice($run, 0, 3), 'the letters as they were written');
+	pg_assert_contains('[şeker]', $run[3], 'the part of a long line that holds the word');
+	pg_assert_true(mb_strlen($run[3]) < 150);
+}
+
+function test_assistant_conversations_view_one_opens_at_a_line()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+for ($id = 1001; $id <= 1100; $id++) { $pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES ($id, 9, 'Line $id')"); }
+$pdo->exec("INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (20, 9, 'Long', 1001, 1100)");
+$read = function ($request) use ($five) { $page = ws_conversation_answer($five, array('key' => '20') + $request)['data']; $ids = array_column($page['lines'], 'id'); return array((int) $ids[0], (int) end($ids), $page['earlier'], $page['later']); };
+$out = array($read(array('at_id' => 1040)));
+$out[] = $read(array('after_id' => $out[0][3]));
+$out[] = $read(array('after_id' => $out[1][3]));
+$out[] = $read(array('at_id' => 1099));
+$out[] = $read(array());
+$pdo->exec('UPDATE ws_messages SET deleted_at = 5 WHERE id BETWEEN 1056 AND 1085');
+$gone = ws_conversation_answer($five, array('key' => '20', 'after_id' => 1055))['data'];
+$out[] = array(count($gone['lines']), $gone['later']);
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(1026, 1055, true, 1055), $run[0], 'the line with a few after it');
+	pg_assert_same(array(1056, 1085, true, 1085), $run[1], 'read on from there, no line twice');
+	pg_assert_same(array(1086, 1100, 0), array($run[2][0], $run[2][1], $run[2][3]), 'to the newest');
+	pg_assert_same(array(1100, 0), array($run[3][1], $run[3][3]));
+	pg_assert_same(array(1071, 1100, true, 0), $run[4]);
+	pg_assert_same(array(0, 1085), $run[5], 'a stretch of deleted lines is read past');
+}
+
+function test_assistant_conversations_view_a_pin_is_the_persons()
+{
+	$run = assistant_conversations_test_view(<<<'PHP'
+$pin = function ($viewer, $key, $on) { $answer = ws_conversation_pin($viewer, array('key' => $key, 'pinned' => $on)); return $answer['data']['conversation']['pinned'] ?? $answer['status']; };
+$out = array($pin($five, '2', 1), $pin($five, '2', 1), $pin($five, '4', 0), array_column(ws_conversations_answer($five, array())['data']['rows'], 'heading', 'key'));
+$before = db_values('SELECT pinned_at FROM ws_channel_eras ORDER BY id');
+$out[] = array($pin($six, '2', 0), $pin($five, '5', 1), $pin($five, 'now-7', 1), $pin($five, '99', 1));
+$out[] = $before === db_values('SELECT pinned_at FROM ws_channel_eras ORDER BY id');
+$out[] = (int) db_value('SELECT COUNT(*) FROM ws_channel_eras WHERE pinned_at > 0');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false), array_slice($run, 0, 3), 'pressed twice it stays pinned');
+	pg_assert_same(array('now-7', '2', '4', '3'), array_map('strval', array_keys($run[3])), 'on top of the list');
+	pg_assert_same('Pinned', $run[3]['2']);
+	pg_assert_same(array_fill(0, 4, 'error'), $run[4], 'another person\'s, one of now, one that is gone');
+	pg_assert_same(array(true, 1), array_slice($run, 5), 'and nothing is written; the newest part alone carries it');
 }

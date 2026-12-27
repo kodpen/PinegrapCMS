@@ -157,6 +157,20 @@ function pg_stock_notify_email($value)
 }
 
 /**
+ * The address typed into the back-in-stock form before its page was drawn
+ * afresh (pg_form_values_again()). Never a text the design would take for a
+ * value of its own (^^name^^).
+ *
+ * @return string '' when none waits
+ */
+function pg_stock_notify_typed_email()
+{
+    $typed = $_SESSION['software']['liveforms']['catalog_detail'][0]['email_address']['value'] ?? '';
+
+    return (is_string($typed) && (strpos($typed, '^^') === false)) ? pg_stock_notify_email($typed) : '';
+}
+
+/**
  * The mobile number a request keeps for the text message: the international
  * form in digits (pg_sms_number()), '' when none was typed or it is no
  * number the SMS provider can text (pg_sms_reachable(): Netgsm texts Turkish

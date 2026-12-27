@@ -50,6 +50,7 @@ define('PG_BASE_MOVE_ERP_MAX', 9007199254740991);
  *   unit   costs and figures without a currency: never 0 from one that was not
  *   fine   those of 'unit' kept in two columns, hundredths => millionths
  *          (erp_price_pair()): moved together, with every decimal
+ *   millionths  costs kept in millionths alone; NULL where there is none
  *   settings  the row is no document: it does not ask for foreign currency
  * The accounts are last: their balances are added up from the ledger.
  *
@@ -83,7 +84,8 @@ function pg_base_move_erp_tables()
         'erp_invoice_recurrences' => array('code' => true),
         'erp_edoc_inbox' => array('code' => true, 'settings' => true),
         'erp_product_costs' => array('key' => 'product_id', 'unit' => array('avg_cost', 'last_cost'), 'fine' => $fine(array('avg_cost', 'last_cost'))),
-        'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost'), 'fine' => $fine(array('unit_cost'))),
+        'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost'), 'fine' => $fine(array('unit_cost')),
+            'millionths' => pg_schema_has('erp_stock_moves', 'average_before_fine') ? array('average_before_fine') : array()),
         // What the parts of a set cost when it was sold. Their unit_price,
         // and the kept_amount of a returned set's part
         // (order_return_item_parts), are in the order's own currency as its
@@ -146,6 +148,21 @@ function pg_base_move_erp_cost($cost, $fine, $rate)
 }
 
 /**
+ * A cost kept in millionths alone, in the new base. Never 0 from one that was
+ * not. Pure.
+ *
+ * @param int|string   $cost
+ * @param float|string $rate
+ * @return int
+ */
+function pg_base_move_erp_millionths($cost, $rate)
+{
+    $moved = (int) round((int) $cost * (float) $rate);
+
+    return (($moved === 0) && ((int) $cost !== 0)) ? 1 : $moved;
+}
+
+/**
  * What a row had and what it gets. A row that already reads right (no
  * currency to name, no figure) gives an empty 'set'. Pure.
  *
@@ -188,6 +205,15 @@ function pg_base_move_erp_values($table, array $row, array $move)
         }
 
         $set[$column] = pg_base_move_amount($row[$column], $move['rate'], $move['new']);
+    }
+
+    foreach ($about['millionths'] ?? array() as $column) {
+        if (($row[$column] ?? null) === null) {
+            continue;
+        }
+
+        $was[$column] = (int) $row[$column];
+        $set[$column] = pg_base_move_erp_millionths($row[$column], $move['rate']);
     }
 
     // An expense's net is its total less its tax, as when it was saved.
@@ -321,7 +347,8 @@ function pg_base_move_erp_columns($table)
         empty($about['rate']) ? array() : array('exchange_rate'),
         $about['plain'] ?? array(),
         $about['unit'] ?? array(),
-        array_values($about['fine'] ?? array())
+        array_values($about['fine'] ?? array()),
+        $about['millionths'] ?? array()
     );
 }
 
@@ -659,7 +686,7 @@ function pg_base_move_erp_ahead()
             $where[] = "exchange_rate > 0";
         }
 
-        foreach (array_merge($about['plain'] ?? array(), $about['unit'] ?? array()) as $column) {
+        foreach (array_merge($about['plain'] ?? array(), $about['unit'] ?? array(), $about['millionths'] ?? array()) as $column) {
             $where[] = $column . " <> 0";
         }
 

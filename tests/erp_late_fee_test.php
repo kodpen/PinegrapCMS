@@ -513,6 +513,6 @@ function test_erp_late_fee_asks_the_home_unit()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 
-	pg_assert_same(3, substr_count($source, "\$as_of, \$result['rate'], \$unit)"), 'the fee, the fee without the money held and the days left out');
+	pg_assert_same(4, substr_count($source, "\$as_of, \$result['rate'], \$unit)"), 'the fee without the money held, with it, with the firm\'s own debt too, and the days left out');
 	pg_assert_contains('$unit = erp_home_unit();', $source);
 }

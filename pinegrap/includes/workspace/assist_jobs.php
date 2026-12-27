@@ -1675,7 +1675,9 @@ function ws_assist_start($row, $asker)
         $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
-            return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'state' => null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return array('ok' => false, 'error' => ws_ai_job_record_refusal($asker, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)), 'state' => null);
         }
 
         if (!ws_assist_site_outside_allows(ws_assist_site_settings(), (string) $job['assistant'], ws_assist_area_of((string) $item['record_type'], 'read'))) {
@@ -1773,7 +1775,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
             $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
 
-            if ($type === 'order') {
+            if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
                 $present = ws_change_order_now_added($present, ws_ai_viewer((int) $job['actor_id']), $type, $id, (array) (ws_ai_app()['scopes'] ?? array()));
             }
@@ -1785,7 +1787,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
             }
 
-            return $present;
+            // A job has neither read_site nor read_module.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+
+            return ws_ai_record_noted($present, $type, $id, array());
 
         case 'propose_change':
             if ($chain) {
@@ -1831,7 +1836,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
             if (!empty($job['trial'])) {
-                return function_exists('ws_assist_trial_propose') ? ws_assist_trial_propose($row, $state, $job, $args) : array('error' => 'Nothing is written in a trial.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+                return ws_assist_trial_propose($row, $state, $job, $args);
             }
 
             $over = ws_assist_change_refusal((array) ($state['proposals']['changes'] ?? array()), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
@@ -1918,7 +1925,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'ask_question':
             // A trial counts its question and asks nobody (assist_trial.php).
             if (!empty($job['trial'])) {
-                return function_exists('ws_assist_trial_held') ? ws_assist_trial_held($job, $name, $args) : array('error' => 'Nothing is sent in a trial.');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+                return ws_assist_trial_held($job, $name, $args);
             }
 
             if (ws_assist_gate($job, $type, 'read', $id) === 'off') {
@@ -1941,7 +1950,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         case 'read_outside_source': return ws_assist_outside_run($job, $state, $args);
 
-        case 'note_for_next_time': return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
+        case 'note_for_next_time':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+            return empty($job['trial']) ? ws_assist_notes_run($job, $args) : ws_assist_trial_held($job, $name, $args);
 
         case 'propose_form': return ws_assist_fn_tool_run($row, $state, $args);
 

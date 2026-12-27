@@ -41,8 +41,10 @@ function pg_dashboard_widget_3($request, $user)
         $from_month = pg_dashboard_days_back($midnight, 29);
 
         // An order kept in another currency counts in base units at its
-        // rate (includes/fn/order_currency.php).
-        $base_total = pg_order_base_sql('orders.total');
+        // rate (includes/fn/order_currency.php), an exchange only what came
+        // in for it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $base_total = pg_order_revenue_base_sql();
 
         $order_summary = db_item(
             "SELECT
@@ -301,6 +303,7 @@ function pg_dashboard_widget_3($request, $user)
 
 /**
  * The products that sold the most units since a moment, with what they took.
+ * What an exchange took back is off both (pg_order_exchange_lines()).
  * Gift cards are not ranked among them (pg_dashboard_best_sellers_gift_cards()).
  *
  * @param int $since a timestamp, or 0 for all time
@@ -311,11 +314,15 @@ function pg_dashboard_best_sellers($since, $limit)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
 
     $out = array();
+    $back = pg_order_exchange_lines('orders.order_date >= ' . (int) $since);
+    $more = count(array_unique(array_column($back, 'product_id')));
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products(), pg_order_own_sale_sql('o'))) as $row) {
+    $rows = (array) db_items(pg_dashboard_best_sellers_sql($since, $limit + $more, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products(), pg_order_gave_sql('o')));
 
+    foreach (pg_order_exchange_lines_rank($rows, $back, $limit, 'id', 'total_qty', 'total_revenue') as $row) {
         $out[] = array(
             'id'         => (int) $row['id'],
             'name'       => (string) $row['product_name'],

@@ -24,6 +24,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(__DIR__ . '/helpers/source_reader.php');

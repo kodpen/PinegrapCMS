@@ -1398,7 +1398,16 @@
     Editor.prototype.svgText = function () {
         var self = this, a = this.doc.artboard, nodes = [], saved = [], apart = {}, masks = {};
 
-        this.doc.layers.forEach(function (l) {
+        // A text layer then keeps its own weight in the file (textNode()).
+        this.svgWriting = true;
+
+        try {
+            this.doc.layers.forEach(write);
+        } finally {
+            this.svgWriting = false;
+        }
+
+        function write(l) {
             // With its groups' opacity on its own (M.groupLook()); an svg
             // layer inside the masks clipping it, as layerNode() puts the
             // others (clipNode()). Where a mask moves otherwise than the
@@ -1417,7 +1426,7 @@
                 nodes.push(n);
                 saved.push(l);
             }
-        });
+        }
 
         this.svgMotion = M.svgMotion(this.doc, saved);
         (this.svgMotion ? this.svgMotion.layers : []).forEach(function (m) {
@@ -1594,9 +1603,15 @@
         face = faces[word.alias] = { ready: null, rule: '', failed: 0 };
         face.ready = X.fontFile(word.family, word.weight, word.italic).then(function (buf) {
             // Described as the file is, not as it was asked: a family without
-            // the weight or the italic answers with the nearest it has, which
-            // the browser then thickens or slants as it does a page's text.
+            // the italic answers with its upright, which the browser then
+            // slants as it does a page's text. One without a bold is named
+            // as the weight asked: the browser would thicken it, and a text
+            // layer in that font is not thickened either.
             var facts = M.svgFontFacts(buf, word.weight, word.italic), style = facts.italic ? 'italic' : 'normal';
+
+            if ((word.weight >= 600) && (facts.weight < 600)) {
+                facts.weight = word.weight;
+            }
 
             return dataAddress(buf).then(function (src) {
                 if (window.FontFace && document.fonts) {

@@ -3,9 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Hands the page's own request the values its forms need and a page of the
- * page cache cannot hold: the visitor's form token. The script of a kept page
+ * page cache cannot hold: the visitor's form token and, for a site form, the
+ * time it counts as drawn at and its drawing's key. The script of a kept page
  * (assets/js/pg_form_values.js) posts here at the first touch of a form, with
- * the kinds of form on the page (forms=cart), and the session starts here.
+ * the kinds of form on the page (forms=cart,form:12), and the session starts here.
  *
  * It gives what drawing any page gives, and only to a page of the host it is
  * asked on (pg_request_same_origin()); no other site can read the answer.
@@ -63,8 +64,12 @@ if ($form_values_status === 405) {
     } else {
         $form_values_reply = array(
             'token' => (string) ($_SESSION['software']['token'] ?? ''),
-            'forms' => array_fill_keys($form_values_kinds, array()),
+            'forms' => array(),
         );
+
+        foreach ($form_values_kinds as $form_values_kind) {
+            $form_values_reply['forms'][$form_values_kind] = pg_form_values_given($form_values_kind, time());
+        }
     }
 }
 

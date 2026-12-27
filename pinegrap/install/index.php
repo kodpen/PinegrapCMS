@@ -1116,6 +1116,7 @@ function add_install_step($label, $detail = '', $state = 'ok') {
 	// the command line prints the step as it happens
 	if ($install_cli == true) {
 
+		require_once(dirname(__FILE__) . '/../includes/install_cli.php');
 		install_cli_print(install_cli_step_line($seconds, $label, $detail, $state));
 
 	}
@@ -8312,6 +8313,7 @@ function output_install_database_fault($errno) {
 
 		if ($install_cli == true) {
 
+			require_once(dirname(__FILE__) . '/../includes/install_cli.php');
 			install_cli_finish('error', pg_install_database_fault_line($kind), 1);
 
 		}
@@ -8623,6 +8625,7 @@ function return_to_form()
 	// with the failure.
 	if ($install_cli == true) {
 
+		require_once(dirname(__FILE__) . '/../includes/install_cli.php');
 		install_cli_fail(is_object($liveform) ? array_merge($liveform->get_errors(), $liveform->get_notices()) : array());
 
 	}

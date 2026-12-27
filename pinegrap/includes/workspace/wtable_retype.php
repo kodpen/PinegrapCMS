@@ -218,6 +218,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
             }
 
             if ($a === 'text') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
                 // A phone number, a postal code: as a number it would lose
                 // its first 0 or +.
                 if (ws_wtable_import_code_like((string) $value)) {
@@ -259,6 +261,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
             }
 
             if ($a === 'text') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
                 $money = ws_wtable_import_money((string) $value);
 
                 if ($money && ws_wtable_import_other_currency($money['currency'], $to['options']['currency'] ?? '')) {
@@ -275,6 +279,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
                 return $none;
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $date = ws_wtable_import_date((string) $value);
 
             if ($date === null) {
@@ -290,6 +296,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
 
         case 'checkbox':
             if ($a === 'text') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
                 $tick = ws_wtable_import_checkbox((string) $value, true);
 
                 return ($tick === null) ? array('value' => null, 'error' => 'not_checkbox') : $give($tick);
@@ -328,6 +336,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
 
             if (($a === 'text') && $number_items) {
                 $items = array();
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
                 foreach (preg_split('/\r\n|\r|\n/', (string) $value) as $line) {
                     if (trim($line) === '') {
@@ -374,6 +384,8 @@ function ws_wtable_retype_candidate($from, $to, $value)
  */
 function ws_wtable_retype_cell($from, $to, $value)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
     // A row of a choice taken away takes the one given for it.
     if (ws_wtable_choice_change($from, $to)) {
         $target = is_scalar($value) ? ($to['moves'][(string) $value] ?? $value) : $value;
@@ -442,12 +454,16 @@ function ws_wtable_retype_currency($from, $rows)
         $text = trim((string) (is_scalar($row['cells'][$id] ?? null) ? $row['cells'][$id] : ''));
 
         if ($text !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $money = ws_wtable_import_money($text);
             $named[$money ? $money['currency'] : ''] = true;
         }
     }
 
     $code = (count($named) === 1) ? (string) key($named) : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     return ws_wtable_import_currency_known($code) ? $code : '';
 }
@@ -467,6 +483,8 @@ function ws_wtable_retype_currency($from, $rows)
  */
 function ws_wtable_retype_where($from, $to, $where)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
     foreach ((array) $where as $place => $condition) {
         if (((int) $condition['column'] !== (int) $from['id']) || (trim((string) $condition['value']) === '')) {
             continue;
@@ -543,6 +561,8 @@ function ws_wtable_retype_input_check($column, $input)
 {
     $input = is_array($input) ? $input : array();
     $type = (isset($input['type']) && is_string($input['type'])) ? $input['type'] : '';
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
 
     // Choices taken away from a status column (wtable_choices.php): its type
     // stays, and what its rows take is worked out once they are read.
@@ -669,6 +689,8 @@ function ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows =
 
     $choices = array('error' => '', 'choices' => array());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
     if (ws_wtable_choice_change($column, $check['to'])) {
         $counts = ws_wtable_choice_counts((int) $column['id'], $rows);
         $choices = ws_wtable_choice_moves($column['options']['choices'] ?? array(), $check['to']['options']['choices'], $counts['rows'], $counts['bin'], $input['choice_targets'] ?? null);
@@ -682,7 +704,11 @@ function ws_wtable_column_retype_check($viewer, $table, $column, $input, $rows =
 
     $plan = ws_wtable_retype_rows($column, $check['to'], $rows);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
     $flows = ws_wtable_retype_flows_plan($viewer, (int) $table['id'], $column, $check['to'], $locked);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
     $widgets = ws_wtable_retype_widgets_plan($viewer, (int) $table['id'], $column, $check['to'], $locked);
     $said = array('faults' => $plan['faults'], 'flows' => $flows['flows'], 'flow_faults' => $flows['faults'], 'flow_run' => $flows['run'],
         'flow_left' => $flows['left'], 'pages' => $widgets['pages'], 'page_faults' => $widgets['faults'], 'page_left' => $widgets['left']);
@@ -827,6 +853,8 @@ function ws_wtable_column_retype($viewer, $table, $column, $input)
         WHERE id = '" . (int) $column['id'] . "' AND table_id = '" . $table_id . "'");
     $rollups = ($done === false) ? null : ws_wtable_retype_rollups($table_id, $column, $check['to']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
     $widgets = ($rollups === null) ? null : ws_wtable_retype_widgets_write($check['page_writes']);
 
     if ($widgets === null) {
@@ -834,6 +862,8 @@ function ws_wtable_column_retype($viewer, $table, $column, $input)
 
         return ws_wtable_refusal('not_saved', '', 500) + array('faults' => array());
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
 
     ws_wtable_retype_flows_write($check['flow_writes']);
 

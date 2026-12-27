@@ -161,8 +161,9 @@
 - content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
-- content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event, menu): its scope, one item read again, which saves open a job
+- content-translation-owner-save-jobs.md: Translate on save for one record (product, group, offer, form, service, shipping method, mailing list, calendar event, album, photo, menu): its scope, one item read again, which saves open a job
 - content-translation-passing-error.md: A time-out or rate limit midway in an update (Google, Pinegrap AI): the texts not reached stay waiting; the scheduled Translations job skips only the failed engine's updates
+- content-translation-photo-gallery.md: Album names and photo descriptions of a Photo Gallery in the site translation: which folders and files enter, where they are drawn, which saves open a job
 - content-translation-product-answers.md: How a product's texts reach a page drawn in another language after it is drawn: variant data in the page, get_product refreshes with pg_lang, pg_tr_product_fields()
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
@@ -275,7 +276,8 @@
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
 - form-welcome-mail-at-confirmation.md: What a press on the double opt-in link mails: the commercial "joined a contact group" mail of the account or membership, and the form's own commercial "custom form submitted" mail
-- function-file-every-path.md: A function's file is loaded on every path that calls it: where the load stands, what a load in a branch does to the other branch, what the test accepts, and the places mended on 2026-12-26
+- function-file-every-path.md: A function's file is loaded on every path that calls it: where the load stands, what a load in a branch does to the other branch, and the faults mended on 2026-12-26 with who met them
+- function-file-reader.md: How the test reads that a function's file is loaded on every path that calls it: one strict pass over the product, what it follows, what gets a require_once instead, its cost
 - functions-manifest-load.md: What functions.php must load and what a caller loads itself: the test that names a use of a module outside the manifest without a load before it, how a module is taken out, which modules are worth it
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
@@ -656,6 +658,7 @@
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - webauthn-verifier.md: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, what it accepts and refuses, error codes, record fields, W3C test vectors, what a caller must do
+- widget-cart-load.md: How the cart and checkout widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-comments-load.md: How the comments widgets' two files are loaded since functions.php no longer names them: who calls pg_widget_load('comments'), what every drawn page asks without them, what it saved
 - widget-families-left.md: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
 - widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page

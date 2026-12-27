@@ -545,10 +545,14 @@ function test_sale_flags_ask_a_flow_box_asks_in_its_channel()
 	pg_assert_true(\PgTestSaleStep\ws_step_person_check($check, $owner, $graph, $start(6), true, 4)['ok']);
 }
 
-// A bulk change has no Undo after a person's Allow, and its card says so.
-function test_sale_flags_ask_a_bulk_card_says_it_stays()
+// A bulk change of a sale flag is written back by hand, so its card does not
+// say that it cannot be undone (change_way_back.php).
+function test_sale_flags_ask_a_bulk_card_says_no_lasting_word()
 {
-	pg_assert_contains("'note'         => \$asks ? lang('This cannot be undone.') : ''", pg_test_function_source('ws_changes_map'));
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+	$row = array('record_type' => 'product', 'action' => 'bulk', 'fields' => json_encode(array('type' => 'product', 'field' => 'enabled', 'value' => 1)));
+
+	pg_assert_false(ws_change_no_way_back($row, ws_change_types()));
 }
 
 // What is written is the record the person allowed, whatever a value names by then.

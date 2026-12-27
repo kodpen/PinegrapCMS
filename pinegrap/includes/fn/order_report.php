@@ -25,13 +25,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The money figures of a report row, in column order.
+ * The money figures of a report row, in column order. return_paid is what a
+ * return paid of an exchange: the first order counts it, the total does not.
  *
  * @return array figure names
  */
 function pg_order_report_figure_names()
 {
-    return array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total');
+    return array('subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'return_paid', 'total');
 }
 
 /**
@@ -60,13 +61,15 @@ function pg_order_report_sale_names()
  *                         (subtotal, tax, shipping), null when it has none
  * @param int        $gift_cards_sold the order's gift card lines in base minor
  *                         units (pg_gift_card_sales())
+ * @param int        $taken_back the goods an exchange took back, without tax,
+ *                         in base minor units (pg_order_exchange_lines())
  * @return array id, order_number, order_date and the figures as int
  */
-function pg_order_report_order($row, $cart = null, $gift_cards_sold = 0)
+function pg_order_report_order($row, $cart = null, $gift_cards_sold = 0, $taken_back = 0)
 {
     $order = pg_order_report_order_figures($row, $cart);
     $order['gift_cards_sold'] = (int) $gift_cards_sold;
-    $order['net_sales'] = $order['subtotal'] - $order['discount'] - $order['gift_cards_sold'];
+    $order['net_sales'] = $order['subtotal'] - $order['discount'] - $order['gift_cards_sold'] - (int) $taken_back;
 
     return $order;
 }
@@ -88,6 +91,9 @@ function pg_order_report_order_figures($row, $cart)
     );
 
     if (($row['status'] ?? '') !== 'incomplete') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+        $row['return_paid'] = pg_order_return_paid($row);
+
         foreach (pg_order_report_figure_names() as $name) {
             $order[$name] = pg_order_base_amount((int) round((float) ($row[$name] ?? 0)), $row);
         }
@@ -95,6 +101,7 @@ function pg_order_report_order_figures($row, $cart)
         // Without the tax its prices hold, so that one column adds up orders
         // of both rules and the figures still make the total.
         $order['subtotal'] = pg_line_amount_without_tax($row['prices_include_tax'] ?? 0, $order['subtotal'], $order['tax']);
+        $order['total'] = pg_order_base_amount(pg_order_revenue($row), $row);
 
         return $order;
     }
@@ -192,8 +199,8 @@ function pg_order_report_add($bucket, $order)
 }
 
 /**
- * The charge columns the report shows: the gift card, the card surcharge
- * and the installment charge, each only when its grand total is not zero.
+ * The charge columns the report shows: the gift card, the card surcharge,
+ * the installment charge and what returns paid, each only when its grand total is not zero.
  * Pure.
  *
  * @param array $grand the grand total bucket
@@ -203,7 +210,7 @@ function pg_order_report_charge_columns($grand)
 {
     $columns = array();
 
-    foreach (array('gift_card_discount', 'surcharge', 'installment_charges') as $figure) {
+    foreach (array('gift_card_discount', 'surcharge', 'installment_charges', 'return_paid') as $figure) {
         if ((int) ($grand[$figure] ?? 0) !== 0) {
             $columns[] = $figure;
         }
@@ -412,24 +419,32 @@ function pg_report_column_keeps($type, $value)
  * a filter adds nothing to the report, so a report saved with one still
  * opens. A field of the order's lines reads order_items, one of its
  * recipients ship_tos. $from and $to bound the orders an order date is read
- * over in the site's own time (pg_site_time_sql()).
+ * over in the site's own time (pg_site_time_sql()). The card number is
+ * compared as $user is shown it.
  *
- * @param mixed    $field the filter's field
- * @param int|null $from
- * @param int|null $to
+ * @param mixed      $field the filter's field
+ * @param int|null   $from
+ * @param int|null   $to
+ * @param array|null $user  the signed-in user: role, view_card_data
  * @return string
  */
-function pg_order_report_filter_column($field, $from = null, $to = null)
+function pg_order_report_filter_column($field, $from = null, $to = null, $user = null)
 {
     if (!is_string($field) || ($field === '')) {
         return '';
+    }
+
+    if ($field === 'card_number') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+        return pg_order_card_number_sql($user);
     }
 
     $columns = array(
         'order_number', 'transaction_id', 'authorization_code', 'special_offer_code', 'referral_source_code',
         'reference_code', 'tracking_code', 'http_referer', 'currency_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-        'payment_method', 'card_type', 'cardholder', 'card_number', 'custom_field_1', 'custom_field_2',
+        'payment_method', 'card_type', 'cardholder', 'custom_field_1', 'custom_field_2',
         'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code',
         'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'po_number',

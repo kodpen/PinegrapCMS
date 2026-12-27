@@ -63,7 +63,7 @@ function test_order_report_screen_skips_and_refuses_a_filter_with_no_field()
 {
 	$source = order_report_filters_source();
 
-	pg_assert_contains("\$operand_1 = pg_order_report_filter_column(\$filter['field'], \$site_time_from, \$site_time_to);", $source, 'the WHERE loop reads the column');
+	pg_assert_contains("\$operand_1 = pg_order_report_filter_column(\$filter['field'], \$site_time_from, \$site_time_to, \$user);", $source, 'the WHERE loop reads the column');
 	pg_assert_contains("if (\$operand_1 === '') {\n            continue;\n        }", $source, 'a filter with no column adds nothing');
 	pg_assert_contains("if (pg_order_report_filter_column(\$liveform->get_field_value('filter_' . \$i . '_field')) === '') {", $source, 'the save checks the field');
 	pg_assert_contains("lang('Please select a field for each filter.')", $source, 'with the shared message');

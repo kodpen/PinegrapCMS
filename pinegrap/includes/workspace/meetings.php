@@ -171,6 +171,8 @@ function ws_meeting_block_titles($which)
 {
     $key = ($which === 'decisions') ? 'Decisions' : 'Action items';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     return array_values(array_unique(array(ws_lower(lang($key)), ws_lower($key))));
 }
 
@@ -278,6 +280,8 @@ function ws_meeting_note_open($viewer, $event_id)
 function ws_meeting_block_rows($lines, $titles)
 {
     $count = count($lines);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     for ($i = 0; $i < $count; $i++) {
         $title = ws_block_title_line($lines[$i]);
@@ -398,6 +402,8 @@ function ws_meeting_note_read($viewer, $note, $channel)
  */
 function ws_meeting_action_task($viewer, $text, $channel, $team)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     return ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), $team));
 }
 
@@ -495,6 +501,8 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
             $out['failed'][] = $row['plain'] . ': ' . $sent['error'];
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($read['actions'] as $row) {
         if (!in_array($row['index'], $actions, true) || $row['done']) {

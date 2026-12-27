@@ -9857,7 +9857,7 @@
     function hashKinds(types) {
         var order = [
             ['message', 'violet'], ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
-            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'],
+            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'], ['label', 'teal'],
             ['product', 'amber'], ['product_group', 'amber'],
             ['contact', 'blue'], ['user_account', 'blue'], ['erp_account', 'blue'],
             ['invoice', 'rose'], ['waybill', 'rose'], ['receipt', 'rose'], ['edoc', 'rose'],
@@ -12000,6 +12000,14 @@
             row.appendChild(face);
 
             meta.appendChild(el('b', '', note.sender ? note.sender.name : ''));
+            // Written through the person's OAuth connection, as a message says it.
+            if (note.via) {
+                var via = el('span', 'badge rounded-pill ws-via-badge', t('via_badge', note.via));
+
+                via.title = via.textContent;
+                meta.appendChild(via);
+            }
+
             meta.appendChild(el('span', '', note.time));
 
             if (note.edited) {
@@ -24257,6 +24265,24 @@
             box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : t(agent ? 'mcp_agent_changes' : heading)));
 
             message.changes.forEach(function (change) {
+                // The steps of a chain stand on one card, at its first step
+                // (pg_assistant_chain.js).
+                if (change.chain) {
+                    if (change.chain.card && window.pgAssistantChain) {
+                        box.appendChild(window.pgAssistantChain.card(change.chain.card, {
+                            done: function () { self.sync(); },
+                            found: function (found) {
+                                var place = el('div');
+                                self.foundNode(place, place, found);
+
+                                return place;
+                            }
+                        }));
+                    }
+
+                    return;
+                }
+
                 var card = el('div', 'ws-draft ws-change ws-change-' + change.status + ' ws-change-do-' + change.action);
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
@@ -24584,6 +24610,18 @@
                             self.jumpTo(change.decision_id);
                         });
                         done.appendChild(see);
+                    }
+
+                    // The document it made, by its name to who may open it.
+                    if (change.made) {
+                        var made = el(change.made.url ? 'a' : 'span', '', change.made.text);
+
+                        if (change.made.url) {
+                            made.href = change.made.url;
+                        }
+
+                        done.appendChild(document.createTextNode((change.flow_id || change.decision_id) ? '\u00A0· ' : ''));
+                        done.appendChild(made);
                     }
 
                     card.appendChild(done);
@@ -29308,7 +29346,7 @@
             head.appendChild(document.createTextNode(card.only_you));
             box.appendChild(head);
             box.appendChild(el('div', 'ws-talk-ask-question', card.question));
-            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.waits));
+            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.memory + ' ' + card.waits));
             foot.appendChild(yes);
             foot.appendChild(no);
             foot.appendChild(el('span', 'ws-talk-ask-once', card.once));
@@ -40304,8 +40342,9 @@
             // to be written in when the note is opened.
             if (note.claude_state === 'answered' || note.claude_state === 'waiting') {
                 var claudeTag = el('span', 'ws-nb-item-claude ws-nb-item-claude-' + note.claude_state);
-                claudeTag.appendChild(icon('bi-stars'));
-                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : 'notes_claude_working')));
+                claudeTag.appendChild(icon(note.claude_waits ? 'bi-hourglass-split' : 'bi-stars'));
+                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : (note.claude_waits ? 'notes_claude_held' : 'notes_claude_working'))));
+                claudeTag.title = note.claude_waits || '';
                 meta.appendChild(claudeTag);
             }
 
@@ -41028,9 +41067,12 @@
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                    var held = waiting.length ? (waiting[0].waits || '') : '';
+
+                    line.querySelector('.spinner-border').classList.toggle('d-none', held !== '');
+                    words.textContent = held || ((aiWaiting.length && aiWaiting.length === waiting.length)
                         ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
-                        : t('notes_claude_waiting');
+                        : t('notes_claude_waiting'));
                 }
             }
 
@@ -41051,6 +41093,12 @@
                         return api('ws_note_claude_deliver', { note_id: note.id, request_id: request.id }).then(function (data) {
                             if (request.status === 'failed' && request.error) {
                                 toast(request.error, 'warning');
+                            }
+
+                            // What it proposed or made stands in the asker's
+                            // talk, which the Assistant column may show.
+                            if (window.pgAssistantPanel) {
+                                window.pgAssistantPanel.catchUp(request.agent);
                             }
 
                             return data;

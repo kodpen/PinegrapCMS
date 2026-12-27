@@ -1,6 +1,6 @@
 ---
 name: api-storefront-idempotency-key
-description: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm (SF4) needs
+description: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm needs
 ---
 
 ## Whose is an Idempotency-Key on a storefront route?
@@ -14,7 +14,7 @@ description: Whose Idempotency-Key it is on a storefront route: the customer's s
 - Signing out (`ended_token`) takes a token whose hour is over or whose session ended.
 - A valid customer token beside a dead cart token is answered from the customer's own records: the retry of the call that joined the cart.
 
-## What does the checkout have to add?
+## What does the confirm have to add?
 - A confirm closes the cart, so its retry comes with a token that answers 410. That one route needs its record given back to the holder of the right token of the ordered cart: a mark on its row, read where `api_storefront_cart_of_token()` is asked. No other route gets the mark.
 
 ## Tests?

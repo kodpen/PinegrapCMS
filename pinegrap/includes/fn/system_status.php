@@ -5139,8 +5139,9 @@ function get_system_status_checks()
     ) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 
-        if (function_exists('ws_mail_fetch_health') && ws_enabled() && ws_mail_ready()) {
+        if (ws_enabled() && ws_mail_ready()) {
 
             $mail_health = ws_mail_fetch_health((array) db_items("SELECT * FROM ws_mail_boxes WHERE enabled = 1 ORDER BY name"), time());
 

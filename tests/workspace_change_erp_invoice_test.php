@@ -130,6 +130,7 @@ function test_workspace_change_erp_invoice_what_stands_in_the_way()
 		array('issue', '$GLOBALS["site"]["credit"] = "Past the limit.";', 'Past the limit.', ''),
 		array('issue', '$GLOBALS["site"]["off"] = true;', 'The ERP module is off.', ''),
 		array('edocument', '$GLOBALS["site"]["provider"] = "x"; $GLOBALS["invoice"]["status"] = "issued"; $GLOBALS["invoice"]["edoc_status"] = "sent";', 'Already sent.', 'already'),
+		array('edocument', '$GLOBALS["site"]["provider"] = "x"; $GLOBALS["invoice"]["status"] = "issued"; $GLOBALS["site"]["lost"] = true;', 'The last send of this invoice ended without an answer, so the document may already be at the e-document provider. Look there first; when it is not there, send it on the invoice\'s own screen.', ''),
 		array('email', '$GLOBALS["invoice"]["status"] = "issued"; $GLOBALS["account"]["email"] = "";', 'No address.', ''),
 	);
 	$scene = '$out = array(); $kept = array($GLOBALS["invoice"], $GLOBALS["lines"], $GLOBALS["account"], $GLOBALS["site"]);';
@@ -204,7 +205,15 @@ function test_workspace_change_erp_invoice_tells_the_truth_about_undoing()
 	pg_assert_contains('e-mails it to buyer@example.test by itself', $ran['out'][3], 'the site\'s own e-mail is told');
 	pg_assert_same('invoice has no way back.', $ran['out'][4], 'none while an e-document is waited for');
 	pg_assert_same(array('', ''), array_slice($ran['out'], 5), 'nor to an account that takes none');
-	pg_assert_same(array('create'), pg_test_ws_change_types()['erp_invoice']['goes_back']);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+	$lasting = array();
+
+	foreach (array('create', 'issue', 'edocument', 'email') as $action) {
+		$lasting[$action] = ws_change_no_way_back(array('record_type' => 'erp_invoice', 'action' => $action, 'fields' => '[]'), pg_test_ws_change_types());
+	}
+
+	pg_assert_same(array('create' => false, 'issue' => true, 'edocument' => true, 'email' => true), $lasting);
 }
 
 // A press runs in a request that has not opened the invoice's screen.

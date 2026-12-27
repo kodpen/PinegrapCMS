@@ -37,7 +37,8 @@ define('PG_CUSTOMER_RHYTHM_CUSTOMER_ORDERS', 1000);
 
 /**
  * The order that counts as the customer coming back after their last
- * reminder (H13): the first of their own orders (not a marketplace order)
+ * reminder (H13): the first of their own orders (not a marketplace order,
+ * and not an exchange of an earlier one)
  * placed after the reminder and at most 14 days after it. Null when there
  * was no reminder, one already counted, or no such order. Pure.
  *
@@ -54,13 +55,14 @@ function pg_customer_rhythm_came_back($orders, $reminded_at, $came_back_order_id
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $end = $reminded_at + (PG_CUSTOMER_RHYTHM_CAME_BACK_DAYS * 86400);
     $found = null;
 
     foreach ((array) $orders as $order) {
         $time = (int) $order['order_date'];
 
-        if ((isset($order['type']) && ((string) $order['type'] === 'marketplace')) || ($time <= $reminded_at) || ($time > $end)) {
+        if ((isset($order['type']) && ((string) $order['type'] === 'marketplace')) || !pg_order_is_own_sale($order) || ($time <= $reminded_at) || ($time > $end)) {
             continue;
         }
 
@@ -1076,7 +1078,7 @@ function _pg_customer_rhythm_orders_read($where, $params)
 {
     $columns = array('id', 'order_date', 'total', 'currency_code', 'status', 'billing_email_address', 'contact_id');
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }

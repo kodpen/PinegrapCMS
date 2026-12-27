@@ -466,6 +466,10 @@ function local_sale_reprice($order_id, $account_id = 0, $exempt = false, $includ
     );
 
     foreach ((array) $rows as $row) {
+        if ($account_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        }
+
         $terms = ($account_id > 0) ? erp_account_price_terms($account_id, (int) $row['product_id']) : null;
         $untaxed_rate = pg_local_order_untaxed_rate($row, $exempt, $include);
         $pick = local_sale_line_price($row, $terms, $untaxed_rate);

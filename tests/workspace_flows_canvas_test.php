@@ -1073,7 +1073,7 @@ function test_workspace_flows_canvas_run_answer_is_the_api_shape()
 		array('node_id' => 'task_1', 'status' => 'waiting', 'outcome' => '', 'effect' => 'task:41', 'attempt' => '1', 'ready_at' => '1792000000', 'claimed_at' => '1792000001', 'finished_at' => '0', 'result' => ws_flow_result_pack('task T-41 opened', array('task_id' => 41))),
 	);
 
-	$full = ws_api_flow_run_present(array('id' => 4), $run, 2, $steps, $graph);
+	$full = ws_api_flow_run_present(array('id' => 4, 'role' => 0, 'member' => true, 'contacts' => true, 'ecommerce' => true), $run, 2, $steps, $graph);
 	$brief = ws_api_flow_run_present(array('id' => 9), $run, 2);
 
 	pg_assert_same(array_keys(ws_api_flow_run_schema()), array_keys($full), 'run fields');

@@ -21,6 +21,9 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/workspace_flow_quick_test.php');
 require_once(__DIR__ . '/workspace_flow_api_templates_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flow_ready.php');

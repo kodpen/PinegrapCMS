@@ -268,7 +268,7 @@ function pg_panel_designer($request, $action)
     // above does not open them to a content-level operator. The answer is
     // JSON whatever PHP reports on the way (pg_error_json_action()): the
     // editor reads it with JSON.parse().
-    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
+    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_look_check', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
                             'ai_set', 'ai_set_apply', 'ai_set_revert', 'ai_check_tree', 'ai_check_save', 'ai_tab_open'), true)) {
         respond(pg_error_json_action(function () use ($sub, $request, $user) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
@@ -322,6 +322,7 @@ function pg_panel_designer($request, $action)
             $co_page  = isset($request['page_id'])     ? (int)$request['page_id']        : 0;
             // A page the editor does not open for this person is no page here.
             if (!pg_designer_page_opens($co_page, $user)) $co_page = 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             if (!pg_collab_ready()) {
                 // No schema yet: the editor behaves exactly as it did
                 // before this feature existed.
@@ -464,6 +465,7 @@ function pg_panel_designer($request, $action)
         // Closing the editor. Explicit so the next person does not have to
         // wait out the staleness window; a crash still resolves on its own.
         case 'leave':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             pg_collab_leave(isset($request['session_key']) ? (string)$request['session_key'] : '');
             respond(array('status' => 'success'));
             break;
@@ -472,6 +474,7 @@ function pg_panel_designer($request, $action)
         // page being left before claiming the next one, so a colleague can
         // pick it up immediately.
         case 'lock_release':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             pg_collab_release_page(
                 isset($request['session_key']) ? (string)$request['session_key'] : '',
                 isset($request['page_id']) ? (int)$request['page_id'] : 0);
@@ -484,6 +487,7 @@ function pg_panel_designer($request, $action)
         // is deliberately NOT gated on the lock. Bounded to one property
         // on one node, so it cannot become a way around the lock.
         case 'note_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             if (!pg_collab_note_save(
                     isset($request['page_id']) ? (int)$request['page_id'] : 0,
                     isset($request['node_id']) ? (string)$request['node_id'] : '',
@@ -513,6 +517,7 @@ function pg_panel_designer($request, $action)
             if (!is_array($nf_row) || pg_designer_page_access($nf_row, $user) === 'hidden') {
                 respond(array('status' => 'error', 'message' => lang('Permission denied.')));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             respond(array(
                 'status'  => 'success',
                 'page_id' => $nf_page,
@@ -781,7 +786,7 @@ function pg_panel_designer($request, $action)
             // come back with its assets.
             require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
             if (pg_recycle_ready() == false) {
-                respond(array('status' => 'error', 'message' => lang('The recycle bin is not available. Delete the page from the pages list instead.')));
+                respond(array('status' => 'error', 'message' => lang('The Recycle Bin is not available. Delete the page from the pages list instead.')));
             }
             $folders_that_user_has_access_to = ($user['role'] == 3) ? get_folders_that_user_has_access_to($user['id']) : array();
             // Replies on its own: {status, binned, errors, message}.

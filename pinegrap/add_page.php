@@ -388,29 +388,17 @@ if (!$_POST) {
         }
     }
 
-    $sql_style_fields = "";
-    $sql_style_values = "";
-    $style_values = array();
-    
     // if user role is Administrator, Designer, or Manager, then allow user to set style and mobile style for folder
     if ($user['role'] < 3) {
         // A style deleted while the form was open, or one the pickers do
         // not offer, would leave the page without regions.
         pg_page_form_refuse($liveform_add_page, pg_page_form_style_errors($_POST), $form_url);
-
-        $sql_style_fields =
-            "page_style,
-            mobile_style_id,";
-
-        $sql_style_values =
-            "?,
-            ?,";
-
-        $style_values = array((string) (int) ($_POST['style'] ?? 0), (string) (int) ($_POST['mobile_style_id'] ?? 0));
     } else {
         // The style pickers are not shown: the page inherits its folder's.
         $_POST['style'] = 0;
     }
+
+    $style_values = pg_page_form_new_page_styles($user['role'], $_POST);
 
     $type = $_POST['type'];
 
@@ -454,7 +442,8 @@ if (!$_POST) {
             page_search_keywords,
             page_timestamp,
             page_user,
-            $sql_style_fields
+            page_style,
+            mobile_style_id,
             page_title,
             page_meta_description,
             comments_disallow_new_comment_message,
@@ -471,7 +460,8 @@ if (!$_POST) {
             '',
             UNIX_TIMESTAMP(),
             ?,
-            $sql_style_values
+            ?,
+            ?,
             ?,
             ?,
             ?,

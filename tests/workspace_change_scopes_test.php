@@ -67,7 +67,7 @@ function workspace_change_scopes_test_no_record()
 		// Words of the record's own.
 		'images', 'address', 'keywords', 'search_keywords', 'answers', 'words', 'fields.form_new', 'cells', 'paragraphs', 'checklist', 'checklist_add',
 		'options.product_attribute', 'remove_options', 'option_colors', 'option_pictures', 'option_meanings', 'choices', 'lists', 'tracking_numbers', 'parcels', 'steps', 'role', 'code',
-		'member_id', 'base_rates', 'first_item_excluded', 'offered_on', 'handling_on', 'transit_on', 'excluded_transit_dates', 'shipping_cutoffs', 'weekdays',
+		'member_id', 'base_rates', 'first_item_excluded', 'offered_on', 'handling_on', 'transit_on', 'excluded_transit_dates', 'days_out_of_use', 'shipping_cutoffs', 'weekdays',
 		// A tax's name and rate, typed on its zone.
 		'taxes.tax_zone',
 		// Codes of countries and states, no record of the store.

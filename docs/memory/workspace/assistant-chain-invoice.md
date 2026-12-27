@@ -26,6 +26,7 @@ description: The invoice kind an assistant proposes (a draft from words, issue, 
 
 ## What does the card say about undoing?
 - Draft: it has no number, and is changed or deleted on its own screen. Issue: no way back; taken back with a cancellation or a return invoice. E-document and e-mail: not taken back by a press.
+- After a send the provider never answered (a stalled row, or the driver's `send_lost`) the card refuses and names the invoice's own screen: a second send could write a second document, and a card cannot say that somebody looked at the provider.
 
 ## Where does a further invoice action go?
 - In this file: its refusal in `ws_erp_invoice_read()`, its sentences in `ws_erp_invoice_words()`, its warning in `ws_erp_invoice_warning()`; then the action in the catalogue.

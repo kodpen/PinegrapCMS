@@ -470,6 +470,8 @@ function ws_plan_grid($user_ids, $from, $to, $extra = null, $exclude_task_id = 0
 
     $span_events = (($span_from !== $from) || ($span_to !== $to)) ? ws_events_between($span_from, $span_to) : $events;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     foreach ($user_ids as $user_id) {
         $capacity = ws_capacity($user_id);
         $person_departments = $departments[$user_id] ?? array();
@@ -1431,6 +1433,8 @@ function ws_event_save_check($viewer, $data)
     $meeting_url = null;
 
     if (array_key_exists('meeting_url', $data) && ws_meetings_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         $meeting_url = ws_meeting_url_clean($data['meeting_url']);
 
         if ($meeting_url === false) {
@@ -1682,6 +1686,8 @@ function ws_event_save($viewer, $data)
     }
 
     if (ws_meetings_ready() && ($event_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         ws_meeting_link_set($event_id, $current, ($meeting_url !== null) ? $meeting_url : (string) ($current['meeting_url'] ?? ''), $all_day ? 0 : $starts_at);
     }
 

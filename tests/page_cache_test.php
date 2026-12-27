@@ -123,6 +123,8 @@ function test_page_cache_decide_lets_an_anonymous_page_through()
 {
 	pg_assert_same(array('cacheable' => true, 'reason' => ''), pg_page_cache_decide(page_cache_test_request()));
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('method' => 'HEAD')))['cacheable'], 'HEAD');
+	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('cookies' => array('pg_consent' => '1.a1.m0'))))['cacheable'], 'the cookie notice is answered');
+	pg_assert_same('', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array('pg_consent' => '1.a1.m0')))), 'and the router serves the copy');
 	pg_assert_true(pg_page_cache_decide(page_cache_test_request(array('get' => array(), 'set_cookies' => array(), 'cookies' => array())))['cacheable'], 'home, first visit');
 }
 
@@ -142,7 +144,6 @@ function test_page_cache_decide_reasons()
 		// must not keep that page and hand it to everyone else.
 		'maintenance' => array('maintenance' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
-		'consent' => array('cookies' => array('pg_consent' => '1.a1.m0')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
 		'session' => array('session' => array('software' => array('token' => 'x'), 'ecommerce' => array('currency_id' => 2))),
 		'set_cookie' => array('set_cookies' => array('PHPSESSID', 'software[number_of_visits]')),
@@ -280,7 +281,6 @@ function test_page_cache_serve_check_bypass_reasons()
 		'authorization' => array('authorization' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
-		'consent' => array('cookies' => array('pg_consent' => 'a')),
 		'mobile' => array('mobile' => true),
 		'maintenance' => array('maintenance' => true),
 	);
@@ -755,7 +755,7 @@ function test_page_cache_ws_change_dirties()
 	$clean = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'task', 'task_note', 'task_file', 'note',
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
-		'booking', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
+		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
 		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
 		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval',
 		'board_column', 'board_statuses', 'board_field', 'board_import',

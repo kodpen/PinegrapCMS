@@ -76,106 +76,105 @@ function erp_held_deposit_ordinary_sql($alias)
 }
 
 /**
- * Whether a standing exchange difference of its currency (fx_square, or the
- * deposits' own, fx_square_held) counted a ledger row, as SQL. As erp_fx_square_holds(): one written after the row, and
- * after no other that still stood then and was taken back since.
- *
- * @param string $alias  the alias of the ledger row
- * @param string $as_of  Y-m-d, already checked; '' for now
- * @return string
- */
-function erp_held_deposit_squared_sql($alias, $as_of = '')
-{
-    $by = function ($row) use ($as_of) {
-        return ($as_of !== '') ? ' AND ' . $row . ".doc_date <= '" . escape($as_of) . "'" : '';
-    };
-    $square = function ($row) use ($alias, $by) {
-        return "SELECT 1 FROM erp_account_transactions " . $row . " INNER JOIN erp_account_transactions " . $row . "k ON " . $row . "k.id = " . $row . ".doc_id AND " . $row . "k.currency = " . $alias . ".currency
-                    WHERE " . $row . ".account_id = " . $alias . ".account_id AND " . $row . ".kind = 'fx_diff' AND " . $row . ".doc_type IN ('fx_square', 'fx_square_held') AND " . $row . ".id > " . $alias . ".id" . $by($row);
-    };
-    $undone = function ($row, $more = '') use ($by) {
-        return "EXISTS (SELECT 1 FROM erp_account_transactions " . $row . "c WHERE " . $row . "c.kind = 'fx_diff' AND " . $row . "c.doc_type = 'cancel' AND " . $row . "c.doc_id = " . $row . ".id" . $by($row . 'c') . $more . ")";
-    };
-
-    return "EXISTS (" . $square('hq') . " AND NOT " . $undone('hq') . "
-                    AND NOT EXISTS (" . $square('hj') . " AND hj.id < hq.id AND " . $undone('hj', ' AND hjc.id > hq.id') . "))";
-}
-
-/**
- * What a deposit's row still stands for in the home currency, as SQL: its value
- * less what documents took.
- *
- * What was given back stands on a row of its own at the rate of its day. Once
- * the difference between the two rates is written (fx_square), the deposit's
- * part of it is the deposit's too: what is left is then the unreturned part at
- * the deposit's own rate, beside the counted rows that gave the rest back. So
- * nothing is left of one that went back whole, to the last minor unit.
- *
- * @param string $alias  the alias of erp_account_transactions
- * @param string $as_of  Y-m-d, already checked; '' for now
- * @return string
- */
-function erp_held_deposit_base_sql($alias, $as_of = '')
-{
-    $day = ($as_of !== '') ? " AND %s.doc_date <= '" . escape($as_of) . "'" : '';
-    $counted = function ($column) use ($alias, $as_of, $day) {
-        return "COALESCE((SELECT SUM(hb." . $column . ") FROM erp_cash_transactions hg
-                INNER JOIN erp_account_transactions hb ON hb.doc_type = hg.doc_type AND hb.doc_id = hg.id
-                WHERE hg.account_id = " . $alias . ".account_id AND " . erp_held_deposit_tie_sql('hg') . " = " . $alias . ".doc_id" . str_replace('%s', 'hb', $day) . "
-                  AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions hc
-                      WHERE hc.doc_type = 'cancel' AND hc.doc_id = hg.id" . str_replace('%s', 'hc', $day) . ")
-                  AND " . erp_held_deposit_squared_sql('hb', $as_of) . "), 0)";
-    };
-    $plain = $alias . ".amount_base - " . erp_held_deposit_free_sql($alias, $as_of, 'amount_base');
-    $unit = pg_currency_minor_step(erp_base_currency());
-
-    return "IF(" . $alias . ".held_deposit = 1 AND " . $alias . ".currency <> '" . escape(erp_base_currency()) . "' AND " . $counted('amount') . " > 0,
-            ROUND(" . $alias . ".amount_base * 1.0 * (" . $alias . ".amount - " . erp_held_deposit_free_sql($alias, $as_of) . " - " . $counted('amount') . ") / " . $alias . ".amount / " . $unit . ") * " . $unit . " + " . $counted('amount_base') . ",
-            " . $plain . ")";
-}
-
-/**
  * The ledger position, debit less credit, that an account holds as deposits,
- * as SQL: negative while its own money is held, '0' before the site's update.
- * In the base currency with the deposits' part of the exchange differences
- * (erp_held_deposit_base_sql()): the rest of the balance is ordinary money.
+ * without the exchange differences, as SQL.
  *
  * @param string $account_id  a number, or the column that names the account
  * @param string $currency    '' for all of it in the base currency
  * @param string $as_of       Y-m-d, already checked; '' for now
+ * @return string  a statement of its own
+ */
+function erp_held_deposit_rows_sql($account_id, $currency = '', $as_of = '')
+{
+    $column = ($currency === '') ? 'amount_base' : 'amount';
+
+    return "SELECT COALESCE(SUM(IF(hp.direction = 'debit', 1, -1) * (hp." . $column . " - " . erp_held_deposit_free_sql('hp', $as_of, $column) . ")), 0)
+        FROM erp_account_transactions hp
+        WHERE hp.account_id = " . $account_id . " AND hp.held_deposit > 0"
+            . (($currency !== '') ? " AND hp.currency = '" . escape($currency) . "'" : '')
+            . (($as_of !== '') ? " AND hp.doc_date <= '" . escape($as_of) . "'" : '');
+}
+
+/**
+ * The position an account holds as deposits in the base currency, as SQL for
+ * a list of accounts: negative while its own money is held, '0' before the
+ * site's update. It has the deposits' part of the exchange differences: the
+ * rest of the balance is ordinary money.
+ *
+ * That part is worked out here and stands in the SQL as figures. What gave a
+ * deposit back is named on till rows without an index for it, and asked inside
+ * the list's query it was looked for once for each deposit.
+ *
+ * @param string $column  the column that names the account
  * @return string
  */
-function erp_held_deposit_position_sql($account_id, $currency = '', $as_of = '')
+function erp_held_deposit_position_sql($column)
 {
     if (!erp_held_deposit_ready()) {
         return '0';
     }
 
-    $worth = ($currency === '') ? erp_held_deposit_base_sql('hp', $as_of) : 'hp.amount - ' . erp_held_deposit_free_sql('hp', $as_of);
+    $cases = '';
 
-    return "(SELECT COALESCE(SUM(IF(hp.direction = 'debit', 1, -1) * (" . $worth . ")), 0)
-        FROM erp_account_transactions hp
-        WHERE hp.account_id = " . $account_id . " AND hp.held_deposit > 0"
-            . (($currency !== '') ? " AND hp.currency = '" . escape($currency) . "'" : '')
-            . (($as_of !== '') ? " AND hp.doc_date <= '" . escape($as_of) . "'" : '') . ")";
+    foreach (erp_held_deposit_differences_by_account() as $account_id => $part) {
+        $cases .= ' WHEN ' . $account_id . ' THEN ' . $part;
+    }
+
+    return '((' . erp_held_deposit_rows_sql($column) . ')' . (($cases !== '') ? ' + CASE ' . $column . $cases . ' ELSE 0 END' : '') . ')';
 }
 
 /**
- * erp_held_deposit_position_sql() of one account.
+ * The deposits' part of the exchange differences that stand, by account. Only
+ * accounts with a difference and a deposit that was given back are read.
+ *
+ * @return array  account id => debit less credit, base currency; none at 0
+ */
+function erp_held_deposit_differences_by_account()
+{
+    $account_ids = array_map('intval', array_column((array) db_items("SELECT DISTINCT s.account_id FROM erp_account_transactions s WHERE s.doc_type IN ('fx_square', 'fx_square_held')"), 'account_id'));
+    $unit = pg_currency_minor_step(erp_base_currency());
+    $parts = array();
+
+    foreach (array_chunk($account_ids, 500) as $chunk) {
+        foreach (erp_held_deposit_read($chunk) as $account_id => $read) {
+            $worth = erp_held_deposit_worth($read[0], $read[1], $unit);
+
+            if ($worth['base'] !== $worth['rows']) {
+                $parts[$account_id] = $worth['base'] - $worth['rows'];
+            }
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * The ledger position, debit less credit, that one account holds as deposits.
+ * In the base currency with the deposits' part of the exchange differences
+ * (erp_held_deposit_worth()).
  *
  * @param int    $account_id
- * @param string $currency
- * @param string $as_of
+ * @param string $currency  '' for all of it in the base currency
+ * @param string $as_of     Y-m-d, '' for now
  * @param bool   $lock  a locking read, which sees what was committed since the
  *                      caller's transaction took its first plain read
  * @return int
  */
 function erp_held_deposit_position($account_id, $currency = '', $as_of = '', $lock = false)
 {
-    // The fragment without its brackets is a statement of its own.
-    return erp_held_deposit_ready()
-        ? (int) db_value(substr(erp_held_deposit_position_sql((string) (int) $account_id, $currency, $as_of), 1, -1) . ($lock ? ' LOCK IN SHARE MODE' : ''))
-        : 0;
+    $account_id = (int) $account_id;
+
+    if (!erp_held_deposit_ready()) {
+        return 0;
+    }
+
+    if ($currency !== '') {
+        return (int) db_value(erp_held_deposit_rows_sql((string) $account_id, $currency, $as_of) . ($lock ? ' LOCK IN SHARE MODE' : ''));
+    }
+
+    $read = erp_held_deposit_read(array($account_id), '', $lock)[$account_id] ?? array(array(), array());
+
+    return erp_held_deposit_worth($read[0], $read[1], pg_currency_minor_step(erp_base_currency()), $as_of)['base'];
 }
 
 /**
@@ -193,12 +192,7 @@ function erp_held_deposit_on($account_id, $currency)
 
 /**
  * Where an account's deposits in one foreign currency stand, debit less
- * credit: the sum in it, and their home value as erp_held_deposit_base_sql()
- * counts it.
- *
- * Asked at every posting on an account with a deposit, so its movements are
- * read once here. The SQL looks for what gave a deposit back among all the
- * account's till rows, once for each deposit.
+ * credit: the sum in it, and their home value.
  *
  * @param int    $account_id
  * @param string $currency
@@ -209,61 +203,141 @@ function erp_held_deposit_on($account_id, $currency)
  */
 function erp_held_deposit_in_currency($account_id, $currency, $rows)
 {
-    $settled = 'e.account_txn_id = t.id';
-    $moves = (array) db_items("SELECT t.id, t.doc_id, t.held_deposit, IF(t.direction = 'debit', 1, -1) AS side, t.amount, t.amount_base, t.doc_date,
-            IF(t.held_deposit = 1, " . pg_erp_settled_sql($settled) . ", 0) AS taken,
-            IF(t.held_deposit = 1, " . pg_erp_settled_sql($settled, '', 'amount_base') . ", 0) AS taken_base,
-            IF(t.held_deposit = 2, (SELECT " . erp_held_deposit_tie_sql('g') . " FROM erp_cash_transactions g WHERE g.id = t.doc_id AND g.doc_type = t.doc_type
-                AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = g.id)), 0) AS gives_back
-        FROM erp_account_transactions t
-        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit > 0 AND " . $rows . "
-        ORDER BY t.id ASC");
-    $squares = (array) db_items("SELECT s.id, COALESCE((SELECT MAX(c.id) FROM erp_account_transactions c WHERE c.kind = 'fx_diff' AND c.doc_type = 'cancel' AND c.doc_id = s.id), 0) AS undone
-        FROM erp_account_transactions s INNER JOIN erp_account_transactions k ON k.id = s.doc_id AND k.currency = '" . escape($currency) . "'
-        WHERE s.account_id = '" . (int) $account_id . "' AND s.kind = 'fx_diff' AND s.doc_type IN ('fx_square', 'fx_square_held')
-        ORDER BY s.id ASC");
-
+    list($moves, $squares) = erp_held_deposit_read(array($account_id), $rows)[(int) $account_id] ?? array(array(), array());
     $worth = erp_held_deposit_worth($moves, $squares, pg_currency_minor_step(erp_base_currency()));
-    $worth['taken_date'] = $moves ? (string) db_value("SELECT MAX(s.doc_date) FROM " . pg_erp_settlement_days_sql('e.account_txn_id IN (' . implode(',', array_map('intval', array_column($moves, 'id'))) . ')') . " s") : '';
 
-    return $worth;
+    foreach ($moves as $move) {
+        $worth['taken_date'] = max(array_merge(array($worth['taken_date'] ?? ''), array_column($move['taken'], 'doc_date')));
+    }
+
+    return $worth + array('taken_date' => '');
 }
 
 /**
- * erp_held_deposit_in_currency() from what was read. Pure.
+ * The deposits of accounts, what closed them, what documents took of them and
+ * the differences that count them, each read once with its day.
  *
- * @param array $moves    the deposits and what closed them, by id: id, doc_id,
- *                        held_deposit, side (1 or -1), amount, amount_base,
- *                        doc_date, taken, taken_base, gives_back (the
- *                        deposit's till row)
- * @param array $squares  the differences that count deposits, by id: id and
- *                        undone, the row that turned it round, 0 while it stands
- * @param int   $unit     the home currency's smallest unit
- * @return array amount, base, last_id, last_date
+ * What was given back stands on a row of its own at the rate of its day. Once
+ * the difference between the two rates is written (fx_square_held, or an older
+ * fx_square), the deposit's part of it is the deposit's too
+ * (erp_held_deposit_worth()).
+ *
+ * @param int[]  $account_ids
+ * @param string $rows  a condition over t, '' for every currency
+ * @param bool   $lock  erp_held_deposit_position()
+ * @return array account id => [moves, squares] of erp_held_deposit_worth(); no
+ *               account without a deposit
  */
-function erp_held_deposit_worth(array $moves, array $squares, $unit)
+function erp_held_deposit_read(array $account_ids, $rows = '', $lock = false)
 {
+    $account_ids = array_filter(array_map('intval', $account_ids));
+    $moves = array();
+    $found = array();
+    $locking = $lock ? ' LOCK IN SHARE MODE' : '';
+
+    if (!$account_ids) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT t.id, t.account_id, t.doc_id, t.held_deposit, IF(t.direction = 'debit', 1, -1) AS side, t.currency, t.amount, t.amount_base, t.doc_date,
+            IF(t.held_deposit = 2, (SELECT " . erp_held_deposit_tie_sql('g') . " FROM erp_cash_transactions g WHERE g.id = t.doc_id AND g.doc_type = t.doc_type), 0) AS gives_back,
+            IF(t.held_deposit = 2 AND t.doc_type <> 'cancel', (SELECT MIN(c.doc_date) FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id), NULL) AS cancelled_on
+        FROM erp_account_transactions t
+        WHERE t.account_id IN (" . implode(',', $account_ids) . ") AND t.held_deposit > 0" . (($rows !== '') ? ' AND ' . $rows : '') . "
+        ORDER BY t.id ASC" . $locking) as $move) {
+        $moves[(int) $move['id']] = $move + array('taken' => array());
+    }
+
+    foreach ($moves ? (array) db_items("SELECT s.account_txn_id, s.doc_date, s.amount, s.amount_base
+        FROM " . pg_erp_settlement_days_sql('e.account_txn_id IN (' . implode(',', array_keys($moves)) . ')') . " s") : array() as $taken) {
+        $moves[(int) $taken['account_txn_id']]['taken'][] = $taken;
+    }
+
+    foreach ($moves as $id => $move) {
+        $found[(int) $move['account_id']][0][$id] = $move;
+        $found[(int) $move['account_id']][1] = array();
+    }
+
+    foreach ($found ? (array) db_items("SELECT s.id, s.account_id, s.doc_date, k.currency, COALESCE(c.id, 0) AS undone, COALESCE(c.doc_date, '') AS undone_on
+        FROM erp_account_transactions s
+        INNER JOIN erp_account_transactions k ON k.id = s.doc_id
+        LEFT JOIN erp_account_transactions c ON c.kind = 'fx_diff' AND c.doc_type = 'cancel' AND c.doc_id = s.id
+        WHERE s.account_id IN (" . implode(',', array_keys($found)) . ") AND s.kind = 'fx_diff' AND s.doc_type IN ('fx_square', 'fx_square_held')
+        ORDER BY s.id ASC" . $locking) : array() as $square) {
+        $found[(int) $square['account_id']][1][] = $square;
+    }
+
+    return $found;
+}
+
+/**
+ * What the deposits come to, from what was read. What is left of one whose
+ * difference is written is its unreturned part at its own rate, beside the
+ * counted rows that gave the rest back: nothing is left of one that went back
+ * whole, to the last minor unit. Pure.
+ *
+ * @param array  $moves    the deposits and what closed them, by id: id, doc_id,
+ *                         held_deposit, side (1 or -1), currency, amount,
+ *                         amount_base, doc_date, gives_back (the deposit's till
+ *                         row), cancelled_on, taken (what documents took and
+ *                         gave back: doc_date, amount, amount_base)
+ * @param array  $squares  the differences that count deposits, by id: id,
+ *                         doc_date, currency, undone (the row that turned it
+ *                         round, 0 for none) and undone_on
+ * @param int    $unit     the home currency's smallest unit
+ * @param string $as_of    Y-m-d, '' for now
+ * @return array amount, base, rows (base without the deposits' part of the
+ *               differences), last_id, last_date
+ */
+function erp_held_deposit_worth(array $moves, array $squares, $unit, $as_of = '')
+{
+    $by = function ($day) use ($as_of) {
+        return ($as_of === '') || ((string) $day <= $as_of);
+    };
+    $standing = array();
+
+    foreach ($squares as $square) {
+        if ($by($square['doc_date'])) {
+            $standing[strtoupper((string) $square['currency'])][] = array('id' => $square['id'], 'undone' => $by($square['undone_on']) ? $square['undone'] : 0);
+        }
+    }
+
     $given = array();
 
     foreach ($moves as $move) {
-        if (((int) $move['gives_back'] > 0) && erp_held_deposit_squared((int) $move['id'], $squares)) {
+        if (((int) $move['gives_back'] > 0) && $by($move['doc_date']) && (((string) $move['cancelled_on'] === '') || !$by($move['cancelled_on']))
+            && erp_held_deposit_squared((int) $move['id'], $standing[strtoupper((string) $move['currency'])] ?? array())) {
             $sum = $given[(int) $move['gives_back']] ?? array('amount' => 0, 'base' => 0);
             $given[(int) $move['gives_back']] = array('amount' => $sum['amount'] + (int) $move['amount'], 'base' => $sum['base'] + (int) $move['amount_base']);
         }
     }
 
-    $worth = array('amount' => 0, 'base' => 0, 'last_id' => 0, 'last_date' => '');
+    $worth = array('amount' => 0, 'base' => 0, 'rows' => 0, 'last_id' => 0, 'last_date' => '');
+    $home = erp_base_currency();
 
     foreach ($moves as $move) {
-        $amount = (int) $move['amount'] - (int) $move['taken'];
-        $base = (int) $move['amount_base'] - (int) $move['taken_base'];
-        $counted = ((int) $move['held_deposit'] === 1) ? ($given[(int) $move['doc_id']] ?? null) : null;
+        if (!$by($move['doc_date'])) {
+            continue;
+        }
+
+        $amount = (int) $move['amount'];
+        $base = (int) $move['amount_base'];
+
+        foreach ($move['taken'] as $taken) {
+            if ($by($taken['doc_date'])) {
+                $amount -= (int) $taken['amount'];
+                $base -= (int) $taken['amount_base'];
+            }
+        }
+
+        $worth['amount'] += (int) $move['side'] * $amount;
+        $worth['rows'] += (int) $move['side'] * $base;
+        $counted = (((int) $move['held_deposit'] === 1) && (strtoupper((string) $move['currency']) !== $home)) ? ($given[(int) $move['doc_id']] ?? null) : null;
 
         if (($counted !== null) && ($counted['amount'] > 0)) {
             $base = (int) round((int) $move['amount_base'] * ($amount - $counted['amount']) / (int) $move['amount'] / $unit) * $unit + $counted['base'];
         }
 
-        $worth['amount'] += (int) $move['side'] * $amount;
         $worth['base'] += (int) $move['side'] * $base;
         $worth['last_id'] = max($worth['last_id'], (int) $move['id']);
         $worth['last_date'] = max($worth['last_date'], (string) $move['doc_date']);
@@ -273,7 +347,9 @@ function erp_held_deposit_worth(array $moves, array $squares, $unit)
 }
 
 /**
- * erp_held_deposit_squared_sql() from the differences read. Pure.
+ * Whether a standing difference counted a movement. As erp_fx_square_holds():
+ * one written after it, and after no other that still stood then and was taken
+ * back since. Pure.
  *
  * @param int   $row_id
  * @param array $squares  erp_held_deposit_worth()
@@ -326,23 +402,6 @@ function erp_held_deposit_tie($cash_id, $deposit_id)
 }
 
 /**
- * What was given back of a deposit, as SQL over its ledger row.
- *
- * @param string $alias
- * @param string $as_of  Y-m-d, already checked; '' for now
- * @return string
- */
-function erp_held_deposit_given_sql($alias, $as_of = '')
-{
-    $day = ($as_of !== '') ? " AND %s.doc_date <= '" . escape($as_of) . "'" : '';
-
-    return "COALESCE((SELECT SUM(hg.amount) FROM erp_cash_transactions hg
-                WHERE hg.account_id = " . $alias . ".account_id AND " . erp_held_deposit_tie_sql('hg') . " = " . $alias . ".doc_id" . str_replace('%s', 'hg', $day) . "
-                  AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions hc
-                      WHERE hc.doc_type = 'cancel' AND hc.doc_id = hg.id" . str_replace('%s', 'hc', $day) . ")), 0)";
-}
-
-/**
  * The deposits still held, one row each, the oldest first. A cancelled receipt
  * and a bounced cheque hold nothing.
  *
@@ -371,8 +430,12 @@ function erp_held_deposit_rows($account_ids, $direction = 'sales', $as_of = '')
         : '';
 
     $rows = (array) db_items("SELECT t.account_id, t.doc_id AS cash_id, t.doc_date, t.currency, t.exchange_rate, t.amount, t.amount_base,
-            t.amount - " . erp_held_deposit_free_sql('t', $day) . " - " . erp_held_deposit_given_sql('t', $day) . " AS held_left
+            t.amount - " . erp_held_deposit_free_sql('t', $day) . " - COALESCE(gb.amount, 0) AS held_left
         FROM erp_account_transactions t
+        LEFT JOIN (SELECT g.account_id, " . erp_held_deposit_tie_sql('g') . " AS deposit, SUM(g.amount) AS amount FROM erp_cash_transactions g
+            WHERE g.account_id IN (" . implode(',', $account_ids) . ") AND " . erp_held_deposit_tie_sql('g') . " > 0" . $by('g.doc_date') . "
+              AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions gc WHERE gc.doc_type = 'cancel' AND gc.doc_id = g.id" . $by('gc.doc_date') . ")
+            GROUP BY g.account_id, deposit) gb ON gb.account_id = t.account_id AND gb.deposit = t.doc_id
         WHERE t.account_id IN (" . implode(',', $account_ids) . ") AND t.held_deposit = 1
           AND t.doc_type = '" . (((string) $direction === 'purchase') ? 'payment' : 'collection') . "'" . $by('t.doc_date') . "
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id" . $by('c.doc_date') . ")" . $bounced . "
@@ -635,11 +698,19 @@ function erp_held_deposit_differences($account_id, $rows, $before = '')
         return array();
     }
 
+    // Read once for all the days: a long statement has many.
+    list($moves, $squares) = erp_held_deposit_read(array($account_id))[(int) $account_id] ?? array(array(), array());
+    $unit = pg_currency_minor_step(erp_base_currency());
+    $on = function ($day) use ($moves, $squares, $unit) {
+        $worth = erp_held_deposit_worth($moves, $squares, $unit, $day);
+
+        return $worth['base'] - $worth['rows'];
+    };
     $parts = array();
-    $last = ($before !== '') ? erp_held_deposit_difference($account_id, $before) : 0;
+    $last = ($before !== '') ? $on($before) : 0;
 
     foreach (array_keys($days) as $day) {
-        $part = erp_held_deposit_difference($account_id, $day);
+        $part = $on((string) $day);
 
         if ($part !== $last) {
             $parts[$day] = $part - $last;
@@ -649,20 +720,6 @@ function erp_held_deposit_differences($account_id, $rows, $before = '')
     }
 
     return $parts;
-}
-
-/**
- * The deposits' part of the exchange differences that stand on a day.
- *
- * @param int    $account_id
- * @param string $day  Y-m-d
- * @return int  debit less credit, base currency
- */
-function erp_held_deposit_difference($account_id, $day)
-{
-    return erp_held_deposit_position($account_id, '', $day)
-        - (int) db_value("SELECT COALESCE(SUM(IF(t.direction = 'debit', 1, -1) * (t.amount_base - " . erp_held_deposit_free_sql('t', $day, 'amount_base') . ")), 0)
-            FROM erp_account_transactions t WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit > 0 AND t.doc_date <= '" . escape($day) . "'");
 }
 
 /**

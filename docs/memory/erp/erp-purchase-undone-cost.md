@@ -7,7 +7,7 @@ description: What the average cost becomes when a purchase invoice is cancelled 
 - Architect (2026-12-25): a purchase returned whole takes its part out of the average with the last returned piece, as a cancelled purchase does; the last purchase price stays the hint for the next purchase and is never a cost.
 - No other purchase stands and the average is that purchase's price: the `erp_product_costs` row is deleted, and every reader treats the product as one without a cost (`erp_stock_cost_was_the_purchase()`). Before, 1,800.00 stayed as the average and the stock value counted it.
 - Another purchase stands: its price is what stays. "Stands" means not cancelled and not given back whole (`erp_stock_standing_purchases()`).
-- A cancelled return brings the average back as it was.
+- A cancelled return puts back the average kept on its move: `erp-stock-return-average-kept.md`.
 
 ## Does it matter whether documents change the stock?
 - No: one rule for both ways of counting, for a return and a cancellation alike (`erp_stock_record()`). Architect (2026-12-25): once the purchase is returned whole its price is nobody's cost; other stock without a cost of its own reads "Cost not known", other stock with a cost keeps its own average.

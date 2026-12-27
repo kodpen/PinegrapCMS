@@ -2305,7 +2305,7 @@ function workspace_flows_parity_table()
 		'events' => array(
 			array(array('order.created', 'order.status_changed', 'order.shipped', 'order.delivered', 'order.cancelled', 'order.return.requested', 'stock.low'), 3, 'event trigger box: shop events (with the shop only)'),
 			array(array('customer.created', 'customer.updated', 'form.submitted'), 3, 'event trigger box: site events'),
-			array(array('order.return.approved', 'order.return.received', 'order.return.refunded', 'marketplace.order.imported', 'inventory.changed', 'order.packed', 'order.pack_short', 'order.proof.sent', 'order.proof.approved', 'order.proof.changes_requested'), 3, 'event trigger box: shop webhook events (with the shop only; a stock change kept only while a rule names it, pg_event_workspace_on_demand())'),
+			array(array('order.return.approved', 'order.return.received', 'order.return.refunded', 'order.withdrawal.received', 'order.withdrawal.handled', 'order.withdrawal.refused', 'marketplace.order.imported', 'inventory.changed', 'order.packed', 'order.pack_short', 'order.proof.sent', 'order.proof.approved', 'order.proof.changes_requested'), 3, 'event trigger box: shop webhook events (with the shop only; a stock change kept only while a rule names it, pg_event_workspace_on_demand())'),
 			array(array('product.review.created', 'cart_quote.created', 'cart_quote.ordered', 'subscription.renewed', 'subscription.failed', 'subscription.cancelled', 'form.paid'), 3, 'event trigger box: shop webhook events once their tables exist (reviews, cart quotes, subscriptions, form fees); a paid form narrowed to one form'),
 			array(array('contact_group.joined'), 3, 'event trigger box: a contact joins a contact group, one start per contact, narrowed to one group'),
 			array(array('calendar_event.reserved', 'credit.issued', 'credit.expired', 'referral.rewarded'), 3, 'event trigger box: shop webhook events about people (with the shop only; store credit once its tables exist, a referral\'s reward once the referral step ran): a reserved calendar event, store credit and a referral\'s reward about the customer\'s contact'),
@@ -2452,6 +2452,7 @@ function workspace_flows_parity_table()
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
+			array(array('order.restock', 'order.restock_sent'), 3, 'change box: whether the units of a cancelled order go back to the stock (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
 			array(array('form.files', 'page.share_image'), 'form', 'no step takes them (ws_scheduled_change_fields()): the card of a picture says what happens to the old file and whether visitors see the new one'),

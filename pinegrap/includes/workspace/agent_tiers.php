@@ -51,7 +51,7 @@ function ws_change_tier3_types()
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking', 'restock', 'restock_sent'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),
@@ -97,7 +97,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -237,24 +237,6 @@ function ws_change_row_tier($row, $types = null)
 
     return ws_change_deletes_upload($row) ? WS_TIER_IRREVERSIBLE
         : ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
-}
-
-/**
- * Whether an applied change has no way back at all: one of tier 3, but for
- * the actions its kind lists under goes_back, which are taken back on the
- * record's own screen (an invoice draft). A kind's tier is not changed by
- * it: such a change still waits for a person.
- *
- * @param array      $row   ws_ai_changes
- * @param array|null $types ws_change_types()
- * @return bool
- */
-function ws_change_row_lasts($row, $types = null)
-{
-    $types = ($types === null) ? ws_change_types() : $types;
-    $kind = $types[(string) ($row['record_type'] ?? '')] ?? array();
-
-    return (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE) && !in_array((string) ($row['action'] ?? ''), (array) ($kind['goes_back'] ?? array()), true);
 }
 
 /**

@@ -618,7 +618,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     // A product put in the cart from here comes back with ?cart_added=: the
     // catalog's notice says so and links to the cart.
     if ($rows) {
-        $html .= pg_sw_cart_toast_script('', function_exists('pg_sw_cart_url') ? pg_sw_cart_url(0) : '');
+        $html .= pg_sw_cart_toast_script('', pg_sw_cart_url(0));
     }
 
     return $html;

@@ -86,11 +86,11 @@ function test_explorer_bin_entry()
 		pg_explorer_bin_entry(array('item_type' => 'file', 'deleted_at' => $now - 86400 * 40, 'original_parent_id' => 99), 30, $map, $now, 50, 1),
 		'past retention, folder gone');
 
-	pg_assert_same('Website (its folder Docs is in the recycle bin)',
+	pg_assert_same('Website (its folder Docs is in the Recycle Bin)',
 		pg_explorer_bin_entry(array('item_type' => 'folder', 'deleted_at' => $now, 'original_parent_id' => 8), 30, $map, $now, 50, 1)['origin_name'],
 		'folder in the bin, unparked');
 
-	pg_assert_same('Website (its folder Inner is in the recycle bin)',
+	pg_assert_same('Website (its folder Inner is in the Recycle Bin)',
 		pg_explorer_bin_entry(array('item_type' => 'page', 'deleted_at' => $now, 'original_parent_id' => 9), 30, $map, $now, 50, 1)['origin_name'],
 		'folder below a binned folder');
 
