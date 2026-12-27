@@ -99,7 +99,7 @@ function test_workspace_ai_booking_rooms_only_for_who_opens_the_settings()
 
 function test_workspace_ai_booking_rooms_lines_go_both_ways()
 {
-	$lines = array('2027-03-02', '2027-03-05 to 2027-03-07', '2027-03-09 09:00-12:00', '2027-03-09 13:00-15:00');
+	$lines = array('2027-03-02', '2027-03-05 to 2027-03-07', '2027-03-09 open 09:00-12:00', '2027-03-09 open 13:00-24:00');
 	$rows = api_booking_room_day_rows(ws_ai_br_days($lines));
 	$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], '2027-03-01');
 
@@ -113,6 +113,57 @@ function test_workspace_ai_booking_rooms_lines_go_both_ways()
 	pg_assert_same(array(array('resource_ids' => array('1', '2')), array('resource_ids' => array('3'))), ws_ai_br_needs(array('1 or #2', '3')));
 
 	$checked = pg_booking_needs_checked(array(7 => array('seen' => 1, 0 => ws_ai_br_needs(array('Room 1'))[0]['resource_ids'])), array(7), array(), array(array('id' => 1, 'name' => 'Room 1')));
-	pg_assert_same('2027-03-02, 2027-03-05 – 2027-03-07', ws_change_show('booking_room', 'days_out_of_use', array_slice($lines, 0, 2)), 'on the card');
 	pg_assert_same('unknown', $checked['errors'][0][2], 'a name is no id');
+}
+
+function test_workspace_ai_booking_rooms_closed_hours_become_the_open_ones()
+{
+	$sent = function ($fields, $record = null) {
+		return ws_ai_br_sent($record, $fields, '2027-01-01');
+	};
+
+	pg_assert_same(array('fields' => array('name' => 'Room 1', 'days_out_of_use' => array('2027-01-05 open 00:00-09:00', '2027-01-05 open 12:00-24:00')), 'error' => ''),
+		$sent(array('name' => 'Room 1', 'closed_hours' => '2027-01-05 09:00-12:00')), 'open before and after, one text or a list');
+
+	$record = array('id' => 4, '__days' => array('2027-01-02', '2027-01-06 open 09:00-18:00'));
+	pg_assert_same(array('2027-01-02', '2027-01-06 open 09:00-14:00', '2027-01-06 open 16:00-18:00'),
+		$sent(array('closed_hours' => array('2027-01-06 14:00-16:00')), $record)['fields']['days_out_of_use'], 'the days it has stay, the hours are taken out of them');
+	pg_assert_same(array('2027-01-06'), $sent(array('days_out_of_use' => array(), 'closed_hours' => array('2027-01-06')), $record)['fields']['days_out_of_use'], 'out of the list sent beside them');
+	pg_assert_same(array('2027-01-07 open 00:00-20:00'), $sent(array('closed_hours' => array('2027-01-07 closed 20:00-24:00')))['fields']['days_out_of_use']);
+
+	pg_assert_same(array('name' => 'Room 1'), $sent(array('name' => 'Room 1'), $record)['fields'], 'nothing said of days, nothing changed');
+	pg_assert_same('', $sent(array('days_out_of_use' => array('2027-01-05 open 09:00-12:00')))['error']);
+
+	foreach (array('2027-01-05 09:00-12:00', '2027-01-05 closed 09:00-12:00') as $line) {
+		pg_assert_same(api_booking_room_which_hours_text(), $sent(array('days_out_of_use' => array($line)))['error'], $line);
+	}
+
+	foreach (array('2027-01-05 12:00-09:00', 'tomorrow', '2027-01-05 open 09:00-12:00') as $line) {
+		pg_assert_same(pg_booking_resource_refusal_text('days'), $sent(array('closed_hours' => array($line)))['error'], $line);
+	}
+
+	$changes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+	pg_assert_contains('ws_ai_br_sent($record, $fields', $changes, 'each proposal goes through it');
+}
+
+function test_workspace_ai_booking_rooms_days_in_words()
+{
+	$lines = array('2027-01-05 open 00:00-09:00', '2027-01-05 open 12:00-24:00', '2027-01-06', '2027-01-08 to 2027-01-10', '2027-01-12 open 09:00-12:00');
+	$said = function ($day, $hours = null) {
+		return ($hours === null) ? lang(array('string' => '{var:1}: closed all day', 'vars' => $day)) : lang(array('string' => '{var:1}: open only {var:2}', 'vars' => array($day, $hours)));
+	};
+	$month = get_month_name_from_number('01');
+	$and = lang(array('string' => '{var:1} and {var:2}', 'vars' => array('00:00-09:00', '12:00-24:00')));
+
+	pg_assert_same(implode('; ', array($said('5 ' . $month . ' 2027', $and), $said('6 ' . $month . ' 2027'), $said('8 ' . $month . ' 2027 – 10 ' . $month . ' 2027'), $said('12 ' . $month . ' 2027', '09:00-12:00'))),
+		ws_ai_br_days_text($lines, 'day_month', 'twenty_four_hours'));
+	pg_assert_same($said($month . ' 12, 2027', '9:00 AM-12:00 PM'), ws_ai_br_days_text(array_slice($lines, 4), 'month_day', 'twelve_hours'));
+
+	// The card, before and after, and the change history draw a value here.
+	pg_assert_same(ws_ai_br_days_text($lines), ws_change_show('booking_room', 'days_out_of_use', $lines));
+	pg_assert_same(ws_ai_br_days_text(array('2027-01-12 open 09:00-12:00')), ws_change_show('booking_room', 'days_out_of_use', array('2027-01-12 09:00-12:00')), 'a line kept before its hours were named');
+
+	$tr = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true);
+	pg_assert_same('{var:1}: yalnız {var:2} arası açık', $tr['{var:1}: open only {var:2}']);
+	pg_assert_same('{var:1}: tüm gün kapalı', $tr['{var:1}: closed all day']);
 }
