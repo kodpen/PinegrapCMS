@@ -18,7 +18,7 @@ module: seo_draft
 - A designer's tree is drawn as sent; a content role's only for a component opened to it, merged into the stored one as its save is.
 
 ## And the Code tab?
-- The stored side's markup is made with the stored component trees (`_sdSharedAsStored()`); before, both sides were written with the editor's.
+- The stored side's markup is made with the stored component trees (`_sdSharedAsStored()`); before, both sides were written with the editor's. A system widget's HTML is in neither side (the server draws it), so a page with only such a change says so and names the widget.
 
 ## What if only the page's settings changed?
 - The pictures are the same and the sentence says that only settings or element names have changed (`_sdComparePageChanged()`, the Publish sheet's own test): Compare never says "Nothing has changed" of a page the sheet marks "Changed".
