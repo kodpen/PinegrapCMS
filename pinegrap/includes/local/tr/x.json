@@ -4,6 +4,7 @@
     "XML Sitemap": "XML Site Haritası",
     "Xero gave a token but would not list its organisations: {var:1}": "Xero bir anahtar verdi ama kuruluşlarını listelemedi: {var:1}",
     "Xero gave no id.": "Xero bir kimlik vermedi.",
+    "Xero has more than one invoice of this order: void the extra one there, then choose Try again.": "Xero'da bu siparişin birden fazla faturası var: fazla olanı orada geçersiz kılın, ardından Tekrar dene'yi seçin.",
     "Xero has to be connected again: {var:1}": "Xero yeniden bağlanmalı: {var:1}",
     "Xero is not connected to this organisation.": "Xero bu kuruluşa bağlı değil.",
     "Xero keeps the site's books. Disconnect Xero first, then connect QuickBooks again.": "Sitenin defterlerini Xero tutuyor. Önce Xero bağlantısını kesin, ardından QuickBooks'u yeniden bağlayın.",
