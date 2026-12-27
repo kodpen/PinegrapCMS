@@ -60,12 +60,13 @@ $result = array('routes' => count($routes), 'files' => array(), 'missing' => arr
 foreach ($routes as $route) {
 	$file = api_route_file($route['id']);
 	$reach = ($file === '') ? array() : file_loads_reach('includes/api/resources/' . $file . '.php');
+	$own = isset($route['file']) ? array_flip(array_keys(file_loads_file('includes/' . $route['file'])['declared'])) : array();
 	$names = array();
 	api_route_files_names($route, $names);
 
 	$result['files'][$route['id']] = $file;
 
-	if (!is_string($route['handler']) || (!function_exists($route['handler']) && !isset($home[$route['handler']]))) {
+	if (!is_string($route['handler']) || (!function_exists($route['handler']) && !isset($home[$route['handler']]) && !isset($own[$route['handler']]))) {
 		$result['missing'][] = $route['id'] . ': nobody declares its handler';
 	}
 

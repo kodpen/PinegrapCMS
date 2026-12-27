@@ -322,6 +322,7 @@ function pg_panel_designer($request, $action)
             $co_page  = isset($request['page_id'])     ? (int)$request['page_id']        : 0;
             // A page the editor does not open for this person is no page here.
             if (!pg_designer_page_opens($co_page, $user)) $co_page = 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             if (!pg_collab_ready()) {
                 // No schema yet: the editor behaves exactly as it did
                 // before this feature existed.
@@ -464,6 +465,7 @@ function pg_panel_designer($request, $action)
         // Closing the editor. Explicit so the next person does not have to
         // wait out the staleness window; a crash still resolves on its own.
         case 'leave':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             pg_collab_leave(isset($request['session_key']) ? (string)$request['session_key'] : '');
             respond(array('status' => 'success'));
             break;
@@ -472,6 +474,7 @@ function pg_panel_designer($request, $action)
         // page being left before claiming the next one, so a colleague can
         // pick it up immediately.
         case 'lock_release':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             pg_collab_release_page(
                 isset($request['session_key']) ? (string)$request['session_key'] : '',
                 isset($request['page_id']) ? (int)$request['page_id'] : 0);
@@ -484,6 +487,7 @@ function pg_panel_designer($request, $action)
         // is deliberately NOT gated on the lock. Bounded to one property
         // on one node, so it cannot become a way around the lock.
         case 'note_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             if (!pg_collab_note_save(
                     isset($request['page_id']) ? (int)$request['page_id'] : 0,
                     isset($request['node_id']) ? (string)$request['node_id'] : '',
@@ -513,6 +517,7 @@ function pg_panel_designer($request, $action)
             if (!is_array($nf_row) || pg_designer_page_access($nf_row, $user) === 'hidden') {
                 respond(array('status' => 'error', 'message' => lang('Permission denied.')));
             }
+            require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
             respond(array(
                 'status'  => 'success',
                 'page_id' => $nf_page,

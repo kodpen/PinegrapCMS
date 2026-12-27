@@ -23,7 +23,7 @@ description: Drawing of the assistant talk (owner 2026-12-14, in git at 6bf738f1
 - The person's words are a filled bubble at the right; the assistant's are plain text at the left with no picture beside each line. Its picture stands once, in the writing box beside its name.
 - A day line, then a place line when the place changes ("Orders", "Studio · Home page"). Lines asked in another place are one folded row, the place and the count of lines, that opens them.
 - Cards keep one order: title, rows, foot. The foot's first button is the filled one, the second quiet, the third a ghost at the right; the foot wraps below 22.5rem.
-- The writing box: "+", the assistant's picture and name with a caret (the picker opens upward), the context ring, the round Send that turns into Stop while a request runs.
+- The writing box: "+", the assistant's picture and name with a caret (the picker opens upward), the context ring, the round Send, Stop beside it while a request runs.
 - Under the box one quiet line: "Only you see this · type / for commands".
 
 ## What is not on it?

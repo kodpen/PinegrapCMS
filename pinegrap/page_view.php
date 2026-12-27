@@ -153,6 +153,10 @@ if ($page_view['exp_only']) {
     exit();
 }
 
+// The returning visitor's cookie, which a page drawn for this visitor would
+// have moved on (only while a page asks who returns, and statistics are allowed).
+pg_audience_returning_touch();
+
 if (defined('VISITOR_TRACKING') && VISITOR_TRACKING) {
 
     // init_tracking() reads the referring site from the request; here that

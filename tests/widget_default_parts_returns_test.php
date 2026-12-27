@@ -33,7 +33,8 @@ function _pret_form()
 // Four requests: asked (a note over two lines, may be withdrawn), approved
 // with a carrier, a code and a return label (may be marked sent), approved
 // with nothing
-// (no lines, no date asked), refunded (a tracking number, a refund date).
+// (no lines, no date asked), refunded (a tracking number, a refund date,
+// the order it was exchanged with).
 function _pret_returns()
 {
 	$base = array(
@@ -52,7 +53,8 @@ function _pret_returns()
 		array_merge($base, array('id' => 7, 'status' => 'approved', 'status_label' => 'Return approved',
 			'requested' => '', 'lines' => array(), 'reason_label' => '', 'customer_note' => '', 'can_withdraw' => false)),
 		array_merge($base, array('id' => 8, 'status' => 'refunded', 'status_label' => 'Money refunded',
-			'customer_note' => '', 'tracking_number' => 'TR123', 'refund_deadline' => '2 November 2026', 'can_withdraw' => false)),
+			'customer_note' => '', 'tracking_number' => 'TR123', 'refund_deadline' => '2 November 2026', 'can_withdraw' => false,
+			'exchange_html' => 'Exchanged with order <a href="/order?id=12">#12</a>.')),
 	);
 }
 
@@ -173,6 +175,7 @@ function test_widget_parts_returns_match_the_old_list()
 		pg_assert_contains('Box &lt;torn&gt;<br />', $new, $case . ': the note keeps its line breaks');
 		pg_assert_contains('>IADE&lt;77&gt;</strong>', $new, $case . ': the code escaped once');
 		pg_assert_true(preg_match('/for="(pg-ov-return-tracking-6[^"]*)".*id="\\1"/s', $new) === 1, $case . ': the label still names its box');
+		pg_assert_same(1, substr_count($new, 'Exchanged with order <a href="/order?id=12">#12</a>.'), $case . ': the order it was exchanged with, on its own request');
 		pg_assert_contains('role="status"', $new, $case . ': the alert keeps its role');
 		pg_assert_same(4, substr_count($new, 'class="pg-ov-return '), $case . ': a box per request');
 		pg_assert_same(4, substr_count($new, 'class="badge '), $case . ': one badge per request');
@@ -224,7 +227,7 @@ function test_widget_parts_returns_placed_beats_pushed()
 
 	// The raw values take no condition or attribute.
 	$raw = pg_sw_raw_token_keys();
-	foreach (array('__return_customer_note_html', '__return_decision_note_html', '__return_actions_html') as $k) {
+	foreach (array('__return_customer_note_html', '__return_decision_note_html', '__return_exchange_html', '__return_actions_html') as $k) {
 		pg_assert_true(isset($raw[$k]), 'raw: ' . $k);
 	}
 }

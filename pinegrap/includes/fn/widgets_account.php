@@ -829,6 +829,8 @@ function pg_sw_profile_fields()
 // not_logged_in_message.
 function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('billing_information');
+    pg_widget_load('shipping_address');
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
     $tree = json_decode($tree_json, true);
@@ -1249,6 +1251,7 @@ function pg_address_book_remove_dialog($recipients, $dialog_id)
 // redirect_page_id: a subscription's address form sends the member here.
 function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();

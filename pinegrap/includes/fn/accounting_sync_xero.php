@@ -46,14 +46,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_one_piece.php');
 
 // How long a row waits that is not ready yet (its sale not sent, a rate not
 // matched, an account not chosen), in seconds.
 define('PG_ACCOUNTING_SYNC_XERO_NOT_READY', 900);
-
-// The pairing of a product's second item, the one of its lines that go as one
-// instead of their quantity.
-define('PG_ACCOUNTING_SYNC_XERO_ONE_PIECE', 'products_one_piece');
 
 /* ---------------------------------------------------------------------------
    Pure parts
@@ -291,9 +288,8 @@ function pg_accounting_sync_xero_item_code($sku, $product_id)
 }
 
 /**
- * The code of a product's second item, the one of its lines that go as one:
- * "<SKU> (pg-<id>-sum)" within Xero's 30 characters. A long SKU is cut before
- * the product's id, so two products never come to one code. Pure.
+ * The code of a product's second item, the one of its lines that go as one,
+ * within Xero's 30 characters (pg_accounting_one_piece_names()). Pure.
  *
  * @param string $sku        products.name
  * @param int    $product_id
@@ -304,9 +300,8 @@ function pg_accounting_sync_xero_one_piece_code($sku, $product_id, $again = fals
 {
     $sku = trim((string) $sku);
     $sku = (($sku !== '') && (strpbrk($sku, '"\\') === false)) ? $sku : 'pg-' . (int) $product_id;
-    $suffix = ' (pg-' . (int) $product_id . '-sum' . ($again ? '-2' : '') . ')';
 
-    return rtrim(mb_substr($sku, 0, 30 - mb_strlen($suffix))) . $suffix;
+    return pg_accounting_one_piece_names($sku, $product_id, 30)[$again ? 1 : 0];
 }
 
 /**
@@ -414,10 +409,8 @@ function pg_accounting_sync_xero_split(array $line, $discounts)
 }
 
 /**
- * Whether a line is on its product's second item, which tracks no stock: the
- * line goes as one instead of its quantity, and on an item the shop tracks
- * as inventory it would move the count by 1. A line that gives back one sold
- * (sale_line) is on the item that one was sold on. Pure.
+ * Whether a line is on its product's second item
+ * (pg_accounting_one_piece_line()). Pure.
  *
  * @param array $line      product_id, sale_line (the sold line, when known), and
  *                         as for pg_accounting_sync_xero_line()
@@ -426,14 +419,10 @@ function pg_accounting_sync_xero_split(array $line, $discounts)
  */
 function pg_accounting_sync_xero_one_piece(array $line, $discounts)
 {
-    if ((int) ($line['product_id'] ?? 0) <= 0) {
-        return false;
-    }
-
     // What was sold went on a sales invoice, which takes a discount.
-    $split = isset($line['sale_line']) ? pg_accounting_sync_xero_split($line['sale_line'], true) : pg_accounting_sync_xero_split($line, $discounts);
-
-    return $split['one_piece'];
+    return pg_accounting_one_piece_line($line, function (array $line, $sold) use ($discounts) {
+        return pg_accounting_sync_xero_split($line, $sold || $discounts);
+    });
 }
 
 /**
@@ -1208,7 +1197,7 @@ function pg_accounting_sync_xero_one_piece_item(array $context, $product_id, $sk
             $id = $made['id'];
         }
 
-        pg_accounting_sync_pair_save($context['target'], 'item', PG_ACCOUNTING_SYNC_XERO_ONE_PIECE, (int) $product_id, $id, $code);
+        pg_accounting_sync_pair_save($context['target'], 'item', PG_ACCOUNTING_ONE_PIECE, (int) $product_id, $id, $code);
 
         return array('ok' => true, 'code' => $code, 'outcome' => array());
     }
@@ -1240,7 +1229,7 @@ function pg_accounting_sync_xero_one_piece_changed(array $context, array $lines,
         }
 
         $read[$product_id] = true;
-        $pair = pg_accounting_sync_pair($context['target'], 'item', PG_ACCOUNTING_SYNC_XERO_ONE_PIECE, $product_id);
+        $pair = pg_accounting_sync_pair($context['target'], 'item', PG_ACCOUNTING_ONE_PIECE, $product_id);
 
         if (!is_array($pair) || !xero_uuid_valid($pair['remote_id'])) {
             continue;
@@ -1251,10 +1240,10 @@ function pg_accounting_sync_xero_one_piece_changed(array $context, array $lines,
         $code = (string) ($item['Code'] ?? '');
 
         if (($call['status'] === 404) || !empty($item['IsTrackedAsInventory'])) {
-            pg_accounting_sync_pair_drop($context['target'], 'item', PG_ACCOUNTING_SYNC_XERO_ONE_PIECE, $product_id);
+            pg_accounting_sync_pair_drop($context['target'], 'item', PG_ACCOUNTING_ONE_PIECE, $product_id);
             $changed = true;
         } elseif (($code !== '') && ($code !== (string) $pair['sync_token'])) {
-            pg_accounting_sync_pair_save($context['target'], 'item', PG_ACCOUNTING_SYNC_XERO_ONE_PIECE, $product_id, $pair['remote_id'], $code);
+            pg_accounting_sync_pair_save($context['target'], 'item', PG_ACCOUNTING_ONE_PIECE, $product_id, $pair['remote_id'], $code);
             $changed = true;
         }
     }
@@ -1288,7 +1277,7 @@ function pg_accounting_sync_xero_items_for(array $context, array $lines, array $
             continue;
         }
 
-        $pair = pg_accounting_sync_pair($context['target'], 'item', $one_piece ? PG_ACCOUNTING_SYNC_XERO_ONE_PIECE : 'products', $product_id);
+        $pair = pg_accounting_sync_pair($context['target'], 'item', $one_piece ? PG_ACCOUNTING_ONE_PIECE : 'products', $product_id);
 
         if (is_array($pair) && ((string) $pair['sync_token'] !== '')) {
             $codes[$which] = (string) $pair['sync_token'];
@@ -1639,12 +1628,10 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
 
     // A line given back is on the item it was sold on, whatever its quantity.
     if ($type !== 'ACCREC') {
-        $sold = array_filter(array_map('intval', array_column($document['lines'], 'parent_line_id')));
-        $sold = $sold ? array_column((array) db_items("SELECT * FROM erp_invoice_items WHERE id IN (" . implode(',', $sold) . ")"), null, 'id') : array();
         $lines = array();
 
-        foreach ($document['lines'] as $line) {
-            $lines = array_merge($lines, pg_accounting_sync_xero_credit_lines($line + array('sale_line' => $sold[(int) $line['parent_line_id']] ?? null)));
+        foreach (pg_accounting_one_piece_sold($document['lines']) as $line) {
+            $lines = array_merge($lines, pg_accounting_sync_xero_credit_lines($line));
         }
 
         $document['lines'] = $lines;
@@ -1985,15 +1972,11 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
             return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('Xero'));
         }
 
-        $cards_sold = array_filter($order['lines'], function ($line) use ($order) {
-            return (int) ($line['product_id'] ?? 0) === (int) ($order['gift_card_products'][0] ?? -1);
-        });
-
         foreach ($parts as $part) {
             $lines[] = array(
                 // A gift card product's part goes back off the Gift cards account.
                 'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
-                'sale_line'   => ($part['gift_card'] && $cards_sold) ? reset($cards_sold) : null,
+                'sale_line'   => $part['gift_card'] ? pg_accounting_one_piece_first($order['lines'], $order['gift_card_products'][0]) : null,
                 'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
                 'quantity'    => 1,
                 'unit_price'  => $part['amount'],

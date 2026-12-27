@@ -727,6 +727,7 @@ function ws_api_canvases_create($params)
     // Claude's canvas answers the message of the request it works on.
     ws_api_claude_write_hold($channel, $parent_id);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check.php');
     api_dry_run_stop('created', 'workspace_canvas', array(
         'channel_id' => (int) $channel['id'],
         'artboard'   => array('width' => (int) $doc->artboard->width, 'height' => (int) $doc->artboard->height, 'background' => (string) $doc->artboard->background),
@@ -767,6 +768,10 @@ function ws_api_canvases_create($params)
     // The version keeps the document beside the blank picture, which the
     // server draws at once where it can.
     $why = '';
+
+    if ($pixels) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
+    }
 
     if ($pixels && !ws_api_canvas_drawing_files($doc, $pixels, $row, $viewer)) {
         $why = 'failed';
@@ -948,6 +953,7 @@ function ws_api_canvas_edit($params)
     $doc = ws_api_canvas_edited_doc($target, $edited['doc']);
     $message = $target['message'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check.php');
     api_dry_run_stop('updated', 'workspace_canvas', array(
         'message_id' => (int) $message['id'],
         'version'    => $target['version'] + 1,
@@ -1225,6 +1231,7 @@ function ws_api_canvas_photo_place($params)
 
     $message = $target['message'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check.php');
     api_dry_run_stop('updated', 'workspace_canvas', array(
         'message_id' => (int) $message['id'],
         'version'    => $target['version'] + 1,
@@ -1317,6 +1324,7 @@ function ws_api_canvas_save($params)
 
     ws_api_proposal_limit($agent, $viewer);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check.php');
     $warnings = ws_canvas_check_warnings($target['doc']);
 
     api_dry_run_stop($at_once ? 'created' : 'proposed', 'workspace_canvas_save', array(

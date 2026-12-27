@@ -209,9 +209,9 @@ function pg_order_page_list_type_sql($type)
 /**
  * The advanced filters: their conditions and the joins they need. The
  * order_items and ship_tos joins repeat an order, so every reader takes the
- * orders distinct.
+ * orders distinct. The card number is compared as $user is shown it.
  */
-function pg_order_page_list_advanced(array $state, $order_date_type)
+function pg_order_page_list_advanced(array $state, $order_date_type, $user = null)
 {
     $value = function ($name) use ($state) {
         return (string) ($state[$name] ?? '');
@@ -238,6 +238,8 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_zip_code', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'po_number') as $name) {
         $columns[$name] = 'orders.' . $name;
     }
+
+    $columns['card_number'] = pg_order_card_number_sql($user);
 
     if (AFFILIATE_PROGRAM == true) {
         $columns['affiliate_code'] = 'orders.affiliate_code';
@@ -378,6 +380,8 @@ function pg_order_page_list_filter(array $state, $user)
     }
 
     if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
         $filter['type'] .= ' ' . erp_order_profit_filter_sql((string) ($state['profit'] ?? ''));
     }
 
@@ -455,7 +459,7 @@ function pg_order_page_list_filter(array $state, $user)
 
     // The orders without a ship date have read the shipping status above.
     $advanced = $advanced_on
-        ? pg_order_page_list_advanced((($date_type === 'no_ship_date') ? array('shipping_status' => 'any') : array()) + $state, $date_type)
+        ? pg_order_page_list_advanced((($date_type === 'no_ship_date') ? array('shipping_status' => 'any') : array()) + $state, $date_type, $user)
         : array('where' => '', 'joins' => array_fill_keys(array('order_items', 'ship_tos', 'billing_states', 'billing_countries', 'shipping_states', 'shipping_countries'), ''));
     $filter['where'] .= $advanced['where'];
     $filter['joins'] = $advanced['joins'];
@@ -783,6 +787,11 @@ function pg_order_page_list_rows(array $records, array $filter, array $quick_edi
 {
     $ids = array_column($records, 'id');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    if ($filter['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+    }
+
     $context = array(
         'proofs' => pg_order_proofs_waiting($ids),
         'cart_totals' => pg_order_list_cart_totals($records),
@@ -885,6 +894,9 @@ function pg_order_page_list_row(array $row, array $context)
     }
 
     if ($context['profit_on']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_view.php');
+
         // The profit is counted in the base currency whatever the order's.
         $cells['profit'] = pg_list_cell(erp_order_profit_list_cell($context['profits'][$id] ?? null));
 

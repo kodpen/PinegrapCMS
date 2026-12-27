@@ -128,6 +128,8 @@ function ws_api_flow_present($flow, $version, $full)
 {
     $edit = ((string) $flow['access'] === 'edit');
     $draft = ($full && ws_flow_draft_readable((string) $flow['access'], is_array($version) ? (int) $version['id'] : 0)) ? ws_flow_graph_of($flow) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     // What the canvas marks on the draft, for whoever may change it.
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks(ws_api_viewer(), $flow, $draft) : null;
 
@@ -744,6 +746,8 @@ function ws_api_flows_create($params)
     // A template's boxes, with the answers to its settings written in;
     // somebody who may not build flows meets ws_flow_save_check()'s 403.
     if (array_key_exists('template', $params) && ws_can_schedule($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $params, $data, function ($table_id) use ($viewer) {
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
@@ -860,6 +864,8 @@ function ws_api_flows_update($params)
  */
 function ws_api_flow_patch_made($flow, $changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()), ws_api_flow_by_person());
 }
 
@@ -1232,6 +1238,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
     $values = array();
 
     if (array_key_exists('answers', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $check = ws_flow_template_answers_check($template, $params['answers']);
 
         if (!$check['ok']) {
@@ -1255,6 +1263,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $data['graph'] = ws_flow_template_apply($template, $template['graph'], $values);
 
     if (!array_key_exists('name', $data)) {
@@ -1268,6 +1278,7 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
 function ws_api_flow_template_present($template)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     return array(
         'key'      => (string) $template['key'],
@@ -1353,6 +1364,8 @@ function ws_api_flow_templates_list($params)
             ws_api_flow_ready_list($viewer, $params);
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     $templates = array_map('ws_api_flow_template_present', ws_api_flow_templates_only(ws_flow_templates_for($viewer), $params));
 
@@ -1551,6 +1564,8 @@ function ws_api_flow_kinds_list($params)
     ws_api_flows_ready();
 
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $catalogue = ws_flow_kind_catalogue_only(ws_flow_kind_catalogue(), (string) ($params['kind'] ?? ''));
 
     if (empty($catalogue)) {
@@ -1608,7 +1623,15 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes()),
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
+    $choices = ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $choices['channels'] = array_values(array_filter($choices['channels'], function ($channel) use ($viewer) {
+        return ws_answer_tells_of($viewer, (int) $channel['id']);
+    }));
+
+    api_ok(ws_flow_choices_part($choices,
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 
@@ -1650,6 +1673,8 @@ function ws_api_flows_validate($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $result = ws_flow_validate($viewer, $flow);
 
     if (!$result['ok']) {
@@ -1771,7 +1796,7 @@ function ws_api_flows_box_try($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($result, ws_flow_graph_of($flow), ws_change_reader_scopes(), ($run_id > 0) ? $run : null)));
+    api_ok(ws_api_flow_box_try_present(ws_flow_tried_as_read($viewer, array($result), ws_flow_graph_of($flow), ws_change_reader_scopes(), ($run_id > 0) ? $run : null)[0]));
 }
 
 /**
@@ -1891,21 +1916,8 @@ function ws_api_flows_trial($params)
         ws_api_flow_refused($result);
     }
 
-    $graph = ws_flow_graph_of($flow);
-    $scopes = ws_change_reader_scopes();
-
-    // The run a customer's trial stands in for (ws_flow_trial_record()).
-    if ($run_id > 0) {
-        $about = $run;
-    } elseif ((int) ($params['contact_id'] ?? 0) > 0) {
-        $about = array('subject_type' => 'contact', 'subject_id' => (int) $params['contact_id'], 'context' => '{"trigger":"manual"}');
-    } else {
-        $about = null;
-    }
-
-    foreach ($result['steps'] as $index => $step) {
-        $result['steps'][$index] = ws_flow_tried_as_read($step, $graph, $scopes, $about);
-    }
+    $result['steps'] = ws_flow_tried_as_read($viewer, $result['steps'], ws_flow_graph_of($flow), ws_change_reader_scopes(),
+        ws_flow_trial_about(($run_id > 0) ? $run : null, (int) ($params['contact_id'] ?? 0)));
 
     api_ok(ws_api_flow_trial_present($result));
 }
@@ -2158,9 +2170,9 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
         $steps = ws_assist_steps_as_read($viewer, $steps, $graph);
 
-        // So is every record a box read or passed on, by an application's scopes.
+        // So is every record a box read or passed on.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
-        $steps = ws_flow_steps_as_read($steps, $graph, ws_change_reader_scopes(), $run);
+        $steps = ws_flow_steps_as_read($viewer, $steps, $graph, ws_change_reader_scopes(), $run);
     }
 
     $states = $full ? ws_flow_step_states($steps) : array();

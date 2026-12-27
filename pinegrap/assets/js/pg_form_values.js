@@ -9,12 +9,16 @@
  * A form sent before its values came waits for them and then goes with the
  * same button. The press is held after the browser's own validation and
  * before any other script sees it, so the form's own scripts run once, on the
- * press that goes. When the values cannot be had, the form goes without them,
+ * press that goes. A form a script sends itself (form.submit(), which fires no
+ * event) waits the same way. When the values cannot be had, the form goes without them,
  * as from a browser without scripts: the server keeps what was typed and asks
  * to press the button again.
  *
  * Values count for ten minutes, and are asked for again after a page comes
- * back from the browser's history or its tab is shown again.
+ * back from the browser's history or its tab is shown again. A site form
+ * (form:12) then takes the new token alone: its drawing's key stays with it,
+ * by which the server knows the same form sent twice, and so does its drawn
+ * time until the server would refuse it as old.
  *
  * Printed by includes/fn/page_cache_forms.php; data-url is the address.
  *
@@ -28,8 +32,10 @@
 
     var FRESH = 600000;
     var WAIT = 10000;
-    // The server refuses a site form sent within three seconds of its values.
+    // The server refuses a site form sent within three seconds of its drawn
+    // time, which is when its values were given, or more than a day after it.
     var READ = 3000;
+    var DAY = 86400000;
     // A press held longer than this says that it is being sent.
     var QUIET = 400;
 
@@ -81,14 +87,65 @@
         return came > 0 && Date.now() - came < FRESH;
     }
 
-    function fill(token) {
+    function site(form) {
+        return form.getAttribute('data-pg-values').indexOf('form:') === 0;
+    }
+
+    // The keys of the page's drawings in this entry of the browser's history,
+    // by each form's place on the page: the shape pg_cf_drawing_field()
+    // writes, as Back may bring the page drawn afresh in place of the copy.
+    function keys() {
+        return Object.assign({}, (history.state || {}).pgFormDrawing);
+    }
+
+    function place(box) {
+        return Array.prototype.indexOf.call(document.getElementsByName('pg_form_drawing'), box) + 1;
+    }
+
+    function fillSite(form, given) {
+        var issued = field(form, 'pg_form_issued');
+        var drawing = field(form, 'pg_form_drawing');
+        var kept;
+
+        if (issued && given.pg_form_issued && (!issued.value || Date.now() - issued.pgCame > DAY - 2 * FRESH)) {
+            issued.value = given.pg_form_issued;
+            issued.pgCame = Date.now();
+        }
+        if (drawing && !drawing.value && given.pg_form_drawing) {
+            drawing.value = given.pg_form_drawing;
+            try {
+                kept = keys();
+                kept[place(drawing)] = drawing.value;
+                history.replaceState(Object.assign({}, history.state, { pgFormDrawing: kept }), '');
+            } catch (e) {}
+        }
+    }
+
+    function fill(token, given) {
         forms().forEach(function (form) {
             var box = field(form, 'token');
 
             if (box) {
                 box.value = token;
             }
+            if (token !== '' && site(form)) {
+                fillSite(form, given[form.getAttribute('data-pg-values')] || {});
+            }
         });
+    }
+
+    // How long a site form still has to wait before the server takes it.
+    function rest(form) {
+        var issued = site(form) ? field(form, 'pg_form_issued') : null;
+
+        return (issued && issued.value) ? Math.max(0, READ - (Date.now() - issued.pgCame)) : 0;
+    }
+
+    // A site form checks itself when it is sent (pg_cf_validation_script()):
+    // one that will not go is not held, so it says at once what is missing.
+    function refused(form, button) {
+        return site(form) && !(button && button.hasAttribute('formnovalidate'))
+            && !HTMLFormElement.prototype.checkValidity.call(form);
     }
 
     // One call at a time; done(true) once the forms are filled, done(false)
@@ -116,7 +173,7 @@
             asking = null;
             call++;
             came = (token !== '') ? Date.now() : 0;
-            fill(token);
+            fill(token, (answer && answer.forms) || {});
             waiting.forEach(function (one) { one(token !== ''); });
         }
 
@@ -153,10 +210,12 @@
         window.dispatchEvent(new CustomEvent('pg-send-held', { detail: { on: on } }));
     }
 
-    function send(form, button) {
+    function send(form, button, bare) {
         going = form;
         try {
-            if (typeof form.requestSubmit === 'function') {
+            if (bare) {
+                HTMLFormElement.prototype.submit.call(form);
+            } else if (typeof form.requestSubmit === 'function') {
                 form.requestSubmit((button && button.form === form) ? button : undefined);
             } else if (button) {
                 button.click();
@@ -175,9 +234,6 @@
             return;
         }
 
-        // A site form is not sent sooner than the server takes it.
-        var rest = (filled && press.form.getAttribute('data-pg-values').indexOf('form:') === 0) ? READ - (Date.now() - came) : 0;
-
         setTimeout(function () {
             if (held !== press) {
                 return;
@@ -185,8 +241,26 @@
             clearTimeout(press.slow);
             say(false);
             held = null;
-            send(press.form, press.button);
-        }, Math.max(0, rest));
+            send(press.form, press.button, press.bare);
+        }, filled ? rest(press.form) : 0);
+    }
+
+    // Whether the form goes as it is; otherwise it is held until it has its
+    // values. bare: a script sent it, not a button.
+    function goes(form, button, bare) {
+        if (!held && fresh() && rest(form) === 0) {
+            return true;
+        }
+        if (!held) {
+            held = { form: form, button: button, bare: bare, slow: setTimeout(function () { say(true); }, QUIET) };
+
+            if (fresh()) {
+                release(true);
+            } else {
+                ask(release);
+            }
+        }
+        return false;
     }
 
     function drop() {
@@ -196,6 +270,19 @@
             held = null;
         }
     }
+
+    // Back to a copy that was loaded anew: its forms are the drawings they were.
+    try {
+        if (performance.getEntriesByType('navigation')[0].type === 'back_forward') {
+            forms().filter(site).forEach(function (form) {
+                var drawing = field(form, 'pg_form_drawing');
+
+                if (drawing) {
+                    drawing.value = keys()[place(drawing)] || '';
+                }
+            });
+        }
+    } catch (e) {}
 
     ['focusin', 'pointerdown', 'input', 'change'].forEach(function (type) {
         document.addEventListener(type, touched, { capture: true, passive: true });
@@ -214,26 +301,21 @@
         if (form === going || !ours(form)) {
             return;
         }
-        if (fresh() && !held && !(form.getAttribute('data-pg-values').indexOf('form:') === 0 && Date.now() - came < READ)) {
-            return;
-        }
-        e.preventDefault();
-        e.stopImmediatePropagation();
+        var button = e.submitter || ((pressed && pressed.form === form) ? pressed : null);
 
-        if (held) {
-            return;
-        }
-        held = {
-            form: form,
-            button: e.submitter || ((pressed && pressed.form === form) ? pressed : null),
-            slow: setTimeout(function () { say(true); }, QUIET)
-        };
-        if (fresh()) {
-            release(true);
-        } else {
-            ask(release);
+        if (!refused(form, button) && !goes(form, button, false)) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
         }
     }, true);
+
+    forms().forEach(function (form) {
+        form.submit = function () {
+            if (!ours(form) || goes(form, null, true)) {
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        };
+    });
 
     window.addEventListener('pageshow', function (e) {
         if (e.persisted) {

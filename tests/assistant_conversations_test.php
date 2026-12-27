@@ -381,6 +381,7 @@ function assistant_conversations_test_view($scenario)
 	return assistant_conversations_test_run(<<<'PHP'
 $open_files = array();
 $pdo->exec("ALTER TABLE ws_channels ADD COLUMN folder_id INT DEFAULT 0; UPDATE ws_channels SET folder_id = id * 10 WHERE kind = 'assistant';
+CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, status TEXT);
 CREATE TABLE files (id INTEGER PRIMARY KEY, folder INT); INSERT INTO files VALUES (1, 70), (2, 170), (3, 5), (4, 6);");
 foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) {
 	eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php');", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));

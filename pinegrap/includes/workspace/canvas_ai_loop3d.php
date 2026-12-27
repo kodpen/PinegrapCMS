@@ -222,6 +222,7 @@ function ws_canvas_loop3d_order($doc, array $context = array(), $was = null)
     $ids = array();
     $told = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
     foreach (ws_canvas_design3d_layers($doc) as $layer) {
         $loop = $layer->drawing3d->loop ?? null;
 

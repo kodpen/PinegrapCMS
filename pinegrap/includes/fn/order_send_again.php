@@ -22,33 +22,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+
 /** The longest text "Another reason" takes. */
 define('PG_ORDER_SEND_AGAIN_NOTE_LENGTH', 500);
-
-/**
- * Whether the database keeps which order an order follows.
- *
- * @return bool
- */
-function pg_order_send_again_ready()
-{
-    return pg_schema_has('orders', 'follows_order_id') && pg_schema_has('orders', 'follows_kind');
-}
-
-/**
- * Why goods are sent again. Pure but for lang().
- *
- * @return array orders.follows_kind => label
- */
-function pg_order_send_again_reasons()
-{
-    return array(
-        'resend_broken' => lang('Arrived broken'),
-        'resend_lost'   => lang('Lost on the way'),
-        'resend_wrong'  => lang('Wrong item sent'),
-        'resend_other'  => lang('Another reason'),
-    );
-}
 
 /* ---------------------------------------------------------------------------
    What may be sent again
@@ -418,80 +395,6 @@ function pg_order_send_again_recipient(array $changed, array $first, array $prod
 function pg_order_send_again_newest($order_id)
 {
     return (int) db_value("SELECT MAX(id) FROM orders WHERE (follows_order_id = '" . (int) $order_id . "') AND (follows_order_id > 0)");
-}
-
-/**
- * An order's name in a link to it. Pure but for lang().
- *
- * @param array $order id, order_number
- * @return string HTML
- */
-function pg_order_follow_link(array $order)
-{
-    return '<a href="view_order.php?id=' . (int) $order['id'] . '">#' . h(pg_order_log_number($order)) . '</a>';
-}
-
-/**
- * The line under an order's heading that names the order it follows, and
- * those that name the orders that follow it. Pure but for lang().
- *
- * @param array      $order     orders row: follows_order_id, follows_kind
- * @param array|null $first     the followed order (id, order_number), null
- *                              when it is gone
- * @param array      $followers rows of id, order_number, follows_kind
- * @return string[] HTML
- */
-function pg_order_follow_lines(array $order, $first, array $followers)
-{
-    $lines = array();
-    $kind = (string) ($order['follows_kind'] ?? '');
-
-    if ((int) ($order['follows_order_id'] ?? 0) > 0) {
-        $reason = pg_order_send_again_reasons()[$kind] ?? '';
-        $name = $first ? pg_order_follow_link($first) : h(lang('a deleted order'));
-        $lines[] = lang(array(
-            'string' => ($kind === 'exchange') ? 'Exchange for order {var:1}' : 'Sent again for order {var:1}',
-            'vars'   => array($name),
-        )) . (($reason !== '') ? ' (' . h($reason) . ')' : '');
-    }
-
-    $links = array('exchange' => array(), 'resend' => array());
-
-    foreach ($followers as $follower) {
-        $links[((string) $follower['follows_kind'] === 'exchange') ? 'exchange' : 'resend'][] = pg_order_follow_link($follower);
-    }
-
-    if ($links['exchange']) {
-        $lines[] = lang(array('string' => 'Exchanged with order {var:1}', 'vars' => array(implode(', ', $links['exchange']))));
-    }
-
-    if ($links['resend']) {
-        $lines[] = lang(array('string' => 'Sent again with order {var:1}', 'vars' => array(implode(', ', $links['resend']))));
-    }
-
-    return $lines;
-}
-
-/**
- * pg_order_follow_lines() of a stored order.
- *
- * @param array $order orders row
- * @return string[] HTML
- */
-function pg_order_follow_head(array $order)
-{
-    if (!pg_order_send_again_ready()) {
-        return array();
-    }
-
-    $first_id = (int) ($order['follows_order_id'] ?? 0);
-
-    return pg_order_follow_lines(
-        $order,
-        ($first_id > 0) ? db_item("SELECT id, order_number FROM orders WHERE id = '" . $first_id . "'") : null,
-        (array) db_items("SELECT id, order_number, follows_kind FROM orders
-            WHERE (follows_order_id = '" . (int) $order['id'] . "') AND (status <> 'incomplete')
-            ORDER BY id"));
 }
 
 /* ---------------------------------------------------------------------------

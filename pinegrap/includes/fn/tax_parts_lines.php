@@ -138,6 +138,7 @@ function pg_orders_tax_lines(array $order_ids)
  */
 function pg_cart_tax_lines($order_id, array $lines, $tax, array $estimate)
 {
+    pg_widget_load('cart');
     list($default_rate, $discount, $today, $clearcommerce, $step, $include) = $estimate;
 
     if (((int) $tax <= 0) || !pg_zone_taxes_by_zone()) {

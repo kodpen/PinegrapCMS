@@ -10,7 +10,7 @@ module: withdrawal_panel, withdrawal_staff
 - The tab stands while "Withdrawal online" is on or a statement exists (`pg_withdrawal_panel_shown()`); else nothing new is seen.
 
 ## Who is told of a new one?
-- `pg_withdrawal_tell_staff()`: the activity log, the bell (kind `order_withdrawal`, `form_id` the statement), a mail to the shop's order address, else the site's. Whoever writes a statement calls it after the receipt, never for a repeat.
+- `pg_withdrawal_tell_staff()`: the activity log, the bell (kind `order_withdrawal`, `form_id` the statement), a mail to the shop's order address, else the site's, and the event `order.withdrawal.received`. One recorded over the API has its own log line ([[api-withdrawals]]). Whoever writes a statement calls it after the receipt, never for a repeat.
 
 ## What can staff do?
 - `pg_withdrawal_standing()` reads the order anew and says which moves there are; none changes money or stock itself.

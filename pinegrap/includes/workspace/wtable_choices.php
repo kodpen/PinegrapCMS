@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
 /**
  * The choices a status column no longer has: a choice given another label
  * keeps its key, so it is not one of them. Pure.

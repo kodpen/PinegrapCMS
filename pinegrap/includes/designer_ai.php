@@ -2345,7 +2345,7 @@ function pg_design_ai_op_names()
 function pg_design_ai_apply_ops($tree, $ops)
 {
     $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array(),
-        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array(), 'site' => array());
+        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array(), 'site' => array(), 'css_moved' => array());
 
     if (!is_array($ops) || empty($ops)) {
         $out['error'] = 'ops is empty: give at least one operation.';
@@ -2406,6 +2406,9 @@ function pg_design_ai_apply_ops($tree, $ops)
         // From here on the page's CSS is the proposal's own.
         if ($name === 'css') {
             $css_then = '';
+            $out['css_moved'] = array();
+        } elseif ($name === 'css_add') {
+            $out['css_moved'] = array_values(array_unique(array_merge($out['css_moved'], $step['css_moved'])));
         }
 
         if ($name === 'replace_text_many') {
@@ -2821,7 +2824,10 @@ function _pg_dai_op($tree, $op)
                     return $fail('css: the page\'s CSS holds at most ' . PG_DESIGN_AI_MAX_CSS . ' bytes, and with these rules it would be ' . strlen($added['css']) . '.');
                 }
 
-                return $done(pg_design_ai_css_put($tree, $added['css']), 'css_add: rules added to the page CSS (now ' . strlen($added['css']) . ' bytes)', $clean['dropped']);
+                $line = 'css_add: rules added to the page CSS (now ' . strlen($added['css']) . ' bytes)'
+                    . ($added['moved'] ? '; new values written in another place than their rule, so that they show: ' . implode(' | ', array_slice($added['moved'], 0, 10)) : '');
+
+                return array('css_moved' => $added['moved']) + $done(pg_design_ai_css_put($tree, $added['css']), $line, $clean['dropped']);
             }
 
             $tree = pg_design_ai_css_set($tree, $clean['css']);
@@ -3759,6 +3765,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         } elseif (!$workspace) {
             $problem = lang('The assistants are connected in the Workspace, which is switched off.');
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             $missing = ($agent === 'claude') ? ws_claude_missing() : ws_ai_missing();
 
             if (!empty($missing)) {
@@ -3996,7 +4003,8 @@ function pg_design_ai_prompt_bare($prompt, $handle = '')
  * site tools (pg_design_ai_site_tool_run()).
  *
  * @param array $user validate_user()
- * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
+ * @param array $args page_id, component_id (a shared component open on its
+ *                    own, for the refusal's words), node_id, scope (pg_design_ai_ask_scope()),
  *                    agent (claude | ai | model:<id>), prompt, tree_json (the tab's tree
  *                    right now); continues (a stopped request taken up) with
  *                    mode go_on (its list and transcript go along, its words
@@ -4054,10 +4062,14 @@ function pg_design_ai_ask($user, $args, $line = null)
         }
     }
 
+    // The assistant works on this page now: the words are taken into that
+    // work (assistant_talk_added.php).
+    $joins = is_array($line) ? null : pg_design_ai_ask_joins($user, $agent, $args);
+
     // The licence's day is used up: the gateway would refuse every call.
     $usage = ($agent === 'ai') ? pg_design_ai_usage() : null;
 
-    if (pg_design_ai_usage_spent($usage)) {
+    if (!$joins && pg_design_ai_usage_spent($usage)) {
         $at = ((int) $usage['today']['resets_at'] > 0) ? pg_short_time_text((int) $usage['today']['resets_at'], 'time') : pg_form_output_time('00:00');
 
         return $fail(lang(array('string' => 'Today’s allowance is used up. It starts again at {var:1}. What was done so far is kept: write “Go on” then.', 'vars' => $at)));
@@ -4077,7 +4089,9 @@ function pg_design_ai_ask($user, $args, $line = null)
     $page_id = (int) ($args['page_id'] ?? 0);
 
     if ($page_id <= 0) {
-        return $fail(lang('Save the page once before asking an assistant to change it.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_alone.php');
+
+        return $fail(pg_design_ai_alone($user, (int) ($args['component_id'] ?? 0))['problem']);
     }
 
     $page = pg_design_ai_page($page_id);
@@ -4171,7 +4185,7 @@ function pg_design_ai_ask($user, $args, $line = null)
     $waiting = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
         WHERE requested_by = '" . (int) $user['id'] . "' AND agent = '" . e($agent) . "' AND status IN ('queued', 'sent', 'running')");
 
-    if ($waiting >= $limit) {
+    if (!$joins && ($waiting >= $limit)) {
         return $fail(lang(array('string' => 'You already have {var:1} requests waiting. Please wait for those to be answered.', 'vars' => $limit)));
     }
 
@@ -4184,6 +4198,15 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     if (!$line['ok']) {
         return $fail($line['error']);
+    }
+
+    // Closed meanwhile, the words ask on their own as below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $joined = $joins ? ws_talk_added_join(pg_design_ai_tab_viewer($user), $joins, (int) $line['message_id'], $agent, $page_id, array('node' => $node_id)) : 0;
+
+    if ($joined > 0) {
+        return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present(pg_design_ai_request($joined), (int) $user['id']), 'added' => (int) $line['message_id']);
     }
 
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
@@ -4210,6 +4233,7 @@ function pg_design_ai_ask($user, $args, $line = null)
     // "Read my plans" is on, or it is told what a plan of the person says:
     // that is not proposed into a channel (ai_own_plans.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     ws_ai_own_plans_keep((int) $line['message_id'], (int) $user['id'], ($mode === 'go_on') ? $continues : 0);
 
     // The Console's rows as the Studio shows them now, for console_read.
@@ -4322,12 +4346,15 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
 /**
  * Carries a request on and says where it stands: Pinegrap AI's next model
  * call is made from here, Claude's routine is started if it is not running.
+ * A look says it and carries nothing on: a carrying call answers after up to
+ * WS_AI_BUDGET seconds, and a line written meanwhile is taken in before that.
  *
  * @param array $user
  * @param int   $id
+ * @param bool  $look
  * @return array ok, error, request
  */
-function pg_design_ai_status($user, $id)
+function pg_design_ai_status($user, $id, $look = false)
 {
     $row = pg_design_ai_request($id);
 
@@ -4335,7 +4362,7 @@ function pg_design_ai_status($user, $id)
         return array('ok' => false, 'error' => lang('The request was not found.'), 'request' => null);
     }
 
-    if (in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
+    if (!$look && in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
         if (pg_design_ai_in_steps($row['agent'])) {
             // The model may take a while: the person's other screens are not
             // held up by this one.
@@ -4670,8 +4697,9 @@ function pg_design_ai_proposal_create($args)
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
         'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
         'bound' => $result['bound'], 'moved' => $result['moved'], 'site' => $result['site'],
-        // The rules of the page's own CSS that go, change and are added.
-        'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : ''),
+        // The rules of the page's own CSS that go, change, are added and
+        // are written elsewhere.
+        'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : '', $result['css_moved']),
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
@@ -6042,6 +6070,9 @@ function pg_design_ai_panel($sub, $request, $user)
 
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
+            // No saved page: a new one, or a shared component on its own.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_alone.php');
+            $alone = ($page_id <= 0) ? pg_design_ai_alone($user, (int) ($request['component_id'] ?? 0)) : null;
             $agents = array_values(pg_design_ai_agents(false, $user));
             // The person's talk with the chosen assistant: its lines since
             // the last New conversation, the page's own as cards.
@@ -6056,7 +6087,9 @@ function pg_design_ai_panel($sub, $request, $user)
                 'ready'    => pg_design_ai_ready(),
                 'agents'   => $agents,
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
-                'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
+                'problem'  => $alone ? $alone['problem'] : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
+                // A page to go on with, linked after the problem.
+                'problem_page' => $alone ? $alone['page'] : null,
                 'talk'     => $list['talk'],
                 'lines'    => $list['lines'],
                 'requests' => $list['requests'],
@@ -6075,6 +6108,7 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_ask':
             $asked = pg_design_ai_ask($user, array(
                 'page_id'   => (int) ($request['page_id'] ?? 0),
+                'component_id' => (int) ($request['component_id'] ?? 0),
                 'node_id'   => (string) ($request['node_id'] ?? ''),
                 'scope'     => (string) ($request['scope'] ?? 'page'),
                 'agent'     => (string) ($request['agent'] ?? ''),
@@ -6092,7 +6126,11 @@ function pg_design_ai_panel($sub, $request, $user)
                 'size'          => (string) ($request['size'] ?? ''),
             ));
 
-            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'],
+            if ($asked['ok']) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            }
+
+            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'], 'added' => (int) ($asked['added'] ?? 0),
                 // A New conversation begun elsewhere since the tab read its talk.
                 'floor' => ws_channel_floor((int) ($asked['request']['talk_id'] ?? 0))) : $error($asked['error']);
 
@@ -6100,7 +6138,7 @@ function pg_design_ai_panel($sub, $request, $user)
         // the first upload; the file itself goes through the picker's
         // upload (picker.php).
         case 'ai_attach_folder':
-            $folder = pg_design_ai_attach_folder($user, (int) ($request['page_id'] ?? 0));
+            $folder = pg_design_ai_attach_folder($user, (int) ($request['page_id'] ?? 0), (int) ($request['component_id'] ?? 0));
 
             return $folder['ok'] ? array('status' => 'success', 'folder' => $folder['folder'], 'name' => $folder['name']) : $error($folder['error']);
 
@@ -6123,15 +6161,17 @@ function pg_design_ai_panel($sub, $request, $user)
             return $taken['ok'] ? array('status' => 'success') : $error($taken['error']);
 
         case 'ai_status':
-            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
+            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0), !empty($request['look']));
 
             if (!$state['ok']) {
                 return $error($state['error']);
             }
 
+            $added = pg_design_ai_tab_added($user, (string) ($state['request']['agent'] ?? ''));
+
             // The allowance is read again once a request has ended.
-            return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'])
-                : array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage());
+            return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'], 'added' => $added)
+                : array('status' => 'success', 'request' => $state['request'], 'added' => $added, 'usage' => pg_design_ai_usage());
 
         case 'ai_console_result':
             $answered = pg_design_ai_console_answer($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''),
@@ -7356,6 +7396,7 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
             pg_design_ai_picture_forget($drawn);
 
             if (!empty($drawn['laid'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
                 ws_canvas_design3d_placed((int) $row['id'], -1);
             }
         }
@@ -8959,6 +9000,10 @@ function pg_design_ai_editor_config($user)
             'work_head'      => lang('What the assistant did'),
             'stopped'        => lang('Stopped'),
             'stop'           => lang('Stop'),
+            // A line written while the assistant works (assistant_talk_added.php).
+            'hint_working'   => lang('The assistant is working. What you write is taken into the work.'),
+            'added_waiting'  => lang('Waiting for the next step'),
+            'added_taken'    => lang('Taken into the work'),
             'go_on'          => lang('Go on'),
             // The Console by permission (designer_ai_console.php).
             'console_ask'      => lang('Let the assistant use the Console?'),

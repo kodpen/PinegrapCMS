@@ -132,7 +132,7 @@ function test_ws_api_flow_runs_all_route()
 		$params[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('status', 'cursor', 'limit'), array_keys($params));
+	pg_assert_same(array('status', 'cursor', 'limit', 'request'), array_keys($params));
 
 	foreach ($route['params'] as $param) {
 		if ($param['name'] === 'status') {

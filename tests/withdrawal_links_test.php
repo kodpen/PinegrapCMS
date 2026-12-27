@@ -147,6 +147,21 @@ function test_withdrawal_links_off_shows_and_reads_nothing()
 	pg_assert_same(array(0, array()), array($run['queries'], array_filter($run['products'], 'strlen')));
 }
 
+// A shop that closed still owes its buyers the way out: the links stand as the
+// page does, until no order is left that may be withdrawn from.
+function test_withdrawal_links_commerce_off_says_what_the_page_does()
+{
+	$closed = _withdrawal_links_run('closed');
+	$open = _withdrawal_links_run();
+
+	foreach (array('pages', 'mails', 'receipt', 'flow', 'ending') as $part) {
+		pg_assert_same($open[$part], $closed[$part], $part);
+	}
+
+	pg_assert_same(array(false, ''), $closed['nothing open']);
+	pg_assert_same(array(true, ''), $open['nothing open']);
+}
+
 // The nodes under $node that link to the page.
 function _withdrawal_links_in($node, $footer = false, $condition = '')
 {

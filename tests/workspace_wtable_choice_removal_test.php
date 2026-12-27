@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
 
 // Choices by key: 'open done' => Open, Done.
 function ws_wtable_choice_removal_test_choices($keys)

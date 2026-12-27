@@ -5,8 +5,8 @@ module: bookings
 ---
 
 ## What are the tables?
-- Step `upgrade_2026_11_0_bookings()` (11.0.157), shape decided in #5032: `booking_services` (length, `buffer_before`/`buffer_after` minutes, `price` minor units, `capacity` 1), `booking_staff` (one row per panel user, `service_ids`/`hours`/`exceptions` JSON text), `bookings` (times unix UTC, `status` ENUM held/requested/confirmed/cancelled/no_show/done, `hold_until`, `manage_token` = sha256 of the link token).
-- `slot_at` = copy of `start_at`, NULL on a cancelled row; UNIQUE `idx_staff_slot (staff_id, slot_at)` (NULLs never collide; #6135).
+- Step `upgrade_2026_11_0_bookings()` (11.0.157): `booking_services` (length, `buffer_before`/`buffer_after` minutes, `price` minor units, `capacity` 1), `booking_staff` (one row per panel user, `service_ids`/`hours`/`exceptions` JSON text), `bookings` (times unix UTC, `status` ENUM held/requested/confirmed/cancelled/no_show/done, `hold_until`, `manage_token` = sha256 of the link token).
+- `slot_at` = copy of `start_at`, NULL on a cancelled row; UNIQUE `idx_staff_slot (staff_id, lane, slot_at)` (NULLs never collide; #6135). `lane` is 0 with a staff member ([[booking-without-staff]]).
 - A cancel writes `status = 'cancelled', slot_at = NULL`, a reschedule moves `start_at`, `end_at`, `slot_at`, each in one UPDATE (1062: "just taken"). `idx_start (start_at)` serves the agenda.
 - Readers call `pg_booking_ready()` first. Retention: [[booking-retention]].
 - Deposits (11.0.169): `booking_services.deposit`/`deposit_product_id`, `bookings.order_id`/`paid_at`; a paid deposit confirms the booking ([[booking-deposits]]).
@@ -27,7 +27,7 @@ module: bookings
 - The larger one counts, never the sum: [[booking-buffers]].
 
 ## How are hold and confirm written?
-- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 on the unique key is `'taken'` ("just taken"), never `ON DUPLICATE KEY`.
+- `pg_booking_insert()` runs under `GET_LOCK` per staff member (name carries the database): deletes an expired hold on the same start, refuses a live booking overlapping the slot by the larger buffer of the two, then one INSERT writing `slot_at` = `start_at`; error 1062 is `'taken'`, never `ON DUPLICATE KEY`.
 - `pg_booking_hold()` writes a `held` row until now + hold minutes. `pg_booking_confirm()` with an id turns a live hold into requested/confirmed (`'expired'` when it ran out); without an id it books at once (staff-made). It stores the token hash and returns the raw token.
 - Status moves: `pg_booking_can_move()`; cancelled, no_show, done are final; nothing goes back to `held`.
 

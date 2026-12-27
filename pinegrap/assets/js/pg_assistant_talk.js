@@ -14,8 +14,11 @@
  * holder's (opts.here: "panel") are one folded row a run, "Studio · Home
  * page · 6 lines", that opens them where it stands. While a request of the
  * talk runs a line says "Working…" (later, that the answer will come
- * here), Send is Stop and the talk is read again every few seconds;
- * nothing is asked otherwise. "+" picks a file that goes with the next
+ * here), Stop stands beside Send and the talk is read again every few
+ * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
+ * running work and carries its mark, "Waiting for the next step", then
+ * "Taken into the work" (item.added); Claude takes none in, so in its talk
+ * Send is Stop. "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -75,8 +78,13 @@
  * line this holder sent: the canvas runs only answers to its own lines,
  * which name it as asked), send (a function answering a request as
  * a jQuery promise in place of api.php: Design examples' samples). mount()
- * returns {focus, pause, resume}: a paused
- * talk stops reading; resumed, it reads what came meanwhile.
+ * returns {focus, pause, resume, catchUp, leave}: a paused
+ * talk stops reading; resumed, it reads what came meanwhile. catchUp()
+ * reads once what another window wrote into the same talk, and goes on only
+ * while that answer says a request runs; paused, it does so when resumed.
+ * leave() is for a window that closes: its talk stops reading, and the
+ * panel's column behind it catches up. A reading leaves the talk where the
+ * person scrolled it, and at its end when it stood there.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -313,6 +321,13 @@
             return running && !resting;
         }
 
+        // Whether a line sent while a request runs goes into its work; in
+        // Claude's talk Send is Stop meanwhile.
+        var takes = assistant.key !== "claude";
+        // How many lines were sent: a reading that began before the last
+        // one does not know what it asked.
+        var asks = 0;
+
         // The running request's work list (pg_assistant_cards.js).
         var work = data.work || [];
         var cards = window.pgAssistantCards || null;
@@ -344,6 +359,15 @@
         var here = opts.here || "";
         var live = true;
         var timer = 0;
+        // How often another window wrote into this talk (catchUp()), and how
+        // many of those the last reading that arrived was sent after.
+        var written = 0;
+        var caughtUp = 0;
+        // The window of this talk closed (leave()).
+        var gone = false;
+        // Does the talk stand at its end? Kept from its last scroll, so a
+        // box over the field that takes room from it changes nothing.
+        var atEnd = true;
         // An assistant waits for the screen's text (opts.look).
         var lookWanted = false;
         var screen = opts.screen || "";
@@ -391,6 +415,12 @@
         say.setAttribute("aria-live", "polite");
         talkBox.appendChild(log);
         talkBox.appendChild(say);
+        talkBox.addEventListener("scroll", function () {
+            // Hidden, it has no height and no place.
+            if (talkBox.clientHeight) {
+                atEnd = (talkBox.scrollHeight - talkBox.scrollTop - talkBox.clientHeight) < 4;
+            }
+        }, {passive: true});
 
         // The about line: the tag, what the screen names, and a close
         // button that takes it off the lines sent after.
@@ -542,6 +572,13 @@
             });
         }
 
+        // The questions the stack draws out of the log, as one text.
+        function askedNow() {
+            return asked ? asked.items.map(function (one) {
+                return one.message_id;
+            }).join(",") : "";
+        }
+
         // A question is read in its card, and once answered in its line; one
         // passed over stays as it was asked.
         function withoutAsked(list) {
@@ -623,6 +660,28 @@
             return node;
         }
 
+        // Under a line written while the assistant works: it waits for the
+        // next step, or the work has it.
+        function addedMark(state) {
+            var taken = state === "taken";
+            var mark = el("span", "pg-assistant-added");
+            mark.appendChild(icon(taken ? "bi-check2" : "bi-hourglass-split"));
+            mark.appendChild(el("span", "", taken ? words.added_taken : words.added_waiting));
+
+            return mark;
+        }
+
+        // The marks as they stand now, for lines drawn before.
+        function takeMarks(marks) {
+            (marks || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id === one.id) {
+                        item.added = one.mark || "";
+                    }
+                });
+            });
+        }
+
         // A line of the person or the assistant with its reply box, its
         // reactions and its bar; a quiet line stays as it is.
         function lineRow(item) {
@@ -651,6 +710,9 @@
                 wrap.appendChild(replyBox(item.parent));
             }
             wrap.appendChild(node);
+            if (item.added && !inEdit) {
+                wrap.appendChild(addedMark(item.added));
+            }
             if (item.reactions && item.reactions.length) {
                 wrap.appendChild(reactionRow(item));
             }
@@ -1651,8 +1713,40 @@
             field.setSelectionRange(field.value.length, field.value.length);
         }
 
+        // The scrolled boxes inside the lines (a code block, a long card),
+        // each by its line and its order in it: the drawing makes new ones.
+        function innerPlaces() {
+            var places = [];
+
+            Array.prototype.forEach.call(log.querySelectorAll(".pg-assistant-line"), function (node) {
+                Array.prototype.forEach.call(node.querySelectorAll("*"), function (one, index) {
+                    if (one.scrollTop || one.scrollLeft) {
+                        places.push({line: node.getAttribute("data-line"), index: index, tag: one.tagName, top: one.scrollTop, left: one.scrollLeft});
+                    }
+                });
+            });
+
+            return function () {
+                places.forEach(function (place) {
+                    var node = log.querySelector('.pg-assistant-line[data-line="' + place.line + '"]');
+                    var one = node ? node.querySelectorAll("*")[place.index] : null;
+
+                    if (one && (one.tagName === place.tag)) {
+                        one.scrollTop = place.top;
+                        one.scrollLeft = place.left;
+                    }
+                });
+            };
+        }
+
+        // keepPlace: false for the newest line, true when earlier lines come
+        // in above, "stay" for a reading: the talk stays where the person
+        // scrolled it, and at its end when it stood there.
         function draw(keepPlace) {
             var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
+            var top = talkBox.scrollTop;
+            var stays = (keepPlace === "stay") && !atEnd;
+            var putInner = innerPlaces();
             // The edit box is drawn again as it stands, its caret kept.
             var caret = (editing && (document.activeElement === editing.area)) ? [editing.area.selectionStart, editing.area.selectionEnd] : null;
             log.textContent = "";
@@ -1758,7 +1852,9 @@
 
             // The newest line stays in sight; earlier lines put above keep
             // the one that was in sight where it was.
-            talkBox.scrollTop = keepPlace ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight;
+            talkBox.scrollTop = stays ? top : ((keepPlace === true) ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight);
+            atEnd = (keepPlace === true) ? atEnd : !stays;
+            putInner();
             drawBox();
 
             if (caret && editing.area.isConnected) {
@@ -1768,7 +1864,7 @@
         }
 
         // The writing box: the field, then "+", the assistant's picture and
-        // name and the round Send, which is Stop while a request runs.
+        // name and the round Send, with Stop before it while a request runs.
         var form = el("form", "pg-assistant-box");
         var label = el("label", "visually-hidden", words.field);
         var field = el("textarea", "pg-assistant-field");
@@ -1859,8 +1955,17 @@
         var ring = el("span", "pg-assistant-ring-slot");
         var go = el("button", "pg-assistant-send no-popover");
         go.type = "submit";
+        // Stop has its own button beside Send while a line may still go.
+        var halt = el("button", "pg-assistant-send is-stop no-popover");
+        halt.type = "button";
+        halt.hidden = true;
+        halt.setAttribute("aria-label", words.stop);
+        halt.title = words.stop;
+        halt.appendChild(icon("bi-stop-fill"));
+        halt.addEventListener("click", stopWork);
         row.appendChild(who);
         row.appendChild(ring);
+        row.appendChild(halt);
         row.appendChild(go);
         form.appendChild(replyRow);
         form.appendChild(chip);
@@ -1869,8 +1974,10 @@
         form.appendChild(row);
         form.appendChild(picker);
         var hint = el("p", "pg-text-meta pg-assistant-hint");
-        hint.appendChild(icon("bi-lock"));
-        hint.appendChild(el("span", "", words.hint));
+        var hintMark = icon("bi-lock");
+        var hintText = el("span", "", words.hint);
+        hint.appendChild(hintMark);
+        hint.appendChild(hintText);
         foot.textContent = "";
         // The old talk of an assistant that can be asked no more: the
         // reason and the picker stand where the box would.
@@ -2015,6 +2122,7 @@
         // points at a line of before; the words and the file in it stay.
         function reopen() {
             stale = false;
+            var since = written;
             send({action: "assistant_talk_open", assistant: assistant.key}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
@@ -2029,6 +2137,7 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
                 floor = Number(got.floor) || 0;
+                caughtUp = since;
                 work = got.work || [];
                 editing = null;
                 failed = false;
@@ -2141,7 +2250,17 @@
         });
 
         function drawBox() {
-            var stop = busy();
+            var stop = busy() && !takes;
+            var joins = busy() && takes;
+            if (halt.hidden === joins) {
+                // The focus stays in the box when its button goes.
+                if (!joins && (document.activeElement === halt)) {
+                    field.focus();
+                }
+                halt.hidden = !joins;
+                hintMark.hidden = joins;
+                hintText.textContent = joins ? words.hint_working : words.hint;
+            }
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);
@@ -2167,7 +2286,12 @@
 
         // The lines after the newest drawn; an answer is said once.
         function read() {
+            // A line sent meanwhile reads at once: one reading is due.
+            if (timer) {
+                window.clearTimeout(timer);
+            }
             timer = 0;
+            var began = asks;
 
             // A holder taken off the page (the Workspace moved to another
             // view) asks nothing more.
@@ -2199,6 +2323,7 @@
                 }
             }
             lookWanted = false;
+            var since = written;
 
             send(screenRequest(syncing)).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
@@ -2206,10 +2331,10 @@
                 if (!got) {
                     return;
                 }
-
                 if (moved(got)) {
                     return;
                 }
+                caughtUp = since;
 
                 var fresh = (got.lines || []).filter(function (item) {
                     return !item.mine && (item.id > newest());
@@ -2222,8 +2347,11 @@
                     cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
                 }
                 lines = merge(lines, got.lines || []);
-                running = !!got.running;
-                resting = !!got.resting;
+                takeMarks(got.added);
+                if (began === asks) {
+                    running = !!got.running;
+                    resting = !!got.resting;
+                }
                 work = got.work || [];
                 if (pieces && got.pieces) {
                     pieces.take(got.pieces);
@@ -2239,14 +2367,14 @@
                     say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
                 takeQuestions(got);
-                draw(false);
+                draw("stay");
 
                 // An answer whose changes were applied under the leave as
                 // it came goes on by itself. Otherwise the job's card stands
                 // on the new answer, so the ones before are read again.
                 // So is an answer whose last piece was drawn meanwhile: its
                 // card shows what came in, also while another piece waits.
-                if (!busy() && (fresh.length || ((!running || (work.length < pending)) && lines.some(waits))) && !goesOn(goingOn(fresh))) {
+                if (!busy() && (behind() || fresh.length || ((!running || (work.length < pending)) && lines.some(waits))) && !goesOn(goingOn(fresh))) {
                     refresh();
                 }
                 openDrafted(fresh);
@@ -2261,10 +2389,24 @@
             return !!item.drawing;
         }
 
+        // Did another window write into this talk since it was last read?
+        function behind() {
+            return written !== caughtUp;
+        }
+
+        // The panel's column shows the same talk behind this window.
+        function tellColumn() {
+            var column = window.pgAssistantPanel;
+
+            if (column && column.catchUp) {
+                column.catchUp(assistant.key);
+            }
+        }
+
         // The answers with something left to decide, read again: another tab
         // may have decided them, or carried the job on. Nothing is started
         // here. always: also with nothing open, for the lines another tab
-        // brought.
+        // brought; so while the talk is behind.
         var refreshing = false;
         var refreshNext = "";
 
@@ -2282,22 +2424,28 @@
                 refreshNext = always ? "always" : (refreshNext || "open");
                 return;
             }
-            if (!live || !holder.isConnected || busy() || (!open.length && !always && !(asked && asked.items.length)) || !cards) {
+            if (!live || !holder.isConnected || busy() || (!open.length && !always && !behind() && !(asked && asked.items.length)) || !cards) {
                 return;
             }
 
             refreshing = true;
             var before = JSON.stringify(lines);
+            var since = written;
             send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
                     return;
                 }
-                // A line was sent, or a card decided, while this was read.
+                // A line was sent, or a card decided, while this was read:
+                // what the talk is behind by is asked for once more.
                 if (!got || busy() || (JSON.stringify(lines) !== before)) {
+                    if (got && behind()) {
+                        refreshNext = refreshNext || "open";
+                    }
                     return;
                 }
+                caughtUp = since;
 
                 var after = merge((got.again || []).concat(got.lines || []), lines);
                 running = !!got.running;
@@ -2306,14 +2454,15 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
 
+                var stood = askedNow();
                 takeQuestions(got);
                 if (cards) {
                     cards.told(cards.cardsOf(lines), cards.cardsOf(after));
                 }
                 // Nothing new: the drawn cards keep the lines they hold.
-                if (running || got.questions || (JSON.stringify(after) !== before)) {
+                if (running || (askedNow() !== stood) || (JSON.stringify(after) !== before)) {
                     lines = after;
-                    draw(false);
+                    draw("stay");
                 }
                 later();
             }).always(function () {
@@ -2502,9 +2651,22 @@
                 guiding = null;
             }
 
-            running = true;
-            resting = false;
-            askedAt = Date.now();
+            // Into the work under way: what runs goes on, sent or not.
+            var joins = busy();
+            var before = {running: running, resting: resting};
+
+            function unasked() {
+                if (!joins) {
+                    running = before.running;
+                    resting = before.resting;
+                }
+            }
+
+            if (!joins) {
+                running = true;
+                resting = false;
+                askedAt = Date.now();
+            }
             go.disabled = true;
             plus.disabled = true;
             draw(false);
@@ -2515,14 +2677,14 @@
                 // Taken up already, by another press or tab: the talk is
                 // read again, and nothing failed.
                 if (continues && answer && answer.taken) {
-                    running = false;
+                    unasked();
                     draw(false);
                     refresh(true);
                     return;
                 }
 
                 if (!sent || !sent.message_id) {
-                    running = false;
+                    unasked();
                     failed = true;
                     failedText = text;
                     failedContinues = continues || 0;
@@ -2531,6 +2693,10 @@
                     return;
                 }
 
+                // Asked now, whatever a reading that was under way says.
+                asks++;
+                running = true;
+                resting = false;
                 // "Go on" leaves what the field holds.
                 if (!continues) {
                     clearSent(text);
@@ -2556,7 +2722,7 @@
                 }
                 read();
             }).fail(function () {
-                running = false;
+                unasked();
                 failed = true;
                 failedText = text;
                 failedContinues = continues || 0;
@@ -2565,14 +2731,26 @@
             }).always(function () {
                 go.disabled = false;
                 plus.disabled = false;
+                // Its window closed while the line was on its way.
+                if (gone) {
+                    tellColumn();
+                }
             });
+        }
+
+        function stopWork() {
+            send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
         }
 
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (busy()) {
-                send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
+            if (busy() && !takes) {
+                stopWork();
+                return;
+            }
+            // The last line is still on its way.
+            if (go.disabled) {
                 return;
             }
 
@@ -2618,7 +2796,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!busy()) {
+                } else if (!busy() || takes) {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }
@@ -2651,6 +2829,14 @@
         takeQuestions(data, true);
         later();
 
+        function pause() {
+            live = false;
+            if (timer) {
+                window.clearTimeout(timer);
+                timer = 0;
+            }
+        }
+
         return {
             focus: function () {
                 (holder.querySelector(".pg-assistant-past-title") || field).focus();
@@ -2672,12 +2858,15 @@
                 guiding = guide ? {text: String(guide.text || ""), examples: guide.examples || []} : null;
                 draw(false);
             },
-            pause: function () {
-                live = false;
-                if (timer) {
-                    window.clearTimeout(timer);
-                    timer = 0;
-                }
+            pause: pause,
+            leave: function () {
+                pause();
+                gone = true;
+                tellColumn();
+            },
+            catchUp: function () {
+                written++;
+                refresh();
             },
             resume: function () {
                 live = true;

@@ -201,6 +201,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_inventory = pg_privacy_inventory();
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
     $privacy_erase_threads = pg_privacy_thread_notes($privacy_erase_result['threads']);
     $privacy_erase_said = trim((($privacy_erase_begun !== null) ? pg_privacy_erase_left_text($privacy_erase_begun) . ' ' : '') . $privacy_erase_fediverse);
     $privacy_erase_body = (($privacy_erase_said !== '') ? '
@@ -256,9 +257,12 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_body = $privacy_erase_done ? $privacy_erase_left . $privacy_erase_body : $privacy_erase_body . $privacy_erase_left;
     $privacy_erase_body .= pg_privacy_gift_card($privacy_erase_result['gifts'], $privacy_erase_done ? 'done' : 'tick', 'privacy_erase_form');
     $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
     $privacy_erase_body .= pg_privacy_coming_card($privacy_erase_result['coming'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_ws_records.php');
     $privacy_erase_body .= pg_privacy_ws_places_card($privacy_erase_result['ws_places']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
     $privacy_erase_body .= pg_privacy_unsure_forms_card($privacy_erase_result['unsure_forms'], $privacy_erase_done ? 'erased' : 'erase', time());
 
     // Who was found, and the erasure itself once the dry run has been read.

@@ -89,6 +89,8 @@ function pg_db_not_keeping($work) { return $work(); }
 function db_q($sql, $params = array()) { global $pdo; return $pdo->prepare($sql)->execute($params); }
 function db($sql) { return db_item($sql); }
 function _eo_default_country() { return ''; }
+// The answer above stands in for the express order's file.
+function pg_widget_load($family) {}
 function pg_geo_country_label_site($code) { return (string) db_value("SELECT name FROM countries WHERE code = '" . $code . "'"); }
 function pg_preorder_date_text($date) { return $date; }
 function pg_payment_is_return_mode($mode) { return $mode === 'paid'; }

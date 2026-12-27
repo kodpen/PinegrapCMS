@@ -232,17 +232,30 @@ function ws_booking_move_half($type, $action, $fields, $error)
 }
 
 /**
- * The free times as Pinegrap AI reads them: each start in the site's zone,
- * the way start_at takes it. Pure but for the zone.
+ * The free times and a room's day as Pinegrap AI reads them: each time in
+ * the site's zone, a start the way start_at takes it. Pure but for the zone.
  *
- * @param array $body the answer of GET /bookings/slots
+ * @param array $body the answer of GET /bookings/slots, or of
+ *                    GET /bookings/resources/{id}/day
  * @return array
  */
 function ws_booking_move_times_told($body)
 {
+    $local = function ($moment) {
+        return date('Y-m-d H:i', (int) strtotime((string) $moment));
+    };
+
     foreach ((array) ($body['slots'] ?? array()) as $i => $slot) {
-        $body['slots'][$i]['start'] = date('Y-m-d H:i', (int) strtotime((string) $slot['start_at']));
+        $body['slots'][$i]['start'] = $local($slot['start_at']);
         unset($body['slots'][$i]['start_at'], $body['slots'][$i]['end_at']);
+    }
+
+    foreach (array('bookings', 'out_of_use') as $list) {
+        foreach ((array) ($body[$list] ?? array()) as $i => $range) {
+            $body[$list][$i]['start'] = $local($range['start_at']);
+            $body[$list][$i]['end'] = $local($range['end_at']);
+            unset($body[$list][$i]['start_at'], $body[$list][$i]['end_at']);
+        }
     }
 
     return $body;
@@ -266,10 +279,11 @@ function ws_booking_move_laid($viewer, $record, $values)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $scope = ws_ai_agenda_booking_scope($viewer);
+    $service = pg_booking_agenda_services()[(int) $record['service_id']] ?? null;
 
     return array(
-        'service' => pg_booking_agenda_services()[(int) $record['service_id']] ?? null,
-        'targets' => ($scope === false) ? array() : pg_booking_move_targets(pg_booking_agenda_staff(), $record, $scope),
+        'service' => $service,
+        'targets' => ($scope === false) ? array() : pg_booking_move_targets(pg_booking_agenda_staff(), $record, $scope, $service),
         'choice'  => ws_booking_move_choice($record, $values),
     );
 }
@@ -343,6 +357,10 @@ function ws_booking_move_show($name, $value, $record_id = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     ws_ai_agenda_load();
+
+    if (($name === 'staff_id') && ((int) $value === 0)) {
+        return lang('No staff member');
+    }
 
     if ($name !== 'start_at') {
         $rows = ($name === 'staff_id') ? pg_booking_agenda_staff() : pg_booking_agenda_services();

@@ -41,6 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
 /**
  * The groups the commands are kept in.
  *
@@ -612,8 +614,10 @@ function ws_command_registry_agents()
  */
 function ws_api_command_kind_create($rest, $options, $key)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
     $list = function ($text) {
-        return function_exists('ws_bulk_text_is_list') ? ws_bulk_text_is_list($text) : (strpos(trim($text), "\n") !== false);
+        return ws_bulk_text_is_list($text);
     };
 
     $product = ($key === 'create') ? ws_command_parse_create($rest)['rest'] : $rest;
@@ -727,6 +731,8 @@ function ws_command_shadowed($name)
 function ws_command_app_entries($rows, $shadowed = false)
 {
     $out = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
 
     foreach ($rows as $row) {
         $entry = ws_app_command_entry($row);

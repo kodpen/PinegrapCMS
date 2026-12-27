@@ -220,7 +220,8 @@ function ws_assist_claude_brief($row, $as = null)
     }
 
     $job = ws_assist_claude_job($row);
-    $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $actor = $job ? ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id'])) : null;
 
     if (!$job || !$actor) {
         return $fail(lang('The job is no longer open.'));
@@ -228,6 +229,10 @@ function ws_assist_claude_brief($row, $as = null)
 
     $assistant = $as ? (string) $as['assistant'] : 'claude';
     $app_id = $as ? (int) $as['app_id'] : (int) ws_claude_config()['app_id'];
+    if (!$as || ($app_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    }
+
     $token = (!$as || ($app_id > 0)) ? ws_assist_job_token($job, $app_id) : '';
     $readable = $as ? call_user_func($as['readable'], $actor) : ws_assist_claude_readable($actor);
 
@@ -265,7 +270,9 @@ function ws_assist_claude_brief($row, $as = null)
         $fields = $item ? ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
-            return $fail(lang('The record is gone, or the person who runs the flow may not read it.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return $fail(ws_ai_job_record_refusal($actor, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)));
         }
 
         if (!ws_assist_site_outside_allows($site, $assistant, ws_assist_area_of((string) $item['record_type'], 'read'))) {

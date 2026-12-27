@@ -115,7 +115,8 @@ function api_storefront_cart_recipient($order_id, $recipient_id) {
 
 // The address as the shop writes it: blanks cut, the country by its code, a
 // Turkish district in its listed spelling. $errors gets what is refused;
-// $whole asks for every field a delivery needs.
+// $whole asks for every field a delivery needs, and null for none, as a
+// checkout that is filled in step by step.
 function api_storefront_cart_address($params, $whole, &$errors) {
 
 	$address = array();
@@ -150,6 +151,12 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 	if ($needs['zip_code']) {
 
 		$required['zip'] = lang('Zip/Postal Code is required.');
+
+	}
+
+	if ($whole === null) {
+
+		$required = array();
 
 	}
 
@@ -199,9 +206,52 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 
 }
 
-function api_storefront_cart_undeliverable($message) {
+// The arrival date a call names for a recipient, checked as the checkout does:
+// id, code and arrival_date, all '' when it names none. Pure but for the
+// dates offered.
+function api_storefront_cart_arrival_date($params) {
 
-	api_fail(409, 'address_undeliverable', api_storefront_plain($message));
+	$day = isset($params['arrival_date']) ? trim((string)$params['arrival_date']) : '';
+
+	if (!isset($params['arrival_date_id'])) {
+
+		if ($day !== '') {
+
+			api_fail_validation(lang('Name the arrival date the day belongs to in arrival_date_id.'), 'arrival_date_id');
+
+		}
+
+		return array('id' => '', 'code' => '', 'arrival_date' => '');
+
+	}
+
+	if (($day !== '') && (preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $day) !== 1)) {
+
+		api_fail_validation(lang('The custom arrival date is not valid.'), 'arrival_date');
+
+	}
+
+	$choice = pg_arrival_date_choice(pg_arrival_dates_offered(), (int)$params['arrival_date_id'], $day, $day !== '');
+	$passed = ($choice['error'] === '') && pg_arrival_date_passed($choice['date']['arrival_date'], date('Y-m-d'));
+
+	if (($choice['error'] !== '') || $passed) {
+
+		api_fail_validation($passed ? lang('Sorry, the requested arrival date has already passed. Please choose a later date.') : api_storefront_plain($choice['error']),
+			$choice['custom'] ? 'arrival_date' : 'arrival_date_id');
+
+	}
+
+	return $choice['date'];
+
+}
+
+// Answers a refusal of get_shipping_methods(): the day asked for, or the
+// address.
+function api_storefront_cart_undeliverable($found) {
+
+	$day = (($found['code'] ?? '') === 'arrival_date');
+
+	api_fail(409, $day ? 'arrival_date_unavailable' : 'address_undeliverable', api_storefront_plain($found['message']), $day ? 'arrival_date_id' : null);
 
 }
 
@@ -225,6 +275,8 @@ function api_storefront_cart_shipping_methods($params) {
 
 		}
 
+		$arrival = api_storefront_cart_arrival_date($params);
+
 		$errors = array();
 		$address = api_storefront_cart_address($params, false, $errors);
 
@@ -236,11 +288,11 @@ function api_storefront_cart_shipping_methods($params) {
 
 		require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
-		$found = get_shipping_methods(array('ship_to_id' => (int)$recipient['id']) + $address);
+		$found = get_shipping_methods(array('ship_to_id' => (int)$recipient['id'], 'arrival_date' => (string)$arrival['arrival_date']) + $address);
 
 		if ($found['status'] !== 'success') {
 
-			api_storefront_cart_undeliverable($found['message']);
+			api_storefront_cart_undeliverable($found);
 
 		}
 
@@ -276,12 +328,13 @@ function api_storefront_cart_shipping($params) {
 
 		require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
-		$asked = array('ship_to_id' => (int)$recipient['id'], 'arrival_date' => '') + $address;
+		$arrival = api_storefront_cart_arrival_date($params);
+		$asked = array('ship_to_id' => (int)$recipient['id'], 'arrival_date' => (string)$arrival['arrival_date']) + $address;
 		$found = get_shipping_methods($asked);
 
 		if ($found['status'] !== 'success') {
 
-			api_storefront_cart_undeliverable($found['message']);
+			api_storefront_cart_undeliverable($found);
 
 		}
 
@@ -297,7 +350,7 @@ function api_storefront_cart_shipping($params) {
 
 		pg_ship_to_choice_write($recipient['id'],
 			$address + array('salutation' => $recipient['salutation'], 'address_type' => $recipient['address_type'], 'district' => $recipient['district'] ?? ''),
-			array(), $check['shipping_method'], $check['zone'] ?? array());
+			$arrival, $check['shipping_method'], $check['zone'] ?? array());
 		update_shipping_cost_for_ship_to($recipient['id']);
 
 		// A live rate that cannot be had now leaves the recipient without a method.

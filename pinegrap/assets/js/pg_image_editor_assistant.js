@@ -612,7 +612,7 @@
                     self.assistChosen = key;
 
                     if (self.assistTalk) {
-                        self.assistTalk.pause();
+                        self.assistTalk.leave();
                     }
 
                     self.assistTalk = null;
@@ -1139,15 +1139,19 @@
         }
     };
 
-    // Closed, the talk stops reading.
+    // Closed, the talk stops reading, and the Assistant column of the page
+    // reads what was said here. A window the browser closed by itself is
+    // shown again and its talk goes on.
     var closed = Editor.prototype.onDialogClosed;
 
     Editor.prototype.onDialogClosed = function () {
-        if (this.assistTalk) {
-            this.assistTalk.pause();
+        var out = closed.apply(this, arguments);
+
+        if (this.finished && this.assistTalk) {
+            this.assistTalk.leave();
         }
 
-        return closed.apply(this, arguments);
+        return out;
     };
 
     Editor.inits.push(function () {

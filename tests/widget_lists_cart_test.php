@@ -122,7 +122,7 @@ function test_widget_lists_cart_link_end_to_end()
 // cart widget does, or every amount is converted a second time.
 function test_widget_lists_cart_link_prints_in_the_cart_currency()
 {
-	$src = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart.php');
+	$src = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/widgets_cart_link.php');
 	$start = strpos($src, 'function _render_system_widget_cart_link(');
 	pg_assert_true($start !== false, 'the cart link renderer');
 	$body = substr($src, $start);

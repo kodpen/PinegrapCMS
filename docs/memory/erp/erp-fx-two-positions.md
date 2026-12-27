@@ -14,7 +14,7 @@ description: The exchange difference of an ERP account with a held deposit: two 
 
 ## How are the differences told apart?
 - By `doc_type`: `fx_square` (all rows; no deposit there, or from before), `fx_square_own`, `fx_square_held`. A query for differences names all three.
-- `erp_held_deposit_squared_sql()` counts `fx_square` and `fx_square_held`: the ordinary one says nothing about a deposit.
+- `erp_held_deposit_squared()` counts `fx_square` and `fx_square_held`: the ordinary one says nothing about a deposit.
 
 ## What moves a position without a ledger row?
 - A part set against an invoice or taken off it, and the mark put on or off. `erp_settlement_write()` and `erp_fx_positions_mark()` note it in `$GLOBALS['_erp_tx_taken']`, and the commit settles it.
@@ -25,8 +25,7 @@ description: The exchange difference of an ERP account with a held deposit: two 
 - Never taken back by itself. The account's next movement, in any currency, or "Take the exchange difference back" on the Balance card turns it round by a row on the difference's own day, the first open day when that is locked. The old row is not touched.
 
 ## How fast is it?
-- 20,000 movements and 200 deposits on one account (measured 2026-12-26, MariaDB 10.11 and MySQL 8.0.46): the two positions 65 to 75 ms, as the deposits are read once (`erp_held_deposit_in_currency()`).
-- The SQL of the lists, `erp_held_deposit_position_sql()`, reads the account's till rows once for each deposit: 2.6 s and 3.2 s there, 0.3 s with 20 deposits. `transfer_pair_id` has no index. The statement asks it once for each day of a difference.
+- 65 to 75 ms on an account of 20,000 movements and 200 deposits: the deposits are read once (`erp-held-deposit-speed.md`).
 
 ## Which trap does MariaDB hold?
 - A derived table inside a subquery cannot name the outer row (`Unknown column 't.id'`); MySQL 8.0.14 and SQLite take it, so the unit tests stay green.

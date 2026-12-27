@@ -104,7 +104,7 @@ function test_cart_held_is_known_to_no_other_reader()
 {
 	$allowed = array(
 		'includes/fn/cart_held.php', 'includes/fn/cart_saved.php', 'includes/fn/designer.php', 'get_page_content.php', 'cart_action.php',
-		'includes/fn/widgets_cart.php', 'includes/fn/consent.php',
+		'includes/fn/widgets_cart.php', 'includes/fn/widgets_cart_link.php', 'includes/fn/consent.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));

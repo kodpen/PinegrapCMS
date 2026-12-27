@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 
 // The filters of a list, defaults but for the changes.
 function workspace_mail_list_test_filters($changes = array())

@@ -158,7 +158,23 @@ function ws_scheduled_lines_as_read($viewer, $rows, $scopes)
     foreach ($lines as $key => $line) {
         if (!ws_scheduled_line_read($line, $actions)) {
             $rows[$key] = array('body' => $line['said']) + $rows[$key];
+            unset($lines[$key]);
         }
+    }
+
+    // A channel is named to those who may open it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    $ids = array_map(function ($line) use ($actions) {
+        return array_merge(array(), ...array_map(function ($action) use ($line) {
+            return (($action['name'] === $line['name']) && ($action['channel'] === $line['channel'])) ? ws_channel_ids_in($action['graph']) : array();
+        }, $actions));
+    }, $lines);
+    $held = ws_channel_names_held($viewer, array_map(function ($row) {
+        return (string) $row['body'];
+    }, array_intersect_key($rows, $lines)), array_merge(array(), ...array_values($ids)));
+
+    foreach ($lines as $key => $line) {
+        $rows[$key] = array('body' => ws_channel_names_read($rows[$key]['body'], $held, $ids[$key]) ?? $line['said']) + $rows[$key];
     }
 
     return $rows;
@@ -199,6 +215,8 @@ function ws_scheduled_line_actions($names, $channels, $oldest)
         $graph = null;
 
         if ((int) $row['flow_id'] <= 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
             $graph = ws_flow_graph_from_scheduled($row)['graph'];
         } elseif (isset($versions[(int) $row['flow_id']])) {
             // The first version is the action as it was drawn from its form.

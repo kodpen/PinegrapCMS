@@ -85,6 +85,7 @@ function api_console_group_labels() {
 		'workspace'      => lang('Workspace'),
 		'translations'   => lang('Translations'),
 		'returns'        => lang('Returns'),
+		'withdrawals'    => lang('Withdrawals'),
 		'cart_quotes'    => lang('Cart quotes'),
 		'audit_log'      => lang('Audit trail'),
 		'changes'        => lang('Deleted records'),

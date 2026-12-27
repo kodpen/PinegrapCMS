@@ -6,6 +6,7 @@ module: order_currency
 
 ## How is a sum over orders kept in base?
 - Each order's amount goes through `pg_order_base_sql($expr, $alias)` in SQL or `pg_order_base_amount()` in PHP: the amount as is for the base currency, rounded at the order's `charged_rate` for another, 0 where the rate is not known.
+- An order's total in a sum is `pg_order_revenue_base_sql()`, never `orders.total` itself: [[order-exchange-revenue]].
 - One order's own screens print its own currency: `order-currency-screens.md`.
 
 ## Which sums read it?

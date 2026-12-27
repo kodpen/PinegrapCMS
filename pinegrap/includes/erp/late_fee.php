@@ -437,7 +437,9 @@ function erp_late_fee_left_out($invoices, $charged, $after, $as_of, $rate, $step
  * @return array  rate, tax_rate, from, to, after, total (kurus), lines => [[invoice_id,
  *                full_number, due_date, days, average, fee], ...], left_out => erp_late_fee_left_out(),
  *                held => currency => minor units the account holds unmatched on the last day,
- *                held_off => base minor units that money took off the total
+ *                held_off => base minor units that money took off the total,
+ *                own_debt => currency => minor units the firm owes the account on due
+ *                invoices on the last day, own_debt_off => what that took off after the money
  */
 function erp_late_fee_account($account_id, $from = '', $as_of = '')
 {
@@ -475,6 +477,8 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
         'left_out' => null,
         'held' => array(),
         'held_off' => 0,
+        'own_debt' => array(),
+        'own_debt_off' => 0,
         'deposits' => array(),
     );
 
@@ -489,14 +493,27 @@ function erp_late_fee_account($account_id, $from = '', $as_of = '')
     }
 
     $unit = erp_home_unit();
-    $days = erp_held_money_history($account_id, $as_of);
+    $histories = erp_held_money_histories($account_id, $as_of);
+    $days = $histories['held'];
     $matched_only = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
-    $invoices = erp_held_money_cover($invoices, $days, erp_base_currency(), erp_fx_enabled());
-    $sum = erp_late_fee_lines($invoices, $after, $as_of, $result['rate'], $unit);
+    $covered = erp_held_money_cover($invoices, $days, erp_base_currency(), erp_fx_enabled());
+    $sum = erp_late_fee_lines($covered, $after, $as_of, $result['rate'], $unit);
+    $held_off = $matched_only['total'] - $sum['total'];
+
+    // What the firm owes the account itself and is late with covers the rest.
+    if ($histories['own']) {
+        $money_only = $sum['total'];
+        $covered = erp_held_money_cover($invoices, erp_own_debt_days_added($days, $histories['own']), erp_base_currency(), erp_fx_enabled());
+        $sum = erp_late_fee_lines($covered, $after, $as_of, $result['rate'], $unit);
+        $result['own_debt'] = end($histories['own']);
+        $result['own_debt_off'] = max(0, $money_only - $sum['total']);
+    }
+
+    $invoices = $covered;
 
     $result['held'] = $days ? end($days) : array();
     $result['deposits'] = erp_held_deposit_amounts($account_id, 'sales', $as_of);
-    $result['held_off'] = max(0, $matched_only['total'] - $sum['total']);
+    $result['held_off'] = max(0, $held_off);
     $result['total'] = $sum['total'];
     $result['lines'] = $sum['lines'];
     $result['left_out'] = erp_late_fee_left_out($invoices, $charged, $after, $as_of, $result['rate'], $unit);
@@ -666,6 +683,10 @@ function erp_late_fee_held_text($fee)
         $texts[] = lang(array('string' => 'The account holds {var:1} that is matched to no invoice. It lowers no day of this fee: it came in on the last day counted, or is in another currency than what is overdue.', 'vars' => $held));
     }
 
+    if ((int) $fee['own_debt_off'] > 0) {
+        $texts[] = lang(array('string' => 'What you owe this account on due purchase invoices lowered this fee by {var:1}, from the day each was due.', 'vars' => erp_money_out((int) $fee['own_debt_off'])));
+    }
+
     return implode(' ', array_merge($texts, erp_held_deposit_staff_texts((array) ($fee['deposits'] ?? array()))));
 }
 
@@ -760,7 +781,7 @@ function erp_late_fee_panel($account, $from = '', $as_of = '', $back = 'account'
             . h(lang(array('string' => 'Count from {var:1}', 'vars' => prepare_form_data_for_output($fee['left_out']['from'], 'date', false)))) . '</a>';
     }
 
-    $output_held = (($fee['total'] > 0) || ($fee['held_off'] > 0) || ($output_left_out !== '')) ? h(erp_late_fee_held_text($fee)) : '';
+    $output_held = (($fee['total'] > 0) || ($fee['held_off'] > 0) || ($fee['own_debt_off'] > 0) || ($output_left_out !== '')) ? h(erp_late_fee_held_text($fee)) : '';
 
     if ($output_held !== '') {
         $output_held = '<div class="small fg-secondary mt-3">' . $output_held . '</div>';
@@ -853,6 +874,10 @@ function erp_late_fee_invoice_texts($fee, $language)
 
         if ($fee['held_off'] > 0) {
             $notes[] = lang(array('string' => 'Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.', 'vars' => erp_money_out($fee['held_off'])));
+        }
+
+        if ($fee['own_debt_off'] > 0) {
+            $notes[] = lang(array('string' => 'What we owe you on your due invoices lowered this fee by {var:1}, from the day each was due.', 'vars' => erp_money_out($fee['own_debt_off'])));
         }
 
         return array(

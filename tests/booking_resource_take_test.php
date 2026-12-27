@@ -76,7 +76,7 @@ function booking_resource_take_test_run($steps)
 {
 	$source = '';
 
-	foreach (array('pg_booking_insert', 'pg_booking_takes_resources', 'pg_booking_service_at', 'pg_booking_clear_expired_hold', 'pg_booking_insert_answer') as $name) {
+	foreach (array('pg_booking_insert', 'pg_booking_takes_resources', 'pg_booking_service_at', 'pg_booking_clear_expired_hold', 'pg_booking_insert_answer', 'pg_booking_unstaffed', 'pg_booking_staff_lock', 'pg_booking_staff_unlock') as $name) {
 		$source .= str_replace(array('mysqli_errno(db::$con)', 'mysqli_insert_id(db::$con)', 'mysqli_affected_rows(db::$con)'), array('0', '77', '$GLOBALS["affected"]'), pg_test_function_source($name)) . "\n";
 	}
 

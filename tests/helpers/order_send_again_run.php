@@ -146,7 +146,7 @@ function pg_order_follow_complete($order_id, $first, $amounts, $now)
 }
 function pg_order_follow_remove($order_id) { shop::$did[] = 'remove ' . $order_id; }
 
-foreach (array('return_pieces', 'order_send_again', 'order_send_again_make') as $file) {
+foreach (array('return_pieces', 'order_follow_names', 'order_send_again', 'order_send_again_make') as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 	$source = preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", $source));
 	$source = preg_replace('/^\s*require_once\(.*\);$/m', '', $source);

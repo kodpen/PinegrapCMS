@@ -25,6 +25,7 @@ function workspace_webhook_start_events_list()
 	return array(
 		'product.review.created',
 		'order.return.approved', 'order.return.received', 'order.return.refunded',
+		'order.withdrawal.received', 'order.withdrawal.handled', 'order.withdrawal.refused',
 		'cart_quote.created', 'cart_quote.ordered',
 		'marketplace.order.imported',
 		'subscription.failed', 'subscription.renewed', 'subscription.cancelled',
@@ -67,6 +68,7 @@ function test_workspace_webhook_start_events_outputs_are_payload_keys()
 	pg_assert_same(array('item_id', 'rating', 'status'), $keys('product.review.created'));
 	pg_assert_same(array('order_number', 'return_id', 'reason'), $keys('order.return.approved'));
 	pg_assert_same(array('order_number', 'return_id', 'reason', 'refund_method'), $keys('order.return.refunded'));
+	pg_assert_same(array('order_number', 'withdrawal_id', 'refund_due_by'), $keys('order.withdrawal.received'));
 	pg_assert_same(array('status', 'contact_id', 'order_number'), $keys('cart_quote.ordered'));
 	pg_assert_same(array('order_number', 'provider', 'remote_order_id'), $keys('marketplace.order.imported'));
 	pg_assert_same(array('customer_id', 'product_id', 'status', 'previous_status', 'order_id', 'retry_count', 'product_name', 'order_number', 'amount', 'currency', 'next_charge_at'), $keys('subscription.failed'));

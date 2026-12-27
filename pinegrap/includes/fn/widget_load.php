@@ -37,18 +37,26 @@ function pg_widget_load($family)
     $families = array(
         'accessibility' => array('/includes/fn/widgets_accessibility.php'),
         'ad_region' => array('/includes/fn/widgets_ad_region.php'),
+        'billing_information' => array('/includes/fn/widgets_billing_information.php'),
         'calendar' => array('/includes/fn/widgets_calendar.php'),
+        'cart' => array('/includes/fn/widgets_cart.php'),
+        'cart_link' => array('/includes/fn/widgets_cart_link.php'),
         'comments' => array(
             '/includes/fn/widgets_comments.php',
             '/includes/fn/widgets_comments_recent.php',
         ),
         'data_view' => array('/includes/fn/widgets_data_view.php'),
         'error' => array('/includes/fn/widgets_error.php'),
+        'express_order' => array('/includes/fn/widgets_express_order.php'),
         'folder_view' => array('/includes/fn/widgets_folder_view.php'),
         'google_reviews' => array('/includes/fn/widgets_google_reviews.php'),
         'language' => array('/includes/fn/widgets_language.php'),
         'menu' => array('/includes/fn/widgets_menu.php'),
+        'order_form' => array('/includes/fn/widgets_order_form.php'),
+        'order_preview' => array('/includes/fn/widgets_order_preview.php'),
         'photo_gallery' => array('/includes/fn/widgets_photo_gallery.php'),
+        'shipping_address' => array('/includes/fn/widgets_shipping_address.php'),
+        'shipping_method' => array('/includes/fn/widgets_shipping_method.php'),
         'tag_cloud' => array('/includes/fn/widgets_tag_cloud.php'),
         // What the design templates name while their pages are put together
         // (_pg_tpl_include()): the starters and the default layouts.
