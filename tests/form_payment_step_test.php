@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 /* ---------------------------------------------------------------------------
    The payment choices
@@ -39,6 +40,109 @@ function test_form_payment_methods_decide()
 
 	pg_assert_same(array('Credit/Debit Card'), pg_form_payment_methods_decide(true, array('Credit/Debit Card', 'Offline Payment', ''), true, 0),
 		'a built-in method among the driver methods is not offered twice');
+}
+
+/* ---------------------------------------------------------------------------
+   The choices of a store, from its own settings
+   --------------------------------------------------------------------------- */
+
+// What the step and the checkout offer in stores set as given, each in a
+// process of its own, as the settings are constants.
+function _test_form_payment_store_choices($stores)
+{
+	$answers = array();
+
+	foreach ($stores as $name => $store) {
+		$answers[$name] = pg_test_php_run('$store = json_decode(' . var_export(json_encode($store), true) . ', true);
+require $pg_dir . "/functions.php";
+foreach ($store["config"] as $constant => $value) {
+	define($constant, $value);
+}
+$steps = array();
+foreach (array(1, 0) as $form_offline) {
+	$steps[] = pg_form_payment_methods($form_offline);
+}
+echo json_encode(array("checkout" => pg_payment_checkout_methods(), "step" => $steps[0], "step_no_offline" => array_keys($steps[1]), "left_out" => pg_form_payment_left_out()));');
+	}
+
+	return $answers;
+}
+
+function _test_form_payment_store($config = array(), $without = array())
+{
+	return array('config' => array_diff_key($config + array(
+		'BASE_CURRENCY_CODE' => 'TRY',
+		'ECOMMERCE_CREDIT_DEBIT_CARD' => '0',
+		'ECOMMERCE_OFFLINE_PAYMENT' => '0',
+		'ECOMMERCE_PAYMENT_GATEWAY' => '',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT' => false,
+		'ECOMMERCE_PAY_WITH_IYZICO' => true,
+		'ECOMMERCE_IYZIPAY_API_KEY' => 'made-up-key',
+		'ECOMMERCE_IYZIPAY_SECRET_KEY' => 'made-up-secret',
+	), array_flip($without)));
+}
+
+function test_form_payment_methods_of_a_store_with_pay_with_iyzico()
+{
+	$answers = _test_form_payment_store_choices(array(
+		'iyzico alone'   => _test_form_payment_store(),
+		'iyzico off'     => _test_form_payment_store(array('ECOMMERCE_PAY_WITH_IYZICO' => false)),
+		'no api key'     => _test_form_payment_store(array(), array('ECOMMERCE_IYZIPAY_API_KEY')),
+		'empty secret'   => _test_form_payment_store(array('ECOMMERCE_IYZIPAY_SECRET_KEY' => '')),
+		'with offline'   => _test_form_payment_store(array('ECOMMERCE_OFFLINE_PAYMENT' => '1')),
+		'with Stripe'    => _test_form_payment_store(array('ECOMMERCE_CREDIT_DEBIT_CARD' => '1', 'ECOMMERCE_PAYMENT_GATEWAY' => 'Stripe PaymentIntents')),
+		'raw card'       => _test_form_payment_store(array('ECOMMERCE_CREDIT_DEBIT_CARD' => '1', 'ECOMMERCE_PAYMENT_GATEWAY' => 'Iyzipay')),
+		'offline alone'  => _test_form_payment_store(array('ECOMMERCE_PAY_WITH_IYZICO' => false, 'ECOMMERCE_OFFLINE_PAYMENT' => '1')),
+	));
+
+	if ($answers['iyzico alone'] === null) {
+		return;
+	}
+
+	$expected = array(
+		'iyzico alone'  => array(array('Pay With Iyzico'), array('Pay With Iyzico')),
+		'iyzico off'    => array(array(), array()),
+		'no api key'    => array(array(), array()),
+		'empty secret'  => array(array(), array()),
+		'with offline'  => array(array('Pay With Iyzico', 'Offline Payment'), array('Pay With Iyzico')),
+		'with Stripe'   => array(array('Credit/Debit Card', 'Pay With Iyzico'), array('Credit/Debit Card', 'Pay With Iyzico')),
+		'raw card'      => array(array('Pay With Iyzico'), array('Pay With Iyzico')),
+		'offline alone' => array(array('Offline Payment'), array()),
+	);
+
+	foreach ($expected as $name => $methods) {
+		pg_assert_same($methods, array(array_keys($answers[$name]['step'] ?? array('error')), $answers[$name]['step_no_offline'] ?? $answers[$name]), $name);
+	}
+
+	pg_assert_same('Pay with iyzico', $answers['iyzico alone']['step']['Pay With Iyzico'] ?? '', 'its name on the step');
+}
+
+// Whatever the checkout offers and the step does not stands in one list with
+// its reason.
+function test_form_payment_methods_leave_out_only_what_is_listed()
+{
+	$answers = _test_form_payment_store_choices(array('everything on' => _test_form_payment_store(array(
+		'ECOMMERCE_CREDIT_DEBIT_CARD' => '1',
+		'ECOMMERCE_PAYMENT_GATEWAY' => 'Iyzipay',
+		'ECOMMERCE_OFFLINE_PAYMENT' => '1',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT' => true,
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_USERNAME' => 'made-up-user',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_PASSWORD' => 'made-up-password',
+		'ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT_API_SIGNATURE' => 'made-up-signature',
+	))));
+	$answer = $answers['everything on'];
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment'), $answer['checkout'] ?? $answer, 'the checkout offers all four');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_values(array_diff($answer['checkout'] ?? array(), array_keys($answer['step'] ?? array()))), 'what the step leaves out');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'PayTR'), array_keys($answer['left_out'] ?? array()), 'the list names them');
+
+	foreach ($answer['left_out'] ?? array() as $method => $reason) {
+		pg_assert_true(strlen($reason) > 20, $method . ' has its reason');
+	}
 }
 
 /* ---------------------------------------------------------------------------
@@ -296,4 +400,122 @@ function test_form_payment_paid_return()
 	$asked = strpos($return, 'pg_form_payment_paid_url(');
 	pg_assert_true(($asked !== false) && ($asked < strpos($return, 'The payment could not be found.')), 'asked before the payment is called unknown');
 	pg_assert_contains("\$_SESSION['software']['form_payment_paid'][(int) \$page_id] = array(", $step, 'kept when the open payment is forgotten');
+}
+
+/* ---------------------------------------------------------------------------
+   What a method needs of the buyer (form_payment_buyer.php)
+   --------------------------------------------------------------------------- */
+
+function _test_form_payment_places()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+	pg_widget_load('shipping_address');
+
+	return array(
+		'states'  => array('TR' => array(array('34', 'İstanbul'), array('35', 'İzmir')), 'US' => array(array('NY', 'New York'))),
+		'zip'     => array('US'),
+		'codes'   => array('TR', 'US', 'AE'),
+		'default' => 'TR',
+	);
+}
+
+function _test_form_payment_order($columns = array())
+{
+	return $columns + array('id' => '7', 'user_id' => '0', 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Kaya', 'billing_email_address' => 'ayse@example.com',
+		'billing_address_1' => 'Moda 1', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34', 'billing_zip_code' => '');
+}
+
+function test_form_payment_missing_fields_of_an_order()
+{
+	$places = _test_form_payment_places();
+	$missing = function ($columns, $method = 'Pay With Iyzico') use ($places) {
+		return pg_form_payment_missing($method, _test_form_payment_order($columns), $places);
+	};
+
+	pg_assert_same(array(), $missing(array()), 'a whole address in Turkey, which asks for no zip code');
+	pg_assert_same(array('last_name'), $missing(array('billing_last_name' => ' ')), 'a name of one word');
+	pg_assert_same(array('state'), $missing(array('billing_state' => '')), 'a country with states');
+	pg_assert_same(array(), $missing(array('billing_country' => 'AE', 'billing_state' => '')), 'a country without states or zip codes');
+	pg_assert_same(array('zip_code'), $missing(array('billing_country' => 'US')), 'a country that asks for a zip code');
+	pg_assert_same(array('address_1', 'city', 'country'), $missing(array('billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => '')),
+		'a deposit order: the state is known to be needed once a country is picked');
+	pg_assert_same(array(), $missing(array('billing_address_1' => ''), 'PayPal Checkout'), 'a method that needs nothing');
+	pg_assert_same(array('address_1', 'city', 'country', 'state', 'zip_code'), pg_form_payment_asked('Pay With Iyzico',
+		_test_form_payment_order(array('billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => '')), $places),
+		'the state and the zip code are drawn beside the country');
+}
+
+function test_form_payment_buyer_read_checks_as_the_checkout_does()
+{
+	$places = _test_form_payment_places();
+	$bare = _test_form_payment_order(array('billing_last_name' => '', 'billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => ''));
+	$typed = array('billing_last_name' => 'Kaya', 'billing_address_1' => ' Moda 1 ', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34');
+	$read = function ($posted, $order = null) use ($places, $bare) {
+		$form = new liveform('payment_buyer_test', 1);
+		$form->remove_form();
+		$values = pg_form_payment_buyer_read($form, 'Pay With Iyzico', $order ?? $bare, $places, $posted);
+		$errors = array_keys($form->field_error_texts());
+		$form->remove_form();
+
+		return array($values, $errors);
+	};
+
+	pg_assert_same(array(array('billing_last_name' => 'Kaya', 'billing_address_1' => 'Moda 1', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34'), array()),
+		$read($typed), 'the missing fields, trimmed; the zip code Turkey does not ask for stays out');
+	pg_assert_same(array('billing_last_name', 'billing_address_1', 'billing_city', 'billing_country'), $read(array())[1], 'nothing typed');
+	pg_assert_same(array('billing_country'), $read(array('billing_country' => 'XX') + $typed)[1], 'a country the site does not list');
+	pg_assert_same(array('billing_state', 'billing_zip_code'), $read(array('billing_country' => 'US') + $typed)[1], 'the state of another country, and a zip code');
+	pg_assert_same(array(), $read(array('billing_country' => 'AE', 'billing_state' => '') + $typed)[1], 'no state asked');
+	pg_assert_same(array('billing_address_1'), $read(array('billing_address_1' => str_repeat('a', 300)) + $typed)[1], 'longer than its column');
+	pg_assert_same(array('billing_address_1'), $read(array('billing_address_1' => array('x')) + $typed)[1], 'a list is no text');
+	pg_assert_same(array('billing_email_address'), $read(array('billing_email_address' => 'nobody'), _test_form_payment_order(array('billing_email_address' => '')))[1], 'a wrong e-mail address');
+	pg_assert_same(array(array('billing_last_name' => 'Kaya'), array()),
+		$read(array('billing_first_name' => 'Other', 'billing_email_address' => 'other@example.com') + $typed, _test_form_payment_order(array('billing_last_name' => '')))
+		, 'what the order holds is not changed by a posted field');
+}
+
+function test_form_payment_buyer_is_asked_before_the_service()
+{
+	foreach (array('pg_form_payment_charge', 'pg_booking_pay_charge') as $function) {
+		$source = pg_test_function_source($function);
+		$ask = strpos($source, 'pg_form_payment_buyer_ask($method, $order)');
+
+		pg_assert_true(($ask !== false) && ($ask < strpos($source, "'authorize'")) && ($ask > strpos($source, 'pg_form_payment_earlier(')),
+			$function . '(): after the payment made before is asked about, before the new one starts');
+	}
+}
+
+function test_form_payment_buyer_fields_drawn()
+{
+	$places = _test_form_payment_places();
+	$draw = function ($methods, $columns) use ($places) {
+		return pg_form_payment_buyer_html(array_combine($methods, $methods), _test_form_payment_order($columns), 'pay-form', $places)['html'];
+	};
+	$iyzico = 'Pay With Iyzico';
+
+	pg_assert_same('', $draw(array($iyzico), array()), 'nothing is missing');
+	pg_assert_same('', $draw(array('PayPal Checkout', 'Offline Payment'), array('billing_last_name' => '')), 'no method that needs it');
+
+	$alone = $draw(array($iyzico), array('billing_last_name' => ''));
+	pg_assert_contains('name="billing_last_name"', $alone);
+	pg_assert_contains(' required', $alone, 'the only way to pay');
+	pg_assert_same(1, substr_count($alone, 'class="form-label'), 'the missing field alone');
+	pg_assert_false(strpos($alone, '<script') !== false);
+
+	$beside = $draw(array($iyzico, 'Offline Payment'), array('billing_last_name' => ''));
+	pg_assert_false(strpos(substr($beside, 0, (int) strpos($beside, '<script')), ' required') !== false, 'without scripts another method can still be sent');
+	pg_assert_contains('[data-pg-pay-must]', $beside);
+}
+
+// A typed e-mail address never brings a customer's address with it.
+function test_form_payment_buyer_starts_with_the_signed_in_customer_alone()
+{
+	_test_form_payment_places();
+	$form = new liveform('payment_buyer_test', 2);
+	$form->remove_form();
+	pg_assert_same(array(), pg_form_payment_buyer_start($form, _test_form_payment_order(array('user_id' => '75'))), 'a visitor who is not signed in');
+
+	$source = pg_test_function_source('pg_form_payment_buyer_start');
+	pg_assert_contains("(int) (\$order['user_id'] ?? 0) !== \$user_id", $source, "the order is the customer's own");
+	pg_assert_false(strpos($source, 'email_address =') !== false);
 }

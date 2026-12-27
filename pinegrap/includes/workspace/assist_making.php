@@ -341,12 +341,13 @@ function ws_assist_made_brief($config)
  * AI's day and the flows' share of it, or a model assistant's month.
  *
  * @param string $assistant ai | model:N | app:N
+ * @param bool   $keeper    a job of the Site keeper, which the flows' share does not hold
  * @return bool
  */
-function ws_assist_made_day_spent($assistant)
+function ws_assist_made_day_spent($assistant, $keeper = false)
 {
     if ((string) $assistant === 'ai') {
-        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || ws_assist_site_ai_spent();
+        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || (!$keeper && ws_assist_site_ai_spent());
     }
 
     $model = (strpos((string) $assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of((string) $assistant)) : null;
@@ -531,6 +532,9 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     $spent = (int) $job['tokens_in'] + (int) $job['tokens_out']
         + (int) db_value("SELECT tokens_in + tokens_out FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+    // The Site keeper's ceiling and share were asked before this call
+    // (ws_keeper_job_stop()).
+    $keeper = pg_user_id_is_keeper($job['actor_id']);
     $stop = function ($refusal) use (&$state, $job) {
         if (empty($state['made_logged'])) {
             $state['made_logged'] = 1;
@@ -540,7 +544,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return array('error' => $refusal['error']);
     };
     // A design changed is no new thing: only the tokens hold it.
-    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant']), $spent, (int) ($config['token_budget'] ?? 0));
+    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant'], $keeper), $spent, $keeper ? 0 : (int) ($config['token_budget'] ?? 0));
 
     if ($refusal['why'] !== '') {
         return $stop($refusal);

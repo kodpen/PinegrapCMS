@@ -1299,7 +1299,7 @@ function pg_ops_alert_email_html($label, $detail, $url)
  * The last alert of every code within the last $days days, newest first.
  *
  * @param int $days
- * @return array code => array('timestamp' => int, 'detail' => string, 'label' => string, 'url' => string)
+ * @return array code => array('id' => int, 'timestamp' => int, 'detail' => string, 'label' => string, 'url' => string)
  */
 function pg_ops_alert_recent($days = 7)
 {
@@ -1307,7 +1307,7 @@ function pg_ops_alert_recent($days = 7)
     $since = time() - (max(1, (int) $days) * 86400);
 
     $rows = db_items(
-        "SELECT order_total AS code, title, timestamp
+        "SELECT id, order_total AS code, title, timestamp
         FROM notifications
         WHERE
             (action = 'ops')
@@ -1326,6 +1326,7 @@ function pg_ops_alert_recent($days = 7)
         }
 
         $recent[$code] = array(
+            'id'        => (int) $row['id'],
             'timestamp' => (int) $row['timestamp'],
             'detail'    => ((string) $row['title'] !== $code) ? (string) $row['title'] : '',
             'label'     => $codes[$code]['label'],
@@ -1334,6 +1335,34 @@ function pg_ops_alert_recent($days = 7)
     }
 
     return $recent;
+}
+
+/**
+ * The facts pg_ops_alert_holds() reads for alerts already sent: those the
+ * caller has read, with the storage's and the security findings' own readings.
+ *
+ * @param array $recent pg_ops_alert_recent()
+ * @param array $known  backup_age, cron, base_move: bool, or null when unknown
+ * @return array fact => bool or null
+ */
+function pg_ops_alert_facts(array $recent, array $known)
+{
+    $facts = $known + array('backup_age' => null, 'cron' => null, 'storage' => null, 'security' => null, 'base_move' => null);
+
+    try {
+        if (isset($recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
+            $storage = pg_os_health_recent(time());
+            $facts['storage'] = ($storage['count'] >= pg_os_health_threshold());
+        }
+
+        if (isset($recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
+            $facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
+        }
+    } catch (\Throwable $e) {
+        // A fact that cannot be read leaves its alert saying only Sent.
+    }
+
+    return $facts;
 }
 
 /**

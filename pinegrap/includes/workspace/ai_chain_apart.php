@@ -82,7 +82,7 @@ function ws_ai_apart_cards($proposals)
             continue;
         }
 
-        $step = array_intersect_key(ws_ai_change_out($change), array('type' => 1, 'action' => 1, 'id' => 1, 'fields' => 1, 'reason' => 1, 'new' => 1));
+        $step = array_intersect_key(ws_ai_change_out($change), array('type' => 1, 'action' => 1, 'id' => 1, 'fields' => 1, 'currency' => 1, 'reason' => 1, 'new' => 1));
         $step['fields'] = (array) ($step['fields'] ?? array()) + (empty($change['product_ids']) ? array() : array('product_ids' => $change['product_ids']));
 
         if (ws_change_chain_kept_out($step['type'], $step['action'], $step['fields'], $types) === '') {
@@ -190,12 +190,17 @@ function ws_ai_apart_told($row, &$state, $proposals = null)
         $named[$card['list']][$card['key']] = $proposals[$card['list']][$card['key']];
     }
 
+    // A task with more than a plain one holds, such as refs, is kept as a change.
+    $task = $named['tasks'] || in_array('task.create', array_map(function ($change) {
+        return $change['type'] . '.' . $change['action'];
+    }, $named['changes']), true);
+
     // What the next chain is laid against (ws_ai_apart_named()).
     $state['chain_apart'] = array('cards' => $named, 'steps' => $kept);
 
     return ($kept ? 'Asked for together with the chain and on the same record, but left outside it: ' : 'Asked for together and on one record, but proposed as cards of their own and not as one chain: ')
         . implode(', ', ws_ai_chain_cards($named)) . '. Call propose_change with action chain and ' . ($kept ? 'the whole chain again, with this in it' : 'all of them as its steps')
-        . ', in the order asked for, each new record by the same name in new' . ($named['tasks'] ? '; a task is a step of type task, action create, with its title, description and the rest in fields' : '')
+        . ', in the order asked for, each new record by the same name in new' . ($task ? '; a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its description or refs' : '')
         . '. The cards go then. Or say in your answer why they stand apart. You are told this once, and what you proposed is kept as it is until then.';
 }
 

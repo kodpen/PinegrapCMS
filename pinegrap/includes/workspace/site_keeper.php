@@ -22,14 +22,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 
 /**
- * Whether a site can have a keeper at all. Off until its set-up screen is
- * there: no row is drawn and none can be set up. data/config.php names true
+ * Whether a site can have a keeper at all. Off until a keeper can run: no
+ * row is drawn, its screen says one sentence and none can be set up. data/config.php names true
  * for a test server. The step that turns it on adds the row pgset-ws-keeper
  * to the search of the settings (includes/settings/registry.php).
  */
 if (!defined('WS_SITE_KEEPER_OPEN')) {
     define('WS_SITE_KEEPER_OPEN', false);
 }
+
+/**
+ * The assistant that may be set up as the keeper without a test, '' for
+ * none: Pinegrap AI, whose test on this site is not built yet. A stand-in for
+ * as long as a keeper does not act alone (WS_SITE_KEEPER_ALONE); the step
+ * that brings its test empties this line.
+ */
+define('WS_SITE_KEEPER_UNTESTED', 'ai');
 
 /**
  * Whether the table is there: between the new files and the upgrade it is not.
@@ -125,6 +133,36 @@ function ws_site_keeper_moves()
 }
 
 /**
+ * Why an assistant cannot be the keeper now, '' when it can. An unattended
+ * assistant is a tested one: a model assistant whose test (model_test.php)
+ * holds for the model it runs on. The one exception is
+ * WS_SITE_KEEPER_UNTESTED, and it ends once a keeper acts alone. An outside
+ * agent answers over its queue and works out no plan here (ws_keeper_ask()).
+ *
+ * @param string $key a key of ws_assistants()
+ * @return string
+ */
+function ws_site_keeper_assistant_refusal($key)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+
+    if (!ws_assistant((string) $key)) {
+        return lang('Choose an assistant of this site.');
+    }
+
+    if ((WS_SITE_KEEPER_UNTESTED !== '') && ((string) $key === WS_SITE_KEEPER_UNTESTED) && !(defined('WS_SITE_KEEPER_ALONE') && WS_SITE_KEEPER_ALONE)) {
+        return '';
+    }
+
+    if (((string) $key !== 'ai') && !preg_match('/^model:[1-9][0-9]*$/D', (string) $key)) {
+        return lang('This assistant cannot be the Site keeper yet.');
+    }
+
+    return ws_model_test_passed((string) $key) ? '' : lang('This assistant has not passed its test yet, so it cannot be the Site keeper.');
+}
+
+/**
  * Sets up the site's keeper with nothing allowed yet.
  *
  * @param array|null $viewer
@@ -154,12 +192,13 @@ function ws_site_keeper_create($viewer, $assistant, $now)
         return $refuse(lang('An account of this site has the number the Site keeper works under, so it cannot be set up. System Status names it.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
-    $chosen = ws_assistant((string) $assistant);
+    $refused = ws_site_keeper_assistant_refusal((string) $assistant);
 
-    if (!$chosen) {
-        return $refuse(lang('Choose an assistant of this site.'));
+    if ($refused !== '') {
+        return $refuse($refused);
     }
+
+    $chosen = ws_assistant((string) $assistant);
 
     // No look before the write: the table's key answers for a keeper that is
     // there and for one set up in the same moment alike.

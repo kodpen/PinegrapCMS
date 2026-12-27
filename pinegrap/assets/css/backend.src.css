@@ -6101,7 +6101,8 @@ body.toolbar {
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
    of the column, as the page does; narrower, the column lies over the
-   window's right edge as it lies over the page. */
+   window's right edge as it lies over the page, and stays behind a window
+   that asks a question (data-pg-question). */
 @media (min-width: 1200px) {
   .dialog.pg-assistant-host:has(> .pg-assistant:not([hidden])):not(.dialog-fullscreen) {
     right: clamp(18rem, 24vw, 22.5rem);
@@ -48938,6 +48939,72 @@ textarea.pg-campaign-text {
 }
 .ws-empty-screen > .pg-button {
   margin-top: 8px;
+}
+
+/* The Site keeper (site_keeper.php). Its set-up: one column, a card a step. */
+body.workspace.workspace_site_keeper .ws-shell-main {
+  padding-top: 16px;
+}
+.ws-keeper-setup {
+  display: grid;
+  gap: 16px;
+  max-width: 760px;
+  margin: 0 auto;
+}
+.ws-keeper-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+}
+.ws-keeper-card h2:focus {
+  outline: 0;
+}
+.ws-keeper-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-test {
+  padding: 0 16px 16px;
+}
+.ws-keeper-test + .ws-agset-row {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.ws-keeper-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-keeper-duties {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ws-keeper-duties:empty {
+  display: none;
+}
+.ws-keeper-duty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-keeper-duty > textarea {
+  field-sizing: content;
+  width: 100%;
+  min-height: 5rem;
+  max-height: 20rem;
+}
+.ws-keeper-times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 10rem));
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.ws-keeper-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 /* The views are one select once the bar is too narrow for the segments

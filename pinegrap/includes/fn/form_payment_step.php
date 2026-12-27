@@ -31,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The payment choices of a form. Pure.
  *
  * @param bool  $hosted_card    a card driver takes the card in its own fields
- * @param array $driver_methods the redirect drivers' methods switched on
+ * @param array $driver_methods the redirect methods the checkout offers
  * @param bool  $offline_on     the store takes offline payments
  * @param mixed $form_offline   the form allows offline payment
  * @return array methods: the card, the redirect drivers, offline payment
@@ -55,6 +55,22 @@ function pg_form_payment_methods_decide($hosted_card, $driver_methods, $offline_
 }
 
 /**
+ * The methods a checkout may offer and a form's payment step does not, each
+ * with its reason. Every other method the checkout offers is a choice of the
+ * step too.
+ *
+ * @return array method => reason (for a developer, not shown)
+ */
+function pg_form_payment_left_out()
+{
+    return array(
+        'Credit/Debit Card'       => 'offered only through a driver that takes the card in its own fields: the step has no card inputs',
+        'PayPal Express Checkout' => 'its return is finished by the checkout pages themselves, not by a payment driver',
+        'PayTR'                   => 'requires the buyer\'s address and phone, which the step does not ask for (pg_form_payment_needs())',
+    );
+}
+
+/**
  * The payment choices of a form on this site, method => label.
  *
  * @param mixed $form_offline the form (or its order) allows offline payment
@@ -64,10 +80,11 @@ function pg_form_payment_methods($form_offline)
 {
     $card_on = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true);
     $offline_on = defined('ECOMMERCE_OFFLINE_PAYMENT') && (ECOMMERCE_OFFLINE_PAYMENT == true);
+    $redirects = array_diff(pg_payment_checkout_methods(), array_keys(pg_form_payment_left_out()));
     $labels = array();
 
     foreach (pg_form_payment_methods_decide($card_on && (pg_payment_hosted_card_driver() !== ''),
-        array_keys(pg_payment_checkout_driver_methods(false)), $offline_on, $form_offline) as $method) {
+        $redirects, $offline_on, $form_offline) as $method) {
         $labels[$method] = pg_payment_method_label($method);
     }
 
@@ -79,7 +96,8 @@ function pg_form_payment_methods($form_offline)
  *
  * $view: amount (HTML of the amount line), methods (method => label),
  * chosen (the posted method), box (the card driver's box, printed only when
- * the card is a choice), error (the driver's reason, text), offline_note
+ * the card is a choice), buyer (the fields a method still needs,
+ * pg_form_payment_buyer_html()), error (the driver's reason, text), offline_note
  * (the line under the offline choice, text; the form's when not given).
  *
  * One choice is posted as a hidden value; several are radios. The card box
@@ -120,6 +138,9 @@ function pg_form_payment_step_html($view)
 
         $html .= '</fieldset>';
     }
+
+    // Before the card's box, whose own script has to be the last one.
+    $html .= (string) ($view['buyer'] ?? '');
 
     if (isset($methods['Credit/Debit Card'])) {
         $html .= (string) ($view['box'] ?? '');
@@ -708,12 +729,17 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
         $html .= '<div class="alert alert-info" role="status">' . h(lang('If you have just paid, the payment may take a moment to be confirmed. Reload this page before paying again.')) . '</div>';
     }
 
-    $html .= '<form action="' . $action . '" method="post" class="mb-2">' . $hidden
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+    $form_id = 'pg-cf-pay-' . (int) $page_id;
+    $buyer = pg_form_payment_buyer_html($methods, $order, $form_id);
+
+    $html .= '<form id="' . $form_id . '" action="' . $action . '" method="post" class="mb-2">' . $hidden
            . '<input type="hidden" name="pg_form_pay" value="1">'
            . pg_form_payment_step_html(array(
                'amount'  => _pg_form_payment_money($order['total']),
                'methods' => $methods,
-               'chosen'  => '',
+               'chosen'  => $buyer['chosen'],
+               'buyer'   => $buyer['html'],
                'box'     => _pg_form_payment_box($methods, $order, (int) $order['total']),
                'error'   => $error,
            ))
@@ -956,6 +982,13 @@ function pg_form_payment_charge($page_id, $method, $token)
 
     if ($method === 'Offline Payment') {
         return pg_form_payment_finish($order, $method, '', 'paid', array(), '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+    $asked = pg_form_payment_buyer_ask($method, $order);
+
+    if ($asked !== null) {
+        return $asked;
     }
 
     $return_mode = pg_payment_return_mode($key);

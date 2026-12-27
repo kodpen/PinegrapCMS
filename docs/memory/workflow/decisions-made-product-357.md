@@ -17,7 +17,7 @@ description: Decisions made, product part 357 (2026-12-25, architect): Create Co
 
 ## How do a closed sale and a kind's cap behave on a timed entry? (architect, 2026-12-25, under owner poll 508)
 - The closing time binds the site, the storefront API and the waiting list's request; staff's Create Order stays free and says the sale is closed. A closed date reads "Closed", never "Full".
-- A kind's most per date is counted from its sold pieces and refused in the same transaction as the places; a kind at its most reads "Full" while the others sell, and a cancel frees it (`plans/timed-entry-tickets-rules.md`).
+- A kind's most per date is counted from its sold pieces and refused in the same transaction as the places; a kind at its most reads "Full" while the others sell, and a cancel frees it (`commerce/event-ticket-kinds.md`).
 
 ## In which order do schema steps take the open version's migration file? (architect, 2026-12-25)
 - One step holds the file at a time, marked in the agent channel. A step is built as a draft off the file's tip; once marked it merges development once and pushes once.

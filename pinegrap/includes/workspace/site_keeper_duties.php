@@ -241,14 +241,26 @@ function ws_site_keeper_duties_sync($now)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_versions.php');
-    $plan = ws_keeper_plan($keeper['permission']);
+    $plan = ws_keeper_permission($keeper)['allowed'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $stopped = ws_keeper_stops($keeper['id'])['stops']['paused'];
 
     foreach ((array) ($plan['duties'] ?? array()) as $entry) {
         $key = (string) $entry['key'];
         $duty = ws_keeper_plan_duty($plan, $key);
 
-        if ($duty) {
+        // Paused for its failures: it waits for a person (ws_keeper_duty_resume()).
+        if ($duty && isset($stopped[$key])) {
+            if (isset($flows['by_key'][$key])) {
+                ws_flow_pause_write($flows['by_key'][$key], PG_SITE_KEEPER_ID);
+            }
+
+            $out['duties'][$key] = lang('This duty failed several times in a row and is paused.');
+            unset($flows['by_key'][$key]);
+        } elseif ($duty) {
             $out['duties'][$key] = ws_site_keeper_duty_write($viewer, $duty, $flows['by_key'][$key] ?? null, $now);
             $out['waiting'][$key] = max(0, count((array) $duty['wakes']) - 1);
 

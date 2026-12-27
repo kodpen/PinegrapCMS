@@ -270,7 +270,7 @@ function pg_maintenance_scan_fix_confirm_html()
     };
 
     return '
-            <dialog class="dialog pg-dialog-centered" id="pg_mscan_confirm" aria-labelledby="pg_mscan_confirm_title" aria-modal="true" role="dialog"'
+            <dialog class="dialog pg-dialog-centered" id="pg_mscan_confirm" aria-labelledby="pg_mscan_confirm_title" data-pg-question aria-modal="true" role="dialog"'
         . ' data-pg-title-one="' . h(lang('Fix 1 problem?')) . '" data-pg-title-many="' . h(lang('Fix {var:1} problems?')) . '"'
         . ' data-pg-button-one="' . h(lang('Fix 1 problem')) . '" data-pg-button-many="' . h(lang('Fix {var:1} problems')) . '"'
         . ' data-pg-lines="' . PG_MAINTENANCE_SCAN_FIX_CONFIRM_LINES . '" data-pg-more="' . h(lang('+{var:1} more')) . '">

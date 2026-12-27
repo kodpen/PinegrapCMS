@@ -20,7 +20,7 @@ module: event_tickets_page, event_check_in
 - The ticket page for a screen reader: language, headings, a name on each QR code, one button reached by keyboard.
 
 ## What does the software not hold (no fault)?
-- A card of ten entries counted down on one ticket: ten tickets of a product stand in for it. Ticket kinds sharing the same places, moving a place to another date, one closed day over all events, a membership card read at the door, a check without a network, visitors by kind or by hour, opening hours as data. Plans: `plans/timed-entry-tickets*.md`.
+- A card of ten entries counted down on one ticket: ten tickets of a product stand in for it. Ticket kinds sharing the same places, moving a place to another date, one closed day over all events, a membership card read at the door, a check without a network, visitors by kind or by hour, opening hours as data. Kinds, a moved date, a closed day, a member's number at the door and visitors by kind were built since: `timed-entry-tickets.md`.
 
 ## What was left?
 - A paid online ticket given back in part: #20508.

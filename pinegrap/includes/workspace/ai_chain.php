@@ -66,6 +66,10 @@ function ws_ai_chain_steps($chain)
 
         $out['fields'] = $fields;
 
+        if (!empty($step['currency'])) {
+            $out['currency'] = $step['currency'];
+        }
+
         foreach (array('reason' => 400, 'new' => 40) as $name => $most) {
             if (is_scalar($step[$name] ?? null) && (trim((string) $step[$name]) !== '')) {
                 $out[$name] = trim(mb_substr((string) $step[$name], 0, $most));
@@ -288,11 +292,11 @@ function ws_ai_chain_told($row, $state, $type, $action, $fields, $id = 0)
     $tag = (($tag !== '') && ((int) $id > 0)) ? ', <#' . $tag . ':' . (int) $id . '>,' : '';
 
     if ((string) $type === 'task') {
-        return 'When the request also asks to change the record this task is about, they are one chain and not two cards: call propose_change with action chain, every change in the order asked for, this task among them as type task, action create, with the record\'s tag in its description. Its card takes the place of this one. ';
+        return 'When the request also asks to change the record this task is about, they are one chain and not two cards: call propose_change with action chain, every change in the order asked for, this task among them as type task, action create, with the record\'s tag in its description or refs. Its card takes the place of this one. ';
     }
 
     return 'Before you answer: does the request ask for more, on this record or on what hangs on it? Then it is one chain and not cards of their own: call propose_change now with action chain, every change in the order asked for, this one among them. Its card takes the place of this one. '
-        . 'A task about the record is a step of it: type task, action create, the record\'s tag' . $tag . ' in its description. Only a task about something else goes with propose_task; a task only written in the answer cannot be opened. ';
+        . 'A task about the record is a step of it: type task, action create, the record\'s tag' . $tag . ' in its description or refs. Only a task about something else goes with propose_task; a task only written in the answer cannot be opened. ';
 }
 
 /**
@@ -408,6 +412,18 @@ function ws_ai_propose_chain($row, &$state, $args)
         $state['changes_over'] = $most;
 
         return array('error' => 'An answer takes at most ' . $most . ' changes, each step of a chain counted.');
+    }
+
+    // One currency said for the whole chain is each step's that names none.
+    foreach (empty($args['currency']) ? array() : $steps as $index => $step) {
+        $steps[$index] += array('currency' => $args['currency']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_refusal($row, (string) ($state['request'] ?? ''), $steps);
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
     }
 
     $change = array(

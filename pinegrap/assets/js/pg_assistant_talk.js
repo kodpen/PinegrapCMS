@@ -255,6 +255,32 @@
         });
     }
 
+    // The lines with every design's card as it is now: what the arrived ones
+    // say of a file, one they drew or an earlier answer's they changed
+    // (redrawn), goes on each line that holds it. The card stays where it
+    // stands and a line without a change stays the same object.
+    function designsNow(lines, arrived) {
+        var now = {};
+
+        arrived.slice().sort(function (a, b) {
+            return a.id - b.id;
+        }).forEach(function (line) {
+            (line.designs || []).concat(line.redrawn || []).forEach(function (card) {
+                now[card.file_id] = card;
+            });
+        });
+
+        return lines.map(function (line) {
+            var old = (line.designs || []).some(function (card) {
+                return now[card.file_id] && (now[card.file_id] !== card);
+            });
+
+            return !old ? line : Object.assign({}, line, {designs: line.designs.map(function (card) {
+                return now[card.file_id] || card;
+            })});
+        });
+    }
+
     // The scripts that draw a talk's questions, one after the other and once
     // a page; a file that did not come is asked for again.
     var questionScripts = null;
@@ -319,7 +345,7 @@
             return null;
         }
 
-        var lines = data.lines || [];
+        var lines = designsNow(data.lines || [], data.lines || []);
         var earlier = !!data.earlier;
         var running = !!data.running;
         // Read on for what is made in the background alone: a video, the
@@ -1587,7 +1613,7 @@
                     if (cards) {
                         cards.told(cards.cardsOf(lines), cards.cardsOf(got.lines));
                     }
-                    lines = merge(got.lines || [], lines);
+                    lines = designsNow(merge(got.lines || [], lines), got.lines || []);
                     draw(false);
                     resolve();
                     tellTabs();
@@ -2215,7 +2241,7 @@
                     return;
                 }
 
-                lines = got.lines || [];
+                lines = designsNow(got.lines || [], got.lines || []);
                 earlier = !!got.earlier;
                 running = !!got.running;
                 resting = !!got.resting;
@@ -2434,7 +2460,7 @@
                 if (cards) {
                     cards.told(cards.cardsOf(lines), cards.cardsOf(fresh));
                 }
-                lines = merge(lines, got.lines || []);
+                lines = designsNow(merge(lines, got.lines || []), got.lines || []);
                 takeMarks(got.added);
                 if (began === asks) {
                     running = !!got.running;
@@ -2491,6 +2517,31 @@
             }
         }
 
+        // The answer that spoke last of each design none of the open ones
+        // speaks of, as many as a reading still takes: read again with them,
+        // never on their own, for a version saved or taken back elsewhere.
+        function drawnOn(open) {
+            var known = {};
+            var more = [];
+
+            lines.slice().reverse().sort(function (a, b) {
+                return (open.indexOf(b.id) >= 0) - (open.indexOf(a.id) >= 0);
+            }).forEach(function (item) {
+                var files = (item.designs || []).concat(item.redrawn || []).filter(function (card) {
+                    return !known[card.file_id];
+                });
+
+                files.forEach(function (card) {
+                    known[card.file_id] = true;
+                });
+                if (files.length && (open.indexOf(item.id) < 0)) {
+                    more.push(item.id);
+                }
+            });
+
+            return more.slice(0, Math.max(0, 20 - open.length));
+        }
+
         // The answers with something left to decide, read again: another tab
         // may have decided them, or carried the job on. Nothing is started
         // here. always: also with nothing open, for the lines another tab
@@ -2519,7 +2570,7 @@
             refreshing = true;
             var before = JSON.stringify(lines);
             var since = written;
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.concat(drawnOn(open)).join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
@@ -2535,7 +2586,8 @@
                 }
                 caughtUp = since;
 
-                var after = merge((got.again || []).concat(got.lines || []), lines);
+                var brought = (got.again || []).concat(got.lines || []);
+                var after = designsNow(merge(brought, lines), brought);
                 running = !!got.running;
                 resting = !!got.resting;
                 work = got.work || [];
@@ -2632,7 +2684,7 @@
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got) {
-                    lines = merge(got.lines || [], lines);
+                    lines = designsNow(merge(got.lines || [], lines), got.lines || []);
                     earlier = !!got.earlier;
                     draw(true);
                     takeQuestions(got, true);

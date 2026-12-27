@@ -572,6 +572,64 @@ function ws_ai_file_pdf_taken()
 }
 
 /**
+ * A message whose file the request may read: there, carrying a file, not
+ * put away with a conversation before, in a channel the asker reaches.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker ws_ai_viewer()
+ * @param int   $id
+ * @return array|null
+ */
+function ws_ai_file_message($row, $asker, $id)
+{
+    $message = ($id > 0) ? ws_message($id) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0) || ws_talk_message_put_away($message, ws_talk_whole($asker, ws_channel((int) $message['channel_id']), $row))
+        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']))) {
+        return null;
+    }
+
+    return $message;
+}
+
+/**
+ * What the refusal of a message's number adds when the number is that of a
+ * file (a <#file:N> tag's) the asker may open for this answer: the message
+ * that carries it, or read_record where the application reads files. '' for any other number,
+ * so a file that is kept from the asker reads as one that is not there.
+ *
+ * @param array $row   ws_ai_requests row
+ * @param array $asker ws_ai_viewer()
+ * @param int   $id
+ * @return string
+ */
+function ws_ai_file_number_says($row, $asker, $id)
+{
+    // A flow's job reads the records its own list names.
+    if (($id <= 0) || ((int) ($row['assist_job_id'] ?? 0) > 0)) {
+        return '';
+    }
+
+    if (empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => 'file', 'id' => $id)))['file:' . $id]['known'])) {
+        return '';
+    }
+
+    $way = isset(ws_ai_readable_types($asker)['file']) ? 'read_record with type file, id ' . $id : '';
+
+    foreach ((array) db_values("SELECT id FROM ws_messages WHERE file_id = '" . $id . "' AND deleted_at = 0 ORDER BY id DESC LIMIT 10") as $message_id) {
+        $message = ws_ai_file_message($row, $asker, (int) $message_id);
+
+        if ($message && in_array(ws_ai_file_read_as((string) $message['file_name']), array('text', 'office', 'pdf'), true)) {
+            $way = 'read_file with message ' . (int) $message_id;
+            break;
+        }
+    }
+
+    return ($way === '') ? '' : ' ' . $id . ' is a file\'s number, not a message\'s: call ' . $way . '.';
+}
+
+/**
  * read_file: the file a message carries, read for the person who asked.
  *
  * @param array $row   ws_ai_requests row
@@ -589,12 +647,10 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
     }
 
     $id = (int) ($args['message'] ?? 0);
-    $message = ($id > 0) ? ws_message($id) : null;
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+    $message = ws_ai_file_message($row, $asker, $id);
 
-    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0) || ws_talk_message_put_away($message, ws_talk_whole($asker, ws_channel((int) $message['channel_id']), $row))
-        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']))) {
-        return array('error' => 'No file you may read is carried by message ' . $id . '.');
+    if (!$message) {
+        return array('error' => 'No file you may read is carried by message ' . $id . '.' . ws_ai_file_number_says($row, $asker, $id));
     }
 
     $name = (string) $message['file_name'];

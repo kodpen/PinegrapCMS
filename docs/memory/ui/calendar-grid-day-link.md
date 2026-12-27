@@ -1,6 +1,6 @@
 ---
 name: calendar-grid-day-link
-description: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
+description: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, how an event's state is said (star, tooltip, pill, line), the filter row's widths and its two phone rows
 module: calendar
 ---
 
@@ -10,9 +10,11 @@ module: calendar
 - The form opens 09:00 to 10:00 that day (`calendar-event-shared-form.md`). Before (until step CE1), a day was no link and a new event always opened on today.
 - The link is drawn as the grid's number (`.ws-cal-num.pg-cal-day-add`: inherited colour, a tint on hover and focus).
 
-## What does the star mean?
-- An unpublished event shows `pg_calendar_unpublished_mark()`: the `*` with title "Not published" and the hidden text "Not published: ", inside the event's link before its name (it stood outside the link and wrapped onto its own line in the month cell).
-- When a shown event carries it, one line under the grid reads "* Not published" (`pg_calendar_unpublished_legend()`), panel only. The Status filter's option reads "Not Published" without its own star.
+## How is an event's state said?
+- In words, one wording for the screen: `Not published` in the filter, the tooltip, the pill and the line. `Not Published` belongs to the comments.
+- Month: the chip has one tooltip, "Not published · name · times", also for "Removed" and "Reservations open" / "Reservations closed" (`pg_calendar_occurrence_states()`). The star and the dot keep their hidden text and carry no `title`: before, both tooltips opened one on the other and the event's own left the state out (#22230). One line under the grid explains the star.
+- The week's list and the "Close this day" window have room: a quiet pill after the name (`pg_calendar_state_pills_html()`), no star, no dot, no line under the list.
+- A visitor sees none of it: a site calendar reads published events only and keeps its coloured dot.
 - A new event starts unpublished on purpose (`workflow/decisions-made-product-20.md`).
 
 ## How is the filter row laid out?

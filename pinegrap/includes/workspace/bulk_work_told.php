@@ -167,11 +167,25 @@ function ws_bulk_work_told_records($spec)
 }
 
 /**
+ * What is said of the numbers a card's records are named by, where a number
+ * is not the id a tag holds: an order's. A task's number is its id, the
+ * others are named by their titles. Pure.
+ *
+ * @param string $type
+ * @return string '' when there is nothing to say
+ */
+function ws_bulk_work_told_numbers($type)
+{
+    return ((string) $type === 'order') ? 'Order numbers, not ids: write #1731 as it stands, never inside a tag.' : '';
+}
+
+/**
  * What the model is told of a card it proposed.
  *
  * @param array $checked ws_bulk_input(): spec, sample
  * @param bool  $others  others read the answer (ws_change_told_to_others())
- * @return array ok, card, records, rows, steps, left_out, note
+ * @return array ok, card, records, rows, steps, left_out, note; numbers for
+ *               orders (ws_bulk_work_told_numbers())
  */
 function ws_bulk_work_told($checked, $others = false)
 {
@@ -197,6 +211,8 @@ function ws_bulk_work_told($checked, $others = false)
         $left[] = array('records' => ws_bulk_told_names($rest), 'why' => 'Other reasons, each shown on the card.');
     }
 
+    $numbers = ws_bulk_work_told_numbers($spec['type']);
+
     return array(
         'ok'      => true,
         'card'    => ws_bulk_work_summary($spec, $rows, !$others),
@@ -206,7 +222,7 @@ function ws_bulk_work_told($checked, $others = false)
         'note'    => 'Proposed, not done: one card for ' . $records . ' in ' . $rows . ' row' . (($rows === 1) ? '' : 's') . ', which the person who asked applies together or row by row. Propose none of them again one at a time.'
             . ' Then call answer, saying what you propose, for how many records and which: only those under steps are on the card. Name no other you read or searched, and never give the number of rows as the number of records.'
             . ($left ? ' The rows of left_out are not proposed: say each with its reason. A record named there may stand on the card with another step.' : ''),
-    ) + ($left ? array('left_out' => $left) : array());
+    ) + (($numbers !== '') ? array('numbers' => $numbers) : array()) + ($left ? array('left_out' => $left) : array());
 }
 
 /**
@@ -227,7 +243,8 @@ function ws_bulk_work_told_lines($spec, $state, $whole = false)
         $groups = ws_bulk_work_told_groups($spec, $state, false, true);
     }
 
-    $lines = array('card: ' . ws_bulk_work_summary($spec, $rows) . ' (' . ws_bulk_work_told_count($spec['type'], ws_bulk_work_told_records($spec)) . ' in ' . $rows . ' row' . (($rows === 1) ? '' : 's') . ')');
+    $numbers = ws_bulk_work_told_numbers($spec['type']);
+    $lines = array('card: ' . ws_bulk_work_summary($spec, $rows) . ' (' . ws_bulk_work_told_count($spec['type'], ws_bulk_work_told_records($spec)) . ' in ' . $rows . ' row' . (($rows === 1) ? '' : 's') . ')' . (($numbers !== '') ? '. ' . $numbers : ''));
 
     foreach ($groups as $group) {
         $lines[] = implode(' - ', array_filter(array($group['mark'], $group['step'], $group['why']), 'strlen'))

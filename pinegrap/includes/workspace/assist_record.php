@@ -37,6 +37,7 @@ function ws_assist_record_tile($kind, $values)
     $tiles = array(
         'started'     => array('bi-stars', 'violet'),
         'memory_read' => array('bi-bookmark', ''),
+        'reads_left'  => array('bi-eye-slash', ''),
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
         'made'        => array('bi-image', 'teal'),
@@ -45,6 +46,7 @@ function ws_assist_record_tile($kind, $values)
         'rule'        => array('bi-bookmark-check', ''),
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
+        'not_done'    => array('bi-shield-x', 'amber'),
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -145,6 +147,11 @@ function ws_assist_record_sentence($line, $context)
 
             return array('text' => lang('Job started'), 'detail' => $detail);
 
+        case 'reads_left':
+            return array('text' => lang('Left out of what it reads'), 'detail' => array(((string) ($values['held'] ?? '') === 'guest')
+                ? lang('every channel: what the job writes goes to more than one place and a guest reads one of them')
+                : lang('the channel it reports to: not everybody who reads what the job writes may open it')));
+
         case 'memory_read':
             $count = count((array) ($values['ids'] ?? array()));
             $names = array_values((array) ($context['memory'] ?? array()));
@@ -211,6 +218,21 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
+
+        // The Site keeper's job: what its permission does not name, by name.
+        case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'words') {
+                return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'site') {
+                return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+
+            return array('text' => lang('Not done: outside the permission'), 'detail' => array_map('ws_keeper_named', array_map('strval', (array) ($values['names'] ?? array()))));
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
@@ -327,8 +349,10 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = trim((string) $values['error']);
             }
 
-            // A publication kept for a person (ws_assist_pn_held_why()).
-            $why = array('not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+            // A publication kept for a person (ws_assist_pn_held_why()), and what
+            // the Site keeper's run was cut before (ws_keeper_job_stop()).
+            $why = array('ceiling' => lang('the run stopped at its ceiling of tokens first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
+                'paused' => lang('the Site keeper was paused first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
 
             if (isset($why[(string) ($values['why'] ?? '')])) {
                 $detail[] = $why[(string) $values['why']];

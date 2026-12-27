@@ -19,3 +19,7 @@ module: page_cache
 - `php tools/measure_page_cache.php <base URL> …` on running sites: pages kept without cookies, pages from the cache in one visit, and which forms the others carry. It reproduces the figures above, the taking-away aside.
 - The sites: one copy of `pinegrap/` with its own `data/` and database a template, served with `tools/sandbox_router.php`; the installer posted with `design_template`, `install_country` and `design_template_starters` (made once in a browser with `StyleDesigner.starterTree()` for every kind on the Design step's cards), then the `install_action=design_template` request with the key from its answer. About four seconds a site; the scripts stand in the text of #21031.
 - `PAGE_CACHE_TTL` 3600 in each `data/config.php`; empty `data/cache/page` between two rounds.
+
+## What did keeping pages with a form add?
+- Trial of 2026-12-26 on the same 2,197 addresses: 1,155 (53%) before; 1,491 with Add to Cart; 2,103 with the site form and its CAPTCHA; 2,175 with a public event at `?id=`; calendars and the guest comment form add 18 and 4. Measured after the last step (2026-12-27, CAPTCHA on): 2,195; the 2 are forms with a fee.
+- A kept page on Store and Market: 2.6 and 2.3 ms with 9 queries, against 34 ms with 101 queries and 19 ms with 65 drawn; 16 visitors at once get about 1,250 pages a second, against 107 and 163. The values' address: 5.6 and 4.7 ms, 15 queries.

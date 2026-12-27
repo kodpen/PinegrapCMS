@@ -1308,11 +1308,8 @@ function ws_api_canvas_save($params)
     // The person the file is saved for is told, whatever the text says.
     $text = trim((string) ($params['text'] ?? ''));
     $text = ($text !== '') ? $text : lang(array('string' => 'Save the canvas into Files as {var:1}.', 'vars' => $name));
-    $mention = '<@user:' . (int) $viewer['id'] . '>';
-
-    if (strpos($text, $mention) === false) {
-        $text = $mention . ' ' . $text;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+    $text = ws_answer_mentioned($text, (int) $viewer['id']);
 
     $app_id = ws_api_writer_app_id();
     $checked = ws_message_send_check($viewer, $channel, $text, array('app_id' => $app_id));

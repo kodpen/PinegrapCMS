@@ -66,6 +66,7 @@ function ws_assist_trial_tool_kinds()
         'read_module'         => 'read',
         'read_report'         => 'read',
         'read_site'           => 'read',
+        'read_watch'          => 'read',
         'find_post_homes'     => 'read',
         'read_posts'          => 'read',
         'read_flow'           => 'read',
