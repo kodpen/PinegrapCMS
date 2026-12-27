@@ -13,7 +13,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 - On nobody: its requests carry `requested_by = PG_SITE_KEEPER_ID` and a job. What a person asks on its card is left out of its share too; the step that brings "Tell the keeper" (SK17) puts that on the person, as "Use by person" leaves every job's request out today.
 
 ## When does a duty wait?
-- `ws_keeper_start_waits()` in `ws_flow_anchor_start()`: licence not valid, allowance unread or used up, or less left of the day than the duty's own figure (`tokens_run`). The start reads "skipped", no run is written, nothing failed.
+- `ws_keeper_start_waits()` in `ws_flow_anchor_start()`: its assistant unfit (`site-keeper-alone.md`), licence not valid, allowance unread or used up, or less left of the day than the duty's own figure (`tokens_run`). The start reads "skipped", no run is written, nothing failed.
 - One mail a day for each reason (`ws_keeper_tell_now()`, told apart by the day).
 
 ## What cuts a run?

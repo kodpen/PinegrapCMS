@@ -330,7 +330,7 @@ function ws_keeper_held_more($job, $change, $duty, $now, $last)
  * @param array $change ws_ai_changes row
  * @param int   $now
  * @param bool  $last   right before the write, the change taken already
- * @return string '' | proposes (the duty only proposes this) | stopped | trial | permission | words | open | made | unread | changed | replaced
+ * @return string '' | proposes (the duty only proposes this) | stopped | assistant | trial | permission | words | open | made | unread | changed | replaced
  */
 function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
@@ -349,6 +349,11 @@ function ws_keeper_apply_why($job, $change, $now, $last = false)
 
     if ($level !== 'apply') {
         return ($level === 'propose') ? 'proposes' : 'permission';
+    }
+
+    // Its model may have changed since the run began.
+    if (ws_site_keeper_assistant_refusal((string) $keeper['assistant']) !== '') {
+        return 'assistant';
     }
 
     if (ws_keeper_permission($keeper)['trial_until'] > (int) $now) {
@@ -399,6 +404,7 @@ function ws_keeper_why_said($why)
 {
     $said = array(
         'stopped'    => lang('The Site keeper was stopped before this was written.'),
+        'assistant'  => lang('The Site keeper\'s assistant has not passed its test, or its model changed since.'),
         'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
         'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
         'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),

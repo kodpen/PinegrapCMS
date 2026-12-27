@@ -294,6 +294,16 @@ function ws_keeper_start_waits($graph, $now)
         return '';
     }
 
+    // The assistant itself: its test holds no more, as its model changed, or
+    // it is not on the site any more.
+    $refused = ws_site_keeper_assistant_refusal((string) $keeper['assistant']);
+
+    if ($refused !== '') {
+        ws_keeper_stop_tell($keeper, 'assistant_unfit', (string) $keeper['assistant'], '', $now);
+
+        return $refused;
+    }
+
     // The licence's figure is read anew at each start, once a minute at most.
     if (((string) $keeper['assistant'] === 'ai') && pg_ai_quota_due(pg_ai_quota(), $now)) {
         ws_ai_quota_refresh();

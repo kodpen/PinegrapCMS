@@ -88,6 +88,14 @@ function ws_scheduled_draft_line($text) { return $text; }
 function ws_scheduled_draft_addresses($list) { return array_values(array_filter((array) $list, 'is_string')); }
 function ws_ai_tokens_ready() { return true; }
 function ws_ai_license_problem() { return $GLOBALS['licence']; }
+// The site's one assistant beside the model 4 is Pinegrap AI.
+function ws_ai_config() { return array('enabled' => true, 'app_id' => 5, 'license_set' => true); }
+function ws_agent_assistants() { return array('model:4' => array('key' => 'model:4'), 'model:5' => array('key' => 'model:5')); }
+function ws_model_test_passed() { return true; }
+function waf_table_has_column() { return true; }
+function ws_ai_schema_ready() { return true; }
+function ws_claude_schema_ready() { return true; }
+function ws_claude_config() { return array('enabled' => false, 'app_id' => 0); }
 function ws_agent_token_limit() { return $GLOBALS['month'][0]; }
 function ws_agent_month_tokens() { return $GLOBALS['month'][1]; }
 function ws_agent_token_refusal() { return $GLOBALS['refusal']; }
@@ -196,6 +204,26 @@ function test_site_keeper_allowance_counts_its_own_requests_of_the_day()
 	pg_assert_same(array('base' => 1000, 'day' => 300, 'used' => 120, 'left' => 180, 'spent' => false), $out['ai']);
 	pg_assert_same(array(0, false), array($out['turned']['used'], $out['turned']['spent']));
 	pg_assert_same(array('base' => 1000, 'day' => 300, 'used' => 5000, 'left' => 0, 'spent' => true), $out['key']);
+}
+
+// An assistant whose test holds no more starts nothing, and one mail says so;
+// it is asked before the licence and the share.
+function test_site_keeper_allowance_starts_no_duty_with_an_untested_assistant()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000, 0, $noon + 5 * 86400); $licence = "gone";
+		$ask = function ($at) { return array(ws_keeper_start_waits(graph(), $at), count($GLOBALS["mails"])); };
+		keeper(array("assistant" => "agent:9"));
+		$out[] = $ask($noon); $out[] = $ask($noon + 60);
+		keeper(array("assistant" => "ai")); $licence = "";
+		$out[] = $ask($noon + 120); $out[] = $mails[0];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('Choose an assistant of this site.', 1), array('Choose an assistant of this site.', 1), array('', 1),
+		'Shop: Its assistant has not passed its test, or its model changed since, so no duty starts'), $out);
 }
 
 // No duty begins with less left than its own figure; a smaller one still

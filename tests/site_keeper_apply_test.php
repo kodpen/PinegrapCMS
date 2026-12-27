@@ -57,7 +57,8 @@ function site_keeper_apply_test_why($change, $world = array())
 {
 	if (!function_exists('PgKeeperApplyTest\ws_keeper_apply_why')) {
 		eval('namespace PgKeeperApplyTest; class S { public static $w; } ' . pg_test_function_source('ws_keeper_apply_why') . '
-			function ws_site_keeper() { return array("id" => 1); }
+			function ws_site_keeper() { return array("id" => 1, "assistant" => "model:4"); }
+			function ws_site_keeper_assistant_refusal($key) { return S::$w["refused"]; }
 			function ws_keeper_permission($keeper) { return array("trial_until" => S::$w["trial"]); }
 			function ws_keeper_duty_of($keeper, $job) { return S::$w["duty"]; }
 			function ws_assist_job($id) { return array("id" => 7, "run_id" => 3, "status" => S::$w["status"], "assistant" => "ai", "config" => json_encode(array("keeper_read" => S::$w["read"]))); }
@@ -73,7 +74,7 @@ function site_keeper_apply_test_why($change, $world = array())
 			function ws_keeper_record_marks($type, $id, $types) { return S::$w["now"]; }');
 	}
 
-	\PgKeeperApplyTest\S::$w = $world + array('trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false,
+	\PgKeeperApplyTest\S::$w = $world + array('refused' => '', 'trial' => 0, 'level' => 'apply', 'status' => 'running', 'run' => 'waiting', 'outside' => false, 'switch' => false, 'open' => false, 'made' => false,
 		'duty' => array('key' => 'a'), 'wrote' => array(), 'now' => array('title' => 'm1', 'price' => 'm2'), 'read' => array('page:5' => array('title' => 'm1'), 'product:5' => array('price' => 'm2')));
 
 	return \PgKeeperApplyTest\ws_keeper_apply_why(array('id' => 7, 'run_id' => 3), $change, 1000);
@@ -89,6 +90,7 @@ function test_site_keeper_apply_what_stops_a_change()
 		'stopped'    => array('duty' => null),
 		'permission' => array('level' => 'read'),
 		'proposes'   => array('level' => 'propose'),
+		'assistant'  => array('refused' => 'no test'),
 		'trial'      => array('trial' => 1001),
 		'words'      => array('outside' => true),
 		'open'       => array('open' => true),
@@ -113,7 +115,7 @@ function test_site_keeper_apply_every_reason_has_its_words()
 	$codes = array_diff(array_unique($found[1]), array('proposes'));
 	sort($codes);
 
-	pg_assert_same(array('changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
+	pg_assert_same(array('assistant', 'changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);
 
 	foreach ($codes as $code) {
 		pg_assert_true(ws_keeper_why_said($code) !== '', $code);

@@ -2331,6 +2331,7 @@
     "The Site keeper used its share of the day's tokens.": "Site bekçisi günlük token payını doldurdu.",
     "The Site keeper was paused.": "Site bekçisi duraklatıldı.",
     "The Site keeper was stopped before this was written.": "Site bekçisi bu yazılmadan önce durduruldu.",
+    "The Site keeper's assistant has not passed its test, or its model changed since.": "Site bekçisinin asistanı testini geçmedi ya da sonradan modeli değişti.",
     "The Site keeper's day": "Site bekçisinin günü",
     "The Site keeper's duties are paused: {var:1}": "Site bekçisinin görevleri duraklatıldı: {var:1}",
     "The Site keeper's duty “{var:1}” failed {var:2} times in a row and is paused. The other duties go on.": "Site bekçisinin “{var:1}” görevi art arda {var:2} kez başarısız oldu ve duraklatıldı. Diğer görevler sürüyor.",
