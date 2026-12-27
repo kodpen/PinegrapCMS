@@ -2324,6 +2324,12 @@ Work through the queue:
       field by its label, as change-types gives it and the card shows it, never
       by its key, and give the value the card will write. A field the record does
       not have: ask the person which one they mean and propose nothing for it.
+      Amounts are in the shop's own currency. One the person names in another
+      currency goes as they wrote it, in minor units, with "currency": "CODE"
+      beside "fields" (inside "bulk" in a bulk change): the site converts it, and
+      your text names both amounts and the rate as the card does. Not clear which
+      they mean: ask, and propose nothing. An offer's message names the amounts
+      of its card.
       The kinds, their actions and fields:
         product (update, create, delete): name, title, product_name,
           full_description, details, meta_description, meta_keywords, keywords,

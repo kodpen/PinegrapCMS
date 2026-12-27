@@ -353,6 +353,11 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     $rules = array();
     $names = array();
     $length = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    // Told once a request, with the first kind that holds an amount.
+    $currency = array_filter(array_keys($told), function ($kind) use ($types) {
+        return isset($types[$kind]) && ws_change_currency_kind($kind);
+    }) ? '' : ws_change_currency_guide($new);
 
     foreach ($new as $kind) {
         $text = ws_ai_change_kinds_rules($asker, $channel_id, array($kind), $bulk);
@@ -373,7 +378,7 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     }
 
     return array(
-        'rules' => $rules ? implode("\n", $rules) : 'They are in the answer above.',
+        'rules' => $rules ? implode("\n", array_filter(array_merge(array($currency), $rules), 'strlen')) : 'They are in the answer above.',
         'note'  => 'Nothing is proposed yet and nothing went wrong: these are the fields and rules of ' . implode(', ', $names ?: $kinds) . '. Make the call again, with one of the actions and the fields as they are told here.',
     );
 }

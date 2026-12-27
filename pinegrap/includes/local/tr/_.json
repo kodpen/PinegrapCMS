@@ -1968,6 +1968,7 @@
     "{var:1} is larger than {var:2}, the biggest file this field accepts.": "{var:1}, bu alanın kabul ettiği en büyük dosya olan {var:2} boyutundan büyük.",
     "{var:1} is larger than {var:2}, the biggest single file this server accepts.": "{var:1}, bu sunucunun kabul ettiği en büyük tek dosya boyutu olan {var:2} değerinden büyük.",
     "{var:1} is left to be paid.": "Ödenecek {var:1} kalır.",
+    "{var:1} is less than the smallest amount in {var:2}.": "{var:1}, {var:2} cinsinden en küçük tutardan azdır.",
     "{var:1} is longer than the {var:2} characters accepted.": "{var:1}, kabul edilen {var:2} karakterden uzun.",
     "{var:1} is more than the {var:2} open on this invoice. Ask the person whether the amount or the invoice is another one; money over it is recorded with Record a Receipt on the Cash and Bank screen.": "{var:1}, bu faturada açık olan {var:2} tutarından fazla. Kişiye tutarın mı yoksa faturanın mı başka olduğunu sorun; fazlası Kasa ve Banka ekranındaki Tahsilat Gir ile kaydedilir.",
     "{var:1} is moved to quarantine": "{var:1} karantinaya alınır",
