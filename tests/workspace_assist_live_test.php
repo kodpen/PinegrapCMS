@@ -99,6 +99,10 @@ function test_workspace_assist_live_order()
 	$sorted = $at;
 	sort($sorted);
 	pg_assert_same($sorted, $at);
+	// What stands in the channel is not told where others read the answer.
+	pg_assert_contains('ws_answer_draws_on(ws_ai_answer_place((array) $row), $channel)', $run, 'every place of its answer is asked, by the job\'s own request');
+	pg_assert_true(strpos($run, 'if (!$make && !$open)') < strpos($run, 'ws_page_ai_tool_run($asked'), 'before a page is read');
+	pg_assert_contains("\$open ? \$level : 'propose'", $run, 'and another\'s page is not changed there');
 	pg_assert_true(strpos($run, 'ai_tool_files.php') < $at[0], 'loaded for a step that offered nothing itself');
 	pg_assert_true(ws_assist_reading_label('read_live_page', '') !== ws_assist_reading_label('none', ''), 'the job record names what was read');
 	pg_assert_true(in_array('live_page', ws_ai_tool_groups_called('Haftanın satışlarıyla canlı sayfa yap', false, array(), ws_assist_reading_groups()), true));

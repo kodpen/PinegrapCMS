@@ -6,6 +6,7 @@ description: Live pages of a flow's assistant job: made under its work card, rea
 ## What can a flow's assistant job do with live pages?
 - With `make_live_page`, `read_live_page`, `edit_live_page`, the windows' own tools (`agent-page-assistants.md`), in the box's area "Page design" (`page_design`). Code: `includes/workspace/assist_live.php`, tests `tests/workspace_assist_live_test.php`.
 - "Reads": reads live pages of the report channel. "Proposes": posts one as a reply under the work card, and changes the ones this run posted. "Applies": changes another's too, as a new version at once.
+- Where the job's answer is read in more places than this channel, it reads no live page here and changes only its own, unless everybody there may open the channel (`ws_answer_draws_on()`, `workspace-flows-assist-readings.md`).
 - At "Proposes" another's page stays; the model is told to post a changed copy. A live page has no store for a change that waits, and no such proposal with a button is made until somebody misses it.
 - No Designer role is needed: a live page is no page of the site.
 

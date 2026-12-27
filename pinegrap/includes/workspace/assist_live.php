@@ -132,6 +132,15 @@ function ws_assist_live_run($row, &$state, $job, $name, $args)
     // Asked as in the channel, under the card in place of a request there.
     $asked = array('assist_job_id' => 0, 'message_id' => (int) $job['message_id']) + (array) $row;
 
+    // What it reads there is told wherever its answer goes, so every reader of
+    // that has to read this channel (ws_ai_answer_place()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $open = ws_answer_draws_on(ws_ai_answer_place((array) $row), $channel);
+
+    if (!$make && !$open) {
+        return array('error' => 'The answer of this job is read in more places than this channel, so the live pages here are not read in it. Go on without them.');
+    }
+
     if (!$make) {
         $told = ws_page_ai_tool_run($asked, $state, $name, (array) $args, $actor);
 
@@ -158,7 +167,7 @@ function ws_assist_live_run($row, &$state, $job, $name, $args)
     }
 
     if ($name === 'edit_live_page') {
-        return ws_assist_live_edit($asked, $state, $job, (array) $args, $actor, $channel, $level);
+        return ws_assist_live_edit($asked, $state, $job, (array) $args, $actor, $channel, $open ? $level : 'propose');
     }
 
     if ((int) $job['message_id'] <= 0) {
