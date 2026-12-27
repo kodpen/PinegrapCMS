@@ -12000,6 +12000,14 @@
             row.appendChild(face);
 
             meta.appendChild(el('b', '', note.sender ? note.sender.name : ''));
+            // Written through the person's OAuth connection, as a message says it.
+            if (note.via) {
+                var via = el('span', 'badge rounded-pill ws-via-badge', t('via_badge', note.via));
+
+                via.title = via.textContent;
+                meta.appendChild(via);
+            }
+
             meta.appendChild(el('span', '', note.time));
 
             if (note.edited) {
@@ -40304,8 +40312,9 @@
             // to be written in when the note is opened.
             if (note.claude_state === 'answered' || note.claude_state === 'waiting') {
                 var claudeTag = el('span', 'ws-nb-item-claude ws-nb-item-claude-' + note.claude_state);
-                claudeTag.appendChild(icon('bi-stars'));
-                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : 'notes_claude_working')));
+                claudeTag.appendChild(icon(note.claude_waits ? 'bi-hourglass-split' : 'bi-stars'));
+                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : (note.claude_waits ? 'notes_claude_held' : 'notes_claude_working'))));
+                claudeTag.title = note.claude_waits || '';
                 meta.appendChild(claudeTag);
             }
 
@@ -41028,9 +41037,12 @@
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                    var held = waiting.length ? (waiting[0].waits || '') : '';
+
+                    line.querySelector('.spinner-border').classList.toggle('d-none', held !== '');
+                    words.textContent = held || ((aiWaiting.length && aiWaiting.length === waiting.length)
                         ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
-                        : t('notes_claude_waiting');
+                        : t('notes_claude_waiting'));
                 }
             }
 
