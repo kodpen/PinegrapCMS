@@ -75,6 +75,8 @@ function test_workspace_change_order_money_is_a_persons_press()
 	pg_assert_same(array('table' => 'orders', 'action' => 'update'), ws_change_audit_target('order', 'paid', array('ok' => true)), 'as Payment Received');
 	pg_assert_same(array('amount', 'part'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'paid')));
 	pg_assert_same(array('amount', 'credit'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'credit')));
+	pg_assert_same(array('amount', 'left', 'cancel_booking'), array_keys(ws_change_fields_for(ws_change_types()['order'], 'refund')));
+	pg_assert_same(array(), ws_change_audit_target('order', 'refund', array('ok' => true)), 'pg_order_refund_follow() writes its line');
 }
 
 function test_workspace_change_order_money_records_the_payment_shown()
@@ -283,6 +285,7 @@ function workspace_change_order_money_test_two($action, $order, $values)
 	$pdo->exec("CREATE TABLE orders (id INT, order_number TEXT DEFAULT '1007', status TEXT, type TEXT DEFAULT 'local', payment_method TEXT DEFAULT 'Offline Payment', transaction_id TEXT DEFAULT '', order_date INT DEFAULT 1, total INT DEFAULT 5000,
 		paid_at INT DEFAULT 0, gift_card_short INT DEFAULT 0, refund_status TEXT DEFAULT '', refund_reference TEXT DEFAULT '', refunded_at INT DEFAULT 0, refunded_amount INT DEFAULT 0, touched INT DEFAULT 0)");
 	$pdo->exec('CREATE TABLE log (text TEXT)');
+	$pdo->exec('CREATE TABLE order_items (id INT, order_id INT)');
 	$pdo->exec('CREATE TABLE cards (id INTEGER PRIMARY KEY, amount INT)');
 	$pdo->exec('CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)');
 	$pdo->exec('INSERT INTO orders (id, ' . implode(', ', array_keys($order)) . ") VALUES (7, '" . implode("', '", $order) . "')");

@@ -3409,6 +3409,7 @@
     "With room for so few books, every one is chosen by hand. Readers leave requests in a tin box, and the librarian drives to the regional library every few weeks to trade what the town has finished for what it wants next.": "Bu kadar az kitaba yer olunca her biri tek tek seçiliyor. Okurlar isteklerini teneke bir kutuya bırakıyor; kütüphaneci de birkaç haftada bir bölge kütüphanesine gidip kasabanın bitirdiği kitapları sıradaki istekleriyle değiştiriyor.",
     "With smoked aubergine and thyme from the hill": "Közlenmiş patlıcan ve tepenin kekiğiyle",
     "With tax included (VAT countries)": "Vergi dahil (KDV uygulanan ülkeler)",
+    "With the ERP on, a part of an order is refunded by its lines, on the order's own screen. From here only everything that is left goes back, {var:1}. Nothing was sent.": "ERP açıkken siparişin bir kısmı, siparişin kendi ekranından satır seçilerek iade edilir. Buradan yalnızca kalanın tamamı ({var:1}) geri gönderilir. Hiçbir şey gönderilmedi.",
     "With the Workspace off a mailbox keeps its mail itself: the people chosen here read and answer it in Incoming e-mail.": "Çalışma Alanı kapalıyken posta kutusu postasını kendisi tutar: burada seçilen kişiler onu Gelen e-posta'da okur ve yanıtlar.",
     "With the author": "Yazarda bekleyenler",
     "With the checks of Issue the Invoice: an order it cannot invoice yet waits there with the reason, and the panel bell names it.": "Faturayı Kes adımının denetimleriyle: henüz faturalanamayan sipariş nedeniyle orada bekler ve panel zili onu bildirir.",

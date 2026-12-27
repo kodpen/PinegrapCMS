@@ -3333,6 +3333,7 @@
     "refs is a list of records, each as {type, id} or a tag such as <#order:1045>.": "refs bir kayıt listesidir; her kayıt {type, id} ya da <#order:1045> gibi bir etiket olarak yazılır.",
     "refund, cancel, money back": "iade, iptal, para iadesi",
     "refund, money back, return": "iade, para iadesi, geri ödeme",
+    "refunded": "para iadesi yapıldı",
     "refunded as store credit": "mağaza kredisi olarak iade edildi",
     "refuse what the policy does not allow": "politikanın izin vermediğini reddet",
     "refused": "reddedildi",
