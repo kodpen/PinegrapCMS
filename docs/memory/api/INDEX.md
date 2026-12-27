@@ -230,6 +230,7 @@
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
 - api-storefront-cart-shipping.md: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 - api-storefront-cart.md: The cart over the storefront API (/storefront/cart, lines, coupon): the guest's cart token, whose cart a call opens, a guest's cart joined to a customer, refusals, totals
+- api-storefront-checkout-totals.md: What a storefront API checkout will charge (totals beside cart_totals) and the ways to pay it lists: which functions make the figures, tax number and VAT check, store credit, minimum order, documents
 - api-storefront-checkout.md: The checkout over the storefront API (/storefront/checkout): what it takes beside the cart, whose checkout a call opens, what missing lists, why its amounts are named cart_totals
 - api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured [decision: here]
 - api-storefront-customer-account.md: A signed-in shopper's profile and orders over the storefront API (GET/PATCH /storefront/customer, /orders, /orders/{number}): whose orders, what an answer leaves out, the shared profile writer

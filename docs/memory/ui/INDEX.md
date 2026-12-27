@@ -1064,6 +1064,7 @@
 - page-style-null-from-folder.md: A page row whose page_style is NULL, '' or 0 takes its folder's style: who wrote NULL (Create Page, a basic user), how readers ask, what is seen without any style; #21762
 - page-style-screen-guards.md: Page style screens: which styles the custom edit screen opens, where View Source returns, how bulk delete reads its selection
 - pages-list-bulk-edit-fixes.md: Pages list and Mass Edit fixes (#5288-#5293): a deleted page in Delete Selected, too long values, Find & Replace skips, stale SEO scores, column names and row labels
+- pages-list-draft-folder.md: Every list, picker and gate of the panel judges a draft by the folder it is published to, as the Studio does; a page a person may not edit is not opened by its address (#21943, #21944).
 - panel-accessible-names.md: Names screen readers get in the panel: translated aria-labels, labels that point at a field, the one required marker, chip and select2 inputs, the settings autofill decoy, user-coloured badges (#2063)
 - panel-account-button-phone.md: Account button of the panel top bar on a phone: the 34px avatar is the button, no second disc at rest, and the licence gem on its rim clear of the initials, at every width [decision: here]
 - panel-avatar-sites.md: Where the panel draws people as the Bootstrap 6 Avatar (step B9j slices) and where the picture of letters (pg_initials_avatar_url()) stays

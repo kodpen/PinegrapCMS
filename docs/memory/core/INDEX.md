@@ -659,6 +659,7 @@
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - webauthn-verifier.md: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, what it accepts and refuses, error codes, record fields, W3C test vectors, what a caller must do
+- widget-account-load.md: How the account, affiliate sign-up and booking widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-cart-load.md: How the cart and checkout widgets' files are loaded since functions.php no longer names them: who calls pg_widget_load(), where the functions others ask went, what it saved
 - widget-comments-load.md: How the comments widgets' two files are loaded since functions.php no longer names them: who calls pg_widget_load('comments'), what every drawn page asks without them, what it saved
 - widget-families-left.md: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
