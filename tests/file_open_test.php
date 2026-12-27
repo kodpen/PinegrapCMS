@@ -86,7 +86,7 @@ function file_open_test_answers()
 			$ask->memo["team"] = ($p[0] > 0) && ($p[1] < 3);
 			$ask->memo["channel 3"] = ($p[0] === 1);
 			$ask->facts = array(
-				"erp" => array(17 => true), "channels" => array(60 => array("channel_id" => 3, "kind" => "private")), "channel_names" => array(), "notes" => array(), "note_locks" => array(),
+				"sources" => array(), "erp" => array(17 => true), "channels" => array(60 => array("channel_id" => 3, "kind" => "private")), "channel_names" => array(), "notes" => array(), "note_locks" => array(),
 				"chat" => array(15 => array(array("initiator_user_id" => "9", "target_user_id" => "8"))),
 				"product_form" => array(12 => array(array("order_id" => 4, "order_user_id" => 9))),
 				"order_proof" => array(19 => array(array("id" => 31, "order_id" => 4, "order_user_id" => 9, "order_status" => "complete", "reference_code" => "R"))),
@@ -150,6 +150,91 @@ function test_file_open_nobody_signed_in()
 	pg_assert_same(array('plain' => 'open', 'closed' => 'private', 'product_form' => 'product_form', 'form' => 'attachment', 'volunteer' => 'volunteer',
 		'chat' => 'chat', 'channel' => '', 'erp' => 'erp', 'key' => 'withheld', 'proof' => 'order_proof'),
 		array_merge(file_open_test_answers()['nobody'], array('channel' => '')), 'a visitor');
+}
+
+// A picture's copy in a language of the site asks its source: 30 is of a
+// form's upload a page shows now and then, 31 of a file in a closed folder,
+// 32 of a file that is gone, 33 of a file of a public folder. The copies lie
+// where their sources do, but 31, which lies in a public folder.
+function file_open_test_copies()
+{
+	static $out = null;
+
+	return $out = $out ?? file_open_test_run('
+		class db { public static $con = null; }
+		$shown = true; $own = false; $asked = 0;
+		function db_items($sql) {
+			return (strpos($sql, "FROM folder") !== false) ? array(
+				array("folder_id" => 5, "folder_parent" => 0, "folder_access_control_type" => "public"),
+				array("folder_id" => 6, "folder_parent" => 0, "folder_access_control_type" => "private")) : array();
+		}
+		function db_item($sql) { return null; }
+		function db_value($sql) { return null; }
+		require(PG_FUNCTIONS_DIR . "/includes/authentication.php");
+		$code = file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/file_open.php");
+		$code = str_replace(array("function pg_file_open_rows(", "function pg_file_open_attachment_shown(", "function pg_file_open_own_record("), array("function real_rows(", "function real_shown(", "function real_own("), $code);
+		eval("?>" . $code);
+		function pg_file_open_rows($query) {
+			global $asked;
+			if (strpos($query, "file_translation") === false) { return array(); }
+			$asked++;
+			return array(
+				array("copy_id" => "30", "id" => "20", "name" => "up.png", "folder_id" => "5", "attachment" => "1"),
+				array("copy_id" => "31", "id" => "21", "name" => "closed.png", "folder_id" => "6", "attachment" => "0"),
+				array("copy_id" => "32", "id" => null, "name" => null, "folder_id" => null, "attachment" => null),
+				array("copy_id" => "33", "id" => "23", "name" => "open.png", "folder_id" => "5", "attachment" => "0"));
+		}
+		function pg_file_open_attachment_shown($ask, $id, &$designed) { global $shown; return $shown && ($id === 20); }
+		function pg_file_open_own_record($ask, $id) { global $own; return $own && ($id === 20); }
+		$ask = function ($names, $signed) {
+			$files = array();
+			foreach (array(30 => 5, 31 => 5, 32 => 5, 33 => 5, 40 => 5) as $id => $folder) { $files[] = array("id" => $id, "name" => "f" . $id . "-de.png", "folder_id" => $folder, "attachment" => 0); }
+			$ask = pg_file_open_ask($files, null);
+			$ask->viewer = array("signed_in" => $signed > 0, "id" => $signed, "role" => 3, "row" => $signed ? array("id" => $signed, "role" => 3, "manage_erp" => 0) : null, "session" => false, "member" => false,
+				"person" => array("signed_in" => $signed > 0, "id" => $signed, "role" => 3, "member" => false, "guest" => false));
+			foreach (array(5, 6) as $folder) { $ask->memo["edit " . $folder] = ($signed === 7); $ask->memo["private " . $folder] = array("access" => $signed === 7, "expired" => false); }
+			$out = array();
+			foreach ($files as $file) { $a = pg_file_open_answer($file, $ask); $out[$file["id"]] = array($a["open"] ? "open" : $a["reason"], $a["upload"] ?? null); }
+			return $out;
+		};
+		$out = array("shown" => $ask(1, 0)); $out["queries"] = $asked;
+		$shown = false; $out["hidden"] = $ask(1, 0); $out["editor"] = $ask(1, 7);
+		$own = true; $out["sender"] = $ask(1, 8);
+		print json_encode($out);');
+}
+
+function test_file_open_a_languages_picture_asks_its_source()
+{
+	$out = file_open_test_copies();
+
+	pg_assert_same(array('open', true), $out['shown'][30], 'the upload is shown');
+	pg_assert_same(array('attachment', true), $out['hidden'][30], 'the upload is not shown');
+	pg_assert_same(array('open', true), $out['sender'][30], 'who sent the upload');
+	pg_assert_same('private', $out['shown'][31][0], 'the source\'s folder, wherever the copy lies');
+	pg_assert_same('open', $out['editor'][31][0], 'who may open the source');
+}
+
+function test_file_open_a_languages_picture_of_a_public_file()
+{
+	foreach (file_open_test_copies() as $who => $of) {
+		if ($who !== 'queries') {
+			pg_assert_same(array('open', false), $of[33], $who . ': as its source');
+			pg_assert_same(array('open', false), $of[40], $who . ': a file that is no copy');
+		}
+	}
+
+	pg_assert_same(1, file_open_test_copies()['queries'], 'one query for all of them');
+}
+
+function test_file_open_a_languages_picture_without_its_source()
+{
+	foreach (file_open_test_copies() as $who => $of) {
+		if ($who !== 'queries') {
+			pg_assert_same('source', $of[32][0], $who);
+		}
+	}
+
+	pg_assert_contains("'bin', 'source')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_file.php'), 'told as a file that does not exist');
 }
 
 // The paste of file 5 and folder 3, or an archive of both, where files 5 and
