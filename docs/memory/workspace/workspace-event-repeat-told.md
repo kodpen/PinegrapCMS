@@ -1,7 +1,26 @@
 ---
 name: workspace-event-repeat-told
-description: A repeating calendar event is told with its rule, how many dates it has and the last one, in the assistant's reads and on the change card that moves it
+description: A repeating calendar event is told with its rule, how many dates it has and the last one, in the assistant's reads, the Site API and on the change card that moves it
+module: calendar_event_days
 ---
 
-## Where does the assistant learn that a calendar event has more than one day?
-- From one ready sentence, worked out by the calendar's own walk, in `search_records`, `read_record` and `read_module` (#22307).
+## How does the assistant learn that a calendar event has more than one date?
+- From one ready English sentence, `repeats`, beside the fields: "Repeats daily: 3 dates in all, 2026-12-28, 2026-12-29, 2026-12-30. The start and the end given are those of the first date; a change of them applies to every date." An event of one date has no `repeats`.
+- It stands in `search_records` (first results with details, and the filtered search), `read_record` and `read_module`, and in the Site API's record answer. It is no field of the change: `fields` holds what a proposal may set, and a repeat rule is not one.
+- `recurrence.summary` of the calendar events resource (Site API, MCP) is the same sentence. `times` there counts the repeats after the first date, so "3 dates" is `times` 2.
+
+## Which function works out the dates?
+- `pg_calendar_event_days_facts()` in `includes/fn/calendar_event_days.php`, over the calendar's own walk `pg_calendar_event_dates()` (`ui/calendar-repeat-walk.md`): no second copy of the rule. `pg_calendar_event_days_told()` makes the sentence for a model.
+- Removed dates (`calendar_event_exceptions`) are not counted; the sentence says how many there are, and says so when the first date itself is removed, as the stored start is still that day.
+- Up to 12 dates are listed; of more, the first and the last. A stored count above 2,000 (older rows; the form takes 999) is told as a number and never walked.
+
+## What does the change card say?
+- When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. As with every card that has a warning, Apply asks once more with the same sentence.
+- The line about cancelled dates that take place again (`workspace-change-event-moved.md`) follows it. A change of the name or the text has no line.
+
+## What is left as it was?
+- A change applied at once, without a card, keeps its decision message: it names cleared dates only.
+- The filtered search's from/to looks at the first date alone (`ws_search_ai_dated_sql()`): a later date of a repeating event does not find it.
+
+## What did it fix?
+- #22307 (PR #22319): the assistant told a three-day event as an event of one day, and the card that moved it did not say its other days move too. The reads gave the first start and end alone. Test: `tests/calendar_event_days_test.php`.

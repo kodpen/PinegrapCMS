@@ -10089,25 +10089,31 @@ function ws_change_calendar_event_clears_dates($record, $values)
 }
 
 /**
- * What the card of a waiting change says of the cancelled dates it clears.
+ * What the card of a waiting change says of a repeating event's other dates
+ * when the start or the end changes: that the change applies to all of them
+ * (event_repeats.php), and which cancelled ones it clears.
  *
  * @param int   $event_id
  * @param array $values field => new value
- * @return string '' when it clears none
+ * @return string '' when nothing moves or the event has one date
  */
 function ws_change_calendar_event_dates_warning($event_id, $values)
 {
-    if (!isset($values['start_time'])) {
+    if (!isset($values['start_time']) && !isset($values['end_time'])) {
         return '';
     }
 
-    $record = db_item("SELECT id, start_time, end_time FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
+    $record = db_item("SELECT * FROM calendar_events WHERE id = '" . (int) $event_id . "' AND recurrence = 1");
 
-    if (!is_array($record) || !ws_change_calendar_event_clears_dates($record, $values)) {
+    if (!is_array($record) || (ws_change_calendar_event_move($record, $values) === null)) {
         return '';
     }
 
-    return ws_change_calendar_event_dates_words(count((array) ws_change_calendar_event_dates_cancelled($event_id)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/event_repeats.php');
+    $cancelled = (array) ws_change_calendar_event_dates_cancelled($event_id);
+
+    return trim(ws_event_repeats_move_said($record, $cancelled)
+        . ' ' . (ws_change_calendar_event_clears_dates($record, $values) ? ws_change_calendar_event_dates_words(count($cancelled)) : ''));
 }
 
 /**
