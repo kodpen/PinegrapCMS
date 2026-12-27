@@ -269,10 +269,18 @@ function test_workspace_assist_reading_pick()
 	pg_assert_same(workspace_assist_reading_names($own), workspace_assist_reading_names(ws_assist_reading_pick($own, array('request' => 'x'))), 'nothing left to load, no load_tools');
 
 	$grouped = array_merge(...array_values(array_column(ws_assist_reading_groups(), 'tools')));
-	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names());
+	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()));
 	sort($grouped);
 	sort($all);
-	pg_assert_same($all, $grouped, 'every reading and making tool is in one group');
+	pg_assert_same($all, $grouped, 'every reading, making and page tool is in one group');
+
+	$page = function ($name) {
+		return array('type' => 'function', 'function' => array('name' => $name));
+	};
+	$pages = array_map($page, array_keys(ws_assist_design_tool_kinds()));
+	$left = ws_assist_reading_pick($pages, array('request' => 'x'));
+	pg_assert_contains('Not loaded: read_page (', $left[0]['function']['description'], 'one name stands for the page tools');
+	pg_assert_same(count($pages), count(ws_assist_reading_pick($pages, array('request' => 'x', 'tools_loaded' => array('design')))), 'and brings them all');
 }
 
 // load_tools stays a short line of the first step, and none of the ready
@@ -282,7 +290,7 @@ function test_workspace_assist_reading_first_step_small()
 	$groups = ws_assist_reading_groups();
 	$size = function ($given) use ($groups) {
 		return strlen(json_encode(ws_ai_load_tools_tool(array_map(function ($group) {
-			return $group['tools'];
+			return $group['named'] ?? $group['tools'];
 		}, $given), $groups)));
 	};
 

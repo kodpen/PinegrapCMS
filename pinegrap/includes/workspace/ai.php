@@ -3980,7 +3980,9 @@ function ws_ai_deliver($row, $text, $proposals)
     // An assistant's job posts no answer: its proposals wait on its work
     // card, under the card's message (assist_card.php).
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
-        return ws_assist_deliver($row, $text, $checked['rows'], $channel);
+        $wrong = ws_ai_pages_check($row, $pages);
+
+        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, $checked['rows'], $channel, $pages);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -7276,7 +7278,7 @@ function ws_ai_step_room($state, $tools)
     }
 
     foreach ((array) $tools as $tool) {
-        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d'), true)) {
+        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d', 'page_rewrite'), true)) {
             return 8000;
         }
     }

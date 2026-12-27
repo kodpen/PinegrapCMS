@@ -508,7 +508,10 @@ function ws_assist_decide_close($job)
 
     db("UPDATE ws_ai_changes SET status = 'dismissed', error = '" . e(lang('Closed unanswered.')) . "', decided_at = '" . time() . "'
         WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'");
-    ws_assist_log((int) $job['id'], 'decided', array('closed' => (int) mysqli_affected_rows(db::$con)));
+    $closed = max(0, (int) mysqli_affected_rows(db::$con));
+    // A page's design is only ever pressed by a person (assist_design.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    ws_assist_log((int) $job['id'], 'decided', array('closed' => $closed + ws_assist_design_set_aside($job, lang('Closed unanswered.'))));
     ws_message_touch((int) $job['message_id']);
     ws_assist_job_settle((int) $job['id']);
 }

@@ -2077,6 +2077,7 @@
     "It waits for a person: visitors see it, and the job read words from outside. The switch “{var:1}” on the box's Permissions tab applies such a change at once.": "Bir kişiyi bekliyor: ziyaretçiler bunu görür ve iş dışarıdan yazılmış sözler okudu. Kutunun İzinler sekmesindeki “{var:1}” anahtarı böyle bir değişikliği hemen uygular.",
     "It waits for a person: visitors see it, and what this assistant read outside the job is not seen here.": "Bir kişiyi bekliyor: ziyaretçiler bunu görür ve bu asistanın iş dışında ne okuduğu buradan görülmez.",
     "It waits for an offline payment: the money may already be on its way.": "Sipariş çevrimdışı bir ödeme bekliyor: para şu anda yolda olabilir.",
+    "It waits for somebody who may change the page.": "Sayfayı değiştirebilen birini bekliyor.",
     "It waits for the wind to drop or for the ski patrol's check. The conditions page shows when it opens again.": "Rüzgârın dinmesini ya da pist güvenliği ekibinin kontrolünü bekler. Kar durumu sayfası yeniden açıldığında gösterir.",
     "It waits longer than a flow's Wait box may.": "Bir akışın Bekle kutusunun izin verdiğinden uzun bekliyor.",
     "It waits on its queue: it reads its requests itself, and it has not read it yet.": "Yoklama: kendi kuyruğunu bekler ve isteklerini kendisi okur; kuyruğunu henüz okumadı.",
