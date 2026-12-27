@@ -49,6 +49,7 @@ function _workspace_change_record_title_run($script)
 	}
 
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+	$own .= pg_test_function_source('ws_change_job_pictures') . "\n";
 	$own .= (string) preg_replace("/require_once\([^;]*\);/", '', substr($source, (int) strpos($source, '/**', 10)));
 	preg_match_all('/(?<!function )\b((?:ws|pg|api)_[a-z0-9_]+)\(/', $own, $called);
 	$own = (string) preg_replace("/require_once\(PG_FUNCTIONS_DIR[^;]*\);/", '', $own);

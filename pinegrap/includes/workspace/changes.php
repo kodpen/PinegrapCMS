@@ -2653,7 +2653,8 @@ function ws_change_record($type, $id, $changed = false)
         $row['__tracking_numbers'] = ws_change_order_tracking($row['id']);
     }
 
-    if ($type === 'product') {
+    // A new product by its pictures and options too, so its Undo finds it as made.
+    if (($type === 'product') || ($type === 'product_new')) {
         $row = ws_pf_record(ws_pr_record($row));
     }
 
@@ -5190,6 +5191,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
 
+    // The pictures a flow's assistant puts on a record, in words.
+    if (array_filter($rows, 'ws_change_job_pictures')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $rows = ws_assist_picture_worded($viewer, $rows);
+    }
+
     // The requests of those that wait on a person every time, together.
     $asked = array_filter($rows, function ($row) {
         return ((string) $row['status'] === 'pending') && isset(ws_change_standing_kinds()[(string) $row['record_type']]);
@@ -6140,7 +6147,17 @@ function ws_change_apply_record_check($viewer, $change)
         $values = $pressed['values'];
     }
 
-    $check = ws_change_check($viewer, $type, $action, $record, ($action === 'delete') ? array() : $values);
+    $ask = function () use ($viewer, $type, $action, $record, $values) {
+        return ws_change_check($viewer, $type, $action, $record, ($action === 'delete') ? array() : $values);
+    };
+
+    // A job's change may name the pictures of that job (assist_picture.php).
+    if (ws_change_job_pictures($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $check = ws_assist_picture_within((int) $change['assist_job_id'], $ask);
+    } else {
+        $check = $ask();
+    }
 
     if ($check !== '') {
         return $fail($check);
@@ -6156,6 +6173,18 @@ function ws_change_apply_record_check($viewer, $change)
     }
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'record' => $record, 'fields' => $fields, 'values' => $values);
+}
+
+/**
+ * Whether a change is an assistant's job's and names a picture of that job
+ * by its id (assist_picture.php), still to be made a file. Pure.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_change_job_pictures($change)
+{
+    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"m[1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
 }
 
 /**
@@ -6301,6 +6330,28 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail($laid['error'], $laid['stale']);
     }
 
+    // The pictures of an assistant's job become files now. What cannot be put
+    // leaves the proposal waiting, with the reason on its card; a step of a
+    // chain stops the chain as any step that is refused.
+    $pictures = ws_change_job_pictures($change) ? ws_assist_pictures_lay($viewer, $change, $laid) : null;
+
+    if (isset($pictures['error'])) {
+        if ((int) ($change['chain_id'] ?? 0) > 0) {
+            $release('failed', $pictures['error']);
+        } else {
+            db_q("UPDATE ws_ai_changes SET status = 'pending', error = ?, decided_by = 0, decided_at = 0 WHERE id = ?", array(mb_substr($pictures['error'], 0, 250), (int) $change['id']));
+            ws_assist_pictures_wait($change, $pictures['error']);
+        }
+
+        return $fail($pictures['error']);
+    }
+
+    if ($pictures !== null) {
+        $laid = $pictures + $laid;
+        $change['fields'] = (string) json_encode($laid['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($change['fields'], (int) $change['id']));
+    }
+
     $record = $laid['record'];
     $fields = $laid['fields'];
     $values = $laid['values'];
@@ -6337,6 +6388,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
+
+    // The pictures put, by name.
+    if ($pictures !== null) {
+        $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
+        ws_change_log($pictures['said']);
+    }
 
     // What the writer has to say beside the change itself, such as where a
     // cancelled order's units went: in the decision, and to who applied it,
