@@ -836,6 +836,9 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
         $parts[] = ws_claude_talk_tools_told((int) $row['id'], ws_assistant_window_of($row) === 'studio');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
+    $parts = array_merge($parts, ws_past_told($row, $channel, $claude));
+
     // "Think deeply" was on (assistant_talk_think.php): Pinegrap AI gets it
     // as its gateway call's header, Claude as this line.
     if ($claude && function_exists('ws_talk_think_told')) {

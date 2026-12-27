@@ -337,6 +337,7 @@ function ws_openapi_objects()
         'WorkspaceClaudeRequest'  => 'ws_api_claude_request_schema',
         'WorkspaceClaudeBrief'    => 'ws_api_claude_brief_schema',
         'WorkspaceClaudeTalk'     => 'ws_api_claude_talk_schema',
+        'WorkspaceClaudeTalkPast' => 'ws_api_claude_talk_past_schema',
         'WorkspaceClaudeMemory'   => 'ws_api_claude_memory_schema',
         'WorkspaceClaudeMemoryRecord' => 'ws_api_claude_memory_record_schema',
         'WorkspaceClaudeTalkCard' => 'ws_api_claude_talk_card_schema',

@@ -118,6 +118,7 @@ function pg_panel_actions()
         // Workspace; the handler checks the session, the token and that gate.
         'assistant_panel_state' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_panel_state', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_plans' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_plans', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_talk_past' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_past', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_leaves' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_leaves', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_open' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),

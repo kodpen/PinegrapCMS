@@ -415,7 +415,7 @@ function ws_content_rules_hold(&$state, $name, $args, $step, $most, $text = null
  */
 function ws_content_rules_private_call($name, $args)
 {
-    if (in_array((string) $name, array('search_messages', 'read_talk', 'read_card', 'read_my_plans', 'list_mail', 'read_mail_conversation'), true)) {
+    if (in_array((string) $name, array('search_messages', 'read_talk', 'read_card', 'search_past_talks', 'read_my_plans', 'list_mail', 'read_mail_conversation'), true)) {
         return true;
     }
 

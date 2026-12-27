@@ -431,6 +431,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
 	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
+	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 
 }
 
@@ -16026,5 +16027,25 @@ function upgrade_2026_11_0_talks_of_gone_accounts() {
 	if ($count > 0) {
 		install_note(lang(array('string' => 'Workspace: the conversations with assistants of deleted accounts are deleted for good by the scheduled job. Conversation spaces found: {var:1}.', 'vars' => $count)));
 	}
+
+}
+
+// 11.0.447 - ws_profiles.assistant_past: whether assistants may look in the
+// person's earlier conversations with them when asked about something said
+// before (includes/workspace/assistant_past.php), on for everybody at the
+// start.
+function upgrade_2026_11_0_ws_profile_past() {
+
+	if (install_table_exists('ws_profiles')) {
+
+		install_add_column('ws_profiles', 'assistant_past', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_profiles')));
+
+	}
+
+	install_note(lang('Workspace: an assistant can look in a person\'s earlier conversations when that person asks about something said before. Each person can turn it off in the Assistant column\'s menu.'));
 
 }

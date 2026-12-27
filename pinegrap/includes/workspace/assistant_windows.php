@@ -73,7 +73,7 @@ function ws_assistant_abilities()
         'look_picture' => array('view_image'),
         'channel_read' => array('read_channel'),
         'channel_work' => ws_ai_channel_tool_names(),
-        'talk_read'    => array('read_talk', 'read_card'),
+        'talk_read'    => array('read_talk', 'read_card', 'search_past_talks'),
         'change'       => array('propose_change'),
         'bulk'         => array('propose_bulk_change', 'match_product_pictures'),
         'task'         => array('propose_task', 'add_task_note'),
@@ -269,6 +269,7 @@ function ws_assistant_claude_routes()
         // A channel's request reads the asker's talk where they chose "Remember".
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
+        'workspace.claude.requests.talk.past'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.drafts'        => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.memory'        => array('ability' => 'memory', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note', 'job')),
         'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
