@@ -74,7 +74,7 @@ function answer($sql)
 		return $setup['shown'] ? array(array('used' => 1, 'data' => $setup['text'])) : array();
 	}
 	if (preg_match('/^SELECT .*full_description.* FROM (products|product_groups)/', $sql)) {
-		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('short_description', 'keywords', 'title', 'meta_description', 'out_of_stock_message'), ''));
+		return array(array('id' => 5, 'full_description' => $setup['text'], 'details' => '') + array_fill_keys(array('name', 'short_description', 'keywords', 'title', 'meta_description', 'out_of_stock_message'), ''));
 	}
 	if (strpos($sql, 'FROM files f') !== false) {
 		return (strpos($sql, 'banner.png') !== false) ? array(array('id' => 7, 'folder' => 3)) : array();
@@ -101,6 +101,7 @@ function pg_tr_target_languages() { return pg_tr_languages(false); }
 function pg_tr_known_languages() { return array('de' => array('German', 'Deutsch', 'de_DE', '', '', 0)); }
 function pg_tr_load() {}
 function pg_picture_load() {}
+function pg_product_store_name($short_description, $name) { return (trim((string) $short_description) !== '') ? $short_description : $name; }
 function pg_tr_field_segments($field, $html, &$position) { return array(); }
 
 // The modules without the functions stood in for above.

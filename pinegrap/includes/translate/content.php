@@ -1350,7 +1350,7 @@ function pg_tr_has_column($table, $column)
 
 /**
  * The catalog: every enabled product and product group (the name as the
- * visitor reads it - short_description; name itself is the stock code -
+ * visitor reads it - short_description, for a group without one its name -
  * descriptions, details, keywords, SEO title and description) and every attribute
  * with its options.
  *
@@ -1491,8 +1491,8 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         return $by_owner;
     }
 
-    // name is the unique stock code of a product and a group; what the
-    // visitor reads as the name is short_description.
+    // What the visitor reads as the name is short_description. A product's
+    // name is its unique stock code and is never offered.
     $tables = array('product' => 'products', 'product_group' => 'product_groups');
 
     if (!isset($tables[$owner_type])) {
@@ -1521,10 +1521,16 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
     $offset = 0;
 
+    // The shop shows a group without a short description by its name
+    // (pg_product_store_name()). The words shown stand in the one field, so
+    // either box taking over from the other is a changed text of that place.
+    $shows_name = ($owner_type === 'product_group') && in_array('short_description', $fields, true);
+    $columns = $shows_name ? array_merge(array('name'), $fields) : $fields;
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     do {
-        $rows = db_items("SELECT id, " . implode(', ', $fields) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
+        $rows = db_items("SELECT id, " . implode(', ', $columns) . " FROM $table$where ORDER BY id LIMIT $offset, 1000");
         $rows = is_array($rows) ? $rows : array();
 
         // One item read on its save: its rich texts are kept for the
@@ -1536,6 +1542,10 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         foreach ($rows as $row) {
             $position = 0;
             $segments = array();
+
+            if ($shows_name) {
+                $row['short_description'] = pg_product_store_name($row['short_description'], $row['name']);
+            }
 
             foreach ($fields as $field) {
                 $segments = array_merge($segments, pg_tr_field_segments($field, (string) $row[$field], $position));
