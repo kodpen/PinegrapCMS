@@ -16,7 +16,7 @@ Pinegrap, PHP ile yazılmış, açık kaynaklı, hepsi bir arada bir web sitesi 
 Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmektedir. Paylaşımlı bir cPanel hesabından özel bir IIS sunucusuna kadar PHP'nin çalıştığı her yerde çalışır; Composer adımı, build pipeline ya da kurulacak bir dış hizmet gerekmez.
 
 <p align="center">
-  <img src=".github/readme/editor.webp" width="100%" alt="Online Mağaza şablonu açık görsel sayfa editörü: solda sayfa ağacı, tuvalde seçili ana bölüm, sağda seçenekleri">
+  <img src=".github/readme/hero.webp" width="100%" alt="Sayfa Tasarım Stüdyosu'nda açık bir kafe sitesi, yanında aynı sitenin telefondaki hâli">
 </p>
 
 <p align="center">
@@ -46,6 +46,104 @@ Pinegrap, LiveSite'tan doğdu ve 2017'den beri Kodpen tarafından geliştirilmek
 
 ---
 
+## Tasarım şablonları
+
+Yeni bir site boş sayfayla değil, bitmiş bir tasarımla başlar. Pinegrap 50'den fazla şablonla gelir: kafe, tiyatro ve seyahat acentesinden online mağazaya, haber portalına ve kliniğe kadar. Her şablon sayfaları, menüleri ve örnek içeriğiyle kurulur, canlı önizlemesi vardır ve Sayfa Tasarım Stüdyosu'nda baştan sona düzenlenebilir.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/templates-tour-still.webp">
+    <img src=".github/readme/templates-tour.webp" width="100%" alt="Şablonlarla kurulmuş altı site art arda: kafe, konferans, galeri, pazar yeri, tiyatro ve seyahat acentesi">
+  </picture>
+</p>
+
+<p align="center">
+  <img src=".github/readme/templates-wall.webp" width="100%" alt="On altı farklı tasarım şablonuyla kurulmuş ana sayfalardan oluşan bir duvar">
+</p>
+<p align="center"><sub>Bunların hepsi gerçek Pinegrap sayfaları; şablonlar kurulduğu hâliyle görüntülendi.</sub></p>
+
+---
+
+## Pinegrap AI ve Claude
+
+Sitenin tamamını bilen iki asistan: mağaza, sayfalar, muhasebe, Çalışma Alanı. Kendi cümlelerinizle sorun; sizin yetkilerinizle sitenin kayıtlarından cevap verirler; önerdikleri değişiklikler **siz Uygula'ya basana kadar** kart olarak bekler.
+
+<p align="center">
+  <img src=".github/readme/assistant.webp" width="100%" alt="Bir Çalışma Alanı kanalında Claude: stoğu tükenen ürünleri sıralıyor, bir görev ve iki ürün değişikliği öneriyor, her birinin Uygula düğmesi var; yanında Pinegrap AI seçili Asistan sütunu">
+</p>
+<p align="center"><sub>Claude sipariş ekibine cevap veriyor ve değişiklikleri öneriyor; yanında Asistan sütunu açık.</sub></p>
+
+<table>
+  <tr>
+    <td width="25%" align="center" valign="top"><h3>400+</h3>Claude ve diğer yapay zekâ uygulamaları için araç</td>
+    <td width="25%" align="center" valign="top"><h3>120+</h3>önerebildikleri değişiklik türü</td>
+    <td width="25%" align="center" valign="top"><h3>700+</h3>sitenin API'sinde uç nokta</td>
+    <td width="25%" align="center" valign="top"><h3>10</h3>Claude için hazır beceri</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Pinegrap AI</h3>
+      <p>Panelin kendi asistanı, her ekranda. Pinegrap Premium'un parçası.</p>
+      <ul>
+        <li><b>Siteyi sizin için okur:</b> satışlar, stok, siparişler, ziyaretçiler, e-postalar ve raporlar</li>
+        <li><b>Değişikliği hazırlar:</b> fiyatlar, ürünler, kampanyalar, menüler, formlar ve sayfalar; tek seferde çok sayıda kayıt</li>
+        <li><b>Tasarlar:</b> Sayfa Tasarım Stüdyosu'nda sayfalar, canlı sayfalar, afişler, sunumlar, görseller ve videolar</li>
+        <li><b>Yazar:</b> blog yazıları, belgeler, ürün metinleri ve yanıtlar</li>
+        <li><b>Rutini yürütür:</b> görevler, hatırlatmalar ve tek cümleden çizilen akışlar</li>
+      </ul>
+      <p><a href="https://youtu.be/xpqrF2ETD6k"><strong>Pinegrap AI'ı iş başında izleyin</strong></a></p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Claude</h3>
+      <p>Kendi Claude'unuz, yerleşik MCP sunucusu üzerinden bağlı.</p>
+      <ul>
+        <li><b>Sitenin her yerinde çalışır:</b> mağaza, ERP, içerik, formlar, takvimler ve Çalışma Alanı</li>
+        <li><b>Ekibe katılır:</b> kanallarınızda cevap veren, görev alan ve değişiklik öneren bir üye</li>
+        <li><b>Üretir:</b> tablolarınıza bağlı canlı sayfalar ve tuvaller</li>
+        <li><b>İşi bilir:</b> siparişler, ürünler, sayfalar, blog yazıları, formlar, e-posta ve gününüz için beceriler</li>
+        <li><b>Kullandığınız her yerde:</b> Claude uygulaması ve Claude Code; ChatGPT ve diğer MCP uygulamaları da bağlanır</li>
+      </ul>
+      <p><a href="https://pinegrap.com/claude"><strong>Claude'u bağlayın</strong></a> · <a href="https://github.com/kodpen/pinegrap-claude-plugin">Claude eklentisi</a></p>
+    </td>
+  </tr>
+</table>
+
+### Site bekçisi
+
+Sitenize bir bekçi verin. Neye göz kulak olacağını kendi cümlelerinizle anlatın ya da hazır görevlerden seçin; bir kez izin verin, gece gündüz kendi kendine uyansın, işi yapsın ve size yazsın.
+
+<p align="center">
+  <img src=".github/readme/site-keeper.webp" width="100%" alt="Ortada Pinegrap'in astronot sincabı, çevresinde Site bekçisinin sekiz görevi: siteyi izle, güvenliği izle, günlük özet, blog yazısı yaz, siparişleri takip et, kataloğu doğru tut, yorumları yanıtla, siteyi düzenli tut">
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Göz kulak olur</b><br>Uyarılar, hata veren sayfalar, sessizleşen formlar, dolan disk, alınamayan yedek, ödenmeyen ve geciken siparişler, azalan stok: müşteriden önce sizin haberiniz olur.</td>
+    <td width="33%" valign="top"><b>İş yapar</b><br>Haftada bir, sitenin her dilinde blog yazısı; onarılan kırık bağlantılar ve eksik metinler; sizin üslubunuzla yanıtlanan yorumlar.</td>
+    <td width="33%" valign="top"><b>Size hesap verir</b><br>Her çalışması kayıtlıdır ve geri alınabilir. Sessiz saatler, harcama sınırı ve deneme haftası sizin elinizde; fiyat, stok, rol ve anahtarlara dokunmaz.</td>
+  </tr>
+</table>
+
+### Pinegrap AI daha neler yapar?
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Hatırlar</b><br>Söyledikleriniz kanalda, kişide ya da sitede kalır; düzeltebilir ya da unutturabilirsiniz.</td>
+    <td width="33%" valign="top"><b>İşi bitirir</b><br>Bir siparişin faturası, irsaliyesi ve kargo etiketi tek kartta gelir; tek onayla sırayla yapılır.</td>
+    <td width="33%" valign="top"><b>Kendi işini denetler</b><br>Yaptığı sayfaya ya da görsele bakar, siz görmeden kusurunu düzeltir.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Web'de arar</b><br>Sitenin bildiklerinin yanına, kaynağıyla birlikte webden cevap ekler.</td>
+    <td width="33%" valign="top"><b>Kaldığınız yerden sürdürür</b><br>Eski konuşmalar listelenir, aranır, sabitlenir ve devam eder.</td>
+    <td width="33%" valign="top"><b>Seçtiğiniz modeli kullanır</b><br>Pinegrap AI ya da kendi anahtarınızla Claude, ChatGPT, Gemini ve diğerleri.</td>
+  </tr>
+</table>
+
+---
+
 ## Neler var?
 
 Ana parçaların kısa bir özeti; tam liste [pinegrap.com/features](https://pinegrap.com/features) sayfasında.
@@ -54,10 +152,15 @@ Ana parçaların kısa bir özeti; tam liste [pinegrap.com/features](https://pin
 
 Siteyi görsel olarak kurun; görsellerini, animasyonlarını, videolarını ve sunumlarını aynı panelde hazırlayın.
 
+<p align="center">
+  <img src=".github/readme/artifact-canvas.webp" width="100%" alt="Yapıt Tuvali'nde açık bir afiş: telefon çerçevesinin içinde bir kafe sitesi, solda araçlar, sağda çerçevenin ayarları; yanında hazır tasarımlardan dördü">
+</p>
+<p align="center"><sub>Yapıt Tuvali: hazır bir tasarım açıldı, telefonuna sitenin bir sayfası yerleştirildi.</sub></p>
+
 * **Sayfa Tasarım Stüdyosu:** Bootstrap 5 ya da kendi CSS'inizle sürükle-bırak sayfalar; görünümler ve renk paletleri, arka plan katmanları (renk, gradyan ve görsel), ortak bileşenler, etkileşimler (giriş efektleri, üzerine gelme ve tıklama, sabitleme, paralaks), videolu giriş alanları ve her ekranın ihtiyacı olan genişlikte AVIF ya da WebP olarak gönderilen duyarlı görseller. Tuvalin yanındaki kod editörü sayfanın HTML'ini ve tasarımın CSS ve JS dosyalarını açar; Emmet ile bul ve değiştir de içinde.
 * **Özenle yayınlayın:** taslaklar, önceki her yayını sayfayla karşılaştırıp geri yükleyen sürüm geçmişi, sayfanın yayına girip çıkacağı zaman, A/B deneyleri, seçilen kitlelere özel içerik ve incelemecilerin sayfalara yorum iğnelediği, bağlantıyla paylaşılan tıklanabilir prototipler.
 * **Hızlı başlayın:** siteyi birkaç kelimeyle anlatın; Pinegrap sayfaları planlar, sonra menü, üst ve alt bilgi ve temayla birlikte taslak bir tasarım olarak yapar. Ya da her biri canlı önizlemeli 50'den fazla tasarım şablonundan (Online Mağaza, Restoran, Otel, Klinik, Hukuk Bürosu, Haber Portalı, Online Kurslar ve daha fazlası) birini seçin, bir HTML / ZIP tasarımı ya da WordPress, WooCommerce veya Shopify dışa aktarımını içe alın.
-* **Yapıt Tuvali:** Pinegrap'in sıfırdan yazılmış kendi görsel editörü; bir görselin düzenlendiği her yerde kullanılır. Fotoğraf ve vektör araçları, katmanlar ve gruplar, Arka planı kaldır, bir alanı pikselleştiren, bulanıklaştıran ya da örten karartma, SVG açma ve kaydetme, otuz hazır tasarım, metin stilleri ve yazı tipi eşleri, ikonlar, Unsplash ve Openverse'ten fotoğraflar; bir tasarım tek tıkla başka boyutlara uyarlanır.
+* **Yapıt Tuvali:** Pinegrap'in sıfırdan yazılmış kendi görsel editörü; bir görselin düzenlendiği her yerde kullanılır. Fotoğraf ve vektör araçları, katmanlar ve gruplar, Arka planı kaldır, bir alanı pikselleştiren, bulanıklaştıran ya da örten karartma, SVG açma ve kaydetme, kırktan fazla hazır tasarım, katman katman açılan Canva tasarımları (.pptx), metin stilleri ve yazı tipi eşleri, ikonlar, Unsplash ve Openverse'ten fotoğraflar; bir tasarım tek tıkla başka boyutlara uyarlanır.
 * **Animasyon, video ve sunum:** zaman çizelgesinde canlanan katmanlar, zaman akarken katmanı sürükleyerek kaydedilen hareketler, videodaki bir alanı takip eden katman, müzik ve sesler. Sonuç GIF, animasyonlu WebP, APNG, MP4 ya da WebM olarak kaydedilir; sahneler PowerPoint (.pptx) sunumu olarak kaydedilir.
 * **Her dilde görseller:** Yapıt Tuvali görselindeki metinler siteyle birlikte çevrilir ve her dilin sayfası, çevrilmiş metinlerle yeniden çizilmiş kendi görselini gösterir.
 * **Dosyalar:** Word, Excel ve PowerPoint önizlemeli dosya yöneticisi (Word ve Excel dosyaları düzenlenebilir de), her ekranda dosya, görsel ve sayfa için tek seçici, Google Drive, OneDrive ve Dropbox'tan dosya seçme ve S3 uyumlu depolama.
@@ -113,80 +216,46 @@ Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dashboard-dark.webp">
-        <img src=".github/readme/dashboard-light.webp" alt="Pano: günün siparişleri ve ziyaretleri, hedefler, Sistem Durumu ve Claude'u bağlama kartı">
-      </picture>
+      <img src=".github/readme/dashboard.webp" alt="Pano: günün siparişleri ve ziyaretleri, hedefler ve Sistem Durumu">
       <p align="center"><sub>Pano: günün rakamları, hedefler ve Sistem Durumu</sub></p>
     </td>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/workspace-dark.webp">
-        <img src=".github/readme/workspace-light.webp" alt="Çalışma Alanı: yapılacaklar listesi ve bahsetmelerle bir ekip kanalı; kararlar, görevler ve dosyalar sekmeleri">
-      </picture>
+      <img src=".github/readme/workspace.webp" alt="Çalışma Alanı: mesajlarıyla bir ekip kanalı; pano, kararlar ve dosyalar sekmeleri">
       <p align="center"><sub>Çalışma Alanı: görevleri, kararları ve dosyalarıyla ekip kanalları</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/store.webp" alt="Online Mağaza şablonuyla kurulmuş bir mağazanın ana sayfası: arama, kategori menüsü, kampanya blokları ve kategoriler">
-      <p align="center"><sub>Online Mağaza şablonuyla kurulmuş bir mağaza</sub></p>
+      <img src=".github/readme/orders.webp" alt="Siparişler ekranı: satış toplamları, en çok satan ürünler grafiği, ödeme yöntemleri ve sipariş listesi">
+      <p align="center"><sub>Satış grafikleri ve süzgeçleriyle siparişler</sub></p>
     </td>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/orders-dark.webp">
-        <img src=".github/readme/orders-light.webp" alt="Siparişler ekranı: satış toplamları, en çok satan ürünler grafiği, ödeme yöntemleri ve sipariş listesi">
-      </picture>
-      <p align="center"><sub>Satış grafikleri ve süzgeçleriyle siparişler</sub></p>
+      <img src=".github/readme/erp-dashboard.webp" alt="ERP özeti: alacaklar, borçlar, aylık satış ve kâr, kasa ve banka">
+      <p align="center"><sub>ERP: kasa, banka ve alacaklar</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-board.webp" alt="Planlama panosu: ekipteki her kişinin haftalık işleri ve doluluk oranı">
+      <p align="center"><sub>Planlama panosu: herkesin haftası ve doluluğu</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/page-designer.webp" alt="Sayfa Tasarım Stüdyosu: solda parçalar, tuvalde sayfa, sağda seçilen başlığın ayarları">
+      <p align="center"><sub>Sayfa Tasarım Stüdyosu</sub></p>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src=".github/readme/phone-store.webp" width="24%" alt="Mağazanın ana sayfası telefonda">
-  <img src=".github/readme/phone-products.webp" width="24%" alt="Mağazanın fiyatlı ve Sepete Ekle düğmeli ürünleri telefonda">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/phone-dashboard-dark.webp">
-    <img src=".github/readme/phone-dashboard-light.webp" width="24%" alt="Pano telefonda">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/phone-workspace-dark.webp">
-    <img src=".github/readme/phone-workspace-light.webp" width="24%" alt="Bir Çalışma Alanı kanalı telefonda">
-  </picture>
+  <img src=".github/readme/phones.webp" width="100%" alt="Dört telefon: bir mağaza, pano, bir seyahat sitesi ve bir Çalışma Alanı kanalı">
 </p>
-<p align="center"><sub>Telefonda: mağaza, ürünleri, pano ve Çalışma Alanı</sub></p>
+<p align="center"><sub>Telefonda: bir mağaza, pano, bir seyahat sitesi ve Çalışma Alanı</sub></p>
+
+<details>
+<summary><strong>Diğer ekranlar</strong></summary>
+<br>
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/dashboard-visitor-map.webp" alt="Pano: günün rakamları, ziyaret haritası, hedefler ve son siparişler">
-      <p align="center"><sub>Pano ve ziyaret haritası</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/agent-chat.webp" alt="Bir Çalışma Alanı kanalında ekibin sorusunu yanıtlayan Claude">
-      <p align="center"><sub>Kanalda Claude</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/erp-dashboard.webp" alt="ERP özeti: alacaklar, borçlar, aylık satış ve kâr, kasa ve banka, yaşlandırma">
-      <p align="center"><sub>ERP: kasa, banka ve alacaklar</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/erp-invoices.webp" alt="Faturalar listesi: numara, tarih, vade, cari, durum ve kalan tutar">
-      <p align="center"><sub>ERP faturaları</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/workspace-calendar.webp" alt="Çalışma Alanı takvimi: ayın görevleri, plan kalemleri ve kişi başına iş yükü">
-      <p align="center"><sub>Çalışma Alanı takvimi</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/workspace-board.webp" alt="Planlama panosu: ekipteki her kişinin haftalık işleri ve doluluk oranı">
-      <p align="center"><sub>Planlama panosu</sub></p>
-    </td>
-  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src=".github/readme/automation-flow.webp" alt="Bir otomasyon akışı: zaman tetikleyicisi, stok koşulu ve bildirim kutuları">
@@ -199,15 +268,17 @@ Zaten kullandığınız yapay zekâ uygulamalarına ve servislere açık.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-designer.webp" alt="Sayfa Tasarım Stüdyosu: tuvalde seçilen başlığın metni yerinde yeniden yazılıyor">
-      <p align="center"><sub>Sayfa Tasarım Stüdyosu</sub></p>
+      <img src=".github/readme/erp-invoices.webp" alt="Faturalar listesi: numara, tarih, vade, cari, durum ve kalan tutar">
+      <p align="center"><sub>ERP faturaları</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src=".github/readme/artifact-canvas.webp" alt="Yapıt Tuvali: bir fotoğrafın üstünde metin katmanları ve yazı tipi önerileri">
-      <p align="center"><sub>Yapıt Tuvali</sub></p>
+      <img src=".github/readme/dashboard-visitor-map.webp" alt="Pano: günün rakamları, ziyaret haritası, hedefler ve son siparişler">
+      <p align="center"><sub>Pano ve ziyaret haritası</sub></p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ---
 
