@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 // Offer editor support: one screen owns the offer together with its rule row
 // (offer_rules) and its action rows (offer_actions). The screen never asks the
 // operator to name or reuse those rows; they are written here as part of the

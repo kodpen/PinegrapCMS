@@ -4927,6 +4927,18 @@ function ws_change_required_refusal($type, $record, $values)
 }
 
 /**
+ * Does a field's value say something? A list does once one of its entries
+ * does. Pure.
+ *
+ * @param mixed $value as ws_change_value() gives it
+ * @return bool
+ */
+function ws_change_value_filled($value)
+{
+    return is_array($value) ? (bool) array_filter($value, 'ws_change_value_filled') : (trim((string) $value) !== '');
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -4944,7 +4956,7 @@ function ws_change_create_check($type, $list)
 
     $required = $types[$type]['required'] ?? array();
     $has = array_filter($required, function ($name) use ($values) {
-        return isset($values[$name]) && (trim((string) $values[$name]) !== '');
+        return isset($values[$name]) && ws_change_value_filled($values[$name]);
     });
 
     if (!empty($required) && empty($has)) {
