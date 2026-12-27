@@ -1,0 +1,7 @@
+daemon on; pid @WORK@/ng/pid; error_log @WORK@/ng/err.log; user root;
+events {}
+http { access_log off; client_body_temp_path @WORK@/ng/b; proxy_temp_path @WORK@/ng/p; fastcgi_temp_path /tmp/ngf; uwsgi_temp_path /tmp/ngu; scgi_temp_path /tmp/ngs;
+proxy_cache_path @WORK@/ng/cache levels=1:2 keys_zone=pg:10m;
+map $http_cookie $pg_skip { default 0; ~pg_nc= 1; ~software(\[|%5B)auth 1; }
+server { listen 127.0.0.1:9601; location / { proxy_pass http://127.0.0.1:9101; proxy_set_header Host 127.0.0.1:9101; proxy_cache pg; proxy_cache_key "$scheme$host$request_uri"; proxy_cache_methods GET HEAD; proxy_cache_bypass $pg_skip; proxy_no_cache $pg_skip; add_header X-Proxy $upstream_cache_status always; } }
+}
