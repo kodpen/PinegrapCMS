@@ -268,6 +268,14 @@ rt.row.appendChild(server('Pick one'));
 place(rt.sw, null);
 out.row_switch_server = shape(rt.row);
 
+// A switch before its label (Settings > Bookings): the cell holding the row and
+// its help is named, so the sentence stands under both and the label stays.
+var cs = new El('input', 'pg-switch', { id: 'svc_alone', 'data-pg-feedback-in': 'svc_alone_cell', 'aria-describedby': 'svc_alone_help' });
+cs.isField = true;
+var cell = tree(new El('div', 'col-12', { id: 'svc_alone_cell' }), [tree(new El('div', 'd-flex'), [cs, new El('label', 'pg-text-2')]), new El('div', 'form-text', { id: 'svc_alone_help' })]);
+mark(cs, true, 'Add a room');
+out.cell_switch_on = shape(cell).concat([String(cs.getAttribute('aria-describedby') === 'svc_alone_help ' + cell.lastElementChild.id)]);
+
 console.log(JSON.stringify(out));
 JS;
 }
@@ -322,6 +330,8 @@ function test_bs6_inline_feedback_script_marks()
 	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta MSG:Tick a mailbox]', 'FIELD', 'true', 'true'), $r['row_switch_on'], 'row-end switch: sentence in the named text column, linked');
 	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta]', 'FIELD', 'null', 'd_mail_line'), $r['row_switch_off'], 'row-end switch: sentence and link go with the mark');
 	pg_assert_same(array('pg-icon-tile', 'flex-grow-1[pg-list-row-title pg-text-meta MSG:Pick one]', 'FIELD'), $r['row_switch_server'], 'row-end switch: a server message moves into the column');
+
+	pg_assert_same(array('d-flex[FIELD pg-text-2]', 'form-text', 'MSG:Add a room', 'true'), $r['cell_switch_on'], 'a switch before its label: the sentence under the row, linked beside the help');
 
 	$js = pg_inline_feedback_test_backend();
 	pg_assert_contains("attributeFilter: ['class']", $js, 'class observer');
