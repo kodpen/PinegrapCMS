@@ -78,8 +78,13 @@
  * line this holder sent: the canvas runs only answers to its own lines,
  * which name it as asked), send (a function answering a request as
  * a jQuery promise in place of api.php: Design examples' samples). mount()
- * returns {focus, pause, resume}: a paused
- * talk stops reading; resumed, it reads what came meanwhile.
+ * returns {focus, pause, resume, catchUp, leave}: a paused
+ * talk stops reading; resumed, it reads what came meanwhile. catchUp()
+ * reads once what another window wrote into the same talk, and goes on only
+ * while that answer says a request runs; paused, it does so when resumed.
+ * leave() is for a window that closes: its talk stops reading, and the
+ * panel's column behind it catches up. A reading leaves the talk where the
+ * person scrolled it, and at its end when it stood there.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -354,6 +359,15 @@
         var here = opts.here || "";
         var live = true;
         var timer = 0;
+        // How often another window wrote into this talk (catchUp()), and how
+        // many of those the last reading that arrived was sent after.
+        var written = 0;
+        var caughtUp = 0;
+        // The window of this talk closed (leave()).
+        var gone = false;
+        // Does the talk stand at its end? Kept from its last scroll, so a
+        // box over the field that takes room from it changes nothing.
+        var atEnd = true;
         // An assistant waits for the screen's text (opts.look).
         var lookWanted = false;
         var screen = opts.screen || "";
@@ -401,6 +415,12 @@
         say.setAttribute("aria-live", "polite");
         talkBox.appendChild(log);
         talkBox.appendChild(say);
+        talkBox.addEventListener("scroll", function () {
+            // Hidden, it has no height and no place.
+            if (talkBox.clientHeight) {
+                atEnd = (talkBox.scrollHeight - talkBox.scrollTop - talkBox.clientHeight) < 4;
+            }
+        }, {passive: true});
 
         // The about line: the tag, what the screen names, and a close
         // button that takes it off the lines sent after.
@@ -1686,8 +1706,40 @@
             field.setSelectionRange(field.value.length, field.value.length);
         }
 
+        // The scrolled boxes inside the lines (a code block, a long card),
+        // each by its line and its order in it: the drawing makes new ones.
+        function innerPlaces() {
+            var places = [];
+
+            Array.prototype.forEach.call(log.querySelectorAll(".pg-assistant-line"), function (node) {
+                Array.prototype.forEach.call(node.querySelectorAll("*"), function (one, index) {
+                    if (one.scrollTop || one.scrollLeft) {
+                        places.push({line: node.getAttribute("data-line"), index: index, tag: one.tagName, top: one.scrollTop, left: one.scrollLeft});
+                    }
+                });
+            });
+
+            return function () {
+                places.forEach(function (place) {
+                    var node = log.querySelector('.pg-assistant-line[data-line="' + place.line + '"]');
+                    var one = node ? node.querySelectorAll("*")[place.index] : null;
+
+                    if (one && (one.tagName === place.tag)) {
+                        one.scrollTop = place.top;
+                        one.scrollLeft = place.left;
+                    }
+                });
+            };
+        }
+
+        // keepPlace: false for the newest line, true when earlier lines come
+        // in above, "stay" for a reading: the talk stays where the person
+        // scrolled it, and at its end when it stood there.
         function draw(keepPlace) {
             var fromFoot = talkBox.scrollHeight - talkBox.scrollTop;
+            var top = talkBox.scrollTop;
+            var stays = (keepPlace === "stay") && !atEnd;
+            var putInner = innerPlaces();
             // The edit box is drawn again as it stands, its caret kept.
             var caret = (editing && (document.activeElement === editing.area)) ? [editing.area.selectionStart, editing.area.selectionEnd] : null;
             log.textContent = "";
@@ -1793,7 +1845,9 @@
 
             // The newest line stays in sight; earlier lines put above keep
             // the one that was in sight where it was.
-            talkBox.scrollTop = keepPlace ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight;
+            talkBox.scrollTop = stays ? top : ((keepPlace === true) ? (talkBox.scrollHeight - fromFoot) : talkBox.scrollHeight);
+            atEnd = (keepPlace === true) ? atEnd : !stays;
+            putInner();
             drawBox();
 
             if (caret && editing.area.isConnected) {
@@ -2061,6 +2115,7 @@
         // points at a line of before; the words and the file in it stay.
         function reopen() {
             stale = false;
+            var since = written;
             send({action: "assistant_talk_open", assistant: assistant.key}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
@@ -2075,6 +2130,7 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
                 floor = Number(got.floor) || 0;
+                caughtUp = since;
                 work = got.work || [];
                 editing = null;
                 failed = false;
@@ -2260,6 +2316,7 @@
                 }
             }
             lookWanted = false;
+            var since = written;
 
             send(screenRequest(syncing)).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
@@ -2267,10 +2324,10 @@
                 if (!got) {
                     return;
                 }
-
                 if (moved(got)) {
                     return;
                 }
+                caughtUp = since;
 
                 var fresh = (got.lines || []).filter(function (item) {
                     return !item.mine && (item.id > newest());
@@ -2303,14 +2360,14 @@
                     say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
                 takeQuestions(got);
-                draw(false);
+                draw("stay");
 
                 // An answer whose changes were applied under the leave as
                 // it came goes on by itself. Otherwise the job's card stands
                 // on the new answer, so the ones before are read again.
                 // So is an answer whose last piece was drawn meanwhile: its
                 // card shows what came in, also while another piece waits.
-                if (!busy() && (fresh.length || ((!running || (work.length < pending)) && lines.some(waits))) && !goesOn(goingOn(fresh))) {
+                if (!busy() && (behind() || fresh.length || ((!running || (work.length < pending)) && lines.some(waits))) && !goesOn(goingOn(fresh))) {
                     refresh();
                 }
                 openDrafted(fresh);
@@ -2325,10 +2382,24 @@
             return !!item.drawing;
         }
 
+        // Did another window write into this talk since it was last read?
+        function behind() {
+            return written !== caughtUp;
+        }
+
+        // The panel's column shows the same talk behind this window.
+        function tellColumn() {
+            var column = window.pgAssistantPanel;
+
+            if (column && column.catchUp) {
+                column.catchUp(assistant.key);
+            }
+        }
+
         // The answers with something left to decide, read again: another tab
         // may have decided them, or carried the job on. Nothing is started
         // here. always: also with nothing open, for the lines another tab
-        // brought.
+        // brought; so while the talk is behind.
         var refreshing = false;
         var refreshNext = "";
 
@@ -2346,22 +2417,28 @@
                 refreshNext = always ? "always" : (refreshNext || "open");
                 return;
             }
-            if (!live || !holder.isConnected || busy() || (!open.length && !always && !(asked && asked.items.length)) || !cards) {
+            if (!live || !holder.isConnected || busy() || (!open.length && !always && !behind() && !(asked && asked.items.length)) || !cards) {
                 return;
             }
 
             refreshing = true;
             var before = JSON.stringify(lines);
+            var since = written;
             send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 if (got && moved(got)) {
                     return;
                 }
-                // A line was sent, or a card decided, while this was read.
+                // A line was sent, or a card decided, while this was read:
+                // what the talk is behind by is asked for once more.
                 if (!got || busy() || (JSON.stringify(lines) !== before)) {
+                    if (got && behind()) {
+                        refreshNext = refreshNext || "open";
+                    }
                     return;
                 }
+                caughtUp = since;
 
                 var after = merge((got.again || []).concat(got.lines || []), lines);
                 running = !!got.running;
@@ -2377,7 +2454,7 @@
                 // Nothing new: the drawn cards keep the lines they hold.
                 if (running || got.questions || (JSON.stringify(after) !== before)) {
                     lines = after;
-                    draw(false);
+                    draw("stay");
                 }
                 later();
             }).always(function () {
@@ -2646,6 +2723,10 @@
             }).always(function () {
                 go.disabled = false;
                 plus.disabled = false;
+                // Its window closed while the line was on its way.
+                if (gone) {
+                    tellColumn();
+                }
             });
         }
 
@@ -2740,6 +2821,14 @@
         takeQuestions(data, true);
         later();
 
+        function pause() {
+            live = false;
+            if (timer) {
+                window.clearTimeout(timer);
+                timer = 0;
+            }
+        }
+
         return {
             focus: function () {
                 (holder.querySelector(".pg-assistant-past-title") || field).focus();
@@ -2761,12 +2850,15 @@
                 guiding = guide ? {text: String(guide.text || ""), examples: guide.examples || []} : null;
                 draw(false);
             },
-            pause: function () {
-                live = false;
-                if (timer) {
-                    window.clearTimeout(timer);
-                    timer = 0;
-                }
+            pause: pause,
+            leave: function () {
+                pause();
+                gone = true;
+                tellColumn();
+            },
+            catchUp: function () {
+                written++;
+                refresh();
             },
             resume: function () {
                 live = true;
