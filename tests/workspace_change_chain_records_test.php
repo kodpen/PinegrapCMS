@@ -49,6 +49,8 @@ foreach (array("pg_return_moves", "pg_return_next_statuses", "pg_return_can_move
 	if (!preg_match("/^function " . $name . "\\(.*?^}$/ms", $source, $code)) { exit("no " . $name); }
 	eval($code[0]);
 }
+function pg_credit_refund_possible($user) { return $user > 0; }
+function pg_return_customer_id($order) { return ((int) $order === 7) ? 5 : 0; }
 function pg_return_exchange_freed($return) { return false; }
 function pg_return_without_goods($return) { return ($return["status"] === "approved") && ((int) $return["goods_waived_at"] > 0); }
 function pg_return_carrier($carrier) { return strtolower(trim((string) $carrier)); }

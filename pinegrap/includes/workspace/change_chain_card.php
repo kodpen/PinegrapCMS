@@ -479,6 +479,7 @@ function ws_change_chain_does($step)
         'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
         'label'   => lang('the return label was created'),
+        'return_inv' => lang('issued'),
     );
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {

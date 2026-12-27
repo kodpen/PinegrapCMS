@@ -344,7 +344,7 @@ function ws_return_open_left($values, $user_id)
  * it leave that return.
  *
  * @param array  $left   ws_return_open_left() with the moves since
- * @param string $action update | label
+ * @param string $action update | label | return_inv
  * @param array  $values
  * @return string '' when it can
  */
@@ -352,6 +352,10 @@ function ws_return_open_next_refusal($left, $action, $values)
 {
     if ($action === 'label') {
         return ws_return_label_read($left)['why'];
+    }
+
+    if ($action === 'return_inv') {
+        return lang('A return invoice is proposed once the return is opened and can be refunded.');
     }
 
     $to = (string) ($values['status'] ?? '');

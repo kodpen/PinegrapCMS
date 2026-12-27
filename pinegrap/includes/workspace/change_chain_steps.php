@@ -388,7 +388,7 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         }
     }
 
-    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email', 'label'), true)) {
+    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email', 'label', 'return_inv'), true)) {
         return $refuse(lang('fields names at least one field and its new value.'));
     }
 
