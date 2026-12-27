@@ -172,6 +172,7 @@ function pg_verified_address_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_verified_shipping_addresses',
+        'records' => 'verified_address',
         'columns' => $columns,
         'from' => 'verified_shipping_addresses',
         // Each stands alone: a batch is picked with the ones its SQL names.

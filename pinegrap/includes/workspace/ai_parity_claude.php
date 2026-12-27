@@ -244,6 +244,9 @@ function ws_ai_parity_off_mcp()
     return array(
         'auth.*'                                      => 'api/api-mcp-server',
         'push.*'                                      => 'api/api-mcp-server',
+        // Its token travels in a header no MCP client sends, and a shopper's
+        // consent for one does not exist yet.
+        'storefront.cart.*'                           => 'api/api-storefront-cart',
         'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',
         'design.prototype_links.create'               => 'api/api-mcp-no-tool-routes',

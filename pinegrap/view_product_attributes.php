@@ -61,6 +61,7 @@ foreach (pg_product_attribute_list_rows() as $row) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_product_attributes',
+    'records' => 'product_attribute',
     'columns' => $columns,
     'levels' => $sort_levels,
     'rows' => $list_rows,

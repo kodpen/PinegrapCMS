@@ -114,6 +114,44 @@ function pg_tax_zone_form_post_taxes($names, $rates)
 }
 
 /**
+ * A rate as its box shows it: 8.250 as stored reads as 8.25 in the panel's
+ * separator; zero stays 0, not an empty box; what cannot be read stays as it
+ * was typed.
+ *
+ * @param mixed $rate
+ * @return string
+ */
+function pg_tax_zone_form_rate_text($rate)
+{
+    $rate = (string) $rate;
+
+    return (pg_tax_rate_problem($rate) === '') ? str_replace('.', pg_number_separators()['decimal'], format_tax_rate(parse_tax_rate($rate))) : $rate;
+}
+
+/**
+ * A stored tax zone as Edit Tax Zone posts it, field => value; a zone
+ * without named taxes is one row with no name.
+ *
+ * @param int $tax_zone_id
+ * @return array name, tax_names, tax_rates, allowed_countries, allowed_states
+ */
+function pg_tax_zone_form_now($tax_zone_id)
+{
+    $id = (int) $tax_zone_id;
+    $zone = (array) db_item("SELECT name, tax_rate FROM tax_zones WHERE id = '" . $id . "'");
+    $taxes = pg_zone_taxes($id);
+    $taxes = $taxes ? $taxes : array(array('name' => '', 'rate' => $zone['tax_rate']));
+
+    return array(
+        'name' => (string) $zone['name'],
+        'tax_names' => array_column($taxes, 'name'),
+        'tax_rates' => array_map('pg_tax_zone_form_rate_text', array_column($taxes, 'rate')),
+        'allowed_countries' => (array) db_values("SELECT country_id FROM tax_zones_countries_xref WHERE tax_zone_id = '" . $id . "'"),
+        'allowed_states' => (array) db_values("SELECT state_id FROM tax_zones_states_xref WHERE tax_zone_id = '" . $id . "'"),
+    );
+}
+
+/**
  * A row of the Taxes part: the name, the rate and the remove button. The
  * column heads stand over the list, so each box carries its own name.
  *
@@ -125,10 +163,7 @@ function pg_tax_zone_form_post_taxes($names, $rates)
  */
 function pg_tax_zone_form_tax_row($tax, $number, $several, $errors = array())
 {
-    // 8.250 as stored reads as 8.25 in the panel's separator; zero stays 0,
-    // not an empty box; what cannot be read stays as it was typed.
-    $rate = (string) $tax['rate'];
-    $rate = (pg_tax_rate_problem($rate) === '') ? str_replace('.', pg_number_separators()['decimal'], format_tax_rate(parse_tax_rate($rate))) : $rate;
+    $rate = pg_tax_zone_form_rate_text($tax['rate']);
 
     $box = function ($field) use ($errors, $number) {
         $message = (string) ($errors[$field] ?? '');

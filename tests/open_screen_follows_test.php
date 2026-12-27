@@ -130,6 +130,7 @@ function test_open_screen_screens_joined()
 function test_open_screen_list_draws_rows_in_place()
 {
 	$got = list_table_js_test_node(<<<'JS'
+var CustomEvent = function (type) { this.type = type; };
 var document = {activeElement: null, createElement: function () { return {setAttribute: function (n, v) { this[n] = v; }}; }};
 function Row(id) { this.id = String(id); this.marks = []; this.told = null; }
 Row.prototype = {getAttribute: function () { return this.id; }, contains: function (el) { return !!el && el.row === this.id; }, querySelector: function () { return this.told; },
@@ -144,6 +145,7 @@ function list(ids, answer) {
 	self.paint = function () { log.painted++; };
 	self.showDetails = function () {};
 	self.say = function (text) { log.said.push(text); };
+	self.root = {dispatchEvent: function (event) { log.told = event.type; }};
 	self.log = log;
 	return self;
 }
@@ -152,7 +154,7 @@ var all = function (ids) { return ids.map(function (id) { return {id: id}; }); }
 var out = {};
 (async function () {
 	var one = list(range(60), all);
-	await one.again(range(40), []); out.many = [one.log.asked.length, one.log.asked[0].length, one.log.drawn.length, one.log.said, one.log.painted];
+	await one.again(range(40), []); out.many = [one.log.asked.length, one.log.asked[0].length, one.log.drawn.length, one.log.said, one.log.painted, one.log.told];
 	var none = list(range(5), all);
 	await none.again(['70', '71'], []); out.none = [none.log.asked.length, none.log.said.length];
 	var left = list(range(5), function (ids) { return all(ids).filter(function (row) { return row.id !== '2'; }); });
@@ -175,7 +177,7 @@ JS
 		return;
 	}
 
-	pg_assert_same(array(1, 40, 40, array('40 rows'), 1), $got['many'], 'forty changes are one request, drawn and told once');
+	pg_assert_same(array(1, 40, 40, array('40 rows'), 1, 'pg-list-table:again'), $got['many'], 'forty changes are one request, drawn and told once');
 	pg_assert_same(array(0, 0), $got['none'], 'no row of theirs on the screen: nothing is asked');
 	pg_assert_same(array(array('2', '3'), array('3'), 'changed', 'gone', 'Deleted', array('3 rows')), $got['left'], 'a row out of the filter stays marked, a deleted one says so and is not asked');
 	pg_assert_same(1, $got['again'], 'the same mark is not told twice');
