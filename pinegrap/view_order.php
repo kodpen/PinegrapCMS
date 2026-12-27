@@ -2365,7 +2365,7 @@ if (!$_POST) {
         }
 
         $output_payment_refund_modal =
-            '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
+            '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label" data-pg-question>
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
@@ -2775,7 +2775,7 @@ if (!$_POST) {
         $cancel_reason_read = pg_order_cancellation_mails_customer(array('type' => $order_type));
 
         $output_cancel_modal =
-            '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label">
+            '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label" data-pg-question>
                     <form class="d-contents" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">

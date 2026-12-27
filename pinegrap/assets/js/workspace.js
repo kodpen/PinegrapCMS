@@ -2041,6 +2041,9 @@
                 dialog = el('dialog', 'dialog ws-ask-modal pg-dialog-centered');
                 dialog.id = 'ws-ask';
                 dialog.tabIndex = -1;
+                dialog.setAttribute('aria-modal', 'true');
+                // The Assistant column waits behind it (pg_assistant_panel.js).
+                dialog.setAttribute('data-pg-question', '');
                 dialog.setAttribute('aria-labelledby', 'ws-ask-text');
                 dialog.innerHTML = '<div class="dialog-body"><p class="mb-3" id="ws-ask-text" data-ws-ask-text></p><div data-ws-ask-details></div></div>'
                     + '<div class="dialog-footer"><button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-dismiss="dialog" data-ws-ask-cancel></button>'

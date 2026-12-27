@@ -12876,6 +12876,8 @@ function pgConfirmFocusAction(variant) {
             modalEl.setAttribute('aria-labelledby', 'pg-confirm-title');
             modalEl.setAttribute('aria-modal', 'true');
             modalEl.setAttribute('role', 'dialog');
+            // The Assistant column waits behind it (pg_assistant_panel.js).
+            modalEl.setAttribute('data-pg-question', '');
             modalEl.innerHTML =
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
