@@ -3257,8 +3257,9 @@ function ws_claude_row_html($v)
     $cells = '
                         <div class="ws-claude-cell">
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
-                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help') . '
-                            <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' ' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
+                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
+                            <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
+                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
                             }, $form !== null) . '
