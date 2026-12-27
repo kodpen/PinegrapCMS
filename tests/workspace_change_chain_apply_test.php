@@ -389,7 +389,7 @@ foreach (array("page_id", "contact_id", "complete") as $column) { db("ALTER TABL
 db("INSERT INTO records (id, kind, title, page_id, complete) VALUES (30, \'form\', \'A\', 5, 0), (31, \'form\', \'A\', 5, 1), (32, \'form\', \'A\', 6, 0)");
 $marks = function ($id, $complete) {
 	$row = array("record_type" => "form", "action" => "update", "record_id" => $id, "fields" => json_encode(array(array("name" => "complete", "from" => 0, "to" => $complete))));
-	return array_column(ws_change_chain_marks($row, ws_change_types()), "key");
+	return array_column(ws_change_chain_marks($row, ws_change_types() + array("form" => array())), "key");
 };
 return array($marks(30, true), $marks(31, true), $marks(30, false), $marks(32, true));');
 

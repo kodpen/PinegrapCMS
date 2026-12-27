@@ -666,7 +666,7 @@
                     act(apply, deciding());
                     return;
                 }
-                askQuestion(data.confirm, words).then(function (yes) {
+                askQuestion(data.confirm, words, data.yes).then(function (yes) {
                     if (yes) {
                         act(apply, deciding());
                     }
@@ -706,6 +706,10 @@
             }});
         }
 
+        // The document it made, by its name to who may open it.
+        if (data.made) {
+            ways.push({text: data.made.text, href: data.made.url, quiet: !data.made.url});
+        }
         if (data.can_undo) {
             var undo = {text: words.undo, run: function () {
                 act("undo", [undo.node]);
@@ -745,7 +749,7 @@
             open: words.card_open,
             decided: pending ? null : {
                 icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
-                name: data.ask ? (called || kind) : "",
+                name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
                 ways: ways
@@ -1571,19 +1575,22 @@
     // The question before "Apply all": the look's confirm where the
     // panel has it.
     // "Apply all" carries no choice, so one that is set on a card is said to
-    // stay behind.
-    function askApply(words, n, cards) {
+    // stay behind; the deletions among them that nothing brings back are
+    // counted.
+    function askApply(words, bulk, cards) {
         var set = cards.querySelector("[data-ws-choice]:checked");
+        var gone = (bulk.gone > 0) ? " " + String(((bulk.gone > 1) ? words.apply_gone : words.apply_gone_one) || "").replace("{n}", bulk.gone) : "";
 
-        return askQuestion(String(words.apply_ask || "").replace("{n}", n) + (set ? " " + set.getAttribute("data-alone") : ""), words);
+        return askQuestion(String(words.apply_ask || "").replace("{n}", bulk.apply) + gone + (set ? " " + set.getAttribute("data-alone") : ""), words);
     }
 
-    function askQuestion(question, words) {
+    // yes: the word on the button of the card that asks, "Apply" without one.
+    function askQuestion(question, words, yes) {
         if (window.pgConfirm) {
             return window.pgConfirm({
                 title: question,
                 message: "",
-                confirmText: words.apply,
+                confirmText: yes || words.apply,
                 cancelText: words.cancel,
                 variant: "primary",
                 look: "a"
@@ -1689,7 +1696,7 @@
 
             if (bulk.apply > 0) {
                 buttons.push({rank: "yes", text: String(words.apply_all || "").replace("{n}", bulk.apply), run: function () {
-                    askApply(words, bulk.apply, list).then(function (yes) {
+                    askApply(words, bulk, list).then(function (yes) {
                         if (yes) {
                             run("apply");
                         }

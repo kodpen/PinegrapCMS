@@ -19,7 +19,7 @@ module: assistant_panel_context
 - The head's More menu (the look's `.menu`): Conversations (`assistant-conversations-list.md`), New conversation, Compress, Context (opens the row).
 
 ## Which commands are there?
-- `/compact` "Compress the talk", `/clear` "New conversation", `/history` "Conversations", `/autocompact 300000` "Compress by itself at this size" (`off` takes it back, alone it says the value), `/context` "What fills the context", `/usage` "Today's and this month's use".
+- `/compact` "Compress the talk", `/clear` "New conversation", `/history` "Conversations", `/resume words` "Search conversations", `/autocompact 300000` "Compress by itself at this size" (`off` takes it back, alone it says the value), `/context` "What fills the context", `/usage` "Today's and this month's use".
 - A line `^/word( rest)?$` is a command (`pg_assistant_panel_command()`, mirrored by `pgAssistantContext.parse()`); "/products/12 …" is not. Another word: "No such command." under the box, nothing sent.
 - The list opens above the box while the line is "/" and a word: `listbox`, the field's `aria-activedescendant`, arrows move, Enter or Tab chooses, Escape closes. `/autocompact` is written into the field to be finished; the others run at once.
 - `assistant_talk_command` runs one through `ws_talk_action()` (`ws_talk_compress`, `ws_talk_new`, `ws_talk_limit`); with no talk yet a write answers "Nothing was asked of this assistant yet.". `_send` and `_attach` refuse a line that parses as a command: a command is never kept as a line or sent to the assistant.

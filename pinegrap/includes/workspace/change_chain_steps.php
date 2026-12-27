@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_records.php');
 
 /**
  * How few and how many changes make a chain.
@@ -437,6 +438,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
     $aliases = array();
     $lifted = array();
     $written = array();
+    $moves = array();
     $abouts = array();
     $rows = array();
 
@@ -466,7 +468,9 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         $item['fields'] = $laid['fields'];
 
         if ($on > 0) {
-            if (($named['step' . $on] ?? '') !== $type) {
+            $hands = ws_change_chain_hands_on($types, $rows[$on - 1] ?? array(), $type);
+
+            if ((($named['step' . $on] ?? '') !== $type) && !$hands) {
                 return $refuse($at . lang(array('string' => 'step:{var:1} names no record of this kind that an earlier step of the chain makes.', 'vars' => $on)));
             }
 
@@ -485,7 +489,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 $item['new'] = 'step' . $position;
             }
 
-            $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()));
+            $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()),
+                $moves[$type . ':' . (int) ($item['id'] ?? 0)]['left'] ?? array());
 
             if (!$checked['ok']) {
                 return $refuse($at . preg_replace('/^changes\[0\]: /', '', (string) $checked['error']));
@@ -500,11 +505,22 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             }
         }
 
+        $own = ($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id'];
+        $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position);
+
+        if ($follows['error'] !== '') {
+            return $refuse($at . $follows['error']);
+        }
+
+        if ($follows['after'] > 0) {
+            $meta['after'][] = $follows['after'];
+        }
+
         // The later of two steps on one field would find it changed.
         foreach ($row['fields'] as $field) {
-            $key = (($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id']) . '.' . $field['name'];
+            $key = $own . '.' . $field['name'];
 
-            if (($action === 'update') && isset($written[$key])) {
+            if (($action === 'update') && empty($types[$type]['follows']) && isset($written[$key])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 
                 return $refuse($at . lang(array('string' => 'Step {var:1} already changes {var:2} of this record: put both into one step.', 'vars' => array($written[$key], ws_change_field_called($type, $field['name'])))));
@@ -530,6 +546,12 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         $meta['after'] = array_values(array_unique(array_map('intval', $meta['after'])));
         sort($meta['after']);
         $abouts[] = ws_change_chain_about($types, $row, $record, $position, $on);
+
+        // What a quote's step makes hangs on that quote.
+        if (($on > 0) && $hands) {
+            $abouts[$index]['hangs'][] = $abouts[$on - 1]['own'];
+        }
+
         $rows[] = $row + array('chain' => $meta);
     }
 

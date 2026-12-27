@@ -1252,9 +1252,9 @@ function ws_api_claude_record_present($read)
     );
 }
 
-// lines and can_now are null for every record but an order, the only one read
-// with its lines (ws_ai_record_present()) and with what can be done to it now
-// (change_chain_order.php).
+// lines are null for every record but an order, the only one read with them
+// (ws_ai_record_present()); can_now, what can be done to it now, for every one
+// but an order and a sales quote (change_chain_order.php).
 function ws_api_claude_record_schema()
 {
     return array(
@@ -1374,7 +1374,7 @@ function ws_api_claude_record($params)
         api_fail_not_found(lang('Record'));
     }
 
-    if ($type === 'order') {
+    if (in_array($type, array('order', 'erp_quote'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
         $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
     }
@@ -1506,11 +1506,13 @@ function ws_api_claude_talk($params)
     $row = ws_api_claude_request_for_caller($viewer, $params['id']);
     $channel = ws_channel((int) $row['channel_id']);
     $refused = ws_talk_read_refused($row, $channel);
+    $away = false;
 
     // Asked in a channel: the asker's own talk, once they chose "Remember"
     // there (assistant_talk_channel.php).
     if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
         list($channel, $refused) = ws_talk_channel_read($row);
+        $away = true;
     }
 
     if (in_array($refused, array('not_talk', 'not_asker', 'not_remembered'), true)) {
@@ -1525,7 +1527,7 @@ function ws_api_claude_talk($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params));
+    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
 }
 
 // What ws_api_claude_talk() returns.
@@ -1557,9 +1559,7 @@ function ws_api_claude_talk_card($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    // A Studio proposal is not read in a channel, as if there were none.
-    $studio = (ws_ai_card_handle_parse($params['handle'])['letter'] ?? '') === 's';
-    $card = ($studio && ((int) $channel['id'] !== (int) $row['channel_id'])) ? null : ws_ai_card_read($asker, $channel, (string) $params['handle']);
+    $card = ws_ai_card_read_for($row, $asker, $channel, (string) $params['handle']);
 
     if (!$card) {
         api_fail_not_found(lang('Card'));

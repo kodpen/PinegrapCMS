@@ -218,6 +218,7 @@ function ws_talk_memory_card($assistant, $channel_id, $message_id)
         'question'   => lang(array('string' => 'May {var:1} remember your history with it in this channel?', 'vars' => $name)),
         'public'     => lang('Its answer is written to everyone who reads this channel.'),
         'waits'      => lang('The assistant starts when you choose.'),
+        'memory'     => lang('Your history may hold things from "My memory".'),
         'remember'   => lang('Remember'),
         'forget'     => lang('Do not remember'),
         'once'       => lang('Asked once for this channel.'),
@@ -432,7 +433,7 @@ function ws_talk_memory_list($viewer, $channel)
         'rows'  => $rows,
         'title' => lang('Assistants and my history'),
         'label' => lang('May remember my history'),
-        'help'  => lang('Only your own history; nobody else\'s is ever read.'),
+        'help'  => lang('Only your own history; nobody else\'s is ever read.') . ' ' . lang('Your history may hold things from "My memory".'),
     );
 }
 

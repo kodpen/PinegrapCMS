@@ -168,7 +168,7 @@ function pg_tr_context($string_ids, $language)
     $uses = db_items("SELECT u.string_id, u.owner_type, u.owner_id, u.field, u.position, u.prev_string_id
                       FROM translation_uses u
                       WHERE u.string_id IN ($list) AND u.string_id > 0
-                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'ui'), u.owner_id, u.position");
+                      ORDER BY FIELD(u.owner_type, 'page', 'page_seo', 'shared', 'menu', 'product', 'product_picture', 'product_group', 'attribute', 'offer', 'booking_service', 'calendar_event', 'shipping_method', 'contact_group', 'campaign_profile', 'form', 'form_records', 'gallery_album', 'gallery_photo', 'ui'), u.owner_id, u.position");
 
     $first = array();
 
@@ -183,7 +183,7 @@ function pg_tr_context($string_ids, $language)
     }
 
     // The owners' names, one query per kind.
-    $owners = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_picture' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'calendar_event' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'campaign_profile' => array(), 'form' => array(), 'form_records' => array());
+    $owners = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_picture' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'calendar_event' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'campaign_profile' => array(), 'form' => array(), 'form_records' => array(), 'gallery_album' => array(), 'gallery_photo' => array());
 
     foreach ($first as $use) {
         $type = ($use['owner_type'] === 'page_seo') ? 'page' : $use['owner_type'];
@@ -193,7 +193,7 @@ function pg_tr_context($string_ids, $language)
         }
     }
 
-    $names = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_picture' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'calendar_event' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'campaign_profile' => array(), 'form' => array(), 'form_records' => array());
+    $names = array('page' => array(), 'shared' => array(), 'menu' => array(), 'product' => array(), 'product_picture' => array(), 'product_group' => array(), 'attribute' => array(), 'offer' => array(), 'booking_service' => array(), 'calendar_event' => array(), 'shipping_method' => array(), 'contact_group' => array(), 'campaign_profile' => array(), 'form' => array(), 'form_records' => array(), 'gallery_album' => array(), 'gallery_photo' => array());
 
     if ($owners['page']) {
         foreach ((array) db_items("SELECT page_id, page_name, page_title FROM page WHERE page_id IN (" . implode(',', array_keys($owners['page'])) . ")") as $row) {
@@ -214,7 +214,8 @@ function pg_tr_context($string_ids, $language)
     }
 
     // The catalog, the services, calendar events, shipping methods, mailing
-    // lists and automatic e-mails, the forms and their records: what a translator should
+    // lists and automatic e-mails, the forms and their records, the albums
+    // and photos of the galleries: what a translator should
     // know the text is.
     foreach (array(
         'product'       => array("SELECT id, IF(short_description <> '', short_description, name) AS label FROM products WHERE id IN (%s)", lang('Product')),
@@ -229,6 +230,8 @@ function pg_tr_context($string_ids, $language)
         'campaign_profile' => array("SELECT id, name AS label FROM email_campaign_profiles WHERE id IN (%s)", lang('Automatic e-mail')),
         'form'          => array("SELECT page_id AS id, form_name AS label FROM custom_form_pages WHERE page_id IN (%s)", lang('Form')),
         'form_records'  => array("SELECT page_id AS id, form_name AS label FROM custom_form_pages WHERE page_id IN (%s)", lang('Form record')),
+        'gallery_album' => array("SELECT folder_id AS id, folder_name AS label FROM folder WHERE folder_id IN (%s)", lang('Album')),
+        'gallery_photo' => array("SELECT id, name AS label FROM files WHERE id IN (%s)", lang('Photo')),
     ) as $type => $spec) {
         if (!$owners[$type]) {
             continue;
