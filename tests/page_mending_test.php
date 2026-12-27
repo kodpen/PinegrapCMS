@@ -1,0 +1,163 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The duty "Mend the pages" (includes/workspace/page_mending.php): its
+ * settings, which element stands out against its page's own earlier weeks,
+ * which pages it never touches, the causes it may name and the look back on
+ * the fifth day. Pure functions on made-up counts; no time is read here.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+
+// A week of one page: 1 this week, 2 to 5 the weeks before.
+function page_mending_test_week($week, $views, $hits, $days = 5, $more = array())
+{
+	return $more + array('page_id' => 7, 'device' => 'mobile', 'week' => $week, 'views' => $views, 'kind' => 'dead', 'area' => 'main',
+		'role' => 'image', 'url' => '/files/van.jpg', 'label' => 'Our van', 'hits' => $hits, 'days' => $days);
+}
+
+function page_mending_test_found(array $rows, array $settings = array())
+{
+	$views = array();
+
+	foreach ($rows as $row) {
+		$views[$row['page_id']][$row['device']][$row['week']] = $row['views'];
+	}
+
+	return ws_mend_stands_out($views, array_filter($rows, function ($row) { return $row['hits'] > 0; }), ws_mend_settings($settings));
+}
+
+function test_page_mending_settings_have_defaults_and_bounds()
+{
+	$plain = ws_mend_settings(null);
+
+	pg_assert_same(array('floor' => 100, 'least' => 5, 'times' => 3, 'pages' => 1, 'not' => array()), $plain);
+	pg_assert_same($plain, ws_mend_settings(array('floor' => 'many', 'least' => array(), 'times' => 0, 'pages' => -4, 'not' => 'all')), 'another shape is the default');
+	pg_assert_same(array('floor' => 250, 'least' => 8, 'times' => 5, 'pages' => 3, 'not' => array(4, 9)),
+		ws_mend_settings(array('floor' => '250', 'least' => 8, 'times' => 5, 'pages' => 12, 'not' => array('4', 9, 9, 'x', 0))), 'no more than three pages a run');
+}
+
+function test_page_mending_an_element_stands_out_against_its_own_weeks()
+{
+	$rows = array(page_mending_test_week(1, 200, 24), page_mending_test_week(2, 200, 4), page_mending_test_week(3, 180, 2), page_mending_test_week(4, 210, 4));
+	$found = page_mending_test_found($rows);
+
+	pg_assert_same(1, count($found));
+	pg_assert_same(array(7, 'mobile', 'dead', 'image', 24, 200, 0.12), array($found[0]['page_id'], $found[0]['device'], $found[0]['kind'], $found[0]['role'], $found[0]['hits'], $found[0]['views'], $found[0]['share']));
+	pg_assert_same(0.019, $found[0]['before'], 'the middle of its earlier weeks');
+}
+
+function test_page_mending_what_does_not_stand_out()
+{
+	$before = array(page_mending_test_week(2, 200, 4), page_mending_test_week(3, 200, 4));
+
+	foreach (array(
+		'as in its earlier weeks' => array(page_mending_test_week(1, 200, 8), $before),
+		'too few views this week' => array(page_mending_test_week(1, 60, 24), $before),
+		'a single day\'s peak' => array(page_mending_test_week(1, 200, 24, 1), $before),
+		'two days' => array(page_mending_test_week(1, 200, 24, 2), $before),
+		'fewer than the least number' => array(page_mending_test_week(1, 200, 4), array(page_mending_test_week(2, 200, 0), page_mending_test_week(3, 200, 0))),
+		'one earlier week is no history' => array(page_mending_test_week(1, 200, 24), array($before[0])),
+		'earlier weeks with too few views are none' => array(page_mending_test_week(1, 200, 24), array(page_mending_test_week(2, 20, 0), page_mending_test_week(3, 20, 0))),
+	) as $what => $weeks) {
+		pg_assert_same(array(), page_mending_test_found(array_merge(array($weeks[0]), $weeks[1])), $what);
+	}
+
+	pg_assert_same(1, count(page_mending_test_found(array(page_mending_test_week(1, 200, 24), page_mending_test_week(2, 200, 0), page_mending_test_week(3, 200, 0)))),
+		'an element never counted before stands out once the page has a history');
+}
+
+function test_page_mending_the_strongest_comes_first_and_one_page_is_one()
+{
+	$rows = array();
+
+	foreach (array(array(7, 'Our van', 20), array(7, 'Our team', 60), array(8, 'Our van', 40)) as $one) {
+		foreach (array(1 => $one[2], 2 => 1, 3 => 1) as $week => $hits) {
+			$rows[] = page_mending_test_week($week, 200, $hits, 5, array('page_id' => $one[0], 'label' => $one[1]));
+		}
+	}
+
+	$found = page_mending_test_found($rows);
+
+	pg_assert_same(array('Our team', 'Our van', 'Our van'), array_column($found, 'label'));
+	pg_assert_same(array(7), array_keys(ws_mend_pages($found, 1)), 'a run takes one page');
+	pg_assert_same(2, count(ws_mend_pages($found, 1)[7]), 'with all that stands out on it');
+	pg_assert_same(array(7, 8), array_keys(ws_mend_pages($found, 3)));
+}
+
+function test_page_mending_pages_it_never_touches()
+{
+	$page = array('page_id' => 7, 'page_type' => 'standard', 'page_home' => '', 'page_name' => 'services', 'legal' => false, 'checkout' => false);
+	$settings = ws_mend_settings(array('not' => array(9)));
+
+	pg_assert_same('', ws_mend_never($page, $settings));
+	pg_assert_same('checkout', ws_mend_never(array('page_type' => 'billing information') + $page, $settings));
+	pg_assert_same('checkout', ws_mend_never(array('checkout' => true) + $page, $settings), 'a design that holds a checkout widget');
+	pg_assert_same('legal', ws_mend_never(array('legal' => true) + $page, $settings), 'a setting points at it');
+
+	foreach (array('privacy-policy', 'Gizlilik Politikası', 'terms-of-sale', 'kvkk-aydinlatma-metni', 'cookies', 'iade') as $name) {
+		pg_assert_same('legal', ws_mend_never(array('page_name' => $name) + $page, $settings), $name);
+	}
+	pg_assert_same('home', ws_mend_never(array('page_home' => 'yes') + $page, $settings));
+	pg_assert_same('named', ws_mend_never(array('page_id' => 9) + $page, $settings));
+	pg_assert_same('gone', ws_mend_never(null, $settings));
+}
+
+function test_page_mending_a_cause_is_one_that_can_be_seen()
+{
+	$dead = page_mending_test_week(1, 200, 24);
+
+	pg_assert_same(array('cause' => 'looks_like_link', 'seen' => 'The picture has a frame and an arrow.'),
+		ws_mend_cause($dead, array('cause' => 'looks_like_link', 'seen' => " The picture has a frame\n and an arrow. ")));
+
+	foreach (array(
+		'no answer' => null,
+		'none named' => array('cause' => 'not_verified', 'seen' => 'I saw nothing.'),
+		'a cause of its own' => array('cause' => 'visitors_are_impatient', 'seen' => 'They click a lot.'),
+		'nothing seen for it' => array('cause' => 'looks_like_link', 'seen' => ' '),
+		'a cause of another kind' => array('cause' => 'field_refuses', 'seen' => 'The field turns red.'),
+	) as $what => $answer) {
+		pg_assert_same('not_verified', ws_mend_cause($dead, $answer)['cause'], $what);
+	}
+
+	pg_assert_same('field_refuses', ws_mend_cause(array('kind' => 'left') + $dead, array('cause' => 'field_refuses', 'seen' => 'The field turns red.'))['cause']);
+}
+
+function test_page_mending_the_fifth_day_says_whether_it_helped()
+{
+	$settings = ws_mend_settings(null);
+	$before = array('hits' => 24, 'views' => 200);
+
+	pg_assert_same('helped', ws_mend_looked_back($before, array('hits' => 4, 'views' => 150), $settings));
+	pg_assert_same('not_helped', ws_mend_looked_back($before, array('hits' => 18, 'views' => 150), $settings), 'the same share of fewer views is no less');
+	pg_assert_same('not_helped', ws_mend_looked_back($before, array('hits' => 40, 'views' => 150), $settings));
+	pg_assert_same('not_helped', ws_mend_looked_back($before, array('hits' => 16, 'views' => 150), $settings), 'a little less can be chance');
+	pg_assert_same('too_few', ws_mend_looked_back($before, array('hits' => 0, 'views' => 30), $settings), 'a page nobody came to says nothing');
+}
+
+function test_page_mending_twice_without_result_is_a_persons()
+{
+	pg_assert_same(true, ws_mend_may_try(array()));
+	pg_assert_same(true, ws_mend_may_try(array('not_helped', 'helped')));
+	pg_assert_same(false, ws_mend_may_try(array('not_helped', 'not_helped')));
+	pg_assert_same(false, ws_mend_may_try(array('helped', 'not_helped', 'too_few', 'not_helped')), 'one nobody saw is neither');
+	pg_assert_same(true, ws_mend_may_try(array('not_helped', 'helped', 'not_helped')), 'one that helped between them starts anew');
+}
+
+function test_page_mending_weeks_end_the_day_before()
+{
+	pg_assert_same(array('2026-12-20', '2026-12-26'), ws_mend_week('2026-12-27', 1), 'today is not over, so it is not read');
+	pg_assert_same(array('2026-12-13', '2026-12-19'), ws_mend_week('2026-12-27', 2));
+	pg_assert_same(array('2026-11-22', '2026-11-28'), ws_mend_week('2026-12-27', 5));
+}
