@@ -1,0 +1,191 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs orders, returns and exchange orders through the accounting sync's
+ * queue and a driver against books kept in memory (books_stand_in.php), its
+ * tables an in-memory SQLite copy, for tests/accounting_sync_exchange_test.php.
+ * The first argument is the service, the second JSON steps:
+ *   array('order', id, columns, lines)   an order; a line is product_id,
+ *                                        quantity, line_total, tax_rate, tax_total
+ *   array('return', id, order id, array(line id => quantity), exchange order id)
+ *   array('refund', id, order id, amount, type, notes, time)
+ *   array('paid', order id)              the order's moment (pg_accounting_sync_order_paid())
+ *   array('set', table, id, columns)
+ *   array('changed', order id)           a cancellation or a restore
+ *   array('lose', call, n)               the answer to the nth such write is lost
+ *   array('run')                         one pass of the queue
+ *   array('books')                       what the books say now
+ *   array('rates')                       the rates the Connections page asks for
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+set_error_handler(function ($severity, $message, $file, $line) {
+	throw new ErrorException($message, 0, $severity, $file, $line);
+});
+date_default_timezone_set('UTC');
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('PG_INIT_LOADED', true);
+define('PG_ERP_ENTRY', true);
+
+require __DIR__ . '/books_stand_in.php';
+
+$service = $argv[1];
+$pdo = class_exists('Pdo\\Sqlite') ? new Pdo\Sqlite('sqlite::memory:') : new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+foreach (array('LEAST' => 'min', 'GREATEST' => 'max') as $name => $function) {
+	call_user_func(array($pdo, method_exists($pdo, 'createFunction') ? 'createFunction' : 'sqliteCreateFunction'), $name, $function);
+}
+
+foreach (array(
+	'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', total INTEGER, payment_method DEFAULT \'\', contact_id DEFAULT 0, order_date INTEGER, paid_at INTEGER,'
+		. ' cancelled_at INTEGER DEFAULT 0, follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT \'\', return_paid INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0,'
+		. ' refunded_amount INTEGER DEFAULT 0',
+	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER',
+	'order_return_items' => 'return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
+	'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type, notes, created_at',
+	'accounting_sync' => 'id INTEGER PRIMARY KEY, service, company, kind, local_table, local_id INTEGER, remote_id DEFAULT \'\', sync_token DEFAULT \'\', status, last_error DEFAULT \'\','
+		. ' attempts INTEGER DEFAULT 0, next_try_at, created_at, updated_at, sent_at, UNIQUE (service, company, kind, local_table, local_id)',
+) as $table => $columns) {
+	$pdo->exec('CREATE TABLE ' . $table . ' (' . $columns . ')');
+}
+
+function db_q($sql, array $params = array())
+{
+	global $pdo;
+
+	$statement = $pdo->prepare(str_replace(array('ON DUPLICATE KEY UPDATE', 'INSERT IGNORE'),
+		array('ON CONFLICT (service, company, kind, local_table, local_id) DO UPDATE SET', 'INSERT OR IGNORE'), $sql));
+	$statement->execute($params);
+
+	return $statement;
+}
+
+function db_items($sql, $key = '') { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { return db_items($sql)[0] ?? ''; }
+function db_value($sql) { return (string) db_q($sql)->fetchColumn(); }
+function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), array_pad((array) $text['vars'], 2, ''), $text['string']) : $text; }
+function e($text) { return $text; }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_privacy_shown_address($address) { return (string) $address; }
+function pg_connect_clip($text) { return mb_substr((string) $text, 0, 250); }
+function pg_connect_api($connection_id, $method, $url, $options = array()) { return $GLOBALS['books']->call($method, $url, $options); }
+
+// Kept by the test: the site's connection, and the reading of an order's lines.
+function pg_accounting_sync_target() { return $GLOBALS['target']; }
+function pg_accounting_sync_order_currency($order, $base) { return 'USD'; }
+function pg_order_money_step($order) { return 1; }
+function erp_base_currency() { return 'USD'; }
+
+function pg_accounting_sync_xero_order($order_id)
+{
+	$order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+	$lines = $GLOBALS['lines'][$order_id] ?? array();
+
+	return is_array($order) ? array('order' => $order, 'lines' => $lines, 'gift_card_products' => array(), 'expected' => (int) $order['total'],
+		'totals' => array('grand_total' => (int) array_sum(array_map('pg_accounting_sync_line_gross', $lines))), 'paid' => array('cards' => 0, 'service' => (int) $order['total'])) : null;
+}
+
+require PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
+require PG_FUNCTIONS_DIR . '/includes/erp/money.php';
+require PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php';
+
+
+// Taken out of its file, which needs the whole site.
+preg_match('/^function pg_tax_spread\(.*?^}/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), $spread);
+eval($spread[0]);
+
+// The sync's own files answer for SQLite, without the functions above.
+foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quickbooks', 'accounting_sync_exchange') as $file) {
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
+	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/fn/accounting_sync\w*\.php'\);$#m", '', $source);
+	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|order_currency|xero_order))\(#m', 'function own_$1(', $source));
+}
+
+$books = new books_stand_in();
+$lines = array();
+$target = array('service' => $service, 'company' => 'org');
+$context = array('target' => $target, 'connection_id' => 1, 'tenant_id' => 'org', 'environment' => 'production', 'realm_id' => '99', 'us' => true,
+	'accounts' => array('income' => array('id' => 'income'), 'clearing' => array('id' => 'clearing'), 'bank' => array('id' => 'bank'), 'gift_card' => array('id' => 'cards')));
+
+foreach (array(0 => 'NONE', 10000 => 'TEN', 20000 => 'TWENTY') as $rate => $type) {
+	pg_accounting_sync_pair_save($target, 'tax', 'tax_rate', $rate, $type);
+}
+
+function insert($table, array $values)
+{
+	db_q('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')', array_values($values));
+}
+
+$out = array();
+
+foreach (json_decode((string) $argv[2], true) as $step) {
+	$id = $step[1] ?? 0;
+
+	switch ($step[0]) {
+		case 'order':
+			$lines[$id] = $step[3];
+			insert('orders', $step[2] + array('id' => $id, 'order_number' => 'N' . $id));
+			break;
+		case 'return':
+			insert('order_returns', array('id' => $id, 'order_id' => $step[2], 'exchange_order_id' => $step[4]));
+
+			foreach ($step[3] as $line_id => $quantity) {
+				insert('order_return_items', array('return_id' => $id, 'order_item_id' => $line_id, 'quantity' => $quantity));
+			}
+			break;
+		case 'refund':
+			insert('order_refunds', array('id' => $id, 'order_id' => $step[2], 'amount_cents' => $step[3], 'refund_type' => $step[4], 'notes' => $step[5], 'created_at' => $step[6]));
+			pg_accounting_sync_write($target, 'refund', 'order_refunds', $id);
+			break;
+		case 'paid':
+			pg_accounting_sync_order_paid($id);
+			break;
+		case 'set':
+			foreach ($step[3] as $column => $value) {
+				db_q('UPDATE ' . $step[1] . ' SET ' . $column . ' = ? WHERE id = ?', array($value, $step[2]));
+			}
+			break;
+		case 'changed':
+			pg_accounting_sync_exchange_changed($id);
+			break;
+		case 'lose':
+			$books->lost = $id;
+			$books->lost_after = $step[2] ?? 1;
+			break;
+		case 'rates':
+			$out[] = $GLOBALS['rates_asked'] = pg_accounting_sync_exchange_first_ids(array_column(db_items("SELECT local_id FROM accounting_sync WHERE kind = 'refund' AND local_table = 'orders'"), 'local_id'));
+			break;
+		case 'run':
+			foreach (db_items("SELECT * FROM accounting_sync WHERE status = 'waiting' ORDER BY id") as $row) {
+				$kinds = array('sale' => 'sale', 'payment' => 'payment_row', 'refund' => 'refund');
+				$outcome = call_user_func('pg_accounting_sync_' . $service . '_' . $kinds[$row['kind']], $context, $row);
+				pg_accounting_sync_update((int) $row['id'], pg_accounting_sync_after_attempt($row, $outcome, time()));
+			}
+			break;
+		case 'books':
+			$live = array_filter($books->records, function ($record) { return $record['live'] && !in_array($record['type'], array('Payment', 'other'), true); });
+			$out[] = array('clearing' => $books->money('clearing'), 'bank' => $books->money('bank'),
+				'tax' => array_sum(array_map(function ($record) { return $record['side'] * $record['tax']; }, $live)),
+				'records' => array_values(array_map(function ($record) {
+					return array('type' => $record['type'], 'total' => $record['total'], 'tax' => $record['tax'], 'lines' => $record['lines'], 'text' => $record['text']);
+				}, $live)),
+				'rows' => array_column(db_items("SELECT kind || ' ' || local_table || ' ' || local_id AS name, status || ' ' || last_error AS state FROM accounting_sync WHERE status IS NOT NULL AND kind IN ('sale', 'payment', 'refund')"), 'state', 'name'),
+				'lost' => ($books->lost === ''), 'calls' => $books->calls);
+			break;
+	}
+}
+
+echo json_encode($out);

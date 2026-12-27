@@ -16,6 +16,8 @@
  *   ERP return invoice is a CreditMemo.
  * - A cancelled ERP invoice or receipt voids what was sent; a cancelled
  *   return deletes its CreditMemo.
+ * - What a return paid of an exchange order is a RefundReceipt from that
+ *   order's row (includes/fn/accounting_sync_exchange.php).
  *
  * Lines are amounts without tax on an item: the product's own (found by its
  * pairing, else by its name, else made, not tracked as stock) or one item
@@ -731,7 +733,8 @@ function pg_accounting_sync_quickbooks_void(array $context, $entity, $id, $key)
     }
 
     $body = array('Id' => (string) $id, 'SyncToken' => $read['record']['sync_token']);
-    $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete');
+    $operations = array('Invoice' => 'operation=void', 'Payment' => 'operation=update&include=void', 'CreditMemo' => 'operation=delete',
+        'RefundReceipt' => 'operation=delete');
 
     if ($entity === 'Payment') {
         $body['sparse'] = true;
@@ -1136,7 +1139,7 @@ function pg_accounting_sync_quickbooks_send_document(array $context, array $row,
         'lines'       => $quickbooks_lines,
         'tax'         => pg_accounting_sync_quickbooks_tax_detail($taxed_lines, $context['us'], $rates['rates']),
         'us'          => $context['us'],
-    )), pg_accounting_sync_key($row, 'create'));
+    )), pg_accounting_sync_key($row, (string) ($document['operation'] ?? 'create')));
 
     return $made['ok'] ? array('ok' => true, 'remote_id' => $made['id'], 'sync_token' => $made['sync_token']) : $made['outcome'];
 }
@@ -1352,6 +1355,12 @@ function pg_accounting_sync_quickbooks_payment_row(array $context, array $row)
  */
 function pg_accounting_sync_quickbooks_refund(array $context, array $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
+    if ($row['local_table'] === 'orders') {
+        return pg_accounting_sync_exchange_send($context, $row, 'quickbooks');
+    }
+
     if ($row['local_table'] !== 'order_refunds') {
         return pg_accounting_sync_quickbooks_erp_document($context, $row, 'CreditMemo');
     }
@@ -1387,23 +1396,22 @@ function pg_accounting_sync_quickbooks_refund(array $context, array $row)
     }
 
     $lines = array();
-    $parts = pg_accounting_sync_refund_parts((int) $refund['amount_cents'], $order['lines'], $order['gift_card_products']);
+    $parts = pg_accounting_sync_refund_shares($refund, $order);
 
     if (in_array(true, array_column($parts, 'gift_card'), true) && ($context['accounts']['gift_card']['id'] === '')) {
         return pg_accounting_sync_xero_not_ready(pg_accounting_sync_gift_card_account_missing('QuickBooks'));
     }
 
     foreach ($parts as $part) {
-        $tax = pg_accounting_sync_xero_tax_inside($part['amount'], $part['tax_rate_id']);
         $lines[] = array(
             // A gift card product's part is its item's, on the Gift cards account.
             'product_id'  => $part['gift_card'] ? (int) $order['gift_card_products'][0] : 0,
             'sale_line'   => $part['gift_card'] ? pg_accounting_sync_quickbooks_sale_line($order['lines'], $order['gift_card_products'][0]) : null,
             'description' => lang(array('string' => 'Refund of order {var:1}', 'vars' => (string) $order['order']['order_number'])),
             'quantity'    => 1,
-            'line_total'  => $part['amount'] - $tax,
+            'line_total'  => $part['amount'] - $part['tax'],
             'tax_rate'    => $part['tax_rate_id'] / 1000,
-            'tax_total'   => $tax,
+            'tax_total'   => $part['tax'],
         );
     }
 
