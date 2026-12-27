@@ -166,9 +166,10 @@ if (!$is_gateway_return) {
     if ($liveform->field_in_session('tax_number')) {
         $pg_tax_number = pg_checkout_tax_number((string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('billing_country'));
         $liveform->set('tax_number', $pg_tax_number);
-        if (($pg_tax_number !== '') && (strtoupper((string) $liveform->get_field_value('billing_country')) === 'TR')
-            && !preg_match('/^[0-9]{10,11}$/', $pg_tax_number)) {
-            $liveform->mark_error('tax_number', lang('The tax number is 10 digits, the identity number 11.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $pg_tax_number_error = pg_order_tax_number_error($pg_tax_number, (string) $liveform->get_field_value('billing_country'));
+        if ($pg_tax_number_error !== '') {
+            $liveform->mark_error('tax_number', $pg_tax_number_error);
         }
     }
 }

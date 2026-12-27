@@ -620,9 +620,11 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => 'StorefrontCheckout',
 			'summary' => 'Read the checkout',
-			'description' => 'The buyer\'s data, the recipients, the arrival dates that can be asked for and missing: what the website\'s checkout would still ask, each with field, the name to send it by. A field with a recipient_id goes to POST /storefront/cart/shipping, the others to POST /storefront/checkout/update; field lines means that nothing is left to buy. cart_totals are the amounts of the cart, not what will be charged: gift cards, a surcharge for the payment method, a tax exemption and store credit are not in them. Do not show or charge cart_totals.total as the final sum. 404 while no checkout was started.',
-			'details' => 'An empty missing does not say that the order can be placed: the payment method and the legal documents of the shop are not part of this answer yet. A message of type error with code unsupported_cart names a line this API cannot sell, as a gift card put in on the website; the cart can be ordered there, or here without the line.',
-			'params'  => array()
+			'description' => 'The buyer\'s data, the recipients, the arrival dates that can be asked for and missing: what the website\'s checkout would still ask, each with field, the name to send it by. A field with a recipient_id goes to POST /storefront/cart/shipping, field form is a required answer of the product in line_id, which is filled in on the website, the others to POST /storefront/checkout/update; field lines means that nothing is left to buy. totals is what will be charged today, by the website\'s own checkout, once missing is empty, and null until then: total for every way to pay but a card, total_with_card with the shop\'s card surcharge. gift_card is what applied gift cards and the customer\'s store credit pay. cart_totals are the amounts of the cart, not what will be charged: do not show or charge cart_totals.total as the final sum. payment_required false: nothing is due. 404 while no checkout was started.',
+			'details' => 'An empty missing does not say that the order can be placed: the legal documents are read with GET /storefront/checkout/documents, the ways to pay with GET /storefront/checkout/payment-methods. A message of type error stands in the way too: minimum_order, the goods are below what the shop asks of this customer; unsupported_cart names a line this API cannot sell, as a gift card put in on the website; the cart can be ordered there, or here without the line. vat_id is the EU VAT number the exemption stands on, confirmed by the EU\'s service. A customer with a tax exemption certificate valid where the order goes is exempt without being asked.',
+			'params'  => array(
+				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
+			)
 		),
 
 		array(
@@ -637,8 +639,41 @@ function api_storefront_routes() {
 			'dry_run' => true,
 			'returns' => 'StorefrontCheckout',
 			'summary' => 'Fill in the checkout',
-			'description' => 'Writes the fields that are sent, leaves the others as they are and answers the checkout. An empty text clears a field, but for email. The address is the one the order is billed to; a new country clears the state and the zip code that are not sent with it. 404 while no checkout was started, 409 cart_empty.',
+			'description' => 'Writes the fields that are sent, leaves the others as they are and answers the checkout. An empty text clears a field, but for email. The address is the one the order is billed to; a new country clears the state and the zip code that are not sent with it, and ends a tax exemption given for the other one. tax_number is checked: 422 when it is not one of its country, or when the EU\'s VAT service does not know it; messages with code vat_id says what a confirmed or an unreachable check means for the tax. A rehearsal does not ask that service. 404 while no checkout was started, 409 cart_empty.',
 			'params'  => api_storefront_checkout_params()
+		),
+
+		array(
+			'id'      => 'storefront.payment_methods',
+			'method'  => 'GET',
+			'path'    => '/storefront/checkout/payment-methods',
+			'scope'   => 'storefront:read',
+			'handler' => 'api_storefront_payment_methods',
+			'cart_token' => true,
+			'mcp'     => false,
+			'returns' => array('list' => 'StorefrontPaymentMethod'),
+			'summary' => 'The ways to pay a checkout',
+			'description' => 'The methods the website offers this order that can be paid over this API. kind: card_fields, the card is typed into the payment service\'s own fields; redirect, the shopper goes on at the service\'s page; offline, as cash on delivery or a bank transfer. No call of this API takes a card number, so a card whose form is the site\'s own is not listed. surcharge and total are for that method, null while the checkout\'s missing is not empty. The list is empty when nothing is due, or when the website offers this order nothing this API can drive. 404 while no checkout was started.',
+			'params'  => array(
+				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.checkout.documents',
+			'method'  => 'GET',
+			'path'    => '/storefront/checkout/documents',
+			'scope'   => 'storefront:checkout',
+			'handler' => 'api_storefront_checkout_documents',
+			'cart_token' => true,
+			'mcp'     => false,
+			'returns' => array('list' => 'StorefrontCheckoutDocument'),
+			'summary' => 'The legal documents of a checkout',
+			'description' => 'The documents the shop shows before an order, filled in with this one: preinfo and contract, whose html the shopper reads and has to accept, and kvkk, the notice on personal data at url with the sentence of an explicit consent, which is never a condition of the order. total is the amount they were printed with: read them again when the checkout\'s total has changed. An empty list: the shop shows none. 409 checkout_incomplete while missing is not empty, field naming the first. Nothing is accepted by this call.',
+			'params'  => array(
+				array('name' => 'method', 'in' => 'query', 'type' => 'string', 'max_length' => 50, 'description' => 'method of the payment method chosen, which the documents name.'),
+				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
+			)
 		)
 
 	);
@@ -662,12 +697,16 @@ function api_storefront_checkout_params() {
 		'zip'        => array(50, 'Asked for where the country has one.'),
 		'phone'      => array(50, '4 to 15 digits with spaces, + - . / ( ) between them.'),
 		'po_number'  => array(50, 'The buyer\'s own purchase order number.'),
+		'tax_number' => array(50, 'For the invoice: VKN or TCKN in Turkey, the VAT number in the EU, where a confirmed one of another member state than the shop\'s means no VAT on what is delivered there.'),
+		'tax_office' => array(100, 'Sent with tax_number: a new number clears the office.'),
 		'note'       => array(1000, 'The buyer\'s note to the shop, plain text.')
 	) as $name => $rule) {
 
 		$params[] = array('name' => $name, 'in' => 'body', 'type' => 'string', 'max_length' => $rule[0]) + (($rule[1] !== '') ? array('description' => $rule[1]) : array());
 
 	}
+
+	$params[] = array('name' => 'tax_exempt', 'in' => 'body', 'type' => 'bool', 'description' => 'The buyer\'s word that they are exempt from tax. It counts where the shop takes one; the answer\'s tax_exempt says so.');
 
 	return $params;
 

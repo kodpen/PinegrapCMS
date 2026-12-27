@@ -119,7 +119,7 @@ function api_sign_in_gift_cards_test_reviewed()
 		'erp.receipts.unallocate' => 'money is taken off the invoice',
 	) + array_fill_keys(array('storefront.cart.create', 'storefront.cart.get', 'storefront.cart.lines.add', 'storefront.cart.lines.update', 'storefront.cart.lines.delete_post',
 		'storefront.cart.coupon', 'storefront.cart.coupon.delete_post', 'storefront.cart.shipping', 'storefront.cart.shipping_methods',
-		'storefront.checkout.create', 'storefront.checkout.get', 'storefront.checkout.update'),
+		'storefront.checkout.create', 'storefront.checkout.get', 'storefront.checkout.update', 'storefront.checkout.documents', 'storefront.payment_methods'),
 		'only looks at a payment the shopper made and completes no order (api_storefront_cart_payment_look())');
 }
 

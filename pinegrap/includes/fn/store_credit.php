@@ -195,12 +195,19 @@ function pg_credit_card_usable_by($card_user_id, $customer)
 
 /**
  * The customer a checkout spends credit for: the signed-in user, or 0 for a
- * guest and for staff placing an order on someone's behalf (ghost).
+ * guest and for staff placing an order on someone's behalf (ghost). The
+ * shopper a storefront API call names is asked first (pg_buyer()).
  *
  * @return int
  */
 function pg_credit_checkout_user()
 {
+    $buyer = function_exists('pg_buyer') ? pg_buyer() : array('named' => false);
+
+    if ($buyer['named']) {
+        return $buyer['id'];
+    }
+
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !defined('USER_ID')) {
         return 0;
     }
