@@ -99,56 +99,8 @@ function ws_step_records_find_columns($kind)
  */
 function ws_step_records_find_choices($kind, $key)
 {
-    $labels = array();
-
-    switch ($kind . '.' . $key) {
-        case 'order.status':
-            $labels = array('incomplete' => lang('Incomplete'), 'complete' => lang('Complete'), 'exported' => lang('Exported'), 'cancelled' => lang('Cancelled'));
-            break;
-
-        case 'order.follows_kind':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
-            $labels = pg_order_follow_kind_labels();
-            break;
-
-        case 'booking.status':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
-
-            foreach (pg_booking_agenda_status_badges() as $status => $badge) {
-                // A place held for a visitor still booking is no booking yet.
-                if ($status !== 'held') {
-                    $labels[$status] = $badge[0];
-                }
-            }
-            break;
-
-        case 'task.status':
-            $labels = ws_task_statuses();
-            break;
-
-        case 'task.priority':
-            $labels = ws_task_priorities();
-            break;
-
-        case 'cart_quote.status':
-            foreach (pg_cart_quote_statuses() as $status) {
-                $labels[$status] = pg_cart_quote_state_label($status);
-            }
-            break;
-
-        case 'erp_invoice.status':
-            $labels = ws_flow_record_get_invoice_words('status');
-            break;
-
-        case 'erp_invoice.direction':
-            $labels = ws_flow_record_get_invoice_words('direction');
-            break;
-
-        case 'erp_invoice.document':
-            $labels = ws_flow_record_get_invoice_words('document');
-            break;
-    }
-
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    $labels = ws_flow_code_names(ws_flow_code_record_fields($kind)[$key] ?? '');
     $out = array();
 
     foreach ($labels as $value => $label) {

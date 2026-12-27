@@ -636,8 +636,9 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
 }
 
 /**
- * The labels of a value of the start that is one of a few (values of
- * ws_flow_event_outputs()); none for any other value. Pure.
+ * The labels of a value that is one of a few: one of the start (values of
+ * ws_flow_event_outputs()) or a field of a record a box read (values of
+ * ws_flow_record_get_outputs()); none for any other value. Pure.
  *
  * @param string $ref   {{trigger.<field>}} or any other reference
  * @param array  $graph
@@ -645,6 +646,16 @@ function ws_flow_condition_value_holds($rule, $values, $graph = array(), $field 
  */
 function ws_flow_condition_value_labels($ref, $graph)
 {
+    if (function_exists('ws_flow_record_get_outputs') && (preg_match('/^\{\{node\.([A-Za-z0-9_-]+)\.([a-z_][a-z0-9_]*)\}\}$/', trim((string) $ref), $match) === 1)) {
+        foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+            if (((string) ($node['id'] ?? '') === $match[1]) && ((string) ($node['kind'] ?? '') === 'record_get')) {
+                return (array) (array_column(ws_flow_record_get_outputs((string) ($node['config']['record'] ?? '')), 'values', 'key')[$match[2]] ?? array());
+            }
+        }
+
+        return array();
+    }
+
     if (!function_exists('ws_flow_event_outputs') || (preg_match('/^\{\{trigger\.([a-z_][a-z0-9_]{0,31})\}\}$/', trim((string) $ref), $match) !== 1)) {
         return array();
     }

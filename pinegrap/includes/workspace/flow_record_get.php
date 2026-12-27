@@ -226,14 +226,22 @@ function ws_flow_record_get_invoice_open_sql($today)
  *
  * @param string  $kind
  * @param array[] $fields the picked form's, ws_flow_form_answer_fields()
- * @return array[] key, type, label
+ * @return array[] key, type, label, values (a stored code: code => name)
  */
 function ws_flow_record_get_outputs($kind, $fields = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    $codes = ws_flow_code_record_fields($kind);
     $out = array();
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
-        $out[] = array('key' => $key, 'type' => in_array($field[0], array('number', 'money', 'bool'), true) ? 'number' : 'text', 'label' => $field[2]);
+        $out[] = array('key' => $key, 'type' => in_array($field[0], array('number', 'money', 'bool'), true) ? 'number' : 'text', 'label' => $field[2])
+            + (isset($codes[$key]) ? array('values' => ws_flow_code_names($codes[$key])) : array());
+
+        // A stored code's name, for a text.
+        if (isset($codes[$key])) {
+            $out[] = array('key' => $key . '_text', 'type' => 'text', 'label' => lang(array('string' => '{var:1}, in words', 'vars' => $field[2])));
+        }
     }
 
     return array_merge($out, ws_flow_form_answer_outputs($fields));
@@ -273,13 +281,15 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 {
     $found = is_array($row);
     $out = array('record_id' => $found ? (int) ($row['id'] ?? 0) : 0, 'found' => $found ? 1 : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    $codes = ws_flow_code_record_fields($kind);
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
         $raw = $found ? ($row[$field[1]] ?? null) : null;
         $raw = pg_privacy_is_person_token($raw) ? pg_privacy_shown_address($raw) : $raw;
 
         if (!$found || ($raw === null)) {
-            $out[$key] = '';
+            $out += array($key => '') + (isset($codes[$key]) ? array($key . '_text' => '') : array());
             continue;
         }
 
@@ -317,6 +327,10 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 
             default:
                 $out[$key] = trim(str_replace("\r\n", "\n", (string) $raw));
+        }
+
+        if (isset($codes[$key])) {
+            $out[$key . '_text'] = (string) (ws_flow_code_names($codes[$key])[$out[$key]] ?? $out[$key]);
         }
     }
 
