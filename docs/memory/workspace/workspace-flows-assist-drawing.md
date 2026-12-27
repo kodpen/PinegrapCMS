@@ -14,6 +14,7 @@ description: Pictures of the "Complete with an assistant" box's screens (workspa
 
 ## Which picture shows what?
 - `job`: the canvas and the Job tab, with "Report to" moved to the Limits tab and "Ready instructions" (`workspace-flows-assist-box.md`, `-ready.md`).
+- `job` draws the day's tokens inside "Who should do it", at its end. The screen writes them in a help line under the field: in the 320 px panel a real count (2,804,924 / 100,000,000) left the assistant's name 13 px (#22329).
 - `assistants`: "Who should do it" opened (Pinegrap AI, model assistants, Claude, app agents, MCP agents), "If it does not answer", "Second pair of eyes" (`-agents.md`, `-fallback.md`, `-second.md`).
 - `sources`: "Which records" opened with "Add a filter" (`-list.md`, `-translations.md`, `-page-text.md`, `-upkeep.md`). `outside`: "Sources it may look at" (`-outside.md`).
 - `instruction`: the ready instructions' menu, a checklist in the instruction and its card rows (`-ready.md`, `-checks.md`).
