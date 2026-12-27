@@ -120,6 +120,8 @@ function pg_schema_has($table, $column = null) { return true; }
 function pg_config_text($name) { return ''; }
 function pg_config_text_claim($name, $old, $new) { return true; }
 function pg_privacy_shown_address($email) { return (string) $email; }
+function erp_start_lock($kind, $id, $wait = 15) { return true; }
+function erp_start_unlock($kind, $id) { return true; }
 function erp_edoc_api_run_changed() { global $changed; return $changed; }
 
 function api_time($unix) { return ((int) $unix > 0) ? gmdate('Y-m-d\TH:i:s\Z', (int) $unix) : null; }
