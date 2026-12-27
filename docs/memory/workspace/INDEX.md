@@ -1351,6 +1351,7 @@
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
+- workspace-flows-assist-live-page.md: Live pages of a flow's assistant job: made under its work card, read, and changed by the area "Page design"; what a guest's channel refuses, "Edited by" with the flow's name, no Data table bound
 - workspace-flows-assist-made.md: What the assistant job of a flow box makes (photos, a picture, a canvas design): its area, folder and limit, the ids m1 m2, the part "Made" on the card and who sees a made file
 - workspace-flows-assist-makes-server.md: A flow's assistant on a server that draws no canvas (no Imagick) or only some parts: which making tools a job is offered, what the assistant and the Permissions tab say, what a refusal names
 - workspace-flows-assist-memory.md: Which memory a flow's assistant job and a scheduled job read: the box's Memory choice, a channel shared with a guest, read_memory in a job, what a job may not write

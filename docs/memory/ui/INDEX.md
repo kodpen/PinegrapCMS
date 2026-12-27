@@ -32,6 +32,7 @@
 - assistant-column-behind-question.md: Below 1200 px the Assistant column waits behind a question window (pgConfirm, ws-ask): the data-pg-question sign, which windows carry it, what stays in place, focus and Escape (#22216)
 - assistant-column-escape.md: Escape in the assistant's windows (column, canvas, Studio) closes only the topmost dialog, menu or box (#21872); a class name of the assistant's CSS has one use (#21875)
 - assistant-column-floating-parts.md: Where a floating part of the Assistant column goes: floatHost() in pg_assistant_talk.js puts it above the canvas window, a dialog or a full screen; presses beside it and focus (#21283)
+- assistant-column-other-tab.md: A question asked in the Assistant column of one browser tab shows in the others: when a tab reads its talk once (entered again, column opened again, told of a sent line) and when it asks nothing
 - assistant-column-place-kept.md: The Assistant column keeps its scroll places and caret when a window takes it in or gives it back, and reads once what another window wrote into the same talk (catchUp, leave)
 - assistant-conversations-list.md: The list Conversations in every place that shows a person's talk with an assistant: a clean New conversation, the rows, reading an earlier one, Rename, whose it is, keys and phone, what it costs [decision: here]
 - assistant-conversations-search.md: The list Conversations' search field, Pin and "Save as note": what a search reads and never finds, how a hit opens, what the note holds, why pressing twice makes one, times
