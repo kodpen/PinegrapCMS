@@ -8460,8 +8460,9 @@ table.monthly_calendar td.today {
 }
 
 /* The windows "Close this day" (calendar_day_close_html.php) and "Move to
-   another date" (event_ticket_move_html.php). */
-#pg_day_close, #pg_ticket_move { --bs-dialog-width: 36rem; }
+   another date" (event_ticket_move_html.php), and the date of a ticket in
+   Create Order (counter_sale_event.php). */
+#pg_day_close, #pg_ticket_move, #pg_sale_date { --bs-dialog-width: 36rem; }
 .pg-dc-rows { max-height: 19rem; margin: 0 0 12px; padding: 4px 0; overflow-y: auto; list-style: none; }
 .pg-dc-row { display: flex; align-items: center; gap: 12px; }
 .pg-dc-rows > .pg-dc-row { padding-block: 4px; }

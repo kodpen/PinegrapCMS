@@ -107,6 +107,7 @@ if ($request === 'search_products') {
          LIMIT 10"
     );
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
     pg_event_ticket_only(array_column((array) $rows, 'id'));
     $results = array();
     $exempt = local_sale_tax_exempt();
@@ -129,7 +130,7 @@ if ($request === 'search_products') {
             'backorder' => (int) $row['backorder'],
             'price_text' => local_sale_money_text(pg_local_order_unit_shown($price, $rate, $include, local_sale_prices_net())),
             // Shown under the name instead of being added (a gift card).
-            'refusal' => local_sale_product_refusal($row),
+            'refusal' => pg_counter_event_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
             'component_refusal' => (($component = pg_bundle_component_problem($row)) !== '') ? lang($component) : '',
             // What the Bundle card says of a ticket it can add.
@@ -218,6 +219,12 @@ if ($request === 'state') {
     add_order_json(local_sale_payload($user, local_sale_ok('', ($finished !== null) ? array('result' => $finished) : array()), true));
 }
 
+// The dates a ticket's line can have.
+if ($request === 'event_dates') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+    add_order_json(pg_counter_event_window(is_scalar($_GET['item_id'] ?? null) ? (int) $_GET['item_id'] : 0, $_GET['from'] ?? '', $_GET['limit'] ?? ''));
+}
+
 if ($request === 'recent') {
     add_order_json(array('ok' => true, 'html' => local_sale_render_recent($user)));
 }
@@ -229,7 +236,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'limit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'list', 'list_key', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'limit_seen', 'item_id', 'event_date', 'barcode', 'product_id', 'quantity', 'list', 'list_key', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -270,6 +277,11 @@ if ($action !== '') {
             }
 
             $res = pg_counter_list_add($_POST['list'] ?? '', (string) ($_POST['list_key'] ?? ''));
+            break;
+
+        case 'set_date':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+            $res = pg_counter_event_set($item_id, (string) ($_POST['event_date'] ?? ''));
             break;
 
         case 'set_qty':
@@ -378,6 +390,7 @@ if ($action !== '') {
 $order_id = local_sale_order_id();
 $tax_exempt = local_sale_tax_exempt();
 $lines = local_sale_lines($order_id, local_sale_price_account(), $tax_exempt);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
 $agreed_text = local_sale_agreed_text($lines, $user);
 $totals = local_sale_totals($lines);
 $erp_on = local_sale_erp_on();
@@ -652,6 +665,7 @@ echo
                     </div>
         </dialog>
 
+        ' . ((defined('CALENDARS') && CALENDARS) ? pg_counter_event_dialog() : '') . '
         <dialog class="dialog pg-dialog-centered dialog-sm" id="pg_sale_clear" aria-labelledby="pg_sale_clear_title">
                     <div class="dialog-header"><h5 class="dialog-title" id="pg_sale_clear_title">' . lang('Empty the cart?') . '</h5></div>
                     <div class="dialog-body small">' . lang('Every line leaves the cart. Nothing has left the stock yet, so nothing is put back.') . '</div>

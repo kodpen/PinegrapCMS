@@ -37,7 +37,7 @@ function test_local_sale_cart_has_its_own_session_key()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/local_sale.php');
 	pg_assert_contains("\$_SESSION['ecommerce']['local_sale_order_id'] ?? 0", $source, 'local_sale_order_id()');
-	pg_assert_contains("local_sale_with_cart(function () use (\$product, \$quantity) {", $source, 'add item through the swap');
+	pg_assert_contains("local_sale_with_cart(function () use (\$product, \$quantity, \$ticket) {", $source, 'add item through the swap');
 	$order = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
 	pg_assert_contains("order_date = '\" . \$now . \"',", $order, 'completion dates the order');
 	pg_assert_contains("DELETE FROM ship_tos WHERE order_id = '\" . \$order_id . \"'", $order, 'no empty recipient');
