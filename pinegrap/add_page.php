@@ -51,6 +51,8 @@ if (!$_POST) {
             'style' => '',
             'mobile_style_id' => '',
             'layout_type' => 'system',
+            'title' => '',
+            'meta_description' => '',
             'sitemap' => '1',
             'noindex' => '0',
             'nofollow' => '0',
@@ -229,7 +231,8 @@ if (!$_POST) {
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
-                                                <div class="col-12 my-3" id="sitemap_row">
+                                                ' . pg_page_form_search_text_rows($form_values['title'], $form_values['meta_description']) . '
+                                                <div class="col-12 my-5" id="sitemap_row">
                                                     <div class="form-field">
                                                         <div class="switch"><input class="" type="checkbox" id="sitemap" name="sitemap" value="1"' . (($form_values['sitemap'] == 1) ? ' checked="checked"' : '') . '></div>
                                                         <label class="" for="sitemap">' . lang('Include in Site Map') . '</label>
@@ -263,6 +266,9 @@ if (!$_POST) {
             </div>
         </div>
     <script>
+    // SEO character counters — logic in assets/js/backend.src.js
+    ' . pg_page_form_search_text_counters() . '
+
     // Indexing switch dependencies — logic in assets/js/backend.src.js
     bindPageIndexingSwitches();
 
@@ -422,6 +428,12 @@ if (!$_POST) {
     $sql_noindex_values = $sql_noindex['values'];
     $sql_seo_extras = pg_page_form_seo_extras_insert_sql($seo_extras_ready, $seo_extras_sent, $canonical_check['value'], $_POST['noarchive'] ?? '', $max_snippet_check['value']);
 
+    // The browser title and description as typed, empty when left empty.
+    $search_texts = array(
+        is_string($_POST['title'] ?? null) ? $_POST['title'] : '',
+        is_string($_POST['meta_description'] ?? null) ? $_POST['meta_description'] : '',
+    );
+
     // insert row into page table
     //
     // page_home and page_search are literals: a new page is never the home page
@@ -460,8 +472,8 @@ if (!$_POST) {
             UNIX_TIMESTAMP(),
             ?,
             $sql_style_values
-            '',
-            '',
+            ?,
+            ?,
             ?,
             $sql_noindex_values
             {$sql_seo_extras['values']}
@@ -475,6 +487,7 @@ if (!$_POST) {
             (string) $user['id'],
         ),
         $style_values,
+        $search_texts,
         array((string) lang('We\'re sorry. New comments are no longer being accepted.')),
         $sql_seo_extras['params']
     )) or output_error('Query failed.');

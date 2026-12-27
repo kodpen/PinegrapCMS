@@ -2232,6 +2232,8 @@ function ws_ai_step($row)
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
             $state['propose_refused'] = 1;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $result['error'] .= ws_change_twins_refused_told($row, $state, (array) $call['args']);
         }
 
         // A request asked in a person's talk shows each call on its work
@@ -4003,7 +4005,14 @@ function ws_ai_propose_change($row, &$state, $args)
     if (!empty($args['chain'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
 
-        return ws_ai_propose_chain($row, $state, $args);
+        $told = ws_ai_propose_chain($row, $state, $args);
+
+        if (isset($told['note'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+            $told['note'] .= ws_change_twins_chain_told($row, $state);
+        }
+
+        return $told;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
@@ -4254,7 +4263,7 @@ function ws_ai_propose_change($row, &$state, $args)
         'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
-            . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array())
+            . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ''),
@@ -4350,8 +4359,9 @@ function ws_ai_propose_bulk($row, &$state, $args)
             . ' instead (load_tools brings it when you do not have it), unless you proposed it that way already in this answer: then its card stands and nothing more is needed.');
     }
 
-    $told = ws_change_twins_told($row, array(array('type' => $bulk['type'], 'action' => 'bulk', 'record_id' => 0, 'fields' => $checked['spec'])));
-    $state['proposals']['changes']['bulk:' . count((array) ($state['proposals']['changes'] ?? array()))] = array(
+    $key = 'bulk:' . count((array) ($state['proposals']['changes'] ?? array()));
+    $told = ws_change_twins_told($row, array(array('type' => $bulk['type'], 'action' => 'bulk', 'record_id' => 0, 'fields' => $checked['spec'])), $state, $key);
+    $state['proposals']['changes'][$key] = array(
         'type'   => $bulk['type'],
         'action' => 'bulk',
         'bulk'   => $bulk,
@@ -4427,18 +4437,19 @@ function ws_ai_propose_task(&$state, $args, $row = array())
         'ok'        => true,
         'assignees' => ($checked['rows'][0]['assignees'] !== '') ? $checked['rows'][0]['assignees'] : 'nobody (only members of the team can be given a task)',
         'note'      => 'Proposed, not opened: it is shown under your answer and somebody in the channel opens it with one click. Next: whatever else the request asks for, then answer.' . ws_ai_new_told_name($args['new'])
-            . ws_ai_task_twins_told($row, $checked['rows'][0]),
+            . ws_ai_task_twins_told($row, $checked['rows'][0], $state),
     );
 }
 
 /**
  * ws_change_twins_told() for a task proposed with propose_task.
  *
- * @param array $row  the request
- * @param array $task ws_ai_drafts_input() row
+ * @param array $row   the request
+ * @param array $task  ws_ai_drafts_input() row
+ * @param array $state the conversation, by reference
  * @return string
  */
-function ws_ai_task_twins_told($row, $task)
+function ws_ai_task_twins_told($row, $task, &$state)
 {
     if (!$row) {
         return '';
@@ -4448,7 +4459,7 @@ function ws_ai_task_twins_told($row, $task)
     $draft = ws_change_twin_draft(array('task_id' => 0) + $task);
 
     return ws_change_twins_told($row, array(array('type' => 'task', 'action' => 'create', 'record_id' => 0,
-        'fields' => json_decode($draft['fields'], true), 'again' => !empty($task['again']))));
+        'fields' => json_decode($draft['fields'], true), 'again' => !empty($task['again']))), $state, 'draft:' . (string) ($task['new'] ?? ''));
 }
 
 /**
@@ -4979,6 +4990,10 @@ function ws_ai_changes_guide($asker, $channel_id)
                 return ' (a JSON list of {attribute or attribute_id, mode (set, multiply or adjust), options: a list of {option or option_id, amount in minor units, or factor, or percent}}; at most one attribute sets the price)';
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
+            case 'record_files':
+                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, not an address or a name; "" takes the file off; only the ones to change)';
+            case 'page_picture':
+                return ' (the id of a picture file already on the site, not an address or a name; "" takes the page\'s own picture off)';
             // A product's own kinds, as product_reach.php reads them.
             case 'images':
                 return ' (a JSON list of file names, the main picture first, at most ' . (int) $field[1][0] . ': the whole list, [] for none)';
@@ -7481,8 +7496,13 @@ function ws_ai_record_present($asker, $type, $id)
         'status' => (string) $ref['status'],
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_changed.php');
+
     if (isset($types[$change_type])) {
-        $record = ws_change_record($change_type, $id);
+        $record = ws_change_record($change_type, $id, true);
+        // A file of a public folder is read by whoever may not open its
+        // screen, which names the person.
+        $out += $record ? ws_ai_changed_line(ws_ai_changed_of($record), ($type !== 'file') || ws_viewer_folder_open($asker, (int) $record['folder'])) : array();
 
         if ($record) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
@@ -7539,6 +7559,9 @@ function ws_ai_record_present($asker, $type, $id)
             }
         }
     }
+
+    // A kind no change is proposed for: the time its tag was read with.
+    $out += isset($out['last_changed']) ? array() : ws_ai_changed_line(ws_ai_changed_of($ref));
 
     // An order's lines.
     if ($type === 'order') {
