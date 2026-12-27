@@ -4367,6 +4367,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                         // An assistant's HTML is printed as it stands, so
                         // it is kept as the rich text editor may hold it.
                         if (!$typed && !empty($record['__answer_kinds'][$answer_name]['rich']) && ((string) $from[$answer_name] !== (string) $to[$answer_name])) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
                             $to[$answer_name] = ws_plain_field_rich_kept($to[$answer_name]);
                         }
                     }
