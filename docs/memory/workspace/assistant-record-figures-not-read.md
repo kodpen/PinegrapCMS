@@ -16,7 +16,7 @@ description: read_record names an order's subtotal, discount, shipping, tax and 
 
 ## Does the tool named hold the missing amounts? (tried 2026-12-26, sandbox)
 - Yes: invoice, quote and purchase order `totals` (subtotal, discount, tax, withholding, for an invoice also paid and open), a receipt's `unallocated` and `settlements`, an account's `balance`, an expense's net, tax and total. An expense and a purchase order are no kinds of `read_record`: only `read_module` reads them.
-- The route Claude reads a record by (`workspace.claude.record`) and the text a list turn of an assistant job starts from hold the fields alone, with neither the amounts nor the note.
+- The record route Claude reads (`workspace.claude.record`) and the texts an assistant job starts from give the amounts and the note too (`assistant-record-numbers.md`).
 
 ## How does a new kind get its tool named?
 - By a line in `ws_ai_record_read_elsewhere()`: the record's tag => the tool and its kind. The test fails on a kind the tool's catalogue does not have.

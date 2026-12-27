@@ -316,6 +316,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Read the memory');
     }
 
+    if (in_array($tool, array('remember', 'correct_memory', 'forget_memory'), true)) {
+        return lang('Wrote into the memory');
+    }
+
     if ($tool === 'read_ai_allowance') {
         return lang('Read today\'s AI allowance');
     }
@@ -716,6 +720,9 @@ function ws_talk_change_card($change, $icon)
     $fields = array_values((array) ($change['fields'] ?? array()));
     $rows = array();
     $compare = array();
+    // A new record is compared with nothing: "Compare" shows its long values
+    // whole.
+    $cut = false;
 
     foreach ($fields as $field) {
         $from = (string) ($field['from'] ?? '');
@@ -724,7 +731,9 @@ function ws_talk_change_card($change, $icon)
             + (isset($field['steps']) ? array('steps' => $field['steps']) : array())
             + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array());
 
-        if (($from !== '') || ($action === 'update')) {
+        $cut = $cut || !empty($field['cut']);
+
+        if (($from !== '') || ($action === 'update') || !empty($field['cut'])) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
         }
     }
@@ -741,6 +750,12 @@ function ws_talk_change_card($change, $icon)
         // permission nobody was asked under.
         $stood = (string) ($change['stood_on'] ?? '');
         $line = ($stood !== '') ? (($decided !== '') ? rtrim($stood, '.') . ' · ' . $decided : $stood) : ws_talk_decided_line('Applied', $by, $decided);
+
+        // What an assistant wrote into the memory, with its words.
+        if ((string) ($change['said'] ?? '') !== '') {
+            $words = array_column($fields, ($action === 'delete') ? 'from' : 'to', 'name');
+            $line = $change['said'] . (((string) ($words['text'] ?? '') !== '') ? ' · ' . ws_memory_first_line($words['text']) : '');
+        }
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);
@@ -850,7 +865,7 @@ function ws_talk_change_card($change, $icon)
         // Its kind in the register of asking cards (pg_assistant_ask.js),
         // and what a yes does.
         'ask'         => $draft ? 'flow' : (((string) ($change['type'] ?? '') === 'setting') ? 'setting' : 'change'),
-        'does'        => ws_talk_change_does($change),
+        'does'        => (string) ($change['does'] ?? ws_talk_change_does($change)),
         // A flow draft has no record kind's tag: the Flows icon.
         'icon'        => ((string) ($change['icon'] ?? '') !== '') ? (string) $change['icon'] : (($icon !== '') ? $icon : ($mcp ? 'bi-plug' : ($draft ? 'bi-diagram-3' : 'bi-pencil-square'))),
         'kind'        => (string) ($change['type_label'] ?? ''),
@@ -923,7 +938,7 @@ function ws_talk_change_card($change, $icon)
         // applied with the others.
         'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']))) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
-        'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
+        'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
         'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );

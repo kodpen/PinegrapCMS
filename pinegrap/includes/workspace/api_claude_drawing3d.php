@@ -148,7 +148,7 @@ function ws_api_claude_drawing_guide($params)
     // The nearest examples are chosen by the request's words, the notes
     // pinned on the canvas among them.
     $words = $studio ? (string) $asked['row']['note_text'] : (is_array($message) ? ws_ai_heard_text($asked['asker'], $message, 4000) : '');
-    $state = array('request' => ws_talk_canvas_notes_beside($asked['row'], $words));
+    $state = array('request' => ws_talk_canvas_notes_beside($asked['row'], ws_talk_person_words($words)));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
     $told = ws_api_claude_drawing_run($asked, $state, 'read_3d_guide', array_intersect_key($params, array('part' => 1, 'layer' => 1, 'message_id' => 1)));
 

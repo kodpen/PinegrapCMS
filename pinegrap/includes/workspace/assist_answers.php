@@ -464,9 +464,11 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
         }
 
         $question = json_decode((string) $item['question'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
         return array('ok' => true, 'error' => '', 'item' => $item, 'brief' => $brief . "\n\n"
-            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array())));
+            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array()));
     }
 
     $types = ws_change_types();

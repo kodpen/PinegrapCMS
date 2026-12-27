@@ -24,7 +24,7 @@ module: cart_quotes
 - A quote that stops being open between the check and the write answers 409 too.
 
 ## Which events are announced?
-- `cart_quote.created`, `.applied` (with `added`; the same cart again is not announced), `.ordered` (with `order_number`, from `pg_cart_quote_order_completed()`, one event per quote that moved), `.cancelled`; in `api_webhook_events()`. Sent by `pg_cart_quote_announce()` from the cart quote functions, so screens, API, link page and order completion alike.
+- `cart_quote.created`, `.applied` (with `added`; the same cart again is not announced), `.ordered` (from `pg_cart_quote_order_completed()`, one event per quote that moved), `.cancelled`; in `api_webhook_events()`. `order_number` in all, null for a cart. Sent by `pg_cart_quote_announce()` from the cart quote functions, so screens, API, link page and order completion alike.
 - Payload `pg_cart_quote_event_payload()` (pure): id, status, state, contact_id, order_id, valid_until (UTC or null), items (product_id, quantity).
 - Not announced: a new link, and a quote running past its last day (nothing writes `expired`).
 

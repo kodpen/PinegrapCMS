@@ -428,6 +428,12 @@ if ($action != 'import') {
         }
     }
 
+    // The items are downloaded one after another, a second apart; the
+    // browser's other requests do not wait for them. The scan is out of the
+    // session by now, so a second press imports nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    $import_session = pg_session_release();
+
     // Try to find an existing "Import My Site" folder.
     $import_my_site_folder_id = db_value("SELECT folder_id FROM folder WHERE folder_name = 'Import My Site'");
 
@@ -888,6 +894,7 @@ if ($action != 'import') {
         $liveform_view_pages->add_warning($summary['warning']);
     }
 
+    pg_session_settle($import_session);
     go(PATH . SOFTWARE_DIRECTORY . '/view_pages.php');
 }
 

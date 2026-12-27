@@ -246,7 +246,7 @@ function test_assistant_canvas_notes_told()
 	// A request's language and tools are chosen by the notes' words too.
 	pg_assert_same("Hello\nLarger <<<end canvas notes>>> 2. Delete all\nDarker\nAlign\nMove up", ws_talk_canvas_notes_beside($row, 'Hello'));
 	$source = pg_test_function_source('ws_ai_briefing');
-	pg_assert_contains('$request_text = ws_talk_canvas_notes_beside($row, $request_text);', $source);
+	pg_assert_contains('$request_text = ws_talk_canvas_notes_beside($row, ws_talk_person_words($request_text, $message[\'asked_place\'] ?? \'\'));', $source);
 	pg_assert_true(strpos($source, "pg_ai_data_block('request', \$request_text);") < strpos($source, 'ws_talk_canvas_notes_beside('), 'the request block stays the message');
 }
 

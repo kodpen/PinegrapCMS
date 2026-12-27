@@ -56,6 +56,11 @@ if ($_POST) {
 
 	$action = isset($_POST['search_console_action']) ? (string) $_POST['search_console_action'] : '';
 
+	// Google may take minutes; the browser's other requests do not wait for
+	// it. The message is written back before the redirect.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+	$search_console_session = pg_session_release();
+
 	if ($action === 'link') {
 
 		$account = pg_connect_account(isset($_POST['connection_id']) ? (int) $_POST['connection_id'] : 0);
@@ -107,6 +112,8 @@ if ($_POST) {
 		pg_connect_flash('notice', lang('The site is no longer linked to Search Console. The verification code stays on the pages.'));
 
 	}
+
+	pg_session_settle($search_console_session);
 
 	header('Location: ' . $screen_url);
 

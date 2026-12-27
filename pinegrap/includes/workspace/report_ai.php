@@ -551,9 +551,9 @@ function ws_report_ai_runner_takes_viewer($runner)
 }
 
 /**
- * The routes read_module and read_report run with their handler as it is: it
- * reads no calling application, so there is nobody to give it. Any other
- * route is run with its handler's row function or refused
+ * The routes read_site, read_module and read_report run with their handler as
+ * it is: it reads no calling application, so there is nobody to give it. Any
+ * other route is run with its handler's row function or refused
  * (ws_report_ai_route_for()). A new report or record kind whose handler has
  * no row function is added here. Pure.
  *
@@ -609,7 +609,67 @@ function ws_report_ai_plain_routes()
         'seo.not_found',
         'erp.reports.aging',
         'erp.reports.vat',
-        'erp.reports.profit'
+        'erp.reports.profit',
+        'products.list',
+        'products.get',
+        'product_groups.list',
+        'product_groups.get',
+        'product_attributes.list',
+        'product_attributes.get',
+        'inventory.list',
+        'inventory.moves',
+        'inventory.locations',
+        'supplier_feeds.list',
+        'orders.list',
+        'returns.list',
+        'returns.get',
+        'withdrawals.list',
+        'withdrawals.get',
+        'orders.proofs.waiting',
+        'pick_waves.list',
+        'pick_waves.get',
+        'shipments.problems',
+        'cart_quotes.list',
+        'cart_quotes.get',
+        'commissions.list',
+        'commissions.get',
+        'commissions.recurring_profiles.list',
+        'commissions.recurring_profiles.get',
+        'offers.list',
+        'offers.get',
+        'gift_cards.list',
+        'gift_cards.get',
+        'store.shipping_methods',
+        'store.shipping_method_get',
+        'store.zones',
+        'store.zones.get',
+        'store.tax_zones',
+        'store.tax_zones.get',
+        'store.countries',
+        'store.countries.get',
+        'store.currencies',
+        'store.currencies.get',
+        'store.markets',
+        'store.arrival_dates.list',
+        'store.arrival_dates.get',
+        'store.ship_date_adjustments.list',
+        'store.ship_date_adjustments.get',
+        'store.referral_sources.list',
+        'store.referral_sources.get',
+        'store.verified_addresses.list',
+        'store.verified_addresses.get',
+        'pages.list',
+        'pages.get',
+        'folders.list',
+        'folders.get',
+        'menus.list',
+        'menus.get',
+        'short_links.list',
+        'short_links.get',
+        'comments.list',
+        'comments.get',
+        'files.list',
+        'files.get'
     );
 }
 
@@ -621,7 +681,7 @@ function ws_report_ai_plain_routes()
  * assistant's channel gate (ws_ai_loop_channel_told()) where it reads
  * lines of several channels. A handler with no row function runs as it is
  * only when the route is one of ws_report_ai_plain_routes(), else it is
- * refused.
+ * refused, as every route is for an asker who is not known.
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
@@ -634,8 +694,10 @@ function ws_report_ai_route_for($route, $owner, $asker)
 
     $runner = ws_report_ai_runner((string) $route['handler']);
 
-    if ($runner === $route['handler']) {
-        if (!in_array((string) ($route['id'] ?? ''), ws_report_ai_plain_routes(), true)) {
+    $known = api_owner_known($owner);
+
+    if (!$known || ($runner === $route['handler'])) {
+        if (!$known || !in_array((string) ($route['id'] ?? ''), ws_report_ai_plain_routes(), true)) {
             $route['handler'] = function () {
                 api_fail(403, 'forbidden', 'This cannot be read for the person who asked.');
             };

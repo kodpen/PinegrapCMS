@@ -2460,16 +2460,40 @@ function pg_shipment_label_cancel_check($row)
 }
 
 /**
- * Cancel a label at its service, then mark the row and take its number off
- * the address's parcels through the shipment write path. A return label
- * has no parcel row.
+ * Cancel a label at its service, one label of an address at a time: under
+ * the lock a create takes too, so a second press never sends the
+ * cancellation again.
  *
  * @param int $id shipment_labels.id
- * @return array ok, code (not_found, or as pg_shipment_label_cancel_check();
+ * @return array ok, code (not_found, busy, or as pg_shipment_label_cancel_check();
  *               '' when the service itself refused), unclear (the service did
  *               not say whether it cancelled), error, order_id
  */
 function pg_shipment_label_cancel($id)
+{
+    $ship_to_id = pg_shipment_labels_ready() ? (int) db_value("SELECT ship_to_id FROM shipment_labels WHERE id = '" . (int) $id . "'") : 0;
+    $lock = pg_shipment_label_lock_name($ship_to_id);
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+        return array('ok' => false, 'code' => 'busy', 'unclear' => false, 'error' => lang('A label of this address is being created or cancelled. Wait a moment, then open the order again.'), 'order_id' => 0);
+    }
+
+    $result = pg_shipment_label_cancel_locked($id);
+
+    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $result;
+}
+
+/**
+ * pg_shipment_label_cancel() under the address's lock: calls the service,
+ * then marks the row and takes its number off the address's parcels through
+ * the shipment write path. A return label has no parcel row.
+ *
+ * @param int $id shipment_labels.id
+ * @return array as pg_shipment_label_cancel()
+ */
+function pg_shipment_label_cancel_locked($id)
 {
     $out = array('ok' => false, 'code' => '', 'unclear' => false, 'error' => '', 'order_id' => 0);
     $row = pg_shipment_labels_ready() ? db_item("SELECT * FROM shipment_labels WHERE id = '" . (int) $id . "'") : null;
@@ -3167,6 +3191,9 @@ function pg_shipment_label_pickup_failure($driver, $answer)
  * label its request took. Labels with a pickup booked stop the whole
  * request unless $again.
  *
+ * One request at a time a site: the look for a booked pickup and the calls
+ * run under one lock, so a second press never books the courier twice.
+ *
  * @param array  $rows   pg_shipment_label_pickup_rows()
  * @param string $date   Y-m-d
  * @param string $from   H:i
@@ -3175,6 +3202,55 @@ function pg_shipment_label_pickup_failure($driver, $answer)
  * @return array booked (labels), requests, failed (sentences), warning
  */
 function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
+{
+    $lock = str_replace('pg_label_ship_to_', 'pg_label_pickup_', pg_shipment_label_lock_name(0));
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+        return array('booked' => 0, 'requests' => 0, 'failed' => array(lang('A pickup is being booked right now. Wait a moment, then look at the labels again.')), 'warning' => '');
+    }
+
+    $result = pg_shipment_label_pickup_request_locked(pg_shipment_label_pickup_rows_now($rows), $date, $from, $to, $again);
+
+    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    return $result;
+}
+
+/**
+ * The rows of a pickup request as they are now: a label cancelled since they
+ * were read is left out, and a pickup booked since shows.
+ *
+ * @param array $rows pg_shipment_label_pickup_rows()
+ * @return array
+ */
+function pg_shipment_label_pickup_rows_now($rows)
+{
+    $ids = array_map('intval', array_column((array) $rows, 'id'));
+    $now = array();
+
+    if ($ids) {
+        foreach ((array) db_items("SELECT id, pickup_ref FROM shipment_labels WHERE id IN (" . implode(',', $ids) . ") AND state = 'active'") as $label) {
+            $now[(int) $label['id']] = (string) $label['pickup_ref'];
+        }
+    }
+
+    $kept = array();
+
+    foreach ((array) $rows as $row) {
+        if (isset($now[(int) $row['id']])) {
+            $kept[] = array_merge($row, array('pickup_ref' => $now[(int) $row['id']]));
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * pg_shipment_label_pickup_request() under its lock.
+ *
+ * @return array as pg_shipment_label_pickup_request()
+ */
+function pg_shipment_label_pickup_request_locked($rows, $date, $from, $to, $again)
 {
     $out = array('booked' => 0, 'requests' => 0, 'failed' => array(), 'warning' => '');
     $groups = pg_shipment_label_pickup_groups($rows, pg_shipment_label_pickup_drivers());

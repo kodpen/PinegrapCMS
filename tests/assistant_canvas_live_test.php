@@ -285,6 +285,7 @@ window.pgAssistantTalk = { send: function (request) {
 global.document = { createTextNode: function () { return {}; } };
 function Editor() {}
 Editor.inits = [];
+Editor.escapes = [];
 Editor.prototype = {
     constructor: Editor, ready: true,
     render: function () {}, renderView: function () {}, renderPanel: function () {}, attachFit: function (o, c) { return c; },

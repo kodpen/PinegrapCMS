@@ -447,6 +447,7 @@ function pg_assistant_panel_words()
         'apply_row'     => lang(array('string' => 'Apply {var:1} alone', 'vars' => '{name}')),
         'compare_title' => lang('Before and after'),
         'field_name'    => lang('Field'),
+        'field_value'   => lang('Value'),
         'before'        => lang('Before'),
         'after'         => lang('After'),
         'nothing'       => lang('Empty'),

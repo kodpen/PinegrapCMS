@@ -816,9 +816,6 @@ function bs6_switch_test_pins()
 		'tests/catalog_bin_test.php' => array(
 			array('btn my-1 btn-secondary', 'btn my-1 btn-solid theme-secondary'),
 		),
-		'tests/erp_edoc_service_test.php' => array(
-			array('<div class=\"col-12 my-2\">', '<div class=\"col-12 my-3\">'),
-		),
 		'tests/erp_auto_invoice_test.php' => array(
 			array("pg_assert_contains('text-warning-emphasis', \$html);", "pg_assert_contains('fg-emphasis-warning', \$html);"),
 		),

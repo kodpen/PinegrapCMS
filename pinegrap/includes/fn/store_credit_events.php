@@ -20,7 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * The payload of a store credit event (pure): the card, its account and that
  * account's customer record, money in minor units, moments in ISO-8601 UTC,
- * and what the event adds (order_id and amount_used, expired_amount). The
+ * and what the event adds (order_id, order_number and amount_used, expired_amount). The
  * values a store credit mail fills ride along as single values: source (the
  * kind's name) and name (the customer's, '' when unknown).
  *
@@ -49,7 +49,8 @@ function pg_credit_event_data(array $card, array $extra = array())
     );
 
     foreach ($extra as $name => $value) {
-        $data[$name] = is_int($value) ? $value : (is_numeric($value) ? (int) $value : $value);
+        // A number people know an order by is a text, as in every event.
+        $data[$name] = (is_int($value) || ($name === 'order_number') || !is_numeric($value)) ? $value : (int) $value;
     }
 
     return $data;

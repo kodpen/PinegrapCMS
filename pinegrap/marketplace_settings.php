@@ -366,16 +366,25 @@ if ($_POST) {
 
 	if ($action === 'test' && $account) {
 
+		// The browser's other requests do not wait for the marketplace.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+		$mp_session = pg_session_release();
+
 		$result = mp_call($account['provider'], 'test_credentials', array($account));
+
+		// Read again: a save of this account may have gone on meanwhile, and
+		// the credentials are written back whole.
+		$account_now = mp_account($account_id);
 
 		if ($result['ok']) {
 
 			// The options of the remote selects (eBay's business policies and
 			// inventory locations), kept with the account for its form.
-			if (isset($result['data']['choices']) && is_array($result['data']['choices'])) {
+			if ($account_now && isset($result['data']['choices']) && is_array($result['data']['choices'])) {
 
 				db("UPDATE marketplace_accounts SET
-						credentials = '" . e(mp_credentials_encode(mp_account_choices_merge($account['provider'], $account['credentials'], $result['data']['choices']))) . "',
+						credentials = '" . e(mp_credentials_encode(mp_account_choices_merge($account_now['provider'], $account_now['credentials'], $result['data']['choices']))) . "',
 						updated_timestamp = UNIX_TIMESTAMP()
 					WHERE id = '" . e($account_id) . "'");
 
@@ -398,6 +407,8 @@ if ($_POST) {
 			)));
 
 		}
+
+		pg_session_settle($mp_session);
 
 		header('Location: ' . $screen_url . '?account=' . $account_id);
 
@@ -611,6 +622,17 @@ if ($_POST) {
 
 		$invoice_url = isset($_POST['invoice_url']) ? trim((string)$_POST['invoice_url']) : '';
 
+		// The browser's other requests do not wait for the marketplace. One
+		// send a package at a time, and the package read under the lock: a
+		// second press finds the link sent and never sends it again.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+		$mp_session = pg_session_release();
+
+		$lock = mp_invoice_lock_name($map_id);
+
+		$locked = ((int)db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") === 1);
+
 		$package = $map_id ? db_item("SELECT * FROM marketplace_order_map
 			WHERE (id = '" . e($map_id) . "') AND (account_id = '" . e($account_id) . "')
 			  AND (status = 'imported') AND (order_id > 0)") : null;
@@ -625,6 +647,10 @@ if ($_POST) {
 		} elseif (!mp_invoice_sent_ready()) {
 
 			$liveform->add_warning(lang('The database has not been upgraded yet. Run the software update first.'));
+
+		} elseif (!$locked) {
+
+			$liveform->add_warning(lang('The invoice link of this order is being sent right now. Look again in a moment.'));
 
 		} elseif (!$package) {
 
@@ -686,6 +712,14 @@ if ($_POST) {
 			}
 
 		}
+
+		if ($locked) {
+
+			db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+		}
+
+		pg_session_settle($mp_session);
 
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-orders');
 

@@ -278,7 +278,8 @@ function test_api_cart_quotes_events_are_announced_where_the_change_is_written()
 	pg_assert_true(strpos($apply, "'again' => true") < strpos($apply, 'pg_cart_quote_announce('), 'the same cart again returns first');
 
 	$ordered = api_cart_quotes_test_code('pg_cart_quote_order_completed');
-	pg_assert_contains("pg_cart_quote_announce('cart_quote.ordered', (int) \$quote_id, array('order_number' => \$order_number));", $ordered, 'ordered, with the order\'s number');
+	pg_assert_contains("pg_cart_quote_announce('cart_quote.ordered', (int) \$quote_id);", $ordered, 'ordered');
+	pg_assert_contains('(SELECT order_number FROM orders WHERE orders.id = cart_quotes.order_id) AS order_number', api_cart_quotes_test_code('pg_cart_quote_announce'), 'every event of a quote reads its order\'s number with the quote');
 	pg_assert_true(strpos($ordered, 'continue;') < strpos($ordered, 'pg_cart_quote_announce('), 'only a quote that moved');
 
 	pg_assert_false(strpos(api_cart_quotes_test_code('pg_cart_quote_new_link'), 'pg_cart_quote_announce(') !== false, 'a new link is not announced');

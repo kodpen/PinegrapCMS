@@ -309,7 +309,10 @@ function ws_mail_ai_list($asker, &$state, $args)
         ws_ai_seen_record($state, 'mail_state', (int) $row['id']);
     }
 
-    return array('conversations' => $out, 'count' => count($out),
+    $total = (count($out) < $limit) ? null : db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    return array('conversations' => $out) + ws_search_count_told(count($out), count($out) < $limit, is_numeric($total) ? (int) $total : null) + array(
         'note' => empty($out) ? 'Nothing matched.' : 'Read one with read_mail_conversation before you state what it says. Name each to the person by its card tag, never by its id.');
 }
 

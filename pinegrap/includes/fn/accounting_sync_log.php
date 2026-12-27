@@ -96,6 +96,12 @@ function pg_accounting_sync_log_item(array $row)
         'refund' => array(lang('Refund'), 'bi-arrow-counterclockwise'),
     );
     $kind = (string) ($row['kind'] ?? '');
+
+    // An order's own refund row is what a return paid of it.
+    if (($kind === 'refund') && (($row['local_table'] ?? '') === 'orders')) {
+        $kinds['refund'][0] = lang('Refund of exchanged goods');
+    }
+
     $status = (string) ($row['status'] ?? '');
     $attempts = (int) ($row['attempts'] ?? 0);
     $state = pg_accounting_sync_log_state($status, $attempts);

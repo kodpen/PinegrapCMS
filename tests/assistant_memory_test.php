@@ -459,7 +459,7 @@ function test_assistant_memory_one_builder()
 		pg_assert_same((basename($file) === 'assistant_memory.php') ? 1 : 0, $calls, basename($file));
 	}
 
-	pg_assert_contains("array('channel' => \$channel, 'app' => true)", pg_test_function_source('ws_ai_memory_parts'));
+	pg_assert_contains("array('channel' => \$channel, 'app' => true, 'permitted' => \$permitted)", pg_test_function_source('ws_ai_memory_parts'));
 	pg_assert_contains('rtrim(implode("\n", $memory))', pg_test_function_source('ws_api_message_preamble'), 'the preamble carries the sentence too');
 }
 
@@ -473,7 +473,7 @@ function test_assistant_memory_claudes_route()
 	pg_assert_contains("ws_api_claude_guard('workspace.claude.requests.memory')", $handler);
 	pg_assert_contains("ws_assistant_memory_place(\$asked['row'], \$asked['asker'], true)", $handler, 'the place of the request, read as the person who asked');
 	pg_assert_contains("api_fail_not_found(lang('Memory entry'))", $handler);
-	pg_assert_contains('GET /workspace/claude/requests/', pg_test_function_source('ws_assistant_memory_told'), 'the brief names it');
+	pg_assert_contains('GET /workspace/claude/requests/', pg_test_function_source('ws_assistant_memory_reader'), 'the brief names it');
 }
 
 // What a visitor writes with, and what answers there, knows no memory.

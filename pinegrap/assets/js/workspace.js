@@ -24387,6 +24387,20 @@
                     if (fold) {
                         card.appendChild(fold);
                     }
+
+                    // A value too long for its row is read whole beside the
+                    // one from before.
+                    if (!many && window.pgAssistantCards && change.fields.some(function (field) { return field.cut; })) {
+                        var whole = lookButton('pg-button pg-button-quiet pg-button-sm ws-change-compare', t('change_compare'), 'bi-arrow-left-right');
+                        whole.addEventListener('click', function () {
+                            window.pgAssistantCards.compare({
+                                id: change.id,
+                                name: change.record_label,
+                                compare: change.fields
+                            }, S.change_compare_words);
+                        });
+                        card.appendChild(whole);
+                    }
                 }
 
                 // A quiet line under the rows: a settings change says the
@@ -24438,6 +24452,12 @@
                 if (change.choices_html) {
                     choices = el('div', 'ws-change-choices');
                     setHtml(choices, change.choices_html);
+
+                    // Set before this drawing, it is set again.
+                    if (window.pgAssistantCards) {
+                        window.pgAssistantCards.choices(choices);
+                    }
+
                     card.appendChild(choices);
                 }
 
@@ -24604,7 +24624,7 @@
                     account.appendChild(off);
                     card.appendChild(account);
                 } else if (change.status === 'applied') {
-                    var done = el('div', 'ws-draft-done', (change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
+                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
 
                     if (change.flow_id) {
                         var flow = el('a', '', t('sa_draft_flow_see'));

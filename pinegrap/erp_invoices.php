@@ -121,11 +121,26 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
         if ($bulk_action === 'edoc_bulk_send') {
             $gate = erp_edoc_invoice_can_send($invoice);
 
-            return $gate['ok'] ? null : (string) $gate['reason'];
+            if (!$gate['ok']) {
+                return (string) $gate['reason'];
+            }
+
+            // Asked, and answered, on the invoice's own screen.
+            return erp_edoc_invoice_send_unclear($invoice) ? erp_edoc_invoice_unclear_text('send', $gate['provider']) : null;
         }
 
         if ($bulk_action === 'edoc_bulk_submit') {
-            return ((string) $invoice['edoc_status'] !== 'created') ? '' : ((erp_edoc_invoice_submit_refusal($invoice) === '') ? null : (string) erp_edoc_invoice_submit_refusal($invoice));
+            if ((string) $invoice['edoc_status'] !== 'created') {
+                return '';
+            }
+
+            $refusal = (string) erp_edoc_invoice_submit_refusal($invoice);
+
+            if (($refusal === '') && erp_edoc_invoice_hand_over_unclear($invoice)) {
+                $refusal = erp_edoc_invoice_unclear_text('hand_over', (string) $invoice['edoc_provider']);
+            }
+
+            return ($refusal === '') ? null : $refusal;
         }
 
         return ((string) ($invoice['edoc_external_id'] ?? '') !== '') ? null : '';

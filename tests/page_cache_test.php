@@ -209,6 +209,101 @@ function test_page_cache_marker_action()
 	pg_assert_same('', pg_page_cache_marker_action(true, false, false), 'anonymous without it');
 	pg_assert_same('', pg_page_cache_marker_action(false, false, true), 'cacheable answer');
 	pg_assert_same('', pg_page_cache_marker_action(true, true, true), 'cacheable answer, stale marker');
+	pg_assert_same('set', pg_page_cache_marker_action(false, true, false, true), 'another value');
+	pg_assert_same('', pg_page_cache_marker_action(false, true, true, true), 'cacheable answer, another value');
+}
+
+// The mark says whether the visit's pages look different (1) or only a form
+// was sent and a message waits (2), and nothing more.
+function test_page_cache_session_mark()
+{
+	$key = str_repeat('a1', 16);
+
+	foreach (array(
+		'nobody' => array('', array('software' => array('token' => 'x'))),
+		'a question drawn' => array('', array('software' => array('token' => 'x', 'form_captcha' => array($key => array('answer' => 7, 'issued' => 5))))),
+		'a form sent' => array('2', array('software' => array('token' => 'x', 'form_sent' => 1, 'submitted_form_reference_codes' => array('AB'), 'forms_sent_once' => array('k' => array()), 'liveforms' => array('12' => array())))),
+		'a message waits' => array('2', array('software' => array('token' => 'x', 'liveforms' => array('login' => array(array('notices' => array('x'))))))),
+		'a cart' => array('1', array('software' => array('token' => 'x'), 'ecommerce' => array('order_id' => 4))),
+		'a cart and a form sent' => array('1', array('software' => array('token' => 'x', 'form_sent' => 1), 'ecommerce' => array('order_id' => 4))),
+		'signed in' => array('1', array('sessionusername' => 'x', 'software' => array('token' => 'x', 'form_sent' => 1))),
+		'a key added later' => array('1', array('software' => array('token' => 'x', 'new_key' => 1))),
+		'software not an array' => array('1', array('software' => 'x')),
+	) as $label => $case) {
+		pg_assert_same($case[0], pg_page_cache_session_mark($case[1]), $label);
+	}
+}
+
+// The page's script has to read the mark, so its cookie is not HttpOnly.
+function test_page_cache_marker_is_read_by_the_page()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$cookie = pg_test_function_source('pg_page_cache_marker_cookie');
+
+	pg_assert_contains("'httponly' => false", $cookie);
+	pg_assert_contains("'; samesite=Lax', '', \$secure, false)", $cookie);
+	pg_assert_contains('return pg_page_cache_back_inject($stripped);', pg_test_function_source('pg_page_cache_apply'));
+}
+
+// The rules we give for a cache in front (docs/memory/platform/
+// page-cache-proxy-rules.md) and our own router pass a marked visit whatever
+// the mark's value is.
+function test_page_cache_marker_passes_a_proxy_with_either_value()
+{
+	$rules = (string) file_get_contents(dirname(__DIR__) . '/docs/memory/platform/page-cache-proxy-rules.md');
+	pg_assert_same(1, preg_match('/map \$http_cookie \$pg_skip \{ default 0; ~(\S+) 1; /', $rules, $nginx), 'nginx');
+	pg_assert_same(1, preg_match('/req\.http\.Cookie ~ "([^"]+)"/', $rules, $varnish), 'Varnish');
+	pg_assert_same(1, preg_match('/Cookie header contains neither `([^`]+)`/', $rules, $cloudflare), 'Cloudflare');
+
+	foreach (array('1', '2') as $value) {
+		$cookie = 'a=b; ' . PG_PAGE_CACHE_MARKER . '=' . $value;
+		pg_assert_same(1, preg_match('~' . $nginx[1] . '~', $cookie), 'nginx, ' . $value);
+		pg_assert_same(1, preg_match('~' . $varnish[1] . '~', $cookie), 'Varnish, ' . $value);
+		pg_assert_contains($cloudflare[1], $cookie, 'Cloudflare, ' . $value);
+		pg_assert_same('marker', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value)))), 'the router, ' . $value);
+		pg_assert_same('marker', pg_page_cache_decide(page_cache_test_request(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value))))['reason'], 'the gate, ' . $value);
+	}
+}
+
+// A kept page brought back by Back loads anew only when the visit's pages
+// look different now; never when it is opened or loaded again, or a cache in
+// front that ignores the mark would send it round for ever.
+function test_page_cache_back_script()
+{
+	pg_assert_same('<p>x</p>', pg_page_cache_back_inject('<p>x</p>'), 'no body to end');
+	$page = pg_page_cache_back_inject('<body><p>x</p></body></html>');
+	pg_assert_same(1, substr_count($page, '<script>'));
+	pg_assert_same(true, substr($page, -14) === '</body></html>', 'before the end of the body');
+
+	$out = array();
+	$code = 1;
+
+	if (function_exists('exec')) {
+		@exec('node --version 2>&1', $out, $code);
+	}
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgback');
+	file_put_contents($file, '
+		var show, loads, r = {};
+		var document = { cookie: "" }, location = { reload: function () { loads++; } }, kind = "navigate";
+		var performance = { getEntriesByType: function () { return [{ type: kind }]; } };
+		function addEventListener(t, f) { show = f; }
+		function back(cookie, persisted, type) { document.cookie = cookie; kind = type; loads = 0; show({ persisted: persisted }); return loads; }
+		' . preg_replace('~^.*<script>|</script>.*$~s', '', $page) . '
+		[["nothing", "", 1], ["cart", "a=1; pg_nc=1; b=2", 1], ["form", "pg_nc=2", 1], ["other cookie", "xpg_nc=1", 1]].forEach(function (c) { r[c[0]] = [back(c[1], true, "navigate"), back(c[1], false, "back_forward")]; });
+		r.opened = back("pg_nc=1", false, "navigate"); r.reloaded = back("pg_nc=1", false, "reload");
+		performance = null; r.old = [back("pg_nc=1", true), back("pg_nc=1", false)];
+		console.log(JSON.stringify(r));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+
+	pg_assert_same(array('nothing' => array(0, 0), 'cart' => array(1, 1), 'form' => array(0, 0), 'other cookie' => array(0, 0),
+		'opened' => 0, 'reloaded' => 0, 'old' => array(1, 0)), json_decode(implode("\n", $out), true), implode("\n", $out));
 }
 
 // The first reason given is kept, cleaned to a header-safe word.
@@ -757,7 +852,7 @@ function test_page_cache_ws_change_dirties()
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
 		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
 		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
-		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval',
+		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval', 'memory_record',
 		'board_column', 'board_statuses', 'board_field', 'board_import',
 		'glossary_term', 'translation_update', 'group_members');
 

@@ -191,3 +191,14 @@ function test_ws_bulk_orders_refusal()
 	pg_assert_true(ws_bulk_work_refusal(array('type' => 'order', 'ids' => array(7, 8)), array('order:7'), array('orders:read')) !== '', 'an id it did not read');
 	pg_assert_same('', ws_bulk_work_refusal(array('type' => 'order', 'ids' => array(7)), array('order:7'), array('orders:read')));
 }
+
+// A kind's rules are given when a request is about it (ai_change_kinds.php).
+function test_ws_bulk_orders_guide_given_when_asked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+
+	$kinds = ws_ai_change_kinds_named('Fatura kes ve etiketle: bugünün ödenen siparişleri', ws_change_types());
+
+	pg_assert_true(in_array('order', ws_ai_change_kinds_bulk($kinds), true), 'the tool holds them from the start');
+	pg_assert_contains("\$has('order') ? ws_bulk_orders_guide()", pg_test_function_source('ws_bulk_guide'), 'and another request gets them with its first call');
+}

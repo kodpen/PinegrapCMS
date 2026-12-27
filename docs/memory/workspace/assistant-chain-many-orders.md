@@ -7,6 +7,7 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 - One bulk card of kind `order`: `action` `update`, `operation` `run`, `value` the steps (`invoice`, `waybill`, `label`, `ship`, comma apart), `ids` or `filter` (status, from, to, paid). `values`: order id => address_id, parcels, ship_date.
 - `includes/workspace/bulk_orders.php`, on the card of rows of tasks (`bulk_work.php`, `assistant-bulk-work.md`): no engine of its own. No application rule, job, leave or automatic tier applies it: a person presses.
 - A row is one step of one order and, for a delivery note, label or shipped mark, of one address. An order's rows stand together in the order they are worked: invoice, delivery note, label, shipped.
+- What the assistant is told of it: `ws_bulk_orders_guide()`, only when a request is about orders (`assistant-change-kinds-on-demand.md`).
 - `from` and `to` are days in the site's time zone, not the server's.
 
 ## What does a row do?

@@ -85,6 +85,11 @@ if ($_POST) {
     $action = (string) ($_POST['erp_action'] ?? '');
     $user_id = (int) $user['id'];
 
+    // These ask the provider; the browser's other requests do not wait for
+    // it. What they leave for the screen is written back before the redirect.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    $item_session = in_array($action, array('align', 'refresh', 'push'), true) ? pg_session_release() : null;
+
     if (($action === 'align') && ($mode === 'linked')) {
 
         // A field's choice is one word; one posted as an array
@@ -208,6 +213,7 @@ if ($_POST) {
         }
     }
 
+    pg_session_settle($item_session);
     go($self_url);
 }
 
