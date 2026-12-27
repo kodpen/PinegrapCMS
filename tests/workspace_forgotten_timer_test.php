@@ -27,7 +27,8 @@ function workspace_forgotten_timer_run($script)
 	return pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
 class db { public static $con = null; }
 $row = array("id" => 5, "task_id" => 12, "user_id" => 7, "started_at" => time() - 20 * 86400, "minutes" => 0, "worked_on" => "2026-12-04", "note" => "", "billable" => 1, "invoice_id" => 0);
-$day = 480; $written = 0; $seen = 0; $told = array(); $settled = array(); $announced = array(); $inserted = 0;
+$day = 480; $written = 0; $seen = 0; $told = array(); $settled = array(); $announced = array(); $inserted = 0; $via = true; $notes_read = "";
+function ws_task_note_via_ready() { global $via; return $via; }
 function e($text) { return addslashes((string) $text); }
 function lang($text) { return is_array($text) ? str_replace(array("{var:1}", "{var:2}"), array_pad((array) $text["vars"], 2, ""), $text["string"]) : $text; }
 function waf_table_has_column($table, $column) { return true; }
@@ -46,7 +47,8 @@ function test_affected() { return 1; }
 function test_insert_id() { return 99; }
 function db_items($sql) { return array(); }
 function db_values($sql) { return array(7); }
-function db_value($sql) { global $row, $written, $seen;
+function db_value($sql) { global $row, $written, $seen, $notes_read;
+	if (strpos($sql, "FROM ws_task_notes") !== false) { $notes_read = $sql; }
 	if (strpos($sql, "user_username") !== false) { return "ayla"; }
 	if (strpos($sql, "MAX(") !== false) { return (strpos($sql, "FROM log") !== false) ? $seen : ""; }
 	 return (strpos($sql, "SUM(minutes)") !== false) ? $written : (((int) $row["billable"] === 2) ? $row["id"] : ""); }
@@ -161,6 +163,24 @@ echo json_encode(array("ask" => ws_task_time_stop($me, 12, "")["ask"], "seen" =>
 
 	pg_assert_same('3:20', $run['ask']['suggest'] ?? $run);
 	pg_assert_same($run['seen'], $run['ask']['seen_at']);
+}
+
+// A note the person's connection wrote does not show them at work; before the
+// upgrade no note says through what it was written.
+function test_forgotten_timer_a_connection_s_note_is_not_the_person_at_work()
+{
+	foreach (array('true' => true, 'false' => false) as $ready => $told) {
+		$run = workspace_forgotten_timer_run('
+$via = ' . $ready . '; ws_task_time_stop($me, 12, "");
+echo json_encode(array("sql" => $notes_read));');
+
+		if ($run === null) {
+			return;
+		}
+
+		pg_assert_contains("sender_kind = 'user'", $run['sql'] ?? '');
+		pg_assert_same($told, strpos($run['sql'] ?? '', 'via_client_id = 0') !== false, 'the column is there: ' . $ready);
+	}
 }
 
 function test_forgotten_timer_with_nobody_to_ask_is_kept_not_billable()
