@@ -364,7 +364,7 @@ function test_site_keeper_plan_cut_each_right()
 		$most = end($offered);
 
 		foreach (array('off', 'read', 'propose', 'apply') as $held) {
-			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
+			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'ready' => 'mend_pages', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
 			$got = ws_keeper_plan_cut($all, site_keeper_plan_test_holder(array('areas' => array($area => $held) + $areas)))['duties'][0]['areas'][$area] ?? 'off';
 			pg_assert_same(ws_assist_area_level_kept($area, $held), $got, $area . ' is no more than ' . $held);
 		}

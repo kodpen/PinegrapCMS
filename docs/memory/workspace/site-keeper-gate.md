@@ -23,7 +23,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - `ws_keeper_tools_not()`, each with its reason: `ask_question`, `load_tools`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory.
 - `test_site_keeper_gate_every_tool_is_held_or_not_given()` is red for a new tool of a job until it is placed: held by the gate, or here.
 - `ws_assist_tool_run()` asks `ws_keeper_call_refused()` once before any tool runs: a new check of a call as a whole goes in there.
-- A page's design (`assist_design.php`) is held by its own area `page_design`; no plan is offered it yet, as it takes the Designer role.
+- A page's design (`assist_design.php`) is held by its own area `page_design`, which only the ready duty "Mend the pages" holds: `site-keeper-page-design.md`.
 - A reading in no area (`own:` in `ws_assist_reading_rows()`: orders, bookings, accounting, campaigns, the store's settings) is off, also for a duty whose `reads` names such a record: `read_site` of orders holds gift cards and commissions too. The record itself is read by `search_records` and `read_record`. What the site watches (`own:watch`) is told to the gate by its kind (`ws_assist_reading_watched()`) and open where `reads` names it.
 
 ## Who decides on a proposal?

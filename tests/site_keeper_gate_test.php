@@ -171,7 +171,7 @@ function test_site_keeper_gate_a_design_is_held_by_its_own_area()
 		return ws_keeper_gate_allows($duty, 'page', $action, $fields, 'page_design', $types);
 	};
 	$page = site_keeper_gate_test_duty();
-	$design = site_keeper_gate_test_duty(array('areas' => array('page_design' => 'propose')));
+	$design = site_keeper_gate_test_duty(array('ready' => 'mend_pages', 'areas' => array('page_design' => 'propose')));
 
 	pg_assert_same(array('off', 'off'), array($ask($page, 'read'), $ask($page, 'design', array('css'))), 'the area of the page\'s details does not reach it');
 	pg_assert_same(array('read', 'propose'), array($ask($design, 'read'), $ask($design, 'design', array('css'))));
