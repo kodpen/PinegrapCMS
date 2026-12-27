@@ -5,7 +5,7 @@ module: stock_holds
 ---
 
 ## Where is it placed? (SH3)
-- `submit_order.php`, once every check has passed (the "if an error or notice exists" way back) and right before the payment switch: `pg_stock_hold_place($stock_hold_order_id)`, for every submit but a payment's return (`pg_payment_is_return_mode()`), with or without a charge.
+- `submit_order.php`, once every check has passed (the "if an error or notice exists" way back) and right before the payment switch: `pg_order_stock_hold_check()` (`includes/fn/order_checks.php`) asks `pg_stock_hold_place()`, for every submit but a payment's return (`pg_payment_is_return_mode()`), with or without a charge.
 - Not placed: the cart is checked again with `check_inventory()`, which now counts the other checkout's hold and cuts or removes the line with its notice; a lock not got (no notice from the check) adds "We're sorry, the availability of an item in your order could not be confirmed…". Logged, nothing charged, back to the checkout page.
 - A payment's return (3-D Secure, a service's page, PayPal) is not held again: the payment may be taken. One that outlived its 15 minutes completes as before and, the stock gone, raises the `oversold` bell (`order-oversold-warning.md`).
 - The return checks neither the stock nor other orders' holds: no line is cut or taken off (`paid-order-stock-gone.md`, #18222).

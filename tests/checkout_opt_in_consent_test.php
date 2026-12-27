@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // The index of the next token from $i that is not whitespace or a comment,
 // moving by $step (1 or -1); -1 when there is none.
 function checkout_opt_in_consent_test_next(array $tokens, $i, $step)
@@ -63,7 +65,7 @@ function checkout_opt_in_consent_test_match(array $text, $i, $step)
 // so braces in strings and comments do not count.
 function checkout_opt_in_consent_test_calls($file)
 {
-	$tokens = token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	$tokens = token_get_all(pg_test_checkout_source($file));
 	$text = array();
 
 	foreach ($tokens as $token) {

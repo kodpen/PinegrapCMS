@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 // A hold row as the module reads it.
 function stock_holds_test_row($order_id, $quantity, $expires_at)
@@ -147,7 +148,7 @@ function test_stock_holds_minutes()
 // The source of a file under pinegrap/.
 function stock_holds_test_source($path)
 {
-	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $path);
+	return pg_test_checkout_source($path);
 }
 
 // The places outside the module that know the holds.
@@ -272,6 +273,7 @@ function test_stock_holds_submit_places_before_payment()
 	pg_assert_same(1, substr_count($submit, 'pg_stock_hold_place('), 'placed once');
 
 	$refused = stock_holds_test_between($submit, '$stock_hold = pg_stock_hold_place(', "header('Location: ");
+	pg_assert_contains("if (\$stock_hold['placed']) {\n            return \$stock_hold;", $refused, 'what is there is held');
 	pg_assert_contains("if (!\$stock_hold['placed']) {", $refused, 'not enough is refused');
 	pg_assert_contains('check_inventory($liveform);', $refused, 'the check cuts or removes the line');
 	pg_assert_contains('$liveform->check_form_notices() == FALSE', $refused, 'a lock not got still gives a notice');

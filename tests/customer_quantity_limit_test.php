@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
@@ -116,7 +118,7 @@ function test_customer_quantity_limit_locks()
 
 function test_customer_quantity_limit_doors()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 	$check = strpos($source, 'pg_customer_quantity_check_order(');
 	pg_assert_true($check !== false, 'the submit asks');
 	pg_assert_true($check < strpos($source, '// if an error or notice exists, then send user back to previous screen'), 'before the shopper is sent back');
@@ -196,7 +198,7 @@ function test_customer_quantity_limit_every_door_loads_the_file()
 		}
 	}
 
-	foreach (array('submit_order.php', 'includes/fn/ecommerce.php: check_quantity', 'includes/api/resources/orders_create.php: api_orders_create', 'includes/api/resources/orders_create.php: api_local_sale_customer_quantities') as $door) {
+	foreach (array('includes/fn/order_checks.php: pg_order_uses_check', 'includes/fn/ecommerce.php: check_quantity', 'includes/api/resources/orders_create.php: api_orders_create', 'includes/api/resources/orders_create.php: api_local_sale_customer_quantities') as $door) {
 		pg_assert_true(in_array($door, $found, true), $door . ' asks');
 	}
 }
