@@ -423,7 +423,7 @@ function test_workspace_flow_assist_list_failed_item()
 	pg_assert_true(ws_assist_list_failed(array(array('status' => 'failed'), array('status' => 'skipped'), array('status' => 'left'))));
 
 	$failed = workspace_flow_assist_list_test_source('ws_assist_request_failed');
-	pg_assert_contains("ws_assist_item_done(\$item, \$stopped ? 'left' : 'failed', (string) \$reason)", $failed);
+	pg_assert_contains("ws_assist_item_done(\$item, \$stopped ? 'left' : 'failed', ws_fail_short(\$reason, 500))", $failed);
 	pg_assert_contains('ws_assist_job_advance((int) $job[\'id\'])', $failed);
 	pg_assert_contains('ws_assist_job_advance((int) $job[\'id\'])', workspace_flow_assist_list_test_source('ws_assist_answered'));
 }

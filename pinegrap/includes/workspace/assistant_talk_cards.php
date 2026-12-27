@@ -472,6 +472,7 @@ function ws_talk_report_screens()
 
     return array(
         'sales'       => array('file' => 'view_order_report.php', 'text' => lang('Open the sales report'), 'icon' => 'bi-graph-up'),
+        'products_sold' => array('file' => 'view_order_report.php', 'text' => lang('Open the sales report'), 'icon' => 'bi-graph-up'),
         'visitors'    => $visitors,
         'traffic'     => $visitors,
         'top_content' => $visitors,
@@ -729,7 +730,8 @@ function ws_talk_change_card($change, $icon)
         $to = (string) ($field['to'] ?? '');
         $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
             + (isset($field['steps']) ? array('steps' => $field['steps']) : array())
-            + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array());
+            + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array())
+            + (isset($field['picture']) ? array('picture' => $field['picture'], 'about' => (string) ($field['about'] ?? '')) : array());
 
         $cut = $cut || !empty($field['cut']);
 
@@ -786,6 +788,13 @@ function ws_talk_change_card($change, $icon)
                 'string' => !empty($bulk['create']) ? '{var:1} made · {var:2} left out · {var:3} could not be made' : '{var:1} changed · {var:2} left as they were · {var:3} could not be changed',
                 'vars'   => array((int) ($progress['done'] ?? 0), (int) ($progress['skipped'] ?? 0), (int) ($progress['failed'] ?? 0)),
             ));
+        }
+
+        // Nothing written, or some that could not be: said on the folded line.
+        if (($status === 'applied') && is_array($progress)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+            $outcome = ws_bulk_outcome($progress, !empty($bulk['create']));
+            $line .= ($outcome !== '') ? ' · ' . $outcome : '';
         }
 
         if (($status === 'applying') && is_array($progress)) {
@@ -902,6 +911,7 @@ function ws_talk_change_card($change, $icon)
         'note'        => $note,
         // The note says what a bulk change came to.
         'outcome'     => $bulk && ($status !== 'pending'),
+        'nothing'     => ($status === 'applied') && is_array($progress) && ((int) ($progress['done'] ?? 0) === 0),
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,
@@ -1310,7 +1320,8 @@ function ws_talk_flow_notes($row)
  *                          of pictures, a row a card of work) |
  *                          apply_row:<row> (one row of a card of work) |
  *                          apply:<key>,<key> (applied with what the person
- *                          set on the card, change_choices.php)
+ *                          set on the card, change_choices.php; what they
+ *                          typed as <key>=<text>, URL-encoded)
  * @return array ok, error, card (ws_talk_change_card() as it stands after),
  *               cards (all of the answer's, where another change names this
  *               new record: change_new.php);
@@ -1326,9 +1337,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     if (preg_match('/^(take_out|apply_row):([0-9]{1,10})$/', (string) $decision, $match)) {
         $decision = $match[1];
         $given = array('field' => $decision, 'value' => $match[2]);
-    } elseif (preg_match('/^apply:([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9})$/D', (string) $decision, $match)) {
+    } elseif (preg_match('/^apply:([a-z_]{1,40}(?:=[^,]{0,3000})?(?:,[a-z_]{1,40}(?:=[^,]{0,3000})?){0,9})$/D', (string) $decision, $match)) {
         $decision = 'apply';
-        $given = array('choices' => explode(',', $match[1]));
+        $given = array('choices' => array_map('rawurldecode', explode(',', $match[1])));
     } elseif (preg_match('/^for_good(?::([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9}))?$/D', (string) $decision, $match)) {
         $decision = 'for_good';
         $given = array('for_good' => 1) + (isset($match[1]) ? array('choices' => explode(',', $match[1])) : array());

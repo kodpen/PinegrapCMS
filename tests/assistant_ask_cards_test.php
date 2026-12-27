@@ -70,6 +70,8 @@ function assistant_ask_cards_samples()
 		'chain'      => array('ask' => pg_test_chain_card(), 'done' => pg_test_chain_card(array('state' => 'done', 'applied' => 2, 'next' => 0, 'can_apply' => false, 'can_leave' => false, 'decided' => '15:24'), 'done')),
 		// Set up, its card goes away.
 		'setup'      => array('ask' => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => 'With the site\'s key.', 'missing' => 'the key', 'href' => '#x')), 'done' => null),
+		// Decided in place: its node is painted again (test_assistant_ask_cards_field()).
+		'door'       => array('ask' => array('agent' => 1, 'mark' => 'm', 'title' => 'Scout asks for a push door', 'picture' => '', 'host' => 'api.anthropic.com', 'path' => '/v1/fire', 'reason' => '<b>No</b> https://x.example', 'words' => array('does' => 'd', 'address' => 'Address', 'reason' => 'Reason', 'token' => 'Token', 'help' => 'Wakes it once.', 'save' => 'Save', 'dismiss' => 'Dismiss', 'empty' => 'Enter it.', 'failed' => 'f', 'open' => 'Show the card')), 'done' => null),
 	);
 }
 
@@ -99,7 +101,7 @@ function assistant_ask_cards_drawn()
 
 	$scripts = '';
 
-	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_chain', 'pg_assistant_cards') as $name) {
+	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_chain', 'pg_assistant_cards', 'workspace_agent_door') as $name) {
 		$scripts .= assistant_ask_cards_source('assets/js/' . $name . '.js') . "\n";
 	}
 
@@ -139,12 +141,20 @@ var words = {apply: "Apply", dismiss: "Dismiss", undo: "Undo", compare: "Compare
 	apply_all: "Apply all ({n})", dismiss_all: "Dismiss all", bulk_title: "{n} changes are waiting", bulk_does: "At once.", bulk_dismiss: "Dismisses.",
 	leave_ask: "May it?", leave_line: "Without asking.", leave_job: "For this job", leave_once: "This time", leave_no: "No", leave_given: "Given.", leave_back: "Take it back", leave_taken: "Taken."};
 var none = function () { return new Promise(function () {}); };
+var door = {sent: []};
 var draw = {
 	leave: function (data) { return window.pgAssistantCards.leave(data, words, none); },
 	permission: function (data) { return window.pgAssistantPermission.card(data, none); },
 	chain: function (data) { return window.pgAssistantChain.card(data, {}); },
 	setup: function (data) { return window.pgAssistantSetup.card(data, {title: "{name} is not set up", provider: "Provider", missing: "Missing", set_up: "Set it up", close: "Close", admin: "a"}, function () {}); },
 	feedback: function (data) { return window.pgAssistantFeedback.card(data, none); },
+	door: function (data) {
+		door.view = {doorAsks: {items: [data]}, tab: "messages", composerWrap: new Node("div")};
+		door.view.composerWrap.querySelector = function () { return this.children[0] || null; };
+		door.view.composerWrap.insertBefore = function (node) { this.children.unshift(node); };
+		window.PGWsAgentDoor.hold(door.view, function (action, body) { door.sent.push([action, body]); return {then: function (yes, no) { door.yes = yes; door.no = no; }}; });
+		return door.view.composerWrap.children[0].children[0];
+	},
 	bulk: function (data) {
 		return window.pgAssistantCards.under({id: 8, cards: [samples.change.ask, samples.setting.ask], bulk: data}, words, none, none).list("pg-assistant-card").filter(function (one) { return one.attrs["data-ask"] === "bulk"; })[0];
 	}
@@ -182,6 +192,38 @@ out.kinds.forEach(function (kind) {
 	told.press = body.all().filter(function (one) { return one.tagName === "button" || one.tagName === "textarea"; }).length;
 	out.done[kind] = told;
 });
+// The card's field, through an empty press, a refusal, Enter and the answer.
+(function () {
+	var node = draw.door(samples.door.ask);
+	var input = node.all().filter(function (one) { return one.tagName === "input"; })[0];
+	var label = node.list("pg-field-label")[0];
+	var error = node.list("pg-field-error")[0];
+	var field = {type: input.type, label: label.htmlFor === input.id, tied: false, marks: input.attrs, before: input.value || ""};
+	var enter = function () { input.on.keydown({key: "Enter", preventDefault: function () {}}); };
+	input.value = "";
+	enter();
+	field.empty = [error.textContent, door.sent.length];
+	input.value = "tok-1";
+	window.PGWsAgentDoor.hold(door.view, null);
+	field.same = node.all().indexOf(input) >= 0 && input.value === "tok-1" && door.view.composerWrap.children[0].children[0] === node;
+	enter();
+	field.sent = door.sent[0];
+	field.after = [input.value, input.disabled];
+	enter();
+	field.twice = door.sent.length;
+	door.no(new Error("HTTP 401"));
+	field.refused = [error.textContent, error.hidden, input.value, input.disabled, input.attrs["aria-invalid"]];
+	field.help = node.list("pg-field-help").map(function (one) { return [one.textContent, input.attrs["aria-describedby"].split(" ").indexOf(one.id) >= 0]; })[0];
+	field.tied = input.attrs["aria-describedby"].split(" ").indexOf(error.id) >= 0;
+	input.value = "tok-2";
+	enter();
+	door.yes({state: "saved", line: "Saved by Zehra"});
+	field.decided = [node.className, node.all().filter(function (one) { return one.tagName === "input"; }).length, node.find("pg-assistant-card-done").textContent];
+	field.kept = JSON.stringify(node.askField || null);
+	field.reason = samples.door.ask.reason;
+	field.shown = node.textContent.indexOf(field.reason) >= 0;
+	out.field = field;
+}());
 console.log(JSON.stringify(out));
 JS
 	);
@@ -234,6 +276,59 @@ function test_assistant_ask_cards_walk_the_register()
 	pg_assert_same(array('Apply all (2)', 'Dismiss all'), $drawn['ask']['bulk']['words']);
 }
 
+// The one field a card may ask with: named, tied to its error, the same node
+// while the card waits, emptied as it is sent, gone once it is decided.
+function test_assistant_ask_cards_field()
+{
+	$drawn = assistant_ask_cards_drawn();
+
+	if ($drawn === null) {
+		return;
+	}
+
+	$field = $drawn['field'];
+	pg_assert_same('password', $field['type']);
+	pg_assert_true($field['label'], 'a label bound to it');
+	pg_assert_true($field['tied'], 'the error is tied to it');
+	pg_assert_same(array('new-password', ''), array($field['marks']['autocomplete'], $field['marks']['data-pg-secret']));
+	pg_assert_same(array('Wakes it once.', true), $field['help'], 'said before the press');
+	pg_assert_same('', $field['before'], 'never filled');
+	pg_assert_same(array('Enter it.', 0), $field['empty']);
+	pg_assert_true($field['same'], 'held again, the node and what is typed stay');
+	pg_assert_same(array('ws_agent_door_ask_token', array('agent_id' => 1, 'mark' => 'm', 'routine_token' => 'tok-1')), $field['sent'], 'Enter presses Save');
+	pg_assert_same(array('', true), $field['after'], 'emptied as it is sent');
+	pg_assert_same(1, $field['twice'], 'one press on its way');
+	pg_assert_same(array('HTTP 401', false, '', false, 'true'), $field['refused']);
+	pg_assert_same(0, $field['decided'][1], 'decided: no field');
+	pg_assert_contains('Saved by Zehra', $field['decided'][2]);
+	pg_assert_same('null', $field['kept']);
+	pg_assert_true($field['shown'], 'the reason is plain text');
+
+	// api() keeps the body of an action that ends in _save.
+	pg_assert_same(0, preg_match('/_save[\'"]/', assistant_ask_cards_source('assets/js/workspace_agent_door.js')));
+}
+
+// "Watch my screen", the page reader and the fill all ask one function what
+// they never read: the field is one of those.
+function test_assistant_ask_cards_field_is_never_read()
+{
+	$watch = assistant_ask_cards_source('assets/js/pg_assistant_watch.js');
+	pg_assert_same(1, preg_match('/    var SECRET_NAME = .*;/', $watch, $name));
+	pg_assert_same(1, preg_match('/    function secretPart\(.*?\n    }\n/s', $watch, $part));
+	pg_assert_same(1, preg_match('/    function secretField\(.*?\n    }\n/s', $watch, $secret));
+	pg_assert_contains('told.secret(', assistant_ask_cards_source('assets/js/pg_assistant_fill.js'));
+	$file = tempnam(sys_get_temp_dir(), 'pgsecret');
+	file_put_contents($file, $name[0] . $part[0] . $secret[0] . 'function f(type, marked) { return {type: type, name: "", id: "pg_assistant_ask_field_1", getAttribute: function () { return "new-password"; }, closest: function () { return marked ? {} : null; }}; }'
+		. 'console.log(JSON.stringify([secretField(f("password", false)), secretField(f("text", true))]));');
+	$lines = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $status);
+	unlink($file);
+
+	if ($status === 0) {
+		pg_assert_same('[true,true]', end($lines));
+	}
+}
+
 // Decided: one line, no yes and no no, an arrow that opens it to read.
 function test_assistant_ask_cards_decided_fold()
 {
@@ -243,7 +338,7 @@ function test_assistant_ask_cards_decided_fold()
 		return;
 	}
 
-	foreach (array_diff(assistant_ask_cards_kinds(), array('bulk', 'fill', 'setup')) as $kind) {
+	foreach (array_diff(assistant_ask_cards_kinds(), array('bulk', 'fill', 'setup', 'door')) as $kind) {
 		$card = $drawn['done'][$kind];
 		pg_assert_same($kind, $card['ask']);
 		pg_assert_same(array(), $card['ranks'], $kind . ': no button that decides');

@@ -67,14 +67,17 @@
 .pg-assistant-past-heads > .pg-text-meta {
   margin: 0;
 }
-/* The search field and why a pin could not be written, above the list. */
+/* The search field and what "Save as note" came to, above the list. */
 .pg-assistant-past-find {
   flex: none;
   width: auto;
   margin: 0 16px 8px;
 }
 .pg-assistant-past-told {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   padding: 0 16px 8px;
 }
 .pg-assistant-past-told:empty {

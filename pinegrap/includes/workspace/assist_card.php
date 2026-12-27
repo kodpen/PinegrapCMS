@@ -989,6 +989,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
                 }
             }
         }
+
+        // A failed job's line says the assistant's reason whole.
+        if ((string) $job['status'] === 'failed') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $job['error'] = ws_fail_job_said($job);
+        }
+
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
         // The hand-over and the second pair of eyes (assist_second.php).
         $card = ws_assist_second_card($card, $job);

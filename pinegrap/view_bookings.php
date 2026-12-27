@@ -76,7 +76,12 @@ foreach (array('day' => array(lang('Day'), 'bi-calendar-day'), 'week' => array(l
     $bookings_views .= '<a class="btn btn-text theme-secondary' . ($bookings_active ? ' active' : '') . '"' . ($bookings_active ? ' aria-current="page"' : '') . ' href="' . h(pg_booking_agenda_link($bookings_state, array('view' => $bookings_key))) . '"><i class="bi ' . $bookings_label[1] . ' me-1" aria-hidden="true"></i>' . h($bookings_label[0]) . '</a>';
 }
 
-$bookings_new_query = array_filter(array('staff_id' => $bookings_staff_id, 'date' => ($bookings_view === 'day') ? $bookings_period['date'] : ''));
+$bookings_new_query = array_filter(array('staff_id' => max(0, $bookings_staff_id), 'date' => ($bookings_view === 'day') ? $bookings_period['date'] : ''));
+
+// The booking form names "no staff member" with a 0 of its own.
+if ($bookings_staff_id === PG_BOOKING_AGENDA_UNSTAFFED) {
+    $bookings_new_query['staff_id'] = 0;
+}
 
 // The list view's sort: a heading click sorts in the browser and is kept
 // the way every printed list keeps it.
@@ -108,6 +113,10 @@ if ($bookings_scope === null) {
 
     foreach ($bookings_staff as $bookings_member) {
         $bookings_options .= '<option value="' . (int) $bookings_member['id'] . '"' . (($bookings_member['id'] === $bookings_staff_id) ? ' selected' : '') . '>' . h(pg_booking_agenda_staff_label($bookings_staff, $bookings_member['id'])) . '</option>';
+    }
+
+    if (($bookings_staff_id === PG_BOOKING_AGENDA_UNSTAFFED) || pg_booking_agenda_unstaffed_used()) {
+        $bookings_options .= '<option value="' . PG_BOOKING_AGENDA_UNSTAFFED . '"' . (($bookings_staff_id === PG_BOOKING_AGENDA_UNSTAFFED) ? ' selected' : '') . '>' . h(lang('No staff member')) . '</option>';
     }
 
     $bookings_staff_select = '
@@ -236,7 +245,7 @@ if ($bookings_view === 'list') {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Bookings'), array(
     lang('Period') => $bookings_heading,
-    lang('Staff')  => ($bookings_staff_id > 0) ? pg_booking_agenda_staff_label($bookings_staff, $bookings_staff_id) : '',
+    lang('Staff')  => ($bookings_staff_id !== 0) ? pg_booking_agenda_staff_label($bookings_staff, max(0, $bookings_staff_id)) : '',
 ));
 
 echo

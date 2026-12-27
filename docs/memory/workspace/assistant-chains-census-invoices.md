@@ -7,12 +7,12 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## What holds for every line?
 - Right: `validate_erp_access()`; forms that write also ask `write`. The `erp_*` functions ask no right, run without the screen and answer `success`, `error`. The log line is the screen's own.
-- Kinds: `erp_quote` alone (`includes/workspace/changes.php`), create and `invoice`. No kind reaches an invoice, so the `invoice_id` the quote's writer returns is where every chain stops today.
+- Kinds: `erp_quote` (create, `invoice` and the moves below) and `erp_invoice` (draft, issue, e-document, e-mail: `assistant-chain-invoice.md`). A quote's invoice is not yet continued by those steps in one chain; editing, deleting and cancelling an invoice have no kind.
 
 ## A quote: written, mailed, accepted?
 - Write: `erp_quote_save()` (`includes/erp/quotes.php`); kind: there, at most 100 lines.
-- Accept, reject, open again, cancel: `erp_quote_set_status()`. Refuses a move that cannot follow; an invoiced quote moves no more. Mails nobody. Way back: `open`. No kind.
-- E-mail: `erp_quote_mail_send()`, at once with the PDF; the address is never filled in for the caller. The guest link is put together by the screen: `erp_quote_link_issue()`, the mail, then `erp_quote_link_revoke()` or `erp_quote_link_drop()`. No kind.
+- Accept, reject, open again, cancel: `erp_quote_set_status()`. Refuses a move that cannot follow; an invoiced quote moves no more. Mails nobody. Way back: `open`. Kind: there but for cancel (`assistant-chain-quote-moves.md`).
+- E-mail: `erp_quote_mail_send()`, at once with the PDF; the address is never filled in for the caller. With the guest link: `erp_quote_mail_send_linked()`. Kind: there.
 
 ## Quote to invoice?
 - `erp_quote_to_invoice()` makes a draft. Refuses a rejected, cancelled or invoiced quote, but not an open one: a chain asks for acceptance itself. Way back: delete the draft. Kind: there.

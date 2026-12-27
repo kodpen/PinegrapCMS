@@ -200,13 +200,6 @@ if ($_POST) {
     }
 
     if ($action === 'mail') {
-        // The e-mail may carry a new guest link. It replaces the live one
-        // only once the e-mail has gone: a refused address or a failed send
-        // drops the new link and leaves the customer's earlier link working.
-        $link_url = '';
-        $link_id = 0;
-        $had_link = false;
-
         // An e-mail that did not go gives back what was typed, the guest
         // link switch included: sent again without it, the customer would
         // get a quote with no way to accept it.
@@ -219,35 +212,16 @@ if ($_POST) {
             );
         };
 
-        if (!empty($_POST['mail_guest_link'])) {
-            $had_link = (erp_quote_link_live($quote_id) !== null);
-            $issued = erp_quote_link_issue($quote_id, (int) $user['id'], false);
-
-            if (!$issued['success']) {
-                $keep_mail_draft();
-                $liveform->mark_error('_error', h($issued['error']));
-                $go_card('mail');
-            }
-
-            $link_url = erp_quote_link_url($issued['token']);
-            $link_id = (int) $issued['id'];
-        }
-
-        $sent = erp_quote_mail_send($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], $link_url);
+        $sent = erp_quote_mail_send_linked($quote_id, (string) ($_POST['mail_to'] ?? ''), (string) ($_POST['mail_subject'] ?? ''), (string) ($_POST['mail_message'] ?? ''), (int) $user['id'], !empty($_POST['mail_guest_link']));
 
         if (!$sent['success']) {
-            if ($link_id > 0) {
-                erp_quote_link_drop($quote_id, $link_id);
-            }
             $keep_mail_draft();
-            $liveform->mark_error('_error', h($sent['error']) . (($link_id > 0) ? ' ' . h(lang('No new guest link was made; the earlier guest link, if any, still works.')) : ''));
+            $liveform->mark_error('_error', h($sent['error'] . ($sent['link_dropped'] ? ' ' . lang('No new guest link was made; the earlier guest link, if any, still works.') : '')));
             $go_card('mail');
         }
 
-        if ($link_id > 0) {
-            erp_quote_link_revoke($quote_id, $link_id);
-            erp_quote_link_log_issued((string) $quote['full_number']);
-            $liveform->add_notice(h($had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
+        if ($sent['linked']) {
+            $liveform->add_notice(h($sent['had_link'] ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')));
             $go_card('mail');
         }
 

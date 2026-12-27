@@ -8,7 +8,7 @@ description: propose_change names each kind of change in one line and gives a ki
 - Now each kind has one line (key, actions, label) and only the kinds a request is about have their fields and rules in the tool: `includes/workspace/ai_change_kinds.php`.
 
 ## Which kinds does a request start with?
-- `ws_ai_change_kinds_start()`, once, into the state's `change_kinds`: the records its line tags, the record its screen shows, a task's own two kinds on a task, the kinds its words name, else those of the earlier line it goes on with. Together at most 9,000 characters.
+- `ws_ai_change_kinds_start()`, once, into the state's `change_kinds`: the records its line tags, the record its screen shows, a task's own two kinds on a task, the kinds its words name, else those of the earlier line it goes on with. Together at most 8,300 characters.
 - Words are matched as word beginnings against the kind's label, its key and `ws_ai_change_kinds_words()`. A product named for its stock starts with the kind stock alone.
 
 ## What of any other kind?

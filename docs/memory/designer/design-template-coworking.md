@@ -1,6 +1,6 @@
 ---
 name: design-template-coworking
-description: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+description: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, rooms and desks booked online, memberships in the shop, pcw- look, tests.
 ---
 
 ## What does it ship?
@@ -13,10 +13,10 @@ description: Coworking template (pinegrap-coworking): spaces and events as colle
 
 ## Which shipped features does it reuse? (no new schema, module or behaviour)
 - Spaces and events are collections: samples seeded from parts.php, events dated from today on.
-- Meeting rooms by the hour: `book_online` places the booking widget's starter (a room is a booking service of capacity 1, `commerce/bookings-model.md`); it and `tour` link each other ([[booking-templates]]).
+- `book_online` books the two meeting rooms by the hour and a day desk (forty desks), none with a staff member ([[booking-without-staff]]); it and `tour` link each other ([[booking-templates]]).
 - Tours, office enquiries and event sign-ups are requests as the Gym's ([[design-template-gym]]): `?plan=` / `?space=` / `?event=`, tour date `min_date` today, office-only status, messages on the Comments widget, `submitter_only` view, own and staff lists.
 - Membership: the plans page links the tour and stands without the shop. With it, the page lists the plans on sale; products (`membership_days` 1 for a day pass, else 30; a monthly subscription: [[design-template-coworking-calendar-renewal]]) renew the buyer's membership and the `members` folder (access `membership`) holds the members' area, as Courses ([[design-template-courses]]). Only shop pages, `address_book` and the listings need the shop; My Account links the members' area only with it.
-- Not built: live desk availability, door access, room credits, hourly invoicing, member profiles, virtual mail.
+- Not built: a floor plan of free desks, door access, room credits, hourly invoicing, member profiles, virtual mail.
 
 ## What is the pcw- look?
 - `pcw-brand`, `pcw-display`, `pcw-eyebrow`, `pcw-hero`, `pcw-lift`, `pcw-price`; field ids `cw-`. Space Grotesk headings, Inter body. Look `modern-sharp`, palette `coral`, order 119 (115 is Pharmacy's), icon `bi-laptop`. No `opacity-*` on text ([[design-template-text-contrast]]). No fixed date, year or month in the sample.

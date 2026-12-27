@@ -8,7 +8,8 @@
  * its name and its pin. The api.php actions assistant_conversations,
  * assistant_conversation, assistant_conversation_rename and
  * assistant_conversation_pin answer with them (includes/panel/assistant.php);
- * the search is assistant_conversations_search.php.
+ * the search is assistant_conversations_search.php, "Save as note"
+ * assistant_conversations_note.php.
  *
  * Whose a conversation is and which lines it holds is asked of
  * assistant_conversations.php alone; nothing here takes a talk or a line id
@@ -207,6 +208,23 @@ function ws_conversation_files_seen($viewer, $ids)
 }
 
 /**
+ * The files an answer made, of one line. Pure.
+ *
+ * @param array $line ws_talk_view_lines() line
+ * @return int[]
+ */
+function ws_conversation_line_files($line)
+{
+    $ids = array();
+
+    foreach (array('pictures', 'designs', 'videos', 'pages') as $kind) {
+        $ids = array_merge($ids, array_column((array) ($line[$kind] ?? array()), 'file_id'));
+    }
+
+    return $ids;
+}
+
+/**
  * A proposal's card with nothing to press: its title, its state and its
  * first rows as plain words. Pure but for lang().
  *
@@ -331,9 +349,7 @@ function ws_conversation_page($viewer, $parts, $before_id = 0)
     $ids = array();
 
     foreach ($page['lines'] as $line) {
-        foreach (array('pictures', 'designs', 'videos', 'pages') as $kind) {
-            $ids = array_merge($ids, array_column((array) ($line[$kind] ?? array()), 'file_id'));
-        }
+        $ids = array_merge($ids, ws_conversation_line_files($line));
     }
 
     $seen = ws_conversation_files_seen($viewer, $ids);
@@ -480,6 +496,8 @@ function ws_conversations_words()
         'pin'       => ws_conversations_linked() ? lang('Pin') : '',
         'unpin'     => lang('Unpin'),
         'pinned'    => lang('Pinned'),
+        'note'      => ws_notes_ready() ? lang('Save as note') : '',
+        'note_open' => lang('Open the note'),
         'name'      => lang('Name of the conversation'),
         'back_now'  => lang('Back to now'),
         'edited'    => lang('edited'),

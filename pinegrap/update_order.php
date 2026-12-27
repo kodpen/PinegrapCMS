@@ -481,7 +481,7 @@ function update_order($request, $locked = false) {
         // box asks for it, as the shipping e-mail goes then too. No webhook,
         // text or WhatsApp message, which say a number was recorded.
         if ($flows_only) {
-            pg_event_record('order.shipped', $shipped_payload + array('untracked' => 1));
+            pg_event_record('order.shipped', pg_event_order_follow('order.shipped', $shipped_payload) + array('untracked' => 1));
             continue;
         }
 

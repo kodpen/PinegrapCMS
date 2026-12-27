@@ -49,6 +49,14 @@ function pg_panel_ws($request, $action)
         respond(ws_model_test_action($action, $request));
     }
 
+    // The card an agent's request for a push door puts over a channel's
+    // message box. Before the answers kept for a write sent again: its body
+    // holds a token.
+    if (in_array($action, array('ws_agent_door_ask_token', 'ws_agent_door_ask_dismiss'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+        respond(ws_agent_door_ask_action($action, $request));
+    }
+
     // The models a provider lists, for a model assistant's form.
     if ($action === 'ws_model_list') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');

@@ -24,7 +24,7 @@ module: order_follow_names
 - The date stays while money is left to give back, once the exchange order is cancelled, and for a return that only wishes an exchange.
 
 ## Why is the answer read for all rows at once?
-- `pg_return_exchange_rows()` (through `pg_return_rows_exchanged()`) reads the exchange orders and the lines in five queries for the whole list and asks `pg_return_refund_estimate()`. A refund plan a row cost about 10 to 14 queries: the Returns list with 62 exchanged returns 665 queries, now 68; an order page with 20 of them 467, now 212 (209 before the feature).
+- `pg_return_exchange_rows()` (through `pg_return_rows_exchanged()`) reads the exchange orders and the lines in five queries for the whole list and asks `pg_return_refund_estimate()`. A refund plan a row cost about 10 to 14 queries: the Returns list with 62 exchanged returns 665 queries, now 68; an order page with 20 of them 467, now 212 (209 before the feature). (confirmed 2, 2026-12-27)
 - The plan is still asked for one row where the lines alone do not give the figure: an order with an ERP invoice, a set with a kept part, an order an open move of the base currency has not reached. Making the refund always asks the plan.
 - Compared on a sandbox with a discount, a tax and one cent more or less paid: the two answers were the same.
 

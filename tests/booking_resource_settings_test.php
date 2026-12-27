@@ -99,6 +99,41 @@ function test_booking_resource_settings_old_twin_names_refuse_nothing()
 	pg_assert_same(array(4), array_keys($answer['rows']));
 }
 
+function test_booking_resource_settings_names_count_on()
+{
+	$taken = array('desk 2' => true, 'desk' => true);
+
+	pg_assert_same(array('Room'), pg_booking_resource_names(' Room ', 1, $taken), 'one alone keeps its name');
+	pg_assert_same(array('Desk 3'), pg_booking_resource_names('Desk', 1, $taken), 'but for one in use');
+	pg_assert_same(array('Desk 1', 'Desk 3', 'Desk 4'), pg_booking_resource_names('Desk', 3, $taken), 'a number in use is passed over');
+	pg_assert_same(array('Room 101', 'Room 102'), pg_booking_resource_names('Room 101', 2, $taken), 'a number at the end counts on');
+	pg_assert_same(array('A-09', 'A-10'), pg_booking_resource_names('A-09', 2, $taken), 'its zeros stay');
+	pg_assert_same(array('Çalışma 1', 'Çalışma 3'), pg_booking_resource_names('Çalışma', 2, array('çalışma 2' => true)));
+
+	$long = pg_booking_resource_names(str_repeat('ş', 100), 100, array());
+	pg_assert_same(100, count(array_unique($long)), 'a long name still gets a hundred of its own');
+	pg_assert_true(mb_strlen($long[99], 'UTF-8') <= 100, 'and fits the column');
+}
+
+function test_booking_resource_settings_how_many()
+{
+	$new = function ($row) {
+		return booking_resource_settings_test_check(array('new' => $row + array('name' => 'Room', 'enabled' => '1')));
+	};
+
+	pg_assert_same(array('Room 3', 'Room 4', 'Room 5'), $new(array('count' => '3'))['new']['names'], 'on from the rooms there are');
+	pg_assert_true(!isset($new(array('count' => '1'))['new']['names']), 'one is added under its name');
+	pg_assert_same(100, count($new(array('count' => '100'))['new']['names']));
+
+	foreach (array('0', '101', '', 'x', '2.5', array('2')) as $count) {
+		pg_assert_same(array(array('new', 'count', 'count')), $new(array('count' => $count))['errors']);
+	}
+
+	// A twin name is no fault when several are numbered.
+	pg_assert_same(array(), $new(array('count' => '2', 'name' => 'Çelik'))['errors']);
+	pg_assert_same(array(array('new', 'name', 'twice')), $new(array('count' => '1', 'name' => 'çelik'))['errors']);
+}
+
 function test_booking_resource_settings_places()
 {
 	$stored = booking_resource_settings_test_rows();
