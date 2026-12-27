@@ -56,11 +56,13 @@ function ws_ai_br_kinds($ready = null)
                 'enabled'         => array('bool', 0, lang('Can be booked'), 'enabled'),
                 'customer_sees'   => array('bool', 0, lang('Name it to the customer'), 'customer_sees'),
                 'position'        => array('int', array(1, 65535), lang('Place in the list'), '__position'),
-                'days_out_of_use' => array('lines', array(1000, 40), lang('Days out of use'), '__days'),
+                'days_out_of_use' => array('lines', array(1000, 60), lang('Days out of use'), '__days'),
+                // Turned into days_out_of_use before anything is kept (ws_ai_br_sent()).
+                'closed_hours'    => array('lines', array(1000, 60), lang('Closed hours'), ''),
             ),
-            'tier3'      => array('name', 'enabled', 'customer_sees', 'position', 'days_out_of_use'),
+            'tier3'      => array('name', 'enabled', 'customer_sees', 'position', 'days_out_of_use', 'closed_hours'),
             'ask_always' => true,
-            'guide'      => 'A room or device bookings take (read_module booking_rooms, or GET /bookings/resources). A new one is on and named to the customer unless said otherwise. It is never deleted: enabled false takes it out of use. position is its place from 1; of a need the first free one is taken. days_out_of_use is the whole list, a line each: "2027-03-02", "2027-03-02 to 2027-03-05", or with the hours it is still in use, "2027-03-02 09:00-12:00"; an empty list for none. Which service needs it is kind booking_needs',
+            'guide'      => 'A room or device bookings take (read_module booking_rooms, or GET /bookings/resources). A new one is on and named to the customer unless said otherwise. It is never deleted: enabled false takes it out of use. position is its place from 1; of a need the first free one is taken. To close it for some hours (maintenance, 09:00-12:00) give closed_hours, a line each: "2027-03-02 09:00-12:00", "2027-03-02 to 2027-03-05 20:00-24:00", or the day alone to close it whole; the site keeps the rest open and the other days as they are, so never turn the hours round yourself. days_out_of_use is the whole list, a line each: "2027-03-02" closed all day, "2027-03-02 to 2027-03-05", or "2027-03-02 open 09:00-12:00" closed but for those hours; an empty list for none. Which service needs it is kind booking_needs',
         ),
         'booking_needs' => array(
             'label'      => lang('What a service needs'),
@@ -106,6 +108,23 @@ function ws_ai_br_load()
 }
 
 /**
+ * The rules of a room's days alone, without the rest of the API.
+ *
+ * @return void
+ */
+function ws_ai_br_rules_load()
+{
+    // The routes' file opens only behind the API's own gate.
+    if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
+        define('PG_API_PANEL', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/booking_rooms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+}
+
+/**
  * The days out of use from today on as lines, each read back by
  * ws_ai_br_days(). Pure.
  *
@@ -116,28 +135,151 @@ function ws_ai_br_load()
 function ws_ai_br_day_lines($exceptions, $today)
 {
     return array_map(function ($row) {
+        // A time box shows the end of the day as 00:00.
         return $row['from'] . (($row['to'] !== '') ? ' to ' . $row['to'] : '')
-            . (($row['open'] !== '') ? ' ' . $row['open'] . '-' . $row['close'] : '');
+            . (($row['open'] !== '') ? ' open ' . $row['open'] . '-' . (($row['close'] === '00:00') ? '24:00' : $row['close']) : '');
     }, pg_booking_settings_exception_rows($exceptions, $today));
 }
 
 /**
  * Lines of days as the route takes them. A line that reads as none is given
- * as it is, for the route's check to refuse. Pure.
+ * as it is, for the route's check to refuse; so is one that says "closed"
+ * where open hours are read, and the other way round. Pure.
  *
- * @param mixed $lines
- * @return array[] day, last_day, hours
+ * @param mixed  $lines
+ * @param string $hours open_hours (days_out_of_use) or hours (closed_hours)
+ * @return array[] day, last_day, $hours
  */
-function ws_ai_br_days($lines)
+function ws_ai_br_days($lines, $hours = 'open_hours')
 {
-    return array_map(function ($line) {
-        if (!preg_match('/^(\S+)(?:\s+(?:to|-|–)\s+(\d{4}-\d\d-\d\d))?(?:\s+(\d\d?:\d\d)\s*[-–]\s*(\d\d?:\d\d))?$/u', trim((string) $line), $match)) {
+    $word = ($hours === 'open_hours') ? 'open' : 'closed';
+
+    return array_map(function ($line) use ($hours, $word) {
+        if (!preg_match('/^(\S+)(?:\s+(?:to|-|–)\s+(\d{4}-\d\d-\d\d))?(?:\s+(?:' . $word . '\s+)?(\d\d?:\d\d)\s*[-–]\s*(\d\d?:\d\d))?$/iu', trim((string) $line), $match)) {
             return array('day' => (string) $line);
         }
 
         return array('day' => $match[1], 'last_day' => $match[2] ?? '')
-            + (isset($match[3]) ? array('hours' => array(array('from' => $match[3], 'until' => $match[4]))) : array());
+            + (isset($match[3]) ? array($hours => array(array('from' => $match[3], 'until' => $match[4]))) : array());
     }, array_values((array) $lines));
+}
+
+/**
+ * The fields of a room as they are kept: closed_hours taken out of the days
+ * the room has, or of the list sent beside it, so the card, its check against
+ * the stored room and an Undo know days_out_of_use alone. Hours there that do
+ * not say they are the open ones are refused: whoever closes a room for some
+ * hours writes those. A value of another shape stays, for the field's own
+ * check to refuse.
+ *
+ * @param array|null $record null for a new room
+ * @param array      $fields as sent
+ * @param string     $today  'YYYY-MM-DD'
+ * @return array fields, error
+ */
+function ws_ai_br_sent($record, $fields, $today)
+{
+    ws_ai_br_rules_load();
+    $lines = array();
+
+    foreach (array('days_out_of_use', 'closed_hours') as $name) {
+        $lines[$name] = array_key_exists($name, $fields) ? ws_change_value(array('lines', array(1000, 60)), $fields[$name]) : array();
+
+        if ($lines[$name] === null) {
+            return array('fields' => $fields, 'error' => '');
+        }
+    }
+
+    foreach ($lines['days_out_of_use'] as $line) {
+        if (preg_match('/\d:\d\d/', $line) && !preg_match('/\sopen\s/i', $line)) {
+            return array('fields' => $fields, 'error' => api_booking_room_which_hours_text());
+        }
+    }
+
+    if (!array_key_exists('closed_hours', $fields)) {
+        return array('fields' => $fields, 'error' => '');
+    }
+
+    $kept = array_key_exists('days_out_of_use', $fields) ? $lines['days_out_of_use'] : (array) ($record['__days'] ?? array());
+    $rows = api_booking_room_day_rows(ws_ai_br_days($kept));
+    $read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], $today);
+    $left = ($read['bad'] || $read['long'])
+        ? array('error' => $read['bad'] ? 'days' : 'long')
+        : api_booking_room_closed_out($read['exceptions'], ws_ai_br_days($lines['closed_hours'], 'hours'), $today);
+
+    if ($left['error'] !== '') {
+        return array('fields' => $fields, 'error' => pg_booking_resource_refusal_text($left['error']));
+    }
+
+    unset($fields['closed_hours']);
+    $fields['days_out_of_use'] = ws_ai_br_day_lines($left['exceptions'], $today);
+
+    return array('fields' => $fields, 'error' => '');
+}
+
+/**
+ * A day with its month as a word, in the site's order of day and month.
+ *
+ * @param string      $day         'YYYY-MM-DD'
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @return string the text itself when it is no day
+ */
+function ws_ai_br_day_text($day, $date_format = null)
+{
+    if (!pg_booking_date_valid($day)) {
+        return (string) $day;
+    }
+
+    $time = strtotime($day . ' 12:00:00');
+    $date_format = $date_format ?? (defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day');
+
+    return ($date_format !== 'month_day')
+        ? pg_date_day_month($time, true)
+        : get_month_name_from_number(date('m', $time)) . date(' j, Y', $time);
+}
+
+/**
+ * Days out of use in words: "5 January 2027: open only 09:00-12:00", a day
+ * with several hours once, the days parted by a semicolon.
+ *
+ * @param mixed       $lines
+ * @param string|null $date_format as ws_ai_br_day_text()
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function ws_ai_br_days_text($lines, $date_format = null, $time_format = null)
+{
+    $days = array();
+    $code = pg_time_format_code($time_format);
+    $clock = function ($time) use ($code) {
+        $minutes = pg_booking_minutes($time);
+
+        $said = ($minutes === null) ? (string) $time : gmdate($code, $minutes * 60);
+
+        // The end of the day stays 24:00 on the 24-hour clock.
+        return (($minutes === 1440) && ($said === '00:00')) ? '24:00' : $said;
+    };
+
+    foreach (ws_ai_br_days($lines) as $item) {
+        $day = ws_ai_br_day_text($item['day'], $date_format) . ((($item['last_day'] ?? '') !== '') ? ' – ' . ws_ai_br_day_text($item['last_day'], $date_format) : '');
+        $days[$day] = $days[$day] ?? array();
+
+        foreach ($item['open_hours'] ?? array() as $range) {
+            $days[$day][] = $clock($range['from']) . '-' . $clock($range['until']);
+        }
+    }
+
+    $out = array();
+
+    foreach ($days as $day => $hours) {
+        $last = array_pop($hours);
+        $said = $hours ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $hours), $last))) : $last;
+        $out[] = ($last === null)
+            ? lang(array('string' => '{var:1}: closed all day', 'vars' => (string) $day))
+            : lang(array('string' => '{var:1}: open only {var:2}', 'vars' => array((string) $day, $said)));
+    }
+
+    return implode('; ', $out);
 }
 
 /**
@@ -259,8 +401,8 @@ function ws_ai_br_check($viewer, $type, $action, $record, $values)
 }
 
 /**
- * The rooms of a need by their names on the card, days with a dash between
- * them; null for the rest (ws_change_show()).
+ * The rooms of a need by their names on the card, days out of use in words;
+ * null for the rest (ws_change_show()).
  *
  * @param string $type
  * @param string $name
@@ -274,7 +416,9 @@ function ws_ai_br_show($type, $name, $value)
     }
 
     if ($name === 'days_out_of_use') {
-        return str_replace(' to ', ' – ', implode(', ', (array) $value));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bookings.php');
+
+        return ws_ai_br_days_text($value);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');

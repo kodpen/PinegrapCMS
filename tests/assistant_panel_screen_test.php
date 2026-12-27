@@ -213,6 +213,7 @@ function assistant_panel_screen_test_reports_left_out()
 		'lead_sources'  => 'a section of the Visitors overview (Sources)',
 		'cart_recovery' => 'a section of the Visitors overview (Recovered carts)',
 		'vitals'        => 'a section of the Visitors overview (Page Speed)',
+		'products_sold' => 'the Order Report\'s screen names the sales report under the same right; the products are one of its groupings',
 		'delivery'      => 'no screen draws the whole report: the carrier scorecard and the problems list are parts of it',
 		'customer_value' => 'the Customers Report\'s parts and stages change what it shows and are not yet named in words',
 		'cash_flow'     => 'erp_cashflow.php draws two screens (the forecast and the flow) from one file; left for a step that names each',

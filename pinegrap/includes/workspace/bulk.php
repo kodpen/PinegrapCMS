@@ -154,6 +154,8 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
+        // The same with the texts of its pictures (product_picture_texts.php).
+        'picture_texts' => array('image_alts'),
     );
 }
 
@@ -481,7 +483,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // Pictures for many products: rows of a product and its files.
     if (($action === 'update') && ws_bulk_pictures_is($bulk)) {
-        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => 'pictures')));
+        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => (string) $bulk['operation'])));
     }
 
     if (($action === 'delete') && !in_array('delete', $types[$type]['actions'], true)) {
@@ -1089,7 +1091,7 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
     }
 
     if (ws_bulk_pictures_is($spec)) {
-        return ws_bulk_pictures_summary((string) $spec['value'], $count);
+        return ws_bulk_pictures_summary(($spec['operation'] === 'picture_texts') ? 'texts' : (string) $spec['value'], $count);
     }
 
     if ($spec['action'] === 'create') {
@@ -1334,6 +1336,12 @@ function ws_bulk_step($change_id)
 
             $generated = array();
             $state['errors'][] = lang('Pinegrap AI did not answer for some of the records.');
+        }
+
+        // Refused, the same slice is not sent again (ai_refusal.php).
+        if (isset($generated['refused'])) {
+            $state['errors'] = array_merge(array_diff($state['errors'], array($generated['refused'])), array($generated['refused']));
+            $generated = array();
         }
 
         $state['ai_tries'] = 0;
@@ -1803,7 +1811,8 @@ function ws_bulk_continue($limit = 3)
  * @param array $viewer
  * @param array $spec
  * @param int[] $ids
- * @return array|null id => field => text; null when the model did not answer
+ * @return array|null id => field => text, or refused => why when the service
+ *                    refused the request; null when the model did not answer
  */
 function ws_bulk_generate($viewer, $spec, $ids)
 {
@@ -1874,6 +1883,15 @@ function ws_bulk_generate($viewer, $spec, $ids)
 
     if (ws_ai_license_verdict($response) !== '') {
         return null;
+    }
+
+    if (in_array((int) $response['http'], array(400, 413, 422), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        if ($refused !== '') {
+            return array('refused' => ws_ai_refusal_words('Pinegrap AI', $refused, $response));
+        }
     }
 
     $content = (string) ($response['json']['choices'][0]['message']['content'] ?? '');

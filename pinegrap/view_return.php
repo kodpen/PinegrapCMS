@@ -684,7 +684,9 @@ if (in_array('shipped', $actions, true) || in_array('received', $actions, true))
                                 <button type="submit" name="action" value="shipped" class="btn btn-outline theme-secondary w-100">' . h(lang('Record as Sent Back')) . '</button>
                             </div>
                         </div>
-                        <div class="form-text">' . h(lang('When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.')) . '</div>
+                        <div class="form-text">' . h((pg_return_stated_at($return) > 0)
+                            ? lang('When the customer says the parcel left without doing so on their order page. The money can then wait no longer: it is due 14 days after the withdrawal was stated, or the same day where those have passed.')
+                            : lang('When the customer says the parcel left without doing so on their order page. The refund is due 14 days after the parcel reached the carrier.')) . '</div>
                     </form>';
     }
 
@@ -962,10 +964,20 @@ foreach (($state && !empty($state['parcels'])) ? $state['parcels'] : array() as 
 
 // Whether the request came in time, read as GET /orders/{id}/returns reads
 // it (pg_return_timing()): the delivery as it is known today, the request's
-// own day.
+// own day. One opened from a statement of withdrawal says what the statement's
+// screen says, in its words.
 $window = $state ? $state['window'] : null;
 $requested_day = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '';
-$timing = pg_return_timing($window, $requested_day);
+$statement_timing = pg_return_statement_timing($return);
+$timing = pg_return_timing($window, $requested_day, $statement_timing);
+$output_statement_timing = '';
+
+if ($statement_timing) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_panel.php');
+    $output_statement_timing = '
+                        <p class="small fg-secondary mt-3 mb-0">' . h(pg_withdrawal_timing_text($statement_timing)) . '</p>';
+}
+
 $output_window = '';
 // Who the customer was told pays for sending the goods back, if anybody has to.
 $shipping_payer = $without_goods ? '' : pg_return_shipping_of($return, $window)['payer'];
@@ -1001,9 +1013,11 @@ if (!empty($state['counter'])) {
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Asked')) . ':</span>
                             <span class="col text-end">' . ($timing['in_time']
-                                ? '<span class="fg-success">' . h(lang('within the return period')) . '</span>'
-                                : '<span class="fg-danger">' . h(lang('after the return period')) . '</span>') . '</span>
-                        </div>';
+                                ? '<span class="fg-success">' . h($statement_timing ? lang('within the legal period') : lang('within the return period')) . '</span>'
+                                : '<span class="fg-danger">' . h($statement_timing ? lang('after the legal period') : ($timing['estimated'] ? lang('after the return period (estimated)') : lang('after the return period'))) . '</span>') . '</span>
+                        </div>' . $output_statement_timing;
+} elseif ($statement_timing) {
+    $output_window = $output_statement_timing;
 } else {
     $output_window = '
                         <p class="small fg-secondary mb-0">' . h(lang('No delivery date is known for this delivery, so the return period cannot be worked out.')) . '</p>';
@@ -1015,13 +1029,15 @@ $output_refund_due = '';
 if ($refund_due !== '') {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
     $order_payment = pg_return_order_payments(array($return['order_id']))[(int) $return['order_id']]['payment'] ?? '';
-    $refund_due_class = (strcmp(date('Y-m-d'), $refund_due) > 0) ? 'fg-danger fw-semibold' : 'fw-semibold';
+    $refund_waits = pg_return_refund_waits($return);
+    $refund_due_class = (!$refund_waits && (strcmp(date('Y-m-d'), $refund_due) > 0)) ? 'fg-danger fw-semibold' : 'fw-semibold';
 
     // The date stays while no payment is recorded: the money may be with the
     // courier. What is to be done stands in place of "Refund due by".
     $output_refund_due = pg_return_payment_unrecorded($return, $order_payment, $refund_plan)
         ? '<div class="mt-5"><div class="fw-semibold">' . h(pg_return_payment_unrecorded_text()) . '</div><span class="' . $refund_due_class . '">' . h(lang(array('string' => 'Last day: {var:1}', 'vars' => array(pg_return_day_text($refund_due))))) . '</span></div>'
         : '<div class="mt-5"><span class="fg-secondary">' . h(lang('Refund due by')) . ':</span> <span class="' . $refund_due_class . '">' . h(pg_return_day_text($refund_due)) . '</span></div>';
+    $output_refund_due .= $refund_waits ? '<p class="small fg-secondary mb-0">' . h(lang('It may wait until the goods are back or the buyer shows they were sent.')) . '</p>' : '';
 }
 
 // The refund the return keeps (11.0.34), once it was refunded: how much, how

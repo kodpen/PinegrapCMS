@@ -86,6 +86,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/access.php::ws_channel'                        => array('id'),
 		'includes/workspace/access.php::ws_channels_by_ids'                => array('id'),
 		'includes/workspace/agent_activity.php::ws_agent_activity_open'    => array('id'),
+		'includes/workspace/agent_door_ask.php::ws_agent_door_ask_channels' => array('hidden'),
 		'includes/workspace/agent_instructions.php::ws_agent_instructions_channels' => array('id'),
 		// The channels a scheduled wake reaches and its brief lists.
 		'includes/workspace/agent_wake.php::ws_agent_wake_channels_from'   => array('id'),

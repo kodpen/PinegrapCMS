@@ -70,6 +70,10 @@ function ws_flow_record_get_fields()
             'po_number'      => array('text', 'po_number', lang('PO Number')),
             'custom_field_1' => array('text', 'custom_field_1', lang('Custom field 1')),
             'custom_field_2' => array('text', 'custom_field_2', lang('Custom field 2')),
+            'own_sale'             => array('bool', '__own_sale', lang('A sale of its own')),
+            'follows_kind'         => array('text', '__follows_kind', lang('Exchange or sent again')),
+            'follows_order_number' => array('text', '__follows_order_number', lang('Follows order')),
+            'return_paid'          => array('money', '__return_paid', lang('Covered by a return')),
         )),
         'product' => array('label' => lang('Product'), 'fields' => array(
             'name'              => array('text', 'name', lang('Name')),
@@ -481,7 +485,31 @@ function ws_step_record_get_read($owner, $kind, $id)
 
     $row = ws_change_record($kind, (int) $id);
 
-    return is_array($row) ? $row : null;
+    return is_array($row) ? (($kind === 'order') ? ws_step_record_get_order_row($owner, $row) : $row) : null;
+}
+
+/**
+ * An order's row with what it says of the order it follows: whether it is a
+ * sale of its own, else its kind, the other order's number where the owner
+ * may read that order, and what a return paid of it.
+ *
+ * @param array $owner
+ * @param array $row orders row
+ * @return array
+ */
+function ws_step_record_get_order_row($owner, $row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    $of = (int) ($row['follows_order_id'] ?? 0);
+
+    return $row + array(
+        '__own_sale'             => pg_order_is_own_sale($row) ? 1 : 0,
+        '__follows_kind'         => (string) ($row['follows_kind'] ?? ''),
+        '__follows_order_number' => (($of > 0) && ws_change_allowed($owner, 'order', $of))
+            ? (string) db_value("SELECT order_number FROM orders WHERE id = '" . $of . "'") : '',
+        '__return_paid'          => max(0, (int) ($row['return_paid'] ?? 0)),
+    );
 }
 
 /**

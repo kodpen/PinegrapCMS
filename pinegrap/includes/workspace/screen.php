@@ -1549,6 +1549,12 @@ function ws_screen_assets($viewer, $mode, $extra = array())
         $output .= pg_js_bundle_tags('assets/js/workspace_palette.min.js');
     }
 
+    // The card on which an agent asks for a push door, for whoever may
+    // decide it; before the channel is drawn.
+    if (($mode === 'channels') && defined('USER_ROLE') && ((int) USER_ROLE === 0)) {
+        $output .= pg_js_bundle_tags('assets/js/workspace_agent_door.min.js');
+    }
+
     if ($mode === 'channels') {
         $output .= pg_js_bundle_tags('assets/js/workspace_board_channel.min.js')
             . pg_js_bundle_tags('assets/js/workspace_tour.min.js');

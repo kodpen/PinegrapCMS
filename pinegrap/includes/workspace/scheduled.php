@@ -590,7 +590,7 @@ function ws_scheduled_record_types()
         // only a kind's card sets (`card`) is not offered either. The staff's note
         // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
+            return !in_array($field[0], array('answers', 'images', 'image_alts', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
                 && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 

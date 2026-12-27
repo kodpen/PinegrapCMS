@@ -62,7 +62,7 @@ function pg_page_cache_forms_save($on)
 function pg_form_values_kinds()
 {
     return array(
-        'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php'),
+        'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php', 'reserve_calendar_event.php'),
         'form' => array('custom_form.php'),
     );
 }
@@ -89,20 +89,33 @@ function pg_form_values_kind($mark)
  * counts as drawn at, which is now, and the key of this drawing, as
  * pg_cf_issued_field() prints them.
  *
- * @param string $mark
- * @param int    $now
+ * With $question the form has a place for the CAPTCHA question, and gets one
+ * unless the question it holds can still be answered: every question given
+ * pushes the oldest of twenty out of the session.
+ *
+ * @param string      $mark
+ * @param int         $now
+ * @param string|null $question the key of the question the form holds, '' for
+ *                              none; null when it has no place for one
  * @return array
  */
-function pg_form_values_given($mark, $now)
+function pg_form_values_given($mark, $now, $question = null)
 {
     if (pg_form_values_kind($mark) !== 'form') {
         return array();
     }
 
-    return array(
+    $given = array(
         'pg_form_issued' => pg_cf_issued_token($now, pg_cf_issued_key()),
         'pg_form_drawing' => bin2hex(random_bytes(16)),
     );
+
+    if (($question !== null) && pg_captcha_question_asked()
+        && !pg_form_captcha_held($_SESSION['software']['form_captcha'] ?? null, $question, $now)) {
+        $given['captcha'] = pg_captcha_question_new(substr($mark, 5) . '/0');
+    }
+
+    return $given;
 }
 
 /**
@@ -136,9 +149,41 @@ function pg_page_cache_forms_taken($html, $token)
 
     $folder = PATH . SOFTWARE_DIRECTORY . '/';
     $file = 'assets/js/pg_form_values.js';
+    $questions = pg_captcha_questions();
+    $places = array();
 
-    return pg_page_cache_forms_take($html, $token, $folder, '<script defer src="' . h($folder . $file) . '?v='
-        . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file) . '" data-url="' . h($folder . 'form_values.php') . '"></script>');
+    foreach (array_filter($questions) as $drawn) {
+        $places[$drawn['html']] = pg_captcha_place_html($drawn);
+    }
+
+    $taken = pg_page_cache_forms_take($html, $token, $folder, '<script defer src="' . h($folder . $file) . '?v='
+        . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file) . '" data-url="' . h(pg_tr_script_url($folder . 'form_values.php')) . '"></script>', $places);
+
+    if (pg_captcha_questions_gone($taken, $questions)) {
+        pg_page_cache_personal_forget('captcha');
+    }
+
+    return $taken;
+}
+
+/**
+ * Whether a page holds none of the questions that were issued for it. One that
+ * was issued and not drawn by get_captcha_fields() may stand anywhere, so the
+ * page counts as holding it. Pure.
+ *
+ * @param string $html
+ * @param array  $questions pg_captcha_questions()
+ * @return bool
+ */
+function pg_captcha_questions_gone($html, array $questions)
+{
+    foreach ($questions as $key => $drawn) {
+        if (($drawn === null) || (strpos($html, (string) $key) !== false)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -154,9 +199,10 @@ function pg_page_cache_forms_taken($html, $token)
  * @param string $token  the session's; '' changes nothing
  * @param string $folder the software folder's address, a slash at both ends
  * @param string $script the tag of the page's script
+ * @param array  $places CAPTCHA question as drawn => its place without one
  * @return string
  */
-function pg_page_cache_forms_take($html, $token, $folder, $script)
+function pg_page_cache_forms_take($html, $token, $folder, $script, array $places = array())
 {
     $end = strripos($html, '</body>');
 
@@ -169,9 +215,9 @@ function pg_page_cache_forms_take($html, $token, $folder, $script)
 
     $taken = preg_replace_callback(
         '~(<form\b(?:[^>"\']++|"[^"]*+"|\'[^\']*+\')*+>)([^<]*+(?:<(?!/form\b)[^<]*+)*+)~i',
-        function ($match) use ($field, $folder, &$marks) {
+        function ($match) use ($field, $folder, $places, &$marks) {
             $mark = pg_form_values_marked($match[1], $folder);
-            $inside = ($mark === '') ? null : pg_form_values_emptied($match[2], $mark);
+            $inside = ($mark === '') ? null : pg_form_values_emptied($match[2], $mark, $places);
 
             if (($inside === null) || (substr_count($inside, $field) !== 1)) {
                 return $match[0];
@@ -195,14 +241,15 @@ function pg_page_cache_forms_take($html, $token, $folder, $script)
  * What a marked form holds, without the values pg_form_values_given() gives:
  * a site form's drawn time (none on a site without an encryption key) and its
  * drawing's key, with the script that keeps the key in the browser's history,
- * which the page's script does once it has one. Pure.
+ * which the page's script does once it has one, and its CAPTCHA question. Pure.
  *
  * @param string $html
  * @param string $mark
+ * @param array  $places CAPTCHA question as drawn => its place without one
  * @return string|null null when they are not there as pg_cf_issued_field()
  *                     prints them
  */
-function pg_form_values_emptied($html, $mark)
+function pg_form_values_emptied($html, $mark, array $places = array())
 {
     if (pg_form_values_kind($mark) !== 'form') {
         return $html;
@@ -220,7 +267,7 @@ function pg_form_values_emptied($html, $mark)
         }
     }
 
-    return $html;
+    return $places ? strtr($html, $places) : $html;
 }
 
 /**
@@ -305,9 +352,10 @@ function pg_form_values_kept_post(array $post, array $get, array $server)
  * @param string $form    liveform name
  * @param string $back    the form's page, a path
  * @param string $message the line, translated; '' for the usual one
+ * @param int    $index   the liveform's index, for a form kept by its record
  * @return string an address for Location, or ''
  */
-function pg_form_values_again($form, $back, $message = '')
+function pg_form_values_again($form, $back, $message = '', $index = 0)
 {
     if (!pg_form_values_kept_post($_POST, $_GET, $_SERVER)) {
         return '';
@@ -315,9 +363,9 @@ function pg_form_values_again($form, $back, $message = '')
 
     unset($_POST['pg_kept'], $_REQUEST['pg_kept']);
 
-    pg_upgrade_keep_post($form);
+    pg_upgrade_keep_post($form, $index);
 
-    $liveform = new liveform($form);
+    $liveform = new liveform($form, $index);
     $liveform->add_notice(($message !== '') ? $message : lang('One more step: press the button again.'));
 
     $back = pg_safe_redirect_path($back);
@@ -350,6 +398,13 @@ function pg_form_values_again_site(array $post, array $files)
         return is_string($name) && ($name !== '');
     });
 
-    return pg_form_values_again($page_id, $post['send_to'] ?? '',
-        $chosen ? lang('One more step: choose your file again, then press the button again.') : '');
+    // The page drawn afresh asks the question the copy had only a place for.
+    if (($post['captcha_validation'] ?? null) === '') {
+        $message = $chosen ? lang('One more step: choose your file again, answer the question and press the button again.')
+            : lang('One more step: answer the question and press the button again.');
+    } else {
+        $message = $chosen ? lang('One more step: choose your file again, then press the button again.') : '';
+    }
+
+    return pg_form_values_again($page_id, $post['send_to'] ?? '', $message);
 }

@@ -478,7 +478,11 @@ function ws_ai_http_error($response)
         $said = $json['error']['message'] ?? ($json['error'] ?? '');
         $said = is_string($said) ? mb_substr(trim($said), 0, 120) : '';
 
-        return lang(array('string' => 'Pinegrap AI answered HTTP {var:1}.', 'vars' => $http)) . (($said !== '') ? ' ' . $said : '');
+        // The request itself refused: the sentence its asker reads, first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        return (($refused !== '') ? ws_ai_refusal_words('Pinegrap AI', $refused, $response) : lang(array('string' => 'Pinegrap AI answered HTTP {var:1}.', 'vars' => $http))) . (($said !== '') ? ' ' . $said : '');
     }
 
     if ((int) $response['errno'] === 28) {
@@ -1825,6 +1829,15 @@ function ws_ai_step($row)
     $steps = (int) $row['ai_steps'];
 
     if ((int) $row['ai_attempts'] >= WS_AI_MAX_ATTEMPTS) {
+        // Reached and answered with an error each time: that is said.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $last = ws_ai_refusal_last();
+
+        if ($last !== '') {
+            ws_ai_finish_fail($row, $last);
+            return 'done';
+        }
+
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unreachable'));
         return 'done';
     }
@@ -1963,7 +1976,7 @@ function ws_ai_step($row)
         return ws_ai_final($row, $state, $model);
     }
 
-    $closed = ws_ai_quota_step_end($row, $state, $problem);
+    $closed = ws_ai_quota_step_end($row, $state, $problem, $response);
 
     if ($closed !== '') {
         return $closed;
@@ -2283,7 +2296,8 @@ function ws_ai_step($row)
         }
 
         if ($name === 'fail') {
-            $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($call['args']['reason'] ?? '')), 0, 250));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $reason = ws_fail_reason_said($row, (string) ($call['args']['reason'] ?? ''));
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
             $denied = ($steps < $most - 2) ? ws_ai_denied_told($row, $state, $reason) : '';
 
@@ -2400,7 +2414,8 @@ function ws_ai_holds_answer($name, $result)
 
 /**
  * What stands in the way of a model's answer: '' when there is an answer to
- * read; license, format, or error (the requests are held back for a while).
+ * read; license, format, too_long or refused (this request alone,
+ * ai_refusal.php), or error (the requests are held back for a while).
  *
  * @param array $response ws_ai_http()
  * @return string
@@ -2435,6 +2450,19 @@ function ws_ai_response_problem($response)
     }
 
     $body = strtolower((string) $response['body']);
+    $refused = '';
+
+    // The request itself refused. Too long is asked before the two below,
+    // whose words such an answer can hold ("this model's maximum context").
+    if (in_array($response['http'], array(400, 413, 422), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        if ($refused === 'too_long') {
+            ws_ai_refusal_note($refused, $response, '');
+            return $refused;
+        }
+    }
 
     // The model's output did not fit the tool-call format the server reads.
     if (($response['http'] === 400) && ((strpos($body, 'does not match') !== false) || (strpos($body, 'peg') !== false) || (strpos($body, 'parse') !== false))) {
@@ -2456,13 +2484,19 @@ function ws_ai_response_problem($response)
         return ws_ai_quota_problem($response, $refusal);
     }
 
+    if ($refused !== '') {
+        ws_ai_refusal_note($refused, $response, ws_ai_http_error($response));
+        return $refused;
+    }
+
     ws_ai_hold((($response['http'] === 0) || ($response['http'] >= 500) || ($response['http'] === 429)) ? 60 : 15, ws_ai_http_error($response));
 
     return 'error';
 }
 
 /**
- * How a step ends after a refusal for the licence's allowance. Too large:
+ * How a step ends after a refusal of its request (ai_refusal.php) or for
+ * the licence's allowance. Too large:
  * this request alone is closed, with an answer an earlier step wrote or
  * with the reason. Calls running: the attempt counted for the call is given
  * back, so waiting for the licence's other calls never gives the request up.
@@ -2470,12 +2504,19 @@ function ws_ai_response_problem($response)
  * @param array  $row
  * @param array  $state   the conversation as the step began
  * @param string $problem ws_ai_response_problem()
- * @return string done | held, '' for any other problem (a used-up
+ * @param array  $response ws_ai_http()
+ * @return string done | step | held, '' for any other problem (a used-up
  *                allowance closed the waiting requests already and is held
  *                like any other)
  */
-function ws_ai_quota_step_end($row, $state, $problem)
+function ws_ai_quota_step_end($row, $state, $problem, $response = array())
 {
+    if (in_array($problem, array('too_long', 'refused'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+
+        return ws_ai_refusal_step_end($row, $state, $problem, $response);
+    }
+
     if ($problem === 'too_large') {
         $row['ai_state'] = json_encode($state);
         ws_ai_quota_close($row, ws_ai_quota_sentence('call_too_large', 0, time()));
@@ -2687,6 +2728,7 @@ function ws_ai_final($row, $state, $model)
 {
     // Only what is kept is told and stored: one proposal that cannot be
     // saved does not take the others with it.
+    $began = $state;
     $settled = ws_ai_new_settle($row, $state);
     $state['proposals'] = $settled['proposals'];
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
@@ -2724,7 +2766,8 @@ function ws_ai_final($row, $state, $model)
         return 'done';
     }
 
-    $closed = ws_ai_quota_step_end($row, $state, $problem);
+    // Asked again shorter, the request goes on from what the step began with.
+    $closed = ws_ai_quota_step_end($row, ($problem === 'too_long') ? $began : $state, $problem, $response);
 
     if ($closed !== '') {
         return $closed;
@@ -3480,7 +3523,9 @@ function ws_ai_finish_fail($row, $reason)
         return false;
     }
 
-    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250));
+    // Told whole; the column takes a short copy (fail_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reason = ws_fail_whole($reason);
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 
     // Written the way an answer is (ws_ai_deliver()): where whoever answers
@@ -3507,7 +3552,7 @@ function ws_ai_finish_fail($row, $reason)
     // Closed before the reason is written: a fail racing an answer, a
     // person's Cancel, the day's expiry, a clear or another fail writes no
     // second line.
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+    db("UPDATE ws_ai_requests SET status = 'failed', " . ws_fail_columns($reason) . ", reply_message_id = 0,
             answered_at = '" . time() . "', ai_state = NULL
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
@@ -4001,7 +4046,7 @@ function ws_ai_change_out($change)
 
     if (in_array($change['action'], array('add', 'remove'), true)) {
         $out['product_ids'] = array_values((array) ($change['product_ids'] ?? array()));
-    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true)) {
+    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true)) {
         $out['fields'] = (array) ($change['fields'] ?? array());
     }
 
@@ -4165,7 +4210,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     $errors = array();
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'accept', 'reject', 'reopen', 'email'), true)) {
         $action = 'update';
     }
 
@@ -4301,7 +4346,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true) && !(in_array($action, array('ship', 'waybill', 'label'), true) && ($field === ''))) {
+    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true) && !(in_array($action, array('ship', 'waybill', 'label', 'email'), true) && ($field === ''))) {
         $known = ' A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
             return ws_change_field_called($type, $key);
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
@@ -5179,6 +5224,8 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
             // A product's own kinds, as product_reach.php reads them.
             case 'images':
                 return ' (a JSON list of file names, the main picture first, at most ' . (int) $field[1][0] . ': the whole list, [] for none)';
+            case 'image_alts':
+                return ' (a JSON object of the file name of a picture the product has or gets => its alternative text, plain, at most ' . (int) $field[1][1] . ' characters, saying what the picture shows; only the pictures to change, "" takes a text off. Look at each with view_image first, and leave out one you did not see and say so)';
             case 'options':
                 return ' (a JSON list of {attribute_id, option_id}, one per attribute, or a row for each option of an attribute a product can have several of: the whole list, [] for none)';
             case 'market_prices':
@@ -5260,13 +5307,13 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         // Added whole: the lines are one field, given at once.
         if ($key === 'erp_quote') {
-            $line .= '. A new one is a sales quote (never a cart quote) and needs account_id and lines; give lines in one call, the whole list. invoice turns an open, expired or accepted quote (its id, no field) into an invoice draft dated today at the prices quoted';
+            $line .= '. A new one is a sales quote (never a cart quote) and needs account_id and lines; give lines in one call, the whole list. invoice turns an open, expired or accepted quote (its id, no field) into an invoice draft dated today at the prices quoted; accept, reject and reopen (no field) mark it and e-mail nobody; email sends its PDF to the customer (subject, message, both optional): never give or ask for an address, the person sees it on the card';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
         if (($key === 'order') && !empty($type['ship'])) {
             $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one'
-                . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose; no e-Delivery Note is sent from here, so propose the paper one'
+                . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose, can_now.after_cancelled what to put after its cancellation'
                 . '. label buys the shipping label of one address, which the service may charge for: with several addresses and none named, ask the person which with address_id; never choose it yourself. With status cancelled, restock (true when left out) and restock_sent (false when left out) put the units not sent and the sent ones back to stock';
         }
 
@@ -6578,7 +6625,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'accept', 'reject', 'reopen', 'email', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
@@ -6599,7 +6646,7 @@ function ws_ai_tools($row)
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '.'),
+                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
                 'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search.'),
                 'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
@@ -8026,8 +8073,8 @@ function ws_ai_voice_change($change = null)
  * A sentence about a change in the name of the assistant that proposed it.
  * The sentences are written for Claude ("on Claude's proposal"); for a change
  * Pinegrap AI proposed, that phrase names Pinegrap AI instead, and for one an
- * application proposed (proposals.php) the application, in whichever
- * language the sentence came out in.
+ * application (proposals.php) or a model assistant proposed its name, in
+ * whichever language the sentence came out in.
  *
  * @param string     $text
  * @param array|null $change null for the change being applied

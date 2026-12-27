@@ -117,7 +117,7 @@ function pg_return_payments_of_returns($returns)
 {
     $ids = array();
 
-    foreach ((array) $returns as $return) {
+    foreach (pg_return_rows_stated((array) $returns) as $return) {
         if (pg_return_refund_due($return) !== '') {
             $ids[] = (int) $return['order_id'];
         }

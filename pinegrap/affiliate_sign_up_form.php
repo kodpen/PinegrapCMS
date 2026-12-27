@@ -112,7 +112,7 @@ if (!isset($_POST['submit'])) {
     $liveform->validate_required_field('first_name', lang('First Name is required.'));
     $liveform->validate_required_field('last_name', lang('Last Name is required.'));
     $liveform->validate_required_field('address_1', lang(array('string'=>'{var:1} is required.','vars'=>lang('Address') )) );
-    $liveform->validate_required_field('city', lang(array('string'=>'{var:1} is required.','vars'=>lang('City') )) );
+    $liveform->validate_required_field('city', pg_address_required_error('city', $liveform->get('country')) );
     $liveform->validate_required_field('country', lang(array('string'=>'{var:1} is required.','vars'=>lang('Country') )) );
 
     // If a country has been selected and then determine if state and zip code are required.
@@ -125,7 +125,7 @@ if (!isset($_POST['submit'])) {
             WHERE countries.code = '" . e($liveform->get('country')) . "'
             LIMIT 1")
         ) {
-            $liveform->validate_required_field('state', lang(array('string'=>'{var:1} is required.','vars'=>lang('State/Province') )) );
+            $liveform->validate_required_field('state', pg_address_required_error('state', $liveform->get('country')) );
         }
 
         // If this country requires a zip code, then require it.

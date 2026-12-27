@@ -794,6 +794,12 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
         $limit = (int) floor($limit / 2);
     }
 
+    // Too long for its model, whose window can be far below the talk's limit
+    // (ai_refusal.php).
+    if (!empty($row['talk_most'])) {
+        $limit = min($limit, (int) $row['talk_most']);
+    }
+
     $told = ws_talk_told_text(ws_talk_told_turns($asker, $channel, (int) $row['message_id']), $limit, (int) ($channel['assistant_compact_after'] ?? 0));
     $read = $claude
         ? 'GET /workspace/claude/requests/' . (int) $row['id'] . '/talk?words=<words>&place=<place>&before=<line id> reads the earlier lines of this talk (20 an answer); not /workspace/channels/{id}/context, which does not answer for a talk'

@@ -126,6 +126,21 @@ function ws_ai_drafts_as_changes($drafts, $asker_id)
    ------------------------------------------------------------------------ */
 
 /**
+ * The words a request failed with, within what its line leaves of a message:
+ * one longer than a message is refused, and nobody would be told.
+ *
+ * @param string $line the line's own text
+ * @param string $said
+ * @return string
+ */
+function ws_ai_note_said_fit($line, $said)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+
+    return ws_fail_cut($said, max(WS_FAIL_COLUMN_MAX, WS_MESSAGE_MAX - mb_strlen((string) $line) - 40));
+}
+
+/**
  * The line of the asker's talk a note's cards stand under, with the cards of
  * what is proposed: the one something was made under already
  * (assistant_note_cards.php), else written now.
@@ -143,6 +158,7 @@ function ws_ai_note_talk_post($row, $rows, $options, $said = '')
 
     if ($line && ((int) $line['deleted_at'] <= 0)) {
         if ($said !== '') {
+            $said = ws_ai_note_said_fit((string) $line['body'], $said);
             db("UPDATE ws_messages SET body = '" . e((string) $line['body'] . "\n\n" . $said) . "' WHERE id = '" . (int) $line['id'] . "'");
         }
 
@@ -164,7 +180,7 @@ function ws_ai_note_talk_post($row, $rows, $options, $said = '')
     $text = lang(array('string' => 'Asked in the note {var:1}: {var:2}', 'vars' => array(
         '[' . $title . '](' . ws_talk_screens_base() . 'workspace_notes.php?note=' . (int) $note['id'] . ')', $asked)));
 
-    $line = ws_ai_talk_line_send($row, $asker, $text . (($said !== '') ? "\n\n" . $said : ''), $options);
+    $line = ws_ai_talk_line_send($row, $asker, $text . (($said !== '') ? "\n\n" . ws_ai_note_said_fit($text, $said) : ''), $options);
 
     if ($line <= 0) {
         return 0;
@@ -324,8 +340,10 @@ function ws_ai_note_failed($row, $reason, $options)
     $line = ws_ai_note_talk_post($row, array(), $options, (string) $reason);
 
     if ($line > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $line . "',
-                error = '" . e(mb_substr(trim($reason . ' ' . ws_ai_note_line_words($row, 0, $made) . '.'), 0, 250)) . "'
+                " . ws_fail_columns(trim($reason . ' ' . ws_ai_note_line_words($row, 0, $made) . '.')) . "
             WHERE id = '" . (int) $row['id'] . "' AND status = 'failed'");
     }
 }
