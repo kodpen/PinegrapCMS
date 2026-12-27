@@ -2665,7 +2665,7 @@ function pg_page_bundle_publish_dialog($bundle, $check, $action_url)
         ? '<p class="pg-text-2 mb-4">' . h(lang('Nothing is published while a page is in the way. Close the page in the editor, or fix it, and open this again.')) . '</p>'
         : '<p class="pg-text-2 mb-4">' . h(lang('Every page goes live at one moment. If one cannot be written, what was written is taken back and the bundle stays as it is.')) . '</p>';
 
-    return '<dialog class="dialog pg-dialog-centered" id="page_bundle_publish_dialog" aria-labelledby="page_bundle_publish_title">'
+    return '<dialog class="dialog pg-dialog-centered" id="page_bundle_publish_dialog" aria-labelledby="page_bundle_publish_title" data-pg-question>'
         . '<form method="post" action="' . h($action_url) . '" class="d-contents">'
         . '<div class="dialog-header"><h5 class="dialog-title" id="page_bundle_publish_title">'
         . h(lang(array('string' => 'Publish "{var:1}"', 'vars' => array((string) $bundle['name'])))) . '</h5>'
@@ -2760,7 +2760,7 @@ function pg_page_bundle_take_back_dialog($bundle, $check, $action_url)
             : lang('Every page of the bundle comes back.'));
     $note .= $none ? '' : ' ' . lang('The drafts go back to Drafts, so you can put the design right and try the bundle again.');
 
-    return '<dialog class="dialog pg-dialog-centered" id="page_bundle_take_back_dialog" aria-labelledby="page_bundle_take_back_title">'
+    return '<dialog class="dialog pg-dialog-centered" id="page_bundle_take_back_dialog" aria-labelledby="page_bundle_take_back_title" data-pg-question>'
         . '<form method="post" action="' . h($action_url) . '" class="d-contents">'
         . '<div class="dialog-header"><h5 class="dialog-title" id="page_bundle_take_back_title">'
         . h(lang(array('string' => 'Take back "{var:1}"', 'vars' => array((string) $bundle['name'])))) . '</h5>'

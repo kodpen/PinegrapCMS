@@ -31,9 +31,11 @@ function assistant_column_place_source($file)
  * the page, then $script, which puts its findings into `out`.
  *
  * @param string $script
+ * @param int $width the page's width in px, 0 for a browser without media
+ *     queries; the script turns it with turned(px)
  * @return array|null null without node
  */
-function assistant_column_place_run($script)
+function assistant_column_place_run($script, $width = 0)
 {
 	@exec('node --version 2>&1', $version, $code);
 
@@ -41,7 +43,22 @@ function assistant_column_place_run($script)
 		return null;
 	}
 
-	$source = (string) file_get_contents(__DIR__ . '/helpers/small_dom.js') . <<<'JS'
+	$source = (string) file_get_contents(__DIR__ . '/helpers/small_dom.js') . "\nvar pageWidth = " . (int) $width . ";\n" . <<<'JS'
+
+var queries = [];
+if (pageWidth) {
+    window.matchMedia = function (query) {
+        var most = /max-width: ([0-9.]+)px/.exec(query);
+        var one = {get matches() { return !!most && pageWidth <= Number(most[1]); }, addEventListener: function (type, run) { one.run = run; }};
+        queries.push(one);
+        return one;
+    };
+}
+function turned(width) {
+    var before = queries.map(function (one) { return one.matches; });
+    pageWidth = width;
+    queries.forEach(function (one, index) { if (one.run && one.matches !== before[index]) { one.run({matches: one.matches}); } });
+}
 
 window.pgAssistantCards = {
     steps: function () { return null; }, picker: function () { return new Node_('button'); }, told: function () {},
@@ -61,7 +78,8 @@ var column = element('aside', 'pg-assistant', [
     element('button', 'pg-assistant-back'), element('button', 'pg-assistant-close'), element('div', 'pg-assistant-context'),
     element('div', 'pg-assistant-about'), element('div', 'pg-assistant-talk'), element('div', 'pg-assistant-foot')
 ], {id: 'assistant_panel'});
-var home = element('div', 'software-container', [column]);
+var content = element('div', 'software-content');
+var home = element('div', 'software-container', [content, column]);
 var dialog = element('dialog', 'dialog');
 [toggle, home, dialog].forEach(function (one) { document.body.appendChild(one); });
 var talk = column.querySelector('.pg-assistant-talk');
@@ -329,4 +347,115 @@ function test_assistant_column_is_told_by_every_other_writer()
 	pg_assert_false(strpos($canvas, 'assistTalk.pause()') !== false, 'it never stops without telling');
 	pg_assert_contains('window.pgAssistantPanel.catchUp(request.agent);', assistant_column_place_source('workspace.js'), 'a note\'s answer, whose cards stand in the talk');
 	pg_assert_contains('panel.open(from, fresh, assistant);', assistant_column_place_source('pg_dash_cards_assistant.js'), 'the dashboard\'s card reads the talk again');
+}
+
+/**
+ * The windows of a page under and over each other: a wide one of the page
+ * (Site Settings) and a question, opened in that order.
+ *
+ * @return string script
+ */
+function assistant_column_place_windows()
+{
+	return <<<'JS'
+var question = element('dialog', 'dialog', [], {'data-pg-question': ''});
+document.body.appendChild(question);
+function asks() { question.setAttribute('open', ''); document.dispatchEvent({type: 'shown.bs.dialog', target: question}); }
+function answered() {
+    question.removeAttribute('open');
+    document.dispatchEvent({type: 'close', target: question});
+    runTimers();
+}
+function where() { return column.parentNode === home ? 'page' : (column.parentNode === dialog ? 'window' : (column.parentNode === question ? 'question' : '?')); }
+
+JS;
+}
+
+function test_assistant_column_waits_behind_a_question()
+{
+	foreach (array(390 => 'page', 800 => 'page', 1199 => 'page', 1200 => 'question', 1440 => 'question') as $width => $place) {
+		$got = assistant_column_place_run(assistant_column_place_windows() . <<<'JS'
+asks();
+out.asked = where();
+answered();
+out.after = where();
+windowOpens();
+out.window = where();
+JS
+		, $width);
+
+		if ($got === null) {
+			pg_assert_true(true, 'node is not available');
+			return;
+		}
+
+		pg_assert_same($place, $got['asked'], 'the column\'s place under a question at ' . $width . ' px');
+		pg_assert_same('page', $got['after'], 'where it was after the answer at ' . $width . ' px');
+		pg_assert_same('window', $got['window'], 'a window that asks nothing takes it in at ' . $width . ' px');
+	}
+}
+
+function test_assistant_column_stays_in_the_window_under_a_question()
+{
+	$got = assistant_column_place_run(assistant_column_place_windows() . <<<'JS'
+windowOpens();
+asks();
+out.asked = where();
+answered();
+out.after = where();
+question.removeAttribute('data-pg-question');
+question.setAttribute('data-pg-assistant-own', '');
+asks();
+out.own = where();
+JS
+	, 1035);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same('window', $got['asked'], 'a question over Site Settings leaves the column in Site Settings');
+	pg_assert_same('window', $got['after'], 'and there after the answer');
+	pg_assert_same('window', $got['own'], 'so does a window the column\'s own card opened');
+}
+
+function test_assistant_column_moves_when_a_tablet_turns_under_a_question()
+{
+	$got = assistant_column_place_run(assistant_column_place_windows() . <<<'JS'
+asks();
+out.wide = where();
+turned(820);
+out.narrow = where();
+turned(1200);
+out.back = where();
+JS
+	, 1200);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('wide' => 'question', 'narrow' => 'page', 'back' => 'question'), $got, 'the column follows the page\'s width');
+}
+
+function test_assistant_column_shuts_the_page_off_when_it_turns_to_a_phones_width()
+{
+	$got = assistant_column_place_run(<<<'JS'
+window.pgAssistantPanel.open();
+out.wide = content.hasAttribute('inert');
+turned(390);
+out.phone = content.hasAttribute('inert');
+turned(1035);
+out.back = content.hasAttribute('inert');
+JS
+	, 1035);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array('wide' => false, 'phone' => true, 'back' => false), $got, 'the page behind the column is inert only while the column covers it');
 }

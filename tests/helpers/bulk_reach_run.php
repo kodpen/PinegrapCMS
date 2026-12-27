@@ -77,6 +77,7 @@ function ws_change_card_name($type, $record) { return '#' . $record['id']; }
 function ws_change_show($type, $name, $value) { return (($value === '') || ($value === array())) ? '(empty)' : (string) $value; }
 function ws_change_is_item() { return false; }
 function ws_change_name_value() { return null; }
+function ws_change_name_text($text) { return (string) $text; }
 function ws_change_plain_text($text) { return (string) $text; }
 function ws_change_item_show($type, $item) { return ws_change_show($type, $item['name'], $item['to']); }
 function ws_change_record($type, $id) { return db_item('SELECT * FROM ' . ws_change_types()[$type]['table'] . ' WHERE id = ' . (int) $id) ?: null; }

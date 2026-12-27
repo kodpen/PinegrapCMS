@@ -169,7 +169,7 @@ function pg_design_ai_fix_site_findings($tree, $page)
     $empty = array('type' => 'root', '_id' => (string) ($tree['_id'] ?? 'root'), 'props' => array(), 'children' => array());
 
     // Against an empty page, every problem of the page is new.
-    $check = pg_design_ai_check($empty, $tree);
+    $check = pg_design_ai_check($empty, $tree, (int) ($page['page_id'] ?? 0));
 
     foreach ((array) ($check['problems'] ?? array()) as $one) {
         $out[] = array('source' => 'check', 'code' => (string) $one['code'], 'text' => pg_design_ai_check_problem_text($one), 'node' => (string) ($one['node'] ?? ''));

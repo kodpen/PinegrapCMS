@@ -6,7 +6,8 @@ description: Step SF5 of the storefront API plan cut in four (SF5a-SF5d): what e
 ## How is SF5 cut?
 - SF5a (M, about 900 lines, mostly moved): the input split of `submit_order()`. It changes nothing a buyer meets; measured against recorded purchases and refusals, row by row.
 - SF5b (M, about 750) after it: confirm, for an offline payment and for nothing due.
-- SF5c (M, about 650): Stripe's own fields and PayTR. Stripe's test keys stand on the trial site before it is in a version.
+- SF5c in three (Architect, 2026-12-27): the allowed return addresses in the application's settings with their refusals, now; Stripe's own fields; PayTR. The two services land after 2026.11.0 is cut, each not offered to an application (the list leaves it out, confirm refuses it, the switch stands in the code). A small PR offers it after one round on the trial site in the service's test mode, paid by a person.
+- The trial site needs Stripe's test keys and a PayTR test merchant with its message address set there; who enters them, and when, is the owner's. A service that limits the host stays not offered.
 - SF5d (S, about 450): PayPal and iyzico's own page. No table: the service's order or page token stands in `orders.transaction_id`, the sum in `orders.total`, and the site asks the service from the order's row alone. Tried against iyzico's test mode before it is labelled.
 
 ## What is the gate?

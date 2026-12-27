@@ -241,8 +241,9 @@ function ws_site_keeper_duties_sync($now)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_versions.php');
-    $plan = ws_keeper_plan($keeper['permission']);
+    $plan = ws_keeper_permission($keeper)['allowed'];
 
     foreach ((array) ($plan['duties'] ?? array()) as $entry) {
         $key = (string) $entry['key'];

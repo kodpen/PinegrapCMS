@@ -8,7 +8,7 @@ module: checkout_reserved_events, event_check_in, calendar_event_changed
 - A site of the Museum template on a sandbox, euro, Dutch texts with English beside them, the clock moved over February and March 2027: 25 repeating events (an entry every half hour, 40 places), about 1,100 dates with sold tickets.
 
 ## Which way is there for tickets by the half hour?
-- One repeating event a time and kind of ticket ("Entry 10:00", daily but on Mondays, 60 dates), Manage Reservations Separately on, 40 places, each with one product. Late opening is a weekly event of its own. Every kind (adult, child, free) is an event with places of its own: one event has one product, so the kinds do not share 40 places.
+- One repeating event a time ("Entry 10:00", daily but on Mondays, 60 dates), Manage Reservations Separately on, 40 places that its kinds of ticket (adult, child, free) share (`timed-entry-tickets.md`). Late opening is a weekly event of its own. At the hunt an event had one product, so every kind was an event with 40 places of its own.
 - An entry with another price from a date on is a second event with a second product.
 
 ## What was fixed (PR #20209)?
@@ -24,7 +24,8 @@ module: checkout_reserved_events, event_check_in, calendar_event_changed
 - 14 March in New York: every entry keeps its clock time, one that lasts to midnight too.
 
 ## What was left?
-- No function for: kinds of ticket sharing places, a reserved date moved to another, one closed day over all events, "today" as one choice at the door, a membership card scanned at the door (its number is typed: `event-check-in-member.md`), a gift membership, a place reserved by staff for a school, fewer pieces on an unpaid order, visitors counted by kind.
+- Built since as timed entry (`timed-entry-tickets.md`): kinds of ticket sharing places, a reserved date moved to another, one closed day over all events, "today" as one choice at the door, a place reserved by staff for a school, fewer pieces on an unpaid order, visitors counted by kind.
+- Still no function for: a membership card scanned at the door (its number is typed: `event-check-in-member.md`), a gift membership.
 - The site's calendar on a phone wrote a month of 25 entries a day as one page of some 70,000 pixels: the widget's Day with times view shows one day (`designer/calendar-day-with-times.md`).
 - A free entry for members is held only by placing its event on a members' page; a membership that ends before the reserved day is not noticed.
 - Not tried: a card payment, a refund at a payment service, a mail server, the camera.

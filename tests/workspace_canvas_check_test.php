@@ -227,3 +227,103 @@ function test_workspace_canvas_check_says_it_in_sentences()
 	$many = array_fill(0, 30, $found[1]);
 	pg_assert_same(13, count(ws_canvas_check_lines($many)), 'a dozen, then how many more');
 }
+
+// The kinds found in a drawing's markup alone, the letters estimated.
+function workspace_canvas_check_drawn($inside)
+{
+	return array_column(ws_canvas_check(workspace_canvas_check_doc(array(workspace_canvas_check_svg($inside)))), 'kind');
+}
+
+function test_workspace_canvas_check_a_glow_is_no_box()
+{
+	$words = '<text x="120" y="250" font-size="40">' . str_repeat('a', 20) . '</text>';
+	$stops = '<stop offset="0" stop-color="#ffcc66" stop-opacity="0.9"/><stop offset="1" stop-color="#ffcc66" stop-opacity="0"/>';
+	$circle = '<circle cx="200" cy="250" r="150" fill="url(#g)"/>';
+
+	pg_assert_same(array('wide'), workspace_canvas_check_drawn('<circle cx="200" cy="250" r="150" fill="#ffcc66"/>' . $words), 'a full circle is a box');
+	pg_assert_same(array('wide'), workspace_canvas_check_drawn('<defs><radialGradient id="g"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffcc66"/></radialGradient></defs>' . $circle . $words), 'so is one of two full colours');
+
+	foreach (array(
+		'radial'  => '<defs><radialGradient id="g">' . $stops . '</radialGradient></defs>' . $circle,
+		'linear'  => '<defs><linearGradient id="g">' . $stops . '</linearGradient></defs><rect x="100" y="150" width="300" height="200" fill="url(#g)"/>',
+		'style'   => '<defs><radialGradient id="g"><stop offset="0" style="stop-color:#fc6"/><stop offset="100%" style="stop-color:#fc6;stop-opacity:0%"/></radialGradient></defs>' . $circle,
+		'href'    => '<defs><radialGradient id="a">' . $stops . '</radialGradient><radialGradient id="b" href="#a"/><radialGradient id="g" cx="0.4" xlink:href="#b" xmlns:xlink="http://www.w3.org/1999/xlink"/></defs>' . $circle,
+		'colour'  => '<defs><radialGradient id="g"><stop offset="0" stop-color="#fc6"/><stop offset="1" stop-color="rgba(255, 204, 102, 0)"/></radialGradient></defs>' . $circle,
+		'none'    => '<defs><radialGradient id="g"><stop offset="0" stop-color="#fc6"/><stop offset="1" stop-color="transparent"/></radialGradient></defs>' . $circle,
+		'outline' => '<defs><radialGradient id="g">' . $stops . '</radialGradient></defs><circle cx="200" cy="250" r="150" fill="none" stroke="url(#g)"/>',
+	) as $why => $glow) {
+		pg_assert_same(array(), workspace_canvas_check_drawn($glow . $words), $why);
+	}
+
+	pg_assert_same(array('wide'), workspace_canvas_check_drawn('<defs><radialGradient id="g">' . $stops . '</radialGradient></defs><circle cx="200" cy="250" r="150" fill="url(#g)" stroke="#000"/>' . $words), 'a fading fill inside a drawn outline is a box');
+	// Two gradients naming each other end; without a stop they paint nothing.
+	pg_assert_same(array(), workspace_canvas_check_drawn('<defs><radialGradient id="g" href="#a"/><radialGradient id="a" href="#g"/></defs>' . $circle . $words));
+
+	// The gradient kept beside the layers, as Break apart leaves it.
+	pg_assert_same(array(), ws_canvas_check(workspace_canvas_check_doc(array(workspace_canvas_check_svg($circle . $words)), array('svgDefs' => '<defs><radialGradient id="g">' . $stops . '</radialGradient></defs>', 'svgRootId' => 'root'))));
+	// The words over a glow are still held against the box under it.
+	pg_assert_same(array('wide'), workspace_canvas_check_drawn('<defs><radialGradient id="g">' . $stops . '</radialGradient></defs><rect x="100" y="200" width="250" height="90" fill="#246"/>' . $circle . $words));
+}
+
+function test_workspace_canvas_check_a_glow_as_a_layer_is_no_box()
+{
+	$words = workspace_canvas_check_layer('text', 't', array(120, 200, 400, 25), array('text' => str_repeat('a', 40)));
+	$round = array(100, 100, 200, 200);
+
+	foreach (array(
+		'gradient' => array('fill' => 'gradient', 'grad' => array('kind' => 'radial', 'stops' => array(array('at' => 0, 'color' => '#ffcc66'), array('at' => 1, 'color' => '#ffcc66', 'alpha' => 0)))),
+		'soft'     => array('soft' => 60),
+		'faint'    => array('opacity' => 0.08),
+	) as $why => $extra) {
+		pg_assert_same(array(), workspace_canvas_check_kinds(array(workspace_canvas_check_layer('ellipse', 'glow', $round, $extra), $words)), $why);
+	}
+
+	pg_assert_same(array('wide:t'), workspace_canvas_check_kinds(array(workspace_canvas_check_layer('ellipse', 'badge', $round, array('fill' => 'gradient', 'grad' => array('kind' => 'radial', 'stops' => array(array('at' => 0, 'color' => '#ffcc66'), array('at' => 1, 'color' => '#aa6600'))))), $words)));
+	pg_assert_same(array('wide:t'), workspace_canvas_check_kinds(array(workspace_canvas_check_layer('rect', 'card', $round, array('soft' => 4)), $words)), 'an edge a little soft is an edge');
+	pg_assert_same(array('wide:t'), workspace_canvas_check_kinds(array(workspace_canvas_check_layer('rect', 'card', $round, array('stroke' => 2, 'fill' => 'gradient', 'grad' => array('kind' => 'linear', 'stops' => array(array('at' => 0, 'color' => '#ffcc66'), array('at' => 1, 'color' => '#ffcc66', 'alpha' => 0))))), $words)), 'a line round a fading fill is an edge');
+}
+
+function test_workspace_canvas_check_a_faint_shape_is_no_box()
+{
+	$words = '<text x="120" y="250" font-size="40">' . str_repeat('a', 20) . '</text>';
+	$rect = '<rect x="100" y="150" width="300" height="200" ';
+
+	foreach (array('fill="#fff" opacity="0.08"', 'fill="#fff" fill-opacity="0.08"', 'fill="rgba(255,255,255,.08)"', 'fill="#ffffff14"', 'fill="transparent"', 'fill="none" stroke="#fff" stroke-opacity="0.05"', 'fill="none" stroke="#fff" stroke-width="0"') as $faint) {
+		pg_assert_same(array(), workspace_canvas_check_drawn($rect . $faint . '/>' . $words), $faint);
+	}
+
+	foreach (array('fill="#fff" opacity="0.12"', 'fill="rgba(255,255,255,.12)"', 'fill="#fff" fill-opacity="0.05" stroke="#fff" stroke-opacity="0.4"', 'fill="none" stroke="#fff"') as $glass) {
+		pg_assert_same(array('wide'), workspace_canvas_check_drawn($rect . $glass . '/>' . $words), $glass);
+	}
+}
+
+function test_workspace_canvas_check_a_circle_off_the_board_is_no_box()
+{
+	$words = '<text x="120" y="250" font-size="40">' . str_repeat('a', 20) . '</text>';
+
+	pg_assert_same(array(), workspace_canvas_check_drawn('<circle cx="120" cy="250" r="170" fill="#fc6"/>' . $words), 'a round shape the edge cuts is a ground');
+	pg_assert_same(array('wide'), workspace_canvas_check_drawn('<rect x="-20" y="150" width="400" height="200" fill="#fc6"/>' . $words), 'a panel that starts at the edge is a box');
+}
+
+function test_workspace_canvas_check_turkish_capitals_and_the_pad()
+{
+	// The poster's title of 150 px over its glow: drawn it is 630 px wide.
+	$glow = workspace_canvas_check_svg('<defs><radialGradient id="glow"><stop offset="0" stop-color="#ffb347" stop-opacity="0.55"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs><circle cx="120" cy="820" r="340" fill="url(#glow)"/>',
+		'art', array('w' => 1080, 'h' => 1350, 'vb' => array('x' => 0, 'y' => 0, 'w' => 1080, 'h' => 1350)));
+	$title = workspace_canvas_check_layer('text', 'title', array(90, 640, 600, 188), array('text' => 'İNDİRİMİ', 'size' => 150, 'weight' => 800, 'pad' => 0.3, 'bg' => ''));
+	$line = workspace_canvas_check_layer('text', 'line', array(90, 860, 600, 50), array('text' => 'İçinizi ısıtacak fiyatlar başladı', 'size' => 40, 'pad' => 0.3, 'bg' => ''));
+	$board = array('artboard' => array('width' => 1080, 'height' => 1350, 'background' => '#101828'));
+
+	pg_assert_same(array(), ws_canvas_check(workspace_canvas_check_doc(array($glow, $title, $line), $board)));
+
+	// In a real box the title fits, and is found once the box is too small.
+	$box = workspace_canvas_check_layer('rect', 'box', array(60, 620, 720, 240));
+	pg_assert_same(array(), ws_canvas_check(workspace_canvas_check_doc(array($box, $title), $board)));
+	pg_assert_same(array('wide'), array_column(ws_canvas_check(workspace_canvas_check_doc(array(array('w' => 450) + $box, $title), $board)), 'kind'));
+
+	$place = array('x' => 0.0, 'y' => 0.0, 'w' => 600.0, 'h' => 50.0, 'rot' => 0.0);
+	$bare = ws_canvas_check_measured($title, $place, null);
+	$ground = ws_canvas_check_measured(array('bg' => '#ff0000') + $title, $place, null);
+	pg_assert_same(90.0, round($ground['w'] - $bare['w'], 2), 'the pad on both sides counts with a background alone');
+	pg_assert_same(90.0, round($ground['h'] - $bare['h'], 2));
+}

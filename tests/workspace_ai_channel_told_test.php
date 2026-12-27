@@ -258,7 +258,7 @@ function test_workspace_ai_channel_told_rule()
 	pg_assert_contains('Something may have been left out', $source);
 	pg_assert_contains('ws_ai_answer_own_talk_says($row)', $source);
 	pg_assert_contains("ws_talk_assistant_on((string) (\$row['agent']", pg_test_function_source('ws_ai_answer_own_talk_says'));
-	pg_assert_contains('ws_ai_answer_readers_rule($row, $asker)', pg_test_function_source('ws_ai_system_prompt'));
+	pg_assert_contains('ws_ai_answer_readers_rule($row, $asker, ', pg_test_function_source('ws_ai_system_prompt'));
 	pg_assert_false(ws_viewer_answers_others(array('id' => 5)), 'a person');
 	pg_assert_false(ws_viewer_answers_others(workspace_ai_channel_told_asker('own_talk')), 'their own talk');
 	pg_assert_true(ws_viewer_answers_others(workspace_ai_channel_told_asker('public')));
@@ -316,6 +316,7 @@ function workspace_ai_channel_told_files_load()
 		. 'function ws_ai_tool_caller() { return null; }'
 		. 'function ws_ai_viewer($id) { return array("id" => $id, "role" => 3, "member" => true, "board" => false); }'
 		. 'function ws_ai_readable_types($asker) { return array(); }'
+		. 'function ws_refs_resolve($asker, $tags) { return array(); }'
 		. 'function ws_assistant_window_of($row) { return "channel"; }'
 		. 'function ws_ai_draft_reads_window($row) { return ws_channel($row["channel_id"])["kind"] === "assistant"; }'
 		. 'function ws_change_channel_outsider($channel) { return $channel["id"] === $GLOBALS["wact_guest"]; }'
@@ -329,7 +330,7 @@ function workspace_ai_channel_told_files_load()
 		. 'function ws_ai_file_path($id) { return ""; }'
 		. 'function ws_ai_file_read_mark($row, &$state, $id) { }';
 
-	foreach (array('ws_ai_tool_run', 'ws_ai_asker', 'ws_ai_answer_place', 'ws_report_ai_request_channel', 'ws_change_told_channel', 'ws_ai_file_tool_run', 'ws_ai_file_channel_reached',
+	foreach (array('ws_ai_tool_run', 'ws_ai_asker', 'ws_ai_answer_place', 'ws_report_ai_request_channel', 'ws_change_told_channel', 'ws_ai_file_tool_run', 'ws_ai_file_message', 'ws_ai_file_number_says', 'ws_ai_file_channel_reached',
 		'ws_search_ai_channel_reached', 'ws_ai_view_image_run', 'ws_ai_image_can_open') as $function) {
 		$source .= "\n" . str_replace("'ws_ai_image_read'", "__NAMESPACE__ . '\\ws_ai_image_read'", pg_test_function_source($function));
 	}

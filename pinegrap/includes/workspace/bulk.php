@@ -454,6 +454,20 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     $bulk = ws_change_bulk_keyed($bulk);
     $types = ws_change_types();
     $type = (string) ($bulk['type'] ?? '');
+    $named = array();
+
+    // Amounts the person named in another currency, in the shop's.
+    if (!empty($bulk['currency'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+        $sent = ws_change_currency_bulk($bulk);
+
+        if ($sent['error'] !== '') {
+            return $fail($sent['error']);
+        }
+
+        $bulk = $sent['bulk'];
+        $named = $sent['named'];
+    }
 
     $create = ((string) ($bulk['action'] ?? '') === 'create');
 
@@ -498,6 +512,10 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
             if ($markup !== '') {
                 return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $markup, 'spec' => null, 'matched' => 0, 'sample' => array());
             }
+        }
+
+        if ($made['ok'] && $named) {
+            $made['spec']['named'] = $named;
         }
 
         return $made;
@@ -726,6 +744,10 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     if ($empties > 0) {
         $spec['empties'] = $empties;
+    }
+
+    if ($named) {
+        $spec['named'] = $named;
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
@@ -1238,9 +1260,12 @@ function ws_bulk_present($row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $converted = empty($spec['named']) ? '' : ws_change_currency_words($spec['named']);
 
     return array(
-        'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
+        'summary'  => (isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '')
+            . (($converted !== '') ? ' · ' . lang('Converted') . ': ' . $converted : ''),
         'total'    => $total,
         // A card of pictures or of variant sets holds every row, the ones
         // past the first folded.

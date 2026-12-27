@@ -88,9 +88,9 @@ function test_workspace_assist_deciders_one_and_all_approvals()
 	pg_assert_same('', ws_assist_approvals_label(0, 1, array(), false), 'one approval needs no count');
 	pg_assert_same('Approved, waits for the other proposals', ws_assist_approvals_label(1, 1, array('Ayşe'), true));
 
-	$approve = workspace_assist_deciders_test_source('ws_assist_decide');
-	pg_assert_contains("ws_assist_log((int) \$job['id'], 'approved', array('change' => (int) \$change['id'], 'by' => (int) \$viewer['id']))", $approve, 'an approval is a log line');
-	pg_assert_contains("(\$next === 'apply_all') ? \$pending : array((int) \$change['id'])", $approve);
+	$approve = workspace_assist_deciders_test_source('ws_assist_decide_count');
+	pg_assert_contains("ws_assist_log((int) \$job['id'], 'approved', \$values)", $approve, 'an approval is a log line');
+	pg_assert_contains("(\$next === 'apply_all') ? \$pending : array((int) \$id)", $approve);
 	pg_assert_contains('You have already approved this change.', workspace_assist_deciders_test_source('ws_assist_decide_check'));
 
 	// An approval that waits for the other deciders writes nothing: it says
@@ -106,10 +106,10 @@ function test_workspace_assist_deciders_one_and_all_approvals()
 
 function test_workspace_assist_deciders_one_refusal()
 {
-	$refuse = workspace_assist_deciders_test_source('ws_assist_decide');
+	$refuse = workspace_assist_deciders_test_source('ws_assist_decide_count');
 
 	pg_assert_contains("'declined'", $refuse, 'a refusal is a log line');
-	pg_assert_contains("ws_assist_decide_set_aside(\$job, array((int) \$change['id']), (int) \$viewer['id'], '')", $refuse, 'one refusal refuses the row whatever its approvals');
+	pg_assert_contains("ws_assist_decide_set_aside(\$job, array((int) \$id), (int) \$viewer['id'], '')", $refuse, 'one refusal refuses the row whatever its approvals');
 	pg_assert_contains("if (\$settings['partial'] === 'none')", $refuse, 'Apply none sets the others aside');
 
 	// The routes of changes.php hand a job's change here first.
