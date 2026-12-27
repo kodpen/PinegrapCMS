@@ -1318,6 +1318,8 @@ function ws_scheduled_draft_change_entry($viewer, $row, $people, $can_post, $pro
 function ws_scheduled_draft_flow_input($draft, $money = array())
 {
     $data = is_array($draft['data'] ?? null) ? $draft['data'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $made = ws_flow_graph_from_scheduled($data, $money, 0);
     $name = trim((string) $made['name']);
 

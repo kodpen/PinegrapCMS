@@ -600,6 +600,10 @@ function ws_ai_reads_read($row, $asker, $args)
         return $done;
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    if (!empty($row['whole_rows'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
+    }
+
     $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
 
     if ($done['status'] === 404) {

@@ -177,7 +177,7 @@ function text_code_pages_test_readers($language, $bytes)
 	$script = '<?php define("PG_TEST_RUNNER", 1); define("TRANSLATION_SOURCE_LANGUAGE", ' . var_export($language, true) . ');'
 		. ' error_reporting(E_ALL); set_error_handler(function ($no, $text, $file, $line) { if (error_reporting() & $no) { echo $text, " ", $file, ":", $line; exit(1); } return true; });'
 		. ' require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . '; define("PG_ERP_ENTRY", true);'
-		. ' foreach (array("erp/money.php", "erp/import.php", "erp/bank_import.php", "fn/document_start.php", "workspace/bootstrap.php") as $module) { require_once PG_FUNCTIONS_DIR . "/includes/" . $module; }'
+		. ' foreach (array("erp/money.php", "erp/import.php", "erp/bank_import.php", "fn/document_start.php", "workspace/bootstrap.php", "workspace/wtable_import.php") as $module) { require_once PG_FUNCTIONS_DIR . "/includes/" . $module; }'
 		. ' $bytes = base64_decode("' . base64_encode($bytes) . '");'
 		. ' $path = tempnam(sys_get_temp_dir(), "pgcp"); file_put_contents($path, $bytes);'
 		. ' $out = array();'

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 
 // start-end column/columns, one line an item, in the order given.
 function workspace_my_calendar_hours_test_lines($places)

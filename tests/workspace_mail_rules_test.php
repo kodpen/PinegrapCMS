@@ -190,9 +190,9 @@ function test_workspace_mail_rules_wiring()
 	pg_assert_true($block !== false && $opened !== false && $rules !== false && $event !== false && $auto !== false, 'every part is there');
 	pg_assert_true(($block < $opened) && ($opened < $rules), 'after the block check and the conversation\'s write');
 	pg_assert_true(($rules < $customer) && ($rules < $event) && ($rules < $auto), 'before the notices, the event and the automatic answer');
-	pg_assert_contains('$ruled = ($opened && function_exists(\'ws_mail_rules_run\'))', $ingest, 'only for a conversation the mail opened');
+	pg_assert_contains('$ruled = $opened', $ingest, 'only for a conversation the mail opened');
 
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');", workspace_mail_rules_test_source('includes/workspace/bootstrap.php'), 'loaded with the module');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');", $ingest, 'loaded where a mail is taken in');
 	pg_assert_contains('ws_mail_rules_html($boxes, $support ? ws_mail_rule_people() : array(), $form)', workspace_mail_rules_test_source('includes/workspace/mail_settings.php'), 'drawn on the Mailboxes card');
 
 	$save = workspace_mail_rules_test_source('includes/settings/mailboxes.save.php');

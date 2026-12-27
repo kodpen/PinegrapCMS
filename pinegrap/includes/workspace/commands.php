@@ -56,7 +56,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
-
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/person_status_command.php');
@@ -635,11 +634,13 @@ function ws_commands($viewer = null, $shadowed = false, $channel = null)
         );
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
     // The commands applications registered, after the built-in ones; only for
     // a person, so the registry without one touches no table.
     // An agent's command carries the channels its agent is allowed in
     // (agent_channels) and is left out of a channel that does not allow it.
-    if (is_array($viewer) && function_exists('ws_app_commands_live')) {
+    if (is_array($viewer)) {
         $agents = ws_app_command_agents();
         $reach = null;
 
@@ -1870,9 +1871,11 @@ function ws_command_run($viewer, $channel, $body, $options = array())
             return null;
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
         // An application's command goes to that application alone, where it
         // may read the channel; anywhere else it is unknown.
-        $app_command = function_exists('ws_app_command_find') ? ws_app_command_find($unknown) : null;
+        $app_command = ws_app_command_find($unknown);
 
         if ($app_command !== null) {
             $rest = trim((string) mb_substr(ltrim((string) $body), mb_strlen($unknown, 'UTF-8') + 1, null, 'UTF-8'));
@@ -2262,6 +2265,8 @@ function ws_command_run_recap($viewer, $channel, $rest, $options)
     if (function_exists('set_time_limit') && defined('WS_AI_CALL_TIMEOUT')) {
         pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 
     $recap = ws_recap_ai($viewer, $channel, $since_id);
 
@@ -5552,7 +5557,9 @@ function ws_command_parse_contact($text)
  */
 function ws_command_contact($viewer, $channel, $text, $options)
 {
-    if (function_exists('ws_bulk_text_is_list') && ws_bulk_text_is_list($text)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
+    if (ws_bulk_text_is_list($text)) {
         return array('type' => 'error', 'error' => lang('/create contact makes one contact: write it on one line.'));
     }
 
@@ -5726,7 +5733,9 @@ function ws_command_account_sample($country)
  */
 function ws_command_account($viewer, $channel, $text, $options)
 {
-    if (function_exists('ws_bulk_text_is_list') && ws_bulk_text_is_list($text)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
+    if (ws_bulk_text_is_list($text)) {
         return array('type' => 'error', 'error' => lang('/create account makes one account: write it on one line.'));
     }
 
@@ -5783,7 +5792,9 @@ function ws_command_parse_event($text, $now = null)
  */
 function ws_command_event($viewer, $channel, $text, $options)
 {
-    if (function_exists('ws_bulk_text_is_list') && ws_bulk_text_is_list($text)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
+    if (ws_bulk_text_is_list($text)) {
         return array('type' => 'error', 'error' => lang('/create event makes one event: write it on one line.'));
     }
 
@@ -5856,8 +5867,10 @@ function ws_command_group_fields($text)
  */
 function ws_command_group($viewer, $channel, $text, $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
     // One group a command: several lines are not read as several groups.
-    if (function_exists('ws_bulk_text_is_list') && ws_bulk_text_is_list($text)) {
+    if (ws_bulk_text_is_list($text)) {
         return array('type' => 'error', 'error' => lang('/create group makes one group: write its name on one line.'));
     }
 
@@ -5892,7 +5905,9 @@ function ws_command_group($viewer, $channel, $text, $options)
  */
 function ws_command_product($viewer, $channel, $text, $options)
 {
-    if (function_exists('ws_bulk_text_is_list') && ws_bulk_text_is_list($text)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
+    if (ws_bulk_text_is_list($text)) {
         return ws_command_product_bulk($viewer, $channel, $text, $options);
     }
 
@@ -5932,6 +5947,8 @@ function ws_command_product($viewer, $channel, $text, $options)
  */
 function ws_command_product_bulk($viewer, $channel, $text, $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
     // Laid out before the database is asked anything.
     $laid = ws_bulk_table_rows(ws_bulk_text_table($text));
 
@@ -5972,6 +5989,8 @@ function ws_command_product_file($viewer, $channel, $message_id)
     if (!$message || ((int) $message['channel_id'] !== (int) $channel['id'])) {
         return array('type' => 'error', 'error' => lang('That message could not be found.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
 
     $made = ws_bulk_create_propose($viewer, (int) $channel['id'], array('message_id' => (int) $message_id));
 

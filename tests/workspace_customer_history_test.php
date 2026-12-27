@@ -35,6 +35,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
 
 // The body of a function with its comment lines left out.
 function workspace_customer_history_test_source($function)

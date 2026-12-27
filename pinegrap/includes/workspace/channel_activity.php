@@ -302,7 +302,9 @@ function ws_channel_activity_agent_extra($agent)
  */
 function ws_channel_activity_link_name($viewer, $channel)
 {
-    if (!function_exists('ws_github_links_ready') || !ws_github_links_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
+
+    if (!ws_github_links_ready()) {
         return '';
     }
 
@@ -632,6 +634,8 @@ function ws_channel_activity($viewer, $channel, $now)
     $out_agents = ws_channel_activity_order($out_agents);
     $waiting = ws_channel_activity_waiting_rows($viewer, $channel, $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity_repo.php');
+
     return array(
         'channel_id' => (int) $channel['id'],
         'summary'    => ws_channel_activity_summary(array_map(function ($row) { return $row['state']; }, $out_agents)),
@@ -642,7 +646,7 @@ function ws_channel_activity($viewer, $channel, $now)
         'decisions'  => ws_channel_activity_decisions($viewer, $channel, (int) strtotime('today', $now)),
         'usage'      => ws_channel_activity_windows($agents, $now),
         'usage_tip'  => lang('As the agent reported it; the site cannot check it.'),
-        'repository' => function_exists('ws_channel_activity_repo') ? ws_channel_activity_repo($viewer, $channel, $now) : null,
+        'repository' => ws_channel_activity_repo($viewer, $channel, $now),
     );
 }
 

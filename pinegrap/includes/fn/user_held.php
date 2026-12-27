@@ -128,6 +128,7 @@ function pg_user_held_ways($user_id, array $counts, $user)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_people.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $seen = ws_my_tasks_person_count($viewer, $user_id);
         $out['hidden']['tasks'] = max(0, (int) $count - $seen);
 
@@ -186,6 +187,7 @@ function pg_user_held_rows($kind, $user_id, $viewer)
 
         case 'flows':
         case 'named':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_people.php');
 
             foreach (($kind === 'named') ? ws_flows_naming($id) : $read('id, owner_id, channel_id, name, status', 'name, id') as $item) {

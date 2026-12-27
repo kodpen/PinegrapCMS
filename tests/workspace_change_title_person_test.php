@@ -68,6 +68,8 @@ namespace {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/title_readers.php');

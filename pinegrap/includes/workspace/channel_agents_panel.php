@@ -365,6 +365,8 @@ function ws_channel_agents_action($action, $request)
     // The Activity tab of Channel info: every reader of the channel
     // (channel_activity.php).
     if ($action === 'ws_channel_activity') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
         return ws_action_ok(array('activity' => ws_channel_activity($viewer, $channel, time())));
     }
 

@@ -2230,6 +2230,7 @@ function pg_list_table_seo_cell($type, $id, array $row)
     $key = $type . ':' . (int) $id;
     $url = 'get_seo_analysis.php?type=' . rawurlencode($type) . '&amp;id=' . (int) $id . get_token_query_string_field() . '&amp;fragment=checklist';
 
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
     $scored = pg_seo_row_scored($row);
     $name = h(pg_seo_link_name($row));
     $cell = pg_list_cell('<a href="javascript:void(0)" class="pg-list-table-seo text-decoration-none no-popover" data-bs-toggle="tooltip" data-pg-seo-bar="' . h($key) . '"'

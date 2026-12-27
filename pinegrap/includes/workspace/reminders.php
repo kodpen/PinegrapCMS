@@ -153,6 +153,8 @@ function ws_meeting_reminders_run($limit = WS_TASK_REMIND_BATCH)
     $now = time();
     $told = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
     foreach ((array) db_values("SELECT id FROM ws_events
         WHERE reminded_at = 0 AND remind_at > 0 AND remind_at <= '" . $now . "'
         ORDER BY remind_at LIMIT " . max(1, (int) $limit)) as $event_id) {

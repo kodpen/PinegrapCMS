@@ -137,6 +137,8 @@ function ws_after_look_keep($request_id, $card, $found)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+
     ws_talk_work_file_change((int) $request_id, function ($file) use ($card, $found, $n) {
         $file['after'][$card] = array(
             'found' => array_slice(array_values($found['faults']), 0, WS_AFTER_LOOK_KEPT),
@@ -643,6 +645,8 @@ function ws_after_look_within($file, $alone)
  */
 function ws_after_look_carry($from, $to)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+
     $file = ws_talk_work_file((int) $from);
     $open = ws_after_look_open($file);
 
@@ -673,6 +677,9 @@ function ws_after_look_may_fix($user_id, $row)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php');
+
     $file = ws_talk_work_file((int) $row['id']);
 
     return !ws_talk_job_taken($file) && (count(ws_after_look_open($file)) > 0) && !ws_after_look_chain_waits((int) $row['id']);
@@ -688,6 +695,8 @@ function ws_after_look_may_fix($user_id, $row)
 function ws_after_look_take_up($from, $to)
 {
     ws_after_look_carry($from, $to);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+
     ws_talk_work_file_change((int) $from, function ($file) use ($to) {
         $file['continued_by'] = (int) $to;
 

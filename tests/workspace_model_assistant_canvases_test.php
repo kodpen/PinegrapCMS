@@ -45,7 +45,7 @@ function api_missing_label() {}
 function api_row() {}
 // The world has its own ws_model_agent_row().
 foreach (array('assistant_permission', 'designer_ai_permission') as $file) {
-	eval('?>' . str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');"), '', file_get_contents($pg_dir . '/includes/fn/' . $file . '.php')));
+	eval('?>' . preg_replace('/^\s*pg_api_panel_require\(.*$/m', '', str_replace(array("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');"), '', file_get_contents($pg_dir . '/includes/fn/' . $file . '.php'))));
 }
 PHP
 	. "\n" . $scenario);

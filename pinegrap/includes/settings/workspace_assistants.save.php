@@ -114,6 +114,8 @@ $ws_agent = null;
 
 if (($ws_agent_id !== null) && is_scalar($ws_agent_id)) {
     $ws_agent_id = (int) $ws_agent_id;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     $ws_agent = ws_agents_settings_check($ws_viewer, $ws_agent_id, ws_agents_settings_input(is_array($_POST['ws_agent'] ?? null) ? ($_POST['ws_agent'][$ws_agent_id] ?? array()) : array()));
 
     if (!$ws_agent['ok']) {
@@ -216,6 +218,8 @@ if ($ws_admin && (post_value('ws_canvas_templates_card') !== null)) {
 }
 
 if ($ws_agent !== null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent);
 
     if ($ws_saved_id > 0) {
@@ -263,6 +267,8 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
 $ws_value = post_value('ws_agent_delete');
 
 if (($ws_value !== null) && is_scalar($ws_value)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     ws_agents_settings_act($ws_viewer, 'agent_delete', (int) $ws_value, $liveform, $ws_warn);
 }
 
