@@ -822,7 +822,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // A booking widget with services (data-pg-booking) brings its script
         // (pg_booking_widget_inject()); its calendar comes with the site's date
         // control, which the same attribute brings. Not in an e-mail.
-        if (!$email && strpos($content, 'data-pg-booking=') !== false && function_exists('pg_booking_widget_inject')) {
+        if (!$email && strpos($content, 'data-pg-booking=') !== false) {
+            pg_widget_load('booking');
             $content = pg_booking_widget_inject($content);
         }
 

@@ -5062,11 +5062,9 @@ function get_page_type_url($page_type)
     }
     // A site built with the page designer has no page of the legacy type;
     // a page carrying the widget that stands in for it answers instead.
-    if (function_exists('pg_sw_page_type_widget_url')) {
-        $widget_url = pg_sw_page_type_widget_url($page_type);
-        if ($widget_url !== '') {
-            return $widget_url;
-        }
+    $widget_url = pg_sw_page_type_widget_url($page_type);
+    if ($widget_url !== '') {
+        return $widget_url;
     }
     return false;
 }

@@ -1208,27 +1208,27 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
 
             // The account widgets (widgets_account.php): each posts to the
             // processor of the legacy page type it stands in for. The login
-            // region is the header's view of the session; the cart link
-            // (widgets_cart_link.php) sits beside it. Favourites
-            // (widgets_wishlist.php) lists the visitor's saved products.
-            $account_renderers = array(
-                'login_region'      => '_render_system_widget_login_region',
-                'logout'            => '_render_system_widget_logout',
-                'change_password'   => '_render_system_widget_change_password',
-                'set_password'      => '_render_system_widget_set_password',
-                'account_profile'   => '_render_system_widget_account_profile',
-                'email_preferences' => '_render_system_widget_email_preferences',
-                'address_book'      => '_render_system_widget_address_book',
-                'account_security'  => '_render_system_widget_account_security',
-                'account_invoices'  => '_render_system_widget_account_invoices',
-                'account_email'     => '_render_system_widget_account_email',
-                'wishlist'          => '_render_system_widget_wishlist',
-                'cart_link'         => '_render_system_widget_cart_link',
-            );
-            if (isset($account_renderers[$region_type])) {
+            // region is the header's view of the session. Each is drawn by
+            // _render_system_widget_<kind>() of that file.
+            if (in_array($region_type, array('login_region', 'logout', 'change_password', 'set_password', 'account_profile',
+                'email_preferences', 'address_book', 'account_security', 'account_invoices', 'account_email'), true)) {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
-                if ($region_type === 'cart_link') pg_widget_load('cart_link');
-                return call_user_func($account_renderers[$region_type], $tree_json, $sid, $cfg, $mode);
+                pg_widget_load('account');
+                return call_user_func('_render_system_widget_' . $region_type, $tree_json, $sid, $cfg, $mode);
+            }
+
+            // 'wishlist' — Favourites, the visitor's saved products
+            // (widgets_wishlist.php).
+            if ($region_type === 'wishlist') {
+                if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                return _render_system_widget_wishlist($tree_json, $sid, $cfg, $mode);
+            }
+
+            // 'cart_link' — the header's cart (widgets_cart_link.php).
+            if ($region_type === 'cart_link') {
+                if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('cart_link');
+                return _render_system_widget_cart_link($tree_json, $sid, $cfg, $mode);
             }
 
             // 'error_page' — the site's error screen (widgets_error.php):
@@ -1306,6 +1306,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to affiliate_sign_up_form.php (widgets_affiliate_sign_up.php).
             if ($region_type === 'affiliate_sign_up_form') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('affiliate_sign_up');
                 return _render_system_widget_affiliate_sign_up_form($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1350,6 +1351,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // hold (widgets_booking.php).
             if ($region_type === 'booking') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('booking');
                 return _render_system_widget_booking($tree_json, $sid, $cfg, $mode);
             }
 

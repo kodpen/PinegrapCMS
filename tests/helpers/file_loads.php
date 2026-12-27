@@ -340,12 +340,12 @@ function file_loads_read($path, $declared = null)
 			}
 
 			$out['begins'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()), $looked ? FILE_LOADS_LOOKED : ($given ? FILE_LOADS_GIVEN : FILE_LOADS_KEPT), $token[2], strtolower($end));
-		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('/^[\'"]\\\\{0,2}([a-z][a-z0-9_]*)[\'"]$/i', $token[1], $string)) {
+		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('/^[\'"]\\\\{0,2}(_*[a-z][a-z0-9_]*)[\'"]$/i', $token[1], $string)) {
 			$text = file_loads_text($tokens, $at, 5);
 			$given = preg_match('/' . $at_once . '/i', $text) || ((($tokens[$at + 1] ?? null) === ')') && preg_match('/\b(?:usort|uasort|uksort|array_filter|array_walk|array_reduce|preg_replace_callback)\(/i', file_loads_text($tokens, $at, 12)));
 
 			// A word without an underscore is a name only where one is given.
-			if ($given || strpos($string[1], '_')) {
+			if ($given || (strpos($string[1], '_') !== false)) {
 				// "Load it unless it is there": the load may stand in the
 				// block that follows, but it has to be there.
 				$how = preg_match('/if\(!function_exists\($/', $text) ? FILE_LOADS_ASKED : (preg_match('/' . $looks . '/i', $text) ? FILE_LOADS_LOOKED : ($given ? FILE_LOADS_GIVEN : FILE_LOADS_KEPT));

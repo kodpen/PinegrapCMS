@@ -230,6 +230,7 @@ function pg_sm_items_tokens($items)
 // pg_checkout_next_page_id()).
 function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
     pg_widget_load('cart');
     pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;

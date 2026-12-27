@@ -552,7 +552,7 @@ function pg_speculation_rules_inject($content, $page_name, $home)
     $tree_sql = "''";
     $style_join = '';
 
-    if (function_exists('pg_sw_page_type_widgets') && function_exists('pg_multi_page_design_ready') && pg_multi_page_design_ready()) {
+    if (function_exists('pg_multi_page_design_ready') && pg_multi_page_design_ready()) {
         $tree_sql = pg_page_tree_sql_expr();
         $style_join = 'LEFT JOIN style ON page.page_style = style.style_id';
     }

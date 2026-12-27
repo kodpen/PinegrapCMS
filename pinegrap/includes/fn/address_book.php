@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_address_book_check($liveform, $controls, $user_id, $id, $address_type)
 {
+    pg_widget_load('account');
+
     // The salutation is one of the pick list's values or none.
     pg_liveform_salutation_values($liveform, array('salutation'));
 
@@ -99,6 +101,7 @@ function pg_address_book_check($liveform, $controls, $user_id, $id, $address_typ
  */
 function pg_address_book_save($liveform, $controls, $user_id, $id, $address_type)
 {
+    pg_widget_load('account');
     $id = (int) $id;
     $values = array();
 

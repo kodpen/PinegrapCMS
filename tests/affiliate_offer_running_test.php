@@ -76,7 +76,7 @@ function test_affiliate_link_counts_when_visits_are_not_recorded()
 	$page = affiliate_offer_running_source('get_page.php');
 	pg_assert_contains("pg_aff_link_arrival(\$_GET['a']);", $page, 'the arrival keeps the code');
 
-	$source = affiliate_offer_running_source('includes/fn/widgets_affiliate_sign_up.php');
+	$source = affiliate_offer_running_source('includes/fn/widget_helpers.php');
 	$start = (int) strpos($source, 'function pg_aff_link_arrival(');
 	$body = substr($source, $start, 700);
 	pg_assert_contains("(defined('VISITOR_TRACKING') && VISITOR_TRACKING)", $body, 'init_tracking() keeps it while visits are recorded');

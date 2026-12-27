@@ -869,6 +869,7 @@ function pg_membership_activation_done(array $activated, $form, array $page)
     $return_to = (string) ($page['return_to'] ?? '');
     $widget_id = (int) ($page['widget_id'] ?? 0);
 
+    pg_widget_load('account');
     pg_account_email_send_welcome($activated['user_id'], 'membership', ($return_to !== '') ? $widget_id : 0);
 
     if ($return_to === '') {

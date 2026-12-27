@@ -39,6 +39,8 @@ class Form {
 	public function mark_error($name, $message) { $this->errors[$name] = $message; }
 	public function check_form_errors() { return !empty($this->errors); }
 }
+// The account widgets' file is stood in for by the function cut from it above.
+function pg_widget_load($family) {}
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_log_lang($text) { return vsprintf(preg_replace('/\{var:\d\}/', '%s', $text['string']), $text['vars']); }
 function e($value) { return $value; }

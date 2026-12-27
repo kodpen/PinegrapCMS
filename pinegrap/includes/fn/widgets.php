@@ -5184,6 +5184,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // the list lands in its section.
     $viewer    = pg_preview_as_viewer();
     $logged_in = $viewer['signed_in'];
+    pg_widget_load('account');
     $extras    = _pg_my_account_extras($logged_in, $cfg, $tree_decoded);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
@@ -5250,7 +5251,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         // showed a signed-out visitor an empty profile card and one blank
         // row of the submissions list: say why instead, with the way in.
         if (strpos(pg_sw_cond_tree_json($tree_decoded), 'not_logged_in') === false) {
-            $login_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url($login_page_id, 'login') : '';
+            $login_url = _pg_acct_page_url($login_page_id, 'login');
             return _pg_sw_render_message_only($tree_decoded, 'my_account',
                 h($not_logged_in_message)
                 . ($login_url !== '' ? ' <a href="' . h($login_url) . '" class="alert-link">' . h(lang('Log In')) . '</a>' : ''),
@@ -9940,7 +9941,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $render_not_found = function () use ($tree_decoded, $not_found_message) {
         pg_sw_item_missing(true);
         if (strpos(pg_sw_cond_tree_json($tree_decoded), '__not_found_message') === false) {
-            $acct_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url(0, 'my account') : '';
+            $acct_url = _pg_acct_page_url(0, 'my account');
             return _pg_sw_render_message_only($tree_decoded, 'order_view',
                 pg_sw_order_not_found_message_html($not_found_message, $acct_url), 'warning');
         }
@@ -11064,7 +11065,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // owner and the token) and back to My Account. None in an e-mail.
         '__reorder_url'             => !$shop_off && empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
             ? OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . (int)$order['id'] . get_token_query_string_field() : '',
-        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false && function_exists('_pg_acct_page_url')) ? h(_pg_acct_page_url(0, 'my account')) : '',
+        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false) ? h(_pg_acct_page_url(0, 'my account')) : '',
 
         // ── Legal documents ────────────────────────────────────────────
         // The copies kept with the order, the names the checkout's links

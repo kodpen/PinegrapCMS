@@ -486,7 +486,8 @@ function test_preview_render_visitor_wiring()
 {
 	$census = array(
 		'includes/fn/widgets.php' => array('pg_sw_submitted_form_visible', '_render_system_widget_my_account', '_render_system_widget_order_view', 'pg_sw_auto_catalog_detail_page'),
-		'includes/fn/widgets_account.php' => array('_pg_acct_signed_in', '_pg_member_session_signed_in', 'pg_sw_page_type_widget_url', '_render_system_widget_logout',
+		'includes/fn/widget_helpers.php' => array('_pg_acct_signed_in', '_pg_member_session_signed_in', 'pg_sw_page_type_widget_url'),
+		'includes/fn/widgets_account.php' => array('_render_system_widget_logout',
 			'_render_system_widget_change_password', '_render_system_widget_account_profile', '_render_system_widget_email_preferences',
 			'_render_system_widget_address_book', '_pg_my_account_extras', '_render_system_widget_login_region', '_pg_acct_staff_url'),
 		'includes/fn/widgets_billing_information.php' => array('_render_system_widget_billing_information'),

@@ -5442,6 +5442,8 @@ function pg_sw_currency_rows()
  */
 function pg_sw_currency_picker(&$tree, $widget_id, $rows, $current)
 {
+    pg_widget_load('account');
+
     if (count((array)$rows) < 2) {
         _pg_member_drop_control($tree, 'currency_id');
         _pg_member_drop_control($tree, 'currency_update');

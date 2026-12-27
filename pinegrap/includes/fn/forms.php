@@ -1445,7 +1445,8 @@ function get_forgot_password_screen()
     } else {
         // A site built in the visual page editor keeps this form on the page
         // that carries the forgot password widget. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('forgot password') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('forgot password');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -1476,7 +1477,8 @@ function get_login_screen()
         // that carries the login widget, so the control panel sends its
         // visitors there too, and after the sign-in they come back to the
         // screen they asked for. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('login') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('login');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();

@@ -352,6 +352,152 @@ function pg_sw_record_view_filters($cfg)
 }
 
 // ============================================================================
+// The designed page that stands in for a legacy page type.
+// ============================================================================
+
+// The system widget that stands in for each legacy page type.
+function pg_sw_page_type_widgets()
+{
+    return array(
+        'my account'            => 'my_account',
+        'my account profile'    => 'account_profile',
+        'email preferences'     => 'email_preferences',
+        'update address book'   => 'address_book',
+        'change password'       => 'change_password',
+        'set password'          => 'set_password',
+        'logout'                => 'logout',
+        'login'                 => 'login_form',
+        'forgot password'       => 'forgot_password',
+        'registration entrance' => 'registration',
+        'membership entrance'   => 'membership',
+        'search results'        => 'search_results',
+        'shopping cart'         => 'shopping_cart',
+        'express order'         => 'express_order',
+        'shipping address and arrival' => 'shipping_address_and_arrival',
+        'shipping method'       => 'shipping_method',
+        'billing information'   => 'billing_information',
+        'order preview'         => 'order_preview',
+        'order form'            => 'order_form',
+        'folder view'           => 'folder_view',
+        'photo gallery'         => 'photo_gallery',
+        'affiliate sign up form' => 'affiliate_sign_up_form',
+        'view order'            => 'order_view',
+        'calendar view'         => 'calendar_view',
+        'calendar event view'   => 'calendar_event_view',
+    );
+}
+
+// The designs whose widget pages a link on the page being drawn prefers, in
+// order: the design of that page, then the published design (the home
+// page's). A site with two designs has an account or Favourites page in
+// each, and the one of the visitor's design keeps its header and footer.
+function _pg_sw_preferred_style_ids()
+{
+    $current_id = function_exists('_pg_sw_current_page_id') ? (int)_pg_sw_current_page_id() : 0;
+    $current_style = ($current_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . $current_id . "' LIMIT 1") : 0;
+    return array($current_style, pg_sw_home_style_id());
+}
+
+// Address of the designed page carrying the widget that stands in for
+// $page_type, or '' when there is none. get_page_type_url() asks this when
+// the site has no page of the legacy type, so a password reset link, a
+// "back to my account" redirect or a logout lands on the designed page.
+// Only a page the visitor can open counts: a design tried out as a draft
+// keeps its account pages in a private folder, and a link there sent the
+// visitor to the sign-in page (#4451). A guest or registration folder
+// counts, as the visitor can get in. The password reset link goes out by
+// e-mail to a visitor who cannot sign in, so its page must be public. Among
+// the pages left, one of the design of the page asked for comes first, then
+// one of the published design (the home page's).
+function pg_sw_page_type_widget_url($page_type)
+{
+    static $cache = array();
+    $page_type = (string)$page_type;
+    // A Preview widget's visitor is not the request's: no cache either way.
+    $preview = pg_preview_as_viewer()['preview'];
+    if (!$preview && array_key_exists($page_type, $cache)) return $cache[$page_type];
+    $cache[$page_type] = '';
+
+    $map = pg_sw_page_type_widgets();
+    if (!isset($map[$page_type])) return '';
+    // page_tree_json arrived with the multi-page editor; before that upgrade
+    // no designed page can carry a widget.
+    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return '';
+
+    $pages = pg_sw_widget_pages($map[$page_type]);
+    // The order receipt e-mail page carries an order view too, sits in a
+    // private folder and sorts before the public order page by title.
+    if ($page_type === 'view order') $pages = pg_sw_pages_without($pages, _pg_sw_order_receipt_email_page_ids());
+    if (!$pages) return '';
+    $anyone = ($page_type === 'set password');
+    $can_view = function ($folder_id) use ($anyone) {
+        if (!$anyone && (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview'])) return pg_preview_as_view_access($folder_id, true);
+        $type = get_access_control_type($folder_id);
+        return $anyone ? ($type === 'public') : in_array($type, array('public', 'guest', 'registration'), true);
+    };
+    $page = pg_sw_first_viewable_page($pages, $can_view, _pg_sw_preferred_style_ids());
+    if ($page === null) return '';
+    return $cache[$page_type] = (defined('PATH') ? PATH : '/') . encode_url_path((string)$page['page_name']);
+}
+
+// $pages (rows with page_id) without those whose id is in $skip_ids, in the
+// same order, re-indexed.
+function pg_sw_pages_without(array $pages, array $skip_ids)
+{
+    $skip = array();
+    foreach ($skip_ids as $id) $skip[(int)$id] = true;
+    $left = array();
+    foreach ($pages as $page) {
+        if (!isset($skip[(int)$page['page_id']])) $left[] = $page;
+    }
+    return $left;
+}
+
+// Ids of the pages set as an order receipt e-mail: the express order and
+// order preview page rows, and the widgets' own settings (a template site
+// mirrors the widget value into express_order_pages only once it renders).
+function _pg_sw_order_receipt_email_page_ids()
+{
+    $ids = array();
+    foreach (array('express_order_pages', 'order_preview_pages') as $table) {
+        $rows = db_items("SELECT order_receipt_email_page_id FROM $table WHERE order_receipt_email_page_id > 0");
+        foreach ((is_array($rows) ? $rows : array()) as $row) $ids[] = (int)$row['order_receipt_email_page_id'];
+    }
+    $rows = db_items(
+        "SELECT system_region_config FROM shared_components
+         WHERE system_region_config LIKE '%order_receipt_email_page_id%'");
+    foreach ((array)$rows as $row) {
+        $cfg = json_decode((string)$row['system_region_config'], true);
+        if (!is_array($cfg) || !isset($cfg['regionType'], $cfg['order_receipt_email_page_id'])) continue;
+        if (!in_array($cfg['regionType'], array('express_order', 'order_preview'), true)) continue;
+        if ((int)$cfg['order_receipt_email_page_id'] > 0) $ids[] = (int)$cfg['order_receipt_email_page_id'];
+    }
+    return $ids;
+}
+
+// Whether a page belongs to a visual design (its own tree, or a design made
+// in the visual editor) - what pg_sw_sign_in_url() is told as $designed_first.
+function pg_sw_page_is_visual($page_id)
+{
+    if (!function_exists('pg_page_edit_row')) return false;
+    $row = pg_page_edit_row($page_id);
+    return is_array($row) && pg_page_is_visual_design($row);
+}
+
+// The address one of the account widgets links to: the page its config
+// names, else a designed page carrying the matching widget, else the legacy
+// page type's page. '' when the site has none.
+function _pg_acct_page_url($page_ref, $legacy_type)
+{
+    $url = _pg_member_page_url($page_ref);
+    if ($url !== '') return $url;
+    $url = pg_sw_page_type_widget_url($legacy_type);
+    if ($url !== '') return $url;
+    $row = pg_page_type_live_row($legacy_type, 'page_name');
+    return $row ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$row['page_name']) : '';
+}
+
+// ============================================================================
 // The site's sign-in page.
 // ============================================================================
 
@@ -437,6 +583,83 @@ function _pg_sw_open_classic_page($page_type, $style_id)
         if (pg_preview_as_view_access($row['page_folder'])) return $row;
     }
     return null;
+}
+
+// ============================================================================
+// Whether the visitor is signed in, and what a link and a menu are built with.
+// ============================================================================
+
+function _pg_acct_signed_in()
+{
+    // A page drawn as an e-mail body is read by its recipients, not by the
+    // visitor whose request draws it (a campaign is drawn in the sender's
+    // panel request): it shows nobody's account, address book or links.
+    $ctx = function_exists('pg_sw_render_context') ? pg_sw_render_context() : array();
+    if (!empty($ctx['email'])) return false;
+    $viewer = pg_preview_as_viewer();
+    if ($viewer['preview'] || defined('USER_LOGGED_IN')) return $viewer['signed_in'];
+    return function_exists('pg_session_signed_in') && pg_session_signed_in();
+}
+
+// Whether the visitor is signed in, as the sign-in, sign-up and password
+// forms ask it: in a Preview widget, the visitor the operator chose.
+function _pg_member_session_signed_in()
+{
+    $viewer = pg_preview_as_viewer();
+    if ($viewer['preview']) return $viewer['signed_in'];
+    return function_exists('pg_session_signed_in') && pg_session_signed_in();
+}
+
+function _pg_acct_software_path()
+{
+    return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '');
+}
+
+// $url without the named query parameters.
+function _pg_acct_url_without($url, $drop)
+{
+    $parts = explode('?', (string)$url, 2);
+    if (count($parts) < 2) return $parts[0];
+    parse_str($parts[1], $query);
+    foreach ($drop as $key) unset($query[$key]);
+    $qs = http_build_query($query);
+    return $parts[0] . ($qs !== '' ? '?' . $qs : '');
+}
+
+// The stacking level of a menu that drops out of a site's header area: the
+// account menu of the login region and the language switcher's list.
+// Bootstrap 5 draws an open dropdown at 1000 and a sticky header
+// (.sticky-top) at 1020, so a menu opened from an account bar placed above a
+// sticky header came down under that header, which hid its first rows.
+// 1025 is above the sticky layer and below .fixed-top (1030), the offcanvas
+// (1045) and the modal (1055). A menu inside a positioned header is held by
+// that header's own stacking context, where the number changes nothing.
+function pg_sw_header_menu_z_index()
+{
+    return 1025;
+}
+
+/**
+ * What an affiliate's link does on arrival when visits are not recorded:
+ * the code is kept for the visit, as a referral link's is
+ * (pg_referral_arrival()), so the affiliate is paid for the order. With
+ * visits recorded init_tracking() keeps it, in the cookie too. A code no
+ * approved affiliate holds is left, and the visitor's earlier one stays.
+ *
+ * @param mixed $code ?a=
+ * @return void
+ */
+function pg_aff_link_arrival($code)
+{
+    if ((AFFILIATE_PROGRAM != true) || (defined('VISITOR_TRACKING') && VISITOR_TRACKING) || !is_string($code)) {
+        return;
+    }
+
+    $code = trim($code);
+
+    if (($code !== '') && (pg_order_affiliate_row($code) !== null)) {
+        $_SESSION['software']['affiliate_code'] = $code;
+    }
 }
 
 // ============================================================================

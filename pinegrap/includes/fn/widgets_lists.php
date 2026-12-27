@@ -90,6 +90,29 @@ function pg_sw_list_sources()
         + pg_sw_list_paging_sources() + pg_sw_list_folder_view_sources() + pg_sw_list_data_sources();
 }
 
+// The account security widget's list, in the shape of pg_sw_list_sources():
+// the signed-in member's passkeys, read by ^^account_id^^. It stands here as
+// the folder view's does.
+function pg_sw_list_security_sources()
+{
+    return array(
+        'security.passkeys' => array(
+            'family'       => 'security',
+            'key'          => 'account_id',
+            'label'        => lang('Passkeys of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__passkey_id', lang('Passkey identifier (the Rename and Remove buttons carry it)')),
+                array('__passkey_name', lang('Passkey name')),
+                array('__passkey_added', lang('Added (date)')),
+                array('__passkey_last_used', lang('Last used (relative time, else "Never")')),
+                array('__passkey_is_synced', lang('Synced to the member\'s other devices (1 or empty)')),
+            ),
+        ),
+    );
+}
+
 // The folder view source, in the shape of pg_sw_list_sources(): every page
 // with a list asks for it, the widget's own file is there only where a folder
 // view is drawn. The name comes first: the A to Z order compares a row's
