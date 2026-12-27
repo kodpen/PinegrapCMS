@@ -11,7 +11,7 @@ module: shipping
 - Symptom it fixed (#21904, issue #21903): a box labelled İlçe was called "Şehir" by the server, one labelled İl "Eyalet/İl".
 
 ## Which doors ask it?
-- Express order (recipient in `express_order.php`, billing in `submit_order.php`), `billing_information.php`, `shipping_address_and_arrival.php`, `affiliate_sign_up_form.php`, the address book of My Account and of the storefront API (`pg_address_book_check()`), the storefront cart's address, "Send again" on an order.
+- Express order (recipient in `express_order.php`, billing in `submit_order.php`), `billing_information.php`, `shipping_address_and_arrival.php`, `affiliate_sign_up_form.php`, the address book of My Account and of the storefront API (`pg_address_book_check()`), the storefront cart's address, the storefront checkout's `missing` list (`pg_order_billing_missing()`, by the billing country), "Send again" on an order.
 - My Account's profile asks for neither box; it only gets the too long warning.
 - Verified shipping addresses (screen and API) hold a state and no country: `pg_verified_shipping_address_form_label_country()` answers 'TR' for a Turkish state.
 - The API's field names (`city`, `state`, `state_id`) and codes stay; only the message changes.
