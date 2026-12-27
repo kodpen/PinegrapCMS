@@ -2763,7 +2763,7 @@
     Editor.prototype.showFilesSaved = function (folder) {
         var self = this;
 
-        this.showMessage(t('filesSaved').replace('{folder}', folder.name));
+        this.showMessage(t('filesSaved').replace('{folder}', function () { return folder.name; }));
 
         if (this.toastEl && config().filesUrl) {
             this.toastEl.appendChild(document.createTextNode(' '));
@@ -3084,7 +3084,7 @@
         if (to) {
             this.setSaving(false);
 
-            var where = t('sendSent').replace('{name}', to.name);
+            var where = t('sendSent').replace('{name}', function () { return to.name; });
 
             // The open canvas keeps its layers; the copy there has none.
             if ((r.kept === false) && r.why_text) {

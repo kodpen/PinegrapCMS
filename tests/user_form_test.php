@@ -188,6 +188,15 @@ function test_user_form_contact_problem()
 	pg_assert_same('contact_taken', pg_user_form_contact_problem(269, array('found' => true, 'username' => '0')), 'a username that reads as zero');
 }
 
+// "$100" and "\\1" are what the person typed, in a field without a value too.
+function test_user_form_refill_keeps_a_dollar_sign()
+{
+	foreach (array('Ali $100 \\1', '$5', '${1}') as $typed) {
+		$out = pg_user_form_refill('<input type="text" name="username"><input type="text" name="email" value="old" />', array('username' => $typed, 'email' => $typed));
+		pg_assert_same('<input type="text" name="username" value="' . $typed . '" ><input type="text" name="email" value="' . $typed . '" />', $out);
+	}
+}
+
 function test_user_form_refill()
 {
 	$html = '<input type="hidden" name="id" value="5" />'

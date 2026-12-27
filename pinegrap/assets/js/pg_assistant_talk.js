@@ -903,7 +903,7 @@
                 chip.type = "button";
                 chip.appendChild(el("span", "pg-assistant-react-emoji", group.emoji));
                 chip.appendChild(el("span", "pg-assistant-react-count", String(group.count)));
-                chip.title = String(words.reacted_by || "").replace("{who}", (group.who || []).join(", ")).replace("{e}", group.emoji);
+                chip.title = String(words.reacted_by || "").replace("{who}", function () { return (group.who || []).join(", "); }).replace("{e}", group.emoji);
                 chip.setAttribute("aria-label", chip.title);
                 chip.setAttribute("aria-pressed", group.mine ? "true" : "false");
                 if (item.can_react) {
@@ -1845,7 +1845,7 @@
                 // A line that asked is being edited: the assistant waits.
                 if (held) {
                     wait.appendChild(icon("bi-pencil"));
-                    wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", held)));
+                    wait.appendChild(el("span", "", String(words.edit_waiting || "").replace("{name}", function () { return held; })));
                 } else if (waitsFor) {
                     wait.appendChild(icon("bi-hourglass-split"));
                     wait.appendChild(el("span", "", waitsFor));

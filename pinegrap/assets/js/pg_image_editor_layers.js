@@ -1645,7 +1645,7 @@
             return [];
         }
 
-        return [el('span', { class: 'pgie-lfollow', title: t('attachedTo').replace('{name}', name) }, [X.icon('link'), el('span', { text: name })])];
+        return [el('span', { class: 'pgie-lfollow', title: t('attachedTo').replace('{name}', function () { return name; }) }, [X.icon('link'), el('span', { text: name })])];
     };
 
     // A group's row: a button opening it to its members, its name picking

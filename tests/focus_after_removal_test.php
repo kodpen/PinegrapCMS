@@ -48,7 +48,7 @@ function test_focus_after_removal_contact_photo()
 
 	// Remove takes the tile out and the dashed tile, shown in its place,
 	// takes the focus; Undo gives it back to the tile's menu button.
-	pg_assert_contains("announce(label('pics_removed').replace('{file}', name));\n            \$choose.trigger('focus');", $js, 'Remove focuses the dashed tile');
+	pg_assert_contains("announce(label('pics_removed').replace('{file}', function () { return name; }));\n            \$choose.trigger('focus');", $js, 'Remove focuses the dashed tile');
 	pg_assert_contains("\$item.find('.pg-pic-menu').trigger('focus');", $js, 'Undo focuses the tile\'s menu');
 }
 

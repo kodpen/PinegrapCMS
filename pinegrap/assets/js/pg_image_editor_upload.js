@@ -164,7 +164,7 @@
             // Said before the parts' progress, which waits a moment so
             // it is read.
             if (r.received > 0) {
-                self.showMessage(t('uploadResume').replace('{name}', file.name || '').replace('{done}', bytesText(r.received)));
+                self.showMessage(t('uploadResume').replace('{name}', function () { return file.name || ''; }).replace('{done}', bytesText(r.received)));
                 self.uploadHold = Date.now() + 2500;
             }
 
@@ -224,7 +224,7 @@
 
     // The parts' progress as the stage's toast, its text changed in place.
     Editor.prototype.uploadToast = function (name, got, size) {
-        var text = t('uploadProgress').replace('{name}', name).replace('{pct}', pct(Math.floor(100 * got / size)))
+        var text = t('uploadProgress').replace('{name}', function () { return name; }).replace('{pct}', pct(Math.floor(100 * got / size)))
             + ' · ' + t('uploadSent').replace('{done}', bytesText(got)).replace('{size}', bytesText(size));
 
         if (this.uploadHold && (Date.now() < this.uploadHold)) {

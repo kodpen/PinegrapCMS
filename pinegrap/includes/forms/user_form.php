@@ -584,10 +584,10 @@ function pg_user_form_refill($html, $values, $only = null)
         $value_html = ' value="' . h((string) $sent) . '"';
 
         if (preg_match('/\svalue="[^"]*"/i', $tag)) {
-            return preg_replace('/\svalue="[^"]*"/i', str_replace(array('\\', '$'), array('\\\\', '\\$'), $value_html), $tag, 1);
+            return preg_replace('/\svalue="[^"]*"/i', pg_regex_replacement($value_html), $tag, 1);
         }
 
-        return preg_replace('/\s*(\/?>)$/', $value_html . ' $1', $tag);
+        return preg_replace('/\s*(\/?>)$/', pg_regex_replacement($value_html) . ' $1', $tag);
     }, $html);
 
     return preg_replace_callback('/(<select\s[^>]*>)(.*?)(<\/select>)/is', function ($match) use ($values, $only) {

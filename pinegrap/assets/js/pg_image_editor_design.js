@@ -566,7 +566,7 @@
         parts.push(t('designReportLine').replace('{texts}', rep.texts).replace('{pictures}', rep.pictures));
 
         if (rep.fonts.length) {
-            parts.push(t('designReportFonts').replace('{list}', rep.fonts.map(function (f) { return f[0]; }).join(', ')));
+            parts.push(t('designReportFonts').replace('{list}', function () { return rep.fonts.map(function (f) { return f[0]; }).join(', '); }));
         }
 
         if (rep.leftCount) {
@@ -575,7 +575,7 @@
 
         details = el('ul', { class: 'pgie-dlist', id: 'pgie-design-details', hidden: true },
             rep.fonts.map(function (f) {
-                return el('li', { text: t('designFontSwap').replace('{from}', f[0]).replace('{to}', f[1]) });
+                return el('li', { text: t('designFontSwap').replace('{from}', function () { return f[0]; }).replace('{to}', function () { return f[1]; }) });
             }).concat(rep.left.map(function (p) {
                 return el('li', { text: t('designLeftKind').replace('{kind}', t('designLeft_' + p[0])).replace('{n}', p[1]) });
             }), rep.simplified ? [el('li', { text: t('designSimplified').replace('{n}', rep.simplified) })] : []));

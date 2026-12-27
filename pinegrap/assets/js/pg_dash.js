@@ -731,7 +731,7 @@
 
     function cardMenuWrap(id, own, label) {
         var title = config.cards[id].title;
-        var wrap = pgDash.menu(label || (config.strings.card_menu || "").replace("{var:1}", title), function () {
+        var wrap = pgDash.menu(label || (config.strings.card_menu || "").replace("{var:1}", function () { return title; }), function () {
             var editing = !!(pgDash.edit && (typeof pgDash.edit.editing === "function") && pgDash.edit.editing());
             return pgDash.cardMenuItems(cardMenuFixed(id), own, editing);
         }, "pg-dash-card-edit");

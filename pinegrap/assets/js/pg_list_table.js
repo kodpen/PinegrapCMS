@@ -3406,7 +3406,7 @@
 
             ['asc', 'desc'].forEach(function (order) {
                 options += '<option value="' + esc(column.key + ':' + order) + '">'
-                    + esc(String(((order === 'asc') ? texts.sortAsc : texts.sortDesc) || '%s').replace('%s', column.heading)) + '</option>';
+                    + esc(String(((order === 'asc') ? texts.sortAsc : texts.sortDesc) || '%s').replace('%s', function () { return column.heading; })) + '</option>';
             });
         });
 

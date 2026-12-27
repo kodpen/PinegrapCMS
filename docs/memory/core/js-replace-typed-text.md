@@ -14,5 +14,5 @@ description: JavaScript String.replace() reads a dollar sign in a replacement te
 ## How is it kept?
 - `tests/js_replace_typed_text_test.php`: the Preview's document run in Node, and a search of `assets/js/*.js` that fails a replacement with `esc(…)` of anything but a fixed sentence. A sentence filled with a bare value is not found by it.
 
-## What was left?
-- Sentences that name a file, a layer, a folder, a product or a person (the image editor, the product builder, contact photos, the calendar, the dashboard's menus, the Pages window): a name holding `$&` shows the placeholder, nothing is saved.
+- Sentences that name a file, a layer, a folder, a product or a person fill the name in the same way, one call at a time: no helper is loaded on every one of those screens, the image editor among them.
+- `$100` and `$A$1` were never at risk where the pattern is a text: only `$$`, `$&`, `$'` and `` $` `` are read there.

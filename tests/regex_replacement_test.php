@@ -17,6 +17,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+// A mail's footer holds the organisation's name and address.
+function test_regex_replacement_mail_footers()
+{
+	foreach (array('mail', 'email_campaign_create') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+		pg_assert_contains("preg_replace('/<\\/body>/i', pg_regex_replacement(\$footer), \$body)", $source, $file);
+	}
+}
+
 // Every form PCRE reads as a reference stays literal text.
 function test_regex_replacement_keeps_references_literal()
 {

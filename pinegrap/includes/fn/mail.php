@@ -1909,7 +1909,7 @@ function pg_auto_campaigns_write($properties)
 				    ' . $commercial_content . '
 				</div>
 				</body>';
-            $body = preg_replace('/<\/body>/i', $footer, $body);
+            $body = preg_replace('/<\/body>/i', pg_regex_replacement($footer), $body);
         }
         // No hard wrap: email() sends through PHPMailer, which encodes a line
         // over 998 characters as quoted-printable; a cut wrap split words,

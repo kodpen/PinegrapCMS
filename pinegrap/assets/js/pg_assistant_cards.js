@@ -552,7 +552,7 @@
                 (data.each ? ["apply_row", "take_out"] : ["take_out"]).forEach(function (what) {
                     var one = el("button", "pg-icon-button pg-icon-button-sm");
                     one.type = "button";
-                    one.title = String(words[what] || "").replace("{name}", row.label);
+                    one.title = String(words[what] || "").replace("{name}", function () { return row.label; });
                     one.setAttribute("aria-label", one.title);
                     one.appendChild(icon(what === "take_out" ? "bi-x-lg" : "bi-check2"));
                     one.addEventListener("click", function () {

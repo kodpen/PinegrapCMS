@@ -13804,7 +13804,7 @@ function pgUserRightsSummary() {
     }
 
     if (also.length) {
-        said.push(String(box.getAttribute('data-pg-also')).replace('{list}', also.join(', ')));
+        said.push(String(box.getAttribute('data-pg-also')).replace('{list}', function () { return also.join(', '); }));
     }
 
     said.push(box.getAttribute('data-pg-rest') || '');
