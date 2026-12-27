@@ -165,6 +165,8 @@ function pg_design_ai_work_append($lines, $line, $max = PG_DESIGN_AI_WORK_LINES)
  */
 function pg_design_ai_work_line_of($name, $args, $result, $where = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $result = is_array($result) ? $result : array();
     $ok = !isset($result['error']);
     $line = array('kind' => 'change', 'tool' => (string) $name, 'where' => (string) $where, 'n' => 0, 'q' => '', 'ok' => $ok, 'at' => time());
@@ -276,6 +278,8 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
  */
 function pg_design_ai_work_where($row, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $component_id = (int) ($args['component_id'] ?? 0);
 
     if (($component_id > 0) && pg_design_ai_is_site_request($row)) {
@@ -301,6 +305,8 @@ function pg_design_ai_work_where($row, $args)
  */
 function pg_design_ai_work_tool($row, $name, $args, $result)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (!pg_design_ai_is_design_request($row)) {
         return;
     }

@@ -24,6 +24,7 @@ function api_order_label_cancel_refusal($result) {
 
 	$map = array(
 		'not_found'  => array(404, 'not_found'),
+		'busy'       => array(409, 'label_busy'),
 		'asked'      => array(409, 'label_unclear'),
 		'cancelled'  => array(409, 'label_cancelled'),
 		'no_service' => array(409, 'no_label_service')

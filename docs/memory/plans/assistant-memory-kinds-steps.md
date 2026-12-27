@@ -11,12 +11,12 @@ description: Steps ME1-ME11 of plans/assistant-memory-kinds.md: the columns and 
 - ME4 (M) after ME2 and ME3: writing. The tools remember, correct and forget through the proposal gate: at once for a channel's and a person's memory with the line and Undo, a card for the general memory unless the person's own message of the turn asked; at most three writes a request. Tests: a text that came from a read page is not stored unasked; a refused secret is said without its value.
 
 ## Which steps build the screens?
-- ME5 (M) after ME1: the Memory screen with its three tabs (`assistant-memory-kinds-screen.md`), opened on a sandbox, Screen check filled.
+- ME5 (M) after ME1: the Memory screen with its three tabs (`assistant-memory-kinds-screen.md`), opened on a sandbox, Screen check.
 - ME6 (S) after ME4 and ME5: the head of an assistant window opens "My memory"; the switch "Use my memory"; the line "Added to memory" in every window through the one card builder of `assistant-asks-alike`.
 
 ## Which steps open it to applications and flows?
 - ME7 (M) after ME1 and ME2: the API and MCP. The permissions memory read and memory write in Application Access with their icons; routes for a person's own memory; the general routes open beyond the agent channels; the channel routes keep their scope, so a running integration does not change. The API's schema and the MCP twins.
-- ME8 (S) after ME3: a flow's assistant box and a scheduled job read the general memory and their channel's; they never write the general memory without a person.
+- ME8 (S) after ME3: a flow's assistant box and a scheduled job read the general memory and their channel's; they never write the general memory without a person. ME8b: `assistant-memory-kinds-flows.md`.
 
 ## Which steps close it?
 - ME9 (S) after ME1: privacy. A person's memory in the data export and the erasure; an erasure's search over every memory; the retention overview's line.

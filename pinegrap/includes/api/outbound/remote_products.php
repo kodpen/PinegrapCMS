@@ -163,7 +163,9 @@ function mp_remote_products_page_allowed($page) {
 // Store one page of rows; answers how many were written.
 //
 // One statement per page. A row already there keeps its suggestion and its
-// dismissal and takes the new title, price, picture and the read's stamp.
+// dismissal and takes the new title, price, picture and the read's stamp,
+// unless a later read running beside this one stamped it: an older stamp
+// would have that read delete the row as gone from the marketplace.
 function mp_remote_products_store($account_id, $rows, $run) {
 
 	$values = array();
@@ -205,7 +207,7 @@ function mp_remote_products_store($account_id, $rows, $run) {
 			remote_id = VALUES(remote_id), group_code = VALUES(group_code), barcode = VALUES(barcode),
 			title = VALUES(title), image_url = VALUES(image_url), price = VALUES(price),
 			quantity = VALUES(quantity), remote_status = VALUES(remote_status),
-			fetched_timestamp = VALUES(fetched_timestamp)");
+			fetched_timestamp = GREATEST(fetched_timestamp, VALUES(fetched_timestamp))");
 
 	return count($values);
 

@@ -44,12 +44,21 @@ $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conn
 function connections_after_write($location) {
 
 	// The write's action, as the writes below read it.
-	global $liveform, $action, $ws_action;
+	global $liveform, $action, $ws_action, $connections_session;
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
-	return pg_connections_back_after_write($location, isset($_POST['connections_from']) ? $_POST['connections_from'] : '',
+	$back = pg_connections_back_after_write($location, isset($_POST['connections_from']) ? $_POST['connections_from'] : '',
 		(is_string($ws_action) && ($ws_action !== '')) ? $ws_action : (string) $action, (bool) $liveform->check_form_errors());
+
+	// A write that asked a service let the session go; its messages are
+	// stored before the redirect.
+	if ($connections_session !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+		pg_session_settle($connections_session);
+	}
+
+	return $back;
 
 }
 
@@ -450,6 +459,9 @@ function connections_chat_notify_may_manage($user) {
 if ($_POST) {
 
 	validate_token_field();
+
+	// The session as pg_session_release() wrote it, once a write let it go.
+	$connections_session = null;
 
 	// Each of these carries one value; one sent as a list counts as not given,
 	// where a cast would log "Array to string conversion" or open connection 1.
@@ -1225,6 +1237,9 @@ if ($_POST) {
 
 			if (($action === 'notify_save') && !empty($_POST['submit_test']) && ($notify_id !== '') && !$liveform->check_form_errors()) {
 
+				// The browser's other requests do not wait for the service.
+				require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+				$connections_session = pg_session_release();
 				$notify_test = pg_notify_test($notify_id);
 
 				if ($notify_test['ok']) {
@@ -1341,6 +1356,9 @@ if ($_POST) {
 					// and the answer is the page's "last checked" line.
 					if (!empty($_POST['submit_try']) && !$liveform->check_form_errors()) {
 
+						// The browser's other requests do not wait for the provider.
+						require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+						$connections_session = pg_session_release();
 						$edoc_test = erp_edoc_test($edoc_code);
 
 						if (!empty($edoc_test['success'])) {

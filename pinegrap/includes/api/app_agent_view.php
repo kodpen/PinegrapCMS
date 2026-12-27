@@ -266,9 +266,8 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 		return;
 	}
 
-	$viewer = ws_viewer($user);
-
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	$viewer = ws_viewer($user);
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, api_app_agent_app($app_id, $user), $posted);
@@ -297,9 +296,8 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 // refused, and the sentence says which part failed and where to finish it.
 function api_app_agent_after_create($user, $made, $post, $liveform) {
 
-	$viewer = ws_viewer($user);
-
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	$viewer = ws_viewer($user);
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, array('id' => (int)$made['id'], 'kind' => $made['kind'], 'has_secret' => ($made['secret'] !== ''), 'locked' => false), $posted);

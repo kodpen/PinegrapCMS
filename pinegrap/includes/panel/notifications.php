@@ -623,6 +623,7 @@ function pg_panel_push_pending($request, $action)
     // above has just listed - and not inside quiet hours, as above.
     if (($quiet <= 0) && (count($array) < 3) && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && !pg_notification_targets_available()) {
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
         if (ws_ready()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             foreach (ws_push_pending($user, 3 - count($array)) as $item) {

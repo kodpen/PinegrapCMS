@@ -429,7 +429,7 @@ function ws_flow_event_outputs()
     $actor = $value('actor_id', 'number', lang('The person who did it'));
     $return = array($order, $value('return_id', 'number', lang('Return')), $value('reason', 'text', lang('Reason')));
     $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
-        $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')),
+        $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
         $value('issue_date', 'text', lang('Issue date')), $value('due_date', 'text', lang('Due date')), $value('currency', 'text', lang('Currency')),
         $value('edoc_status', 'text', lang('E-document status')));
     $quote = array($value('number', 'text', lang('Quote number')), $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')),
@@ -532,8 +532,8 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        // order_id only for a record an order made.
-        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
+        // order_id and its number only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order')), $order),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
@@ -572,7 +572,7 @@ function ws_flow_event_outputs()
         'erp.invoice.edoc_changed' => $invoice,
         'erp.receipt.created'    => array($value('number', 'text', lang('Document number')), $value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
             $value('account_id', 'number', lang('Current account')), $value('cash_account_id', 'number', lang('Till or bank account')), $value('payment_method', 'text', lang('Payment method')),
-            $value('invoice_id', 'number', lang('Invoice')), $value('description', 'text', lang('Description'))),
+            $value('invoice_id', 'number', lang('Invoice')), $value('invoice_number', 'text', lang('Invoice number')), $value('description', 'text', lang('Description'))),
         'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
             $value('supplier_title', 'text', lang('Supplier')), $value('supplier_tax_number', 'text', lang('Tax number')), $value('currency', 'text', lang('Currency'))),
         'erp.quote.accepted'     => $quote,
@@ -593,7 +593,7 @@ function ws_flow_event_outputs()
         'feedback.detractor'     => array_merge($feedback, array($value('owner_id', 'number', lang('Owner')), $value('task_id', 'number', lang('Task')))),
         'credit.issued'          => $credit,
         'credit.expired'         => $credit,
-        'referral.rewarded'      => array($value('customer_id', 'number', lang('Contact')), $value('order_id', 'number', lang('Order')), $value('amount', 'number', lang('Amount')),
+        'referral.rewarded'      => array($value('customer_id', 'number', lang('Contact')), $value('order_id', 'number', lang('Order')), $order, $value('amount', 'number', lang('Amount')),
             $value('affiliate_code', 'text', lang('Referral code'))),
         'workspace.task.completed'      => array_merge($task, array($value('priority', 'text', lang('Priority')), $channel, $actor)),
         'workspace.task.status_changed' => array_merge($task, array($value('previous_status', 'text', lang('Previous status')), $value('priority', 'text', lang('Priority')), $channel, $actor)),

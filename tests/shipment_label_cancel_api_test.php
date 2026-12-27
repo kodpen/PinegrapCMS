@@ -78,6 +78,19 @@ function test_label_cancel_api_failures()
 	pg_assert_same(array(409, 'label_cancelled'), array_slice(pg_label_cancel\call(), 0, 2));
 }
 
+function test_label_cancel_one_at_a_time()
+{
+	pg_label_cancel\start(array('success' => true));
+	pg_label_cancel\run::$taken = true;
+	pg_assert_same(array(409, 'label_busy'), array_slice(pg_label_cancel\call(), 0, 2), 'another create or cancel of the address runs');
+	pg_assert_same(array(array(), 'active', array('GET')), array(pg_label_cancel\run::$asked, pg_label_cancel\state(), pg_label_cancel\run::$locks), 'the service is not asked');
+
+	pg_label_cancel\run::$taken = false;
+	pg_label_cancel\run::$locks = array();
+	pg_label_cancel\call();
+	pg_assert_same(array(1, array('GET', 'RELEASE')), array(count(pg_label_cancel\run::$asked), pg_label_cancel\run::$locks), 'asked once, the lock let go');
+}
+
 function test_label_cancel_api_refuses_before_the_service()
 {
 	pg_label_cancel\start(array('success' => true), array('state' => 'asked'));

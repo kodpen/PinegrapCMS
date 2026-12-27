@@ -15,6 +15,7 @@ description: How the test reads that a function's file is loaded on every path t
 - A driver loaded by name has what its loader has; `pg_api_panel_require('scopes')`, `ws_part('job')` and `pg_widget_load('menu')` load what the word says. `ws_part()` counts as the module: `tests/workspace_parts_test.php` reads its doors.
 - A guard for a module `functions.php` loads itself (`function_exists('lang')` in `waf.php`): the line also runs before the general load. Every other guard for a module of `includes/fn/` counts as a gap, code outside a function like any other.
 - The names of a route or panel table run from `api_run()` and `pg_panel_dispatch()` with that table's file loaded.
+- `function &name()` by its own name on every PHP version: from 8.1 the `&` is a token of its own.
 
 ## What does it not follow?
 - An answer in an array (`$ready['ok']`), a second variable, what a function fills by reference, a load inside a closure that another function runs. Put the `require_once` at the call: a second one costs nothing.

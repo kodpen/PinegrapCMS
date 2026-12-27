@@ -318,6 +318,7 @@ function test_cart_quote_event_payload()
 		'state'       => 'expired',
 		'contact_id'  => 41,
 		'order_id'    => 9001,
+		'order_number' => null,
 		'valid_until' => gmdate('Y-m-d\TH:i:s\Z', 1759999999),
 		'items'       => array(array('product_id' => 7, 'quantity' => 2), array('product_id' => 8, 'quantity' => 1)),
 	), $payload, 'the quote, its state now and its lines');
@@ -325,6 +326,7 @@ function test_cart_quote_event_payload()
 	$open = pg_cart_quote_event_payload(array_merge($quote, array('valid_until' => '0', 'contact_id' => '0', 'order_id' => '0')), array(), 1760000000);
 
 	pg_assert_same(null, $open['valid_until'], 'no end');
+	pg_assert_same('1729', pg_cart_quote_event_payload($quote + array('order_number' => '1729'), $lines, 1760000000)['order_number'], 'the order the cart became');
 	pg_assert_same('open', $open['state']);
 	pg_assert_same(0, $open['contact_id'], 'made for nobody named');
 	pg_assert_same(array(), $open['items']);

@@ -1907,6 +1907,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
                         $product,
                         array(
                             'id' => $order_id,
+                            'order_number' => $order['order_number'] ?? '',
                             'user_id' => $order['record_user_id'] ?? $user_id,
                             'contact_id' => $contact_id,
                             'billing_email_address' => $order['billing_email_address']),
@@ -4586,7 +4587,7 @@ function pg_order_form_admin_addresses(array $option_addresses, $to)
  *
  * @param array      $line            product_id, submit_form_custom_form_page_id,
  *                                    order_item_id
- * @param array      $order           id, user_id, contact_id, billing_email_address
+ * @param array      $order           id, order_number, user_id, contact_id, billing_email_address
  * @param array      $variable_fields pg_order_line_variable_fields()
  * @param array|null $product_form    the unit's product form fields, null for none
  * @param array      $watcher         pg_order_line_watcher()
@@ -4830,6 +4831,7 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
         'contact_id'     => ((int) $order['contact_id'] > 0) ? (int) $order['contact_id'] : null,
         'source'         => 'order',
         'order_id'       => (int) $order['id'],
+        'order_number'   => pg_event_number($order['order_number'] ?? ''),
         'order_item_id'  => (int) ($line['order_item_id'] ?? 0),
     ));
 
@@ -6135,7 +6137,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
     // A customer's store credit announces what the order took.
     foreach ($uses as $use) {
         if ($use['credit'] && ($use['amount'] > 0)) {
-            pg_credit_announce('credit.used', $use['card_id'], array('order_id' => (int) $order_id, 'amount_used' => $use['taken']));
+            pg_credit_announce('credit.used', $use['card_id'], array('order_id' => (int) $order_id, 'order_number' => (string) $order_number, 'amount_used' => $use['taken']));
         }
     }
 
