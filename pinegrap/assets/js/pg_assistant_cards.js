@@ -841,6 +841,7 @@
             decided: pending ? null : {
                 icon: (data.status === "applied" && !data.nothing) ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
+                record: data.record_url || "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
                 ways: ways

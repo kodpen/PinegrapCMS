@@ -33,6 +33,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it: one reader, one sharing.
+    if (window.pgAssistantWatch) {
+        return;
+    }
+
     // The server's ceiling (WS_TALK_SCREEN_VIEW_MAX), a value's length,
     // and the rows read of one table.
     var MAX = 12000;

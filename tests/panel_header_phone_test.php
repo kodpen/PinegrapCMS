@@ -154,6 +154,22 @@ function test_panel_header_licence_gem_clear_of_the_initials()
 	}
 }
 
+// The drawer of a drawer-only screen (Page Design Studio) holds the 28px
+// avatar: on a phone its gem takes the place the 28px one has on the bar.
+function test_panel_header_licence_gem_in_the_phone_drawer()
+{
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+	$place = null;
+
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 767.98px)') as $body) {
+		if (preg_match('/\.pg-bar-in-drawer #header \.pg-lic-badge\s*\{([^}]*)\}/', $body, $match)) {
+			$place = preg_replace('/\s+/', ' ', trim($match[1]));
+		}
+	}
+
+	pg_assert_same('top: -10px; right: -6px;', $place, 'the gem is clear of the initials in the drawer too');
+}
+
 function test_panel_header_phone_brand_item_markup()
 {
 	$php = pg_test_read_source(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');

@@ -99,7 +99,7 @@ StyleDesigner.definePart('focus', function (K) {
                 '<button type="button" class="btn btn-sm btn-outline theme-secondary sd-fc-same" data-fc-same>' + esc(_sdT('Same on every screen')) + '</button>';
         } else if (v.typed) {
             foot += '<div class="sd-fc-foot">' + esc(_sdT('Typed before as {var}. It is kept as typed until the point is moved.', '\u0001'))
-                .replace('\u0001', '<strong>' + esc(v.typed) + '</strong>') + '</div>';
+                .replace('\u0001', function () { return '<strong>' + esc(v.typed) + '</strong>'; }) + '</div>';
         } else if (!v.set) {
             foot += '<div class="sd-fc-foot">' + esc(_sdT('Drag the point onto what must stay in view.')) + '</div>';
         }

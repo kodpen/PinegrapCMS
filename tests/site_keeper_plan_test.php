@@ -148,11 +148,12 @@ function test_site_keeper_plan_tier3_names()
 {
 	$names = ws_keeper_tier3_names('ai', site_keeper_plan_test_types(), 'site_keeper_plan_test_bin');
 
-	pg_assert_same(array('page.update.address', 'page.delete', 'product.update.price'), array_keys($names), 'no deletion for good, no field a person decides, no address, no plain field');
+	pg_assert_same(array('page.update.address', 'page.delete', 'form.update.complete', 'product.update.price', 'product.update.enabled'), array_keys($names), 'what weighs more and what a person is asked every time; no deletion for good, no address, no plain field');
 	pg_assert_same('Product · Price', $names['product.update.price']['label'], 'named by the catalogue');
 
 	foreach (ws_keeper_tier3_names('ai') as $name => $row) {
-		pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier($row['type'], $row['action'], ($row['field'] === '') ? array() : array($row['field'])), $name . ' is tier 3 at the gate too');
+		$fields = ($row['field'] === '') ? array() : array($row['field']);
+		pg_assert_true((ws_assist_change_tier($row['type'], $row['action'], $fields) === WS_TIER_IRREVERSIBLE) || ws_change_asks_always($row['type'], $row['action'], $fields), $name . ' is more than its area at the gate too');
 	}
 }
 
@@ -216,6 +217,8 @@ function test_site_keeper_plan_applies_only_where_the_words_ask()
 	$duty = site_keeper_plan_test_one(array('areas' => array('products' => 'propose', 'page_new' => 'propose'), 'publish' => true, 'tier3' => array('product.update.price')));
 	pg_assert_false($duty['publish'], 'publishing needs its words');
 	pg_assert_same(array(), $duty['tier3'], 'a price too');
+	$sale = site_keeper_plan_test_one(array('areas' => array('products' => 'propose'), 'tier3' => array('product.update.enabled')));
+	pg_assert_same(array(), $sale['tier3'], 'and what a person is asked every time');
 	site_keeper_plan_test_has($duty, 'words', 'product.update.price', 'said');
 }
 
@@ -251,6 +254,9 @@ function test_site_keeper_plan_holds_the_sites_own_limits()
 
 	pg_assert_same(array('products' => 'propose'), $duty['areas'], 'no higher than the site lets an assistant go');
 	pg_assert_same(array(), $duty['tier3'], 'no tier 3 while the site holds it');
+
+	$sale = site_keeper_plan_test_one(array('areas' => array('products' => 'propose'), 'tier3' => array(array('name' => 'product.update.enabled', 'words' => 'write'))), 'Every Monday write.', array('tier3_site' => false));
+	pg_assert_same(array('product.update.enabled'), $sale['tier3'], 'the switch for what cannot be undone holds nothing that can');
 
 	foreach (array('products', 'records', 'product.update.price') as $about) {
 		site_keeper_plan_test_has($duty, 'site', $about, 'said');
@@ -408,18 +414,30 @@ function test_site_keeper_plan_what_an_entry_allows()
 	pg_assert_same('apply', ws_keeper_allows($duty, 'product', 'update', array('name', 'price'), $types), 'a named price');
 	pg_assert_same('read', ws_keeper_allows(array('tier3' => array()) + $duty, 'product', 'update', array('name', 'price'), $types), 'one not named');
 	pg_assert_same('apply', ws_keeper_allows(array('tier3' => array()) + $duty, 'product', 'update', array('name'), $types), 'a name alone');
+
+	// What a person is asked every time stands by its name, never by the area.
+	$forms = array('areas' => array('records' => 'apply', 'products' => 'apply'));
+	pg_assert_same('read', ws_keeper_allows($duty, 'product', 'update', array('enabled'), $types), 'put on sale, not named');
+	pg_assert_same('read', ws_keeper_allows($duty, 'product', 'update', array('name', 'enabled'), $types), 'nor beside a plain field');
+	pg_assert_same('apply', ws_keeper_allows(array('tier3' => array('product.update.enabled')) + $duty, 'product', 'update', array('name', 'enabled'), $types), 'named');
+	pg_assert_same('read', ws_keeper_allows($forms + $duty, 'form', 'update', array('complete'), $types), 'a submission completed, not named');
+	pg_assert_same('apply', ws_keeper_allows(array('tier3' => array('form.update.complete')) + $forms + $duty, 'form', 'update', array('complete'), $types), 'named');
 	pg_assert_same('read', ws_keeper_allows($duty, 'comment', 'update', array('reply'), $types), 'an area at reads');
 	pg_assert_same('off', ws_keeper_allows($duty, 'page', 'read', array(), $types), 'an area not named');
 	pg_assert_same('read', ws_keeper_allows($duty, 'order', 'read', array(), $types), 'a kind of no area that is named');
 	pg_assert_same('read', ws_keeper_allows($duty, 'order', 'update', array('status'), $types), 'and never changed');
 	pg_assert_same('off', ws_keeper_allows($duty, 'contact', 'read', array(), $types), 'one that is not');
+	pg_assert_same('off', ws_keeper_allows($duty, 'channel', 'read', array(), $types), 'a channel\'s messages, not named');
+	pg_assert_same('read', ws_keeper_allows(array('reads' => array('channel')) + $duty, 'channel', 'read', array(), $types), 'and named');
 	pg_assert_same('off', ws_keeper_allows(null, 'product', 'read', array(), $types), 'no entry');
 	pg_assert_same(null, ws_keeper_plan_duty($plan, 'b'), 'an entry left out is none');
 	pg_assert_same(null, ws_keeper_plan_duty(null, 'a1'), 'no plan');
 
-	$box = ws_step_assist_normalize(ws_keeper_duty_box($duty));
+	$box = ws_step_assist_normalize(ws_keeper_duty_box($duty, $types));
 	pg_assert_same('off', $box['areas']['page_info'], 'the box gives no default to an area not named');
 	pg_assert_same(array('products' => 'apply'), array_intersect_key($box['areas'], array('products' => 1)), 'and keeps the named one');
+	pg_assert_true($box['tier3'], 'a price turns the box\'s switch on');
+	pg_assert_false(ws_keeper_duty_box(array('tier3' => array('product.update.enabled')) + $duty, $types)['tier3'], 'what can be taken back does not');
 	pg_assert_same(array('off'), array_values(array_unique(ws_keeper_duty_box($plan['duties'][1])['areas'])), 'an entry left out gives the box nothing');
 }
 

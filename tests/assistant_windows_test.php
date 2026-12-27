@@ -415,6 +415,8 @@ function test_assistant_windows_claude()
 			$source = pg_test_function_source($route['handler']);
 			// The gate the 3D drawings' handlers share.
 			$source .= (strpos($source, 'ws_api_claude_drawing_request(') !== false) ? pg_test_function_source('ws_api_claude_drawing_request') : '';
+			// The gate the talk's lines share with its files.
+			$source .= (strpos($source, 'ws_api_claude_talk_open(') !== false) ? pg_test_function_source('ws_api_claude_talk_open') : '';
 			$sources[$route['id']] = $source;
 			$handlers[$route['id']] = (strpos($source, 'ws_api_claude_talk_request(') !== false) || (strpos($source, "'not_talk'") !== false);
 		}

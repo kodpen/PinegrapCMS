@@ -20,7 +20,7 @@ description: The API writes on an order reservation (move to another date, fewer
 - The real write runs in its transaction and is rolled back (`$try` of `pg_event_ticket_move_write()` and `pg_event_ticket_fewer_write()`), so it knows every refusal, the places included.
 
 ## Which events are there?
-- `calendar_event.reservation_moved`, `calendar_event.reservation_reduced` (`orders:read`), `calendar_day.closed` (`calendars:read`), announced by the functions, so staff's changes tell them as well. Webhooks only: no flow starts on them yet.
+- `calendar_event.reservation_moved`, `calendar_event.reservation_reduced` (`orders:read`), `calendar_day.closed` (`calendars:read`), announced by the functions, so staff's changes tell them as well. A flow may start on each.
 
 Tests: `tests/api_order_reservations_test.php`, `tests/event_ticket_move_test.php`, `tests/event_ticket_fewer_test.php`.
 

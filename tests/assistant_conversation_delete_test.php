@@ -173,7 +173,7 @@ INSERT INTO ws_tasks (id, title, source_message_id, checklist_message_id) VALUES
 INSERT INTO ws_notes VALUES (1, 'Kept words', 22);
 INSERT INTO ws_ai_drafts VALUES (1, 3, 22, 'pending'), (2, 5, 300, 'pending');
 INSERT INTO design_proposals (id, request_id, message_id, agent, status) VALUES (1, 3, 22, 'ai', 'pending'), (2, 3, 22, 'ai', 'reverted'), (3, 3, 22, 'editor', 'pending'), (4, 3, 22, 'ai', 'applied');
-INSERT INTO ws_refs VALUES ('message', 22, 'order', 12), ('message', 61, 'order', 12);
+INSERT INTO ws_refs VALUES ('message', 22, 'order', 12), ('message', 61, 'order', 12), ('note', 1, 'message', 22), ('note', 1, 'message', 61);
 UPDATE ws_messages SET parent_id = 22 WHERE id = 61;
 UPDATE ws_ai_changes SET decided_at = 50 WHERE id = 2");
 $pieces = array(array('id' => 'a', 'request' => 3), array('id' => 'b', 'request' => 5));
@@ -214,7 +214,7 @@ PHP
 	pg_assert_same(array('From it', 'the list'), array($run['task']['title'], $run['task']['description']), 'a task takes its list over');
 	pg_assert_same('Kept words', $run['note']['body']);
 	pg_assert_same(array('And more', 0), array($run['line']['body'], (int) $run['line']['parent_id']), 'a line that quoted one stays');
-	pg_assert_same(array(array(41, 300), array(300), 1), array(array_map('intval', $run['channel'][0]), array_map('intval', $run['channel'][1]), $run['channel'][2]));
+	pg_assert_same(array(array(41, 300), array(300), 2), array(array_map('intval', $run['channel'][0]), array_map('intval', $run['channel'][1]), $run['channel'][2]));
 	pg_assert_same(array('a'), $run['pieces']);
 	pg_assert_same(array(7 => array(61 => 9), 8 => array(23 => 1)), $run['asks'], 'the lines the screen was asked on, of this talk alone');
 	pg_assert_same('This conversation is not there any more.', $run['again'], 'said twice it is gone once');
@@ -382,4 +382,121 @@ PHP
 	pg_assert_same(array(62, 'person'), array((int) $run['question'][0]['message_id'], $run['question'][0]['mcp_task_note']), 'what a person\'s count leaves out is still left out');
 	pg_assert_same(array(array(1), array()), array($run['question'][1], $run['question'][2]), 'its question stays without its words');
 	pg_assert_same(array(array(901), 'Late'), $run['late']);
+}
+
+/** The other readers of a talk (includes/fn/privacy_own_talks.php), the folder's deletion told in $GLOBALS. */
+function assistant_conversation_delete_test_account($scenario)
+{
+	return assistant_conversation_delete_test_run(<<<'PHP'
+$pdo->exec("CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_disabled_at INT DEFAULT 0); INSERT INTO user VALUES (5, 0), (6, 0);
+CREATE TABLE ws_channel_agents (channel_id INT, agent TEXT);
+ALTER TABLE ws_inbox ADD COLUMN channel_id INT DEFAULT 0;
+ALTER TABLE design_proposals ADD COLUMN channel_id INT DEFAULT 0;
+ALTER TABLE design_proposals ADD COLUMN summary TEXT DEFAULT 'told';
+ALTER TABLE ws_channels ADD COLUMN created_at INT DEFAULT 0;
+UPDATE ws_channels SET folder_id = 300 WHERE id = 30");
+$folders = array();
+function ws_talk_screen_asks_path($id) { return '/nowhere/asked-' . $id; }
+function ws_folder_left_behind($id) { $GLOBALS['closed_folders'][] = $id; }
+if (!function_exists('ws_channel_membership_forget')) { function ws_channel_membership_forget() { } }
+function _pg_privacy_own_talks_load() { return true; }
+function _pg_privacy_own_note_folders($id) { return array($id); }
+function _pg_privacy_own_note_files_delete($ids, $name = '') { $GLOBALS['folders'][] = $ids[0]; }
+function _pg_privacy_export_select($sql, $needs) { return array('rows' => $needs ? db_items($sql) : array(), 'truncated' => false); }
+function ws_plain_refs_neutral($tokens) { $out = array(); foreach ($tokens as $token) { if ($token['sigil'] === '#') { $out[$token['type'] . ':' . $token['id']] = array('label' => 'an order'); } } return $out; }
+function ws_plain_text($viewer, $body, $refs) { return ws_plain_line($viewer, $body, $refs); }
+$source = substr((string) file_get_contents($pg_dir . '/includes/fn/privacy_own_talks.php'), 5);
+$source = preg_replace("~require_once\\(PG_FUNCTIONS_DIR \\. '/includes/fn/privacy_own_notes\\.php'\\);~", '', $source);
+eval(str_replace(array('pg_schema_has(', 'function _pg_privacy_own_talks_load('), array('has(', 'function real_talks_load('), $source));
+
+PHP
+		. $scenario);
+}
+
+function test_assistant_conversation_delete_goes_with_the_account()
+{
+	$run = assistant_conversation_delete_test_account(<<<'PHP'
+$kept = function () { return array(db_items('SELECT * FROM ws_messages WHERE channel_id IN (17, 30)'), db_items('SELECT * FROM ws_channels WHERE id IN (17, 30)'), db_items('SELECT * FROM ws_channel_eras WHERE channel_id = 17'), db_items('SELECT * FROM ws_channel_members WHERE channel_id IN (17, 30)'), db_items('SELECT * FROM ws_ai_requests WHERE channel_id IN (17, 30)')); };
+$before = $kept();
+$sum = function () { return db_items('SELECT requested_by, COUNT(*) n, SUM(tokens_in) i FROM ws_ai_requests GROUP BY requested_by'); };
+$used = $sum();
+$pdo->exec("INSERT INTO ws_ai_requests (id, channel_id, message_id, status, claimed_at) VALUES (8, 7, 60, 'running', 9)");
+$used = $sum();
+$locked = array('ai');
+$ai_on = 0;
+$out = array('nobody' => pg_privacy_own_talks_erase(array(0, -5, 'x'), true), 'dry' => pg_privacy_own_talks_erase(array('5', 5), false), 'left' => count(ids('ws_channels')));
+$out['done'] = pg_privacy_own_talks_erase(array(5), true);
+$out['rest'] = array(ids('ws_channels'), ids('ws_messages'), ids('ws_channel_eras'), $kept() === $before, $sum() === $used, $folders, $closed_folders);
+$out['stopped'] = db_value('SELECT status FROM ws_ai_requests WHERE id = 8');
+$out['again'] = pg_privacy_own_talks_erase(array(5), true);
+$pdo->exec("INSERT INTO design_proposals (id, message_id, status, channel_id) VALUES (1, 41, 'applied', 17), (2, 300, 'applied', 30)");
+$reason = function () { return db_values('SELECT reason FROM ws_ai_changes ORDER BY id'); };
+$out['reasons'] = array($reason());
+$pdo->exec("UPDATE ws_ai_changes SET status = 'applied' WHERE id = 4");
+pg_privacy_own_talks_erasure(array(6), false);
+$out['reasons'][] = $reason();
+pg_privacy_own_talks_erasure(array(0, 6), true);
+$out['reasons'][] = $reason();
+$out['summaries'] = db_values('SELECT summary FROM design_proposals ORDER BY id');
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 4, 5), array($run['nobody'], $run['dry'], $run['left']), 'no account, no talk; the dry run counts and deletes nothing');
+	pg_assert_same(4, $run['done']);
+	pg_assert_same(array(array(17, 30), array(41, 55, 300), array(5), true, true, array(70, 80, 90), array(70, 80, 90)), $run['rest'], 'its talks whole, with an assistant that is off too; another person\'s, a channel and the token sums stay');
+	pg_assert_same('cancelled', $run['stopped'], 'a run holds nothing up');
+	pg_assert_same(0, $run['again']);
+	pg_assert_same(array(array('why', 'why', 'why'), array('why', 'why', 'why'), array('why', 'why', '')), $run['reasons'], 'an applied change keeps its reason; an erasure empties it, of that person\'s talks alone');
+	pg_assert_same(array('', 'told'), $run['summaries'], 'so is the summary of a page proposal');
+}
+
+function test_assistant_conversation_delete_sweeps_only_accounts_that_are_gone()
+{
+	$run = assistant_conversation_delete_test_account(<<<'PHP'
+$pdo->exec('UPDATE user SET user_disabled_at = 9 WHERE user_id = 5; UPDATE ws_channels SET created_by = 0 WHERE id = 9');
+$out = array('closed' => pg_privacy_own_talks_sweep(), 'said' => count($logged ?? array()));
+$pdo->exec('DELETE FROM user WHERE user_id = 5');
+$out['gone'] = array(pg_privacy_own_talks_sweep(), ids('ws_channels'), $logged);
+$out['again'] = array(pg_privacy_own_talks_sweep(), count($logged));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 0), array($run['closed'], $run['said']), 'an account that is switched off keeps them');
+	pg_assert_same(array(2, array(9, 17, 30), array('general job deleted 2 conversation space(s) with an assistant of deleted accounts')), $run['gone'], 'nor does one that names nobody go');
+	pg_assert_same(array(0, 1), $run['again'], 'a run with nothing to do says nothing');
+}
+
+function test_assistant_conversation_delete_the_export_tells_only_the_person()
+{
+	$run = assistant_conversation_delete_test_account(<<<'PHP'
+$pdo->exec("UPDATE ws_messages SET deleted_at = 5 WHERE id = 24; UPDATE ws_messages SET file_name = 'thirteen.png' WHERE id = 22");
+$own = pg_privacy_own_talks_export(array(5), array(5));
+$staff = pg_privacy_own_talks_export(array(5), array());
+echo json_encode(array('own' => $own['rows'], 'staff' => $staff['rows'], 'none' => pg_privacy_own_talks_export(array(), array(5))['rows'], 'line' => array(pg_privacy_own_talks_line($own['rows']), pg_privacy_own_talks_line($staff['rows']) !== '', pg_privacy_own_talks_line(array()))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(5, count($run['own']), 'the kept ones and that of now, an empty one is none');
+	pg_assert_same(array('record', 'id', 'started_at', 'ended_at', 'lines'), array_keys($run['staff'][0]), 'who runs the export reads no word of them');
+	pg_assert_true(strpos(json_encode(array($run['own'], $run['staff'])), 'secret') === false, 'nothing of another person');
+	pg_assert_contains("You, ", $run['own'][2]['text']);
+	pg_assert_contains("The answer [thirteen.png]", $run['own'][2]['text'], 'the answers with their files');
+	pg_assert_contains('Ship an order for @Zoë', $run['own'][2]['text'], 'a record reads as a word of its kind');
+	pg_assert_same(5, (int) $run['own'][2]['lines'], 'neither the line of a new conversation nor a deleted one');
+	pg_assert_same(array('', true, ''), $run['line']);
+	pg_assert_same(array(), $run['none']);
 }

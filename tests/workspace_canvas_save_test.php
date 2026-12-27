@@ -64,7 +64,7 @@ function test_workspace_canvas_save_refusals()
 	pg_assert_same(lang('There is no folder with that id.'), ws_canvas_save_refusal(array_merge($all, array('folder' => false, 'edit' => false))), 'a missing folder before the right to it');
 }
 
-function test_workspace_canvas_save_is_a_reversible_file_create()
+function test_workspace_canvas_save_is_a_file_create_that_waits_for_its_folder()
 {
 	$types = pg_test_ws_change_types();
 	$file = $types['file'];
@@ -72,12 +72,13 @@ function test_workspace_canvas_save_is_a_reversible_file_create()
 	pg_assert_true(in_array('create', $file['actions'], true), 'the file kind creates');
 	pg_assert_same(array('canvas', 'name', 'format'), array_keys($file['create']), 'its create-only fields');
 	pg_assert_same(array('jpeg', 'png', 'webp', 'avif', 'pptx'), $file['create']['format'][1], 'the export formats and a presentation');
-	pg_assert_same(WS_TIER_REVERSIBLE, ws_changes_tier(array(ws_canvas_save_change(1, 2, 'A.png', 'png')), $types), 'a save is tier 2');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_changes_tier(array(ws_canvas_save_change(1, 2, 'A.png', 'png')), $types), 'the folder says who may open the file');
+	pg_assert_same(WS_TIER_REVERSIBLE, ws_change_tier('file', 'create', array('canvas', 'name', 'format'), $types), 'the create-only fields are reversible');
 
 	$plain = $types;
 	unset($plain['file']['create_reversible']);
 
-	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_changes_tier(array(ws_canvas_save_change(1, 2, 'A.png', 'png')), $plain), 'create-only fields are tier 3 without the mark');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('file', 'create', array('canvas', 'name', 'format'), $plain), 'create-only fields are tier 3 without the mark');
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('file', 'create', array('size'), $types), 'a field of no list stays tier 3');
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier('file', 'delete', array(), $types), 'a delete stays tier 3');
 	pg_assert_same(null, ws_agent_undo_reverse(array('record_type' => 'file', 'action' => 'create', 'record_id' => 5, 'fields' => json_encode(array(array('name' => 'canvas', 'from' => null, 'to' => 1)))), $types), 'a saved file is not undone from the card');

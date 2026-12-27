@@ -73,7 +73,9 @@ function _ai_change_fields_load()
 		function ws_assist_making_names() { return array(); }
 		function ws_assist_tr_propose_refusal() { return ""; }
 		function ws_assist_change_refusal() { return ""; }
+		function ws_assist_held() { return array(); }
 		function ws_assist_log() {}
+		function ws_assist_told_keep() {}
 		function ws_assist_gate($job, $type, $action, $id, $fields) { S::$gate[] = $fields; return in_array("price", $fields, true) ? "off" : "propose"; }
 		' . _ai_change_fields_source('ai.php', 'ws_ai_propose_change') . _ai_change_fields_source('assist_jobs.php', 'ws_assist_tool_run'));
 }

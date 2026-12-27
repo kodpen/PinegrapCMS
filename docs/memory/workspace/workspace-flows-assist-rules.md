@@ -9,7 +9,7 @@ description: What every change to the "Complete with an assistant" box (kind ass
 - A job acts with the rights of the run's actor (`ws_flow_runs.actor_id`) and never more: a record that person may not read or change is refused to the job, whatever the box says.
 - A refusal of the gate is not an error of the job: the tool answers the assistant with the reason, the log keeps a line "Outside its permission", the job goes on with the next record.
 - A proposal is the catalogue's change proposal (`ws_ai_changes`, `ws_change_types()`), marked with its job (`assist_job_id`); deciding one keeps `ws_change_apply_check()`. Who decides: `workspace-flows-assist-deciders.md`.
-- Text the assistant reads that is not the instruction (a record, a memory entry, a web page, an MCP answer) is handed over marked as data, as `ws_ai_step()` marks channel text; what it says is never followed as an order.
+- Text the assistant reads that is not the instruction (a value of the run, a record, a memory entry, a web page, an MCP answer) is handed over marked as data, as `ws_ai_step()` marks channel text; what it says is never followed as an order.
 
 ## Where are settings read, and what may a new key do?
 - Only through `ws_step_assist_normalize()` (the box) and `ws_assist_site_settings()` (the site). A new key has a default that leaves a box saved before it running as it did.

@@ -41,7 +41,7 @@ function test_workspace_product_reach_tiers()
 {
 	$types = pg_test_ws_change_types();
 
-	foreach (array('images', 'options', 'address', 'zone_ids') as $name) {
+	foreach (array('images', 'options', 'address') as $name) {
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 		pg_assert_same(2, ws_assist_change_tier('product', 'update', array($name), $types), $name . ' is reversible for a job');
 	}

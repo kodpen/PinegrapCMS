@@ -384,7 +384,7 @@ function ws_flow_actions_without_workspace()
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
         'ws_flow_run_cancel', 'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_web_address', 'ws_flow_variable_set', 'ws_flow_approvers',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_assist_undo_run',
-        'ws_flow_assist_trial',
+        'ws_flow_assist_trial', 'ws_flow_assist_notes',
     );
 }
 
@@ -1532,6 +1532,13 @@ function ws_handle_action($action, $request)
             $result = ws_assist_trial_action($viewer, $request);
 
             return $result['ok'] ? ws_action_ok(array('trial' => $result['trial'])) : ws_action_error($result['error']);
+
+        // The working notes kept with an assistant's job box, and one of
+        // them deleted (assist_notes.php).
+        case 'ws_flow_assist_notes':
+            $result = ws_assist_notes_kept_action($viewer, $request);
+
+            return $result['ok'] ? ws_action_ok(array('notes' => $result['notes'])) : ws_action_error($result['error']);
 
         // The whole draft tried from its start (flow_trial.php): the record
         // and the outcomes chosen so far in, every step out; nothing sent or
@@ -5901,6 +5908,13 @@ function ws_handle_action($action, $request)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 
             return ws_memory_panel_save($viewer, $request);
+
+        // "Use my memory", for the viewer's own memory alone.
+        case 'ws_memory_use':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+            $kept = ws_my_memory_keep($viewer, !empty($request['on']));
+
+            return ($kept === null) ? ws_action_error(lang('That could not be saved.')) : ws_action_ok(array('on' => $kept));
 
         case 'ws_memory_delete':
             $row = ws_memory_row((int) ($request['id'] ?? 0));

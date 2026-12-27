@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // The host this installation answers on, the way the integrity reference records it:
 // lowercase, without a port. A reference generated here carries it, and that is what
 // makes the reference authoritative here and nowhere else.
@@ -2508,6 +2510,7 @@ function get_system_status_checks()
         'Detail Date Filters',
         'Regions of Closed Pages',
         'Workspace Memory',
+        'Site Keeper',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -5538,6 +5541,19 @@ function get_system_status_checks()
             ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
             '',
             $closed_regions['rows']
+        );
+    }
+
+    // An account under the number the Site keeper works under
+    // (PG_SITE_KEEPER_ID), as a database brought in from elsewhere may hold:
+    // the keeper cannot be set up beside it. Said only where there is one.
+    if (pg_site_keeper_number_taken()) {
+        $output .= $makeIcon(
+            'bi-house-x',
+            'fg-warning',
+            'Site Keeper',
+            'An account of this site has the number the Site keeper works under, so the Site keeper cannot be set up. Make a new account for that person and delete this one.',
+            lang(array('string' => 'Account {var:1}', 'vars' => PG_SITE_KEEPER_ID))
         );
     }
 

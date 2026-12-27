@@ -488,7 +488,7 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
         $put = array();
 
         foreach (array_unique(($shape !== '') ? ws_assist_picture_ids($values[$name] ?? null, $shape) : array()) as $id) {
-            $user = $user ?? pg_load_user_row((int) $viewer['id']);
+            $user = $user ?? ws_assist_actor_row((int) $viewer['id']);
 
             if (!is_array($user)) {
                 return array('error' => lang('The person the flow runs for is gone.'));

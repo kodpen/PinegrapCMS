@@ -19,7 +19,8 @@ description: Start file of the assistant's chains: which file says what a chain 
 - A return opened and its label: `assistant-chain-return-open-label.md`; its
   refund as store credit and its return invoice: `assistant-chain-return-money.md`.
 - The PDFs of what a chain made: `assistant-chain-pdfs.md`.
-- Bookings and site events: `assistant-chains-census-bookings.md`.
+- Bookings and site events: `assistant-chains-census-bookings.md`; one
+  cancelled with its deposit given back, its link sent again: `assistant-chain-booking.md`.
 - Forms and paid forms: `assistant-chains-census-forms.md`.
 - Returns: `assistant-chains-census-returns.md`.
 - A quote accepted, rejected, opened again and e-mailed, as built:

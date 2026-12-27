@@ -10478,7 +10478,8 @@
             out.appendChild(el('div', 'fg-danger', t('fl_try_fails', tried.refusal)));
         }
 
-        (tried.texts || []).forEach(function (text) {
+        // A field left empty draws no box.
+        (tried.texts || []).filter(function (text) { return text.text; }).forEach(function (text) {
             var shown = el('div', 'border rounded-4 p-3 mt-1 text-break', whereSaid(node, text.text));
 
             shown.style.whiteSpace = 'pre-wrap';
@@ -15415,6 +15416,11 @@
             refreshNode(node);
         });
         part.appendChild(notes.row);
+
+        if (window.PGWsFlowAssistNotes) {
+            window.PGWsFlowAssistNotes.draw(part, node, { K: K, flow: state.flow });
+        }
+
         box.appendChild(part);
     }
 

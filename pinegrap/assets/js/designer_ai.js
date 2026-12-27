@@ -126,6 +126,7 @@
                 if (l.id === m.id) {
                     asked = asked || (!!l.added && !m.mark);
                     l.added = m.mark || '';
+                    l.short = m.short || l.short || '';
                 }
             });
         });
@@ -378,6 +379,8 @@
     }
 
     var B = null;
+    // "Watch my screen" (designer_ai_watch.js), once the tab is built.
+    var watch = null;
     var TEXT = cfg.text || {};
     var AGENT_KEY = 'pg_sd_ai_agent';
 
@@ -547,12 +550,16 @@
         panel.innerHTML =
             // "Conversations" ends the Context row.
             '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            // "Watch my screen": the panel column's own button and menu.
+            ((cfg.watch && cfg.watch.html) || '') +
             '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
             // "Read my plans" and, while it is on, its sign
             // (pg_assistant_plans.js).
             '<div class="sd-ai-plans" hidden></div>' +
             '<div class="sd-ai-reading" hidden></div>' +
+            // "Watching this screen" with Stop, while the switch is on.
+            '<div class="pg-assistant-context sd-ai-watching" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -623,6 +630,11 @@
         el.top = panel.querySelector('.sd-ai-top');
         el.past = panel.querySelector('.sd-ai-past');
         el.past.addEventListener('click', openConversations);
+        watch = cfg.watch ? window.PgAiWatch.attach({
+            panel: panel, words: cfg.watch.words, bridge: bridge, post: post,
+            sees: function () { return state.agents.some(function (a) { return a.agent === state.agent && a.sees_screen; }); },
+            waits: function () { return state.open && waiting().length > 0; }
+        }) : null;
 
         if (el.plus) {
             el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
@@ -1453,7 +1465,8 @@
     }
 
     // "Read my plans", the talk's own switch: under Context, and its sign in
-    // sight while it is on. Only Pinegrap AI's talk has it.
+    // sight while it is on. Only Pinegrap AI's talk has it. "My memory"
+    // stands before it, with every assistant.
     function drawPlans() {
         var plans = window.pgAssistantPlans;
         var words = state.talk && state.talk.plans;
@@ -1466,6 +1479,11 @@
         el.plans.textContent = '';
         el.plans.hidden = true;
         el.reading.hidden = true;
+
+        if (state.talk && state.talk.memory && window.pgAssistantMemory) {
+            window.pgAssistantMemory.attach({ menu: el.plans, memory: state.talk.memory });
+            el.plans.hidden = !state.ctxOpen;
+        }
 
         if (words) {
             plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });
@@ -1593,7 +1611,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1629,6 +1647,7 @@
                 replace(resp.request);
                 state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
                     here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
+                askShorts([{ id: resp.added, due: 1 }]);
             } else {
                 state.requests.unshift(resp.request);
             }
@@ -1666,6 +1685,10 @@
         clearTimeout(state.pollTimer);
         setBusyDot();
 
+        if (watch) {
+            watch.follow();
+        }
+
         var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
         if (!next) {
@@ -1689,6 +1712,7 @@
                 }
 
                 var asked = listMarks(state.lines, resp.added);
+                askShorts(resp.added);
 
                 draw();
                 announce(req, resp.request);
@@ -1736,11 +1760,38 @@
                 if (state.polling && resp.request.waiting) {
                     replace(resp.request);
                     listMarks(state.lines, resp.added);
+                    askShorts(resp.added);
                     draw();
                     watchLines(req);
                 }
             }).catch(function () {});
         }, 3000);
+    }
+
+    // The short answer under a line written while the assistant works, asked
+    // for once by this tab when the site says it is due.
+    var shortAsked = {};
+
+    function askShorts(marks) {
+        var agent = state.talk ? state.talk.agent : state.agent;
+
+        (marks || []).forEach(function (m) {
+            if (!m.due || shortAsked[m.id]) {
+                return;
+            }
+
+            shortAsked[m.id] = true;
+            post('ai_short', { agent: agent, line: m.id }).then(function (resp) {
+                if (resp.short) {
+                    (state.lines || []).forEach(function (l) {
+                        if (l.id === m.id) {
+                            l.short = resp.short;
+                        }
+                    });
+                    draw();
+                }
+            }).catch(function () {});
+        });
     }
 
     function replace(req) {
@@ -2765,7 +2816,8 @@
         var text = words(l.text);
 
         if (l.from === 'me') {
-            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added);
+            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added) +
+                ((l.added && l.short) ? '<div class="sd-ai-short"><span class="bi bi-chat-left-text" aria-hidden="true"></span><span>' + esc(l.short) + '</span></div>' : '');
         }
 
         var cards = l.cards || [];
@@ -2808,6 +2860,11 @@
     function drawAgents() {
         if (!el.agentBtn) {
             return;
+        }
+
+        // Whether the chosen one is shown pictures.
+        if (watch) {
+            watch.draw();
         }
 
         var label = state.agent ? agentLabel(state.agent) : (state.agents.length ? state.agents[0].label : t('title'));

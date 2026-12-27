@@ -169,9 +169,9 @@ function ws_talk_screen_ask_refusal($row, $channel, $state)
     $place = is_array($line) ? ws_talk_place_parse($line['asked_place'] ?? '') : null;
     $file = ws_talk_work_file($request_id);
 
-    // Only a line of the panel's column has a screen to read; one read
-    // or watched already needs no question.
-    if (!ws_talk_screen_place($place['origin'] ?? '') || !empty($file['screen_view']) || ws_ai_screen_watching((int) $row['requested_by'])) {
+    // Only a line of the panel's column has the question: the Studio's tab
+    // has the switch at hand. One read or watched already needs none.
+    if (!ws_talk_screen_place($place['origin'] ?? '') || ($place['origin'] === 'studio') || !empty($file['screen_view']) || ws_ai_screen_watching((int) $row['requested_by'])) {
         return 'not_offered';
     }
 

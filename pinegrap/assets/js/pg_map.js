@@ -540,7 +540,7 @@
                     var answer = result.answer || {};
 
                     if (answer.ok && answer.state === 'found' && typeof answer.lat === 'number' && typeof answer.lng === 'number') {
-                        from(answer.lat, answer.lng, t('Nearest first from: {address}').replace('{address}', text));
+                        from(answer.lat, answer.lng, t('Nearest first from: {address}').replace('{address}', function () { return text; }));
                     } else if (answer.ok && answer.state === 'not_found') {
                         tell(t('The address was not found.'));
                     } else if (result.status === 429 || answer.state === 'wait') {

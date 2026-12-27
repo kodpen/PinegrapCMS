@@ -41,7 +41,7 @@ function workspace_assist_picture_load()
 		'pg_file_refused'          => 'return in_array(func_get_arg(0), $GLOBALS["wapt"]["closed"], true);',
 		'pg_folder_binned'         => 'return func_get_arg(0) === 99;',
 		'pg_file_local_copy'       => 'return $GLOBALS["wapt"]["path"];',
-		'pg_load_user_row'         => 'return array("id" => 3, "role" => 3);',
+		'ws_assist_actor_row'      => 'return array("id" => 3, "role" => 3);',
 		'ws_talk_picture_folder'   => 'return $GLOBALS["wapt"]["target"];',
 		'ws_talk_picture_copied'   => '$GLOBALS["wapt"]["copied"]++; return array("id" => 50, "name" => "cover[1].png");',
 		'ws_assist_picture_sum'    => 'return $GLOBALS["wapt"]["sums"][func_get_arg(0)] ?? "";',

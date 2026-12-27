@@ -1245,7 +1245,7 @@ function ws_search_ai_task_reached($asker, $task)
     }
 
     // Claude's own channel gate is asked by ws_can_see_task().
-    if (((int) ($task['channel_id'] ?? 0) <= 0) || !empty($asker['answers_in']['claude']) || ((int) $task['id'] === (int) ($asker['answers_in']['task'] ?? 0))) {
+    if (((int) ($task['channel_id'] ?? 0) <= 0) || !empty($asker['answers_in']['claude']) || !empty($asker['answers_in']['agent']) || ((int) $task['id'] === (int) ($asker['answers_in']['task'] ?? 0))) {
         return true;
     }
 
@@ -1323,6 +1323,29 @@ function ws_search_ai_channel_reached($asker, $channel)
     return is_array($channel) && $channel && !ws_channel_is_mailbox($channel)
         && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
+}
+
+/**
+ * Of the asker's own talks with the assistants a message search made for an
+ * answer reads the conversation of now of the talk it was asked in, as a
+ * reply's parent line does: nothing that was put away, and nothing that was
+ * said to the other assistant. An application's own call, Claude's too,
+ * reads no talk at all (ws_talk_can_read()).
+ *
+ * @param array $asker ws_ai_asker()
+ * @return string SQL that follows a condition, '' for a person without a talk
+ */
+function ws_search_ai_talks_sql($asker)
+{
+    $talks = ws_talk_ready() ? array_map('intval', (array) db_values("SELECT id FROM ws_channels WHERE kind = 'assistant' AND created_by = '" . (int) $asker['id'] . "'")) : array();
+    $here = (int) ($asker['answers_in']['channel'] ?? 0);
+
+    if (!$talks) {
+        return '';
+    }
+
+    return " AND (channel_id NOT IN (" . implode(',', $talks) . ")"
+        . (in_array($here, $talks, true) ? " OR (channel_id = '" . $here . "' AND id > '" . ws_channel_floor($here) . "')" : '') . ')';
 }
 
 /**
@@ -1406,7 +1429,7 @@ function ws_search_ai_messages($asker, &$state, $args)
     // private channels are, by default) are dropped below, and must not
     // take the page from the open channels' hits. The words are read by the
     // rule of the search box (search_words.php).
-    $where = ws_search_ai_message_where(ws_search_ai_range_times($range['from'], $range['to']));
+    $where = ws_search_ai_message_where(ws_search_ai_range_times($range['from'], $range['to'])) . ws_search_ai_talks_sql($asker);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
 
     $rows = ($words === '')

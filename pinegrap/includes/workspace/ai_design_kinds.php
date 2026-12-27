@@ -120,7 +120,7 @@ function ws_ai_dk_allowed($viewer, $type)
 function ws_ai_dk_user($viewer)
 {
     return array('id' => (int) $viewer['id'], 'role' => (int) $viewer['role'],
-        'username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
+        'username' => ws_account_username($viewer['id']));
 }
 
 /**

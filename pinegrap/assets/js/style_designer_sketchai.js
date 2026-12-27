@@ -123,7 +123,7 @@ StyleDesigner.definePart('sketchai', function (K) {
     }
 
     function _saBold(text, name) {
-        return esc(text).replace('\u0001', '<strong>' + esc(name) + '</strong>');
+        return esc(text).replace('\u0001', function () { return '<strong>' + esc(name) + '</strong>'; });
     }
 
     // ── Shared ──

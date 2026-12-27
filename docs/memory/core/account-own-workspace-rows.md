@@ -18,6 +18,9 @@ module: user_write, privacy_own_tables, user_left_behind
 - Owner (2026-12-26): notes nobody else can open are deleted for good, with the account's deletion too: nobody could ever read them again. `pg_privacy_own_notes_erase()` does it from both doors (`erasure-own-notes-profile.md`).
 - Edit User's Delete and the users list's Delete Selected say it before the delete: "Notes nobody else can open are deleted for good: 3." The count asks the deletion's own condition. The `/users` API says it in its description.
 
+## And to their conversations with the assistants?
+- They go whole at both doors: `core/own-talks-of-an-account.md`.
+
 ## And to their Data tables?
 - Owner (2026-12-26): at an erasure the tables nobody else opens are deleted, like the notes; at an account's deletion the one who deletes answers for each (`workspace/data-tables-of-deleted-account.md`).
 - `pg_privacy_own_tables_erase()` (`includes/fn/privacy_own_tables.php`), entry `ws_wtables` of `pg_privacy_erase_tables()`, "Own data tables" in the dry run; one in the bin goes too, with columns, rows and shares (`ws_wtable_delete_final()`).

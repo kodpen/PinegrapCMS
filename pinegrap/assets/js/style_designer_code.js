@@ -1665,7 +1665,7 @@ StyleDesigner.definePart('code', function (K) {
             var held = _sdCodeBindHeld(node, 'text', m[1]);
             if (held) before = held.has ? held.value : '';
         }
-        var kept = typed.replace(m[0], _sdCodeSlotRun(before));
+        var kept = typed.replace(m[0], function () { return _sdCodeSlotRun(before); });
         // Words typed beside the token are kept on the node but never
         // shown: the page prints the bound value alone unless the markup
         // wraps a single run of words (pg_binding_text_slot()). Said once,

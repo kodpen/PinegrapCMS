@@ -14375,7 +14375,7 @@
             } else if (query.panel === 'archived') {
                 self.showArchived();
             } else if (query.panel === 'memory') {
-                self.showMemory();
+                self.showMemory(query);
             } else if ((query.panel === 'audit') && BOOT.me.rights.staff) {
                 self.showAudit();
             } else if (query.panel === 'status') {
@@ -16638,21 +16638,12 @@
             }).catch(fail);
         },
 
-        // The Memory screen outside a channel, on its General tab
-        // (assets/js/workspace_memory.js); ws_memory_list refuses whoever
-        // may not read it.
-        showMemory: function () {
-            if (!window.PGWsMemory) {
-                return;
+        // The Memory screen as a drawer (assets/js/workspace_memory.js), on
+        // the address's tab and record, else on General.
+        showMemory: function (at) {
+            if (window.PGWsMemory) {
+                window.PGWsMemory.open(at);
             }
-
-            var node = offcanvas('ws-memory-general', t('tab_memory'));
-            var body = clear(node.querySelector('.drawer-body'));
-            // Wide enough for a row's tags and date beside its name.
-            node.style.setProperty('--pg-drawer-width', '48rem');
-            node.querySelector('.drawer-footer').classList.add('d-none');
-            window.PGWsMemory.mount(body, null);
-            showOffcanvas(node);
         },
 
         showAudit: function () {
@@ -24324,6 +24315,26 @@
             wrap.appendChild(pane);
         },
 
+        // The memory records decided on these messages' cards, each told once
+        // for each state it comes to (pg_record_follow.js).
+        memoryTold: function (messages) {
+            var seen = this.memorySeen = this.memorySeen || {};
+            var records = [];
+
+            messages.forEach(function (message) {
+                (message.changes || []).forEach(function (change) {
+                    if ((change.type === 'memory_record') && change.changed && (seen[change.id] !== change.status)) {
+                        seen[change.id] = change.status;
+                        records = records.concat(change.changed);
+                    }
+                });
+            });
+
+            if (records.length && window.pgRecordsChanged) {
+                window.pgRecordsChanged(records);
+            }
+        },
+
         changesNode: function (message) {
             var self = this;
             var box = el('div', 'ws-drafts ws-changes');
@@ -24383,6 +24394,13 @@
 
                 if (change.record_html) {
                     setHtml(what, change.record_html);
+                } else if (change.record_url) {
+                    // A memory record: its drawer (workspace_memory.js).
+                    var record = el('a', '', change.record_label);
+
+                    record.href = change.record_url;
+                    record.setAttribute('data-pg-memory', '');
+                    what.appendChild(record);
                 } else if (change.record_label) {
                     what.appendChild(el('b', '', change.record_label));
                 }
@@ -33536,6 +33554,10 @@
                         }
                     });
                 }
+
+                // What an assistant wrote into the memory with its answer,
+                // for a Memory screen that is open.
+                self.memoryTold(data.messages.concat(data.changed || []));
 
                 if (data.messages.length) {
                     self.lastId = data.messages[data.messages.length - 1].id;

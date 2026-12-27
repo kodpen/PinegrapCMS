@@ -16,7 +16,7 @@ description: Decisions made, product part 341 (2026-12-25, polls 488 to 491 and 
 
 ## Do exchanges and orders sent again come? (owner, 2026-12-25, poll 490, message 7705)
 - Yes, all three, in this order: the buyer's wish for another size or colour on the return form; a linked order the return pays, the old order's lines untouched; an order staff send again at no price with a reason.
-- This widens the returns' scope of 2026-10-19, which had left exchanges out. The plan: `plans/order-exchanges.md`.
+- This widens the returns' scope of 2026-10-19, which had left exchanges out. Built: `commerce/order-exchanges-scope.md`.
 
 ## Is a counter sale past the customer's credit limit stopped? (owner, 2026-12-25, poll 491, message 7719)
 - The setting "A sale past a customer's credit limit" gets a second row for a counter sale and an order over the API, with a warning or a refusal; it starts at the warning on running and new sites, so no sale that went through is stopped by an update.

@@ -802,7 +802,7 @@ function pg_look_examples_talk_pattern($p)
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send. While a request runs Stop stands beside Send, and a line written meanwhile carries its mark: waiting for the next step, then taken into the work.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send. While a request runs Stop stands beside Send, and a line written meanwhile carries its mark: waiting for the next step, then taken into the work. Its first three lines get a short answer at once, under their mark.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
             . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantChain.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
@@ -992,10 +992,12 @@ function pg_look_examples_talk_samples($now)
         'context' => $context(17000),
     );
 
-    // Two lines written while the request runs: one the work took in, one
+    // Two lines written while the request runs, the first with the
+    // assistant's short answer: one the work took in, one
     // that waits for its next step.
     $taken = $line(2, true, lang('Use the blue background.'), 40);
     $taken['added'] = 'taken';
+    $taken['short'] = lang('The banner gets the blue background; the video is made with it.');
     $waits = $line(3, true, lang('End it with the logo.'), 5);
     $waits['added'] = 'waiting';
 
@@ -2801,7 +2803,7 @@ function pg_look_examples_assist_card_pattern($p)
             $entries[$pair[0]['id']] = $pair[1];
         }
 
-        $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
+        $reader = array('told' => true, 'sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
 
         $data = ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now);
 
@@ -2898,7 +2900,7 @@ function pg_look_examples_assist_record_pattern()
     $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
-    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
+    $reader = array('told' => true, 'sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);

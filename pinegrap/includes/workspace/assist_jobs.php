@@ -179,9 +179,10 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'tier3_box'    => !empty($config['tier3']),
         'tier3_site'   => !empty($site['tier3']),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
-        // Line seven: publishing and "May publish" (assist_page_new.php).
+        // Line seven: publishing and "May publish", which reaches the drafts
+        // the job made itself (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
-        'may_publish'  => !empty($config['publish']),
+        'may_publish'  => !empty($config['publish']) && $change && ($type === 'page_publish') && ws_assist_pn_own_draft($job, $id),
         // A new product put on sale waits for a person (assist_record_new.php),
         // and so does a submission's status (change_form_complete.php).
         'person'       => $change && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
@@ -194,8 +195,42 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
         && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
+    // A job that knows words from outside publishes nothing by itself.
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        $facts['person'] = ws_outside_words_read($job);
+    }
+
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
+}
+
+/**
+ * What the log's line of a refused change names: the fields that "Changes
+ * that cannot be undone" holds while it is off in the box, by the test that
+ * the gate lets them through with it on. Empty where another line refused.
+ *
+ * @param array    $job
+ * @param string   $type
+ * @param string   $action
+ * @param int      $record_id
+ * @param string[] $fields
+ * @param bool     $made      ws_assist_gate()
+ * @return array fields (names) and held (tier3), or none
+ */
+function ws_assist_held($job, $type, $action, $record_id, $fields, $made = false)
+{
+    if (!empty(ws_assist_job_settings($job)['tier3'])) {
+        return array();
+    }
+
+    $on = array('config' => (string) json_encode(array('tier3' => true) + (array) json_decode((string) ($job['config'] ?? ''), true))) + $job;
+    $held = array_values(array_filter(array_map('strval', (array) $fields), function ($field) use ($on, $type, $action, $record_id, $made) {
+        return (ws_assist_change_tier($type, $action, array($field)) >= WS_TIER_IRREVERSIBLE)
+            && in_array(ws_assist_gate($on, $type, $action, $record_id, array($field), null, $made), array('propose', 'apply'), true);
+    }));
+
+    return $held ? array('fields' => $held, 'held' => 'tier3') : array();
 }
 
 /**
@@ -1262,6 +1297,22 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
 }
 
 /**
+ * The record that started a run, by the id its event carries; '' for none.
+ * Pure.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string "kind:id"
+ */
+function ws_assist_started_record($context)
+{
+    $record = in_array((string) ($context['trigger'] ?? ''), array('event', 'mention'), true)
+        ? ws_events_record_of((string) ($context['event'] ?? ''), (array) ($context['event_payload'] ?? array()))
+        : array('contact', (int) ($context['customer']['contact_id'] ?? 0));
+
+    return (($record[0] !== '') && ((int) $record[1] > 0)) ? $record[0] . ':' . (int) $record[1] : '';
+}
+
+/**
  * Starts the job of a box this request claimed: the job with its settings
  * as filled, one request to the assistant asked by the run's actor in the
  * report channel, and the box waiting on the job. A job of the same box
@@ -1272,7 +1323,7 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
  * @param array $step   ws_flow_run_steps row, running
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
- * @param array $action ws_step_assist_check(), its instruction filled
+ * @param array $action ws_step_assist_apart()
  */
 function ws_assist_job_start($run, $step, $node, $actor, $action)
 {
@@ -1295,6 +1346,9 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
 
     // The settings as this run filled them, with the limits the job keeps.
     $config = ws_step_assist_normalize($action);
+    // What the instruction's values hold, and the record that started the
+    // run by the run's own id, which no text has to name.
+    $config += array('values' => (string) ($action['values'] ?? ''), 'started' => ws_assist_started_record(ws_flow_run_context($run)));
     $list = ($config['mode'] === 'list');
     $busy = false;
 
@@ -1350,6 +1404,16 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
     $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
     $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+    // What it is given to read decides who is told its words (assist_told.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $config['read'] = ws_assist_told_start($run, (string) ($node['config']['instruction'] ?? ''), (array) $config['memory'], (array) json_decode((string) $before['config'], true));
+
+    // Words from outside in what started it, fills it or was read by the try
+    // before (outside_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $graph = ws_flow_run_graph($run);
+    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
+        || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -1808,7 +1872,8 @@ function ws_assist_start($row, $asker)
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-    $brief .= ws_assist_made_brief($config);
+    $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
+    $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
     // that (assist_answers.php); the proposals waiting may be replaced.
@@ -1872,10 +1937,13 @@ function ws_assist_start($row, $asker)
         $state['content_rules_at'] = -1;
     }
 
-    // Records the instruction names (a value of the run, such as the form
-    // submitted) may be proposed for without being looked up first; so may
-    // a list's record in hand.
-    ws_ai_seen_add($state, ($follow === null) ? $instruction : $brief);
+    // Records the author's instruction or a person's answer or reply names
+    // may be proposed for without being looked up first; so may the record
+    // that started the run and a list's record in hand. One a value or a
+    // memory entry names is read first.
+    ws_ai_seen_add($state, $instruction . "\n" . (($follow === null) ? '' : ($item ? (string) $item['answer'] : substr($brief, $told))));
+    $started = explode(':', (string) ($config['started'] ?? '')) + array('', 0);
+    ws_ai_seen_record($state, $started[0], (int) $started[1]);
 
     if ($item) {
         $state['record'] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
@@ -1909,6 +1977,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'The job is no longer open.');
     }
 
+    // What it is about to read may be words from outside (outside_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (ws_outside_words_tool($name, (array) $args)) {
+        ws_outside_words_mark($job);
+    }
+
     // A turn of a list works on its record in hand; another is only read.
     // A chain names a record in each step (ws_assist_chain_refusal()).
     $chain = ($name === 'propose_change') && !empty($args['chain']);
@@ -1920,14 +1995,16 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
     }
 
-    $refused = function ($action) use ($job, $type, $id, $name) {
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id));
+    $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
 
         return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    ws_assist_told_keep($job, ws_assist_told_reads($name, (array) $args, ($name === 'search_records') ? array_keys(ws_ai_readable_types(ws_ai_viewer((int) $job['actor_id']))) : array()));
 
     if (in_array($name, ws_assist_making_names(), true)) {
         return ws_assist_making_run($row, $state, $job, $name, $args);
@@ -2008,7 +2085,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             };
 
             if (!$may($fields)) {
-                $refusal = $refused($action);
+                $refusal = $refused($action, $fields);
                 $outside = array_filter($fields, function ($field) use ($may) {
                     return !$may(array($field));
                 });
@@ -2395,6 +2472,14 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
 
+    $held = ws_assist_pn_held_why($job, $change);
+
+    if ($held !== '') {
+        ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'], 'why' => $held), $item);
+
+        return false;
+    }
+
     if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)
         || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
@@ -2489,6 +2574,16 @@ function ws_assist_request_failed($row, $reason)
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && ws_assist_site_ai_spent());
+
+    // The kind of the failure, for whoever is not told the reason itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
+    $failed_by = ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
+        array(lang('The record is gone, or the person who runs the flow may not read it.'), lang('Site Settings do not let this record be sent to an outside assistant.'),
+            lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')));
+    ws_assist_config_change((int) $job['id'], function ($config) use ($failed_by) {
+        return array('failed_by' => $failed_by) + $config;
+    });
 
     if (!$item) {
         if ($spent) {

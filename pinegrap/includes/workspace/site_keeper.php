@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * Whether a site can have a keeper at all. Off until its set-up screen is
  * there: no row is drawn and none can be set up. data/config.php names true
@@ -148,6 +150,11 @@ function ws_site_keeper_create($viewer, $assistant, $now)
         return $refuse(lang('The Site keeper is not open on this site yet.'));
     }
 
+    if (pg_site_keeper_number_taken()) {
+        return $refuse(lang('An account of this site has the number the Site keeper works under, so it cannot be set up. System Status names it.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
     $chosen = ws_assistant((string) $assistant);
 
     if (!$chosen) {

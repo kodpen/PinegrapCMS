@@ -220,6 +220,7 @@ function ws_ai_parity_kinds()
         'calendar_event'       => 'calendars.event_create',
         'calendar'             => 'calendars.create',
         'event_location'       => 'calendars.location_create',
+        'calendar_day'         => 'left_out:commerce/calendar-close-day-proposed',
         'booking'              => 'bookings.create',
         'booking_room'         => 'bookings.resources.create',
         'booking_needs'        => 'bookings.services.needs',
