@@ -1,6 +1,6 @@
 ---
 name: assistant-report-order-and-cut
-description: read_report's products_sold (best selling products by units or revenue, from orders), the figure a report's list is ranked by (order), and the sentences that tell a cut list and uninvoiced orders (#21925)
+description: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 ---
 
 ## Which report answers "best selling products"?
