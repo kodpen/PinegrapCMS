@@ -245,6 +245,7 @@
 - count-in-filled-button.md: How a count badge (.pg-count, .pg-seg-count) is drawn inside a filled button (pg-button-fill, pg-icon-button-fill, btn-solid): the button's own text colour on a tint of it; why, where it is shown
 - country-shared-form.md: add_country.php and edit_country.php draw the country options card and read its posted values through includes/forms/country_form.php; what each screen keeps
 - create-page-hunt.md: The bug hunt of the Create Page screen (add_page.php, 2026-12-18, #16295): three faults fixed, what read clean, the binned short link name fixed after
+- create-page-search-texts.md: Web Browser Title and Description on Create Page and Edit Page: one function draws both, what Create Page saves, why no Write with AI there, which other ways of making a page take them
 - css-class-attribute-subtree-restyle.md: A [class] compound followed by a descendant part (`.row > [class] > …`) makes any class change on any element restyle its whole subtree in Chromium; where backend.src.css has it, why it is still there
 - css-has-outside-subject.md: Never write :has() outside a selector's subject, nor :has() over :hover or the canvas selection; what each cost the visual designer (issue #11987) and what replaced them
 - css-has-whole-document-restyle.md: Chromium restyles the whole document on every DOM insertion while a rule styles every child of a :has() element; the settings card rewrite, the Bootstrap 6 dist rewrite, the guard test [decision: decisions-made-panel-2.md]

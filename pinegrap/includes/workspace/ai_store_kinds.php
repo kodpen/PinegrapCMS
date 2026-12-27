@@ -1826,11 +1826,11 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     if ($kind === 'gift_card') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($try !== '') ? "notes LIKE '%" . $like . "%'" : '1 = 1'));
-        $rows = (array) db_items("SELECT * FROM gift_cards WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT *" . ws_ai_changed_sql('gift_cards') . " FROM gift_cards WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
     } elseif ($kind === 'product_attribute') {
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "(name LIKE '%" . $like . "%' OR label LIKE '%" . $like . "%')" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, name, label FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT id, name, label" . ws_ai_changed_sql('product_attributes') . " FROM product_attributes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
 
         foreach ($rows as $index => $row) {
             $rows[$index]['__options'] = (array) db_items("SELECT * FROM product_attribute_options
@@ -1841,13 +1841,13 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "c.id = '" . (int) $id . "'" : ($digits ? "(c.id = '" . (int) $try . "' OR c.order_id = '" . (int) $try . "' OR o.order_number = '" . e($try) . "')"
             : (($status !== '') ? "c.status = '" . e($status) . "'"
             : (($try !== '') ? "(c.affiliate_code LIKE '%" . $like . "%' OR c.reference_code LIKE '%" . $like . "%')" : '1 = 1')));
-        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.created_timestamp, c.last_modified_timestamp, c.order_id, o.order_number
+        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.created_timestamp, c.last_modified_timestamp, c.order_id, o.order_number" . ws_ai_changed_sql('commissions', 'c') . "
             FROM commissions c LEFT JOIN orders o ON o.id = c.order_id WHERE " . $where . " ORDER BY c.id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
     } else {
         $status = in_array(strtolower($try), array('open', 'ordered', 'cancelled'), true) ? strtolower($try) : '';
         $where = ($id > 0) ? "id = '" . (int) $id . "'" : ($digits ? "(id = '" . (int) $try . "' OR contact_id = '" . (int) $try . "' OR order_id = '" . (int) $try . "')"
             : (($status !== '') ? "status = '" . e($status) . "'" : '1 = 1'));
-        $rows = (array) db_items("SELECT id, contact_id, status, valid_until, order_id FROM cart_quotes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
+        $rows = (array) db_items("SELECT id, contact_id, status, valid_until, order_id" . ws_ai_changed_sql('cart_quotes') . " FROM cart_quotes WHERE " . $where . " ORDER BY id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
 
         foreach ($rows as $index => $row) {
             $rows[$index]['__lines'] = pg_cart_quote_lines((int) $row['id']);
@@ -1857,7 +1857,8 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_ai_store_read_line($kind, $row);
+        $line = ws_ai_store_read_line($kind, $row);
+        $out[] = ($id > 0) ? ws_ai_changed_line($line + ws_ai_changed_of($row)) : $line;
         ws_ai_seen_record($state, $kind, (int) $row['id']);
     }
 
@@ -1907,6 +1908,10 @@ function ws_ai_store_read(&$state, $kind, $id)
 
     return empty($found) ? array('error' => 'There is no such record.') : $found[0];
 }
+
+// When a record read was last changed, and by whom: read by the kinds of
+// this file and of those below.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_changed.php');
 
 // The store's settings: shipping, taxes, countries, currencies and the rest.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_store_setting_kinds.php');

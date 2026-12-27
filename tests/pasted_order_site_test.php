@@ -47,8 +47,8 @@ function test_pasted_site_refusals_are_those_of_a_product_added_by_hand()
 function test_pasted_site_wrong_lines_stay_as_typed()
 {
 	$state = _pasted_site_state(array('left' => array(array('text' => "XX\t1", 'product' => 0, 'reason' => 'r'), array('text' => 'YY 2', 'product' => 0, 'reason' => 'r'))));
-	pg_assert_same("XX\t1\nYY 2", pg_pasted_site_rest($state, array()));
-	pg_assert_same("XX\t1\nYY 2\nAB-1200\t2\nab1200 1", pg_pasted_site_rest($state, array(4 => 'refused by the cart')));
+	pg_assert_same("XX\t1\nYY 2", pg_pasted_list_rest($state, array()));
+	pg_assert_same("XX\t1\nYY 2\nAB-1200\t2\nab1200 1", pg_pasted_list_rest($state, array(4 => 'refused by the cart')));
 }
 
 // What add_order_item() refuses is told beside its line, not above the box.
