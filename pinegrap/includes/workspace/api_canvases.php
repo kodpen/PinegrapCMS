@@ -745,6 +745,7 @@ function ws_api_canvas_drawing_add($viewer, $message, $channel, $params)
 {
     $agent = ws_api_canvas_agent($channel);
     $words = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_starts.php');
     $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);
     $name = ws_canvas_file_name((string) $message['file_name']);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');

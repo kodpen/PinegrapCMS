@@ -413,6 +413,7 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
         if (!pg_privacy_names_left_opens($spec['area'], $role)) {
             $links[] = h(lang('You cannot open these records.'));
         } elseif (!empty($spec['people'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
             $links[] = h(implode(', ', pg_privacy_own_memory_people($found['ids'])) . '.');
         } elseif (!isset($spec['ref'])) {
             $links[] = '<a href="' . h($spec['url']) . '">' . h(lang('Open the list')) . '</a>';
@@ -450,6 +451,7 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
     }
 
     if (!$done && ($rows . implode('', $notes) !== '') && pg_schema_has('ws_channel_memory', 'user_id')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
         $said[] = pg_privacy_own_memory_ahead_line();
     }
 

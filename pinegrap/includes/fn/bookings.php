@@ -1130,6 +1130,7 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
 
             return $result ? ((mysqli_affected_rows(db::$con) === 1) ? 'ok' : 'changed') : 'error';
         }, function ($write) use ($id, $now) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
             return pg_booking_resource_own_write($id, $now, true, $write);
         });
 

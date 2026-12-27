@@ -227,6 +227,10 @@ function api_app_agent_tab_data($app_data, $user) {
 
 		$agent = isset($agents[$id]) ? $agents[$id] : null;
 
+		if ($agent) {
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+		}
+
 		$state = $agent ? ws_agents_settings_state($agent, $counts, time()) : null;
 
 		$out[$id] = array(
@@ -264,6 +268,7 @@ function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 
 	$viewer = ws_viewer($user);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, api_app_agent_app($app_id, $user), $posted);
@@ -294,6 +299,7 @@ function api_app_agent_after_create($user, $made, $post, $liveform) {
 
 	$viewer = ws_viewer($user);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	$posted = ws_agent_app_setup_posted($post);
 
 	$ok = ws_agent_app_setup_check($viewer, array('id' => (int)$made['id'], 'kind' => $made['kind'], 'has_secret' => ($made['secret'] !== ''), 'locked' => false), $posted);

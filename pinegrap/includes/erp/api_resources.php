@@ -968,6 +968,8 @@ function erp_api_accounts_reconciliation($params)
 
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+
     api_ok(erp_api_reconciliation_present(
         erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
         $options['as_of'],
@@ -1177,6 +1179,10 @@ function erp_api_invoice_present($row, $lines)
     // A draft is owed by nobody until it is issued.
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
     $named = array_column($lines, 'tax_lines');
+
+    if (array_filter($named)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+    }
 
     return array(
         'id' => (int) $row['id'],
