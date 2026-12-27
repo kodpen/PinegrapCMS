@@ -2456,16 +2456,17 @@ function ws_step_run($run, $step, $node, $graph, $owner)
         return;
     }
 
-    $action = ws_step_fill_action($kind, $check['action'], $values);
-
     // Values of an assistant's job go only where what it read may be opened.
     if (in_array('assist', array_column($graph['nodes'], 'kind'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        $texts = array_intersect_key(ws_step_fill_action($kind, $check['action'], $values), array_flip((array) (ws_step_kinds()[$kind]['texts'] ?? array())));
 
-        if (ws_assist_post_hold($run, $step, $node, $graph, $owner, array_intersect_key($action, array_flip((array) (ws_step_kinds()[$kind]['texts'] ?? array()))))) {
+        if (ws_assist_post_hold($run, $step, $node, $graph, $owner, $texts)) {
             return;
         }
     }
+
+    $action = ws_step_fill_action($kind, $check['action'], $values);
 
     // Pinegrap AI is asked after the response, with the box's filled texts
     // only; the box waits for the answer (flow_ai_box.php).
