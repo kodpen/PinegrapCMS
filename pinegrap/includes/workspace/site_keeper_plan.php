@@ -286,6 +286,8 @@ function ws_keeper_duty($duty)
         'areas'   => array(),
         'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
         'publish' => (($duty['publish'] ?? null) === true),
+        // Turned on by a person alone (ws_keeper_plan_switched()).
+        'outside_texts' => (($duty['outside_texts'] ?? null) === true),
         'tier3'   => $list('tier3', 100, 120),
         'reads'   => $list('reads', 50, 32),
         'because' => array(),
@@ -509,7 +511,8 @@ function ws_keeper_tool_hash($tool)
  *
  * @param array      $duty  ws_keeper_duty()
  * @param array|null $types ws_change_types()
- * @return array areas, scope, tier3, publish, web, web_search, mcp
+ * @return array areas, scope, tier3, publish, outside_texts, web,
+ *               web_search, mcp
  */
 function ws_keeper_duty_box($duty, $types = null)
 {
@@ -529,6 +532,7 @@ function ws_keeper_duty_box($duty, $types = null)
         'scope'      => $duty['scope'],
         'tier3'      => $duty['can'] && !empty($weighs),
         'publish'    => $duty['can'] && $duty['publish'],
+        'outside_texts' => $duty['can'] && $duty['outside_texts'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
         'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
@@ -580,6 +584,11 @@ function ws_keeper_duty_settle($duty, $names)
     if ($duty['publish'] && (($duty['areas']['page_new'] ?? '') !== 'apply')) {
         $duty['publish'] = false;
         $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
+    }
+
+    if ($duty['outside_texts'] && !in_array('apply', $duty['areas'], true)) {
+        $duty['outside_texts'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'outside_texts');
     }
 
     $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
@@ -726,6 +735,10 @@ function ws_keeper_duty_check($entry, $text, $lists)
         } else {
             $note('words', 'publish');
         }
+    }
+
+    if (!empty($entry['outside_texts'])) {
+        $note('person', 'outside_texts');
     }
 
     $tier3 = array();

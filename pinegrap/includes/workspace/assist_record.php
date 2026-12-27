@@ -215,6 +215,10 @@ function ws_assist_record_sentence($line, $context)
 
         // The Site keeper's job: what its permission does not name, by name.
         case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'words') {
+                return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'site') {
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }

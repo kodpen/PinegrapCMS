@@ -106,7 +106,9 @@ function ws_keeper_permission_base($keeper)
 
 /**
  * A plan of some duties laid over the allowed one: a duty of the same key is
- * replaced, a new one comes after, the others stay as they are allowed. Pure.
+ * replaced, a new one comes after, the others stay as they are allowed. The
+ * switch only a person turns on is never the plan's: it stands where it is on
+ * for the same words and is off anywhere else. Pure.
  *
  * @param array|null $allowed ws_keeper_plan()
  * @param array      $plan    ws_keeper_plan() of the duties asked about
@@ -117,6 +119,14 @@ function ws_keeper_plan_over($allowed, $plan)
     $duties = array();
 
     foreach (array_merge($allowed ? $allowed['duties'] : array(), $plan['duties']) as $duty) {
+        $was = ws_keeper_plan_duty($allowed, $duty['key']);
+        $asked = $duty['outside_texts'] || ($was && $was['outside_texts']);
+        $duty['outside_texts'] = $was && $was['outside_texts'] && ($was['text'] === $duty['text']);
+
+        if ($asked && !$duty['outside_texts']) {
+            $duty['notes'][] = array('code' => 'person', 'about' => 'outside_texts');
+        }
+
         // A key of digits alone is a number here and stays one key.
         $duties['k' . $duty['key']] = $duty;
     }
@@ -132,7 +142,7 @@ function ws_keeper_plan_over($allowed, $plan)
  * @param mixed $off  duty key => true for the whole duty, or areas (key =>
  *                    the level it goes down to), and lists of what goes:
  *                    tier3, reads, web, mcp (server ids), wakes (positions);
- *                    publish and web_search as true; report_to a list of
+ *                    publish, outside_texts and web_search as true; report_to a list of
  *                    addresses and report_channel true for the keeper's own
  * @return array ws_keeper_plan()
  */
@@ -166,7 +176,7 @@ function ws_keeper_plan_narrow($plan, $off)
             $duty[$key] = array_values(array_diff($duty[$key], ws_keeper_texts($less[$key] ?? null)));
         }
 
-        foreach (array('publish', 'web_search') as $key) {
+        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
             $duty[$key] = $duty[$key] && empty($less[$key]);
         }
 
@@ -189,6 +199,30 @@ function ws_keeper_plan_narrow($plan, $off)
     }
 
     return ws_keeper_plan(array('duties' => $duties) + $plan);
+}
+
+/**
+ * A plan with the switch only a person turns on turned on in these duties;
+ * no other value of the plan is touched. Pure.
+ *
+ * @param array $plan ws_keeper_plan()
+ * @param mixed $on   the duties' keys
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_switched($plan, $on)
+{
+    $on = ws_keeper_texts($on);
+
+    foreach ($plan['duties'] as $at => $duty) {
+        if ($duty['can'] && in_array((string) $duty['key'], $on, true)) {
+            $plan['duties'][$at]['outside_texts'] = true;
+            $plan['duties'][$at]['notes'] = array_values(array_filter($duty['notes'], function ($note) {
+                return ($note['code'] !== 'person') || ($note['about'] !== 'outside_texts');
+            }));
+        }
+    }
+
+    return $plan;
 }
 
 /**
@@ -257,9 +291,10 @@ function ws_keeper_proposal($keeper, $mark, $now)
  * @param array  $holder ws_keeper_holder() of the person
  * @param int    $by
  * @param int    $now
+ * @param mixed  $on     ws_keeper_plan_switched()
  * @return array|null ws_keeper_permission()
  */
-function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now)
+function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now, $on = array())
 {
     $proposed = ws_keeper_proposal($keeper, $mark, $now);
 
@@ -269,7 +304,7 @@ function ws_keeper_permission_allow($keeper, $mark, $off, $holder, $by, $now)
 
     $permission = ws_keeper_permission($keeper);
     $before = $permission['allowed'];
-    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_narrow($proposed['plan'], $off), $holder);
+    $permission['allowed'] = ws_keeper_plan_cut_new($before, ws_keeper_plan_switched(ws_keeper_plan_narrow($proposed['plan'], $off), $on), $holder);
     $permission['proposed'] = null;
 
     return ws_keeper_permission_told($permission, $before, 'allowed', $by, $now);
@@ -495,9 +530,10 @@ function ws_keeper_duties_follow($now)
  * @param array      $lists ws_keeper_lists() of this person and the plan's assistant
  * @param int        $now
  * @param bool       $trial "Try for a week first", asked at the first permission alone
+ * @param mixed      $on    the duties whose ws_keeper_person_switch() the person turned on
  * @return array ok, error
  */
-function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true)
+function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true, $on = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
@@ -509,7 +545,7 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true)
     }
 
     $keeper = $open['keeper'];
-    $permission = ws_keeper_permission_allow($keeper, $mark, $off, ws_keeper_holder($viewer, $lists), (int) $viewer['id'], $now);
+    $permission = ws_keeper_permission_allow($keeper, $mark, $off, ws_keeper_holder($viewer, $lists), (int) $viewer['id'], $now, $on);
 
     if (!$permission) {
         return array('ok' => false, 'error' => lang('What you were shown has changed since, or is more than a day old. Look at the plan again.'));

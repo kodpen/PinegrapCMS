@@ -208,6 +208,12 @@ function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
     $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
     $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
 
+    // Publishing is held by neither once the job read words from outside.
+    if (($told['why'] === 'site') && ((string) $action !== 'read') && ws_assist_pn_publishes($type)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        $told['why'] = ws_outside_words_read($job) ? 'words' : 'site';
+    }
+
     foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
         if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
             return;

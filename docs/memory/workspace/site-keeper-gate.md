@@ -17,7 +17,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - The site's settings lower and never raise.
 
 ## What does the job's log say?
-- One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), or "Not done: the site's settings". Kind `not_done`, `ws_keeper_not_done()`.
+- One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), "Not done: the site's settings", or "Not done: words from outside were read" for publishing, which no permission lets through then (`outside_words.php`). Kind `not_done`, `ws_keeper_not_done()`.
 
 ## Which tools is a keeper not given?
 - `ws_keeper_tools_not()`, each with its reason: `ask_question`, `load_tools`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory. The last four were open by the area Workspace.

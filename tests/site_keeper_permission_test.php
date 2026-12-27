@@ -397,7 +397,7 @@ function ws_keeper_plan_cut($plan, $holder) { return $plan; }
 function ws_keeper_holder($viewer, $lists) { return array(); }
 function ws_keeper_duty($duty) { return $duty; }
 function ws_keeper_plan_cut_new($allowed, $plan, $holder) { return $plan; }
-function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
+function plan($key, $more = array()) { return $more + array('assistant' => 'ai', 'report_to' => array('o@example.com'), 'report_channel' => 5, 'duties' => array(array('key' => $key, 'can' => false, 'areas' => array(), 'tier3' => array(), 'reads' => array(), 'web' => array(), 'publish' => false, 'outside_texts' => false, 'notes' => array(), 'web_search' => false, 'mcp' => array(), 'wakes' => array()))); }
 function keys_allowed() { $plan = ws_keeper_permission(ws_site_keeper())['allowed']; return $plan ? array_column($plan['duties'], 'key') : null; }
 PHP
 	. "\n" . $source('site_keeper.php') . "\n" . $source('site_keeper_permission.php')
@@ -591,4 +591,50 @@ function test_site_keeper_permission_is_what_the_flows_follow()
 
 	$later = array('permission' => array('v' => 2) + $keeper['permission']) + $keeper;
 	pg_assert_same(array('binned 8', 'binned 7'), site_keeper_permission_test_sync($later), 'a text of another version allows no duty');
+}
+
+// "May change the site after reading from outside": no plan brings it, a
+// person turns it on, and it stands for the words they turned it on for.
+function test_site_keeper_permission_a_persons_switch()
+{
+	$cut = array('code' => 'person', 'about' => 'outside_texts');
+	$duty = site_keeper_permission_test_duty();
+	$holder = site_keeper_permission_test_holder();
+	$propose = function ($keeper, $more = array()) use ($duty) {
+		return site_keeper_permission_test_keeper(ws_keeper_permission_propose($keeper, site_keeper_permission_test_plan(array($more + $duty)), 1, 1000));
+	};
+	$allow = function ($keeper, $on, $holder, $by = 1, $off = array()) {
+		return ws_keeper_permission_allow($keeper, ws_keeper_permission($keeper)['proposed']['mark'], $off, $holder, $by, 1001, $on);
+	};
+	$asked = $propose(site_keeper_permission_test_keeper(), array('outside_texts' => true));
+	$proposed = ws_keeper_permission($asked)['proposed']['plan']['duties'][0];
+	pg_assert_same(array(false, true), array($proposed['outside_texts'], in_array($cut, $proposed['notes'], true)), 'a plan that carries it has it cut away, and says so');
+	pg_assert_same(array('outside_texts', false), array(ws_keeper_person_switch($proposed)['key'], ws_keeper_person_switch($proposed)['on']), 'the step draws it off');
+	pg_assert_false($allow($asked, array(), $holder)['allowed']['duties'][0]['outside_texts'], 'allowing the plan does not turn it on');
+	pg_assert_false($allow($asked, array('b', array('a')), $holder)['allowed']['duties'][0]['outside_texts'], 'nor another key');
+
+	$told = $allow($asked, array('a'), $holder);
+	$on = $told['allowed']['duties'][0];
+	pg_assert_same(array(true, false, true), array($on['outside_texts'], in_array($cut, $on['notes'], true), ws_keeper_duty_box($on)['outside_texts']), 'a person turns it on, and the box has it');
+	pg_assert_same(1, $told['given']['a|outside_texts|'], 'it is known who');
+	pg_assert_true(in_array('outside_texts', array_column($told['history'][0]['lines'], 'code'), true), 'and the history says it');
+	pg_assert_false(ws_keeper_duty_box(array('can' => false) + $on)['outside_texts']);
+
+	$keeper = site_keeper_permission_test_keeper($told);
+	$same = ws_keeper_permission($propose($keeper))['proposed']['plan']['duties'][0];
+	pg_assert_same(array(true, false), array($same['outside_texts'], in_array($cut, $same['notes'], true)), 'it stands for the same words');
+	pg_assert_true($allow($propose($keeper), array(), array('scope' => array('folder' => null)), 2)['allowed']['duties'][0]['outside_texts'], 'whoever allows the rest');
+	$words = ws_keeper_permission($propose($keeper, array('text' => 'Write more')))['proposed']['plan']['duties'][0];
+	pg_assert_same(array(false, true), array($words['outside_texts'], in_array($cut, $words['notes'], true)), 'other words need the person again');
+
+	$less = ws_keeper_permission_narrow($keeper, array('duties' => array('a' => array('outside_texts' => true))), 1, 1002);
+	pg_assert_same(array(false, 'went'), array($less['allowed']['duties'][0]['outside_texts'], $less['history'][1]['lines'][0]['side']), 'it is taken away at once');
+
+	// Off with the last area that changes anything at once.
+	$idle = ws_keeper_permission_narrow($keeper, array('duties' => array('a' => array('areas' => array('page_info' => 'propose')))), 1, 1002)['allowed']['duties'][0];
+	pg_assert_same(array(false, null), array($idle['outside_texts'], ws_keeper_person_switch($idle)));
+
+	// Turned on by a person who does not hold what stands.
+	$weak = $allow($propose(site_keeper_permission_test_keeper($allow($asked, array(), $holder))), array('a'), array('areas' => array('page_info' => 'propose')) + $holder, 2)['allowed']['duties'][0];
+	pg_assert_same(array('apply', false, true), array($weak['areas']['page_info'], $weak['outside_texts'], in_array(array('code' => 'right', 'about' => 'outside_texts'), $weak['notes'], true)), 'nobody gives more than they hold');
 }

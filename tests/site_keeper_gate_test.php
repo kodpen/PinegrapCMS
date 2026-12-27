@@ -77,6 +77,8 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "x"); }
 			function ws_change_allowed($viewer, $type, $id) { return true; }
 			function ws_assist_scope_reaches($scope, $type, $action, $id, $fields) { return true; }
+			function ws_assist_pn_own_draft($job, $id) { return true; }
+			function ws_outside_words_read($job) { return !empty(\site_keeper_gate_test_state()["site"]["outside"]); }
 			function ws_assist_gate_standing($job, $type, $action, $id, $fields) { return false; }');
 	}
 
@@ -175,7 +177,9 @@ function test_site_keeper_gate_does_what_is_named_alone()
 	pg_assert_same('read', site_keeper_gate_test_ask(site_keeper_gate_test_duty(array('reads' => array('order'), 'tier3' => array('order.update.status'))), 'order', 'update', array('status')), 'and one it reads is never changed');
 	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page', 'delete'), 'a deletion unnamed');
 	pg_assert_same('read', site_keeper_gate_test_ask($duty, 'page_publish', 'update', array('live')), 'publishing unnamed');
-	pg_assert_same($done, site_keeper_gate_test_ask(site_keeper_gate_test_duty(array('publish' => true)), 'page_publish', 'update', array('live')), 'and named');
+	$publisher = site_keeper_gate_test_duty(array('publish' => true, 'outside_texts' => true));
+	pg_assert_same($done, site_keeper_gate_test_ask($publisher, 'page_publish', 'update', array('live')), 'and named');
+	pg_assert_same('read', site_keeper_gate_test_ask($publisher, 'page_publish', 'update', array('live'), array('outside' => true)), 'but not once words from outside were read, whatever is named');
 	pg_assert_same('off', site_keeper_gate_test_ask(null, 'page', 'update', array('title')), 'no duty does nothing');
 	pg_assert_same('propose', site_keeper_gate_test_ask(site_keeper_gate_test_duty(array('areas' => array('page_info' => 'propose'))), 'page', 'update', array('title')), 'a card only where the plan says so');
 }
@@ -228,6 +232,7 @@ function test_site_keeper_gate_says_why_by_name()
 	});
 	$line = ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'outside', 'names' => array('products'))), $context);
 	pg_assert_same(array(lang('Not done: outside the permission'), array(ws_assist_areas()['products']['label'])), array($line['text'], $line['detail']), 'the job\'s record says it in words');
+	pg_assert_same(lang('Not done: words from outside were read'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'words', 'names' => array())), $context)['text']);
 	pg_assert_same(lang('Not done: the site\'s settings'), ws_assist_record_sentence(array('kind' => 'not_done', 'values' => array('why' => 'site', 'names' => array())), $context)['text']);
 }
 
