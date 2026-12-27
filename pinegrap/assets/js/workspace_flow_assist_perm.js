@@ -186,6 +186,11 @@
                 words.appendChild(drawTemplate(node, h));
             }
 
+            // The server draws no picture: said before the box is run.
+            if ((area.key === 'makes') && h.offer.makes_closed) {
+                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.makes_closed));
+            }
+
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-labelledby', name.id);
             (area.levels || h.offer.levels).forEach(function (level) {
@@ -264,8 +269,8 @@
         box.appendChild(row);
     }
 
-    // "May change the site after reading from outside": off, such a
-    // text or picture waits for a person; off unless chosen.
+    // "May change the site, answer and publish after reading from outside":
+    // off, such a change waits for a person; off unless chosen.
     function drawOutside(box, node, h) {
         var K = h.K;
         var row = K.el('div', 'wsf-assist-publish mb-3');

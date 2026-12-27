@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
 
 /** How long a thing being made keeps its place in the run's number. */
 define('WS_ASSIST_MADE_WAIT', 900);
@@ -341,12 +342,13 @@ function ws_assist_made_brief($config)
  * AI's day and the flows' share of it, or a model assistant's month.
  *
  * @param string $assistant ai | model:N | app:N
+ * @param bool   $keeper    a job of the Site keeper, which the flows' share does not hold
  * @return bool
  */
-function ws_assist_made_day_spent($assistant)
+function ws_assist_made_day_spent($assistant, $keeper = false)
 {
     if ((string) $assistant === 'ai') {
-        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || ws_assist_site_ai_spent();
+        return ws_assist_tokens_spent('', function_exists('pg_ai_quota') ? pg_ai_quota() : null) || (!$keeper && ws_assist_site_ai_spent());
     }
 
     $model = (strpos((string) $assistant, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of((string) $assistant)) : null;
@@ -360,8 +362,8 @@ function ws_assist_made_day_spent($assistant)
 
 /**
  * The making tools of a job, none where its box or the site turns the area
- * off. The windows' own words, with a design named by its id (m1) instead of
- * a message.
+ * off, free photos alone where this server draws nothing. The windows' own
+ * words, with a design named by its id (m1) instead of a message.
  *
  * @param array $job
  * @return array[]
@@ -390,6 +392,13 @@ function ws_assist_making_tools($job)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
     $photos = ws_canvas_ai_photo_tool($tool);
     $photos['function']['description'] .= ws_assist_picture_words();
+    $closed = ws_assist_making_closed();
+
+    if ($closed !== '') {
+        $photos['function']['description'] .= ' ' . $closed;
+
+        return array($photos);
+    }
 
     $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
@@ -502,6 +511,13 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return $found;
     }
 
+    // Drawing may be paused between two steps of a run.
+    $closed = ws_assist_making_closed();
+
+    if ($closed !== '') {
+        return array('error' => $closed . ' Do not try again.');
+    }
+
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
 
@@ -531,6 +547,9 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     $spent = (int) $job['tokens_in'] + (int) $job['tokens_out']
         + (int) db_value("SELECT tokens_in + tokens_out FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+    // The Site keeper's ceiling and share were asked before this call
+    // (ws_keeper_job_stop()).
+    $keeper = pg_user_id_is_keeper($job['actor_id']);
     $stop = function ($refusal) use (&$state, $job) {
         if (empty($state['made_logged'])) {
             $state['made_logged'] = 1;
@@ -540,7 +559,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return array('error' => $refusal['error']);
     };
     // A design changed is no new thing: only the tokens hold it.
-    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant']), $spent, (int) ($config['token_budget'] ?? 0));
+    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant'], $keeper), $spent, $keeper ? 0 : (int) ($config['token_budget'] ?? 0));
 
     if ($refusal['why'] !== '') {
         return $stop($refusal);
@@ -741,12 +760,6 @@ function ws_assist_making_files($job, $config, $actor)
     );
 }
 
-/** What the model reads when this server cannot draw what it asked for. */
-function ws_assist_making_undrawn()
-{
-    return 'This server cannot draw every part of it, and nobody sits at this job to open it. Give every text a Google font such as Roboto (never sans, serif or another system font), and use plain shapes and pictures of this site. Nothing was saved.';
-}
-
 /**
  * A picture for a job, drawn and kept nowhere yet.
  *
@@ -782,7 +795,9 @@ function ws_assist_making_picture($job, $config, $actor, $args)
     }
 
     if ($made['pending']) {
-        return array('error' => ws_assist_making_undrawn());
+        return array('error' => ws_assist_making_undrawn($made['doc'], function ($src) use ($base) {
+            return ($base && ((string) $src === (string) $base['url'])) ? pg_file_local_copy($base['id']) : '';
+        }));
     }
 
     return $made;
@@ -844,7 +859,7 @@ function ws_assist_making_design($row, $job, $config, $actor, $args)
     $drawn = pg_picture_drawing_canvas(json_decode((string) json_encode($doc)), $files['path']($known));
 
     if ($drawn['pending']) {
-        return $kept + array('error' => ws_assist_making_undrawn());
+        return $kept + array('error' => ws_assist_making_undrawn($doc, $files['path']($known)));
     }
 
     return $kept + array('name' => ws_canvas_file_name($args['name'] ?? ''), 'doc' => $doc, 'png' => $drawn['data'],
@@ -1134,7 +1149,7 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
     $png = pg_picture_drawing_render(json_decode((string) json_encode($doc)), $files['path']($known));
 
     if ($png === '') {
-        return $undo(array('error' => ws_assist_making_undrawn()));
+        return $undo(array('error' => ws_assist_making_undrawn($doc, $files['path']($known))));
     }
 
     $place = ws_assist_made_place($job);

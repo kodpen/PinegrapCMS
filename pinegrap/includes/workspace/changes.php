@@ -4474,6 +4474,28 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // An amount the person named in another currency, as the record keeps
+        // it; what was converted is told on the card (change_currency.php).
+        $foreign = array();
+
+        if (!empty($change['currency']) && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sent = ws_change_currency_apply($type, $action, $record, $fields, $change['currency']);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+            $foreign = $sent['named'];
+        }
+
+        // Reference tags an assistant wrote where a field holds plain words.
+        if (!$typed && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $fields = ws_plain_fields_worded($asker, $type, $record, $fields, $allowed);
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;
@@ -4808,6 +4830,22 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             if ($markup !== '') {
                 return $refuse($markup);
+            }
+        }
+
+        // What customers read of an offer names the amounts of its card.
+        if (!$typed && ($action !== 'delete') && in_array($type, array('offer', 'shipping_method'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sums = ws_change_currency_text_refusal($type, $list);
+
+            if ($sums !== '') {
+                return $refuse($sums);
+            }
+        }
+
+        foreach ($list as $index => $item) {
+            if (isset($foreign[$item['name']])) {
+                $list[$index]['named'] = $foreign[$item['name']];
             }
         }
 
@@ -5433,10 +5471,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return lang(array('string' => '{var:1} text{suffix:1}', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's'));
 
         case 'answers':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $pairs = array();
 
             foreach ((array) $value as $name => $answer) {
-                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : trim(preg_replace('/\s+/u', ' ', strip_tags((string) $answer))));
+                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 
             $text = implode(' · ', $pairs);
@@ -5501,9 +5540,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     }
 
     // Descriptions may carry markup: the card shows the words. A field that
-    // names the record is shown whole, as the record is named.
+    // names the record is shown whole, as the record is named, and so is a
+    // plain text, as it will be stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
     $text = ws_change_name_value($types[$type] ?? array(), $field, $value)
-        ?? ws_change_plain_text($value);
+        ?? ((ws_plain_field_sort($type, $name) === 'plain') ? ws_plain_field_line($value) : ws_change_plain_text($value));
 
     if ($text === '') {
         return lang('(empty)');
@@ -6013,6 +6054,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $items[] = $entry;
         }
 
+        // The amounts named in another currency, beside what the card sets.
+        if ($sees && (strpos((string) $row['fields'], '"named"') !== false)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $items = array_merge($items, ws_change_currency_rows($fields));
+        }
+
         // How many addresses a new campaign takes, while it waits.
         if ($sees) {
             $items = array_merge($items, ws_ai_cn_card_rows($viewer, $row, $values));
@@ -6177,6 +6224,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         }
 
         $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
+
+        if ($sees && $pending && ($type === 'menu_item')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+            $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
+        }
 
         // What the person chooses at the press, and what they chose. A box
         // whose deciders are named writes for all of them: none of them sets it.

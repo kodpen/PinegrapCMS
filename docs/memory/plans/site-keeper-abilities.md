@@ -22,7 +22,7 @@ description: Site keeper, what a run can do and knows: the job's tools (canvas, 
 - After it publishes: it may add one link from an older related article to the new one, a change like any other, inside the permission and in the journal.
 
 ## What is its memory?
-- The keeper's notebook, a kind of the memory plan (`assistant-memory-kinds.md`): the site's, not a person's. One page a duty and one common page.
+- The keeper's notebook, a kind of the memory plan (`workspace/assistant-memory-overview.md`): the site's, not a person's. One page a duty and one common page.
 - A run reads its duty's page and the common page at the start and writes at the end: what it looked at last (an order's number, a date), what it decided and why, what it waits for.
 - Never in it: a person's memory, a secret, a customer's personal data (records by number), a duty's text or a right. The notebook cannot widen the permission.
 - Every administrator reads it on the screen and deletes any line.

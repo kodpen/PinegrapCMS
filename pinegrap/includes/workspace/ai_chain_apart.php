@@ -82,7 +82,7 @@ function ws_ai_apart_cards($proposals)
             continue;
         }
 
-        $step = array_intersect_key(ws_ai_change_out($change), array('type' => 1, 'action' => 1, 'id' => 1, 'fields' => 1, 'reason' => 1, 'new' => 1));
+        $step = array_intersect_key(ws_ai_change_out($change), array('type' => 1, 'action' => 1, 'id' => 1, 'fields' => 1, 'currency' => 1, 'reason' => 1, 'new' => 1));
         $step['fields'] = (array) ($step['fields'] ?? array()) + (empty($change['product_ids']) ? array() : array('product_ids' => $change['product_ids']));
 
         if (ws_change_chain_kept_out($step['type'], $step['action'], $step['fields'], $types) === '') {

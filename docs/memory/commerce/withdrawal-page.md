@@ -32,4 +32,4 @@ module: withdrawal_page, withdrawal_online, withdrawal_receipt, guest_order_look
 
 Tests: `tests/withdrawal_page_test.php`.
 
-Related: docs/memory/plans/withdrawal-online.md, docs/memory/plans/withdrawal-online-rules.md
+Related: docs/memory/commerce/withdrawal-online.md

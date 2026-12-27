@@ -26,7 +26,8 @@ description: What a storefront API checkout will charge (totals beside cart_tota
 - Used unless the call says `use_store_credit=false`, which is kept for no later call: the website keeps that choice in the visit too. The confirm takes it again.
 
 ## Which ways to pay are listed? (`storefront_checkout_pay.php`)
-- `pg_payment_checkout_methods()` less what would pass a card number through the application: a card only with the service's own fields (`card_fields`), a method whose driver can `authorize` (`redirect`), offline payment. What only the website can take is listed with `kind` `website` and a `message`: "Put it on my account" for a customer, offline payment where the shop texts a code for cash on delivery.
+- `pg_payment_checkout_methods()` less what would pass a card number through the application: a card only with the service's own fields (`card_fields`), a method whose driver can `authorize` (`redirect`), offline payment. A service must also stand in `api_storefront_payment_services()`, empty today, so none is listed ([[api-storefront-payment-services]]).
+- What only the website can take is listed with `kind` `website` and a `message`: "Put it on my account" for a customer, offline payment where the shop texts a code for cash on delivery.
 - Offline payment "only on specific orders" asks the order's own flag: a call has no page whose switch could allow it.
 
 ## Which documents?

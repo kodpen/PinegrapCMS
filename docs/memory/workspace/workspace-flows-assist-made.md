@@ -28,7 +28,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 - A job that only made things ends `changed`, with the pill "Made".
 
 ## What is refused?
-- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. It is refused in words, not saved and not counted. Fonts are Google families with a file on the server, Roboto among them; svg shapes need its SVG reader.
+- A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. The refusal names the layer and the part; nothing is saved or counted. Where it draws nothing the tools are not offered: `workspace-flows-assist-makes-server.md`.
 - An Unsplash photo (only a browser draws it), a file of Files unless the box's area Files is on, a table's rows while its area Workspace is Off, a design somebody moved to another folder.
 - A trial holds the makers and makes nothing; the second pair of eyes has none of them.
 

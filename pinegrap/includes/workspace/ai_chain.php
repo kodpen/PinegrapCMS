@@ -66,6 +66,10 @@ function ws_ai_chain_steps($chain)
 
         $out['fields'] = $fields;
 
+        if (!empty($step['currency'])) {
+            $out['currency'] = $step['currency'];
+        }
+
         foreach (array('reason' => 400, 'new' => 40) as $name => $most) {
             if (is_scalar($step[$name] ?? null) && (trim((string) $step[$name]) !== '')) {
                 $out[$name] = trim(mb_substr((string) $step[$name], 0, $most));
@@ -408,6 +412,18 @@ function ws_ai_propose_chain($row, &$state, $args)
         $state['changes_over'] = $most;
 
         return array('error' => 'An answer takes at most ' . $most . ' changes, each step of a chain counted.');
+    }
+
+    // One currency said for the whole chain is each step's that names none.
+    foreach (empty($args['currency']) ? array() : $steps as $index => $step) {
+        $steps[$index] += array('currency' => $args['currency']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_refusal($row, (string) ($state['request'] ?? ''), $steps);
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
     }
 
     $change = array(

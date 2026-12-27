@@ -28,6 +28,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_check.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
 
+/** What an answer has to say of faults that stay. */
+if (!defined('WS_DESIGN_LOOK_SAY')) {
+    define('WS_DESIGN_LOOK_SAY', ' Say in the answer, in the person\'s words, what of it is left; never that all is well while something is.');
+}
+
 /** What the pages of one request are, looked at together. */
 if (!defined('WS_DESIGN_LOOK_THING')) {
     define('WS_DESIGN_LOOK_THING', 'pages:0');
@@ -106,7 +111,7 @@ function ws_design_look_check($row, $items)
 
         $id = (int) $page['page_id'];
         $css = ws_design_look_css($id, $tree, $result['tree'], (array) $item['ops'], $page['framework']);
-        $check = pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place']));
+        $check = pg_design_ai_check($tree, pg_design_ai_photo_filled_tree($result['tree'], $result['place']), $id);
         $brief = pg_design_ai_check_brief($check);
         $out['pages']++;
         $out['css'] = array_merge($out['css'], $css['texts']);
@@ -173,7 +178,9 @@ function ws_design_look($row, &$state, $again)
 }
 
 /**
- * The tool check_design.
+ * The tool check_design: the pages as the request's changes leave them, or
+ * the request's own page as it is when it changed none
+ * (design_look_unchanged.php).
  *
  * @param array $row
  * @param array $state by reference
@@ -183,7 +190,9 @@ function ws_design_look($row, &$state, $again)
 function ws_design_look_asked($row, &$state)
 {
     if (empty($state['proposals']['pages'])) {
-        return array('error' => 'You have changed no page in this request yet: there is nothing to check.', 'nothing_changed' => true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_unchanged.php');
+
+        return ws_design_unchanged_asked($row, $state);
     }
 
     $look = ws_design_look($row, $state, true);
@@ -221,7 +230,7 @@ function ws_design_look_told($look)
         $told = 'Nothing changed since the last look; "faults" is what it found. What is meant to stay stays, and is shown on the proposal for the person to see.';
     }
 
-    return array('look' => $told)
+    return array('look' => $told . ($faults ? WS_DESIGN_LOOK_SAY : ''))
         + ($faults ? array('faults' => $faults) : array())
         + ((!empty($look['look']['mend'])) ? array('mend' => true) : array())
         + ($look['new'] ? array('looked' => 2) : array());
@@ -230,13 +239,15 @@ function ws_design_look_told($look)
 /**
  * The look an answer waits for: the pages it proposes are checked once more
  * when they changed since the last look, and the answer goes back while
- * there is a round left to mend what is found.
+ * there is a round left to mend what is found. With none left it goes back
+ * once for its words, which may say that all is well.
  *
  * @param array $row
- * @param array $state by reference
+ * @param array $state by reference: left_told
+ * @param bool  $room  a turn is left for new words
  * @return string what the answer is sent back with, '' to let it go
  */
-function ws_design_look_answer($row, &$state)
+function ws_design_look_answer($row, &$state, $room = true)
 {
     $look = ws_design_look($row, $state, false);
 
@@ -248,7 +259,18 @@ function ws_design_look_answer($row, &$state)
     pg_design_ai_work_tool($row, 'check_design', array(), array('looked' => 1));
     ws_talk_work_tool($row, 'check_design', array(), array('looked' => 1));
 
-    return $look['look']['mend'] ? ws_design_look_back($look) : '';
+    if ($look['look']['mend']) {
+        return ws_design_look_back($look);
+    }
+
+    if (!$room || !empty($state['left_told'])) {
+        return '';
+    }
+
+    $left = ws_design_look_left_back($look);
+    $state += ($left !== '') ? array('left_told' => 1) : array();
+
+    return $left;
 }
 
 /**
@@ -269,7 +291,21 @@ function ws_design_look_back($look)
         $out[] = 'The server checked the page as the proposal leaves it and found: ' . implode(' ', $look['check']) . ' Fix what should be fixed with the page tools; what is meant to stay (an address the site gets later) stays, and is shown on the proposal for the person to see.';
     }
 
-    return $out ? implode(' ', $out) . ' Then call answer again with new words on what the proposal now does.' : '';
+    return $out ? implode(' ', $out) . ' Then call answer again with new words on what the proposal now does.' . WS_DESIGN_LOOK_SAY : '';
+}
+
+/**
+ * What an answer is sent back with for its words alone: no round is left and
+ * the page keeps faults. Pure.
+ *
+ * @param array $look css, check
+ * @return string '' when nothing is left
+ */
+function ws_design_look_left_back($look)
+{
+    $faults = array_merge($look['css'], $look['check']);
+
+    return $faults ? 'Both rounds of looking and mending are used up, and this is left on the page: ' . implode(' ', $faults) . ' Change the pages no further; call answer again.' . WS_DESIGN_LOOK_SAY : '';
 }
 
 /* ---------------------------------------------------------------------------

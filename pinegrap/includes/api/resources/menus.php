@@ -28,6 +28,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+
 // The column's values and the API's names for them.
 function api_menu_effects() {
 
@@ -286,17 +288,14 @@ function api_menus_list($params) {
 
 	}
 
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
+	// sort=newest walks the id the other way (list_order.php).
+	$descending = api_list_descending($params);
 
-		$cursor = api_cursor_decode($params['cursor']);
+	$cursor = api_list_cursor($params, $descending);
 
-		if ($cursor === null) {
+	if ($cursor !== null) {
 
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$where[] = "menus.id > '" . (int)$cursor['i'] . "'";
+		$where[] = api_list_keyset_sql('', 'menus.id', $cursor, $descending);
 
 	}
 
@@ -304,7 +303,7 @@ function api_menus_list($params) {
 
 	$rows = api_rows(api_menu_select()
 		. (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where)) . "
-		ORDER BY menus.id ASC
+		ORDER BY " . api_list_order_sql('', 'menus.id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$next = null;
@@ -315,7 +314,7 @@ function api_menus_list($params) {
 
 		$last = end($rows);
 
-		$next = api_cursor_encode((int)$last['id'], (int)$last['id']);
+		$next = api_list_cursor_encode((int)$last['id'], (int)$last['id'], $descending);
 
 	}
 

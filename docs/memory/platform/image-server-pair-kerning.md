@@ -15,7 +15,7 @@ module: image_font_pairs
 - An animation's tiles are laid out by the same function, a typed text included.
 
 ## How close is it? (PR #18902)
-- The 14 words of the canvas-drawing-quality plan's `scene-plain.svg` in Inter, server against the editor in Chromium, between the middles of the ink: all within 0.55 px. Before, 12 were within a pixel, "Tarih yeni," at 52 px was 3.6 off and "Yedek parça" at 23 px 2.3.
+- The 14 words of `scene-plain.svg` (`tests/fixtures/canvas_words/`) in Inter, server against the editor in Chromium, between the middles of the ink: all within 0.55 px. Before, 12 were within a pixel, "Tarih yeni," at 52 px was 3.6 off and "Yedek parça" at 23 px 2.3.
 - Turkish letters on two lines at 52 px, centred, right-aligned and with letter spacing: within 0.1 px, before up to 4.8.
 - Every pair of 115 letters, digits and signs in ten Google faces (Inter, Roboto, Lato, Montserrat, Playfair Display, Lobster and others) agrees with Chromium once the fonts' glyph swaps are taken out; what those change stays different (`image-server-draw-fidelity.md`).
 - Cost: 0.02 ms to open a face, about 0.01 ms for a pair not asked before; a pair is kept for the request.
