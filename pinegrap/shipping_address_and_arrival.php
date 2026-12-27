@@ -247,6 +247,7 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
     // method step refuses it (get_shipping_methods()), so it is refused here,
     // where the day is chosen.
     if ($liveform->check_form_errors() == false) {
+        pg_widget_load('shipping_address');
         $pg_preorder_message = pg_sa_preorder_arrival_message($arrival_date, pg_preorder_order_earliest_arrival($_SESSION['ecommerce']['order_id'] ?? 0, (int) $_POST['ship_to_id']));
         if ($pg_preorder_message !== '') {
             $liveform->mark_error(($arrival_date_custom == 1) ? 'custom_arrival_date_' . $liveform->get_field_value('arrival_date') : 'arrival_date', $pg_preorder_message);

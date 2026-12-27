@@ -1298,9 +1298,9 @@ function ws_task_delegation_detail($viewer, $task)
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people(array_unique(array_filter($people_ids)));
-    $changes = ws_changes_map($viewer, array_map(function ($row) {
+    $changes = ws_changes_map_chains($viewer, ws_changes_map($viewer, array_map(function ($row) {
         return (int) $row['id'];
-    }, $rows), 'request_id');
+    }, $rows), 'request_id'));
     $runs = array();
     $open = false;
     $waiting = 0;

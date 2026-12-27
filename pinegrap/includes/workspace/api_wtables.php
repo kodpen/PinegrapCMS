@@ -1108,6 +1108,8 @@ function ws_api_wtable_refused($result, $what)
 
             // The status choices rows still hold, with how many do.
             if (!empty($result['choices'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
                 $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'], 'key')));
             }
 
@@ -1131,6 +1133,10 @@ function ws_api_wtable_refused($result, $what)
         }
 
         api_fail_validation(lang(array('string' => 'These cells were refused: {var:1}.', 'vars' => implode(', ', $parts))), 'cells.' . key($result['errors']));
+    }
+
+    if (!empty($result['kinds'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_kinds.php');
     }
 
     // Names that are no record kind, with the kinds there are, by their keys.
@@ -1354,6 +1360,8 @@ function ws_api_wtable_import_file($file_id, $max, $encoding = '')
         api_fail_validation(lang('The file is larger than an upload may be.'), 'file_id');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
     return ws_wtable_import_file_table($path, $name, $max, 0, $encoding);
 }
 
@@ -1417,6 +1425,8 @@ function ws_api_wtable_import_pairs($names, $columns, $map)
 function ws_api_wtable_import_map($names, $columns, $map)
 {
     if (!is_array($map)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         return ws_wtable_import_match($names, $columns)['map'];
     }
 
@@ -1441,6 +1451,8 @@ function ws_api_wtable_import_left_out($names, $match)
 {
     $left_out = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
     foreach (array_diff_key(array_values((array) $names), $match['map']) as $index => $name) {
         $left_out[] = array(
             'source' => (string) $name,
@@ -1464,6 +1476,8 @@ function ws_api_wtable_import_left_out($names, $match)
 function ws_api_wtable_import_types_refusal($names, $types)
 {
     $names = array_map('strval', (array) $names);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     foreach ((array) $types as $source => $type) {
         if (!in_array((string) $source, $names, true)) {
@@ -1518,6 +1532,8 @@ function ws_api_wtables_import($params)
         $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1, $encoding);
     } else {
         ws_api_note_or_404($viewer, $note_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         $read = ws_wtable_import_note_read($viewer, $note_id, (int) ($params['note_table'] ?? 0), $limits['rows'] + 1);
     }
 
@@ -1533,6 +1549,8 @@ function ws_api_wtables_import($params)
     if (count($read['table'][0]) > $limits['columns']) {
         api_fail(409, 'too_many_columns', ws_api_wtable_message('too_many_columns'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     $names = ws_wtable_import_names($read['table'][0]);
     $kept = array('names' => $names, 'rows' => array_slice($read['table'], 1));
@@ -1971,7 +1989,11 @@ function ws_api_wtable_retype_flows($checked)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
     $out += array('pages' => array_values($pages), 'pages_closed' => ws_wtable_retype_pages_closed($checked['pages']));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
 
     return $out + array('flows_closed' => ws_wtable_retype_flows_closed($checked['flows']), 'run_values_closed' => ws_wtable_retype_flows_closed($checked['flow_run']));
 }
@@ -1987,6 +2009,8 @@ function ws_api_wtable_retype_flows($checked)
 function ws_api_wtable_retype_refused($result)
 {
     $said = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+
     $entries = function ($entries) {
         return implode('; ', ws_wtable_retype_flow_lines($entries, 50));
     };
@@ -2008,6 +2032,8 @@ function ws_api_wtable_retype_refused($result)
     }
 
     if (!empty($result['page_faults'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
         $said[] = lang(array('string' => 'The Filter of the Data widget on these pages does not convert: {var:1}.', 'vars' => implode('; ', ws_wtable_retype_page_lines($result['page_faults'], true, 50))));
     }
 
@@ -2328,6 +2354,8 @@ function ws_api_wtable_flow($params)
     ws_api_wtable_workspace_check('workspace.tables.flow', $params);
     $table = ws_api_wtable_or_404($viewer, $params['id']);
     $chosen = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_flow.php');
 
     foreach (array_keys(ws_wtable_flow_roles()) as $role) {
         $chosen[$role] = (int) ($params[$role] ?? 0);

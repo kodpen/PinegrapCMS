@@ -375,16 +375,17 @@ function ws_home_calendar($viewer, $today)
         }
     }
 
-    if (function_exists('ws_personal_ical_layer')) {
-        foreach (ws_personal_ical_layer($me) as $event) {
-            if (ws_personal_ical_touches($event, $start, $end + 1)) {
-                $items[] = $event;
-            }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
+    foreach (ws_personal_ical_layer($me) as $event) {
+        if (ws_personal_ical_touches($event, $start, $end + 1)) {
+            $items[] = $event;
         }
     }
 
     // The person's own confirmed bookings, read from the bookings table.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 
     foreach (ws_booking_calendar_events(pg_booking_calendar_items($me, $start, $end + 1)) as $event) {
         $items[] = $event;
@@ -425,6 +426,8 @@ function ws_home_calendar($viewer, $today)
 function ws_home_calendar_rows($items, $start, $end, $now)
 {
     $rows = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 
     foreach ($items as $event) {
         $starts = (int) $event['starts_at'];

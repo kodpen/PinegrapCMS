@@ -170,6 +170,9 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // Which times the site offers (ai_booking_room_kinds.php).
+        'booking_room'   => 'asks',
+        'booking_needs'  => 'asks',
         // A campaign made ready is sent (ai_campaign_kinds.php); a contact
         // group and an event location go back as they came (a delete is asked).
         'campaign'       => 'asks',
@@ -317,6 +320,36 @@ function ws_talk_leave_stands($leave, $owner_id, $asker_id)
 {
     return is_array($leave) && ($leave['choice'] === 'job') && ((int) $leave['back_at'] === 0)
         && ((int) $owner_id > 0) && ((int) $leave['by'] === (int) $owner_id) && ((int) $asker_id === (int) $owner_id);
+}
+
+/**
+ * A line taken into a run ends the leave "For this job" of its job: it was
+ * given for the work as it was asked then. The card asks again under the
+ * newest answer. A leave taken back and a "No" stay as they are.
+ *
+ * @param array $row ws_ai_requests
+ * @return bool no such leave stands now
+ */
+function ws_talk_leave_ended_by_line($row)
+{
+    $first = ws_talk_job_first_of($row);
+    $given = function ($file) {
+        $leave = ws_talk_leave_clean($file['leave'] ?? null);
+
+        return is_array($leave) && ($leave['choice'] === 'job') && ((int) $leave['back_at'] === 0);
+    };
+
+    if (!$given(ws_talk_work_file($first))) {
+        return true;
+    }
+
+    return ws_talk_work_file_change($first, function ($file) use ($given) {
+        if ($given($file)) {
+            unset($file['leave']);
+        }
+
+        return $file;
+    });
 }
 
 /**

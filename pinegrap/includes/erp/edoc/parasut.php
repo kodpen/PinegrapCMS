@@ -2310,12 +2310,13 @@ function erp_edoc_parasut_find_written($payload, $contact_id, $context, $skip_id
  * @return array ['success' => bool, 'external_id' => string, 'gib_uuid' => string,
  *                'gib_number' => string, 'status' => 'created', 'error' => string,
  *                'message' => string (on success: what was forgotten on the way and the
- *                kurus the document is lower, else '')]
+ *                kurus the document is lower, else ''),
+ *                'unclear' => bool, with a failure: Paraşüt may have written it]
  */
 function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
 {
-    $fail = function ($error) {
-        return array('success' => false, 'external_id' => '', 'gib_uuid' => '', 'gib_number' => '', 'status' => 'error', 'error' => $error);
+    $fail = function ($error, $unclear = false) {
+        return array('success' => false, 'external_id' => '', 'gib_uuid' => '', 'gib_number' => '', 'status' => 'error', 'error' => $error, 'unclear' => $unclear);
     };
 
     if ((string) ($invoice['direction'] ?? 'sales') !== 'sales') {
@@ -2613,7 +2614,7 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
             return $fail($before . lang(array(
                 'string' => 'Paraşüt did not say whether it took the invoice ({var:1}). The next send looks for it at Paraşüt first, so it is not written twice.',
                 'vars' => erp_edoc_parasut_error_text($result),
-            )));
+            )), true);
         }
 
         $attributes = (array) ($result['body']['data']['attributes'] ?? array());
@@ -2856,12 +2857,13 @@ function erp_edoc_parasut_edoc_attributes($invoice, $lines, $kind, $alias, $deta
  *
  * @param array  $invoice      An erp_invoices row
  * @param string $external_id  Paraşüt's sales invoice id; the row's own when omitted
- * @return array ['success' => bool, 'status' => 'sent', 'message' => string, 'error' => string]
+ * @return array ['success' => bool, 'status' => 'sent', 'message' => string, 'error' => string,
+ *                'unclear' => bool, with a failure: the conversion may have started]
  */
 function erp_edoc_parasut_submit_invoice($invoice, $external_id = '')
 {
-    $fail = function ($error) {
-        return array('success' => false, 'status' => '', 'message' => '', 'error' => $error);
+    $fail = function ($error, $unclear = false) {
+        return array('success' => false, 'status' => '', 'message' => '', 'error' => $error, 'unclear' => $unclear);
     };
 
     $external_id = trim((string) (($external_id !== '') ? $external_id : ($invoice['edoc_external_id'] ?? '')));
@@ -2961,7 +2963,7 @@ function erp_edoc_parasut_submit_invoice($invoice, $external_id = '')
     }
 
     if (!erp_edoc_parasut_ok($result)) {
-        return $fail(lang(array('string' => 'Paraşüt would not convert the invoice into an e-document: {var:1}', 'vars' => erp_edoc_parasut_error_text($result))));
+        return $fail(lang(array('string' => 'Paraşüt would not convert the invoice into an e-document: {var:1}', 'vars' => erp_edoc_parasut_error_text($result))), erp_edoc_parasut_answer_unsure($result));
     }
 
     $job_id = trim((string) ($result['body']['data']['id'] ?? ''));

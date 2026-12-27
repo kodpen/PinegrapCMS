@@ -483,6 +483,7 @@ function pg_upgrade_post_has_file(array $files)
  */
 function pg_upgrade_cart_figures_changed(array $lines, $quantities, $donations, $separators = null)
 {
+    pg_widget_load('express_order');
     if (pg_express_order_quantities_changed($lines, $quantities, $separators)) {
         return true;
     }

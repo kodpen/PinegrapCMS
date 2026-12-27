@@ -157,13 +157,14 @@
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-booking-move.md: The assistants propose a booking's move or hand-over as a change card (staff_id, start_at, notify): free times they read, whose rights count, when the card is out of date, no undo
+- assistant-booking-rooms.md: The assistants read rooms and devices of bookings and a service's needs, and propose changes to them as cards: kinds booking_room and booking_needs, their lines, who applies, always asked
 - assistant-bulk-work.md: Work given out or changed as one bulk card (AA5): task and plan_item rows, tasks changed by filter or hand-over, refused rows named, one row applied alone, Undo of the whole card
 - assistant-canvas-3d-drawings.md: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide, draw_3d, the add drawing3d of change_canvas, words on a thing (on), names d1 d2, the limits, what is told where 3D is off
 - assistant-canvas-live.md: change_canvas on the canvas a person has open is applied by their browser inside the request: the ask, who takes it, the wait and its ends, what the assistant is told, and what is late
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
-- assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; how a step is drawn on the older cards, and the result line
+- assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; what stands in place of its steps in a list of changes, and the result line
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
 - assistant-chains-census-bookings.md: Census of assistant chains, bookings and site events: confirm, move, cancel, the mail, the calendar, the deposit's refund; the functions, their refusals and what the kinds lack
@@ -256,7 +257,7 @@
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
-- assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time [decision: here]
+- assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk [decision: here]
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
@@ -274,6 +275,7 @@
 - assistant-talk-line-bar-show.md: When an Assistant column talk line's bar (reaction, Reply, Copy) shows and where: the room above the line, no click pinning, tap outside and Escape close it
 - assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
 - assistant-talk-line-edit.md: Edit on the person's own line of a talk with an assistant: the box, the hold while it is open, "Being edited, … is waiting", the "edited" mark, the site's run answering only saved words
+- assistant-talk-line-while-working.md: A line a person writes in a talk while the assistant works opens no second request: the running request takes it in at its next step, in order and once; a late line becomes the next question
 - assistant-talk-overview.md: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out [decision: decisions-made-product-233.md]
 - assistant-talk-rules.md: The rules every change to a person's talk with an assistant keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, the words on screen
 - assistant-talk-screen-hunt.md: Bug hunt of what an assistant is told of the screen a talk line was asked on (includes/workspace/assistant_talk_screen.php, 2026-12-19): the faults fixed, what was read clean, the limits left
@@ -528,6 +530,7 @@
 - flow-web-start-hunt.md: Bug hunt of the flow start box "When a web address is called" (flow_start.php, includes/workspace/flow_web_start.php): what was fixed in #16838 and what was checked and holds
 - flow-whatsapp-box-hunt.md: Bug hunt of the flow Send a WhatsApp message box (2026-12-19): a run's reason that named SMS, the fallback e-mail blamed on a missing address; what read clean, what was left
 - flows-a-year-hunt.md: Bug hunt of automation flows after a year in use (2026-12-23): starts that were lost, people and records gone, failures by the hundred, what is kept; what was fixed, read clean, left
+- form-card-file-and-signature.md: The card of a tagged form submission and {{form_fields}}: when "(file attached)" and "(signed)" are written for a file upload or signature field, and when the field is left out
 - forward-quick-edit-hunt.md: Bug hunt (2026-12-22) of messages chosen together (forward.php) and the record drawer's quick edit (quick_edit.php): eight faults fixed, what read clean, what was left
 - frame-file-unread-count.md: The Communication row's unread e-mail count reads only includes/workspace/frame.php (PL2c): the seventeen functions that moved there, what a panel page saved, what still loads the module
 - frame-file.md: includes/workspace/frame.php, what the panel frame loads instead of the whole Workspace module: who loads it, what lives there, callers that load the module (PL2, PL2b, PL2c)
@@ -816,6 +819,7 @@
 - support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
+- tag-reader-missing-rights.md: A tag resolved for a reader with a short list of rights (bell, mention, push): what is missing counts as "no" (ws_viewer_filled()); PHP warning Undefined array key "forms"
 - tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901) [decision: here]
 - talk-assistants-list.md: ws_talk_assistants(), the one list of the assistants a person can talk with: Pinegrap AI, Claude, each model assistant that passed its test; what stays a pair, what closes a talk
 - task-app-mark.md: Task application mark (ws_tasks.app_id, #9994): routes that write it, "Made by <application>", the "Made by agents" filter on My Tasks, created_by_app and made_by in the API [decision: decisions-made-schema-23.md]
@@ -1182,6 +1186,7 @@
 - workspace-file-text-encoding.md: The text window of a conversation saves a file in the encoding it was read in (UTF-16 with its BOM, UTF-8 with or without one, its country's code page), or refuses the save [decision: here]
 - workspace-file-video-frame.md: A video in a Workspace message (#14734): its frame, play mark and length on the message file card, a group's tile and the Files tab; the 320 px frame after the channel file gate [decision: here]
 - workspace-file-where-used.md: The Workspace part of the file manager's "Where used" (ws_file_usage(), files.php): what it reads, who sees what, how a message is named (a direct message by the other person, #13594)
+- workspace-files-apart.md: 40 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
 - workspace-files-object-storage.md: Workspace channel files, note attachments, guest files and ERP documents in the object store: which functions read them, which places still write the file directory, the guard test
 - workspace-flow-ai-drafts.md: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): catalogue schema and hints, graph or patch, auto layout, the card's window (D8b), a patch opened onto its flow and marked (D8c)
 - workspace-flow-ai-hints.md: What Pinegrap AI is told beyond the box catalogue when it drafts a flow, what is read for it (a lone retry, next after a step, a post meant as a question), and the hints a retry carries
@@ -1367,7 +1372,7 @@
 - workspace-flows-row-choice.md: How Read a row (row_get) and Change a row (row_set) find their row (PR #8384): by its number in the table, its id or the last row; what the row field takes; one check; where its values come from
 - workspace-flows-row-get-box.md: The Read a row box of flows (row_get): view reach with the owner's rights, pause, outputs row_id/found/cell_<id>, a missing row done with found 0, non-editors, canvas
 - workspace-flows-rows-get-box.md: The Read rows box of flows (rows_get, PR #8400) and Read a row by match: conditions as JSON, view reach, outputs count/rows/sum_ avg_ min_ max_<id>, the list For each walks, checks, canvas
-- workspace-flows-run-app-names.md: "What an application reads of a flow run's boxes (ws_flow_steps_as_read(), ws_flow_box_reads(): a new kind is named there or held) and of a scheduled action's line (ws_scheduled_lines_as_read())"
+- workspace-flows-run-app-names.md: "What a person and an application read of a flow run's boxes (ws_flow_steps_as_read(), ws_flow_box_reads(): a new kind is named there or held) and of a scheduled action's line"
 - workspace-flows-run-chain-notice.md: One flow_finished inbox line per chain of runs (#3526 step 1, PR #3537, #3371): root from context chain_root or start_key, fold rule, update while unread, sent again, push, failure turn [decision: decisions-made-workspace-4.md]
 - workspace-flows-run-channel.md: The channel a flow run opens its tasks in: the flow's home as the run starts, or the channel_id named on POST /workspace/flows/{id}/runs (decision #2413); ws_flow_run_channel_check(), shared with C2
 - workspace-flows-run-events-start-left.md: GF5's flow run webhooks: workspace.flow.run.started and .left, where each is announced once and what it carries; waiting.for filled for an assistant's job, an agent and Pinegrap AI
@@ -1584,6 +1589,7 @@
 - workspace-plan-drawer-phone.md: My calendar's plan drawer on a phone (#9858): why it scrolled sideways (hidden date inputs at full width), the step's calendar in a row of its own, "Day of the step", Who can see wrapping
 - workspace-plan-drawers-look.md: "Add to the plan" (eventForm) and "New plan" (planDrawer) look the same, built from the kit's form parts (#9887, #9909): the rule, one order and wording, own fields, stores apart [decision: decisions-made-workspace-36.md]
 - workspace-polls-api.md: A poll over the Workspace API: GET /workspace/polls/{id} (result, names unless anonymous), closed_at, can_vote past closes_at (ws_poll_vote_state()), the field a refusal names
+- workspace-private-channel-names.md: "Who reads the name of a private channel in a kept sentence: those who may open that channel, a person or an application (ws_channel_told(), ws_channel_names_read())"
 - workspace-product-reach-change.md: A product change's pictures, options, compare-at price, prices by market, catalog name and shipping zones (product_reach.php): values, checks, tiers, writers, what is left out
 - workspace-push-delay.md: When a Workspace push wakes a person's devices: at once, a minute later while they look at the screen, or at the end of their quiet hours (quiet-hours.md)
 - workspace-quick-create.md: A product or group made by a person in the Workspace (ws_quick_create_*): drawer new mode, palette line, /create, off sale unless ticked, applied ws_ai_changes row, decision

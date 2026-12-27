@@ -754,6 +754,8 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
 
     $exact = array();
     $partial = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     // Folded as the Workspace's searches fold: mb_strtolower() alone turns
     // İ into i and a combining dot, and I into i, so "ilker" missed İlker.
     $folded = ws_fold($value);
@@ -1378,6 +1380,8 @@ function ws_search_ai_messages($asker, &$state, $args)
     // take the page from the open channels' hits. The words are read by the
     // rule of the search box (search_words.php).
     $where = ws_search_ai_message_where(ws_search_ai_range_times($range['from'], $range['to']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
     $rows = ($words === '')
         ? ws_palette_message_rows($asker, $where, $channel_id, WS_SEARCH_AI_MESSAGES_READ)
         : ws_search_phrase_first($words, ws_search_message_fields(), WS_SEARCH_AI_MESSAGES_READ, function ($found, $limit) use ($asker, $where, $channel_id) {

@@ -480,6 +480,7 @@ function pg_event_ticket_form(array $event, $recurrence, $page_id, $send_to, $cl
         'classic'    => $classic,
         'waiting'    => ($waiting !== '') ? 'pg-waiting-' . (int) $event['id'] : ''));
 
+    pg_widget_load('cart');
     // In a row of buttons the list takes a line of its own.
     return '<style>:has(>.pg-ticket-block){flex-basis:100%;min-width:0}</style><div class="pg-ticket-block" style="width:100%">' . $html . $waiting . _pg_qty_stepper_inline_js() . '</div>';
 }

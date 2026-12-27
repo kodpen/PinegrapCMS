@@ -21,5 +21,8 @@ module: shipment_labels
 - `GET /orders/{id}/shipments/labels/{label_id}/document` (`orders.labels.document`, `orders:read`, `binary`, `mcp` false): the row only when it belongs to the order in the path (404 otherwise), `pg_shipment_label_document()` (kept file, else the service's copy; 409 `label_unavailable`), headers `pg_shipment_label_headers($format, $name, true)` through `api_order_label_headers()`: an SVG is always an attachment with `Content-Security-Policy: sandbox`, never the print page. Bytes are sent from memory, so no ETag or Range.
 - The rights are the order routes' scopes: `orders:*` go to owners who manage e-commerce (`api_owner_scopes()`), the panel's `validate_ecommerce_access()`.
 
+## How is a label cancelled over the API?
+- `POST /orders/{id}/shipments/labels/{label_id}/cancel`: `api/api-edocument-and-label-cancel.md`.
+
 ## How is it tested?
 - `tests/shipment_label_api_test.php`: refusal codes and messages, create goes through the check, the check writes nothing, the rehearsal stops before the service, the list shape against its declaration, the headers, the routes' scopes.

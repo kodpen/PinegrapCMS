@@ -190,6 +190,7 @@ function pg_order_tax_edit_save($order_id, array $posted, array $was)
 
     $release = function () use ($order_id, $erp_lock) {
         if ($erp_lock === 1) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             erp_order_invoice_lock($order_id, false);
         }
 

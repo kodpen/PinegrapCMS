@@ -22,6 +22,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The module files hold functions and constants only; loading them runs nothing.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 
 function test_workspace_channel_catchup_is_quiet_when_nothing_came()
 {

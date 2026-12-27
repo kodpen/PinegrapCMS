@@ -233,6 +233,7 @@ function ws_canvas_ai_photo_find_all($ops)
 function ws_canvas_ai_photo_step($op, $source, $record)
 {
     ws_canvas_ai_photo_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $picture = ws_canvas_photo_picture($source, $record, array());
     $step = array('op' => 'add', 'type' => 'image');
 
@@ -376,6 +377,7 @@ function ws_canvas_ai_photo_edit_ops($ops, $have)
 function ws_canvas_ai_photo_pictures($found, $keep, $folder = 0, $user = null)
 {
     ws_canvas_ai_photo_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $pictures = array();
 
     foreach ($found as $n => $photo) {

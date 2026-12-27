@@ -154,6 +154,8 @@ function pg_record_old_file_opens($file)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+
     if (check_view_access($file['folder']) == true) {
         if (((int) $file['attachment'] !== 1)
             || (check_edit_access($file['folder']) == true)

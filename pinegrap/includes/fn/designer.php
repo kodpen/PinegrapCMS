@@ -1129,6 +1129,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             //              ^^__item_remove_url^^.
             if ($region_type === 'shopping_cart') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('cart');
                 // A cart in a market prints as it is, in its currency.
                 return pg_sw_name_quantity_boxes(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_shopping_cart($tree_json, $sid, $cfg);
@@ -1157,6 +1158,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 // The visitor's last submit is read before rendering: the
                 // widget drops the form from the session as it draws.
                 $legal_values = pg_legal_documents_form_values('express_order');
+                pg_widget_load('cart');
                 return pg_legal_documents_inject(pg_sw_quantity_boxes_as_text(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_express_order($tree_json, $sid, $cfg);
                 }), '/^quantity\[\d+\]$/'), $legal_values);
@@ -1207,7 +1209,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // The account widgets (widgets_account.php): each posts to the
             // processor of the legacy page type it stands in for. The login
             // region is the header's view of the session; the cart link
-            // (widgets_cart.php) sits beside it. Favourites
+            // (widgets_cart_link.php) sits beside it. Favourites
             // (widgets_wishlist.php) lists the visitor's saved products.
             $account_renderers = array(
                 'login_region'      => '_render_system_widget_login_region',
@@ -1225,6 +1227,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             );
             if (isset($account_renderers[$region_type])) {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                if ($region_type === 'cart_link') pg_widget_load('cart_link');
                 return call_user_func($account_renderers[$region_type], $tree_json, $sid, $cfg, $mode);
             }
 
@@ -1258,6 +1261,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_shipping_address.php).
             if ($region_type === 'shipping_address_and_arrival') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('shipping_address');
                 return _render_system_widget_shipping_address_and_arrival($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1265,6 +1269,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to shipping_method.php (widgets_shipping_method.php).
             if ($region_type === 'shipping_method') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('shipping_method');
                 // A cart in a market prints as it is, in its currency.
                 return pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg, $mode) {
                     return _render_system_widget_shipping_method($tree_json, $sid, $cfg, $mode);
@@ -1276,6 +1281,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_order_form.php).
             if ($region_type === 'order_form') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('order_form');
                 return _render_system_widget_order_form($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1367,6 +1373,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to billing_information.php (widgets_billing_information.php).
             if ($region_type === 'billing_information') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('billing_information');
                 return _render_system_widget_billing_information($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1377,6 +1384,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'order_preview') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $legal_values = pg_legal_documents_form_values('order_preview');
+                pg_widget_load('order_preview');
                 return pg_legal_documents_inject(_render_system_widget_order_preview($tree_json, $sid, $cfg, $mode), $legal_values);
             }
 
@@ -11300,6 +11308,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         if (empty($w['starter'])) continue;
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_publish.php');
         $tree = ($kind !== '' && isset($starters[$kind]))
             ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;

@@ -634,7 +634,7 @@ $site_progress = function ($key, $id, $class = 'py-5') use ($el, $heading, $para
             $span(lang('Work done'), '', lang('Text')),
             $span($share . '%', '', lang('Share')),
         )),
-        $el('div', 'progress pcn-mark mb-4', lang('Progress Bar'), array(
+        $el('div', 'progress pg-progress-fill pcn-mark mb-4', lang('Progress Bar'), array(
             $el('div', 'progress-bar w-' . $share, lang('Progress')),
         ), array('_attrs' => array(
             $attr('role', 'progressbar'), $attr('aria-label', lang('Work done')),

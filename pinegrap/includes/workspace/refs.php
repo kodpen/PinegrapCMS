@@ -989,6 +989,8 @@ function ws_mentions_typed($body, $agents, $people, $apps = array())
             $token = (string) ($entry['token'] ?? '');
 
             if (($handle !== '') && preg_match('/^<@app:[0-9]{1,10}>$/', $token)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
                 $handles[ws_command_fold($handle)] = $token;
             }
         }
@@ -1000,6 +1002,8 @@ function ws_mentions_typed($body, $agents, $people, $apps = array())
     $app_handles = $read($apps);
 
     $names = array();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ((array) $people as $person) {
         $name = ws_command_fold((string) ($person['username'] ?? ''));
@@ -1922,6 +1926,7 @@ function ws_erp_quotes_readable()
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     return erp_quotes_ready();
 }
 
@@ -2041,7 +2046,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  *
  * One query per type, however many messages the tags came from.
  *
- * @param array $viewer
+ * @param array $viewer a right it does not name is one the reader does not have
  * @param array $tokens ws_tokens() rows, from any number of texts
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
  *               a kind with a total, a time or a status also end and tone
@@ -2051,6 +2056,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  */
 function ws_refs_resolve($viewer, $tokens)
 {
+    $viewer = ws_viewer_filled($viewer);
     $ids = array();
 
     foreach ((array) $tokens as $token) {
@@ -2481,6 +2487,10 @@ function ws_refs_resolve($viewer, $tokens)
                 WHERE q.id IN (" . $in('erp_quote') . ")")
             : array();
 
+        if ($rows) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        }
+
         $statuses = $rows ? erp_quote_statuses() : array();
 
         foreach ($rows as $row) {
@@ -2872,6 +2882,8 @@ function ws_ref_search_like_sql($query, $text, $exact = array(), $charset = null
 {
     $parts = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($text as $column) {
         $parts[] = ws_text_like_sql($column, $query, $charset);
     }
@@ -2965,6 +2977,8 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 }
             }
         } else {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach (ws_departments() as $department) {
                 if (($query === '') || ws_text_contains($department['name'], $query)) {
                     $out[] = array('token' => '<@dept:' . $department['id'] . '>', 'type' => 'dept', 'id' => $department['id'],
@@ -3144,6 +3158,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         case 'erp_quote':
             // Found by what the list of quotes finds them by.
             if (ws_erp_quotes_readable()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
                 $where = erp_quote_search_sql($query, pg_list_search_connection_charset());
 
                 $found = db_values("SELECT q.id FROM erp_quotes q

@@ -37,6 +37,9 @@
  *                                             (all three: includes/erp/edoc/account_sync.php)
  *   erp_edoc_<code>_send_note($invoice)       what the operator should know before this invoice
  *                                             is sent, one text, '' for nothing
+ *   erp_edoc_<code>_send_lost($invoice)       'lost' => true when the last send of this invoice
+ *                                             ended without an answer and the driver's next send
+ *                                             does not look for the record itself
  *   erp_edoc_<code>_connected()               is a connection kept, for a driver that keeps
  *                                             its own; else every required field is stored
  *
@@ -44,7 +47,9 @@
  * (connections.php?service=<code>); the E-Invoice card picks the provider.
  *
  * Every operation answers an array with 'success' and 'error'; what else it
- * carries is written at each contract function below. poll() may also name
+ * carries is written at each contract function below. A failed send_invoice()
+ * or submit_invoice() says 'unclear' => true when the provider may have done
+ * the work all the same: no answer, or one that settles nothing. poll() may also name
  * the provider's customer card the invoice landed on ('party' =>
  * external_id, code, title); the account is then linked to that card when
  * it has none yet (erp_edoc_account_link_from_invoice()).

@@ -76,6 +76,8 @@ function ws_flow_ready_area($start)
     if ($of === null) {
         $of = array();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
         foreach (ws_flow_quick_areas() as $key => $area) {
             $of += ($area['part'] !== 'top') ? array_fill_keys($area['starts'], $key) : array();
         }
@@ -136,6 +138,8 @@ function ws_flow_ready_records($start, $nodes, $events, $area = '')
     if (isset($events[$event])) {
         $out[] = (string) $events[$event]['record'];
     } elseif ($event !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $out[] = $modules[ws_flow_template_need_module($start)] ?? ws_flow_ready_area_record(ws_flow_ready_area($start));
     } elseif ($start === 'no_order') {
         $out[] = 'contact';
@@ -151,6 +155,8 @@ function ws_flow_ready_records($start, $nodes, $events, $area = '')
         } elseif ($node['kind'] === 'assist') {
             $out[] = ws_flow_ready_area_record($area);
         } elseif ($node['kind'] === 'report') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
             foreach ((array) ($config['metrics'] ?? array()) as $metric) {
                 $out[] = $modules[ws_flow_template_need_module('metric:' . (string) ($metric['key'] ?? ''))] ?? '';
             }
@@ -158,6 +164,8 @@ function ws_flow_ready_records($start, $nodes, $events, $area = '')
 
         $out = array_merge($out, ws_flow_ready_records('', $node['steps'] ?? array(), $events, $area));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     foreach (ws_flow_template_needs(array('nodes' => $nodes)) as $need) {
         if (strpos($need, 'metric:') === 0) {
@@ -284,6 +292,8 @@ function ws_flow_ready_setup_laid($recipe, $catalogue)
     }
 
     $whole = empty($asks);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
     $laid = ws_flow_quick_graph($catalogue, array('start' => $start, 'config' => $recipe['config'], 'only_when' => $when, 'steps' => $recipe['steps'], 'name' => $recipe['title']));
 
     if (!$laid['ok']) {
@@ -311,6 +321,8 @@ function ws_flow_ready_setup_laid($recipe, $catalogue)
  */
 function ws_flow_ready_entries($quick, $templates, $events)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
     $areas = array_fill_keys(array_keys(ws_flow_quick_areas()), array());
 
     foreach ((array) ($quick['recipes'] ?? array()) as $recipe) {
@@ -375,10 +387,14 @@ function ws_flow_ready_for($viewer, $kind = '', $scopes = null, $granted = array
     $quick = null;
 
     if ($kind !== 'setup' && ws_can_schedule($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $templates = ws_flow_templates_for($viewer, $scheduled, array('tables' => $tables, 'posts' => $posts['posts'], 'posts_why' => (string) ($posts['why']['text'] ?? '')));
     }
 
     if ($kind !== 'template') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
         $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($tables), 'no_order' => (ws_flow_no_order_refusal($viewer) === ''), 'posts' => !empty($posts['posts'])));
     }
 
@@ -416,6 +432,8 @@ function ws_flow_ready_score($entry, $area, $search)
  */
 function ws_flow_ready_only($entries, $area, $search)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
     $areas = ws_flow_quick_areas();
 
     return array_values(array_filter($entries, function ($entry) use ($area, $search, $areas) {
@@ -451,6 +469,8 @@ function ws_flow_ready_ai($entries, $args)
     $text = function ($name) use ($args) {
         return trim(is_scalar($args[$name] ?? null) ? (string) $args[$name] : '');
     };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
     $areas = ws_flow_quick_areas();
 
     if ($text('key') !== '') {

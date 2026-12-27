@@ -342,6 +342,8 @@ function ws_mail_fetch($box)
 
     $result = ws_mail_fetch_box($box, $out);
     $now = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
     $set = "checked_at = '" . $now . "', last_error = '" . e($result['ok'] ? ($result['skipped'] ? ws_mail_last_error('too_large', '') : '') : ws_mail_last_error($result['error'], $result['detail'])) . "'"
         . ($result['ok'] ? ", ok_at = '" . $now . "'" : '');
 
@@ -405,6 +407,8 @@ function ws_mail_fetch_box($box, $out)
     if ((string) ($settings['host'] ?? '') === '') {
         return array_merge($out, array('error' => 'no_server'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 
     $credentials = ws_mail_box_credentials($box);
 

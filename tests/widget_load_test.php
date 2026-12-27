@@ -40,7 +40,7 @@ function test_a_widget_family_comes_alone()
 {
 	$families = array_diff_key(widget_load_test_families(), array('template' => true));
 
-	pg_assert_same(12, count($families), 'the families apart');
+	pg_assert_same(20, count($families), 'the families apart');
 
 	list($exit, $output) = pg_load_run('
 $files = function () { return array_map("basename", get_included_files()); };
@@ -68,6 +68,17 @@ echo "came:" . json_encode($came);', '256M');
 	pg_assert_true(in_array('widget_helpers.php', $came[''], true), 'the small questions are there for everybody');
 }
 
+// The answer of helpers/widget_family_draw_run.php for the kinds asked.
+function widget_load_test_draw($asked)
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=256M ' . escapeshellarg(__DIR__ . '/helpers/widget_family_draw_run.php') . ' ' . implode(' ', $asked) . ' 2>&1');
+	$answer = json_decode(substr($output, (int) strpos($output, 'answer:') + 7), true);
+
+	pg_assert_true(is_array($answer), 'the page is drawn: ' . substr($output, 0, 300));
+
+	return $answer;
+}
+
 // A page with each kind of widget and a page without any.
 function test_a_drawn_widget_brings_its_family()
 {
@@ -77,15 +88,7 @@ function test_a_drawn_widget_brings_its_family()
 		'tag_cloud_region' => 'tag_cloud', 'google_reviews' => 'google_reviews',
 		'accessibility_statement' => 'accessibility', 'data_view' => 'data_view',
 	);
-	$run = function ($asked) {
-		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=256M ' . escapeshellarg(__DIR__ . '/helpers/widget_family_draw_run.php') . ' ' . implode(' ', $asked) . ' 2>&1');
-		$answer = json_decode(substr($output, (int) strpos($output, 'answer:') + 7), true);
-
-		pg_assert_true(is_array($answer), 'the page is drawn: ' . substr($output, 0, 300));
-
-		return $answer;
-	};
-	$answer = $run(array_keys($kinds));
+	$answer = widget_load_test_draw(array_keys($kinds));
 
 	pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
 	pg_assert_same('<p>No widget</p>', $answer['plain']['html']);
@@ -100,10 +103,43 @@ function test_a_drawn_widget_brings_its_family()
 	$comments = array('widgets_comments.php', 'widgets_comments_recent.php');
 
 	foreach (array('menu_sequence_region' => array('widgets_menu.php'), 'comments' => $comments, 'comments:recent' => $comments) as $kind => $files) {
-		$answer = $run(array($kind));
+		$answer = widget_load_test_draw(array($kind));
 
 		pg_assert_same($files, $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
 		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+}
+
+// The cart and the checkout's steps, each in a process where it is the first:
+// a step brings its own file and those of the steps it asks, and no more.
+function test_a_drawn_checkout_widget_brings_the_steps_it_asks()
+{
+	$kinds = array(
+		'cart_link' => array('cart_link'),
+		'shopping_cart' => array('cart', 'express_order'),
+		'express_order' => array('cart', 'express_order'),
+		'order_form' => array('cart', 'order_form'),
+		'order_preview' => array('cart', 'express_order', 'order_preview'),
+		'shipping_address_and_arrival' => array('shipping_address'),
+		'shipping_method' => array('cart', 'shipping_address', 'shipping_method'),
+		'billing_information' => array('billing_information', 'express_order', 'shipping_address'),
+	);
+
+	foreach ($kinds as $kind => $families) {
+		$answer = widget_load_test_draw(array($kind));
+		$files = $answer['kinds'][$kind]['files'];
+		sort($files);
+
+		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
+		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+
+	// All of them on one page, a page's usual way to have several.
+	$answer = widget_load_test_draw(array_keys($kinds));
+
+	foreach (array_keys($kinds) as $kind) {
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' beside the others');
 	}
 }
 
@@ -180,21 +216,38 @@ function test_every_widget_family_asked_for_is_in_the_list()
 	pg_assert_same(array(), array_keys(array_diff_key($families, $asked)), 'and each of the list is asked for');
 }
 
-// With their files out of functions.php the design templates would still find
-// what they name: the one place that reads a template loads it.
+// The one place that reads a template loads the family 'template' first, and
+// that family has every widget file the templates name.
 function test_the_design_templates_have_their_widget_files()
 {
-	$out = array_fill_keys(widget_load_test_families()['template'], true);
+	$families = widget_load_test_families();
+	$family = array_fill_keys($families['template'], true);
+	$homes = array();
+	$seen = 0;
+	$missing = array();
 
-	foreach ($out as $file => $true) {
-		file_loads_take_out('functions.php', $file);
+	foreach ($families as $files) {
+		foreach ($files as $file) {
+			$homes += array_fill_keys(array_keys(file_loads_file($file)['declared']), $file);
+		}
 	}
 
-	file_loads_strict(true);
-	list($seen, $missing) = file_loads_missing($out);
-	file_loads_take_out('functions.php');
-	file_loads_strict(false);
+	foreach (file_loads_files() as $file) {
+		foreach ((strpos($file, 'includes/design_templates/') === 0) ? file_loads_file($file)['names'] : array() as $names) {
+			foreach ($names as $named) {
+				$home = $homes[$named[0]] ?? null;
+				$seen += ($home !== null) ? 1 : 0;
 
+				if (($home !== null) && !isset($family[$home])) {
+					$missing[] = $file . ' names ' . $named[0] . ' of ' . basename($home);
+				}
+			}
+		}
+	}
+
+	$door = array_column(file_loads_file('includes/fn/designer.php')['names']['_pg_tpl_include'] ?? array(), 0);
+
+	pg_assert_true(in_array('pg_widget_load:template', $door, true), '_pg_tpl_include() loads the family');
 	pg_assert_true($seen > 100, 'the templates are among the callers: ' . $seen);
-	pg_assert_same(array(), array_values(preg_grep('~^includes/design_templates/~', $missing)), 'pg_widget_load(\'template\') brings all they name');
+	pg_assert_same(array(), array_values(array_unique($missing)), 'pg_widget_load(\'template\') brings all they name');
 }

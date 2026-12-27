@@ -115,6 +115,24 @@
         }).sort(function (a, b) { return a.id - b.id; });
     }
 
+    // The marks of the lines written while the assistant works, as the
+    // site says them now; true when one of them lost its mark, being asked
+    // on its own.
+    function listMarks(lines, marks) {
+        var asked = false;
+
+        (marks || []).forEach(function (m) {
+            (lines || []).forEach(function (l) {
+                if (l.id === m.id) {
+                    asked = asked || (!!l.added && !m.mark);
+                    l.added = m.mark || '';
+                }
+            });
+        });
+
+        return asked;
+    }
+
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
     // Recipes, Tools and Instructions are the newest card's, unless it was asked before
@@ -347,7 +365,7 @@
 
     window.PgDesignerAIAttach = { take: attachTake };
 
-    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
+    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere, marks: listMarks };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -382,6 +400,7 @@
         showAll: {},
         setBusy: {},
         pollTimer: null,
+        lookTimer: null,
         polling: false,
         // Request id => when its last status call came back.
         polled: {},
@@ -571,9 +590,11 @@
                         '<button type="button" class="sd-ai-ring" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd-ai-usg"></button>' +
                         '<div class="sd-ai-usg" id="sd-ai-usg" role="dialog" aria-label="' + esc(t('usage_hint')) + '" hidden></div>' +
                     '</div>' +
-                    '<button type="button" class="sd-ai-send" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-stop sd-ai-halt" title="' + esc(t('stop')) + '" aria-label="' + esc(t('stop')) + '" hidden><span class="bi bi-stop-fill" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-go" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
                 '</div>' +
-            '</div>';
+            '</div>' +
+            '<p class="sd-ai-hint" hidden>' + esc(t('hint_working')) + '</p>';
 
         pane.appendChild(panel);
 
@@ -586,7 +607,9 @@
         el.agentBtn = panel.querySelector('.sd-ai-agent-btn');
         el.agentMenu = panel.querySelector('.sd-ai-agent-menu');
         el.input = panel.querySelector('.sd-ai-input');
-        el.send = panel.querySelector('.sd-ai-send');
+        el.send = panel.querySelector('.sd-ai-go');
+        el.halt = panel.querySelector('.sd-ai-halt');
+        el.hint = panel.querySelector('.sd-ai-hint');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
         el.plans = panel.querySelector('.sd-ai-plans');
@@ -676,10 +699,20 @@
 
             var req = !state.sending && running();
 
-            if (req) {
+            if (req && !takesLines(req)) {
                 cancel(req);
             } else {
                 send();
+            }
+        });
+
+        el.halt.addEventListener('click', function (e) {
+            e.preventDefault();
+
+            var req = running();
+
+            if (req) {
+                cancel(req);
             }
         });
 
@@ -834,6 +867,11 @@
     }
 
     function attach(how) {
+        // The box takes nothing while the page cannot be asked about.
+        if (state.problem !== '') {
+            return;
+        }
+
         if (!attachRoom()) {
             attachFull();
             return;
@@ -904,7 +942,7 @@
             }
         };
 
-        post('ai_attach_folder', { page_id: state.pageId }).then(function (resp) {
+        post('ai_attach_folder', { page_id: state.pageId, component_id: componentAlone() }).then(function (resp) {
             var chain = Promise.resolve();
 
             files.forEach(function (file, i) {
@@ -1279,6 +1317,14 @@
         return true;
     }
 
+    // The shared component the editor holds on its own, 0 for none: its tab
+    // has no page to ask about (pg_design_ai_alone()).
+    function componentAlone() {
+        var b = bridge();
+
+        return (b && typeof b.component === 'function') ? b.component() : 0;
+    }
+
     function load() {
         var b = bridge();
         var page = b ? b.page() : null;
@@ -1288,11 +1334,12 @@
         state.toEnd = true;
         draw();
 
-        post('ai_state', { page_id: state.pageId, proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
+        post('ai_state', { page_id: state.pageId, component_id: componentAlone(), proposal_id: linkedId(), agent: state.agent || storeGet(AGENT_KEY) || '' }).then(function (resp) {
             state.loaded = true;
             state.loading = false;
             state.agents = resp.agents || [];
             state.problem = resp.page_ok ? '' : (resp.problem || '');
+            state.problemPage = resp.problem_page || null;
             state.usage = resp.usage || null;
             // "May use assistants" switched off for the person: the note
             // stands in place of the writing box.
@@ -1310,6 +1357,7 @@
         }).catch(function (err) {
             state.loading = false;
             state.problem = problem(err);
+            state.problemPage = null;
             draw();
         });
     }
@@ -1497,7 +1545,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1528,7 +1576,15 @@
                 return;
             }
 
-            state.requests.unshift(resp.request);
+            // Taken into the request that runs: a line of the talk, marked.
+            if (resp.added) {
+                replace(resp.request);
+                state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
+                    here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
+            } else {
+                state.requests.unshift(resp.request);
+            }
+
             state.toEnd = true;
             draw();
             poll(true);
@@ -1573,6 +1629,8 @@
         state.pollTimer = setTimeout(function () {
             state.polling = true;
 
+            watchLines(req);
+
             post('ai_status', { request_id: req.id }).then(function (resp) {
                 state.polling = false;
                 state.polled[req.id] = Date.now();
@@ -1582,8 +1640,16 @@
                     state.usage = resp.usage;
                 }
 
+                var asked = listMarks(state.lines, resp.added);
+
                 draw();
                 announce(req, resp.request);
+
+                // A line that came too late is a request of its own now.
+                if (asked) {
+                    load();
+                    return;
+                }
 
                 // A request answered while this Studio watched it: its
                 // proposals for the page on the canvas are tried at once.
@@ -1599,6 +1665,34 @@
                 state.pollTimer = setTimeout(function () { poll(); }, 15000);
             });
         }, next.delay);
+    }
+
+    // The call that carries the request on answers after several steps. While
+    // it is out and a line waits to be taken in, a look that carries nothing
+    // reads the marks and the steps done so far.
+    function watchLines(req) {
+        clearTimeout(state.lookTimer);
+
+        state.lookTimer = setTimeout(function () {
+            if (!state.polling) {
+                return;
+            }
+
+            if (!(state.lines || []).some(function (l) { return l.added === 'waiting'; })) {
+                watchLines(req);
+                return;
+            }
+
+            post('ai_status', { request_id: req.id, look: 1 }).then(function (resp) {
+                // The carrying call says how the request ended.
+                if (state.polling && resp.request.waiting) {
+                    replace(resp.request);
+                    listMarks(state.lines, resp.added);
+                    draw();
+                    watchLines(req);
+                }
+            }).catch(function () {});
+        }, 3000);
     }
 
     function replace(req) {
@@ -1848,6 +1942,8 @@
             draw();
             return post('ai_status', { request_id: req.id }).then(function (resp) {
                 replace(resp.request);
+                // A line that waited for its next step waits no more.
+                listMarks(state.lines, resp.added);
                 draw();
             });
         }).catch(function (err) {
@@ -2536,6 +2632,13 @@
         return null;
     }
 
+    // Under a line written while the assistant works: it waits for the next
+    // step, or the work has it.
+    function addedMark(state) {
+        return state ? '<div class="sd-ai-added"><span class="bi ' + (state === 'taken' ? 'bi-check2' : 'bi-hourglass-split') + '" aria-hidden="true"></span>' +
+            esc(t(state === 'taken' ? 'added_taken' : 'added_waiting')) + '</div>' : '';
+    }
+
     // A line asked elsewhere: the person's words a filled bubble at the
     // right, the assistant's plain text with its cards, read only. What
     // waits there or was made there (pictures, results, links) is named
@@ -2544,7 +2647,7 @@
         var text = words(l.text);
 
         if (l.from === 'me') {
-            return '<div class="sd-ai-me">' + text + '</div>';
+            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added);
         }
 
         var cards = l.cards || [];
@@ -2665,11 +2768,17 @@
         }
     }
 
-    // The person's own request that runs: Send is its Stop meanwhile.
+    // The person's own request that runs: Stop stands beside Send meanwhile.
     function running() {
         var list = waiting().filter(function (r) { return r.mine; });
 
         return list.length ? list[0] : null;
+    }
+
+    // Whether words sent while the request runs go into its work; for
+    // Claude Send is Stop meanwhile.
+    function takesLines(req) {
+        return req.agent !== 'claude';
     }
 
     function drawSending() {
@@ -2677,11 +2786,26 @@
             return;
         }
 
-        var stop = !state.sending && running();
+        var runs = running();
+        var joins = !!runs && takesLines(runs);
+        var stop = !state.sending && runs && !joins;
+
+        // The focus stays in the box when its button goes.
+        if (!joins && document.activeElement === el.halt) {
+            el.input.focus();
+        }
+
+        el.halt.hidden = !joins;
+        el.hint.hidden = !joins || runs.agent !== state.agent;
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
         el.input.disabled = (state.problem !== '');
+
+        if (el.plus) {
+            el.plus.disabled = (state.problem !== '');
+        }
+
         el.send.classList.toggle('sd-ai-sending', state.sending);
         el.send.classList.toggle('sd-ai-stop', !!stop);
         el.send.innerHTML = state.sending
@@ -2694,6 +2818,13 @@
     // A refusal: a sentence on an amber ground, with what to do next.
     function note(text, link) {
         return '<div class="sd-ai-note" role="status"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span><span>' + esc(text) + (link ? ' ' + link : '') + '</span></div>';
+    }
+
+    // The page a problem sends to, in a new window: a shared component's
+    // unsaved change stays in this one.
+    function problemLink(page) {
+        return page ? '<a class="sd-ai-link" href="' + esc(page.url) + '" target="_blank" rel="noopener">' + esc(t('open_page') + ' · ' + page.name) +
+            '<span class="bi bi-box-arrow-up-right" aria-hidden="true"></span></a>' : '';
     }
 
     // The start, while nothing was asked on this page: what it can do.
@@ -2766,10 +2897,14 @@
             el.form.hidden = off;
         }
 
+        // A shared component alone is no selection, page or design to ask
+        // about: its tab has no scope either.
+        var alone = componentAlone() > 0;
+
         // Flex boxes: [hidden] alone would not hide them.
         [el.scope, el.target, el.top].forEach(function (part) {
             if (part && part.style) {
-                part.style.display = off ? 'none' : '';
+                part.style.display = (off || (alone && part !== el.ctx)) ? 'none' : '';
             }
         });
     }
@@ -2807,7 +2942,7 @@
             }
 
             if (state.problem) {
-                html += note(state.problem);
+                html += note(state.problem, problemLink(state.problemPage));
             }
 
             if (none) {
@@ -3025,7 +3160,8 @@
         press.message_id = req.records.id;
 
         return window.pgAssistantCards.post(press).then(function (data) {
-            var item = req.records;
+            // The request may have been read again meanwhile.
+            var item = (requestById(req.id) || req).records || req.records;
             var after = data.card;
 
             // A list or form open in another tab shows it as well.

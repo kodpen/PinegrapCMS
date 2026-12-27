@@ -514,6 +514,7 @@ function _pg_aff_page_settings($page_id, $cfg, $write)
 // not_logged_in_message.
 function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();

@@ -28,6 +28,7 @@ set_error_handler(function ($level, $message, $file, $line) {
 	throw new ErrorException($message, 0, $level, $file, $line);
 });
 
+define('PG_INIT_LOADED', true);
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
 if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
@@ -60,7 +61,6 @@ function pg_catalog_bin_ready() { return false; }
 function pg_tr_active() { return false; }
 function pg_tr_source_language() { return 'en'; }
 function pg_tr_data_text($text) { return $text; }
-function mp_match_text_pick($texts, $wanted) { $at = array_search(mb_strtolower(trim((string) $wanted)), array_map('mb_strtolower', array_values($texts)), true); return ($at === false) ? null : $at; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pg_shop; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db($sql) { global $pg_shop, $pg_steps; $pg_steps[] = strtok($sql, ' '); return $pg_shop->exec($sql); }

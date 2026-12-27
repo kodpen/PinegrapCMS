@@ -724,6 +724,7 @@ function pg_lead_customer_orders(array $rows)
     $columns = 'id, contact_id, status, total, order_date, '
         . (pg_schema_has('orders', 'cancelled_at') ? 'cancelled_at' : '0 AS cancelled_at') . ', '
         . (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ', '
+        . (pg_schema_has('orders', 'return_paid') ? 'follows_kind, return_paid' : "'' AS follows_kind, 0 AS return_paid") . ', '
         . (pg_order_charged_ready() ? 'charged_currency, charged_rate' : "'' AS charged_currency, 0 AS charged_rate");
     $contacts = array();
 

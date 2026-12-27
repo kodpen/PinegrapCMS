@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 // The list is fixed, in this order, and each label has its Turkish.

@@ -62,7 +62,7 @@ function test_market_sums_revenue_goal()
 {
 	$source = pg_test_market_sums_source('includes/dashboard/v2/cards/goals.php');
 
-	pg_assert_true(strpos($source, 'SUM(" . $base(\'orders.total\') . ")') !== false, 'the total goes through the base callable');
+	pg_assert_true(strpos($source, 'SUM(" . $base(pg_order_revenue_sql()) . ")') !== false, 'the total goes through the base callable');
 	pg_assert_true(strpos($source, 'return pg_order_base_sql($expr);') !== false, 'the callable reads in base');
 	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
 }
@@ -94,7 +94,7 @@ function test_market_sums_scheduled_sales_today()
 {
 	$source = pg_test_market_sums_source('includes/workspace/scheduled.php');
 
-	pg_assert_true(strpos($source, "SUM(\" . pg_order_base_sql('orders.total') . \")") !== false, 'the total is read in base');
+	pg_assert_true(strpos($source, "SUM(\" . pg_order_revenue_base_sql() . \")") !== false, 'the total is read in base');
 	pg_assert_same(false, strpos($source, 'SUM(total)'), 'no plain sum');
 }
 

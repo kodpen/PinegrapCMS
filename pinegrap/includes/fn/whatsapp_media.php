@@ -137,6 +137,7 @@ function pg_whatsapp_media_ready()
  */
 function pg_whatsapp_media_fetch($app, $media_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
     pg_whatsapp_driver();
 
     $response = pg_whatsapp_http('GET', pg_whatsapp_cloud_media_info_request($app, $media_id));
@@ -181,6 +182,7 @@ function pg_whatsapp_media_run($limit = 5, $seconds = 20)
 {
     $result = array('fetched' => 0, 'given_up' => 0);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
     if (!pg_whatsapp_media_ready() || !pg_whatsapp_ready() || (function_exists('pg_demo') && pg_demo())) {
         return $result;
     }

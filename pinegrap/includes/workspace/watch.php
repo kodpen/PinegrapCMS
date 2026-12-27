@@ -156,6 +156,9 @@ function ws_events_catalog()
             'order.pack_short'     => array('label' => lang('An order is packed short'), 'when' => lang('When an order\'s parcel is closed with units missing'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.received' => array('label' => lang('A return arrives back'), 'when' => lang('When the goods of a return arrive back'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.refunded' => array('label' => lang('A return is refunded'), 'when' => lang('When a return is refunded'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.withdrawal.received' => array('label' => lang('A buyer withdraws from the contract'), 'when' => lang('When a buyer withdraws from the contract'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.withdrawal.handled' => array('label' => lang('A withdrawal is handled'), 'when' => lang('When a withdrawal is handled'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.withdrawal.refused' => array('label' => lang('A withdrawal is refused'), 'when' => lang('When a withdrawal is refused'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.proof.sent'     => array('label' => lang('A proof is sent'), 'when' => lang('When a proof is sent to the buyer'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.proof.approved' => array('label' => lang('A proof is approved'), 'when' => lang('When a proof is approved'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.proof.changes_requested' => array('label' => lang('Changes are asked for in a proof'), 'when' => lang('When the buyer asks for changes in a proof'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
@@ -1291,6 +1294,8 @@ function ws_events_start($event_id, $event, $payload)
     // number alone may come again once the table was emptied.
     $flow_payload = $payload + array('_event' => (int) $event_id . '-' . $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+
     foreach ($waiting as $action_id => $item) {
         if (!ws_events_rule_matches($item['rule'], $event, $payload)) {
             continue;
@@ -1301,7 +1306,7 @@ function ws_events_start($event_id, $event, $payload)
         }
 
         // A rule of an archived channel's board does not run.
-        if (function_exists('ws_board_rule_stopped') && ws_board_rule_stopped($event, $item['rule'], $item['flow_id'], $payload)) {
+        if (ws_board_rule_stopped($event, $item['rule'], $item['flow_id'], $payload)) {
             continue;
         }
 
@@ -1908,7 +1913,7 @@ function ws_events_own_values($viewer, $event, $payload, $values, $ref)
  * form: a label and a value each, the values of one field (the boxes ticked)
  * joined. A file is never written out - only that one is attached - nor a
  * signature, nor a field kept for the office; a field left empty is left
- * out.
+ * out, and so is one whose file is no longer there.
  *
  * @param int[] $form_ids submissions (forms.id)
  * @param int   $limit    the most fields of each, 0 for all
@@ -1926,10 +1931,12 @@ function ws_events_form_values($form_ids, $limit = 0)
 
     $fields = array();
 
-    foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data, form_data.file_id,
-            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only
+    foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data,
+            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only,
+            files.id AS stored_file_id
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+        LEFT JOIN files ON files.id = form_data.file_id
         WHERE form_data.form_id IN (" . implode(',', $form_ids) . ")
         ORDER BY form_data.form_id, form_fields.sort_order, form_data.id
         LIMIT 2000") as $row) {
@@ -1942,10 +1949,14 @@ function ws_events_form_values($form_ids, $limit = 0)
         $label = trim(strip_tags((string) (($row['label'] ?? '') !== '' ? $row['label'] : $row['name'])));
         $label = rtrim(preg_replace('/\s+/u', ' ', $label), ': ');
 
-        if ($type === 'file upload' || ((int) $row['file_id'] > 0)) {
-            $value = lang('(file attached)');
-        } elseif ($type === 'signature') {
-            $value = lang('(signed)');
+        // An empty upload and a signature not drawn have a row too, with no
+        // file; a drawn signature is a file itself.
+        $stored = ((int) ($row['stored_file_id'] ?? 0) > 0);
+
+        if ($type === 'signature') {
+            $value = $stored ? lang('(signed)') : '';
+        } elseif (($type === 'file upload') || $stored) {
+            $value = $stored ? lang('(file attached)') : '';
         } else {
             $value = (string) $row['data'];
 

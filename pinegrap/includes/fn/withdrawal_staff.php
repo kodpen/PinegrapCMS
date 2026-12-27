@@ -52,9 +52,60 @@ function pg_withdrawal_tell_staff($id)
         return;
     }
 
-    log_activity(pg_log_lang(array('string' => 'A buyer stated a withdrawal from order {var:1} online (statement {var:2}).', 'vars' => array($order['order_number'], (int) $id))));
+    // One recorded over the API has its own line, which names the application.
+    if ((string) $statement['source'] !== 'api') {
+        log_activity(pg_log_lang(array('string' => 'A buyer stated a withdrawal from order {var:1} online (statement {var:2}).', 'vars' => array($order['order_number'], (int) $id))));
+    }
+
+    pg_withdrawal_announce('order.withdrawal.received', $statement, $order['order_number']);
     pg_withdrawal_notify($statement, $order['order_number'], 'stated');
     pg_withdrawal_mail_staff($statement, $order);
+}
+
+/**
+ * Tells the webhooks and the Workspace about a statement. The payload names
+ * no person: who made it is read with GET /withdrawals/{id}, by a key that may
+ * read orders.
+ *
+ * @param string $event     order.withdrawal.received, .handled or .refused
+ * @param array  $statement pg_withdrawal_load()
+ * @param string $number    the order's number
+ * @return void
+ */
+function pg_withdrawal_announce($event, array $statement, $number)
+{
+    if (function_exists('pg_announce')) {
+        pg_announce($event, pg_withdrawal_event_payload($statement, $number));
+    }
+}
+
+/**
+ * The payload of the order.withdrawal.* events. Pure but for the shop's
+ * country, whose law sets the day the money is due.
+ *
+ * @param array  $statement pg_withdrawal_load()
+ * @param string $number    the order's number
+ * @return array id is the order's, as in every order.* event
+ */
+function pg_withdrawal_event_payload(array $statement, $number)
+{
+    $items = array();
+
+    foreach ($statement['lines'] as $id => $quantity) {
+        $items[] = array('order_item_id' => (int) $id, 'quantity' => (int) $quantity);
+    }
+
+    return array(
+        'id'            => (int) $statement['order_id'],
+        'order_number'  => (string) $number,
+        'withdrawal_id' => (int) $statement['id'],
+        'status'        => (string) $statement['status'],
+        'source'        => (string) $statement['source'],
+        'whole'         => (int) $statement['whole'] === 1,
+        'items'         => $items,
+        'submitted_at'  => gmdate('Y-m-d\TH:i:s\Z', (int) $statement['submitted_at']),
+        'refund_due_by' => pg_withdrawal_money_due($statement['submitted_at']),
+    );
 }
 
 /**
@@ -309,6 +360,7 @@ function pg_withdrawal_answer($id, $status, $note, $user_id, callable $problem)
     log_activity(($status === 'refused')
         ? pg_log_lang(array('string' => 'Withdrawal {var:1} from order {var:2} was refused.', 'vars' => $vars))
         : pg_log_lang(array('string' => 'Withdrawal {var:1} from order {var:2} was handled.', 'vars' => $vars)));
+    pg_withdrawal_announce('order.withdrawal.' . $status, $after, $vars[1]);
 
     return array('ok' => true, 'code' => '', 'error' => '', 'statement' => $after);
 }
