@@ -1339,6 +1339,12 @@ function ws_bulk_step($change_id)
             $state['errors'][] = lang('Pinegrap AI did not answer for some of the records.');
         }
 
+        // Refused, the same slice is not sent again (ai_refusal.php).
+        if (isset($generated['refused'])) {
+            $state['errors'] = array_merge(array_diff($state['errors'], array($generated['refused'])), array($generated['refused']));
+            $generated = array();
+        }
+
         $state['ai_tries'] = 0;
     }
 
@@ -1806,7 +1812,8 @@ function ws_bulk_continue($limit = 3)
  * @param array $viewer
  * @param array $spec
  * @param int[] $ids
- * @return array|null id => field => text; null when the model did not answer
+ * @return array|null id => field => text, or refused => why when the service
+ *                    refused the request; null when the model did not answer
  */
 function ws_bulk_generate($viewer, $spec, $ids)
 {
@@ -1877,6 +1884,15 @@ function ws_bulk_generate($viewer, $spec, $ids)
 
     if (ws_ai_license_verdict($response) !== '') {
         return null;
+    }
+
+    if (in_array((int) $response['http'], array(400, 413, 422), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        if ($refused !== '') {
+            return array('refused' => ws_ai_refusal_words('Pinegrap AI', $refused, $response));
+        }
     }
 
     $content = (string) ($response['json']['choices'][0]['message']['content'] ?? '');

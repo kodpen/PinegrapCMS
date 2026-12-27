@@ -134,7 +134,10 @@ function pg_ai_state_read()
  *
  * @param array $messages OpenAI-style messages (role, content)
  * @param array $options  temperature, max_tokens, timeout
- * @return array('ok' => bool, 'text' => string, 'error' => string, 'cut' => bool)
+ * refused is true when the request itself was refused (ai_refusal.php): asked
+ * again unchanged, it can only be refused again.
+ *
+ * @return array('ok' => bool, 'text' => string, 'error' => string, 'cut' => bool, 'refused' => bool)
  */
 function pg_ai_chat($messages, $options = array())
 {
@@ -164,6 +167,10 @@ function pg_ai_chat($messages, $options = array())
     // Reads the licence verdict, clears or sets the hold, forgets a model
     // that is no longer served - the same bookkeeping the Workspace does.
     $problem = ws_ai_response_problem($response);
+
+    if (in_array($problem, array('too_long', 'refused'), true)) {
+        return array('ok' => false, 'text' => '', 'error' => ws_ai_refusal_words(ws_ai_refusal_name(), $problem, $response), 'cut' => false, 'refused' => true);
+    }
 
     if ($problem !== '') {
         $error = ($problem === 'license') ? ws_ai_license_problem() : ws_ai_http_error($response);

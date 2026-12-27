@@ -478,7 +478,11 @@ function ws_ai_http_error($response)
         $said = $json['error']['message'] ?? ($json['error'] ?? '');
         $said = is_string($said) ? mb_substr(trim($said), 0, 120) : '';
 
-        return lang(array('string' => 'Pinegrap AI answered HTTP {var:1}.', 'vars' => $http)) . (($said !== '') ? ' ' . $said : '');
+        // The request itself refused: the sentence its asker reads, first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        return (($refused !== '') ? ws_ai_refusal_words('Pinegrap AI', $refused, $response) : lang(array('string' => 'Pinegrap AI answered HTTP {var:1}.', 'vars' => $http))) . (($said !== '') ? ' ' . $said : '');
     }
 
     if ((int) $response['errno'] === 28) {
@@ -1814,6 +1818,15 @@ function ws_ai_step($row)
     $steps = (int) $row['ai_steps'];
 
     if ((int) $row['ai_attempts'] >= WS_AI_MAX_ATTEMPTS) {
+        // Reached and answered with an error each time: that is said.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $last = ws_ai_refusal_last();
+
+        if ($last !== '') {
+            ws_ai_finish_fail($row, $last);
+            return 'done';
+        }
+
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unreachable'));
         return 'done';
     }
@@ -1936,7 +1949,7 @@ function ws_ai_step($row)
         return ws_ai_final($row, $state, $model);
     }
 
-    $closed = ws_ai_quota_step_end($row, $state, $problem);
+    $closed = ws_ai_quota_step_end($row, $state, $problem, $response);
 
     if ($closed !== '') {
         return $closed;
@@ -2358,7 +2371,8 @@ function ws_ai_holds_answer($name, $result)
 
 /**
  * What stands in the way of a model's answer: '' when there is an answer to
- * read; license, format, or error (the requests are held back for a while).
+ * read; license, format, too_long or refused (this request alone,
+ * ai_refusal.php), or error (the requests are held back for a while).
  *
  * @param array $response ws_ai_http()
  * @return string
@@ -2393,6 +2407,19 @@ function ws_ai_response_problem($response)
     }
 
     $body = strtolower((string) $response['body']);
+    $refused = '';
+
+    // The request itself refused. Too long is asked before the two below,
+    // whose words such an answer can hold ("this model's maximum context").
+    if (in_array($response['http'], array(400, 413, 422), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        if ($refused === 'too_long') {
+            ws_ai_refusal_note($refused, $response, '');
+            return $refused;
+        }
+    }
 
     // The model's output did not fit the tool-call format the server reads.
     if (($response['http'] === 400) && ((strpos($body, 'does not match') !== false) || (strpos($body, 'peg') !== false) || (strpos($body, 'parse') !== false))) {
@@ -2414,13 +2441,19 @@ function ws_ai_response_problem($response)
         return ws_ai_quota_problem($response, $refusal);
     }
 
+    if ($refused !== '') {
+        ws_ai_refusal_note($refused, $response, ws_ai_http_error($response));
+        return $refused;
+    }
+
     ws_ai_hold((($response['http'] === 0) || ($response['http'] >= 500) || ($response['http'] === 429)) ? 60 : 15, ws_ai_http_error($response));
 
     return 'error';
 }
 
 /**
- * How a step ends after a refusal for the licence's allowance. Too large:
+ * How a step ends after a refusal of its request (ai_refusal.php) or for
+ * the licence's allowance. Too large:
  * this request alone is closed, with an answer an earlier step wrote or
  * with the reason. Calls running: the attempt counted for the call is given
  * back, so waiting for the licence's other calls never gives the request up.
@@ -2428,12 +2461,17 @@ function ws_ai_response_problem($response)
  * @param array  $row
  * @param array  $state   the conversation as the step began
  * @param string $problem ws_ai_response_problem()
- * @return string done | held, '' for any other problem (a used-up
+ * @param array  $response ws_ai_http()
+ * @return string done | step | held, '' for any other problem (a used-up
  *                allowance closed the waiting requests already and is held
  *                like any other)
  */
-function ws_ai_quota_step_end($row, $state, $problem)
+function ws_ai_quota_step_end($row, $state, $problem, $response = array())
 {
+    if (in_array($problem, array('too_long', 'refused'), true)) {
+        return ws_ai_refusal_step_end($row, $state, $problem, $response);
+    }
+
     if ($problem === 'too_large') {
         $row['ai_state'] = json_encode($state);
         ws_ai_quota_close($row, ws_ai_quota_sentence('call_too_large', 0, time()));
@@ -2645,6 +2683,7 @@ function ws_ai_final($row, $state, $model)
 {
     // Only what is kept is told and stored: one proposal that cannot be
     // saved does not take the others with it.
+    $began = $state;
     $settled = ws_ai_new_settle($row, $state);
     $state['proposals'] = $settled['proposals'];
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
@@ -2682,7 +2721,8 @@ function ws_ai_final($row, $state, $model)
         return 'done';
     }
 
-    $closed = ws_ai_quota_step_end($row, $state, $problem);
+    // Asked again shorter, the request goes on from what the step began with.
+    $closed = ws_ai_quota_step_end($row, ($problem === 'too_long') ? $began : $state, $problem, $response);
 
     if ($closed !== '') {
         return $closed;

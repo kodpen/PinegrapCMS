@@ -10,7 +10,7 @@ description: An AI service that refuses the request itself (HTTP 400, 413, 422),
 
 ## What happens then?
 - No hold: no other request waits, and the same words are never sent again.
-- Too long: the conversation is made shorter once (`ws_ai_refusal_step_end()`), marked `shortened` in the state. A request at its first step is built again as a retry builds it (less of the channel, talk or page); a later one has its tool answers cut (`ws_ai_refusal_shorter()`), older ones more than the newest round.
+- Too long: the conversation is made shorter once (`ws_ai_refusal_step_end()`), marked `shortened` in the state. A request at its first step is built again as a retry builds it (less of the channel or page) and is told at most a quarter of what was sent of its talk (`talk_most`), since a talk below half its limit is not shortened by a retry; a later one has its tool answers cut (`ws_ai_refusal_shorter()`), older ones more than the newest round.
 - Refused again, or nothing to shorten, or another reason: that request alone ends, with an answer an earlier step wrote or with the sentence.
 - A side read (`ai_side_read.php`) ends by itself and the request goes on without it. A flow's "Ask Pinegrap AI" and "Write a post" boxes fail at once instead of asking every hour. A bulk change does not try the slice again and names the reason.
 
@@ -23,4 +23,4 @@ description: An AI service that refuses the request itself (HTTP 400, 413, 422),
 - The third failed try always said "could not be reached or took too long to answer". Now a 4xx (not 408) that stands on the card when the request is given up is told as "answered with an error (HTTP 401)" (`ws_ai_refusal_last()`); no answer, 408 and 5xx keep the old sentence. Issue #21896.
 
 ## Tests
-- tests/workspace_ai_request_refused_test.php, with tests/helpers/ai_request_refused_run.php (the loop over rows in memory).
+- tests/workspace_ai_request_refused_test.php, with tests/helpers/ai_request_refused_run.php (`ws_ai_step()` over rows in memory, a stand-in service).
