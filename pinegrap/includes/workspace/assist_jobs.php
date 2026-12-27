@@ -578,6 +578,9 @@ function ws_assist_tools($types, $changes = null)
         $actions = array_values(array_unique(array_merge($actions, (array) $kind_actions)));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $currency = array_filter(array_keys($changes), 'ws_change_currency_kind') ? ws_change_currency_params() : array();
+
     $tools = array(
         $tool('answer', 'End the job with its summary, once, after the proposals and questions.', array(
             'text' => array('type' => 'string', 'description' => 'Two sentences in the site\'s language.'),
@@ -603,7 +606,7 @@ function ws_assist_tools($types, $changes = null)
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
-        ), array('type', 'action', 'id')),
+        ) + $currency, array('type', 'action', 'id')),
         empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks.', array(
             'type'     => array('type' => 'string', 'enum' => $translates),
             'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),

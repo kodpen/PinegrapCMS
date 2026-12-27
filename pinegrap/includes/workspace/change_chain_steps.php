@@ -516,6 +516,18 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 return $refuse($at . lang(array('string' => 'step:{var:1} names no record of this kind that an earlier step of the chain makes.', 'vars' => $on)));
             }
 
+            // Amounts and texts as ws_changes_input() lays those of a step on
+            // a record that is there.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $laid = ws_change_currency_apply($type, $action, null, $item['fields'], $item['currency'] ?? '');
+
+            if ($laid['error'] !== '') {
+                return $refuse($at . $laid['error']);
+            }
+
+            $foreign = $laid['named'];
+            $item['fields'] = ws_plain_fields_worded($asker, $type, null, $laid['fields'], ws_change_fields_for($types[$type], $action));
             $later = ws_change_chain_later($asker, $type, $action, $item['fields'], $types[$type], $named, is_scalar($item['reason'] ?? '') ? (string) ($item['reason'] ?? '') : '');
 
             if (!$later['ok']) {
@@ -536,6 +548,13 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             }
 
             $row = $later['row'];
+
+            foreach ($row['fields'] as $key => $set) {
+                if (isset($foreign[$set['name'] ?? ''])) {
+                    $row['fields'][$key]['named'] = $foreign[$set['name']];
+                }
+            }
+
             $meta['on'] = $on;
             $meta['after'][] = $on;
             $meta['raw'] = array('type' => $type, 'action' => $action, 'fields' => $item['fields']);

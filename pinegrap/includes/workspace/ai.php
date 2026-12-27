@@ -4112,6 +4112,10 @@ function ws_ai_change_out($change)
         $out['fields'] = (array) ($change['fields'] ?? array());
     }
 
+    if (!empty($change['currency'])) {
+        $out['currency'] = $change['currency'];
+    }
+
     if ((string) ($change['reason'] ?? '') !== '') {
         $out['reason'] = (string) $change['reason'];
     }
@@ -4471,6 +4475,16 @@ function ws_ai_propose_change($row, &$state, $args)
         return ws_ai_fields_refused($errors, $sent);
     }
 
+    // The currency the person named, by field: a field given again without
+    // one is in the record's own (change_currency.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $change['currency'] = ws_change_currency_said($args['currency'] ?? '', array_keys($values), $type) + array_diff_key((array) ($change['currency'] ?? array()), $values);
+    $unsaid = ws_change_currency_refusal($row, (string) ($state['request'] ?? ''), array(ws_ai_change_out($change)));
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
+    }
+
     if (trim((string) ($args['reason'] ?? '')) !== '') {
         $change['reason'] = trim(mb_substr((string) $args['reason'], 0, 400));
     }
@@ -4524,7 +4538,7 @@ function ws_ai_propose_change($row, &$state, $args)
     $others = ws_change_told_to_others($row);
     $card = $checked['ok']
         ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id, $others)
-        : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']), 0, $others);
+        : ws_change_card_told($type, $action, ws_change_fields_typed($type, ws_change_currency_apply($type, $action, null, $change['fields'], $change['currency'])['fields']), 0, $others);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
@@ -4593,7 +4607,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     $asker = ws_ai_asker($row);
     $bulk = array();
 
-    foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows', 'filter', 'fields', 'from') as $key) {
+    foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows', 'filter', 'fields', 'from', 'currency') as $key) {
         // An empty value of a set empties the field; any other is left out.
         if (isset($args[$key]) && (($args[$key] !== '') || (($key === 'value') && in_array($args['operation'] ?? '', array('', 'set'), true)))) {
             $bulk[$key] = $args[$key];
@@ -4660,6 +4674,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
         $bulk['of'] = $page['of'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_refusal($row, (string) ($state['request'] ?? ''), array(array('type' => $bulk['type'], 'action' => 'bulk', 'bulk' => $bulk)));
+
+    if ($unsaid !== '') {
+        return array('error' => $unsaid);
+    }
+
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
 
     if (!$checked['ok']) {
@@ -4699,7 +4720,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row), $checked['matched']) + array(
+    ) + (empty($checked['spec']['named']) ? array() : array('converted' => ws_change_currency_words($checked['spec']['named']) . ' - say both amounts and the rate in your answer.'))
+        + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row), $checked['matched']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
@@ -6780,6 +6802,9 @@ function ws_ai_tools($row)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $currency = $proposes ? ws_change_currency_params() : array();
+
     // On a task and in a note as well (assistant_task_note.php).
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new.', array(
@@ -6791,7 +6816,7 @@ function ws_ai_tools($row)
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
             'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in the order asked for, a task about it among them: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
-        ) + ws_ai_new_params($talk), array('type', 'action'));
+        ) + $currency + ws_ai_new_params($talk), array('type', 'action'));
 
         // How a change is proposed and the records it takes: said here
         // rather than in the system text, so a request that changes nothing
@@ -6822,7 +6847,7 @@ function ws_ai_tools($row)
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
                 'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
-            ), array('type', 'action'));
+            ) + $currency, array('type', 'action'));
             $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_bulk_guide($asker, isset($row['change_kinds']) ? ws_ai_change_kinds_bulk($row['change_kinds']) : null) : '');
 
             // A folder's pictures paired with products, for the card that
@@ -6946,9 +6971,11 @@ function ws_ai_change_tool_guide($asker, $channel_id, $task, $told = null)
         $lines[] = 'Minor units are for the values you give here. To a person write an amount as the card or read_record shows it, such as 12.50 with its currency, and never speak of minor units.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $lines[] = ws_change_currency_guide($told);
     $lines[] = ws_ai_changes_guide($asker, (int) $channel_id, $told);
 
-    return implode("\n", $lines);
+    return implode("\n", array_filter($lines, 'strlen'));
 }
 
 /**
