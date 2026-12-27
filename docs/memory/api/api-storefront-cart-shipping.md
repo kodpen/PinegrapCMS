@@ -1,6 +1,6 @@
 ---
 name: api-storefront-cart-shipping
-description: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), several recipients, what is not asked yet
+description: Shipping a cart over the storefront API: the methods for an address (GET /storefront/cart/shipping-methods), the choice (POST /storefront/cart/shipping), the requested arrival date, several recipients
 module: ship_to_choice
 ---
 
@@ -19,8 +19,12 @@ module: ship_to_choice
 ## What is refused?
 - 409 `address_undeliverable` (no method, or a product that may not go there, named), 409 `shipping_method_unavailable` (does not serve the address, or no live rate now), 409 `nothing_to_ship`.
 
-## What is not asked yet?
-- A requested arrival date: the recipient is sent "at once", also where the website's checkout asks for a date.
+## How is a requested arrival date sent?
+- `arrival_date_id` with both calls, and `arrival_date` (YYYY-MM-DD) for one that takes any day; the checkout lists the ones offered (`api-storefront-checkout.md`). `pg_arrival_dates_offered()` and `pg_arrival_date_choice()` check it for `express_order.php` too.
+- 422 for one that is not offered, a day that is over or after its last day; 409 `arrival_date_unavailable` when no method arrives by then.
+- Without it the choice still stands and the recipient has no date, which the checkout lists as missing where the store offers any. The base install ships two enabled ones (AT-ONCE, SDATE), so most stores ask.
+
+## What is not asked?
 - The address check of the US postal service and the page's custom shipping form.
 - Nothing is copied into the customer's address book.
 

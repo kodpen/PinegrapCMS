@@ -92,7 +92,7 @@ function test_arrival_dates_offered_sql_ends_on_the_arrival_day()
 	$files = array(
 		'get_shipping_address_and_arrival.php' => 3,
 		'get_express_order.php'                => 3,
-		'express_order.php'                    => 1,
+		'includes/fn/ship_to_choice.php'       => 1,
 	);
 
 	foreach ($files as $file => $count) {
