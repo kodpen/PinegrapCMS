@@ -159,8 +159,8 @@ function ws_ai_rt_posts_told($home_kind, $posts)
 
 /**
  * Notes the tagged rows of an answer as read, so a change of one may be
- * proposed. Only the rows' own tags count: a tag inside a visitor's words
- * names nothing the tool read.
+ * proposed. Only the rows' own tags count, and that of the order an invoice
+ * waits for: a tag inside a visitor's words names nothing the tool read.
  *
  * @param array $state  the conversation, by reference
  * @param array $answer what a reading tool answers
@@ -180,6 +180,11 @@ function ws_ai_rt_seen(&$state, $answer)
     foreach ($rows as $row) {
         if (is_array($row) && is_string($row['tag'] ?? null)) {
             ws_ai_seen_add($state, $row['tag']);
+        }
+
+        // The order whose payment an invoice is (ws_erp_payment_orders_told()).
+        if (is_array($row) && is_string($row['order_waiting'] ?? null)) {
+            ws_ai_seen_add($state, $row['order_waiting']);
         }
     }
 
