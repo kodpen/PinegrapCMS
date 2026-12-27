@@ -7,7 +7,7 @@ description: Claude's general reads and writes over the API name the request the
 - Every general route of the Workspace, reads and writes, takes the optional query parameter `request` (added by `ws_api_routes_for_request()`, `api.php`), but `/workspace/claude/*` and `/workspace/agent-*`, which name theirs in the path, `/workspace/canvas/*` and the routes that refuse Claude's key; `POST /files/drawings/3d-drafts` takes it for its `message_id`.
 - With it the call reaches what the answer of that request may draw on (assistant-answer-readers.md): a write of Claude reaches what the readers of its request may read. Without it the public channels alone, for every routine: a run with older instructions is refused at its claim.
 - What is a person's own (a note group, a personal saved reply) is reached only from their own talk. What Claude makes in a channel (canvas, live page, agent question) stands under the request it names, not under another one that runs there.
-- The rights are still those of the owner of Claude's application; the request only narrows them. In a private channel the owner does not read, the person who asked in it is the reader (`ws_api_assistant_channel_reader()`).
+- The rights are still those of the owner of Claude's application; the request only narrows them.
 
 ## Which id is accepted?
 - One of Claude's own requests that still has its place: queued, sent or running for a read, claimed (running) for a write. The daily summary, a scheduled message, a task and a flow's job are requests like any other.
@@ -17,7 +17,6 @@ description: Claude's general reads and writes over the API name the request the
 
 ## Who is not touched?
 - A person's own session (OAuth connection, team devices) and every other application: the parameter is taken and changes nothing.
-- `ws_api_claude_reader()` narrows a call alike over the API, in a batch and as an MCP tool.
 
 ## Where is it kept?
 - `ws_api_viewer()` is the one reader every Workspace route takes; it ends in `ws_api_claude_reader()`, which puts `answers_in` on the viewer. A route that reads channels or tasks by `ws_can_read_channel()` / `ws_can_see_task()` follows. A listing with its own SQL asks `ws_viewer_answers_others()` (`ws_channels_for()`, `ws_timeline_channels()`, `ws_api_task_seen_sql()`, `ws_task_time_range()`, `ws_api_notes_list()`).
