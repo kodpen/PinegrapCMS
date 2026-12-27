@@ -266,12 +266,18 @@ function ws_assist_reading_tools($row, $job, $actor)
 
     // draft_post comes with the posts' tools and is no reading; a tool with
     // kinds had each of them asked above.
-    return array_values(array_filter($tools, function ($one) use ($job) {
+    $tools = array_values(array_filter($tools, function ($one) use ($job) {
         $name = (string) $one['function']['name'];
         $of = ws_assist_reading_of($name);
 
         return ($of !== null) && ((ws_assist_reading_argument($name) !== '') || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) !== 'off'));
     }));
+
+    // The memory is the box's own choice, no area's (assistant_memory.php). A
+    // job reads it and writes none of it: no person stands behind the turn.
+    return array_merge($tools, array_values(array_filter(ws_assistant_memory_tools($tool, $row, $actor), function ($one) {
+        return $one['function']['name'] === 'read_memory';
+    })));
 }
 
 /**

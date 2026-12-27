@@ -8,6 +8,14 @@ description: Every reading of an assistant that names an order, invoice, quote, 
 - `ws_ai_record_numbered()` in `includes/workspace/ai_record_numbers.php` walks the finished answer and reads the numbers in one query a kind of record. A number the answer has already stays.
 - Before #21785 a return, a gift card, a subscription, a cart quote and others gave the database id alone, and the assistant told it as the number: "Order 1015" is another customer's order.
 
+## And in an assistant job?
+- The text a job's request starts from (a list's record, Pinegrap AI's and Claude's; an answered question's; the second assistant's) names an order by `order_number` and gives the amounts of its Payment card, then says that the record keeps more: `ws_ai_record_text()` in `includes/workspace/ai_record_note.php`, over the functions of `read_record`. A cart reads "none, it is a cart".
+- No minor units there: a turn's text holds what the record's screen shows.
+- A list goes over form records, pages, comments and addresses not found today, so the order's part shows in an answered question and a review.
+
+## And in the record route Claude reads?
+- `workspace.claude.record` answers `order_number`, `amounts` and `note` beside `fields`; null, null and the note for a record that is no order. The route's own permission is unchanged: whoever may not read the order gets 404 (tried 2026-12-27, sandbox).
+
 ## Which records are numbered?
 - `order_id`, `invoice_id`, `parent_invoice_id`, `quote_id`, `purchase_order_id` and `gives_back_receipt_id` (`ws_ai_record_number_names()`). A new id of a numbered record is a line there.
 - Null: the record is gone, or has no number (an open cart, a draft).

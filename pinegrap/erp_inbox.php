@@ -45,6 +45,11 @@ if ($_POST) {
 
         $from = (string) ($_POST['from'] ?? '');
         $to = (string) ($_POST['to'] ?? '');
+
+        // The provider may take seconds a page; the browser's other requests
+        // do not wait for it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+        $inbox_session = pg_session_release();
         $result = erp_edoc_inbox_fetch($from, $to);
 
         if ($result['success']) {
@@ -63,6 +68,7 @@ if ($_POST) {
             $liveform->mark_error('_error', h($result['error']));
         }
 
+        pg_session_settle($inbox_session);
         go($self_url . '?state=' . urlencode((string) ($_POST['state'] ?? 'new')));
     }
 

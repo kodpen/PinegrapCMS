@@ -197,6 +197,8 @@ function pg_user_held_rows($kind, $user_id, $viewer)
             break;
 
         case 'waiting':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
             foreach ($read('id, name, channel_id, message_id, next_run_at', 'next_run_at, id') as $item) {
                 $channel_id = (int) $item['channel_id'];
 

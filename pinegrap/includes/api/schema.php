@@ -1423,7 +1423,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'OrderShipmentLabel',
 			'summary' => 'Cancel a carrier label',
-			'description' => 'Cancels an active label at the service it was bought from, as Cancel Label on the order screen: the label stays with state cancelled, its cost leaves the order and its number the address\'s parcels. It cannot be undone. 404 when the label is not one of this order\'s. 409 label_cancelled (already), no_label_service (its service is switched off or cannot cancel: cancel it there), label_refused (the service\'s reason), label_unclear: the service did not say whether it was created or cancelled, nothing changed here; a person checks the shipment there.',
+			'description' => 'Cancels an active label at the service it was bought from, as Cancel Label on the order screen: the label stays with state cancelled, its cost leaves the order and its number the address\'s parcels. It cannot be undone. 404 when the label is not one of this order\'s. 409 label_busy (try again), label_cancelled (already), no_label_service (its service is switched off or cannot cancel: cancel it there), label_refused (the service\'s reason), label_unclear: the service did not say whether it was created or cancelled, nothing changed here; check it there.',
 			'details' => 'The label\'s id is in shipments[].labels of GET /orders/{id}. A parcel the carrier has already taken is usually refused by the service. What the service gives back of the price is between the store and the service. A dry run makes the same checks and asks no service.',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

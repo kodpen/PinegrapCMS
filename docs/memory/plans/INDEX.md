@@ -57,6 +57,7 @@
 - assistant-looks-back-steps-2.md: Steps ALB7-ALB12 of the assistant looks back plan: drafts inside the asker's rights, a page as a visitor meets it, web search through the platform, sources, trimming, side reads
 - assistant-looks-back-steps.md: Steps ALB1-ALB6 of the assistant looks back plan, and what an assistant sees of its own work today: the Studio as text and in the browser, the canvas, after a card is applied
 - assistant-looks-back.md: Plan (owner 2026-12-26): an assistant looks at what it made and mends it in the same request within a limit, reads drafts inside the asker's rights, searches the web; steps ALB1-ALB12
+- assistant-memory-kinds-flows.md: Step ME8b of plans/assistant-memory-kinds.md: which memory records a flow's assistant box hands its job, by the readers of every channel the job's outputs are written into
 - assistant-memory-kinds-screen.md: The screens of plans/assistant-memory-kinds.md in words: the Memory screen's three tabs, a record's row and drawer, the line "Added to memory", the switch, Application Access's two permissions
 - assistant-memory-kinds-steps.md: Steps ME1-ME11 of plans/assistant-memory-kinds.md: the columns and gates, the secret check, reading and writing by assistants, the Memory screen, API and MCP, privacy, the test job, the close-out
 - assistant-memory-kinds.md: Plan (owner 2026-12-26): three kinds of lasting memory, a channel's, a person's and the site's general one, that every assistant and an MCP agent reads, adds to and corrects; steps ME1-ME11

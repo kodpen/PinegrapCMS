@@ -93,10 +93,10 @@ function test_every_row_is_handed_out_once_and_counted()
 		}
 
 		pg_assert_same(range(1, 123), array_map('intval', $seen));
-		pg_assert_same('All 123 products were looked at.', $told['done']);
+		pg_assert_same('All 123 products were looked at. Read of each: stock.quantity, nothing else.', $told['done']);
 		pg_assert_same(2, count($aside['found']));
 		pg_assert_same(123, count($aside['read']['products']));
-		pg_assert_same('Put away: 75 rows. Your notes on them are kept.', $aside['messages'][2]['content']);
+		pg_assert_contains('The next 75 rows of the list were shown to you here, each with stock.quantity.', $aside['messages'][2]['content']);
 	}
 }
 
@@ -111,11 +111,11 @@ function test_a_list_ends_at_its_limit_its_time_or_when_enough_is_known()
 	};
 
 	pg_assert_same(50, count($open(array('limit' => 50))['rows']));
-	pg_assert_same('The 50 products asked for were looked at.', ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60)['done']);
+	pg_assert_same('The 50 products asked for were looked at. Read of each: name, nothing else.', ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60)['done']);
 
 	$told = $open(array('skip' => 60));
 	pg_assert_same('61', $told['rows'][0]['id'], 'the rows passed over');
-	pg_assert_same('Only a part was looked at: numbers 61 to 135 of 500 products.', ws_side_read_noted($read, $aside, array('found' => array()), 1, time() + 60)['done'], 'one call is kept for the summary');
+	pg_assert_same('Only a part was looked at: numbers 61 to 135 of 500 products. Read of each: name, nothing else.', ws_side_read_noted($read, $aside, array('found' => array()), 1, time() + 60)['done'], 'one call is kept for the summary');
 
 	$open(array());
 	pg_assert_contains('75 of 500 products, as the rest could not change the answer', ws_side_read_noted($read, $aside, array('found' => array(), 'enough' => true), 5, time() + 60)['done']);
@@ -134,7 +134,7 @@ function test_a_list_ends_at_its_limit_its_time_or_when_enough_is_known()
 	ws_side_read_noted($short, $aside, array('found' => array()), 5, time() + 60);
 	pg_assert_same('all', $aside['list']['end']);
 	ws_side_read_list_close($aside, $aside['list']);
-	pg_assert_same('Only a part was looked at: 75 of 123 products.', ws_side_read_looked($aside['lists'][0]));
+	pg_assert_same('Only a part was looked at: 75 of 123 products. Read of each: name, nothing else.', ws_side_read_looked($aside['lists'][0]));
 	pg_assert_same(false, $aside['lists'][0]['whole']);
 
 	// A page that fails ends the list with what was read.
@@ -143,7 +143,7 @@ function test_a_list_ends_at_its_limit_its_time_or_when_enough_is_known()
 		return isset($args['cursor']) ? array('error' => 'It failed.') : $read($name, $args);
 	};
 	pg_assert_same(50, count(ws_side_read_list_open($fails, $aside, array(), 'read_site', array('kind' => 'products', 'fields' => array('name')), time() + 60)['rows']));
-	pg_assert_same('Only a part was looked at: 50 of 500 products, as the next could not be read (It failed.).', ws_side_read_noted($fails, $aside, array('found' => array()), 5, time() + 60)['done']);
+	pg_assert_same('Only a part was looked at: 50 of 500 products, as the next could not be read (It failed.). Read of each: name, nothing else.', ws_side_read_noted($fails, $aside, array('found' => array()), 5, time() + 60)['done']);
 
 	pg_assert_same(array('error' => 'No.'), ws_side_read_list_open(function () {
 		return array('error' => 'No.');
@@ -253,4 +253,217 @@ function test_the_reader_has_no_cursor_and_its_own_note_tool()
 	pg_assert_same(array('limit' => 50, 'include_count' => '1'), $query);
 	ws_side_read_whole($run, array('limit' => 50, 'cursor' => 'x'), array(array('name' => 'include_count')));
 	pg_assert_same(array('limit' => 50, 'cursor' => 'x'), $query);
+}
+
+/**
+ * A side read from its opening to its summary, the model's turns scripted
+ * (helpers/side_read_run.php).
+ *
+ * @return array|null null when PHP cannot be started again
+ */
+function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false)
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return null;
+	}
+
+	$lines = array();
+	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total)));
+	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg(__DIR__ . '/helpers/side_read_run.php') . ' ' . $run . ' 2>&1', $lines);
+	$got = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($got), 'the script ran: ' . (is_array($got) ? '' : implode("\n", array_slice($lines, 0, 8))));
+
+	return is_array($got) ? $got : null;
+}
+
+// The reader took the short description first; the warranty stands in the
+// full one and in the details.
+function test_a_list_is_gone_through_again_for_fields_not_read_yet()
+{
+	$products = function ($more = array()) {
+		return array(array('read_site', $more + array('kind' => 'products')));
+	};
+	$note = function ($found = array(), $remarks = '') {
+		return array(array('note_found', array('found' => $found, 'remarks' => $remarks)));
+	};
+	$long = $products(array('fields' => '["full_description","details","meta_description","meta_keywords"]'));
+
+	$got = side_read_scripted('Which products speak of a warranty in full_description, details, short_description, meta_description or meta_keywords?', array(
+		$products(),
+		$products(array('fields' => array('short_description'))),
+		$note(array(array('id' => '41', 'note' => 'short text says nothing'))),
+		$long,
+		$note(array(), 'The other fields were not read yet.'),
+		$long,
+		$note(array(array('id' => 41, 'note' => 'warranty, two years'), array('id' => 42, 'note' => 'warranty, two years'), array('id' => 43, 'note' => 'warranty, 1 year'))),
+		$note(),
+		$products(array('limit' => 3, 'fields' => array('name'))),
+		$products(array('fields' => 'details, short_description')),
+		'Three products speak of a warranty.',
+	));
+
+	if (!$got) { return; }
+
+	pg_assert_same('full_description, details, meta_description, meta_keywords, short_description', $got['told'][0]['the_question_names'] ?? '', 'the sheet points to them');
+	pg_assert_same('First call note_found for what you have.', $got['told'][3]['error']);
+	pg_assert_same('All 121 products were looked at. Read of each: short_description, nothing else.', $got['told'][4]['done']);
+
+	// The second pass, its fields written as JSON text.
+	pg_assert_same(75, count($got['told'][5]['rows'] ?? array()));
+	pg_assert_contains('two years of warranty', $got['told'][5]['rows'][40]['full_description'] ?? '');
+	pg_assert_same('Warranty: 1 year', $got['told'][5]['rows'][42]['details'] ?? '');
+	pg_assert_same(46, count($got['told'][6]['rows'] ?? array()));
+	pg_assert_contains('All 121 products were looked at. Read of each: full_description, details, meta_description, meta_keywords, nothing else.', $got['told'][7]['done'] ?? '');
+
+	// A pass with nothing new is refused: a row's name came with it, and each field was read once.
+	pg_assert_contains('You went through this list already', $got['told'][8]['error'] ?? '');
+	pg_assert_contains('You went through this list already', $got['told'][9]['error'] ?? '');
+	pg_assert_same(0, $got['left']);
+	pg_assert_same(11, $got['turns']);
+
+	$end = $got['messages'][0];
+	pg_assert_contains('121 products read. 3 noted.', $end);
+	pg_assert_contains('Read of each: short_description, nothing else.', $end);
+	pg_assert_contains('- 41 (CGB-76): short text says nothing; warranty, two years', $end, 'the first note is not lost');
+	pg_assert_contains('- 43 (CGB-78): warranty, 1 year', $end);
+}
+
+// Every pass must bring a new field, and all share the request's calls.
+function test_passes_of_a_list_end_with_the_calls_of_the_request()
+{
+	$turns = array();
+
+	foreach (array('short_description', 'price', 'details', 'full_description', 'meta_description', 'meta_keywords') as $field) {
+		$turns[] = array(array('read_site', array('kind' => 'products', 'fields' => array($field))));
+		$turns[] = array(array('note_found', array('found' => array())));
+		$turns[] = array(array('note_found', array('found' => array())));
+	}
+
+	$got = side_read_scripted('Read all.', array_merge(array_slice($turns, 0, WS_SIDE_READ_TURNS - 1), array('Nothing found.')));
+
+	if (!$got) { return; }
+
+	pg_assert_same(WS_SIDE_READ_TURNS, $got['turns']);
+	pg_assert_same(0, $got['left']);
+	pg_assert_contains('Only a part was looked at: 75 of 121 products. Read of each: full_description, nothing else.', $got['messages'][0]);
+}
+
+function test_a_second_side_read_reads_other_fields_and_not_the_same()
+{
+	$pass = function ($field) {
+		return array(array(array('read_site', array('kind' => 'products', 'fields' => array($field)))), array(array('note_found', array('found' => array()))), 'Nothing.');
+	};
+
+	$got = side_read_scripted('Which speak of a warranty?', array_merge($pass('short_description'), $pass('details'), array_slice($pass('short_description'), 0, 1)), 3, 60);
+
+	if (!$got) { return; }
+
+	pg_assert_contains('Read of each: details, nothing else.', $got['messages'][1]);
+	pg_assert_contains('gone through in this request already', $got['messages'][2]);
+	pg_assert_contains('Read of each: short_description, nothing else.', $got['messages'][2]);
+	pg_assert_same(0, $got['left']);
+}
+
+function test_fields_and_passes_are_told_apart()
+{
+	foreach (array('["a","b.c"]', 'a, b.c', array('a', ' b.c', 'a'), array('["a"', '"b.c"]')) as $given) {
+		pg_assert_same(array('a', 'b.c'), ws_side_read_fields_asked($given));
+	}
+
+	pg_assert_same(array(), ws_side_read_fields_asked(null));
+
+	$pass = array('key' => 'k', 'from' => 0, 'looked' => 100, 'whole' => false, 'fields' => array('a'));
+	pg_assert_same(array($pass), ws_side_read_passes(array($pass), 'k', 99));
+	pg_assert_same(array(), ws_side_read_passes(array($pass), 'k', 100), 'the rows behind it');
+	pg_assert_same(array(), ws_side_read_passes(array($pass), 'other', 0));
+	pg_assert_same(array(), ws_side_read_passes(array($pass), 'k', 0, true), 'it did not reach the end');
+	pg_assert_same(array('b'), ws_side_read_unread(array('a', 'b'), array($pass)));
+	pg_assert_same(array(), ws_side_read_unread(array('a', 'b'), array($pass, array('fields' => array('b')) + $pass)));
+	pg_assert_same(array(), ws_side_read_unread(array('b'), array(array_diff_key($pass, array('fields' => 1)))), 'kept before its fields were');
+
+	pg_assert_same('details, price', ws_side_read_named('Give id, name, price and details.', array('id', 'name', 'price', 'stock.quantity'), array('details', 'tail')));
+	pg_assert_same('', ws_side_read_named('Give the price.', array('price'), array('details')), 'nothing that would be overlooked');
+}
+
+// A reader that no longer sees the rows took its own right notes back.
+function test_the_notes_stand_when_the_rows_are_put_away()
+{
+	$notes = array();
+
+	for ($id = 1; $id <= 22; $id++) {
+		$notes[] = array('id' => (string) $id, 'note' => '$1.50, NL');
+	}
+
+	$list = array(array('read_site', array('kind' => 'products', 'limit' => 22, 'fields' => array('price', 'details'))));
+	$got = side_read_scripted('Which of the last 22 are over 500 dollars?', array(
+		$list,
+		array(array('note_found', array('found' => $notes))),
+		$list,
+		'The list would not return its rows to me. Please discard the notes.',
+	));
+
+	if (!$got) { return; }
+
+	// What stands in the rows' place, and in the answers after it.
+	$place = $got['seen'][3];
+	pg_assert_contains('The next 22 rows of the list were shown to you here, each with price, details.', $place);
+	pg_assert_contains('You wrote the notes that follow from them', $place);
+	pg_assert_contains('They stand', $place);
+	pg_assert_same(false, strpos($place, '$1.50'), 'the rows themselves are gone');
+	pg_assert_contains('stand as they are', $got['told'][1]['now']);
+	pg_assert_contains('do not read the records one by one', $got['told'][2]['error']);
+	pg_assert_contains('no reason to doubt', $got['seen'][0], 'the reader knows it beforehand');
+	pg_assert_same(22 + 2, $got['reads']['read_record'], 'each record once, and one a call for the fields there are');
+
+	// The site's word stands before the reader's.
+	$end = $got['messages'][0];
+	$word = strpos($end, 'The notes were written while the records lay before the reader');
+	pg_assert_true(($word !== false) && ($word < strpos($end, 'would not return its rows')));
+	pg_assert_contains('- 22 (CGB-57): $1.50, NL', $end);
+	pg_assert_same(false, strpos(ws_side_read_told('x', '', array()), 'The notes were written'), 'without notes there is no word on them');
+
+	// The same where records were read one by one and folded.
+	$folded = ws_side_read_folded(array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'found' => array('products:1' => array('id' => '1', 'is' => '', 'note' => 'odd'))));
+	pg_assert_contains('They stand', $folded['messages'][2]['content']);
+}
+
+// Twelve at once: the others are named with the rows, and stand first in the next pass.
+function test_fields_after_the_twelfth_are_told_and_read_in_a_second_pass()
+{
+	$first = array('name', 'price', 'short_description', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'refund_status', 'notes');
+	$read = function ($name, $args) use ($first) {
+		return array('read' => array('data' => array(array('id' => 1) + array_fill_keys($first, 'x')), 'next_cursor' => ''));
+	};
+	$aside = array('messages' => array());
+	$open = function () use ($read, &$aside, $first) {
+		return ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => $first), time() + 60);
+	};
+
+	// A list that tells no total writes no warning.
+	$warned = array();
+	set_error_handler(function ($level, $text) use (&$warned) {
+		$warned[] = $text;
+
+		return true;
+	});
+	$told = $open();
+	restore_error_handler();
+	pg_assert_same(array(), $warned);
+	pg_assert_true(!array_key_exists('in_all', $told));
+
+	pg_assert_same('a10', array_slice(array_keys($told['rows'][0]), -1)[0]);
+	pg_assert_contains('refund_status, notes', $told['left_out_fields'], 'the name is not counted: each row brings it');
+	pg_assert_contains('12 fields at a time', $told['left_out_fields']);
+
+	// The rows are put away, so the end of the pass says it again.
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_same('refund_status, notes', $done['not_read_yet']);
+
+	// The same call again reads what was left out, first.
+	$told = $open();
+	pg_assert_same(array('id', 'is', 'refund_status', 'notes'), array_keys($told['rows'][0]), 'and not the twelve again');
+	pg_assert_true(!isset($told['left_out_fields']));
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_true(!isset($done['not_read_yet']));
+	pg_assert_contains('You went through this list already', $open()['error']);
 }

@@ -57,7 +57,7 @@ function ws_digest_ai_asker_id($digest, $owner_id)
  */
 function ws_digest_ai_tool_names($topics = array())
 {
-    return array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs');
+    return array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs', 'read_memory');
 }
 
 /**
@@ -445,11 +445,12 @@ function ws_digest_ai_start($row, $asker)
 
     $readable = ws_ai_readable_types($asker);
     $instruction = ws_digest_ai_instruction($sheet, ws_ai_language_name());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
 
     $state = array(
         'messages'  => array(
             array('role' => 'system', 'content' => ws_digest_ai_system_prompt($asker, $readable)),
-            array('role' => 'user', 'content' => $instruction),
+            array('role' => 'user', 'content' => implode("\n", array_merge(ws_assistant_memory_told($row, $asker), array($instruction)))),
         ),
         'proposals' => array('tasks' => array(), 'changes' => array()),
         'seen'      => array(),
