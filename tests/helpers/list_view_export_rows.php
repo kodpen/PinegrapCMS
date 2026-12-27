@@ -290,7 +290,7 @@ function list_view_export_rows_withdrawals()
 		'submitted_at' => (string) list_view_export_rows_time(), 'receipt_sent_at' => '0',
 	);
 
-	return array('columns' => pg_withdrawal_list_columns(), 'cells' => pg_withdrawal_list_cells($statement, array(11 => 2), array(11 => 'Mug'), '2026-11-05'));
+	return array('columns' => pg_withdrawal_list_columns(), 'cells' => pg_withdrawal_list_cells($statement, array(11 => 2), array(11 => 'Mug'), '2026-11-05', array('day' => '2026-11-18', 'waits' => true)));
 }
 
 function list_view_export_rows_stock_moves()

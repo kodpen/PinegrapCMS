@@ -116,6 +116,6 @@ function test_returns_withdrawal_panel_uses_the_helper()
 {
 	$panel = returns_withdrawal_test_source('view_return.php');
 
-	pg_assert_contains('pg_return_timing($window, $requested_day)', $panel);
+	pg_assert_contains('pg_return_timing($window, $requested_day, $statement_timing)', $panel);
 	pg_assert_false(strpos($panel, "strcmp(\$requested_day, \$window['deadline'])") !== false, 'no second comparison of its own');
 }

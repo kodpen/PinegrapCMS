@@ -295,7 +295,7 @@ function api_returns_list($params) {
 	$limit = (int)$params['limit'];
 
 	$rows = pg_returns_ready()
-		? pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit)))
+		? pg_return_rows_stated(pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit))))
 		: array();
 
 	$next = null;

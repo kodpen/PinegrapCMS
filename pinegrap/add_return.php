@@ -414,7 +414,7 @@ if ($order_id <= 0) {
                             <span class="col fg-secondary">' . h(lang('Today')) . ':</span>
                             <span class="col text-end">' . ($timing['in_time']
                                 ? '<span class="fg-success">' . h(lang('within the return period')) . '</span>'
-                                : '<span class="fg-danger">' . h(lang('after the return period')) . '</span>') . '</span>
+                                : '<span class="fg-danger">' . h($timing['estimated'] ? lang('after the return period (estimated)') : lang('after the return period')) . '</span>') . '</span>
                         </div>';
     } else {
         $output_window = '

@@ -18,6 +18,7 @@ module: withdrawal_panel, withdrawal_staff
 - Cancel the order, only while nothing left and the buyer keeps nothing: a link to the order's own cancel box (`#order-cancel-modal`), never a copy of it. A cancellation from any door marks the waiting statements handled (`pg_withdrawals_order_cancelled()`, only with the order's status `cancelled`: a part refunded or returned elsewhere answers none).
 - Mark handled, with a note, no mail. Refuse, with a reason mailed to the buyer in the statement's language; not once a return stands.
 - Goods not sent of a statement that keeps a part: refund them on the order's screen, then Mark handled.
+- The day the money is due stays in sight after the answer, until it is paid: [[withdrawal-return-money-day]].
 
 ## What keeps two people from answering twice?
 - Every move runs under the lock of the order's returns and reads the statement again; `pg_withdrawal_settle()` changes only one that waits. A return takes at most the pieces no return of the statement holds (`pg_withdrawal_return_lines()`), asked again under the lock in `pg_return_create()`: the second press is refused "changed", also after 60 seconds.
