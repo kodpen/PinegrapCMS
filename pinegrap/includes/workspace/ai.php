@@ -7934,6 +7934,9 @@ function ws_ai_record_present($asker, $type, $id)
 
             $out['fields'] = $fields;
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $out += ws_plain_fields_told($change_type, $record);
+
             // Who may open a page: one closed to visitors is never read by
             // a search engine, so its search fields are no matter of SEO.
             if ($change_type === 'page') {

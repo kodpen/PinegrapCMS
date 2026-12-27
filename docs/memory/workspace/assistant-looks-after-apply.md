@@ -10,7 +10,7 @@ description: After an assistant's card is applied its kind's check runs on what 
 
 ## Which check runs for which kind?
 - Page: the Studio's own two (links and targets; the card's CSS), only for what the card brought. Canvas: `ws_canvas_check()` and the frames nothing fills.
-- Post: its links, files that are gone and required fields left empty. An edit is looked at only where it wrote, a new post whole.
+- Post: its links, files that are gone and required fields left empty. An edit is looked at only where it wrote, a new post whole. An answer with HTML tags in a plain text field is told as code (`field_code`).
 - Product: only what is plainly missing or broken, such as a picture that is gone or an empty price where the shop needs one.
 - A new kind is a `ws_after_look_<kind>()` that returns `faults` and `more`; never a second copy of a check that exists.
 

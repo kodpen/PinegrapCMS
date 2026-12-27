@@ -239,7 +239,7 @@ function ws_after_look_post($form_id, $values, $change)
         WHERE page_id = '" . $page_id . "' AND type != 'information' AND office_use_only = 0 ORDER BY sort_order, id");
     $answers = array();
 
-    foreach ((array) db_items("SELECT form_data.form_field_id, form_data.data, form_data.file_id, files.name AS file_name FROM form_data
+    foreach ((array) db_items("SELECT form_data.form_field_id, form_data.data, form_data.type, form_data.file_id, files.name AS file_name FROM form_data
         LEFT JOIN files ON files.id = form_data.file_id WHERE form_data.form_id = '" . (int) $form_id . "' ORDER BY form_data.id") as $row) {
         $answers[(int) $row['form_field_id']][] = $row;
     }
@@ -299,6 +299,8 @@ function ws_after_look_wrote($change, $values)
  */
 function ws_after_look_post_read($fields, $answers)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
     $tree = ws_after_look_empty_tree();
     $faults = array();
 
@@ -307,6 +309,7 @@ function ws_after_look_post_read($fields, $answers)
         $label = trim(rtrim(trim(strip_tags((string) $field['label'])), ':'));
         $label = ($label !== '') ? $label : (string) $field['name'];
         $empty = true;
+        $code = false;
 
         foreach ($rows as $row) {
             // The site's own address, as an editor writes it.
@@ -318,8 +321,9 @@ function ws_after_look_post_read($fields, $answers)
                 if ((string) $row['file_name'] === '') {
                     $faults[] = array('kind' => 'field_file', 'scene' => 0, 'layer' => (string) $field['name'], 'words' => $label);
                 }
-            } elseif (empty($field['wysiwyg'])) {
+            } elseif (empty($field['wysiwyg']) && ((string) ($row['type'] ?? '') !== 'html')) {
                 $empty = $empty && (trim($text) === '');
+                $code = $code || (count(ws_plain_field_tags($text)) > 0);
             } else {
                 $empty = $empty && (trim(str_replace("\xc2\xa0", ' ', html_entity_decode(strip_tags($text, '<img><iframe><video>'), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) === '');
                 $tree['children'][] = array('type' => 'content', '_id' => (string) $field['name'], 'props' => array('contentType' => 'text', 'html' => $text), 'children' => array());
@@ -333,6 +337,10 @@ function ws_after_look_post_read($fields, $answers)
                     }
                 }
             }
+        }
+
+        if ($code) {
+            $faults[] = array('kind' => 'field_code', 'scene' => 0, 'layer' => (string) $field['name'], 'words' => $label);
         }
 
         if ($empty && !empty($field['required'])) {
@@ -434,6 +442,9 @@ function ws_after_look_lines($entry)
                 break;
             case 'field_file':
                 $lines[] = lang(array('string' => 'The file of “{var:1}” is not there.', 'vars' => array($words)));
+                break;
+            case 'field_code':
+                $lines[] = lang(array('string' => 'The field “{var:1}” takes plain text, so visitors see its HTML tags as code. It needs the same text without tags.', 'vars' => array($words)));
                 break;
             case 'picture_gone':
                 $lines[] = lang('The file of its picture was deleted.');
