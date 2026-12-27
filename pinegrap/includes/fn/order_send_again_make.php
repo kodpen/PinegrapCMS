@@ -103,16 +103,21 @@ function pg_order_send_again_write($order_id, array $checked, array $changed, ar
  *
  * @param array $order orders row the button was pressed on
  * @param array $sent  the form's fields
- * @return array errors (field => plain text), order_id (0 when none was
+ * @param bool  $only_check check the form, make nothing
+ * @return array errors (field => plain text), code ('' when made or a field is
+ *               refused; busy, refused, failed; checked: nothing is refused
+ *               and only the check was asked for), order_id (0 when none was
  *               made), before (an order made since the form was opened, 0),
- *               mailed (bool)
+ *               mailed (bool), lines (checked: product_id, quantity),
+ *               address_changed (bool)
  */
-function pg_order_send_again_make(array $order, array $sent)
+function pg_order_send_again_make(array $order, array $sent, $only_check = false)
 {
     $order_id = (int) $order['id'];
-    $out = array('errors' => array(), 'order_id' => 0, 'before' => 0, 'mailed' => false);
+    $out = array('errors' => array(), 'code' => '', 'order_id' => 0, 'before' => 0, 'mailed' => false, 'lines' => array(), 'address_changed' => false);
 
     if (!pg_order_send_again_lock($order_id, true)) {
+        $out['code'] = 'busy';
         $out['errors']['_error'] = lang('The goods of this order are being sent again right now. Reload the page in a moment.');
 
         return $out;
@@ -131,6 +136,7 @@ function pg_order_send_again_make(array $order, array $sent)
         $deliveries = ($refusal === '') ? pg_order_send_again_deliveries($order_id) : array();
 
         if (!$deliveries) {
+            $out['code'] = 'refused';
             $out['errors']['_error'] = ($refusal !== '') ? $refusal : lang('Nothing of this order was shipped, so nothing can be sent again.');
 
             return $out;
@@ -159,9 +165,22 @@ function pg_order_send_again_make(array $order, array $sent)
             return $out;
         }
 
+        $out['address_changed'] = (bool) $address['changed'];
+
+        foreach ($checked['lines'] as $line) {
+            $out['lines'][] = array('product_id' => (int) $deliveries[$checked['ship_to_id']]['lines'][$line['order_item_id']]['product_id'], 'quantity' => $line['quantity']);
+        }
+
+        if ($only_check) {
+            $out['code'] = 'checked';
+
+            return $out;
+        }
+
         $new_id = pg_order_send_again_write($order_id, $checked, $address['changed'], $first);
 
         if ($new_id === 0) {
+            $out['code'] = 'failed';
             $out['errors']['_error'] = lang('The order could not be made. Nothing was sent again.');
 
             return $out;
