@@ -433,7 +433,7 @@
 - event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets [decision: here]
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
 - event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
-- event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
+- event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them [decision: decisions-made-product-357.md]
 - event-ticket-move.md: Staff move sold tickets to another date ("Move to another date" on View Order and on Ticket check-in's list): what may be moved and where, the places, the reminders, the message, the rights
 - event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say [decision: here]
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
@@ -1431,6 +1431,7 @@
 - tiktok-shop-search-products.md: How the TikTok Shop connector reads Search Products by seller SKU: every page by next_page_token up to ten, why (a deleted product keeps its SKUs), who uses it
 - tiktok-shop-shipment.md: TikTok Shop parcel reported with Ship Package (self_shipment): the package's delivery option, its shipping provider matched from the parcel's carrier, the refusals and their reasons
 - tiktok-shop-stock-price.md: TikTok Shop stock and price through the queue: SKU ids looked up by seller SKU, Update Inventory and Update Price one product a call, paced by 429 and Retry-After
+- timed-entry-tickets.md: Timed entry for a museum, a tour or a venue, start here: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; which file holds what, TT1 to TT9 with PRs, left out [decision: decisions-made-schema-112.md]
 - to-ship-count-speed.md: How the To ship count and the quick filter counts of All Orders are read over a million orders: which rows, in which order, the figures, why it still takes seconds and why no index helps
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
