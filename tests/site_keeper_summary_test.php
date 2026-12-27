@@ -57,7 +57,9 @@ function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
-function ws_keeper_plan($plan) { return is_array($plan) ? $plan : null; }
+function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
+function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
+function ws_scheduled_draft_addresses($list) { return (array) $list; }
 function ws_keeper_zone() { return TIMEZONE; }
 function ws_keeper_report($report) { return $report; }
 function ws_keeper_report_to($keeper) { return $keeper['to']; }
@@ -76,7 +78,7 @@ function job($duty, $at, $set = array()) {
 	return (int) $GLOBALS['pdo']->lastInsertId();
 }
 $keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => $noon - 5 * 86400, 'to' => array('a@shop.example'), 'duties' => array('a' => 'Watch', 'b' => 'Write'),
-	'report' => array('every' => 'daily', 'day' => 1, 'hour' => 8), 'permission' => array('allowed' => array('tokens_day' => 1000)));
+	'report' => array('every' => 'daily', 'day' => 1, 'hour' => 8), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'tokens_day' => 1000, 'duties' => array())));
 $out = array();
 PHP
 		. "\n" . $script . "\n" . 'echo json_encode($out);');
@@ -123,10 +125,11 @@ function test_site_keeper_summary_lays_the_month_against_the_estimate()
 		job("a", $first); job("a", $first - 1); job("a", $noon, array("trial" => 1)); job("a", $noon, array("actor_id" => 2));
 		$out[] = ws_keeper_month($keeper, 900, TIMEZONE, $noon);
 		$old = array("allowed_at" => 1000) + $keeper; $out[] = ws_keeper_month($old, 900, TIMEZONE, $noon);
-		$none = array("permission" => array()) + $keeper; $out[] = ws_keeper_month($none, 900, TIMEZONE, $noon);');
+		$none = array("permission" => array()) + $keeper; $out[] = ws_keeper_month($none, 900, TIMEZONE, $noon);
+		$later = array("permission" => array("v" => 2) + $keeper["permission"]) + $keeper; $out[] = ws_keeper_month($later, 900, TIMEZONE, $noon)["expected"];');
 
 	if ($out !== null) {
-		pg_assert_same(array(array('used' => 100, 'expected' => 5000), array('used' => 100, 'expected' => 11000), array('used' => 100, 'expected' => 0)), $out);
+		pg_assert_same(array(array('used' => 100, 'expected' => 5000), array('used' => 100, 'expected' => 11000), array('used' => 100, 'expected' => 0), 0), $out, 'a permission of another version gives no estimate');
 	}
 }
 

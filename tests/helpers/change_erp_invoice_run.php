@@ -57,6 +57,9 @@ $tills = array(
 	array('id' => 5, 'name' => 'Euro bank', 'currency' => 'EUR', 'kind' => 'bank', 'is_active' => 1),
 );
 $rates = array();
+// The orders row of an invoice of an order: a counter sale to be collected later.
+$order = array('id' => 12, 'order_number' => '1042', 'type' => 'local', 'status' => 'complete', 'payment_method' => '', 'transaction_id' => '', 'paid_at' => 0,
+	'total' => 15291, 'order_date' => 1796000000, 'gift_card_short' => 0);
 
 function lang($text)
 {
@@ -82,6 +85,10 @@ function db_item($sql)
 
 	if (strpos($sql, 'FROM erp_accounts') !== false) {
 		return $GLOBALS['account'];
+	}
+
+	if (preg_match("/FROM orders WHERE id = '(\d+)'/", $sql, $m)) {
+		return ((int) $m[1] === $GLOBALS['order']['id']) ? $GLOBALS['order'] : null;
 	}
 
 	return (strpos($sql, 'FROM erp_invoices') !== false) ? $GLOBALS['invoice'] : null;
@@ -154,7 +161,9 @@ function erp_held_deposit_post_refusal($data) { return ''; }
 function erp_till_future_date_refusal($date) { return ($date > '2026-12-31') ? 'A day to come.' : ''; }
 function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $rate) { return (int) round($amount * $rate); }
 function erp_home_allocation_read($invoice_id, $amount, $rate, $ledger_id) { return array('base' => (int) round($amount * $rate)); }
-function erp_invoice_returned_total($id) { return 0; }
+function erp_invoice_returned_total($id) { return $GLOBALS['site']['returned'] ?? 0; }
+function pg_card_charge_since() { return 0; }
+function pg_transfer_payment_limit() { return 0; }
 function erp_cash_post($data)
 {
 	did($data['direction'] . ' ' . $data['amount'] . ' ' . $data['currency'] . ' till ' . $data['cash_account_id'] . ' ' . $data['payment_method'] . ' ' . $data['doc_date']
@@ -225,6 +234,10 @@ pg_test_functions_define(array(
 	'includes/erp/products.php'                 => array(),
 	'includes/erp/on_behalf.php'                => array(),
 	'includes/erp/money.php'                    => array(),
+	'includes/fn/order_payment_received.php'    => array('pg_order_payment_received_offered'),
+	'includes/fn/ecommerce.php'                 => array('pg_order_awaiting_payment'),
+	'includes/fn/card_charge.php'               => array(),
+	'includes/fn/transfer_payment_known.php'    => array(),
 	'includes/fn/order_currency.php'            => array(),
 ), '', function ($code) {
 	return preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', $code);

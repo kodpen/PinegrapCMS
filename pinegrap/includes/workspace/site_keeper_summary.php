@@ -122,7 +122,9 @@ function ws_keeper_month($keeper, $actor, $zone, $now)
     $first->setTimezone(pg_timezone_object($zone));
     $first->modify('first day of this month')->setTime(0, 0);
     $from = max($first->getTimestamp(), (int) $keeper['allowed_at']);
-    $plan = ws_keeper_plan($keeper['permission']['allowed'] ?? null);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $plan = ws_keeper_permission($keeper)['allowed'];
 
     return array(
         'used'     => (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE actor_id = '" . (int) $actor . "' AND trial = 0 AND started_at >= '" . $first->getTimestamp() . "'"),

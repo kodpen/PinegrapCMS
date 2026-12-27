@@ -2483,8 +2483,10 @@ Work through the queue:
           cash_account_id (GET /erp/cash-accounts; ask the person which, never
           choose), optionally doc_date, payment_method (cash, transfer, card,
           cheque, other), exchange_rate, description; it needs the cash right.
-          An order's invoice is the order's action invoice, and it is paid with
-          Mark as paid on the order's screen.
+          Propose it with what was said before you ask: the answer says what to
+          ask, or why it cannot be recorded. An order's invoice is made by the
+          order's action invoice and paid here too; an order that waits for its
+          payment takes the order's action paid instead.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of

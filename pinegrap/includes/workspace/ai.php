@@ -3641,7 +3641,8 @@ function ws_ai_finish_fail($row, $reason)
     $closed = (mysqli_affected_rows(db::$con) > 0);
 
     if ($closed && $writer) {
-        $sent = ws_talk_answer_send($writer, $channel, $row, (ws_channel_is_assistant_talk($channel) ? '' : '<@user:' . (int) $row['requested_by'] . '> ') . $reason, array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $sent = ws_talk_answer_send($writer, $channel, $row, ws_channel_is_assistant_talk($channel) ? $reason : ws_answer_mentioned($reason, (int) $row['requested_by']), array(
             'parent_id' => (int) $row['message_id'],
             'app_id'    => (int) $app['id'],
         ));
@@ -3739,35 +3740,6 @@ function ws_ai_drafts_input($tasks)
     }
 
     return array('ok' => true, 'error' => '', 'rows' => $rows);
-}
-
-/**
- * An answer without a leading plain "@name" that is the asker's user name or
- * name (any case, followed by a space, a comma or a colon): the answer is
- * posted under the asker's mention already. Someone else's name, a tag and
- * a name further in stay. Pure.
- *
- * @param string $text
- * @param array  $asker username, name (ws_people())
- * @return string
- */
-function ws_ai_drop_asker_name($text, $asker)
-{
-    $text = (string) $text;
-
-    foreach (array((string) ($asker['username'] ?? ''), (string) ($asker['name'] ?? '')) as $name) {
-        $name = trim($name);
-
-        if ($name === '') {
-            continue;
-        }
-
-        if (preg_match('/^@' . preg_quote($name, '/') . '[\s,:]+(?=\S)/iu', $text, $match)) {
-            return mb_substr($text, mb_strlen($match[0]));
-        }
-    }
-
-    return $text;
 }
 
 /**
@@ -3992,14 +3964,11 @@ function ws_ai_deliver($row, $text, $proposals)
         return array('ok' => false, 'error' => 'page change: ' . $wrong);
     }
 
-    $mention = '<@user:' . (int) $row['requested_by'] . '>';
-
     // A talk's answer is its next line, for its person alone: no mention
-    // (ws_talk_answer_send()). An answer that opens with the asker's name
-    // written as text would show it twice beside the mention.
-    if (!ws_channel_is_assistant_talk($channel) && (strpos($text, $mention) === false)) {
-        $asker = ws_people(array((int) $row['requested_by']));
-        $text = $mention . ' ' . ws_ai_drop_asker_name($text, $asker[(int) $row['requested_by']] ?? array());
+    // (ws_talk_answer_send()).
+    if (!ws_channel_is_assistant_talk($channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $text = ws_answer_mentioned($text, (int) $row['requested_by']);
     }
 
     // A drawing left in a file while the open canvas stayed as it was.
@@ -5447,7 +5416,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         // A draft, and what is done with it.
         if ($key === 'erp_invoice') {
-            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. payment records money received: amount in minor units, cash_account_id (the till or bank account, asked of the person, never chosen), and when said doc_date, payment_method (cash, transfer, card, cheque, other), exchange_rate, description. For an order use the order\'s own invoice, and Mark as paid on its screen';
+            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. payment records money received: amount in minor units, cash_account_id (the till or bank account the person named, never chosen), and when said doc_date, payment_method (cash, transfer, card, cheque, other), exchange_rate, description. Propose it with what the person said before you ask for anything: the site answers what to ask, or why it cannot be recorded. An order\'s own invoice is taken too; an order that waits for its payment takes the order\'s action paid instead';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
@@ -5620,7 +5589,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
     ws_ai_cards_load();
     $pages = (($note || $task) && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) ? array(ws_ai_page_place_rule($name)) : array();
 
-    $lines = array_merge($lines, ws_ai_answer_readers_rule($row, $asker));
+    $lines = array_merge($lines, ws_ai_answer_readers_rule($row, $asker, function_exists('ws_talk_channel_told_parts') && ws_talk_channel_told_parts($asker, $row, false)));
 
     if ($note) {
         $lines[] = '- Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
