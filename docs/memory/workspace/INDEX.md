@@ -173,6 +173,7 @@
 - assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-order-label-restock.md: An order's shipping label (order action label), the stock of a cancelled order (restock, restock_sent) and Paraşüt's own invoice and waybill proposed by an assistant: rights, cost, unclear carrier
+- assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
 - assistant-chain-return-quote.md: The chains of a return request and of a sales quote: a return's moves as steps of one chain, the invoice a quote's step hands on, can_now of both, where a new step is added
 - assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
 - assistant-chains-census-bookings.md: Census of assistant chains, bookings and site events: confirm, move, cancel, the mail, the calendar, the deposit's refund; the functions, their refusals and what the kinds lack
@@ -223,6 +224,7 @@
 - assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: decisions-made-product-390.md]
 - assistant-permission-tools.md: Every tool that stops for a permission its application lacks raises the card "Permission needed" (a test walks the register); what a flow's boxes need, asked before propose_flow draws
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
+- assistant-picture-texts.md: An assistant proposes the alt texts of a product's pictures (field image_alts): the card, many products, Undo, which pictures have none, looking at a site's picture
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
 - assistant-plans-think-hunt.md: Bug hunt of "Read my plans" and "Think deeply" (#17607): plan words leaving by a later line or a task note, lists cut unsaid, the pill in Claude's talk; what read clean
@@ -1051,7 +1053,7 @@
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
 - workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions [decision: here]
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
-- workspace-change-choices.md: A choice a person makes as they apply a change card: the switch that starts off and the tick a step needs, how a kind declares one, which roads can never set it, where it is kept [decision: decisions-made-product-301.md]
+- workspace-change-choices.md: What a person sets as they apply a change card: a switch, a tick a step needs, an address typed in; how a kind declares one, which roads can never set it [decision: decisions-made-product-301.md]
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
 - workspace-change-field-labels.md: Which words name a field of a proposed change: the edit screen's label, one list for card, decision, assistant and its proposal's answer; a product's refused short_description
