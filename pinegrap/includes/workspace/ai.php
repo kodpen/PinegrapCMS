@@ -5176,7 +5176,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map(array_merge($rows, $decided)) : array();
 
     $out = array();
-    $out[] = 'Channel: #' . $channel['name'] . ' (' . $channel['kind'] . ', <#channel:' . (int) $channel['id'] . '>)';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $out[] = 'Channel: #' . $channel['name'] . ' (' . ws_ai_public_told($channel) . ', <#channel:' . (int) $channel['id'] . '>)';
 
     if (trim((string) ($channel['topic'] ?? '')) !== '') {
         $out[] = 'Topic: ' . ws_ai_text($viewer, (string) $channel['topic'], $refs, 300);
