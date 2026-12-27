@@ -33,11 +33,22 @@ function api_storefront_payment_method_schema() {
 
 }
 
+// The payment services (driver keys) an application may start a payment at.
+// The list of methods leaves out every other, and the confirm takes only what
+// the list answers. A service is named here once a payment made from an
+// application's own page came back and completed its order.
+function api_storefront_payment_services() {
+
+	return array();
+
+}
+
 // How a method the website offers is paid over the API, '' when it cannot be:
 // a card typed into a form of this site would pass through the application.
 // $hosted is the card's driver with fields of the service's own, $driver the
-// method's, $starts whether that one can start a payment. Pure.
-function api_storefront_payment_kind($method, $hosted, $driver, $starts) {
+// method's, $starts whether that one can start a payment, $services
+// api_storefront_payment_services(). Pure.
+function api_storefront_payment_kind($method, $hosted, $driver, $starts, $services) {
 
 	if ($method === 'Offline Payment') {
 
@@ -47,11 +58,11 @@ function api_storefront_payment_kind($method, $hosted, $driver, $starts) {
 
 	if ($method === 'Credit/Debit Card') {
 
-		return ($hosted !== '') ? 'card_fields' : '';
+		return in_array($hosted, $services, true) ? 'card_fields' : '';
 
 	}
 
-	return (($driver !== '') && $starts) ? 'redirect' : '';
+	return ($starts && in_array($driver, $services, true)) ? 'redirect' : '';
 
 }
 
@@ -97,7 +108,7 @@ function api_storefront_payment_rows($order_id, $checkout) {
 		foreach ($methods as $method) {
 
 			$driver = pg_payment_order_driver($method);
-			$kind = api_storefront_payment_kind($method, pg_payment_hosted_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'));
+			$kind = api_storefront_payment_kind($method, pg_payment_hosted_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'), api_storefront_payment_services());
 
 			$message = null;
 

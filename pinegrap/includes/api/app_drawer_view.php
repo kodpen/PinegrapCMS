@@ -22,11 +22,11 @@ if (!defined('PG_API_PANEL')) {
 require_once(dirname(__FILE__) . '/../settings/fold.php');
 
 // The tab of the window that holds the field a refused Save names: Send
-// e-mail without approval sits on Permissions, every other field the
-// update branch checks on General. Pure.
+// e-mail without approval and the return addresses sit on Permissions, every
+// other field the update branch checks on General. Pure.
 function api_app_drawer_fault_tab($fault) {
 
-	return ($fault === 'mail') ? '#d_perms' : '#d_general';
+	return in_array($fault, array('mail', 'return_hosts'), true) ? '#d_perms' : '#d_general';
 
 }
 
@@ -49,7 +49,8 @@ function api_app_drawer_fault_field($fault) {
 		'ip'           => 'd_ip',
 		'ip_allowlist' => 'd_ip',
 		'rate'         => 'd_rate',
-		'mail'         => 'd_mail_on'
+		'mail'         => 'd_mail_on',
+		'return_hosts' => 'd_return_hosts'
 	);
 
 	return isset($fields[$fault]) ? $fields[$fault] : '';
@@ -62,7 +63,7 @@ function api_app_drawer_fault_field($fault) {
 // and for the IP list every value that failed the check, whose chips are
 // marked; the values in the shape of the screen's
 // APPS rows (name, description, status, ip, expires, rate, scopes and, when
-// its section was posted, mail_boxes and mail_daily). Only these fields are
+// its section was posted, mail_boxes and mail_daily, and return_hosts). Only these fields are
 // read, so no secret or token is ever handed back; each text is cut to 5000
 // characters to keep the session small. $group_keys are the permission
 // groups of api_scope_groups(), $box_ids the mailboxes that exist now: one
@@ -109,6 +110,10 @@ function api_app_drawer_typed($app_id, $post, $fault, $group_keys, $box_ids, $me
 		$values['mail_boxes'] = $boxes;
 		$values['mail_daily'] = $boxes ? $text('mail_send_daily') : 0;
 
+	}
+
+	if (isset($post['return_hosts']) && is_string($post['return_hosts'])) {
+		$values['return_hosts'] = explode("\n", str_replace("\r", '', $text('return_hosts')));
 	}
 
 	return array(
