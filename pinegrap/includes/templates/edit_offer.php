@@ -22,7 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 ?>
 <main id="content" class="container-fluid">
     <?=get_date_picker_format() . pg_fields_script()?>
-    <div id="pg-offer-editor">
+    <div id="pg-offer-editor"<?=pg_record_form_attributes('offer', $offer_id)?>>
 
         <div class="pg-toolbar mb-5">
             <span class="badge rounded-pill theme-secondary" id="pg-if-status"></span>

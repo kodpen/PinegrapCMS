@@ -19,7 +19,8 @@ module: form_opened_values
 - Edit Product: every column without a guard of its own (`pg_pb_untouched_columns()`); a pre-order's switch, date, limit and Backorder go together. A switch that is off posts '' over a stored 0: no change, but for tax rate and pre-order limit. From #21609 also the address, the image code, zones, options and shelf (`*_was`).
 - Edit Account (ERP): credit limit, status, payment days, tax number, linked contact.
 - Edit Comment: a comment taken off the site was published again. Published, its date and its end are one choice.
-- Edit User: a save leaves the account fields nobody changed on the form as they are stored.
+- Edit User: the account fields nobody changed stay as stored.
+- From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`).
 
 ## What read clean?
 - Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a calendar event, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.
@@ -29,6 +30,7 @@ module: form_opened_values
 ## What was left?
 - A bundle's Backorder box and the Bundle card are written as the screen shows them.
 - A plain text where the last save wins is no fault: a short link's address, for one.
-- Not followed: an offer's end date, the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, ads, shipping methods, supplier feeds.
+- Guarded since: offers, shipping methods and zones, tax zones, countries, states, arrival dates, ship date adjustments, verified addresses, referral sources, product attributes (`ui/open-screen-shop-records.md`).
+- Not followed: the site settings panes, My Account in two tabs, the cart in two tabs, the designer beside a page's settings, a folder's rights, ERP till and waybill, ads, supplier feeds.
 
-Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/product-price-edit-was.md, docs/memory/commerce/order-screen-opened-earlier.md.
+Tests: `form_opened_values_test.php`, `*_form_left_open_test.php`, `erp_account_left_open_test.php`. Related: docs/memory/ui/two-people-one-record-hunt.md, docs/memory/commerce/order-screen-opened-earlier.md.

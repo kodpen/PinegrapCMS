@@ -134,7 +134,8 @@ function array_finder($rows, $key, $value)
 	return null;
 }
 
-// One currency, no member and no ladder of the ERP.
+// A guest, one currency, no member and no ladder of the ERP.
+function pg_buyer() { return array('named' => false, 'signed_in' => false, 'id' => 0, 'contact_id' => 0, 'member' => false); }
 function pg_market_cart_offer_row($row) { return $row; }
 function pg_market_cart_step() { return 1; }
 function pg_market_cart_member_prices($prices) { return $prices; }

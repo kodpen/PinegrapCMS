@@ -647,6 +647,10 @@ if (!$_POST) {
         $output_form_editor_field = $liveform->output_field(array('type'=>'text', 'name'=>'form_editor_username', 'id'=>'form_editor_username', 'value'=>$form_editor_username, 'class'=>'form-control', 'maxlength'=>'100'));
     }
 
+    // A record completed or reopened meanwhile has other buttons: a hidden
+    // value of no field makes the open screen offer to be reloaded for them.
+    $output_complete_shown = '<input type="hidden" name="complete_shown" value="' . (int) $complete . '" />';
+
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('form', $id);
@@ -671,9 +675,10 @@ if (!$_POST) {
         ' . $liveform->output_errors() . '
         ' . $liveform->get_warnings() . '
         ' . $liveform->output_notices() . '
-                    <form' . $form_markup['enctype'] . ' name="form" action="edit_submitted_form.php?id=' . $id . (($send_to !== '') ? '&amp;send_to=' . h(urlencode($send_to)) : '') . '" method="post">
+                    <form' . $form_markup['enctype'] . ' name="form" action="edit_submitted_form.php?id=' . $id . (($send_to !== '') ? '&amp;send_to=' . h(urlencode($send_to)) : '') . '" method="post"' . pg_record_form_attributes('form', $id, !$prefill || $history_revision) . '>
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
+                        ' . $output_complete_shown . '
                         ' . (($send_to !== '') ? '<input type="hidden" name="send_to" value="' . h($send_to) . '" />' : '') . '
                         ' . pg_submitted_form_was_fields($liveform, $was_names) . '
                         ' . ($history_revision ? '<input type="hidden" name="restore_revision" value="' . (int) $history_revision['revision_no'] . '" />' : '') . '

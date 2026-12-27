@@ -140,6 +140,8 @@ $list = pg_list_table_printed(array(
     'columns' => $columns,
     'levels' => $sort_levels,
     'rows' => $list_rows,
+    // The kinds of region an assistant changes.
+    'records' => array('common' => 'common_region', 'ad' => 'ad_region')[$kind] ?? '',
     'edit' => $quick_edit ? array('url' => 'view_regions.php?filter=' . $filter, 'columns' => $quick_edit) : null,
 ));
 

@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/php_run.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * Runs $scenario in a process of its own over an SQLite database with the
@@ -38,23 +39,6 @@ function workspace_tasks_read_together_run($scenario, $more = array())
 {
 	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return null;
-	}
-
-	$sources = '';
-
-	foreach (array(
-		'access.php'         => array('ws_person_key', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_can_see_task', 'ws_can_edit_task', 'ws_task_assignee_ids'),
-		'frame.php'          => array('ws_thread_row_key', 'ws_thread_rows', 'ws_thread', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
-		'channel_stages.php' => array('ws_channel_stages', 'ws_channel_stages_read', 'ws_channel_stages_cache'),
-		'task_fields.php'    => array('ws_task_fields', 'ws_task_fields_read', 'ws_task_fields_cache'),
-		'tasks.php'          => array('ws_task_assignees_map', 'ws_tasks_ahead', 'ws_tasks_ahead_end', 'ws_tasks_list'),
-	) + $more as $file => $names) {
-		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
-
-		foreach ($names as $name) {
-			pg_assert_same(1, preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $match), $name . ' is in ' . $file);
-			$sources .= ($match[0] ?? '') . "\n";
-		}
 	}
 
 	$world = <<<'PHP'
@@ -116,7 +100,15 @@ function tasks($me) {
 }
 PHP;
 
-	$result = pg_test_php_run($world . "\neval(" . var_export($sources, true) . ");\n"
+	$sources = pg_test_functions_followed(array_merge_recursive(array(
+		'includes/workspace/access.php'         => array('ws_person_key', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_can_see_task', 'ws_can_edit_task', 'ws_task_assignee_ids'),
+		'includes/workspace/frame.php'          => array('ws_thread_row_key', 'ws_thread_rows', 'ws_thread', 'ws_thread_parent_channel', 'ws_channel_is_thread'),
+		'includes/workspace/channel_stages.php' => array('ws_channel_stages', 'ws_channel_stages_read', 'ws_channel_stages_cache'),
+		'includes/workspace/task_fields.php'    => array('ws_task_fields', 'ws_task_fields_read', 'ws_task_fields_cache'),
+		'includes/workspace/tasks.php'          => array('ws_task_assignees_map', 'ws_tasks_ahead', 'ws_tasks_ahead_end', 'ws_tasks_list'),
+	), $more), $world . $scenario);
+
+	$result = pg_test_php_run($world . "\neval(" . var_export(implode("\n", $sources), true) . ");\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n" . $scenario);
 
 	if (is_array($result) && isset($result['error'])) {
@@ -285,10 +277,10 @@ function tagged($me) {
 function rows() { return db_items("SELECT * FROM ws_tasks WHERE deleted_at = 0 ORDER BY id"); }
 PHP
 	. "\n" . $scenario, array(
-		'../fn/ws_task_files.php' => array('ws_task_file_refs_map', 'ws_task_files_detail', 'ws_task_files_details', 'ws_task_files_messages'),
-		'./tasks.php'             => array('ws_task_cards'),
-		'./access.php'            => array('ws_channels_readable', 'ws_channels_can_read_ahead'),
-		'api_resources.php'       => array('ws_api_task_present', 'ws_api_tasks_known', 'ws_api_tasks_present'),
+		'includes/fn/ws_task_files.php' => array('ws_task_file_refs_map', 'ws_task_files_detail', 'ws_task_files_details', 'ws_task_files_messages'),
+		'includes/workspace/tasks.php'  => array('ws_task_cards'),
+		'includes/workspace/access.php' => array('ws_channels_readable', 'ws_channels_can_read_ahead'),
+		'includes/workspace/api_resources.php' => array('ws_api_task_present', 'ws_api_tasks_known', 'ws_api_tasks_present'),
 	));
 }
 

@@ -265,6 +265,7 @@ function pg_short_link_list_source($user, $params, $quick_edit = null)
 
     return pg_list_table_source(array(
         'list' => 'view_short_links',
+        'records' => 'short_link',
         'columns' => $columns,
         'from' => 'short_links',
         'where' => pg_short_link_list_where(),
