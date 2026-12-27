@@ -114,6 +114,10 @@ define('PG_DESIGN_AI_SITE', '*site');
 // design_proposals.node_id: no page, and no element of one.
 define('PG_DESIGN_AI_COMPONENT', '*component:');
 
+// The id of the root a shared component stored from its own element is read
+// inside (includes/fn/designer_ai_component_tree.php); it is never stored.
+define('PG_DESIGN_AI_COMPONENT_ROOT', 'component-root');
+
 /** The most pages one request for the whole site reads with read_page. */
 define('PG_DESIGN_AI_SITE_READS', 30);
 
@@ -2446,6 +2450,17 @@ function pg_design_ai_apply_ops($tree, $ops)
         }
     }
 
+    if (($tree['_id'] ?? '') === PG_DESIGN_AI_COMPONENT_ROOT) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_component_tree.php');
+        $kept = pg_design_ai_component_kept($tree, $work);
+
+        if ($kept['error'] !== '') {
+            return array('error' => $kept['error'], 'code' => 'design_op_invalid', 'op' => count($ops) - 1) + $out;
+        }
+
+        $work = $kept['tree'];
+    }
+
     // Whatever the page carried that runs rather than shows, and is not
     // there any more, is named: it is the part of a change that is easiest
     // to miss on the canvas.
@@ -3940,7 +3955,7 @@ function pg_design_ai_request($id)
  */
 function pg_design_ai_base_tree($row, $page)
 {
-    if (is_array($row) && pg_design_ai_is_design_request($row) && ((int) $row['page_id'] === (int) $page['page_id'])
+    if (empty($page['component_id']) && is_array($row) && pg_design_ai_is_design_request($row) && ((int) $row['page_id'] === (int) $page['page_id'])
         && ((string) ($row['design_base'] ?? '') !== '')) {
         $tree = pg_design_ai_tree((string) $row['design_base']);
 
@@ -3949,7 +3964,25 @@ function pg_design_ai_base_tree($row, $page)
         }
     }
 
-    return pg_design_ai_tree($page['tree_json']);
+    return pg_design_ai_place_tree($page);
+}
+
+/**
+ * The stored tree of a page or of a shared component, with a root and an id
+ * on every node.
+ *
+ * @param array|null $page pg_design_ai_page() or pg_design_ai_component_target()
+ * @return array|null
+ */
+function pg_design_ai_place_tree($page)
+{
+    if (empty($page['component_id'])) {
+        return pg_design_ai_tree((string) ($page['tree_json'] ?? ''));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_component_tree.php');
+
+    return pg_design_ai_component_tree($page['tree_json']);
 }
 
 /**
@@ -5035,7 +5068,7 @@ function pg_design_ai_apply_plan($user, $row, $target)
             return $fail($target['missing'], 'gone');
         }
 
-        $tree = pg_design_ai_tree((string) ($page['tree_json'] ?? ''));
+        $tree = pg_design_ai_place_tree($page);
     }
 
     if (!$tree) {
@@ -5393,7 +5426,7 @@ function pg_design_ai_apply_to_page($user, $id)
         db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "'");
     }
 
-    db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(pg_designer_tree_encode($plan['before'])) . "',
+    db("UPDATE design_proposals SET status = 'applied', applied_to = 'page', before_tree = '" . e(!empty($page['component_id']) ? $page['tree_json'] : pg_designer_tree_encode($plan['before'])) . "',
             after_hash = '" . e($written['hash']) . "', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
@@ -5443,13 +5476,13 @@ function pg_design_ai_revert($user, $id)
     }
 
     $page = pg_design_ai_proposal_target($row);
-    $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
+    $tree = $page ? pg_design_ai_place_tree($page) : null;
 
     if (!$tree || (pg_design_ai_hash($tree) !== (string) $row['after_hash'])) {
         return $fail(lang('The page was saved again after this change, so it cannot be taken back here. Use the editor instead.'), 'changed');
     }
 
-    $before = pg_design_ai_tree((string) $row['before_tree']);
+    $before = pg_design_ai_place_tree(array('tree_json' => (string) $row['before_tree']) + $page);
     // The page's details it wrote go back with the tree.
     $steps = json_decode((string) $row['steps'], true);
     $details_before = (is_array($steps) && isset($steps['details_before']) && is_array($steps['details_before'])) ? $steps['details_before'] : array();
@@ -5457,7 +5490,7 @@ function pg_design_ai_revert($user, $id)
     if (!$before) {
         $written = array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed');
     } elseif (!empty($page['component_id'])) {
-        $written = pg_design_ai_write_component($user, $page, $before);
+        $written = pg_design_ai_write_component($user, $page, $before, (string) $row['before_tree']);
     } else {
         $written = pg_design_ai_write_page($user, $page, $before, $details_before);
     }
@@ -5488,7 +5521,7 @@ function pg_design_ai_revertible($row)
     }
 
     $page = pg_design_ai_proposal_target($row);
-    $tree = $page ? pg_design_ai_tree($page['tree_json']) : null;
+    $tree = $page ? pg_design_ai_place_tree($page) : null;
 
     return $tree && (pg_design_ai_hash($tree) === (string) $row['after_hash']);
 }
@@ -7217,7 +7250,8 @@ function pg_design_ai_tool_run($row, &$state, $name, $args, $asker)
                 'component_id' => $component_id,
                 'name'         => $page['page_name'],
                 'pages'        => $pages,
-                'note'         => 'A shared component: a change here is one proposal for the component and shows on every page that places it (' . $pages . ' pages). Inside a page it is a <pg-keep> part.',
+                'note'         => 'A shared component: a change here is one proposal for the component and shows on every page that places it (' . $pages . ' pages). Inside a page it is a <pg-keep> part.'
+                    . (($tree['_id'] === PG_DESIGN_AI_COMPONENT_ROOT) ? ' It is one element, ' . $tree['children'][0]['_id'] . ', and stays one: new parts go inside it.' : ''),
                 'node'         => $view['node_id'],
                 'html'         => $view['html'],
                 'built_on'     => pg_design_ai_framework_line($page),
@@ -7865,10 +7899,14 @@ function pg_design_ai_component_pages($component_id)
  * @param array $user
  * @param array $component pg_design_ai_component_target()
  * @param array $tree
+ * @param string|null $as_stored the tree's own stored JSON, written as it is
+ *                               (Take back)
  * @return array ok, error, code, hash (of the stored tree)
  */
-function pg_design_ai_write_component($user, $component, $tree)
+function pg_design_ai_write_component($user, $component, $tree, $as_stored = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_component_tree.php');
+
     $id = (int) $component['component_id'];
 
     if (!pg_design_ai_component_target($id)) {
@@ -7881,7 +7919,12 @@ function pg_design_ai_write_component($user, $component, $tree)
         return array('ok' => false, 'error' => pg_shared_component_loop_message($loop), 'code' => 'refused', 'hash' => '');
     }
 
-    $json = pg_designer_tree_encode($tree);
+    $json = ($as_stored !== null) ? (string) $as_stored : pg_design_ai_component_json($component['tree_json'], $tree);
+
+    if ($json === '') {
+        return array('ok' => false, 'error' => lang('The page could not be read.'), 'code' => 'failed', 'hash' => '');
+    }
+
     $before = function_exists('pg_audit_fetch') ? (array) pg_audit_fetch('shared_components', $id) : array();
 
     db("UPDATE shared_components SET tree_json = '" . e($json) . "', updated_at = " . time() . " WHERE id = '" . $id . "' LIMIT 1");
@@ -7900,7 +7943,7 @@ function pg_design_ai_write_component($user, $component, $tree)
         pg_page_cache_mark_dirty();
     }
 
-    $stored = pg_design_ai_tree($json);
+    $stored = pg_design_ai_component_tree($json);
 
     return array('ok' => true, 'error' => '', 'code' => '', 'hash' => $stored ? pg_design_ai_hash($stored) : '');
 }
@@ -8028,9 +8071,9 @@ function pg_design_ai_site_find($row, $args)
 
     if ($going) {
         foreach (pg_design_ai_site_components(true) as $component) {
-            $tree = json_decode((string) $component['tree_json'], true);
+            $tree = pg_design_ai_place_tree(array('component_id' => (int) $component['id'], 'tree_json' => (string) $component['tree_json']));
 
-            if (is_array($tree) && !pg_design_ai_find_add($answer, array('component_id' => (int) $component['id'], 'component' => (string) $component['name']), $tree, $words, PG_DESIGN_AI_SITE_MATCHES)) {
+            if ($tree && !pg_design_ai_find_add($answer, array('component_id' => (int) $component['id'], 'component' => (string) $component['name']), $tree, $words, PG_DESIGN_AI_SITE_MATCHES)) {
                 break;
             }
         }
