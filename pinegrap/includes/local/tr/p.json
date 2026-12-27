@@ -285,7 +285,7 @@
     "Pages are averaging {var:1} ms today.": "Sayfalar bugün ortalama {var:1} ms'de.",
     "Pages are coming back in {var:1} ms, which is comfortable.": "Sayfalar {var:1} ms'de dönüyor, gayet rahat.",
     "Pages are designed on the canvas: drag blocks, write on the page, publish every tab at once.": "Sayfalar tuvalde tasarlanır: blokları sürükleyin, sayfanın üzerine yazın, tüm sekmeleri tek seferde yayınlayın.",
-    "Pages are left out of this import.": "Sayfalar bu içe aktarmaya alınmadı.",
+    "Pages are left out of this import.": "Sayfalar bu içe aktarmaya alınmıyor.",
     "Pages are saved as drafts and published later, and form records can be translated.": "Sayfalar taslak olarak kaydedilip sonra yayınlanır, form kayıtları çevrilebilir.",
     "Pages are slower than yesterday, and the performance log will say which ones.": "Sayfalar dünden yavaş; hangileri olduğunu performans kaydı söyler.",
     "Pages are slower than yesterday, and {var:1} will say which ones.": "Sayfalar dünden yavaş; hangileri olduğunu {var:1} söyler.",
