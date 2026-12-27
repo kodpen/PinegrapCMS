@@ -46,6 +46,10 @@ function ws_contact_value_fields()
         'subscription_address' => array('label', 'line_1', 'line_2', 'city', 'state', 'zip', 'country'),
         // Where the mail of a submission's reply goes (change_form_reply.php).
         'form'                 => array('reply_to'),
+        // The names the Site API's rows give (contact_values_reads.php).
+        'reading'              => array('email', 'recipient_email', 'contact_email', 'invoice_email', 'from_email', 'mail', 'phone', 'address', 'billing_address', 'ship_to', 'address_1', 'address_2',
+            'city', 'state_id', 'state_code', 'country_code', 'zip_code', 'tax_number', 'tax_office', 'account_tax_number', 'supplier_tax_number', 'carrier_tax_number',
+            'vat_id', 'vat_request_id', 'iban', 'account_number', 'swift_code', 'bank_name', 'statement_url'),
     );
 }
 
@@ -183,9 +187,9 @@ function ws_contact_answers($form_id, $sets)
    ------------------------------------------------------------------------ */
 
 /**
- * What search_records and read_record gave, as the request may hear it: with
- * a guest among the readers of its answer the contact values are left out,
- * and the answer leads to the person's own talk.
+ * What a reading tool gave, as the request may hear it: with a guest among
+ * the readers of its answer the contact values are left out, and the answer
+ * leads to the person's own talk.
  *
  * @param array  $row    ws_ai_requests row
  * @param string $name   the tool
@@ -194,11 +198,17 @@ function ws_contact_answers($form_id, $sets)
  */
 function ws_contact_values_read($row, $name, $result)
 {
-    if (!is_array($result) || isset($result['error']) || !in_array($name, array('search_records', 'read_record'), true) || !ws_contact_values_guest($row)) {
+    $records = in_array($name, array('search_records', 'read_record'), true);
+
+    if (!is_array($result) || isset($result['error']) || (!$records && !in_array($name, array('read_module', 'read_site', 'list_mail', 'read_mail_conversation'), true)) || !ws_contact_values_guest($row)) {
         return $result;
     }
 
-    $out = ws_contact_values_out($result);
+    if (!$records) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    }
+
+    $out = $records ? ws_contact_values_out($result) : ws_contact_values_reading($name, $result);
 
     if ($out !== $result) {
         $says = ws_ai_answer_own_talk_says($row);

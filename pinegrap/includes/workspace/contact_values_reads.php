@@ -1,0 +1,135 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what read_site, read_module and the mail tools give where
+ * somebody outside the team reads the answer: the records of the site without
+ * the contact values (contact_values.php), the pages a visitor opens whole,
+ * of a mailbox the dates and their count. Loaded with such a reading alone.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+
+/**
+ * The kinds of read_site and read_module that tell what the shop shows or
+ * how it is set up, no person. Read whole, but for a record no visitor opens
+ * (ws_contact_values_open()).
+ *
+ * @return string[]
+ */
+function ws_contact_values_open_kinds()
+{
+    return array('pages', 'products', 'product_groups', 'product_attributes', 'offers', 'menus', 'short_links', 'files', 'folders', 'artifacts', 'zones', 'tax_zones',
+        'countries', 'ship_date_adjustments', 'forms', 'form_fields', 'form_record_view', 'calendars', 'calendar_events', 'calendar_locations',
+        'translation_strings', 'translation_progress', 'translation_updates', 'glossary');
+}
+
+/**
+ * What a reading tool gave, for a guest among the readers.
+ *
+ * @param string $name   the tool
+ * @param array  $result
+ * @return array
+ */
+function ws_contact_values_reading($name, $result)
+{
+    if (in_array($name, array('list_mail', 'read_mail_conversation'), true)) {
+        return ws_contact_values_mail($result);
+    }
+
+    $read = (array) ($result['read'] ?? array());
+    $result['read'] = in_array((string) ($result['kind'] ?? ''), ws_contact_values_open_kinds(), true)
+        ? ws_contact_values_open($read, pg_public_folder_ids()) : ws_contact_values_row($read);
+
+    return $result;
+}
+
+/**
+ * A mailbox's conversations or one's mails: when, and how many. A subject
+ * somebody wrote names a customer or an order as the sender does. Pure.
+ *
+ * @param array $result ws_mail_ai_list() or ws_mail_ai_read()
+ * @return array dates, count, note
+ */
+function ws_contact_values_mail($result)
+{
+    $rows = isset($result['mails']) ? (array) $result['mails'] : (array) ($result['conversations'] ?? array());
+
+    return array(
+        'dates' => array_column($rows, isset($result['mails']) ? 'at' : 'last_at'),
+        'count' => count($rows) + (int) ($result['earlier_left_out'] ?? 0),
+        'note'  => 'Senders, recipients, subjects and texts are not given here, only when the mails came or went and how many there are.',
+    );
+}
+
+/**
+ * Records a visitor opens, whole: a draft, a disabled one, one in the Recycle
+ * Bin and one behind a sign-in are without their contact values. Pure.
+ *
+ * @param array $read   a list in data, or one record
+ * @param int[] $public the folders a visitor opens
+ * @return array
+ */
+function ws_contact_values_open($read, $public)
+{
+    $one = function ($row) use ($public) {
+        $closed = !is_array($row) || !empty($row['draft']) || !empty($row['recycled']) || (($row['enabled'] ?? true) === false)
+            || (isset($row['folder_id']) && !in_array((int) $row['folder_id'], $public, true));
+
+        return $closed ? ws_contact_values_row($row) : $row;
+    };
+
+    if (!isset($read['data'])) {
+        return $one($read);
+    }
+
+    $read['data'] = array_map($one, (array) $read['data']);
+
+    return $read;
+}
+
+/**
+ * A record of the Site API, or a list of them, without the listed fields,
+ * the answers that are contact values, and what stands inside a text.
+ *
+ * @param mixed  $row
+ * @param int    $form_id of the submission around it
+ * @param string $name    the field the value stands in
+ * @return mixed
+ */
+function ws_contact_values_row($row, $form_id = 0, $name = '')
+{
+    if (!is_array($row)) {
+        // One word is a code or a number of the record, but in a field people write in.
+        $written = preg_match('/\s/', is_string($row) ? trim($row) : '') || preg_match('/note|comment|message|text|description|reason|title|subject|label|value/', $name);
+
+        return is_string($row) ? ws_contact_values_masked($row, !$written) : $row;
+    }
+
+    $form_id = (int) ($row['form_id'] ?? $form_id);
+
+    // An answer: its name and label say what it holds.
+    if (array_key_exists('value', $row) && is_string($row['name'] ?? null)
+        && (ws_contact_value_called((string) ($row['label'] ?? '')) || ws_contact_answers($form_id, array(array($row['name'] => $row['value']))))) {
+        unset($row['value'], $row['url'], $row['codes'], $row['rows']);
+    }
+
+    foreach ($row as $key => $value) {
+        if (is_string($key) && ws_contact_value_listed('reading', $key)) {
+            unset($row[$key]);
+        } else {
+            $row[$key] = ws_contact_values_row($value, $form_id, is_string($key) ? $key : $name);
+        }
+    }
+
+    return $row;
+}

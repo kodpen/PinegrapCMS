@@ -368,6 +368,7 @@ function ws_assist_second_handover_text($parts)
         'How to answer:',
         '- Change nothing and propose nothing: you may only read records, to check a proposal against them.',
         '- A proposal is suitable when it does what the instruction asks, is true to the record, and leaves nothing broken or made up.',
+        '- A field told only as changed, filled or emptied is a contact value you are not given: judge it by whether the instruction asks for that change of that field, and never call it unsuitable because you do not see the value.',
         '- Answer with one line for each proposal, nothing else: "#<number> suitable", or "#<number> not suitable: <the reason in one short sentence>".',
         '- ' . (string) ($parts['answer'] ?? 'Give the lines as your answer.'),
     )));
@@ -591,6 +592,9 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
     $seen = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $others = ws_change_told_to_others($row);
 
     foreach (empty($ids) ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
         $type = ws_assist_item_type((string) $change['record_type']);
@@ -606,13 +610,13 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
             $fields = ws_ai_record_present($actor, $type, (int) $change['record_id']);
 
             if (empty($fields['error'])) {
+                $fields = $others ? ws_contact_values_out($fields) : $fields;
                 $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_ai_record_text($type, $fields));
             }
         }
 
-        $fields = json_decode((string) $change['fields'], true);
         $proposals[] = array('id' => (int) $change['id'], 'type' => (string) $change['record_type'], 'action' => (string) $change['action'],
-            'record_id' => (int) $change['record_id'], 'fields' => is_array($fields) ? ws_ai_money_card((string) $change['record_type'], $fields) : array(), 'reason' => (string) $change['reason']);
+            'record_id' => (int) $change['record_id'], 'fields' => ws_contact_values_change_fields($change, $others), 'reason' => $others ? ws_contact_values_masked($change['reason']) : (string) $change['reason']);
     }
 
     // Said once, after the last record.

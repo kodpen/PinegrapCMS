@@ -247,6 +247,7 @@ foreach (array(
 	"CREATE TABLE style (style_id INTEGER, style_type TEXT DEFAULT '', style_layout TEXT DEFAULT '')",
 	"CREATE TABLE ws_channel_members (channel_id INTEGER, user_id INTEGER, removed_at INTEGER DEFAULT 0, last_read_id INTEGER DEFAULT 0)",
 	"CREATE TABLE ws_profiles (user_id INTEGER, display_name TEXT DEFAULT '', title TEXT DEFAULT '', avatar_file TEXT DEFAULT '', away_until INTEGER DEFAULT 0)",
+	"CREATE TABLE ws_assist_items (id INTEGER PRIMARY KEY, job_id INTEGER, record_type TEXT, record_id INTEGER, title TEXT)",
 	"CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INTEGER DEFAULT 0)",
 	"CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INT DEFAULT 0, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, task_id INT DEFAULT 0, requested_by INT DEFAULT 0, record_type TEXT DEFAULT '', action TEXT DEFAULT 'update', record_id INT DEFAULT 0, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, assist_job_id INT DEFAULT 0, applied_by_kind TEXT DEFAULT '', chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)",
 ) as $statement) {

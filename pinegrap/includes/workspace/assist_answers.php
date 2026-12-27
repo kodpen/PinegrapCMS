@@ -95,7 +95,7 @@ function ws_assist_reply_brief($name, $reply, $proposals)
         pg_ai_data_block('proposals', empty($proposals) ? '(none)' : implode("\n", (array) $proposals)),
         'The reply, a further instruction for this job:',
         pg_ai_data_block('reply', (string) $reply),
-        'Do what the reply asks. A new proposal for a record replaces the one waiting for it, so propose every field it should have. Then call answer with one or two sentences to ' . $name . ' on what you changed.',
+        'Do what the reply asks. A new proposal for a record replaces the one waiting for it, so propose every field it should have. A field told only as changed, filled or emptied holds a value you are not given: a new proposal without it would lose it, so unless the reply gives you the value, leave that proposal and say what to change on its card. Then call answer with one or two sentences to ' . $name . ' on what you changed.',
     ));
 }
 
@@ -433,6 +433,32 @@ function ws_assist_reply_after_send($viewer, $channel, $message_id, $body)
 }
 
 /**
+ * A line for each proposal of a job that waits, as the assistant is told it:
+ * where others read the job a contact field by the kind of change.
+ *
+ * @param array $row    the reply's request
+ * @param int   $job_id
+ * @return string[]
+ */
+function ws_assist_followup_waiting($row, $job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $others = ws_change_told_to_others($row);
+    $types = ws_change_types();
+    $lines = array();
+
+    foreach ((array) db_items("SELECT record_type, record_id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job_id . "' AND status = 'pending' ORDER BY id LIMIT 20") as $change) {
+        $type = (string) $change['record_type'];
+        $tag = (string) ($types[$type]['tag'] ?? $type);
+        $fields = (string) json_encode(ws_contact_values_change_fields($change, $others), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr($fields, 0, 1500);
+    }
+
+    return $lines;
+}
+
+/**
  * The first message of a further request, in place of the job's brief, and
  * the item an answer works on; null for the job's own request.
  *
@@ -472,18 +498,9 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array()));
     }
 
-    $types = ws_change_types();
-    $lines = array();
-
-    foreach ((array) db_items("SELECT record_type, record_id, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id LIMIT 20") as $change) {
-        $type = (string) $change['record_type'];
-        $tag = (string) ($types[$type]['tag'] ?? $type);
-        $lines[] = '- <#' . $tag . ':' . (int) $change['record_id'] . '> ' . $type . ': ' . mb_substr(ws_ai_money_card_text($type, (string) $change['fields']), 0, 1500);
-    }
-
     $reply = trim((string) ws_assist_reply_text((int) $row['message_id']));
 
-    return array('ok' => true, 'error' => '', 'item' => null, 'brief' => $brief . "\n\n" . ws_assist_reply_brief($name, ($reply !== '') ? $reply : (string) $row['note_text'], $lines));
+    return array('ok' => true, 'error' => '', 'item' => null, 'brief' => $brief . "\n\n" . ws_assist_reply_brief($name, ($reply !== '') ? $reply : (string) $row['note_text'], ws_assist_followup_waiting($row, (int) $job['id'])));
 }
 
 /**

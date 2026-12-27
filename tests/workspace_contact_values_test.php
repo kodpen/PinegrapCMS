@@ -250,3 +250,146 @@ function _test_contact_value_field($name, $type, $column)
 
 	return in_array($type, array('text', 'long', 'code', 'address'), true) && (ws_contact_value_called($name) || ws_contact_value_called(trim((string) $column, '_')));
 }
+
+/* ---- A waiting card on a road others read ---- */
+
+function test_contact_values_of_a_stored_card_are_told_by_the_kind_of_change()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+	$rows = array(
+		array('name' => 'email', 'from' => 'c@example.com', 'to' => 'new@example.com'),
+		array('name' => 'phone', 'from' => '5550001', 'to' => ''),
+		array('name' => 'home_city', 'from' => '', 'to' => 'Izmir'),
+		array('name' => 'first_name', 'from' => 'Ada', 'to' => 'Eda'),
+	);
+	pg_assert_same(array(
+		array('name' => 'email', 'change' => 'changed'),
+		array('name' => 'phone', 'change' => 'emptied'),
+		array('name' => 'home_city', 'change' => 'filled'),
+		$rows[3],
+	), ws_contact_values_card('contact', $rows));
+
+	pg_assert_same(array('first_name' => 'Eda', 'email' => '(filled)', 'phone' => '(emptied)'),
+		ws_contact_values_card('contact', array('first_name' => 'Eda', 'email' => 'new@example.com', 'phone' => '')), 'a new record');
+	pg_assert_same(array('field' => 'email', 'operation' => 'values', 'values' => array(30 => '(filled)', 32 => '(emptied)')),
+		ws_contact_values_card('contact', array('field' => 'email', 'operation' => 'values', 'values' => array(30 => 'x@example.org', 32 => ''))), 'many records');
+	$city = array('field' => 'company', 'operation' => 'set', 'value' => 'The shop', 'search' => 'c@example.com');
+	pg_assert_same(array_replace($city, array('search' => '…')), ws_contact_values_card('contact', $city), 'the rule names nobody');
+	$price = array(array('name' => 'price', 'from' => 100, 'to' => 200));
+	pg_assert_same($price, ws_contact_values_card('product', $price), 'any other field stays');
+
+	$told = ws_contact_values_card('form', array(array('name' => 'comment', 'from' => '', 'to' => 'Done', 'seen' => array('to' => 'c@example.com'))));
+	pg_assert_same(false, strpos(json_encode($told), '@'), 'where the mail goes');
+}
+
+function test_contact_values_never_reach_a_jobs_briefs()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/assist_second.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/assist_answers.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/assist_notes.php");
+		$fields = json_encode(array(array("name" => "email", "from" => "c@example.com", "to" => "new@example.com"), array("name" => "first_name", "from" => "Ada", "to" => "Eda")));
+		$answers = json_encode(array(array("name" => "answers", "from" => array("topic" => "Old", "email" => "c@example.com"), "to" => array("topic" => "New", "email" => "new@example.com"))));
+		foreach (array(array("contact", 30, $fields, "pending"), array("form", 70, $answers, "pending"), array("contact", 30, $fields, "dismissed")) as $one) {
+			t_db("INSERT INTO ws_ai_changes (record_type, record_id, fields, reason, status, assist_job_id, decided_by) VALUES (\'" . $one[0] . "\', " . $one[1] . ", \'" . $one[2] . "\', \'wrote to c@example.com\', \'" . $one[3] . "\', 6, 1)");
+		}
+		$job = array("id" => 6, "config" => json_encode(array("instruction" => "Put the addresses right.")));
+		$row = array("id" => 1, "requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 6, "agent" => "ai", "message_id" => 9, "note_text" => "Look again");
+		$second = ws_assist_second_brief_text(array("note_text" => WS_ASSIST_SECOND_MARK . " #1 #2") + $row, $job, ws_change_viewer_for_id(1), "Give the lines.");
+		return array("second" => $second["text"], "waiting" => ws_assist_followup_waiting($row, 6), "dismissed" => ws_assist_notes_dismissed(6));');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach ($out as $road => $told) {
+		$told = json_encode($told, JSON_UNESCAPED_UNICODE);
+		pg_assert_same(false, strpos($told, 'example.com'), $road . ': ' . $told);
+		pg_assert_contains('Eda', $told, $road . ': another field is told whole');
+		pg_assert_contains('changed', $told, $road);
+		pg_assert_contains('email', $told, $road . ': the field is named');
+	}
+
+	pg_assert_contains('Put the addresses right.', $out['second']);
+	pg_assert_contains('judge it by', $out['second']);
+	pg_assert_contains('New', $out['second'], 'a submission\'s other answer');
+}
+
+/* ---- The site's records, where somebody outside the team reads the answer ---- */
+
+function test_contact_values_of_a_module_are_not_read_to_a_guest()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+	$told = ws_contact_values_row(array('has_more' => false, 'data' => array(array('id' => 4, 'name' => 'Ada Ltd', 'phone' => '5550001', 'tax_number' => '1234567890',
+		'address' => array('line' => 'High St 1', 'city' => 'Izmir'), 'notes' => 'Call 0532 000 00 01', 'balance' => 1200, 'updated_at' => '2026-12-27T10:00:00Z'))));
+	pg_assert_same(array('has_more' => false, 'data' => array(array('id' => 4, 'name' => 'Ada Ltd', 'notes' => 'Call …', 'balance' => 1200, 'updated_at' => '2026-12-27T10:00:00Z'))), $told);
+
+	$told = ws_contact_values_row(array('id' => 9, 'order_number' => '1000023', 'customer' => array('first_name' => 'Ada', 'email' => 'c@example.com', 'phone' => '5550001'), 'billing_address' => array('city' => 'Izmir'),
+		'tax_lines' => array(array('name' => 'VAT', 'amount' => 20)), 'items' => array(array('name' => 'Mug', 'tracking_number' => '123456789012', 'answers' => array(array('name' => 'gift_phone', 'label' => 'Phone', 'value' => '5550002'), array('name' => 'text', 'label' => 'Text', 'value' => 'Hello'))))));
+	pg_assert_same(array('id' => 9, 'order_number' => '1000023', 'customer' => array('first_name' => 'Ada'), 'tax_lines' => array(array('name' => 'VAT', 'amount' => 20)),
+		'items' => array(array('name' => 'Mug', 'tracking_number' => '123456789012', 'answers' => array(array('name' => 'gift_phone', 'label' => 'Phone'), array('name' => 'text', 'label' => 'Text', 'value' => 'Hello'))))), $told);
+
+	pg_assert_same(array('notes' => '…', 'number' => '05320000001'), ws_contact_values_row(array('notes' => '05320000001', 'number' => '05320000001')), 'one word');
+}
+
+function test_contact_values_of_a_page_stay_where_a_visitor_opens_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+	$page = array('id' => 7, 'folder_id' => 1, 'draft' => false, 'recycled' => false, 'title' => 'Write to shop@example.com', 'meta_description' => 'Call 0232 000 00 01');
+	$closed = array('title' => 'Write to …', 'meta_description' => 'Call …');
+	$read = array('data' => array($page, array_replace($page, array('draft' => true)), array_replace($page, array('folder_id' => 2)), array_replace($page, array('recycled' => true))));
+	$told = ws_contact_values_open($read, array(1))['data'];
+	pg_assert_same($page, $told[0], 'one a visitor opens');
+
+	foreach (array(1, 2, 3) as $i) {
+		pg_assert_same(array_replace($read['data'][$i], $closed), $told[$i]);
+	}
+
+	pg_assert_same($page, ws_contact_values_open($page, array(1)), 'one page');
+	$shop = array('id' => 1, 'enabled' => true, 'short_description' => 'Ask shop@example.com');
+	pg_assert_same($shop, ws_contact_values_open($shop, array()), 'a product');
+	pg_assert_same('Ask …', ws_contact_values_open(array('enabled' => false) + $shop, array())['short_description']);
+}
+
+function test_contact_values_of_a_mailbox_are_its_dates_and_their_count()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		$list = array("conversations" => array(array("id" => 3, "card" => "<#message:8>", "subject" => "Order 12 of Ada", "from" => "c@example.com", "status" => "open", "last_at" => "2026-12-27 10:00")), "count" => 1, "note" => "Read one.");
+		$one = array("id" => 3, "subject" => "Order 12 of Ada", "mails" => array(array("id" => 5, "from" => "c@example.com", "to" => "shop@example.com", "at" => "2026-12-26 09:00", "text" => "Ada")), "earlier_left_out" => 2);
+		$module = array("kind" => "bookings", "read" => array("data" => array(array("id" => 1, "name" => "Ada", "email" => "c@example.com"))));
+		foreach (array("team" => 3, "guest" => 6) as $who => $channel) {
+			$row = array("id" => 1, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0);
+			$out[$who] = array(ws_contact_values_read($row, "list_mail", $list), ws_contact_values_read($row, "read_mail_conversation", $one), ws_contact_values_read($row, "read_module", $module), ws_contact_values_read($row, "read_site", array("kind" => "orders") + $module));
+		}
+		$out["same"] = array($list, $one, $module, array("kind" => "orders") + $module);
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($out['same'], $out['team'], 'the team is read as before');
+	pg_assert_same(false, strpos(json_encode($out['guest']), '@'));
+	list($list, $one, $module, $site) = $out['guest'];
+
+	foreach (array($list, $one, $module, $site) as $told) {
+		pg_assert_contains('Somebody outside the team', $told['note']);
+		unset($told['note']);
+	}
+
+	pg_assert_same(array('dates' => array('2026-12-27 10:00'), 'count' => 1), array_diff_key($list, array('note' => 1)));
+	pg_assert_same(array('dates' => array('2026-12-26 09:00'), 'count' => 3), array_diff_key($one, array('note' => 1)));
+	pg_assert_same(array('data' => array(array('id' => 1, 'name' => 'Ada'))), $module['read']);
+	pg_assert_same($module['read'], $site['read']);
+}
+
+// A field of a kind read_site and read_module read is on the list, or here with why not.
+function test_contact_value_fields_hold_every_such_field_of_the_readings()
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/contact_value_reads_run.php') . ' 2>&1');
+	$told = json_decode($output, true);
+	pg_assert_true(is_array($told) && ($told['read'] > 500), 'the fields are read: ' . substr($output, 0, 500));
+	pg_assert_same(array(), $told['missing']);
+}
