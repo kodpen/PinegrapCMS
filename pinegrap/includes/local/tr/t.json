@@ -16638,6 +16638,7 @@
     "Type at least two letters.": "En az iki harf yazın.",
     "Type for results": "Sonuç için bir şey yazın",
     "Type here": "Metin yazın",
+    "Type how many to add, from 1 to {var:1}.": "Kaç tane ekleneceğini 1 ile {var:1} arasında yazın.",
     "Type in a sales or purchase invoice. Keep it as a draft, or issue it and take the next number.": "Bir satış ya da alış faturasını elle girin. Taslak olarak saklayın ya da kesip sıradaki numarayı alın.",
     "Type label (translated)": "Tür etiketi (çevrilmiş)",
     "Type of Event": "Etkinlik Türü",
