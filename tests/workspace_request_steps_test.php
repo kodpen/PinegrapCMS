@@ -140,6 +140,7 @@ function ws_ai_tools_offered($row, $state) { return array(); }
 function ws_ai_step_room($state, $tools) { return 100; }
 function ws_ai_answer_rest_told($tools) { return $tools; }
 function ws_ai_answer_shaped($name, $args, $data) { return $data; }
+function ws_side_read_hint($row, &$state, $name, $args, $result) { return ''; }
 function ws_ai_call_timeout() { return 60; }
 function ws_ai_http($method, $path, $payload, $timeout)
 {

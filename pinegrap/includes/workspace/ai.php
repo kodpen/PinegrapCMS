@@ -2292,8 +2292,9 @@ function ws_ai_step($row)
 
         // A long answer is cut by its shape, what is left out said
         // (ai_answer_shapes.php). The 3D guide comes whole (WS_CANVAS_AI_GUIDE).
+        $hint = ws_side_read_hint($row, $state, $name, $call['args'], $result);
         $result = ws_ai_answer_shaped($name, $call['args'], $result);
-        $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
+        $state['messages'][] = ws_ai_tool_message($call['id'], $result, $hint, ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
     // Their English is not the answer's (ai_request_language.php).
