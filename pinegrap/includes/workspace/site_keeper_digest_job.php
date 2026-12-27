@@ -325,9 +325,10 @@ function ws_keeper_digest_post($job, $text, $now)
 
         // Its agent is the setting's writer, by which the digest's readers
         // look a day up; who wrote it is who asked for it.
-        db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, reply_message_id, created_at, answered_at)
+        list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+        db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, reply_message_id, created_at, answered_at" . $pv_column . ")
             VALUES ('" . (int) $channel['id'] . "', '0', '" . e(WS_CLAUDE_SUMMARY_MARK) . "', '" . PG_SITE_KEEPER_ID . "', 'answered',
-                '" . e(((string) $digest['writer'] !== '') ? (string) $digest['writer'] : 'ai') . "', '" . (int) $sent['message_id'] . "', '" . (int) $now . "', '" . (int) $now . "')");
+                '" . e(((string) $digest['writer'] !== '') ? (string) $digest['writer'] : 'ai') . "', '" . (int) $sent['message_id'] . "', '" . (int) $now . "', '" . (int) $now . "'" . $pv_value . ")");
         ws_ai_log(lang(array('string' => 'The Site keeper wrote the daily digest in #{var:1}', 'vars' => $channel['name'])));
 
         return true;
