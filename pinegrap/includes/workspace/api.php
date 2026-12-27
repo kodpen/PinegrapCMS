@@ -550,19 +550,19 @@ function ws_openapi_objects()
 function ws_api_routes()
 {
     $task_fields = array(
-        array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What is to be done.'),
-        array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 8000, 'description' => 'Longer text. Tags such as <#order:1045> or <@user:12> are kept as tags.'),
+        array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What to do.'),
+        array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 8000, 'description' => 'Longer text. Tags such as <#order:1045> are kept.'),
         array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('todo', 'doing', 'waiting', 'done', 'cancelled')),
         array('name' => 'priority', 'in' => 'body', 'type' => 'enum', 'values' => array('low', 'normal', 'high', 'urgent')),
         array('name' => 'start_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD. Empty clears it.'),
         array('name' => 'due_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD. Empty clears it, and with it due_time and remind_minutes (answered as null), unless the write gives another reminder, which is refused.'),
         array('name' => 'due_time', 'in' => 'body', 'type' => 'string', 'max_length' => 8, 'nullable' => true, 'description' => 'HH:MM on the due date, 24-hour. null or empty clears it: the task is then due on its date, and its reminder counts from 09:00.'),
         array('name' => 'remind_minutes', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 86400, 'nullable' => true, 'description' => 'Minutes before the task is due that its people are reminded by e-mail, at most 86400 (60 days); 0 at the due time. Needs a due date: clearing the due date clears it. null or empty: no reminder.'),
-        array('name' => 'estimate_minutes', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100000, 'description' => 'Each person\'s share of the effort, in minutes. 0 counts the site default on the board (workspace.default_task_minutes on GET /meta).'),
+        array('name' => 'estimate_minutes', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 100000, 'description' => 'Each person\'s share, in minutes. 0 counts the site default on the board (workspace.default_task_minutes on GET /meta).'),
         array('name' => 'department_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'See GET /workspace/departments. 0 for none.'),
         array('name' => 'assignees', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 20, 'description' => 'User ids of the people on the task. The owner of the application may give work only to themselves unless they hold the assign right or lead the people\'s department.'),
         array('name' => 'refs', 'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'id' => 'integer'), 'max_items' => 20, 'description' => 'Records the task is about, as objects of {type, id}: order, product, product_group, offer, cart_quote, contact, user_account, erp_account, invoice, waybill, label, receipt, edoc, erp_quote, form, calendar_event, booking, file, page or message.'),
-        array('name' => 'force', 'in' => 'body', 'type' => 'bool', 'description' => 'Hand the work over even though somebody on it is away on those days. Refused unless the owner may override the board.'),
+        array('name' => 'force', 'in' => 'body', 'type' => 'bool', 'description' => 'Hand it over though somebody on it is away then. Refused unless the owner may override the board.'),
         array('name' => 'blocked_by', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 20, 'description' => 'Ids of the tasks this one cannot start before; replaces the list (links to tasks the owner cannot see are kept). A list that would make tasks wait for each other is refused with 422. Not enforced: a blocked task can still be started.'),
     );
 
@@ -668,7 +668,7 @@ function ws_api_routes()
                 array('name' => 'keep_links', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'With archived false: its guest and share links work again instead.'),
                 array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about. Sent together with customer_id (one alone is refused unless it clears); null or empty, or customer_id 0, takes the customer off.'),
                 array('name' => 'customer_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The id of that record. With the user role, a contact must be filed in one of the owner\'s contact groups. Left out with customer_type, the customer is left alone.'),
-                array('name' => 'watch', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the events of the channel\'s records (its customer, its tasks) are written in it, the settings drawer\'s switch. A public or private channel only: a discussion or a guest\'s room is refused with 422.'),
+                array('name' => 'watch', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the events of the channel\'s records (its customer, its tasks) are written in it. A public or private channel only: a discussion or a guest\'s room is refused with 422.'),
                 array('name' => 'agent_channel', 'in' => 'body', 'type' => 'bool', 'description' => 'Channel settings\' Agent channel switch, as /agent-channel on|off: its decisions and tasks stay apart from the other channels\' unless asked for. A line in the channel names who switched it; the state it has already changes nothing. A discussion follows its channel and is refused with 422.'),
             ),
         ),
@@ -3089,7 +3089,7 @@ function ws_api_routes()
             'returns'     => 'WorkspaceFlow',
             'status'      => 201,
             'summary'     => 'Draft a flow',
-            'description' => 'Starts a new draft flow of the owner of the application. For staff in the team, else 403. A draft never runs, so an application key or an OAuth connection may write one. Its problems are listed in the answer, a dry run\'s too. A draft is at most ' . (int) (WS_FLOW_GRAPH_BYTES / 1024) . ' KB of JSON, a published flow at most ' . WS_FLOW_MAX_NODES . ' boxes, one person at most ' . WS_FLOW_MAX_PER_OWNER . ' flows. Send an Idempotency-Key.',
+            'description' => 'Starts a new draft flow of the owner of the application. For staff in the team, else 403. A draft never runs, so any application may write one. Its problems are listed in the answer, a dry run\'s too. A draft is at most ' . (int) (WS_FLOW_GRAPH_BYTES / 1024) . ' KB of JSON, a published flow at most ' . WS_FLOW_MAX_NODES . ' boxes, one person at most ' . WS_FLOW_MAX_PER_OWNER . ' flows. Send an Idempotency-Key.',
             'details'     => 'As the flow canvas does; an assistant can lay a process out for the person to look at and publish. The Idempotency-Key keeps a retried call from creating two flows. Leave rules and variables are written to the draft it makes, with POST /workspace/flows/{id} or a declare of POST /workspace/flows/{id}/patch. answers, the value of each setting type: channel (a channel id), person (a list of up to 20 user ids, every assignee, approver and person told), time (HH:MM), url (http or https), address (e-mail addresses separated by commas), text (the words a post box posts, at most 4000 characters), table (a workflow table id), page (a list page id open to everyone), group (a contact group id), subject (an e-mail subject, at most 250 characters), day (a day of the week, 1 Monday to 7 Sunday), form (the page id of a form whose submissions the owner may read), cells (which answer goes into which column of the table: an object of column id and form field id, at least one), roles (which column is which: an object with every key of the template\'s roles, the value a column id of the table, or for a role with of the key of a choice of that status column; none twice), place (the id of one of the template\'s places, where a post goes). A table must be one the owner reads, and may change when the template\'s boxes add or change rows. Whether the owner may write in the channel or assign the people is checked when the person publishes. ' . $flow_details,
             'params'      => array_merge(array(
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 160, 'description' => 'What the flow is called. Required, except with template (then the template\'s title).'),
@@ -3111,11 +3111,11 @@ function ws_api_routes()
             'dry_run'      => true,
             'returns'      => 'WorkspaceFlow',
             'summary'      => 'Change a flow\'s draft',
-            'description'  => 'Changes only the fields sent, on a flow the owner may change (access edit): its name, its home channel, or nodes, edges and notes, each replacing that part of the draft whole; a part left out is kept. A draft saved meanwhile since draft_rev is refused with 409 changed_meanwhile; the answer carries the new draft_rev. A live flow runs its published version until the draft is published again. An application key or an OAuth connection may change a draft, but channel_id of a flow published once only from a team devices session, else 403 forbidden.',
+            'description'  => 'Changes only the fields sent, on a flow the owner may change (access edit): its name, its home channel, or nodes, edges and notes, each replacing that part of the draft whole. A draft saved meanwhile since draft_rev is refused with 409 changed_meanwhile; the answer carries the new draft_rev. A live flow runs its published version until the draft is published again. An application key or an OAuth connection may change a draft, but channel_id of a flow published once only from a team devices session, else 403 forbidden.',
             'details'      => 'Access edit: their own, or one shared with them at edit, whose home channel only its owner moves. draft_rev is the one the flow was read at; a save from another screen or device meanwhile is refused. The home channel is not part of the draft: it changes at once and decides who may start the flow and where its new runs open their tasks, so moving a flow published once to another home is the person\'s own, from a team devices session (a Bearer token from POST /auth/login). Runs already going keep the channel they started in. PATCH is accepted beside POST. ' . $flow_details,
             'params'       => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'draft_rev', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The draft_rev the flow was read at.'),
+                array('name' => 'draft_rev', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The draft_rev read.'),
             ), $flow_fields),
         ),
 
@@ -3968,10 +3968,17 @@ function ws_api_routes()
  */
 function ws_api_routes_for_request($routes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_wider.php');
+
     foreach ($routes as $index => $route) {
         if (!preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans|(channels|tasks)/\{id\}/changes$)#', $route['path'])) {
             $routes[$index]['params'][] = array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1,
-                'description' => 'Claude\'s key only: your request; without it public channels alone.');
+                'description' => 'Claude only: the request you work on.');
+
+            if (($route['method'] !== 'GET') && ws_api_claude_wider_carries($route)) {
+                $routes[$index]['params'][] = array('name' => 'wider', 'in' => 'query', 'type' => 'bool',
+                    'description' => 'With request: more people see it, as asked.');
+            }
         }
     }
 

@@ -3024,6 +3024,8 @@
     "Claude writes its daily summary to this channel.": "Claude günlük özetini bu kanala yazar.",
     "Claude wrote a document": "Claude bir belge yazdı",
     "Claude wrote a live page": "Claude bir canlı sayfa yazdı",
+    "Claude wrote for the whole team for {var:1}, asked here.": "Claude, burada istenmesi üzerine {var:1} için tüm ekibin gördüğü bir yere yazdı.",
+    "Claude wrote in {var:1} for {var:2}, asked here.": "Claude, burada istenmesi üzerine {var:2} için {var:1} kanalına yazdı.",
     "Claude · connected": "Claude · bağlı",
     "Claude · not connected": "Claude · bağlı değil",
     "Claude's key could not be made.": "Claude'un anahtarı oluşturulamadı.",

@@ -703,6 +703,221 @@ function ws_api_claude_reader($viewer)
 }
 
 /**
+ * A read of the site's records for a request: ws_api_claude_asker_reads().
+ * A general write of Claude's for a request needs both rights: the one of
+ * the application's owner it runs with, and the one of the person who asked,
+ * read from the request's own row. Every Workspace write can be rehearsed,
+ * so it is rehearsed as that person first, and ends here when they may not.
+ * A request nobody asked has the owner's right alone. Then whether more
+ * people would read it than the place it was asked in (api_claude_wider.php).
+ *
+ * @param array $route
+ * @param array $params the validated input
+ */
+function ws_api_claude_asker_stop($route, $params)
+{
+    $named = ws_api_claude_request_named();
+    ws_api_claude_job_stop($route, $params, $named);
+
+    if ($route['method'] === 'GET') {
+        ws_api_claude_asker_reads($route, $named);
+
+        return;
+    }
+
+    // A job's changes are asked of its gate for the person it runs for.
+    if ($route['id'] === 'workspace.assist_jobs.changes.propose') {
+        return;
+    }
+
+    if (!in_array('request', array_column((array) $route['params'], 'name'), true) || !ws_api_is_claude()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_wider.php');
+
+    if ($named <= 0) {
+        if (ws_api_claude_general_memory($route, $params)) {
+            api_fail(404, 'not_found', ws_api_claude_request_text());
+        }
+
+        return;
+    }
+
+    $owner_id = (int) (api_current_app()['owner']['id'] ?? 0);
+    $place = ws_api_claude_read_place($named, $owner_id, true);
+
+    ws_api_claude_right_stop($route, $params, $place['asker'], $owner_id);
+    ws_api_claude_wider_stop($route, $params, $place);
+}
+
+/**
+ * The number of a flow job's request reaches what the job's token does: a
+ * call that names it and carries no token passes the job's gate, so a kind
+ * its box has switched off stays closed either way. The routes of the
+ * request itself are called without the token and keep their own rules.
+ *
+ * @param array $route
+ * @param array $params the validated input
+ * @param int   $named  ws_api_claude_request_named()
+ */
+function ws_api_claude_job_stop($route, $params, $named)
+{
+    if (($named <= 0) || (strpos((string) $route['path'], '/workspace/claude/') === 0) || !ws_api_is_claude()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+
+    if (ws_assist_api_job()) {
+        return;
+    }
+
+    $row = db_item("SELECT assist_job_id, note_text FROM ws_ai_requests WHERE id = '" . (int) $named . "' AND assist_job_id > 0" . ws_claude_only());
+
+    if (!is_array($row)) {
+        return;
+    }
+
+    // Closed or held by somebody else: answered as any such number.
+    ws_api_claude_read_place($named, (int) (api_current_app()['owner']['id'] ?? 0), $route['method'] !== 'GET');
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job || !ws_assist_job_token_open((string) $job['status'])) {
+        api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
+    }
+
+    // A review of a job's changes looks at them and works on no record.
+    ws_assist_api_gate($job, $route, $params, !ws_assist_second_is($row));
+}
+
+/**
+ * A read of the site's records - an order, a customer, an invoice, a report
+ * - made for a request asks both rights as well: the key's permissions,
+ * capped by what the person who asked may do, and their rows, as it runs as
+ * them. The Workspace's own reads are narrowed to the request's place
+ * instead (ws_api_claude_reader()); a route with a request of its own keeps
+ * its rule. A flow job's token names its request, and the read runs as the
+ * person the job is for.
+ *
+ * @param array $route
+ * @param int   $named ws_api_claude_request_named()
+ */
+function ws_api_claude_asker_reads($route, $named)
+{
+    if (!ws_api_is_claude() || ((string) $route['scope'] === '') || (strpos((string) $route['path'], '/workspace/') === 0)
+        || in_array('request', array_column((array) $route['params'], 'name'), true)) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    $job = ws_assist_api_job();
+
+    if (($named <= 0) && !$job) {
+        return;
+    }
+
+    $app = api_current_app();
+    $asker_id = $job ? (int) $job['actor_id'] : ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
+
+    if (($asker_id <= 0) || ($asker_id === (int) ($app['owner']['id'] ?? 0))) {
+        return;
+    }
+
+    $asker = api_load_owner($asker_id);
+    $scopes = $asker ? api_effective_scopes(api_current_scopes(), $asker) : array();
+
+    if (!api_has_scope($scopes, api_route_scope($route, $scopes))) {
+        api_fail(403, 'asker_may_not', lang('The person who asked may not do this, or what it is about is not there.'));
+    }
+
+    api_current_app(array('owner' => $asker) + $app);
+    api_current_scopes($scopes);
+}
+
+/**
+ * Ends a write the person who asked may not do themselves.
+ *
+ * @param array $route
+ * @param array $params
+ * @param int   $asker_id
+ * @param int   $owner_id
+ */
+function ws_api_claude_right_stop($route, $params, $asker_id, $owner_id)
+{
+    if (($asker_id <= 0) || ($asker_id === $owner_id)) {
+        return;
+    }
+
+    $asker = api_load_owner($asker_id);
+    $answer = $asker ? ws_api_claude_rehearsed($route, $params, $asker) : array('status' => 403, 'body' => null);
+
+    if ($answer['status'] < 400) {
+        return;
+    }
+
+    if ($answer['status'] >= 500 && !$answer['body']) {
+        api_fail_server();
+    }
+
+    if (!in_array($answer['status'], array(403, 404), true)) {
+        api_send($answer['status'], $answer['body'], (string) ($answer['body']['error']['code'] ?? ''));
+    }
+
+    // Refused to everybody in the same words - a thing no application does,
+    // a tool that is switched off - is not about the person who asked.
+    if ($answer['status'] === 403) {
+        $owner = ws_api_claude_rehearsed($route, $params, api_current_app()['owner']);
+        $said = $answer['body']['error']['message'] ?? null;
+
+        if (($owner['status'] === 403) && ($said !== null) && ($said === ($owner['body']['error']['message'] ?? null))) {
+            return;
+        }
+    }
+
+    api_fail(403, 'asker_may_not', lang('The person who asked may not do this, or what it is about is not there.'));
+}
+
+/**
+ * The answer a write would get as another person, with the permissions of
+ * the application their rights allow, from a rehearsal: nothing is written,
+ * sent or logged.
+ *
+ * @param array $route
+ * @param array $params
+ * @param array $person api_load_owner()
+ * @return array status, body
+ */
+function ws_api_claude_rehearsed($route, $params, $person)
+{
+    $app = api_current_app();
+    $dry_run = api_dry_run_requested();
+    $headers = api_extra_headers();
+    $capture = api_send_capture();
+    $scopes = api_current_scopes();
+
+    api_current_app(array('owner' => $person) + $app);
+    api_current_scopes(api_effective_scopes($scopes, $person));
+    api_dry_run_requested(true);
+    api_send_capture(true);
+
+    try {
+        api_require_route($route);
+        call_user_func($route['handler'], $params);
+
+        return array('status' => 500, 'body' => null);
+    } catch (ApiAnswerCaptured $answer) {
+        return array('status' => $answer->status, 'body' => $answer->body);
+    } finally {
+        api_send_capture($capture);
+        api_dry_run_requested($dry_run);
+        api_extra_headers($headers);
+        api_current_scopes($scopes);
+        api_current_app($app);
+    }
+}
+
+/**
  * What a general call of Claude's key reaches when it names no request: the
  * public channels alone. The one place this rule stands in; null leaves
  * such a call the whole reach of the application's owner.
@@ -715,13 +930,30 @@ function ws_api_claude_unnamed_place()
 }
 
 /**
- * The request a general call of Claude's names, 0 for none.
+ * The request a general call of Claude's names, 0 for none. The token of a
+ * flow's job names the job's open request.
  *
  * @return int
  */
 function ws_api_claude_request_named()
 {
-    return (int) (api_request_input()['request'] ?? 0);
+    static $of_job = array();
+
+    $named = (int) (api_request_input()['request'] ?? 0);
+
+    if (($named > 0) || !ws_api_is_claude()) {
+        return $named;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    $job_id = (int) (ws_assist_api_job()['id'] ?? 0);
+
+    if (($job_id > 0) && !isset($of_job[$job_id])) {
+        $of_job[$job_id] = (int) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only()
+            . " ORDER BY status = 'running' DESC, id DESC LIMIT 1");
+    }
+
+    return ($job_id > 0) ? $of_job[$job_id] : $named;
 }
 
 /**
@@ -777,8 +1009,10 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
 
-    if (isset($places[$request_id])) {
-        return $places[$request_id];
+    $key = (int) $request_id . ':' . (int) $owner_id;
+
+    if (isset($places[$key])) {
+        return $places[$key];
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
@@ -794,10 +1028,10 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        return $places[$request_id] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true);
+        return $places[$key] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']);
     }
 
-    return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;
+    return $places[$key] = array('request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']) + $place;
 }
 
 /**

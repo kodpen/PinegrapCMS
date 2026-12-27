@@ -35,14 +35,20 @@ define('WS_API_FILE_CONTENT_MAX', 1048576);
  */
 function ws_api_viewer()
 {
-    static $viewer = null;
+    static $viewers = array();
 
-    if ($viewer === null) {
-        $app = api_current_app();
+    // By person: a write of Claude's is rehearsed as the one who asked
+    // (ws_api_claude_asker_stop()).
+    $owner = (array) (api_current_app()['owner'] ?? array());
+    $key = (int) ($owner['id'] ?? 0);
+
+    if (!isset($viewers[$key])) {
         // Records are named by the application's scopes, not by its owner's
         // rights alone (change_scopes.php).
-        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
+        $viewers[$key] = ws_api_reader(ws_viewer($owner));
     }
+
+    $viewer = $viewers[$key];
 
     if (!$viewer['member']) {
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
