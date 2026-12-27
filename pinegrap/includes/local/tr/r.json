@@ -1134,6 +1134,7 @@
     "Refuse new sign-ins when the limit is full": "Sınır doluyken yeni girişi reddet",
     "Refuse the listed countries": "Listedeki ülkeleri reddet",
     "Refused": "Reddedildi",
+    "Refused by the site": "Sitenin reddettiği",
     "Refused calls": "Reddedilen çağrılar",
     "Refused: {var:1}.": "Reddedildi: {var:1}.",
     "Refuses 1 country": "1 ülkeyi reddeder",

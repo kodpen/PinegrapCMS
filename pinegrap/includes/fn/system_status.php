@@ -5555,6 +5555,26 @@ function get_system_status_checks()
             'An account of this site has the number the Site keeper works under, so the Site keeper cannot be set up. Make a new account for that person and delete this one.',
             lang(array('string' => 'Account {var:1}', 'vars' => PG_SITE_KEEPER_ID))
         );
+    } elseif (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_site_keepers')
+        && (db_value("SELECT id FROM ws_site_keepers WHERE living = 1 AND allowed_at > 0") > 0)) {
+
+        // A keeper that works and whose mails reach nobody. The Workspace is
+        // loaded only on a site that has one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+        if (ws_keeper_report_problem(ws_site_keeper()) !== '') {
+            $output .= $makeIcon(
+                'bi-envelope-x',
+                'fg-warning',
+                'Site Keeper',
+                'The Site keeper has no report address, so nobody gets its mails.',
+                lang('No address'),
+                'settings_workspace_assistants.php'
+            );
+        }
     }
 
     // Workspace memory records that hold what memory does not keep
