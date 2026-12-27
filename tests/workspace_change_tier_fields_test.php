@@ -81,7 +81,7 @@ function test_workspace_change_tier_fields_are_chosen_by_name()
 	$free = array(
 		'product'     => 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category enabled'
 			. ' weight length width height out_of_stock_message minimum_quantity maximum_quantity maximum_quantity_scope maximum_quantity_days order_receipt_message'
-			. ' custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes images options address hs_code origin_country shelf primary_weight_points'
+			. ' custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes images image_alts options address hs_code origin_country shelf primary_weight_points'
 			. ' secondary_weight_points container_required preparation_time default_quantity gift_card_email_subject gift_card_email_format gift_card_email_body'
 			. ' add_comment add_comment_page_id add_comment_name add_comment_message'
 			. ' add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type quantity group_ids',
