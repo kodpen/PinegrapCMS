@@ -92,6 +92,8 @@ function ws_side_screen($script)
         'settings_workspace_team.php'       => 'settings',
         'settings_workspace_assistants.php' => 'settings',
         'settings_workspace_channels.php'   => 'settings',
+        // Opened from its row there (site_keeper_card.php).
+        'site_keeper.php'             => 'settings',
         // A template is written from the settings (templates.php).
         'workspace_template.php'      => 'settings',
     );
