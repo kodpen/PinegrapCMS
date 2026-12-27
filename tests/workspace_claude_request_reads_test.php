@@ -48,7 +48,7 @@ function workspace_claude_request_reads_viewer($call)
 			. 'function db_item($sql) { preg_match("/id = \'(\d+)\'/", $sql, $id); $row = $GLOBALS["wcrr"]["requests"][(int) $id[1]] ?? null;'
 			. ' return ($row && ($row["agent"] === "claude") && in_array($row["status"], array("queued", "sent", "running"), true) && (strpos($sql, "agent = \'claude\'") !== false) && (strpos($sql, "status IN (\'queued\', \'sent\', \'running\')") !== false)) ? $row : false; }';
 
-		foreach (array('ws_api_claude_reader', 'ws_api_claude_read_place') as $function) {
+		foreach (array('ws_api_claude_reader', 'ws_api_claude_request_named', 'ws_api_claude_read_place') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
 
@@ -114,7 +114,6 @@ function test_workspace_claude_request_reads_who_is_not_touched()
 	$person = array('id' => 5, 'member' => true);
 
 	pg_assert_same($person, workspace_claude_request_reads_viewer(array('claude' => false)), 'a person signed in through the application, another application');
-	pg_assert_same($person, workspace_claude_request_reads_viewer(array('method' => 'POST')), 'a write');
 	pg_assert_same($person, workspace_claude_request_reads_viewer(array('path' => '/workspace/claude/requests/{id}/brief')), 'the routes of a request itself');
 	pg_assert_contains('return ws_api_claude_reader($viewer);', pg_test_function_source('ws_api_viewer'), 'the one reader every handler takes');
 }
@@ -127,7 +126,7 @@ function test_workspace_claude_request_reads_the_parameter()
 		$param = array_values(array_filter($route['params'], function ($param) {
 			return $param['name'] === 'request';
 		}));
-		$general = ($route['method'] === 'GET') && !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers)#', $route['path']);
+		$general = !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans)#', $route['path']);
 
 		pg_assert_same($general ? 1 : 0, count($param), $route['id']);
 		$named += $general ? 1 : 0;
@@ -137,11 +136,11 @@ function test_workspace_claude_request_reads_the_parameter()
 		}
 	}
 
-	pg_assert_true($named > 100, 'every general read');
+	pg_assert_true($named > 100, 'every general read and write');
 
 	$text = ws_claude_routine_text('https://example.test', 'v');
-	pg_assert_contains('Send request={id}, this request\'s id, with every GET under', $text);
-	pg_assert_contains('without it only public channels are', $text, 'and why');
+	pg_assert_contains('Send request={id}, this request\'s id, in the address of', $text);
+	pg_assert_contains('and without it only public channels.', $text, 'and why');
 }
 
 // The records of person 5: task and note 1 of a public channel, 2 of the
@@ -224,4 +223,118 @@ function test_workspace_claude_request_reads_a_change_told()
 	pg_assert_true(ws_ai_change_told(workspace_claude_request_reads_asker(array()), array('type' => 'product', 'record_id' => 3)), 'a record of the shop keeps the asker\'s right');
 	pg_assert_true(ws_ai_change_told(workspace_claude_request_reads_asker(array('task' => 3)), array('type' => 'task', 'record_id' => 3)), 'the request\'s own task');
 	pg_assert_true(ws_ai_change_told(workspace_claude_request_reads_asker(array()), array('type' => 'task', 'record_id' => 0)), 'a new record');
+}
+
+// The rules a write of Claude's keeps besides its place, over a call of
+// Claude's that names request $GLOBALS['wcrr_named'].
+function workspace_claude_request_reads_writes()
+{
+	static $loaded = false;
+
+	if ($loaded) {
+		return;
+	}
+
+	$loaded = true;
+	$source = "namespace wcrr_writes_test;\n"
+		. 'function api_request_input() { return array("request" => $GLOBALS["wcrr_named"]); }'
+		. 'function api_current_route() { return array("params" => $GLOBALS["wcrr_params"]); }'
+		. 'function ws_api_is_claude() { return $GLOBALS["wcrr_claude"]; }'
+		. 'function ws_claude_schema_ready() { return true; }'
+		. 'function ws_claude_channel_allowed($channel) { return $channel["id"] !== 6; }'
+		. 'function ws_viewer_answers_others($rights) { return \ws_viewer_answers_others($rights); }'
+		. 'function lang($text) { return $text; }'
+		. 'function api_fail($status, $code, $message) { throw new \RuntimeException($status . " " . $message); }'
+		. 'function db_values($sql) { $GLOBALS["wcrr_sql"] = $sql; return array("7"); }';
+
+	foreach (array('ws_api_claude_request_named', 'ws_api_claude_request_missing', 'ws_api_own_things_stop', 'ws_api_claude_channel_stop', 'ws_claude_running_message_ids') as $function) {
+		$source .= "\n" . pg_test_function_source($function);
+	}
+
+	eval($source);
+}
+
+function workspace_claude_request_reads_stopped($call)
+{
+	try {
+		$call();
+	} catch (RuntimeException $error) {
+		return $error->getMessage();
+	}
+
+	return '';
+}
+
+// A call without the number is told to send it, in words that say nothing of
+// what it asked for; a call that names one, another application and a route
+// that takes none are told nothing.
+function test_workspace_claude_request_reads_names_the_missing_number()
+{
+	workspace_claude_request_reads_writes();
+	$told = function ($named, $claude = true, $params = array(array('name' => 'request'))) {
+		$GLOBALS['wcrr_named'] = $named;
+		$GLOBALS['wcrr_claude'] = $claude;
+		$GLOBALS['wcrr_params'] = $params;
+
+		return wcrr_writes_test\ws_api_claude_request_missing();
+	};
+
+	pg_assert_contains('send request, the id of the request you work on, and try again', $told(0));
+	pg_assert_same('', $told(11), 'named');
+	pg_assert_same('', $told(0, false), 'not Claude\'s own key');
+	pg_assert_same('', $told(0, true, array()), 'a route that takes no request');
+	pg_assert_contains('ws_api_claude_request_missing()', pg_test_function_source('api_fail_not_found'), 'every "not found" of the API');
+}
+
+// The person's own things: from their own talk alone. A channel closed to
+// Claude takes no write of its key.
+function test_workspace_claude_request_reads_own_things_and_closed_channels()
+{
+	workspace_claude_request_reads_writes();
+	$own = function ($viewer) {
+		return workspace_claude_request_reads_stopped(function () use ($viewer) {
+			wcrr_writes_test\ws_api_own_things_stop($viewer);
+		});
+	};
+
+	pg_assert_same('', $own(array('id' => 5)), 'a person');
+	pg_assert_same('', $own(workspace_claude_request_reads_asker(array('alone' => true))), 'their own talk');
+	pg_assert_contains('403 ', $own(workspace_claude_request_reads_asker(array())), 'an answer others read');
+
+	$closed = function ($id, $claude) {
+		$GLOBALS['wcrr_claude'] = $claude;
+
+		return workspace_claude_request_reads_stopped(function () use ($id) {
+			wcrr_writes_test\ws_api_claude_channel_stop(array('id' => $id));
+		});
+	};
+
+	pg_assert_contains('403 ', $closed(6, true));
+	pg_assert_same('', $closed(1, true));
+	pg_assert_same('', $closed(6, false), 'another application');
+
+	foreach (array('ws_api_channel_or_404', 'ws_api_label_or_404', 'ws_api_labels_list', 'ws_api_labels_create', 'ws_api_task_fields_channel', 'ws_api_messages_react') as $function) {
+		pg_assert_contains('ws_api_claude_channel_stop(', pg_test_function_source($function), $function);
+	}
+
+	foreach (array('ws_api_note_groups_create', 'ws_api_note_groups_order', 'ws_api_saved_replies_create') as $function) {
+		pg_assert_contains('ws_api_own_things_stop($viewer)', pg_test_function_source($function), $function);
+	}
+
+	foreach (array('ws_api_note_groups_own', 'ws_api_note_groups_shared_ids', 'ws_api_note_groups_reached', 'ws_api_note_group_owned_or_404', 'ws_api_saved_reply_or_404', 'ws_api_saved_replies_list', 'ws_api_scheduled_message_mine_or_404') as $function) {
+		pg_assert_contains('ws_viewer_answers_others($viewer)', pg_test_function_source($function), $function);
+	}
+}
+
+// What Claude makes in a channel - a canvas, a live page, an agent question -
+// stands under the request it names, not under any other that runs there.
+function test_workspace_claude_request_reads_makes_for_the_named_request()
+{
+	workspace_claude_request_reads_writes();
+
+	foreach (array(11 => true, 0 => false) as $named => $held) {
+		$GLOBALS['wcrr_named'] = $named;
+		wcrr_writes_test\ws_claude_running_message_ids(30);
+		pg_assert_same($held, strpos($GLOBALS['wcrr_sql'], "AND id = '11'") !== false, 'request ' . $named);
+	}
 }

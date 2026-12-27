@@ -2194,11 +2194,22 @@ function ws_api_channel_or_404($viewer, $id)
     // The application Claude works through reads only where Claude may be
     // asked: a private channel's words leave the site only when its people
     // allowed it.
+    ws_api_claude_channel_stop($channel);
+
+    return $channel;
+}
+
+/**
+ * Stops the application Claude works through at a channel Claude may not be
+ * asked in (403).
+ *
+ * @param array $channel
+ */
+function ws_api_claude_channel_stop($channel)
+{
     if (ws_api_is_claude() && !ws_claude_channel_allowed($channel)) {
         api_fail(403, 'forbidden', lang('Claude may not be asked in this channel.'));
     }
-
-    return $channel;
 }
 
 function ws_api_messages_list($params)
@@ -3036,6 +3047,8 @@ function ws_api_messages_react($params)
     if (!$message || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
         api_fail_not_found(lang('Message'));
     }
+
+    ws_api_claude_channel_stop(ws_channel($message['channel_id']));
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
     $app_id = ws_api_writer_app_id();

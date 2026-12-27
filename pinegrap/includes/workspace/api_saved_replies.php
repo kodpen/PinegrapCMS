@@ -184,7 +184,7 @@ function ws_api_saved_reply_or_404($viewer, $id)
         ws_api_saved_reply_refuse(array('status' => 503, 'error' => 'not_ready'));
     }
 
-    $row = ws_saved_reply_find((int) $viewer['id'], (int) $id);
+    $row = ws_viewer_answers_others($viewer) ? null : ws_saved_reply_find((int) $viewer['id'], (int) $id);
 
     if ($row === null) {
         $row = ws_saved_reply_find((int) $viewer['id'], (int) $id, WS_SAVED_REPLY_TEAM);
@@ -220,7 +220,9 @@ function ws_api_saved_replies_list($params)
 {
     $viewer = ws_api_viewer();
     $scope = ws_saved_reply_scope($params['scope'] ?? null);
-    $out = array_map('ws_saved_reply_present', ws_saved_replies_rows((int) $viewer['id'], $scope));
+    // A person's own replies are not told in an answer others read.
+    $rows = (($scope === WS_SAVED_REPLY_PERSONAL) && ws_viewer_answers_others($viewer)) ? array() : ws_saved_replies_rows((int) $viewer['id'], $scope);
+    $out = array_map('ws_saved_reply_present', $rows);
 
     api_ok_list($out, ws_saved_reply_limit($scope), null, count($out));
 }
@@ -237,6 +239,11 @@ function ws_api_saved_replies_create($params)
     $viewer = ws_api_viewer();
     $data = ws_api_saved_reply_input($params);
     $scope = ws_saved_reply_scope($params['scope'] ?? null);
+
+    if ($scope === WS_SAVED_REPLY_PERSONAL) {
+        ws_api_own_things_stop($viewer);
+    }
+
     $checked = ws_saved_reply_save_check($viewer, $data, null, $scope);
 
     if (!$checked['ok']) {

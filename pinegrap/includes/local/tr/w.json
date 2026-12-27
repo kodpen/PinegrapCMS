@@ -3503,6 +3503,7 @@
     "Without a limit": "Sınırsız",
     "Without a login (link or outside service)": "Oturum açmadan (bağlantı ya da dış servis)",
     "Without a number, or when it cannot be queued, an e-mail goes in its place.": "Numara yoksa ya da mesaj kuyruğa eklenemezse yerine bir e-posta gider.",
+    "Without a request number only public channels are reached: send request, the id of the request you work on, and try again.": "İstek numarası olmadan yalnızca herkese açık kanallara ulaşılır: üzerinde çalıştığınız isteğin numarasını request ile gönderip yeniden deneyin.",
     "Without a return code the customer is told to send the goods to: {var:1}. Use the note only for what differs.": "İade kodu verilmezse müşteriye ürünleri şu adrese göndermesi söylenir: {var:1}. Notu yalnızca farklı bir durum varsa kullanın.",
     "Without a server name, campaigns leave through PHP mail() on this server.": "Sunucu adı olmadan kampanyalar bu sunucudaki PHP mail() ile çıkar.",
     "Without a server name, e-mail leaves through PHP mail() on this server.": "Sunucu adı yoksa e-posta bu sunucudaki PHP mail() ile gider.",

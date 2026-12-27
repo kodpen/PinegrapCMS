@@ -665,21 +665,62 @@ function ws_api_is_claude()
 }
 
 /**
- * The owner of Claude's application as the reader of one general read: with
- * the place its answer is written in, named by the read's request. A person
- * signed in through the application, a write and the routes of a request
- * itself are not touched.
+ * The owner of Claude's application as the reader of one general call, a
+ * read or a write: with the place its answer is written in, named by the
+ * call's request, so that it reaches what the readers of that answer may
+ * read. A person signed in through the application and the routes of a
+ * request itself are not touched.
  *
  * @param array $viewer ws_api_viewer()
  * @return array
  */
 function ws_api_claude_reader($viewer)
 {
-    if ((api_request_method() !== 'GET') || !ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
+    if (!ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
         return $viewer;
     }
 
-    return array('answers_in' => ws_api_claude_read_place((int) (api_request_input()['request'] ?? 0), (int) $viewer['id'])) + $viewer;
+    return array('answers_in' => ws_api_claude_read_place(ws_api_claude_request_named(), (int) $viewer['id'])) + $viewer;
+}
+
+/**
+ * The request a general call of Claude's names, 0 for none.
+ *
+ * @return int
+ */
+function ws_api_claude_request_named()
+{
+    return (int) (api_request_input()['request'] ?? 0);
+}
+
+/**
+ * What a "not found" adds for Claude's own key when the call named no
+ * request (api_fail_not_found()): the same whether the thing is there or
+ * not, so it tells nothing of it. '' for everybody else.
+ *
+ * @return string
+ */
+function ws_api_claude_request_missing()
+{
+    if ((ws_api_claude_request_named() > 0) || !ws_api_is_claude()
+        || !in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) {
+        return '';
+    }
+
+    return lang('Without a request number only public channels are reached: send request, the id of the request you work on, and try again.');
+}
+
+/**
+ * Stops what Claude makes among the asker's own things - a note group, a
+ * personal saved reply - where others read its answer (403).
+ *
+ * @param array $viewer ws_api_viewer()
+ */
+function ws_api_own_things_stop($viewer)
+{
+    if (ws_viewer_answers_others($viewer)) {
+        api_fail(403, 'forbidden', lang('A person\'s own things are reached only from their own talk with the assistant.'));
+    }
 }
 
 /**
@@ -730,7 +771,7 @@ function ws_api_claude_read_place($request_id, $owner_id)
 /**
  * The messages of the requests the routine is working on in a channel: a
  * claimed request asked by a message there, not one an asker's own session
- * holds.
+ * holds. A call that names its request has that one alone.
  *
  * @param int $channel_id
  * @return int[]
@@ -742,6 +783,9 @@ function ws_claude_running_message_ids($channel_id)
     }
 
     $own = (function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? ' AND claimed_device_id = 0' : '';
+
+    $named = ws_api_claude_request_named();
+    $own .= ($named > 0) ? " AND id = '" . $named . "'" : '';
 
     return array_map('intval', (array) db_values("SELECT message_id FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel_id . "' AND status = 'running' AND message_id > 0" . $own));

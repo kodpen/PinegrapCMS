@@ -665,7 +665,7 @@ function ws_api_routes()
                 array('name' => 'icon', 'in' => 'body', 'type' => 'enum', 'values' => array_keys(ws_channel_icon_choices()), 'nullable' => true, 'description' => 'A Bootstrap Icons class from the channel form\'s list; null or empty brings back the icon the kind gives.'),
                 array('name' => 'archived', 'in' => 'body', 'type' => 'bool'),
                 array('name' => 'keep_links', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'With archived false: its guest and share links work again instead.'),
-                array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about, with customer_id: contact, user_account or erp_account. Sent together with customer_id (one alone is refused unless it clears); null or empty, or customer_id 0, takes the customer off.'),
+                array('name' => 'customer_type', 'in' => 'body', 'type' => 'enum', 'values' => array('contact', 'user_account', 'erp_account'), 'nullable' => true, 'description' => 'The kind of record the channel is about. Sent together with customer_id (one alone is refused unless it clears); null or empty, or customer_id 0, takes the customer off.'),
                 array('name' => 'customer_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'The id of that record. With the user role, a contact must be filed in one of the owner\'s contact groups. Left out with customer_type, the customer is left alone.'),
                 array('name' => 'watch', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the events of the channel\'s records (its customer, its tasks) are written in it, the settings drawer\'s switch. A public or private channel only: a discussion or a guest\'s room is refused with 422.'),
                 array('name' => 'agent_channel', 'in' => 'body', 'type' => 'bool', 'description' => 'Channel settings\' Agent channel switch, as /agent-channel on|off: its decisions and tasks stay apart from the other channels\' unless asked for. A line in the channel names who switched it; the state it has already changes nothing. A discussion follows its channel and is refused with 422.'),
@@ -2352,14 +2352,14 @@ function ws_api_routes()
             'returns'     => 'WorkspaceTask',
             'status'      => 201,
             'summary'     => 'Create a task',
-            'description' => 'channel_id posts its card into that channel, as POST /workspace/channels/{id}/messages writes: as the application with an application key or an OAuth connection, as the person from a team devices session. warnings says what the assignment does to the people\'s days (over their capacity, not in the department); a clash with somebody\'s leave is refused with 422 unless force is sent by an owner who may override. Send an Idempotency-Key so a retry makes no second task.',
+            'description' => 'channel_id posts its card into that channel, as POST /workspace/channels/{id}/messages writes: as the application with a key or an OAuth connection, as the person from a team devices session. warnings says what it does to the people\'s days (over their capacity, not in the department); a clash with somebody\'s leave is refused with 422 unless force is sent by an owner who may override. Send an Idempotency-Key for retries.',
             'details'     => 'refs of type message name the message, note or decision the task comes from: the task opens it, and it shows the task to whoever may see it. checklist gives the task its steps, items of a checklist after its description (at most 500 characters each; the description with them at most 8000, 422 on checklist past that). column, labels and fields put the new task in a column of its channel\'s board, give it labels and its values of the channel\'s own fields, all checked before anything is written: column by its id from GET /workspace/channels/{id}/columns, needs channel_id; labels from GET /workspace/labels?channel_id=, an archived one refused; fields by GET /workspace/channels/{id}/task-fields. A refused value answers 422 on its parameter. column without status gives the task the column\'s status; a status sent beside a column of another status is refused (422 on column). The task is announced as workspace.task.created with its column, then workspace.task.labels_changed and workspace.task.fields_changed for the labels and values it was given.',
             'params'      => array_merge(array(
                 array('name' => 'channel_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The channel the task belongs to.'),
             ), $task_fields, array(
                 array('name' => 'checklist', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 100, 'description' => 'Its steps, one text each.'),
                 array('name' => 'column', 'in' => 'body', 'type' => 'string', 'max_length' => 12, 'description' => 'A column id of the channel\'s board, or a status key for its first column.'),
-                array('name' => 'labels', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Label ids, the team\'s or the channel\'s own, ' . WS_TASK_LABELS_MAX . ' at most.'),
+                array('name' => 'labels', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Label ids, ' . WS_TASK_LABELS_MAX . ' at most.'),
                 array('name' => 'fields', 'in' => 'body', 'type' => 'object', 'description' => 'Values of the channel\'s own task fields by field id, as POST /workspace/tasks/{id} takes them.'),
             )),
         ),
@@ -3090,12 +3090,12 @@ function ws_api_routes()
             'returns'     => 'WorkspaceFlow',
             'status'      => 201,
             'summary'     => 'Draft a flow',
-            'description' => 'Starts a new draft flow of the owner of the application. Building flows is for staff in the team: anybody else is refused with 403. A draft never runs, so an application key or an OAuth connection may write one. It may hold problems, which the answer lists instead of refusing it; a dry run answers them too. A draft is at most ' . (int) (WS_FLOW_GRAPH_BYTES / 1024) . ' KB of JSON, a published flow at most ' . WS_FLOW_MAX_NODES . ' boxes, one person at most ' . WS_FLOW_MAX_PER_OWNER . ' flows. Send an Idempotency-Key.',
+            'description' => 'Starts a new draft flow of the owner of the application. For staff in the team, else 403. A draft never runs, so an application key or an OAuth connection may write one. Its problems are listed in the answer, a dry run\'s too. A draft is at most ' . (int) (WS_FLOW_GRAPH_BYTES / 1024) . ' KB of JSON, a published flow at most ' . WS_FLOW_MAX_NODES . ' boxes, one person at most ' . WS_FLOW_MAX_PER_OWNER . ' flows. Send an Idempotency-Key.',
             'details'     => 'As the flow canvas does; an assistant can lay a process out for the person to look at and publish. The Idempotency-Key keeps a retried call from creating two flows. Leave rules and variables are written to the draft it makes, with POST /workspace/flows/{id} or a declare of POST /workspace/flows/{id}/patch. answers, the value of each setting type: channel (a channel id), person (a list of up to 20 user ids, every assignee, approver and person told), time (HH:MM), url (http or https), address (e-mail addresses separated by commas), text (the words a post box posts, at most 4000 characters), table (a workflow table id), page (a list page id open to everyone), group (a contact group id), subject (an e-mail subject, at most 250 characters), day (a day of the week, 1 Monday to 7 Sunday), form (the page id of a form whose submissions the owner may read), cells (which answer goes into which column of the table: an object of column id and form field id, at least one), roles (which column is which: an object with every key of the template\'s roles, the value a column id of the table, or for a role with of the key of a choice of that status column; none twice), place (the id of one of the template\'s places, where a post goes). A table must be one the owner reads, and may change when the template\'s boxes add or change rows. Whether the owner may write in the channel or assign the people is checked when the person publishes. ' . $flow_details,
             'params'      => array_merge(array(
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 160, 'description' => 'What the flow is called. Required, except with template (then the template\'s title).'),
-                array('name' => 'template', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'description' => 'The key of a ready-made flow (GET /workspace/flow-templates) whose boxes and arrows the draft gets; nodes, edges, notes and frames are refused beside it. A key not offered or not usable: 422 (field template).'),
-                array('name' => 'answers', 'in' => 'body', 'type' => 'object', 'description' => 'With template: the answers to its settings, keyed by setting type (channel, person, time, url, address, text, table, page, group, subject, day, form, cells, roles, place); person a list of user ids, cells an object {COLUMN_ID: FORM_FIELD_ID}, roles an object {ROLE: COLUMN_ID or CHOICE_KEY}, the others one value. Sent, every setting must be answered (else 422, field answers.TYPE); a table or form out of the owner\'s reach is refused with 403; left out, the template\'s own values.'),
+                array('name' => 'template', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'description' => 'The key of a ready-made flow (GET /workspace/flow-templates) the draft is made from; nodes, edges, notes and frames are refused beside it. Not usable: 422.'),
+                array('name' => 'answers', 'in' => 'body', 'type' => 'object', 'description' => 'With template: the answers to its settings, keyed by setting type (channel, person, time, url, address, text, table, page, group, subject, day, form, cells, roles, place); person a list of user ids, cells an object {COLUMN_ID: FORM_FIELD_ID}, roles an object {ROLE: COLUMN_ID or CHOICE_KEY}, the others one value. Sent, every setting must be answered (else 422, field answers.TYPE); a table or form out of the owner\'s reach: 403; left out, the template\'s own values.'),
             // Leave rules are written to a draft that exists (the update).
             ), array_values(array_filter(array_slice($flow_fields, 1), function ($field) {
                 return !in_array($field['name'], array('leave', 'variables'), true);
@@ -3959,9 +3959,9 @@ function ws_api_routes()
 }
 
 /**
- * The routes with the request a general read is made for as an optional
- * parameter of every GET, for Claude's own key (ws_api_claude_reader()): not
- * on the routes of a request itself, nor of an agent's own. Pure.
+ * The routes with the request a general read or write is made for as an
+ * optional parameter, for Claude's own key (ws_api_claude_reader()): not on
+ * the routes of a request itself, nor of an agent's own. Pure.
  *
  * @param array[] $routes
  * @return array[]
@@ -3969,9 +3969,9 @@ function ws_api_routes()
 function ws_api_routes_for_request($routes)
 {
     foreach ($routes as $index => $route) {
-        if (($route['method'] === 'GET') && !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers)#', $route['path'])) {
+        if (!preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans)#', $route['path'])) {
             $routes[$index]['params'][] = array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1,
-                'description' => 'Claude\'s own key only: the request this read is for. Without it public channels alone are read.');
+                'description' => 'Claude\'s key only: your request; without it public channels alone.');
         }
     }
 

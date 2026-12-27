@@ -142,6 +142,7 @@ function ws_assist_claude_handover_text($parts)
         empty($changes)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
+        '- Send request=' . $request . ' with every call under /workspace too, reads and writes: it reaches what the readers of your answer may read.',
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
         '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
         '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',

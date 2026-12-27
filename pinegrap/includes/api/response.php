@@ -965,7 +965,17 @@ function api_fail_not_found($what = '') {
 
 	}
 
-	api_fail(404, 'not_found', lang(array('string' => '{var:1} not found.', 'vars' => $what)));
+	$message = lang(array('string' => '{var:1} not found.', 'vars' => $what));
+
+	// Claude's own key without the number of the request it works on is told
+	// to send it (includes/workspace/api_claude.php).
+	if (function_exists('ws_api_claude_request_missing')) {
+
+		$message = trim($message . ' ' . ws_api_claude_request_missing());
+
+	}
+
+	api_fail(404, 'not_found', $message);
 
 }
 

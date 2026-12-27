@@ -2192,10 +2192,10 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read. Send request={id}, this request's id, with every GET under
-      /workspace but those under /workspace/claude, as the site then gives what
-      the readers of your answer may read: without it only public channels are
-      read. Others may read your answer: something may have been left out, so
+      key may read. Send request={id}, this request's id, in the address of
+      every call under /workspace, reads and writes, but those under
+      /workspace/claude: the call then reaches what the readers of your answer
+      may read, and without it only public channels. Others may read your answer: something may have been left out, so
       never guess at it, and when you did not find what was asked for say that
       the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
