@@ -293,21 +293,42 @@ function ws_keeper_made_already($job, $change)
 }
 
 /**
+ * What else holds a change that everything above let through: one line for
+ * each further check, the first that answers a code. Its sentence stands in
+ * ws_keeper_why_said(). A check that costs a request to an assistant is asked
+ * while $last is false, as the last look comes with the change taken.
+ *
+ * @param array $job    ws_assist_jobs row, read now
+ * @param array $change ws_ai_changes row; id 0 for one that is not stored yet
+ * @param array $duty   ws_keeper_plan_duty(), read now
+ * @param int   $now
+ * @param bool  $last
+ * @return string '' or a code
+ */
+function ws_keeper_held_more($job, $change, $duty, $now, $last)
+{
+    return '';
+}
+
+/**
  * Why a change of a keeper's job is not written now, by a code; '' where it
  * may be. Everything is read anew.
  *
  * @param array $job    ws_assist_jobs row
  * @param array $change ws_ai_changes row
  * @param int   $now
+ * @param bool  $last   right before the write, the change taken already
  * @return string '' | proposes (the duty only proposes this) | stopped | trial | permission | words | open | made | unread | changed | replaced
  */
-function ws_keeper_apply_why($job, $change, $now)
+function ws_keeper_apply_why($job, $change, $now, $last = false)
 {
     $keeper = ws_site_keeper();
     $kept = ws_assist_job((int) $job['id']);
 
     // The job as it is now: a person or the end of its run may have ended it.
-    if (!ws_keeper_duty_of($keeper, $job) || !$kept || ((string) $kept['status'] !== 'running')
+    $duty = ws_keeper_duty_of($keeper, $job);
+
+    if (!$duty || !$kept || ((string) $kept['status'] !== 'running')
         || !ws_flow_run_open((string) db_value("SELECT status FROM ws_flow_runs WHERE id = '" . (int) $job['run_id'] . "'"))) {
         return 'stopped';
     }
@@ -339,7 +360,7 @@ function ws_keeper_apply_why($job, $change, $now)
     }
 
     if ((int) $change['record_id'] <= 0) {
-        return '';
+        return ws_keeper_held_more($kept, $change, $duty, $now, $last);
     }
 
     $read = (array) ((json_decode((string) $kept['config'], true) ?: array())['keeper_read'] ?? array());
@@ -353,7 +374,7 @@ function ws_keeper_apply_why($job, $change, $now)
     }
 
     return ws_keeper_replaced($change, (array) db_items("SELECT fields, snapshot FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
-        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200"), $marks) ? 'replaced' : '';
+        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200"), $marks) ? 'replaced' : ws_keeper_held_more($kept, $change, $duty, $now, $last);
 }
 
 /**
@@ -409,7 +430,7 @@ function ws_keeper_write_refused($change)
         return '';
     }
 
-    $why = ws_keeper_apply_why($job, $change, time());
+    $why = ws_keeper_apply_why($job, $change, time(), true);
     $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission'));
 
     if ($said !== '') {

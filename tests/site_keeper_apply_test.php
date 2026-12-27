@@ -108,8 +108,8 @@ function test_site_keeper_apply_what_stops_a_change()
 
 function test_site_keeper_apply_every_reason_has_its_words()
 {
-	preg_match_all('/return (?:[^;]*? \? )?\'([a-z]+)\'(?: : \'([a-z]*)\')?;/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved'), $found);
-	$codes = array_diff(array_unique(array_filter(array_merge($found[1], $found[2]))), array('proposes'));
+	preg_match_all('/(?:\\? |return |: )\'([a-z]+)\'/', pg_test_function_source('ws_keeper_apply_why') . pg_test_function_source('ws_keeper_record_moved') . pg_test_function_source('ws_keeper_held_more'), $found);
+	$codes = array_diff(array_unique($found[1]), array('proposes'));
 	sort($codes);
 
 	pg_assert_same(array('changed', 'made', 'open', 'permission', 'replaced', 'stopped', 'trial', 'unread', 'words'), $codes);

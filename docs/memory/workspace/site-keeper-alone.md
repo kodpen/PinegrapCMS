@@ -29,6 +29,7 @@ description: The Site keeper's run without a person: what it applies by itself, 
 
 ## What is not covered?
 - Known: only the page editor tells the server that a record is open. A person who opened a product's or an offer's screen and saves after the keeper wrote can overwrite it; the change's row still says what the keeper wrote. Closing that takes a beat of every screen, so a schema step.
+- A further check of a change is one line in `ws_keeper_held_more()` and its sentence in `ws_keeper_why_said()`.
 - Between the last look and the write lie the milliseconds of the writer itself.
 - A field a change cannot read back (one with no column) is not compared.
 
