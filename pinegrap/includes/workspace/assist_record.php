@@ -233,6 +233,15 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang(array('string' => 'wanted to change {var:1}', 'vars' => $record));
             }
 
+            // The fields held, and the switch of the box that held them.
+            if ((string) ($values['held'] ?? '') === 'tier3') {
+                $kind = ws_change_types()[(string) ($values['record_type'] ?? '')] ?? array();
+                $detail[] = implode(', ', array_map(function ($name) use ($kind) {
+                    return (string) (ws_change_field($kind, (string) $name)[2] ?? $name);
+                }, (array) ($values['fields'] ?? array())));
+                $detail[] = lang(array('string' => '“{var:1}” is off', 'vars' => lang('Changes that cannot be undone')));
+            }
+
             $detail[] = lang('not done');
 
             return array('text' => lang('Outside its permission'), 'detail' => $detail);

@@ -660,7 +660,8 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
         if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, null, !empty($change['chain']['on']))) === 'refused') {
-            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id']));
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id'])
+                + ws_assist_held($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, !empty($change['chain']['on'])));
             $broken = $broken || isset($steps[$index]);
             continue;
         }

@@ -4345,6 +4345,7 @@
     "“{var:1}” is not seen within {var:2} s": "“{var:1}” {var:2} sn içinde görünmedi",
     "“{var:1}” is now layer {var:2} of {var:3}.": "“{var:1}” artık katman {var:2} / {var:3}.",
     "“{var:1}” is now “{var:2}”.": "“{var:1}” artık “{var:2}”.",
+    "“{var:1}” is off": "“{var:1}” kapalı",
     "“{var:1}” is ready to publish": "“{var:1}” yayına hazır",
     "“{var:1}” is seen": "“{var:1}” görünüyor",
     "“{var:1}” is shared ({var:2}). Locking it takes these shares back.": "“{var:1}” paylaşılıyor ({var:2}). Kilitlemek bu paylaşımları geri alır.",

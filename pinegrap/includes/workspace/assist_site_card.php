@@ -139,7 +139,7 @@ function ws_assist_site_card_html($v)
                 </div>
                 <div class="pg-card-inner mt-5">'
         . $row('ws_assist_ceiling', lang('Highest level'), lang('No flow goes past this'), $select('ceiling', array('read' => lang('Reads'), 'propose' => lang('Proposes'), 'apply' => lang('Applies (can be undone)'))))
-        . $row('ws_assist_tier3', lang('Jobs that cannot be undone'), lang('Deletion, price, tax, a file\'s folder, order, invoice'), $switch('tier3'))
+        . $row('ws_assist_tier3', lang('Jobs that cannot be undone'), lang('Deletion, money, stock, who may open something, where mail goes'), $switch('tier3'))
         . $row('ws_assist_builders', lang('Who may build the box'), lang('A user (role 3) never'), $select('builders', array('managers' => lang('Managers and designers'), 'designers' => lang('Designers only'))))
         . $row('ws_assist_changes_day', lang('Changes a day'), lang('All flows together'), $number('changes_day', WS_ASSIST_SITE_CHANGES_DAY_MAX))
         . $row('ws_assist_ai_share', lang('Pinegrap AI token share'), lang('Flows spend at most this much of the day\'s allowance'), $number('ai_share', 100, '%'))

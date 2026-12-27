@@ -459,7 +459,8 @@ function ws_assist_chain_refusal($job, $state, $args)
         }
 
         if ($why !== '') {
-            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'propose_change', 'record_type' => $step['type'], 'action' => $step['action'], 'record_id' => $id));
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'propose_change', 'record_type' => $step['type'], 'action' => $step['action'], 'record_id' => $id)
+                + ws_assist_held($job, $step['type'], $step['action'], $id, array_keys($step['fields']), ws_change_chain_ref($step['id'] ?? null) > 0));
 
             return 'chain[' . $index . ']: ' . $why . ' Leave that step out.';
         }

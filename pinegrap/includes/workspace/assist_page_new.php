@@ -198,6 +198,22 @@ function ws_assist_pn_publishes($type)
 }
 
 /**
+ * Whether a job made this page itself, by its own applied new page. The
+ * draft just made, whose change is not marked applied yet, comes with the
+ * job as made_page (ws_assist_pn_publish_after()).
+ *
+ * @param array $job     ws_assist_jobs
+ * @param int   $page_id
+ * @return bool
+ */
+function ws_assist_pn_own_draft($job, $page_id)
+{
+    return ((int) $page_id > 0) && (((int) ($job['made_page'] ?? 0) === (int) $page_id)
+        || ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) ($job['id'] ?? 0) . "' AND record_type = 'page_new' AND action = 'create'
+            AND status = 'applied' AND record_id = '" . (int) $page_id . "'") > 0));
+}
+
+/**
  * The kinds of this area: a new page, made as a draft from the template,
  * and the draft put on the site. Neither field of a new page is read back
  * from the page (it is edited as any page once made); undo takes a draft
@@ -639,7 +655,7 @@ function ws_assist_pn_publish_after($page_id)
 
     if (is_array($row)) {
         $was = ws_assist_applying();
-        ws_assist_apply_at_once($job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
+        ws_assist_apply_at_once(array('made_page' => (int) $page_id) + $job, ws_ai_viewer((int) $job['actor_id']), $row, 0);
         ws_assist_applying($was);
     }
 }

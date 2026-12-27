@@ -232,10 +232,11 @@ function ws_assist_api_job($job = null)
  * @param string $action
  * @param int    $record_id
  * @param string $field the parameter named, for a change of a write
+ * @param array  $held  ws_assist_held(), for a change of a write
  */
-function ws_assist_api_refuse($job, $route_id, $type, $action, $record_id, $field = null)
+function ws_assist_api_refuse($job, $route_id, $type, $action, $record_id, $field = null, $held = array())
 {
-    ws_assist_log((int) $job['id'], 'refused', array('tool' => (string) $route_id, 'record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $record_id));
+    ws_assist_log((int) $job['id'], 'refused', array('tool' => (string) $route_id, 'record_type' => (string) $type, 'action' => (string) $action, 'record_id' => (int) $record_id) + $held);
 
     api_fail(403, 'outside_permission', lang('Outside its permission'), $field);
 }
@@ -844,7 +845,8 @@ function ws_assist_api_changes_propose($params)
         }
 
         if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names, null, !empty($row['chain']['on']))) === 'refused') {
-            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names_sent[$i] ?? 'changes[' . $i . ']');
+            ws_assist_api_refuse($job, WS_ASSIST_API_PROPOSE_ROUTE, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names_sent[$i] ?? 'changes[' . $i . ']',
+                ws_assist_held($job, (string) $row['type'], (string) $row['action'], (int) $row['record_id'], $names, !empty($row['chain']['on'])));
         }
     }
 

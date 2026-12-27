@@ -157,9 +157,10 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'tier3_box'    => !empty($config['tier3']),
         'tier3_site'   => !empty($site['tier3']),
         'hours_open'   => !$change || ws_step_assist_hours_open($config['hours'], time()),
-        // Line seven: publishing and "May publish" (assist_page_new.php).
+        // Line seven: publishing and "May publish", which reaches the drafts
+        // the job made itself (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
-        'may_publish'  => !empty($config['publish']),
+        'may_publish'  => !empty($config['publish']) && $change && ($type === 'page_publish') && ws_assist_pn_own_draft($job, $id),
         // A new product put on sale waits for a person (assist_record_new.php),
         // and so does a submission's status (change_form_complete.php).
         'person'       => $change && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
@@ -174,6 +175,34 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
+}
+
+/**
+ * What the log's line of a refused change names: the fields that "Changes
+ * that cannot be undone" holds while it is off in the box, by the test that
+ * the gate lets them through with it on. Empty where another line refused.
+ *
+ * @param array    $job
+ * @param string   $type
+ * @param string   $action
+ * @param int      $record_id
+ * @param string[] $fields
+ * @param bool     $made      ws_assist_gate()
+ * @return array fields (names) and held (tier3), or none
+ */
+function ws_assist_held($job, $type, $action, $record_id, $fields, $made = false)
+{
+    if (!empty(ws_assist_job_settings($job)['tier3'])) {
+        return array();
+    }
+
+    $on = array('config' => (string) json_encode(array('tier3' => true) + (array) json_decode((string) ($job['config'] ?? ''), true))) + $job;
+    $held = array_values(array_filter(array_map('strval', (array) $fields), function ($field) use ($on, $type, $action, $record_id, $made) {
+        return (ws_assist_change_tier($type, $action, array($field)) >= WS_TIER_IRREVERSIBLE)
+            && in_array(ws_assist_gate($on, $type, $action, $record_id, array($field), null, $made), array('propose', 'apply'), true);
+    }));
+
+    return $held ? array('fields' => $held, 'held' => 'tier3') : array();
 }
 
 /**
@@ -1751,8 +1780,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'This turn is about the record <#' . $state['record'] . '> only. Leave other records; each one of the list comes in its own turn.');
     }
 
-    $refused = function ($action) use ($job, $type, $id, $name) {
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id));
+    $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
 
         return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
     };
@@ -1833,7 +1862,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             };
 
             if (!$may($fields)) {
-                $refusal = $refused($action);
+                $refusal = $refused($action, $fields);
                 $outside = array_filter($fields, function ($field) use ($may) {
                     return !$may(array($field));
                 });
