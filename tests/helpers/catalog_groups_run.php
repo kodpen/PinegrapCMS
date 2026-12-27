@@ -84,35 +84,22 @@ function pg_tree_search_plain_text($tree, array $components = array()) { return 
 // are listed by pages closed to them (false) or open (true).
 function pg_catalog_reach_visitor() { return $GLOBALS['reach']; }
 
-// The functions $names of a file, from its own text.
-function groups_load($file, array $names)
-{
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
-	$code = '';
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function &?' . $name . '\(.*?^\}/ms', $source, $found)) {
-			throw new RuntimeException($name . '() is not in ' . $file);
-		}
-
-		$code .= $found[0] . "\n";
-	}
-
-	$code = preg_replace('/^\s*require_once\(.*$/m', '', $code);
-	eval(str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('groups_query(', 'groups_assoc(', 'groups_row('), $code));
-}
-
-groups_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping',
-	'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_item', 'db_items', 'db_values'));
-groups_load('includes/fn/ecommerce.php', array('get_product_groups', 'get_price_range'));
-groups_load('includes/fn/content.php', array('get_catalog_item_address_name_from_id'));
-groups_load('includes/fn/classic_catalog.php', array('pg_catalog_items_read', 'pg_catalog_items_address', 'pg_catalog_set_on_sale_sql'));
-groups_load('includes/fn/widgets.php', array('_pg_sw_search_groups_read', 'pg_search_page_collections'));
-groups_load('includes/fn/widgets_catalog.php', array('pg_catalog_child_groups_sql', '_pg_render_catalog_group_tree', '_pg_catalog_group_tree_read',
-	'pg_catalog_group_tree_level', 'pg_catalog_group_link', '_pg_catalog_group_subtree_ids'));
-groups_load('includes/fn/catalog_reach.php', array('pg_catalog_open_below_sql', 'pg_catalog_closed_below', 'pg_catalog_group_closed', 'pg_catalog_closed_products'));
-groups_load('includes/fn/page_list.php', array('pg_page_list_folder_styles'));
-groups_load('get_search_results.php', array('pg_search_simple_matches'));
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/core.php' => array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping',
+		'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_item', 'db_items', 'db_values'),
+	'includes/fn/ecommerce.php' => array('get_product_groups', 'get_price_range'),
+	'includes/fn/content.php' => array('get_catalog_item_address_name_from_id'),
+	'includes/fn/classic_catalog.php' => array('pg_catalog_items_read', 'pg_catalog_items_address', 'pg_catalog_set_on_sale_sql'),
+	'includes/fn/widgets.php' => array('_pg_sw_search_groups_read', 'pg_search_page_collections'),
+	'includes/fn/widgets_catalog.php' => array('pg_catalog_child_groups_sql', '_pg_render_catalog_group_tree', '_pg_catalog_group_tree_read',
+		'pg_catalog_group_tree_level', 'pg_catalog_group_link', '_pg_catalog_group_subtree_ids'),
+	'includes/fn/catalog_reach.php' => array('pg_catalog_open_below_sql', 'pg_catalog_closed_below', 'pg_catalog_group_closed', 'pg_catalog_closed_products'),
+	'includes/fn/page_list.php' => array('pg_page_list_folder_styles'),
+	'get_search_results.php' => array('pg_search_simple_matches'),
+), '', function ($code) {
+	return str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('groups_query(', 'groups_assoc(', 'groups_row('), preg_replace('/^\s*require_once\(.*$/m', '', $code));
+});
 
 // Group 1 is the top. Each group hangs under one of the ten before the
 // middle, so that a tree of any size is as deep; the sort orders repeat, and

@@ -778,8 +778,10 @@
 - memory-writing.md: How a memory file is written so the next task finds it: labels as on screen, one owner per value, old values searched, lines under 500 characters, decisions dated, cluster overviews, trials
 - merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's [decision: here]
 - merge-train-build-limits.md: merge_train.php --build refuses a train over the total line limit or with a second oversized PR, before the first merge; --over-limit builds it all the same
+- merge-train-check.md: merge_train.php --check, also run by --land before its push: names each PR of the train whose head moved, whose ready label was taken off, that went back to draft or was closed
 - merge-train-forks.md: A PR from a fork never rides a merge train, never lands alone and is never merged by a session; the owner reviews it. Where tools/merge_train.php enforces it
 - merge-train-landing.md: How a green merge train lands (2026-10-25): one fast-forward push, GitHub marks the PRs merged and wakes their sessions, no push to PR branches; why not a squash per PR; a red train; the merge queue
+- merge-train-memory.md: merge_train.php --build measures the bare loads on PHP 7.1 against their memory ceilings before it pushes: OVER stops it, close is under 0.5 MB left, each PR's cost is named
 - merge-train-newest-run.md: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)
 - merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 3,000 lines in all
 - merge-train-tool.md: tools/merge_train.php (#2002): --start (the lock), --list (train order), --build (merge, settle, changelog, push), --land (fast-forward), --wait; what it leaves to the merging session
@@ -839,10 +841,12 @@
 - test-sqlite-connection.md: How a test opens an SQLite database with functions of its own (IF, CONCAT, UNIX_TIMESTAMP) so that it runs on every PHP version: tests/helpers/sqlite.php; why a local run hid the fault
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
+- unit-test-copied-functions.md: A test runs product functions beside stand-ins: tests/helpers/function_text.php follows their calls, so no list of copied names breaks in a merge train; which kind a new test uses
 - unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out
 - unit-test-file-of-a-test.md: tools/test.php runs a test under the file that declares it, so a test file another one requires (at its top or inside a test) still runs; before #16948 its tests were skipped in the full run
 - unit-test-filter-speed.md: php tools/test.php <filter> answers in one to six seconds since #20391: it loads files up to the last match and lists the functions only at a match; why the files before a match are still loaded
+- unit-test-invented-numbers.md: Which telephone numbers and server addresses a test, a sample file or a tool may carry: one invented form, 0555 555 55 55 counting up, and addresses of the documentation ranges; the test that keeps it
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone
 - unit-test-runner.md: tools/test.php: what it loads, which errors fail a test, other PHP versions, code behind a database probe, PHP in its own process (Windows quoting, peak memory), JavaScript under Node
 - unit-test-time-limit.md: Time in unit tests: each test gets the run's time limit back (Windows counts it in wall-clock time); a speed assertion measures CPU time; a comparison stays free of the clock

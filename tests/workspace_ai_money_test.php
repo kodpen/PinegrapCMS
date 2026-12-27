@@ -189,9 +189,11 @@ function test_workspace_ai_money_no_reading_tool_gives_a_bare_amount()
 function test_workspace_ai_money_knows_the_names_the_api_writes_as_money()
 {
 	// Answers no reading tool reads: late fees, transfers, repricing, price
-	// history, a counter sale's cash, a reconciliation letter.
+	// history, a counter sale's cash, a reconciliation letter, the shipping
+	// methods of a visitor's cart.
 	$unread = array('cash_to_take', 'average', 'fee', 'uncharged_total', 'unallocated_off', 'amount_received', 'amount_base_received', 'from_balance', 'to_balance',
-		'previous', 'own_price', 'old_price', 'new_price', 'list_price', 'net_price', 'floor', 'buybox_price', 'held_before', 'held_after', 'payment', 'owed', 'owed_fc');
+		'previous', 'own_price', 'old_price', 'new_price', 'list_price', 'net_price', 'floor', 'buybox_price', 'held_before', 'held_after', 'payment', 'owed', 'owed_fc',
+		'original_cost');
 	$names = ws_ai_money_names();
 	$found = 0;
 
@@ -326,7 +328,7 @@ function test_workspace_ai_money_a_card_tells_its_amount()
 		'fields' => json_encode(array(array('name' => 'price', 'from' => 9800, 'to' => 6490), array('name' => 'minimum_quantity', 'from' => 0, 'to' => 6490))));
 
 	foreach (array(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows']) as $rows) {
-		pg_assert_same(array('price: ' . ws_ai_money_text(6490), 'minimum_quantity: 6490'), $rows);
+		pg_assert_same(array('Unit Price: ' . ws_ai_money_text(6490), 'Min. Quantity: 6490'), $rows);
 	}
 
 	$stored = json_decode(ws_ai_money_card_text('product', $change['fields']), true);

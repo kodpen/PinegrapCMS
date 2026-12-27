@@ -8775,10 +8775,26 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 /* Context: one quiet row at the tab's top (a 4 px bar, the share, a
    chevron), opened into its four kinds and Compress. */
 .sd-ai-ctx {
-    flex: none; width: 100%; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 12px;
-    border: 0; border-bottom: 1px solid var(--sd-panel-border); background: transparent;
+    flex: 1 1 auto; min-width: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px;
+    border: 0; background: transparent;
     color: var(--sd-label); font-size: 11.5px; text-align: left; cursor: pointer;
 }
+.sd-ai-top { flex: none; display: flex; align-items: center; border-bottom: 1px solid var(--sd-panel-border); }
+.sd-ai-past { flex: none; width: 30px; height: 30px; padding: 0; border: 0; background: transparent; color: var(--sd-label); cursor: pointer; }
+.sd-ai-past:hover { color: var(--sd-text); }
+.sd-ai-past:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+/* The list "Conversations" in the tab's place (pg_assistant_conversations.js):
+   the panel's own parts with the editor's colours, dark in both schemes. */
+.sd-ai-panel.is-past > :not(.pg-assistant-past) { display: none; }
+.sd-ai-panel > .pg-assistant-past {
+    --pg-fg-body: var(--sd-text); --pg-fg-2: var(--sd-label); --pg-fg-3: var(--sd-text-muted); --pg-accent: var(--sd-accent);
+    --pg-border-color: var(--sd-panel-border); --pg-hover: var(--sd-raised-bg-2); --pg-surface-1: var(--sd-input-bg);
+    color-scheme: dark; color: var(--sd-text); font-size: 12.5px;
+}
+.sd-ai-panel > .pg-assistant-past .pg-assistant-me { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-panel > .pg-assistant-past .pg-card-inner { border: 1px solid var(--sd-border-strong); background: var(--sd-input-bg); }
+.sd-ai-panel > .pg-assistant-past .menu { border: 1px solid var(--sd-border-strong); background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 12.5px; }
+.sd-ai-panel > .pg-assistant-past a { color: var(--sd-accent); }
 .sd-ai-ctx:hover { color: var(--sd-text); }
 .sd-ai-ctx:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
 .sd-ai-ctx b { font-weight: 600; color: var(--sd-text); }
@@ -8821,9 +8837,6 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-reading .pg-button.no-popover:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--sd-accent); }
 /* "Older steps were summarised", a quiet line over the list it folded into. */
 .sd-ai-sum { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
-/* "New conversation · time": the cards above it are no longer told. */
-.sd-ai-sep { margin: .7rem 0 .2rem; }
-.sd-ai-sep::before, .sd-ai-sep::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--sd-border-strong); }
 /* "Show earlier" above the oldest card: a quiet row, the link muted until hovered. */
 .sd-ai-earlier { margin: 0 0 .45rem; }
 .sd-ai-earlier .sd-ai-link { display: inline-flex; align-items: center; gap: 4px; color: var(--sd-text-muted); text-decoration: none; }

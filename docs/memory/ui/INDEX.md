@@ -28,13 +28,15 @@
 - arrival-date-shared-form.md: The arrival date create and edit screens share includes/forms/arrival_date_form.php: what it holds, what stays in the screens
 - ascii-names-in-urls-iis.md: IIS hands non-ASCII paths over in the ANSI code page: file names made ASCII, the request address read back as UTF-8 (pg_request_uri_utf8); no stored file name ends in a dot
 - assistant-column-floating-parts.md: Where a floating part of the Assistant column goes: floatHost() in pg_assistant_talk.js puts it above the canvas window, a dialog or a full screen; presses beside it and focus (#21283)
+- assistant-conversations-list.md: The list Conversations in every place that shows a person's talk with an assistant: a clean New conversation, the rows, reading an earlier one, Rename, whose it is, keys and phone, what it costs [decision: here]
+- assistant-new-conversation-windows.md: New conversation pressed while the talk is open in another window, while an answer runs or a piece is drawn, and what the next request is no longer told of the conversation before
 - assistant-panel-about-strip.md: The Assistant column's About strip ("Asking about"): its own height above the talk, the bottom edge, three lines with More / Less, the overlap of #16869 and its cause
 - assistant-panel-cards-all-count.md: What "Apply all" under an Assistant answer counts as applied: read from each change's card after the press, never "0 applied.", and the cards it keeps (#17367)
 - assistant-panel-cards-all.md: Under an answer in the Assistant, "Apply all (9)" and "Dismiss all" decide its waiting cards in one request; the line a card decision writes is not drawn in the talk [decision: here]
 - assistant-panel-cards-bulk-mcp.md: A bulk change's and an MCP call's card in a talk with an assistant (the panel's column): Apply asked first with the number of records, the slices carried on, the account line
 - assistant-panel-cards-rows.md: "Compare" on a proposal's card that holds a list (variant set, bulk change, a new record's lines): the window "All rows", its 50 row limit, where the rows are kept and who gets them
 - assistant-panel-cards.md: Under an answer in the panel's Assistant: the request's work list ("3 steps"), a proposal's card (Apply, Compare, Dismiss, Undo), the link buttons
-- assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and New conversation's mark row with "Previous conversation" folded above it
+- assistant-panel-context.md: The panel Assistant's Context row, the ring's popover, the More menu, the commands typed with / (assistant_talk_command) and what New conversation leaves on screen
 - assistant-panel-flow-draft-card.md: A flow draft's card under an answer of the panel's Assistant: Open as a flow, Dismiss, the opened line with Open the flow (#17206)
 - assistant-panel-hunt.md: Bug hunt of the panel's Assistant column (2026-12-18): phone width keeps Tab in the column, the about line wraps whole, a new answer is announced as words; what read clean
 - assistant-panel-over-window.md: The Assistant column while Site Settings or another modal panel dialog is open: it moves into the dialog, stays reachable, Escape and focus, Watch my screen, the docked width (#17366)
@@ -1020,6 +1022,8 @@
 - one-person-two-tabs-hunt.md: Bug hunt of one person with the site or the panel open in two tabs (2026-12-22): one tab's filters reached the other's export, deletion and next rows; list_tab, the import form's file, what read clean
 - open-screen-follows-assistant.md: An open panel list or edit screen shows what an assistant just changed: the event of kind and id, rows drawn again in place, a form's fields filled or the line "This record has changed." with "Reload" [decision: here]
 - open-screen-join.md: How a panel list or edit screen joins "an open screen shows what the assistant changed" with one line (data-pg-records), the kinds a change card can write, the screens done and left
+- open-screen-shop-records.md: The shop's and the ERP's screens that show what the assistant changed: how each joined, the guard its save got (pg_form_opened_post), the offer editor, View Return, the Catalog Manager, Quotes
+- open-screen-site-records.md: Users, contact groups, campaigns, submitted forms, comments, short links, menu items, common regions: how their open screens show what an assistant changed
 - order-filter-names.md: Advanced Filters panel: printed after the toolbar on every list; on Orders, filter_ ids named by labels, Date Type name, no address autofill, phone and e-mail keyboards
 - order-report-rows-in-parts.md: Order Report with its orders listed: every group and sum at once, 100 orders first, the others by a button of their group (ids in the button), "List every order" for a print, times
 - order-report-totals.md: Order Report figures: gift card, card surcharge and installment charge columns so every row adds up to Total; carts read from their active lines in every summarize-by

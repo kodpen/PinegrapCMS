@@ -14,7 +14,8 @@ description: GET /workspace/agent-door, the push door's guide an app agent reads
 
 ## What is in the text, in order?
 - `ws_agent_door_guide_text($base)`, pure, English only (`workflow/decisions-made-product-92.md`), nine numbered parts: the two doors (a knock starts nothing by itself); what the address can be (a routine's fire address, a service of its own, a receiver on its computer); the knock (method, body, headers, `sha256=` of `hmac_sha256(secret, timestamp + "." + body)`, timeout, 2xx, retry and hold, the request stays in the list).
-- Then the receiver (checks in order: 405, 503 with no secret, 403 for an old timestamp, a body over the limit or a wrong signature, 204; one PHP reference, `ws_agent_door_guide_receiver()`, which prints nothing); the listener (`ws_agent_door_guide_listener()`, reads the list once, then sleeps on the flag file's size); the secret (32 random bytes as hex into a file, never printed); the person's steps; the check; what goes wrong.
+- Part 7 follows `$may_set`: the person's form, or how the agent sets the door itself (`agent-sets-own-door.md`).
+- Then the receiver (checks in order: 405, 503 with no secret, 403 for an old timestamp, a body over the limit or a wrong signature, 204 with no flag line for a trial knock, 204; one PHP reference, `ws_agent_door_guide_receiver()`, which prints nothing); the listener (`ws_agent_door_guide_listener()`, reads the list once, then sleeps on the flag file's size); the secret (32 random bytes as hex into a file, never printed); the person's steps; the check; what goes wrong.
 
 ## Where do its figures come from?
 - Never typed twice: the knock's `WS_AGENT_KNOCK_TIMEOUT` / `WS_AGENT_KNOCK_CONNECT_TIMEOUT` (`agent_queue.php`, used by `ws_agent_knock()`), the hold from `ws_model_hold_seconds(1)` and `WS_MODEL_HOLD_MAX`, the receiver's `WS_AGENT_DOOR_RECEIVER_BODY_MAX` (2000 bytes) and `WS_AGENT_DOOR_RECEIVER_SKEW` (300 s).

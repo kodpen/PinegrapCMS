@@ -336,6 +336,7 @@ function order_line_title_test_product_readers()
 		'get_order_preview.php: get_order_preview_content' => $cart,
 		'get_shipping_method.php: get_shipping_method_content' => $cart,
 		'get_shopping_cart.php: get_shopping_cart_content' => $cart,
+		'includes/fn/bundle_part_forms.php: pg_bundle_order_part_forms' => $cart,
 		'includes/fn/bundles.php: pg_bundle_check_inventory' => $cart,
 		'includes/fn/cart_ended_notices.php: pg_cart_list_prices_look' => $cart,
 		'includes/fn/cart_held.php: pg_cart_held_lines' => $cart,

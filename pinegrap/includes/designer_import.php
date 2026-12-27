@@ -637,8 +637,9 @@ function pg_designer_import_html($html, $html_path, $ctx)
             pg_di_note_bootstrap_major(pg_di_bootstrap_major($href, ''), $href, $ctx);
             continue;
         }
-        if (pg_di_is_absolute($href)) {
-            $out['css'][] = pg_di_asset_entry('external-css', basename(parse_url($href, PHP_URL_PATH) ?: 'external.css'), $href, false);
+        $kept = pg_di_kept_address($href, $ctx);
+        if ($kept !== null) {
+            $out['css'][] = pg_di_asset_entry('external-css', basename(parse_url($kept, PHP_URL_PATH) ?: 'external.css'), $kept, false);
             continue;
         }
         $url = pg_di_resolve_ref($href, $ctx);
@@ -679,8 +680,9 @@ function pg_designer_import_html($html, $html_path, $ctx)
                 continue;
             }
             $entry = null;
-            if (pg_di_is_absolute($src)) {
-                $entry = pg_di_asset_entry('external-js', basename(parse_url($src, PHP_URL_PATH) ?: 'external.js'), $src, false);
+            $kept = pg_di_kept_address($src, $ctx);
+            if ($kept !== null) {
+                $entry = pg_di_asset_entry('external-js', basename(parse_url($kept, PHP_URL_PATH) ?: 'external.js'), $kept, false);
             } else {
                 $url = pg_di_resolve_ref($src, $ctx);
                 if ($url !== null) $entry = pg_di_asset_entry('external-js', basename($url), $url, true);
@@ -1465,6 +1467,15 @@ function pg_di_tag_attr($tag, $name)
 function pg_di_is_absolute($url)
 {
     return (bool)preg_match('#^(?:[a-z][a-z0-9+.\-]*:|//|\{(?:path|software_directory)\})#i', $url);
+}
+
+// The address a linked stylesheet or script keeps, null when the file has to
+// come from the archive. A classic style has no archive: $ctx->site_address
+// answers for the addresses of its own site.
+function pg_di_kept_address($url, $ctx)
+{
+    if (!empty($ctx->site_address)) return call_user_func($ctx->site_address, $url);
+    return pg_di_is_absolute($url) ? $url : null;
 }
 
 function pg_di_is_google_fonts($url)

@@ -234,6 +234,7 @@ function pg_comment_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_comments',
+        'records' => 'comment',
         'columns' => $columns,
         'from' => 'comments
             LEFT JOIN page ON page.page_id = comments.page_id

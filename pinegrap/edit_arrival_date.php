@@ -33,32 +33,17 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM arrival_dates WHERE id = 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/arrival_date_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_arrival_date');
 
+$result = db_q("SELECT * FROM arrival_dates WHERE id = ?", array($id)) or output_error('Query failed.');
+$arrival_date_row = (array) mysqli_fetch_assoc($result);
+$shipping_cutoffs = (array) db_items("SELECT shipping_method_id, date_and_time FROM shipping_cutoffs WHERE arrival_date_id = '" . $id . "' ORDER BY id ASC");
+$now = pg_arrival_date_form_now($arrival_date_row, $shipping_cutoffs);
+$cutoffs_kind = array('shipping_cutoffs' => 'rows');
+
 if (!$_POST) {
-    // get arrival date data
-    $query = "SELECT * FROM arrival_dates WHERE id = ?";
-    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
-
-    $arrival_date_row = $row;
-
-    // get shipping cut-offs
-    $query =
-        "SELECT
-            shipping_method_id,
-            date_and_time
-        FROM shipping_cutoffs
-        WHERE arrival_date_id = ?
-        ORDER BY id ASC";
-    $result = db_q($query, array((string) $id)) or output_error('Query failed.');
-
-    $shipping_cutoffs = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $shipping_cutoffs[] = $row;
-    }
-
     $output_shipping_cutoffs_for_javascript = '';
     $count = 0;
 
@@ -95,8 +80,8 @@ if (!$_POST) {
     ' . get_date_picker_format() . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
-    <form name="form" action="edit_arrival_date.php" method="post">
-        ' . get_token_field() . '
+    <form name="form" action="edit_arrival_date.php" method="post"' . pg_record_form_attributes('arrival_date', $id) . '>
+        ' . get_token_field() . pg_form_opened_fields($now, $cutoffs_kind) . '
         <input type="hidden" id="last_shipping_cutoff_number" name="last_shipping_cutoff_number" value="0" />
         <input type="hidden" name="id" value="' . $id . '">
         ' . pg_arrival_date_form_layout(pg_arrival_date_form_cards($arrival_date_row, $output_shipping_cutoffs_for_javascript, $status_rows), '
@@ -118,6 +103,7 @@ if (!$_POST) {
     // Nothing is written, the cut-offs included, while a field is wrong;
     // delete is never held back by it.
     if (($_POST['submit_delete'] ?? '') != 'Delete') {
+        $_POST = pg_arrival_date_form_cutoffs_posted(pg_form_opened_post(pg_arrival_date_form_cutoffs_read($_POST), $now, $cutoffs_kind));
         $errors = pg_arrival_date_form_errors($_POST);
 
         if ($errors) {
