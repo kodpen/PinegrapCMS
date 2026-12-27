@@ -4940,6 +4940,8 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
     // A proposal of an assistant's job is marked with it (assist_jobs.php).
     $job_id = (int) ($request['assist_job_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
     $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
@@ -6554,6 +6556,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
+    // Nor what visitors read, written after private material was read.
+    if ($by_kind !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+        if (ws_content_rules_marked($change)) {
+            return $fail(lang('Private material may have been read for this change, so a person applies it, with the button on its card.'));
+        }
     }
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind

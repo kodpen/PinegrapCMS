@@ -290,7 +290,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
 
     // An MCP agent is sent the text once and cannot read it again.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '');
+    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
     $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 

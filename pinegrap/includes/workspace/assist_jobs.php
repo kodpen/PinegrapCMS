@@ -1698,7 +1698,7 @@ function ws_assist_start($row, $asker)
     // The site's own rules for what visitors read; apart from $brief, whose
     // records may be proposed for (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $rules = ws_content_rules_start($instruction);
+    $rules = ws_content_rules_start($instruction, 'job');
 
     $state = array(
         'messages'    => array(

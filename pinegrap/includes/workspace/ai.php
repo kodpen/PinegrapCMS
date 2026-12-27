@@ -1894,6 +1894,10 @@ function ws_ai_step($row)
         }
     }
 
+    // What an earlier step read, for the step that stores the changes.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    ws_content_rules_private_read((int) $row['id'], !empty($state['read_private']));
+
     $most = ws_ai_request_turns($row, $state);
     $model = ws_ai_model();
 
@@ -2134,7 +2138,7 @@ function ws_ai_step($row)
     // change or a drawing that is not there.
     $held = false;
     $unseen = false;
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules_for = ((int) ($row['assist_job_id'] ?? 0) > 0) ? 'job' : 'assistant';
 
     foreach ($kept as $index => $call) {
         $name = $call['function']['name'];
@@ -2213,7 +2217,7 @@ function ws_ai_step($row)
                         return 'done';
                     }
 
-                    $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $written['name'], (array) $written['args'], $steps, $most);
+                    $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $written['name'], (array) $written['args'], $steps, $most, null, $rules_for);
                     $ran[] = array('tool' => $written['name'], 'result' => ($rules !== '') ? array('rules' => $rules) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
@@ -2334,7 +2338,7 @@ function ws_ai_step($row)
 
         // The site's own rules for what visitors read come before the first
         // call that writes it (content_rules.php).
-        $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $name, $call['args'], $steps, $most);
+        $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $name, $call['args'], $steps, $most, null, $rules_for);
 
         if ($rules !== '') {
             $state['messages'][] = ws_ai_tool_message($call['id'], null, $rules);
@@ -2345,6 +2349,12 @@ function ws_ai_step($row)
         // A stop for a permission of the application is kept for the card
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
+
+        // A search of every kind may answer with a note.
+        if (($name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
+            $state['read_private'] = 1;
+            ws_content_rules_private_read((int) $row['id'], true);
+        }
 
         // A page of a search that may be cut (bulk_reach.php).
         if ($name === 'search_records') {
@@ -7319,6 +7329,15 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         if ($done !== null) {
             return $done;
         }
+    }
+
+    // Private material was read: a change to what visitors read then waits
+    // for the person (content_rules.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    if (ws_content_rules_private_call($name, (array) $args)) {
+        $state['read_private'] = 1;
+        ws_content_rules_private_read((int) ($row['id'] ?? 0), true);
     }
 
     // What the window lacks is not run either, whatever the model wrote
