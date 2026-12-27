@@ -15,6 +15,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
 
 // The statement and the values each write sends, in a process of its own.
@@ -51,7 +52,7 @@ function test_order_billing_has_one_writer_before_the_order_is_placed()
 function test_order_billing_asks_what_the_purchase_asks()
 {
 	$submit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
-	preg_match_all("/validate_required_field\('(billing_\w+)', (lang\('[^']+'\))\)/", $submit, $asked, PREG_SET_ORDER);
+	preg_match_all("/validate_required_field\('(billing_\w+)', (lang\('[^']+'\)|pg_address_required_error\(.+\))\)/", $submit, $asked, PREG_SET_ORDER);
 	$page = array();
 
 	foreach ($asked as $match) {
@@ -64,4 +65,20 @@ function test_order_billing_asks_what_the_purchase_asks()
 	$short = pg_order_billing_missing(array('billing_city' => ' ', 'billing_country' => 'DE'), array('state' => false, 'zip_code' => false));
 	pg_assert_true(isset($short['billing_city']), 'blanks are no answer');
 	pg_assert_false(isset($short['billing_country']) || isset($short['billing_state']) || isset($short['billing_zip_code']));
+}
+
+function test_order_billing_names_the_city_and_state_box_as_the_country_does()
+{
+	$needs = array('state' => true, 'zip_code' => true);
+
+	foreach (array('TR', 'US', '') as $country) {
+		$missing = pg_order_billing_missing(array('billing_country' => $country), $needs);
+
+		pg_assert_same(pg_address_required_error('city', $country), $missing['billing_city'], $country);
+		pg_assert_same(pg_address_required_error('state', $country), $missing['billing_state'], $country);
+	}
+
+	$turkey = pg_order_billing_missing(array('billing_country' => 'TR'), $needs);
+	$other = pg_order_billing_missing(array('billing_country' => 'US'), $needs);
+	pg_assert_true(($turkey['billing_city'] !== $other['billing_city']) && ($turkey['billing_state'] !== $other['billing_state']));
 }

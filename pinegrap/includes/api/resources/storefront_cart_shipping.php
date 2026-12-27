@@ -144,7 +144,7 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 
 	if ($needs['state']) {
 
-		$required['state'] = lang('State/Province is required.');
+		$required['state'] = pg_address_required_error('state', $address['country']);
 
 	}
 
@@ -166,7 +166,7 @@ function api_storefront_cart_address($params, $whole, &$errors) {
 			'first_name' => lang('First Name is required.'),
 			'last_name'  => lang('Last Name is required.'),
 			'address_1'  => lang('Address 1 is required.'),
-			'city'       => lang('City is required.')
+			'city'       => pg_address_required_error('city', $address['country'])
 		);
 
 	}

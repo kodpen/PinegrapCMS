@@ -110,6 +110,7 @@ class liveform
 	public function remove() {}
 }
 function pg_address_liveform_lengths($form) {}
+function pg_address_required_error($slot, $country) { return $slot . ' is required.'; }
 
 require_once __DIR__ . '/sqlite.php';
 require_once __DIR__ . '/file_alone.php';
