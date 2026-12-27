@@ -497,6 +497,8 @@ function ws_conversations_words()
         'found'     => lang('{n} conversations found'),
         'more'      => lang('More actions'),
         'go_on'     => lang('Continue'),
+        'delete'    => lang('Delete'),
+        'delete_all' => lang('Delete all conversations'),
         'go_on_this' => lang('Continue this conversation'),
         'cancel'    => lang('Cancel'),
         'rename'    => lang('Rename'),

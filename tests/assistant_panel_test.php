@@ -492,7 +492,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
 	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
-	pg_assert_same(3, substr_count($talk, 'clearSent(text);'), 'after a line, a command and /history');
+	pg_assert_same(4, substr_count($talk, 'clearSent(text);'), 'after a line, a command, /history and /delete');
 }
 
 function test_assistant_panel_try_again_takes_up_go_on()
