@@ -14,7 +14,7 @@ module: calendar
 - In words, one wording for the screen: `Not published` in the filter, the tooltip, the pill and the line. `Not Published` belongs to the comments.
 - Month: the chip has one tooltip, "Not published · name · times", also for "Removed" and "Reservations open" / "Reservations closed" (`pg_calendar_occurrence_states()`). The star and the dot keep their hidden text and carry no `title`: before, both tooltips opened one on the other and the event's own left the state out (#22230). One line under the grid explains the star.
 - The week's list and the "Close this day" window have room: a quiet pill after the name (`pg_calendar_state_pills_html()`), no star, no dot, no line under the list.
-- A visitor sees none of it: a site calendar reads published events only and keeps its coloured dot.
+- A visitor sees none of it: a site calendar reads published events only and says reservations its own way (`site-calendar-reservation-words.md`).
 - A new event starts unpublished on purpose (`workflow/decisions-made-product-20.md`).
 
 ## How is the filter row laid out?

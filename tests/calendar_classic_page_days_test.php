@@ -37,6 +37,7 @@ if (!function_exists('PgClassicCalendar\get_calendar')) {
 			public static $details = array();
 			public static $calendars_asked = array();
 			public static $calendars = array();
+			public static $dots = array();
 		}
 		function result($rows) { site::$queries++; return new \ArrayObject(array("rows" => $rows)); }
 		function mysqli_query($con, $sql) {
@@ -58,7 +59,7 @@ if (!function_exists('PgClassicCalendar\get_calendar')) {
 		function lang($text) { return $text; }
 		function escape_url($text) { return $text; }
 		function pg_tr_data_text($text) { return $text; }
-		function pg_calendar_occurrence_availability($event, $detail, $user) { return ""; }
+		function pg_calendar_occurrence_availability($event, $detail, $user) { return site::$dots[$event["id"]] ?? ""; }
 		function get_absolute_time($parts) { return "day " . date("Y-m-d", $parts["timestamp"]); }
 		function pg_list_period_week_first_day() { return site::$first_day; }
 		function pg_list_period_whole_weeks($period) { return \pg_list_period_whole_weeks($period, site::$first_day); }
@@ -373,4 +374,33 @@ function test_calendar_ids_of_events_are_read_together()
 
 	pg_calendar_ids_of_events(range(1, 2001), $fetch);
 	pg_assert_same(3, count($asked), 'a thousand ids at a time');
+}
+
+// One line under every view, for the kinds of dot that view draws.
+function test_calendar_classic_page_explains_the_dots_it_draws()
+{
+	$events = array(
+		calendar_classic_page_event('1', '2027-02-10 09:00:00', '2027-02-10 17:00:00'),
+		calendar_classic_page_event('2', '2027-02-24 09:00:00', '2027-02-24 17:00:00'),
+	);
+	$legend = function ($html) {
+		return (string) substr($html, (int) strpos($html . '<p class="software_calendar_legend"', '<p class="software_calendar_legend"'));
+	};
+	$open = h(lang('Reservations open'));
+	$closed = h(lang('Reservations closed'));
+
+	pg_assert_same('', $legend(calendar_classic_page_view($events, 'monthly', '02-01-2027')), 'no event takes reservations');
+
+	\PgClassicCalendar\site::$dots = array('1' => pg_calendar_availability_icon(true, false), '2' => pg_calendar_availability_icon(false, false));
+
+	$month = $legend(calendar_classic_page_view($events, 'monthly', '02-01-2027'));
+	$week = $legend(calendar_classic_page_view($events, 'weekly', '02-10-2027'));
+	$upcoming = $legend(calendar_classic_page_view(array(calendar_classic_page_event('2', date('Y-m-d', strtotime('+2 days')) . ' 09:00:00', date('Y-m-d', strtotime('+2 days')) . ' 17:00:00')), 'upcoming', ''));
+	\PgClassicCalendar\site::$dots = array();
+
+	pg_assert_contains($open, $month);
+	pg_assert_contains($closed, $month);
+	pg_assert_contains($open, $week);
+	pg_assert_false(strpos($week, $closed), 'the closed event is in another week');
+	pg_assert_contains($closed, $upcoming);
 }
