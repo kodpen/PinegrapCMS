@@ -27,7 +27,7 @@ function site_keeper_plan_ask_test_lists($changes = array())
 {
 	return $changes + array(
 		'areas'      => array('records' => 'apply', 'comments' => 'propose', 'makes' => 'propose'),
-		'tier3'      => array('product.update.price' => array('type' => 'product', 'action' => 'update', 'field' => 'price', 'area' => 'products', 'label' => 'Product · Price')),
+		'tier3'      => array('product.update.price' => array('type' => 'product', 'action' => 'update', 'field' => 'price', 'area' => 'products', 'label' => 'Product · Price', 'tier' => 3), 'offer.update.status' => array('type' => 'offer', 'action' => 'update', 'field' => 'status', 'area' => 'products', 'label' => 'Offer · Status', 'tier' => 2)),
 		'tier3_site' => true,
 		'reads'      => array('order' => 'Order'),
 		'events'     => array('form.submitted' => array('label' => 'A form is submitted', 'filter' => 'page', 'values' => array(), 'channel' => false)),

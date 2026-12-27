@@ -108,23 +108,40 @@ function ws_keeper_never_of($type)
 }
 
 /**
- * The tier 3 changes a permission may name, read from the areas' kinds and
- * the catalogue with the tier the job's gate asks (ws_assist_change_tier()):
- * "product.update.price", or "<kind>.<action>" where the whole action is
- * tier 3. Left out: what a person decides every time (ws_change_asks_fields(),
- * a submission's status), a field that holds an e-mail address, since a
+ * Does a change stand in a permission by its name alone, never by its area's
+ * level? A tier 3 change (ws_assist_change_tier(), as the job's gate asks)
+ * and what is asked of a person every time: a product put on sale, an offer
+ * switched (ws_change_asks_always()), a submission completed. Pure but for
+ * the catalogue.
+ *
+ * @param string     $type
+ * @param string     $action
+ * @param string[]   $fields
+ * @param array|null $types  ws_change_types()
+ * @return bool
+ */
+function ws_keeper_by_name($type, $action, $fields, $types = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return (ws_assist_change_tier($type, $action, $fields, $types) >= WS_TIER_IRREVERSIBLE) || ws_change_asks_always($type, $action, $fields, $types)
+        || ws_change_form_waits($type, $action, $fields);
+}
+
+/**
+ * The changes a permission holds by name (ws_keeper_by_name()), read from the areas' kinds and
+ * the catalogue: "product.update.price", or "<kind>.<action>" where the whole
+ * action is one. Left out: a field that holds an e-mail address, since a
  * keeper adds no recipient, what no permission holds, and a deletion that
  * ws_keeper_may_delete() refuses. Pure but for the catalogue and the bin.
  *
  * @param string        $assistant
  * @param array|null    $types  ws_change_types()
  * @param callable|null $bin_of ws_change_bin_of() by default
- * @return array name => type, action, field, area, label
+ * @return array name => type, action, field, area, label, tier
  */
 function ws_keeper_tier3_names($assistant, $types = null, $bin_of = null)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
-
     $types = ($types === null) ? ws_change_types() : $types;
     $out = array();
 
@@ -141,21 +158,19 @@ function ws_keeper_tier3_names($assistant, $types = null, $bin_of = null)
             }
 
             foreach ($actions as $action) {
-                if (ws_assist_change_tier($type, $action, array(), $types) >= WS_TIER_IRREVERSIBLE) {
-                    $out[$type . '.' . $action] = array('type' => $type, 'action' => $action, 'field' => '', 'area' => $area, 'label' => (string) $kind['label'] . (($action === 'delete') ? ' · ' . lang('Delete') : ''));
+                if (ws_keeper_by_name($type, $action, array(), $types)) {
+                    $out[$type . '.' . $action] = array('tier' => WS_TIER_IRREVERSIBLE, 'type' => $type, 'action' => $action, 'field' => '', 'area' => $area, 'label' => (string) $kind['label'] . (($action === 'delete') ? ' · ' . lang('Delete') : ''));
                     continue;
                 }
 
                 $fields = (array) ($kind['fields'] ?? array()) + (($action === 'create') ? (array) ($kind['create'] ?? array()) : array());
 
                 foreach ($fields as $field => $spec) {
-                    if ((ws_assist_change_tier($type, $action, array($field), $types) < WS_TIER_IRREVERSIBLE)
-                        || in_array($field, ws_change_asks_fields($type, $types), true) || ws_change_form_waits($type, $action, array($field))
-                        || (strpos((string) $field, 'email') !== false)) {
+                    if (!ws_keeper_by_name($type, $action, array($field), $types) || (strpos((string) $field, 'email') !== false)) {
                         continue;
                     }
 
-                    $out[$type . '.' . $action . '.' . $field] = array('type' => $type, 'action' => $action, 'field' => (string) $field, 'area' => $area,
+                    $out[$type . '.' . $action . '.' . $field] = array('tier' => ws_assist_change_tier($type, $action, array($field), $types), 'type' => $type, 'action' => $action, 'field' => (string) $field, 'area' => $area,
                         'label' => $kind['label'] . ' · ' . ($spec[2] ?? $field));
                 }
             }
@@ -395,8 +410,8 @@ function ws_keeper_plan_duty($plan, $key)
 
 /**
  * What an entry allows of a record's kind or a change: the area's level; a
- * kind in no area only when it is named under reads; a tier 3 field only by
- * its name, else the change is not allowed. Publishing, "Do not touch" and
+ * kind in no area only when it is named under reads; a change that stands by
+ * its name (ws_keeper_by_name()) only when it is named, else the change is not allowed. Publishing, "Do not touch" and
  * narrowing are the gate's own lines (ws_assist_gate_answer()). Pure but for
  * the catalogue and the bin.
  *
@@ -425,15 +440,15 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
 
     $types = ($types === null) ? ws_change_types() : $types;
 
-    if (ws_assist_change_tier($type, $action, $fields, $types) >= WS_TIER_IRREVERSIBLE) {
+    if (ws_keeper_by_name($type, $action, $fields, $types)) {
         $named = in_array($type . '.' . $action, $duty['tier3'], true);
 
-        if (!$named && (ws_assist_change_tier($type, $action, array(), $types) >= WS_TIER_IRREVERSIBLE)) {
+        if (!$named && ws_keeper_by_name($type, $action, array(), $types)) {
             return 'read';
         }
 
         foreach ($named ? array() : (array) $fields as $field) {
-            if ((ws_assist_change_tier($type, $action, array($field), $types) >= WS_TIER_IRREVERSIBLE) && !in_array($type . '.' . $action . '.' . $field, $duty['tier3'], true)) {
+            if (ws_keeper_by_name($type, $action, array($field), $types) && !in_array($type . '.' . $action . '.' . $field, $duty['tier3'], true)) {
                 return 'read';
             }
         }
@@ -489,13 +504,20 @@ function ws_keeper_tool_hash($tool)
 /**
  * An entry's part of the settings of the assistant box
  * (ws_step_assist_normalize()): every area by name, as the box gives a
- * missing one its own default. Pure.
+ * missing one its own default. Its switch for tier 3 is on only for a named
+ * change that is one. Pure but for the catalogue.
  *
- * @param array $duty ws_keeper_duty()
+ * @param array      $duty  ws_keeper_duty()
+ * @param array|null $types ws_change_types()
  * @return array areas, scope, tier3, publish, web, web_search, mcp
  */
-function ws_keeper_duty_box($duty)
+function ws_keeper_duty_box($duty, $types = null)
 {
+    $weighs = array_filter($duty['tier3'], function ($name) use ($types) {
+        $parts = explode('.', $name);
+
+        return ws_assist_change_tier($parts[0], $parts[1] ?? '', isset($parts[2]) ? array($parts[2]) : array(), $types) >= WS_TIER_IRREVERSIBLE;
+    });
     $areas = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $area) {
@@ -505,7 +527,7 @@ function ws_keeper_duty_box($duty)
     return array(
         'areas'      => $areas,
         'scope'      => $duty['scope'],
-        'tier3'      => $duty['can'] && !empty($duty['tier3']),
+        'tier3'      => $duty['can'] && !empty($weighs),
         'publish'    => $duty['can'] && $duty['publish'],
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
@@ -722,7 +744,7 @@ function ws_keeper_duty_check($entry, $text, $lists)
             $note('never', $never);
         } elseif (!isset($lists['tier3'][$name])) {
             $note('unknown', $name);
-        } elseif (empty($lists['tier3_site'])) {
+        } elseif (empty($lists['tier3_site']) && ($lists['tier3'][$name]['tier'] >= WS_TIER_IRREVERSIBLE)) {
             $note('site', $name);
         } elseif (!ws_keeper_words_stand($words, $text)) {
             $note('words', $name);

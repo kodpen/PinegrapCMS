@@ -250,7 +250,7 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         'Rules:',
         '- Ask for the least that does the duty. Leave out every key the duty does not need. "read" where reading is enough; "propose" leaves each change to a person; "apply" only where the duty\'s own words ask the assistant to act.',
         '- words: for "apply", for publish and for each tier3 name, copy the words of the duty that ask for it, exactly as they stand there. Without them it is not allowed.',
-        '- tier3: changes that weigh more, by NAME. They need their area at propose or apply.',
+        '- tier3: changes that weigh more, by NAME; no level of an area holds them. They need their area at propose or apply too.',
         '- scope: narrow an area to the forms, the folder or the languages the duty speaks of.',
         '- reads: records outside the areas, by KIND, only those the duty needs.',
         '- web: only an address the duty writes. At most ' . WS_KEEPER_WAKES_MAX . ' wakes a duty.',
@@ -260,9 +260,11 @@ function ws_keeper_ask_messages($duties, $lists, $language)
         '- name: a few words. does: what is done at a wake, one or two sentences. Write name, does and cannot in ' . $language . '.',
         '',
         'AREA: ' . $json($areas),
-        'NAME: ' . $json(empty($lists['tier3_site']) ? array() : array_map(function ($row) {
+        'NAME: ' . $json(array_map(function ($row) {
             return $row['label'];
-        }, $lists['tier3'])),
+        }, array_filter($lists['tier3'], function ($row) use ($lists) {
+            return !empty($lists['tier3_site']) || ($row['tier'] < WS_TIER_IRREVERSIBLE);
+        }))),
         'KIND: ' . $json($lists['reads']),
         'EVENT: ' . $json($events),
         'Forms: ' . $named($lists['forms']),

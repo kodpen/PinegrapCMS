@@ -5,7 +5,7 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 
 ## What is the plan?
 - One entry a duty, made of the assistant box's own parts (areas, levels, tier 3 changes, sources), worked out by the keeper's assistant from the duties' texts and checked by the site.
-- `includes/workspace/site_keeper_plan.php`, loaded by its caller: no database, no clock. Nothing calls it yet. Tests: `tests/site_keeper_plan_test.php`.
+- `includes/workspace/site_keeper_plan.php`, loaded by its caller. Tests: `tests/site_keeper_plan_test.php`.
 
 ## What does an entry hold?
 - `ws_keeper_duty()` is the one reader of the shape: key, ready, text (the administrator's, never the answer's), name, does, can, cannot, notes, wakes, areas, scope, publish, tier3, reads, because, web, web_search, mcp, report, and the estimate's figures.
@@ -20,8 +20,9 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 - A kind of record in no area (order, contact, invoice, booking) is always read at a job's gate (`ws_assist_area_level()` answers read), so areas alone would let a keeper read customers unsaid. One not named here is off.
 
 ## How is a tier 3 change named?
-- `product.update.price`: `ws_keeper_tier3_names()` walks the areas' kinds and the catalogue with the gate's own `ws_assist_change_tier()`, so there is no second list.
-- Not offered: a field a person decides every time (`sale-flags-ask-a-person.md`), a submission's status and a field that holds an e-mail address.
+- `product.update.price`: `ws_keeper_tier3_names()` walks the areas' kinds and the catalogue with the gate's own questions, so there is no second list.
+- Architect (2026-12-27): what is asked of a person every time (a product on sale, an offer switched, a submission completed) stands by its name with its quote too (`ws_keeper_by_name()`); "Applies" of its area never covers it.
+- Not offered: a field that holds an e-mail address.
 - Architect (2026-12-27): a deletion stands by name (`page.delete`) with its quoted words only for the site's own keeper (Pinegrap AI, a model assistant), and only of a kind that goes to the Recycle Bin; never for an outside agent, never for good. `ws_keeper_may_delete()` says so and is asked again at a run, as a site may lose its bin.
 - A kind that joins the lists later is in no older permission.
 
