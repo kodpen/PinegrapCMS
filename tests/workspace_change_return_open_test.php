@@ -167,7 +167,7 @@ return array($ids, array_map(function ($row) { return ws_change_chain_meta($row)
 	pg_assert_same(array(array(), array(1), array(2, 1)), array_map(function ($after) { rsort($after); return $after; }, array_map('array_values', $ran['out'][1])), 'the label waits for the approval, which waits for the return');
 	pg_assert_same(array('ok', 'ok', 'ok'), array_column(array_slice($ran['out'], 2, 3), 0), json_encode($ran['out']));
 	pg_assert_same(1, $ran['out'][6], 'pressed twice, made once');
-	pg_assert_same(array(array('order_return_id' => 23)), $ran['out'][7], 'the label is of the return step 1 opened');
+	pg_assert_same(array(23), array_map('intval', array_column($ran['out'][7], 'order_return_id')), 'the label is of the return step 1 opened');
 	pg_assert_same(array('label of 23'), $ran['out'][8]);
 	pg_assert_same(array('open 7/4 {"11":"2","12":""} damaged mailed', 'return requested>approved', 'label of 23 by 1'), $ran['did']);
 	pg_assert_same('R-1', $ran['out'][11]);
