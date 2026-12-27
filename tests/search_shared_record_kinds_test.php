@@ -169,7 +169,7 @@ function test_search_shared_kinds_scope()
 	pg_assert_same(' AND ' . pg_contact_owner_sql(9, 'contacts.id'), ws_record_search_scope('contact', $reader(3)), 'the contacts of their groups');
 
 	pg_assert_same('', ws_record_search_scope('form', $reader(2)));
-	pg_assert_same(' AND (page.page_folder IN (3,7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
+	pg_assert_same(' AND (page.page_folder IN (3, 7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
 
 	pg_assert_same(" AND orders.status <> 'incomplete'", ws_record_search_scope('order', $reader(0)));
 	pg_assert_same(' AND (0 = 1)', ws_record_search_scope('nope', $reader(0)), 'an unknown kind finds nothing');

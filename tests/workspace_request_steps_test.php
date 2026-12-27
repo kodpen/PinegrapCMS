@@ -251,6 +251,8 @@ function ws_assistant_writer($owner, $asker, $channel) { return $owner ? $owner 
 function ws_talk_answer_send($writer, $channel, $row, $text, $options) { $GLOBALS['log'][] = 'line: ' . $text; return array('ok' => true, 'message_id' => 900); }
 function ws_ai_note_failed($row, $reason, $options) { if ($row['note_id'] > 0) { $GLOBALS['log'][] = 'note told'; } }
 function ws_assist_turns($row) { return 8; }
+// The job here is neither at its budget nor at its last turn.
+function ws_assist_turn_ends() { return false; }
 function ws_assist_request_failed($row, $reason) { $GLOBALS['log'][] = 'job told'; }
 function ws_ai_react($id, $emoji, $on) {}
 function ws_mcp_server($id) { return array('id' => $id, 'alias' => 'helper'); }

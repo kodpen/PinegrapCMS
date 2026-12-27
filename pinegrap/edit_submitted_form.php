@@ -98,7 +98,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
     
     // The page grants its edit only to someone who may open it.
     $form_item_view_page = $row
-        ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && check_view_access($row['page_folder']))
+        ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && pg_page_view_access($_POST['form_item_view_page_id'], $row['page_folder']))
         : null;
 
     // A page with submitter security edits only a record it would show.
@@ -112,7 +112,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
                 'user_id'             => $submitter_id,
                 'form_editor_user_id' => $form_editor_user_id,
             ),
-            $folder_id);
+            pg_page_judged_folder($custom_form_page_id, $folder_id));
     }
     $form_item_view_custom_form_page_id = $row['custom_form_page_id'] ?? '';
     $submitted_form_editable_by_registered_user = $row['submitted_form_editable_by_registered_user'] ?? '';
@@ -123,7 +123,7 @@ if (!empty($_POST['form_item_view_page_id'])) {
 // if user is a user level and does not have access to manage forms or the user does not have access to edit the folder the form is in
 if (
     ($user['role'] > 2)
-    && (($user['manage_forms'] == false) || (check_edit_access($folder_id) == false))
+    && (($user['manage_forms'] == false) || (pg_page_edit_access($custom_form_page_id, $folder_id) == false))
 ) {
     // remember that the user is not a submitted forms manager for this form (we will use this later)
     $submitted_forms_manager = FALSE;
@@ -409,7 +409,7 @@ if (!$_POST) {
     // manages forms and may edit the custom form's folder.
     $office_use_only_access = (
         ($user['role'] < 3)
-        || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+        || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
     );
 
     // Under the e-mail address: whether the account that sent the record
@@ -865,7 +865,7 @@ if (!$_POST) {
         // the only type of user that can edit but cannot delete are form editors
         if (
             ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == true))
+            || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == true))
             || ((!empty($_POST['form_item_view_page_id'])) && ($submitted_form_editable_by_registered_user == '1'))
             || ((!empty($_POST['form_item_view_page_id'])) && ($user['id'] == $submitter_id) && ($submitted_form_editable_by_submitter == '1'))
         ) {
@@ -1074,7 +1074,7 @@ if (!$_POST) {
         // Who the save loop below lets write an office use only field.
         $office_use_only_access = (
             ($user['role'] < 3)
-            || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+            || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
             || ($user['id'] == $form_editor_user_id)
         );
 

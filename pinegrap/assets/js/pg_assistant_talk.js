@@ -18,8 +18,7 @@
  * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
  * running work and carries its mark, "Waiting for the next step", then
  * "Taken into the work" (item.added), and under the mark of the first few
- * a short answer (item.short); Claude takes none in, so in its talk Send
- * is Stop. "+" picks a file that goes with the next
+ * a short answer (item.short). "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -330,9 +329,6 @@
             return running && !resting;
         }
 
-        // Whether a line sent while a request runs goes into its work; in
-        // Claude's talk Send is Stop meanwhile.
-        var takes = assistant.key !== "claude";
         // How many lines were sent: a reading that began before the last
         // one does not know what it asked.
         var asks = 0;
@@ -2085,6 +2081,16 @@
                 closed: function () {
                     draw(false);
                 },
+                gone: function (began) {
+                    began.forEach(function (key) {
+                        if (tabs) {
+                            tabs.postMessage({began: key});
+                        }
+                    });
+                    if (began.indexOf(assistant.key) !== -1) {
+                        reopen();
+                    }
+                },
                 went: function (key) {
                     if (tabs) {
                         tabs.postMessage({began: key});
@@ -2146,6 +2152,11 @@
             if (((parsed.name === "history") || (parsed.name === "resume")) && conversations) {
                 clearSent(text);
                 conversations.open(null, "", (parsed.name === "resume") ? parsed.value : undefined);
+                return;
+            }
+            if ((parsed.name === "delete") && conversations) {
+                clearSent(text);
+                conversations.remove({key: "now", assistant: assistant.key});
                 return;
             }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {
@@ -2311,8 +2322,7 @@
         });
 
         function drawBox() {
-            var stop = busy() && !takes;
-            var joins = busy() && takes;
+            var joins = busy();
             if (halt.hidden === joins) {
                 // The focus stays in the box when its button goes.
                 if (!joins && (document.activeElement === halt)) {
@@ -2322,11 +2332,14 @@
                 hintMark.hidden = joins;
             }
             hintText.textContent = boxHint(joins, held || waitsFor, words);
+            // A longer line under the box takes room from the talk.
+            if (atEnd) {
+                talkBox.scrollTop = talkBox.scrollHeight;
+            }
             go.textContent = "";
-            go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
-            go.classList.toggle("is-stop", stop);
-            go.setAttribute("aria-label", stop ? words.stop : words.send);
-            go.title = stop ? words.stop : words.send;
+            go.appendChild(icon("bi-arrow-up"));
+            go.setAttribute("aria-label", words.send);
+            go.title = words.send;
         }
 
         // now: read at once (an edit box opened, closed or saved).
@@ -2806,10 +2819,6 @@
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (busy() && !takes) {
-                stopWork();
-                return;
-            }
             // The last line is still on its way.
             if (go.disabled) {
                 return;
@@ -2857,7 +2866,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!busy() || takes) {
+                } else {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }

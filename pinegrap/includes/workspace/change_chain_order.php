@@ -79,7 +79,7 @@ function ws_change_order_now($asker, $order_id, $scopes)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
-    $rows = array_merge($rows, ws_order_money_now((int) $order_id));
+    $rows = array_merge($rows, ws_order_money_now((int) $order_id, $asker));
 
     $out += $rows ? array('documents' => $rows) : array();
 

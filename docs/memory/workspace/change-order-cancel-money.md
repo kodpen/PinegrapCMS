@@ -5,13 +5,13 @@ module: ecommerce, order_cancel_parts, order_refund_attempts
 ---
 
 ## What is said once a change cancels an order?
-- What became of its payment, in the order screen's own words: "To give back by hand: $81.02. The payment was NOT refunded automatically. …", the gift card and store credit sentences, "The payment has been refunded.". Before, the card ended with "Done" and "Applied" though the payment service gave nothing back (#21962).
+- What became of its payment, in the order screen's own words: "To give back by hand: $81.02. The payment was NOT refunded automatically. …", the gift card and store credit sentences, "The payment has been refunded.", or, after "Refund as store credit", "The money of this order was given as store credit.". Before, the card ended with "Done" and "Applied" though the payment service gave nothing back (#21962).
 - Nothing where nothing was owed: a transfer that never arrived, a free order, one refunded in full before.
 - While a refund attempt has no clear answer, nobody is told to send the money: the sentence names the attempt to settle on the order's screen.
 
 ## Which function says it?
 - `ws_order_money_left($order, $outcome)` in `includes/workspace/change_order_money_left.php`: `state` ('', refunded, by_hand, unclear), `mark` (the folded card's words, '' when nothing is left to do), `lines`. It keeps no list of its own: `pg_order_refund_waits()`, `pg_order_cancel_refund_owed()`, `pg_order_refund_instruction()`, `pg_order_cancel_parts_lines()`, `pg_refund_attempt_open()`.
-- `ws_order_money_notice($order_id, $outcome)` is the way in: the same with `link`. It serves a refund without a cancel too, given `refund_status`, `payment_by_hand` and `amount`.
+- `ws_order_money_notice($order_id, $outcome)` is the way in: the same with `link`. It serves a refund without a cancel too, given `refund_status`, `payment_by_hand` and `amount`; a refund the service refused takes its words here (`assistant-chain-order-refund.md`).
 - `$outcome` is the cancel's own answer, given right after it: only that knows of a refused void of a pending payment, and the service's words.
 
 ## Where is it said?

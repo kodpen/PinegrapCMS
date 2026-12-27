@@ -176,9 +176,9 @@ function pg_design_ai_tab_answer($row, $text)
 
 /**
  * The talk whose open request takes the words written in the tab, or null:
- * a request about the same page, of Pinegrap AI or a model assistant. Words
- * with an attachment, "Go on" and "Fix what is found" ask on their own, for
- * what they bring belongs to a request of its own.
+ * a request about the same page. Words for the whole site or with an
+ * attachment, "Go on" and "Fix what is found" ask on their own, for what
+ * they bring belongs to a request of its own.
  *
  * @param array  $user
  * @param string $agent
@@ -187,7 +187,7 @@ function pg_design_ai_tab_answer($row, $text)
  */
 function pg_design_ai_ask_joins($user, $agent, $args)
 {
-    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((int) ($args['page_id'] ?? 0) <= 0)) {
+    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((string) ($args['scope'] ?? '') === 'site') || ((int) ($args['page_id'] ?? 0) <= 0)) {
         return null;
     }
 

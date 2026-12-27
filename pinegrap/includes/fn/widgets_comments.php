@@ -5745,7 +5745,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $search = defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
     $background = pg_seo_rendering();
     $as = pg_preview_as_viewer();
-    $audience = pg_comments_widget_audience($search, $background, check_edit_access($page['page_folder']) == true, _pg_acct_signed_in());
+    $audience = pg_comments_widget_audience($search, $background, pg_page_edit_access($page_id, $page['page_folder']) == true, _pg_acct_signed_in());
     // A Preview widget draws for the visitor the operator chose, still as a
     // background render with no session of its own.
     if ($as['preview'] && !$search) $audience['signed_in'] = $as['signed_in'];
@@ -5879,7 +5879,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $folder_access = false;
 
     if ($signed_in && ((string) $role === '3')) {
-        $folder_access = (check_folder_access_in_array($page['page_folder'], get_folders_that_user_has_access_to($user_id)) == true);
+        $folder_access = (check_folder_access_in_array(pg_page_judged_folder($page_id, $page['page_folder']), get_folders_that_user_has_access_to($user_id)) == true);
     }
 
     $record_editor = ($record !== null) && ($user_id > 0) && ((int) $record['form']['form_editor_user_id'] === $user_id);

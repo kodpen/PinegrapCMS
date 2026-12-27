@@ -331,9 +331,12 @@ function erp_overdue_notify_threshold($account_days)
  *
  * @param int $now
  * @param int $account_id  one account's documents only; 0 = every account
+ * @param bool $every  every document past its due date as 'new', under the
+ *                     threshold and announced ones too, but those put off:
+ *                     what a mail sent by hand is about
  * @return array  ['new' => rows, 'second' => rows, 'known' => rows, 'snoozed' => rows, 'covered' => rows]
  */
-function erp_overdue_notify_candidates($now = 0, $account_id = 0)
+function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false)
 {
     $now = ($now > 0) ? (int) $now : time();
     $followups = erp_overdue_notify_followups_ready();
@@ -399,7 +402,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
 
         $threshold = erp_overdue_notify_threshold(isset($account['overdue_notify_days']) ? $account['overdue_notify_days'] : 0);
 
-        if ((int) $row['days'] < $threshold) {
+        if (!$every && ((int) $row['days'] < $threshold)) {
             continue;
         }
 
@@ -419,7 +422,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
 
         if ($row['snoozed_until'] > $now) {
             $row['phase'] = 'snoozed';
-        } elseif ($row['notified_at'] === 0) {
+        } elseif ($every || ($row['notified_at'] === 0)) {
             $row['phase'] = 'new';
         } elseif ($followups && ($row['second_notified_at'] === 0) && ((int) $row['days'] >= ($threshold + $second_after))) {
             $row['phase'] = 'second';
@@ -962,6 +965,85 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second, $pho
 }
 
 /**
+ * The address an account's payment reminder goes to (pure).
+ *
+ * @param array $document  one of its documents, with account_email and
+ *                         customer_wanted
+ * @return string  '' when the account asked not to be written to or has no
+ *                 usable address
+ */
+function erp_overdue_customer_address($document)
+{
+    $address = (string) $document['account_email'];
+
+    return ($document['customer_wanted'] && ($address !== '') && filter_var($address, FILTER_VALIDATE_EMAIL)) ? $address : '';
+}
+
+/**
+ * Writes one account's payment reminder and stamps the documents it names
+ * with customer_notified_at. Which documents are named is the caller's.
+ *
+ * @param int   $account_id
+ * @param array $documents  at least one, from 0, as erp_overdue_money_owed()
+ *                          returns them
+ * @param int   $now
+ * @param bool  $by_hand    a person sent it: it is no notice of the run's, so
+ *                          it does not call itself the second one
+ * @return string  'sent', 'skipped' (no address to write to) or 'failed'
+ */
+function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = false)
+{
+    $first = $documents[0];
+    $address = erp_overdue_customer_address($first);
+
+    if ($address === '') {
+        return 'skipped';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $sender = erp_overdue_notify_sender();
+    $phone = pg_organization_phone();
+    $has_second = !$by_hand && (erp_overdue_sms_stage($documents) === 'second');
+
+    $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
+        return array(
+            'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+            'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second, $phone),
+        );
+    });
+
+    $sent = email(array(
+        'to'                 => $address,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => $sender,
+        'reply_to'           => $sender,
+        'subject'            => $mail['subject'],
+        'format'             => 'html',
+        'body'               => $mail['body'],
+        'type'               => 'system',
+        'queue'              => true,
+        // Stamped as mailed: the next digest would mail the customer again
+        // beside the kept message.
+        'keep_refused'       => 'handed',
+    ));
+
+    // A database restarted while the mail server answered would leave the
+    // documents unstamped, and the next run would mail the customer again.
+    if (function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
+    if (!$sent) {
+        return 'failed';
+    }
+
+    db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', array_map('intval', array_column($documents, 'id'))) . ")");
+
+    return 'sent';
+}
+
+/**
  * Writes to the customers whose documents are in this digest.
  *
  * One mail per account, listing that account's documents from both lists,
@@ -1003,14 +1085,9 @@ function erp_overdue_notify_customers($rows, $now)
         return $result;
     }
 
-    $sender = erp_overdue_notify_sender();
-
-    if ($sender === '') {
+    if (erp_overdue_notify_sender() === '') {
         return $result;
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $phone = pg_organization_phone();
 
     foreach ($by_account as $account_id => $documents) {
         $documents = erp_overdue_money_owed(array_filter($documents, 'erp_overdue_customer_mail_owed'));
@@ -1022,55 +1099,7 @@ function erp_overdue_notify_customers($rows, $now)
             continue;
         }
 
-        $first = $documents[0];
-        $address = (string) $first['account_email'];
-
-        if (!$first['customer_wanted'] || ($address === '') || !filter_var($address, FILTER_VALIDATE_EMAIL)) {
-            $result['skipped']++;
-            continue;
-        }
-
-        $has_second = (erp_overdue_sms_stage($documents) === 'second');
-        $ids = array();
-
-        foreach ($documents as $row) {
-            $ids[] = (int) $row['id'];
-        }
-
-        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
-            return array(
-                'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
-                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second, $phone),
-            );
-        });
-
-        $sent = email(array(
-            'to'                 => $address,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => $sender,
-            'reply_to'           => $sender,
-            'subject'            => $mail['subject'],
-            'format'             => 'html',
-            'body'               => $mail['body'],
-            'type'               => 'system',
-            'queue'              => true,
-            // Stamped as mailed: the next digest would mail the customer again
-            // beside the kept message.
-            'keep_refused'       => 'handed',
-        ));
-
-        // A database restarted while the mail server answered would leave the
-        // documents unstamped, and the next run would mail the customer again.
-        if (function_exists('pg_db_guard_wait_back')) {
-            pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
-        }
-
-        if ($sent) {
-            db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids) . ")");
-            $result['sent']++;
-        } else {
-            $result['failed']++;
-        }
+        $result[erp_overdue_notify_customer($account_id, $documents, $now)]++;
     }
 
     return $result;
@@ -1168,7 +1197,12 @@ function erp_counter_payments_to_record($rows, $orders)
  * after its announcement (the first notice writes both stamps with the same
  * time), was mailed at this notice already.
  *
- * @param array $row  notified_at, customer_notified_at
+ * A mail a person sent by hand carries the same stamp. It stands for the
+ * notice only when that one was due by its day; one sent earlier leaves the
+ * notice owed.
+ *
+ * @param array $row  notified_at, customer_notified_at; effective_due and
+ *                    threshold, without which every mail counts
  * @return bool
  */
 function erp_overdue_customer_mail_owed($row)
@@ -1180,7 +1214,56 @@ function erp_overdue_customer_mail_owed($row)
         return true;
     }
 
-    return ($notified_at > 0) && ($mailed_at <= $notified_at);
+    if (($notified_at > 0) && ($mailed_at <= $notified_at)) {
+        return true;
+    }
+
+    if (empty($row['effective_due']) || !isset($row['threshold'])) {
+        return false;
+    }
+
+    $days = (int) $row['threshold'] + (($notified_at > 0) ? erp_overdue_second_notice_days() : 0);
+
+    return date('Y-m-d', $mailed_at) < date('Y-m-d', strtotime($row['effective_due'] . ' +' . $days . ' days'));
+}
+
+/**
+ * When each account was last sent a payment reminder by e-mail, by the run or
+ * by hand.
+ *
+ * @param array $account_ids
+ * @return array  account id => timestamp, of those that were
+ */
+function erp_overdue_customers_mailed_at($account_ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', (array) $account_ids)));
+
+    if (!$ids || !erp_overdue_notify_followups_ready()) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT account_id, MAX(customer_notified_at) AS mailed_at FROM erp_invoices
+        WHERE account_id IN (" . implode(',', $ids) . ") AND customer_notified_at > 0
+        GROUP BY account_id"), 'mailed_at', 'account_id'));
+}
+
+/**
+ * These documents without the ones a second mail of the day would name: an
+ * account gets one reminder mail a day, whichever sent it. What is left out
+ * is neither announced nor stamped, so a run of a later day takes it. Pure.
+ *
+ * @param array $rows    new and second rows
+ * @param array $mailed  erp_overdue_customers_mailed_at()
+ * @param int   $now
+ * @return array  the rows, in their order
+ */
+function erp_overdue_without_mailed_today($rows, $mailed, $now)
+{
+    return array_values(array_filter($rows, function ($row) use ($mailed, $now) {
+        $at = (int) ($mailed[(int) $row['account_id']] ?? 0);
+
+        return ($at <= 0) || (date('Y-m-d', $at) !== date('Y-m-d', (int) $now)) || (erp_overdue_customer_address($row) === '') || !erp_overdue_customer_mail_owed($row);
+    }));
 }
 
 /**
@@ -1744,6 +1827,13 @@ function erp_overdue_send($result, $now)
     db("UPDATE config SET erp_overdue_notify_checked = '" . $now . "'");
 
     $candidates = erp_overdue_notify_candidates($now);
+
+    if (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && (erp_overdue_notify_sender() !== '')) {
+        $mailed = erp_overdue_customers_mailed_at(array_column(array_merge($candidates['new'], $candidates['second']), 'account_id'));
+        $candidates['new'] = erp_overdue_without_mailed_today($candidates['new'], $mailed, $now);
+        $candidates['second'] = erp_overdue_without_mailed_today($candidates['second'], $mailed, $now);
+    }
+
     $result['new'] = $candidates['new'];
     $result['second'] = $candidates['second'];
     $result['known'] = $candidates['known'];

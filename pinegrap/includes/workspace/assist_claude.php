@@ -271,7 +271,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
         $item = ws_assist_request_item($row);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
-        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_assist_item_present($actor, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
@@ -290,7 +290,7 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
 
     // An MCP agent is sent the text once and cannot read it again.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '');
+    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
     $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 

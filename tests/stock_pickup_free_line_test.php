@@ -15,6 +15,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 function test_stock_pickup_free_line_goes_alone_when_collected()
 {
 	pg_assert_true(pg_stock_pickup_free_line_alone(3, array(3)), 'collected at the place the chosen method names');
@@ -27,7 +29,7 @@ function test_stock_pickup_free_line_goes_alone_when_collected()
 function test_stock_pickup_free_line_is_asked_by_cart_and_submit()
 {
 	foreach (array('shopping_cart.php', 'submit_order.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		$from = strpos($source, '/* begin: check that there are no free order items alone in a ship to */');
 		$part = substr($source, $from, strpos($source, '/* end: check that there are no free order items alone in a ship to */') - $from);
 

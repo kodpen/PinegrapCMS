@@ -432,7 +432,7 @@ function ws_flow_event_outputs()
     $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
     $actor = $value('actor_id', 'number', lang('The person who did it'));
-    $return = array($order, $value('return_id', 'number', lang('Return')), $value('reason', 'text', lang('Reason')),
+    $return = array($order, $value('return_id', 'number', lang('Return No.')), $value('reason', 'text', lang('Reason')),
         $value('exchange_order_number', 'text', lang('Exchange order')));
     $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
         $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
@@ -484,12 +484,12 @@ function ws_flow_event_outputs()
     $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start')), $start_text));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
-        $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
+        $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         $value('staff_name', 'text', lang('Staff member')));
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
@@ -612,7 +612,7 @@ function ws_flow_event_outputs()
         'workspace.mail.received'       => array($value('customer', 'text', lang('Customer')), $value('customer_email', 'text', lang('E-mail')), $value('subject', 'text', lang('Subject')),
             $value('conversation_id', 'number', lang('Conversation')), $channel, $value('message_id', 'number', lang('Message')),
             $value('transport', 'text', lang('How it came')), $value('customer_phone', 'text', lang('Phone number'))),
-        'workspace.flow.run.failed'     => array($value('flow_id', 'number', lang('Flow')), $value('flow_name', 'text', lang('The name of the flow')), $value('run_id', 'number', lang('Run')),
+        'workspace.flow.run.failed'     => array($value('flow_id', 'number', lang('Flow')), $value('flow_name', 'text', lang('The name of the flow')), $value('run_id', 'number', lang('Flow run')),
             $value('box', 'text', lang('The box that failed')), $value('sentence', 'text', lang('What went wrong')), $channel),
     );
 }

@@ -72,7 +72,8 @@ $old_total = '1,200.50';
 eval(site_log_money_sign_part('submit_order.php', "log_activity(pg_log_lang(array(\n            'string' => 'Order (id: {var:1}, reference code: {var:2}) was not accepted because the new total", ')));'));
 
 $minimum_order = array('minimum' => 5000);
-eval(site_log_money_sign_part('submit_order.php', "log_activity(pg_log_lang(array(\n            'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum", ')));'));
+$order_id = 7;
+eval(site_log_money_sign_part('includes/fn/order_checks.php', "log_activity(pg_log_lang(array(\n            'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum", ')));'));
 
 // Two packages with a live rate: a container (with a cost of its own) and an item.
 $ship_to_id = 3;

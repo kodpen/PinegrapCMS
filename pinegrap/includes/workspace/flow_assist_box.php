@@ -374,7 +374,7 @@ function ws_step_assist_hours_open($hours, $now)
 /**
  * The tokens one job of the box may spend, 0 for no budget of its own: a
  * share of Pinegrap AI's daily allowance (none while the licence names no
- * limit), or the number set for a model assistant. Pure.
+ * limit, and for another assistant), or the number set. Pure.
  *
  * @param array      $tokens    ws_step_assist_tokens_normalize()
  * @param string     $assistant ai or model:<id>
@@ -385,7 +385,7 @@ function ws_step_assist_tokens_budget($tokens, $assistant, $quota)
 {
     $tokens = ws_step_assist_tokens_normalize($tokens);
 
-    if ((string) $assistant === 'ai') {
+    if (((string) $assistant === 'ai') && ($tokens['kind'] !== 'number')) {
         $limit = (is_array($quota) && !empty($quota['enabled'])) ? (int) ($quota['limit'] ?? 0) : 0;
 
         return (($tokens['kind'] === 'share') && ($limit > 0)) ? max(1, (int) floor($limit * $tokens['value'] / 100)) : 0;
@@ -771,6 +771,13 @@ function ws_step_assist_check($viewer, $config)
         $source = $sources[$config['source']];
         $readable = ($config['assistant'] === 'claude') ? ws_assist_claude_readable($viewer)
             : ((ws_assist_agents_kind($config['assistant']) !== '') ? ws_assist_agents_readable($config['assistant'], $viewer) : ws_step_assist_readable($viewer, $model));
+
+        if (($config['assistant'] === 'claude') || (ws_assist_agents_kind($config['assistant']) !== '')) {
+            $agent = ($config['assistant'] === 'claude') ? null : ws_assist_agent_row($config['assistant']);
+            $app = ws_claude_app((int) ($agent['app_id'] ?? 0));
+            $readable += ws_step_assist_untagged(ws_change_types(), (ws_assist_agents_kind($config['assistant']) === 'mcp') ? null : ($app ? (array) $app['scopes'] : array()));
+        }
+
         $unread = ws_step_assist_source_refusal((string) $assistants[$config['assistant']]['name'], (string) $source['label'], (string) $source['type'], $readable);
 
         if ($unread !== '') {
@@ -821,12 +828,35 @@ function ws_step_assist_readable($viewer, $model)
     }
 
     $readable = ws_ai_readable_types($viewer);
+    $app = ws_ai_tool_app();
 
     if ($model) {
         ws_model_running(is_array($before) ? $before : null);
     }
 
-    return $readable;
+    return $readable + ws_step_assist_untagged(ws_change_types(), $app ? (array) $app['scopes'] : array());
+}
+
+/**
+ * The kinds of change with no tag (a comment, a logged address) whose read
+ * scope an application holds: no list of tags names them, and the gate lets
+ * them pass that question. Pure.
+ *
+ * @param array         $types  ws_change_types()
+ * @param string[]|null $scopes the application's, null for one that is asked none
+ * @return array type => label
+ */
+function ws_step_assist_untagged($types, $scopes)
+{
+    $out = array();
+
+    foreach ((array) $types as $type => $kind) {
+        if (((string) ($kind['tag'] ?? '') === '') && (($scopes === null) || in_array((string) ($kind['scope'] ?? 'workspace:read'), $scopes, true))) {
+            $out[$type] = (string) ($kind['label'] ?? $type);
+        }
+    }
+
+    return $out;
 }
 
 /**

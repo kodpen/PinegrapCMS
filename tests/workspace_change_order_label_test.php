@@ -55,7 +55,8 @@ function test_workspace_change_order_label_is_for_one_address()
 	pg_assert_same('label', workspace_change_order_label_test_plan($ok)['run'], 'the only one');
 	$plan = workspace_change_order_label_test_plan(null, array(), 'complete', $two);
 	pg_assert_contains('more than one address', $plan['why'], 'never the first of several');
-	pg_assert_contains('Bursa', $plan['why'], 'they are named');
+	pg_assert_contains('5 (Can Er)', $plan['why'], 'they are named');
+	pg_assert_same(false, strpos($plan['why'], 'Bursa'), 'and not where they are');
 	pg_assert_same('label', workspace_change_order_label_test_plan($ok, array('address_id' => 5), 'complete', $two)['run']);
 	pg_assert_contains('not one of this order', workspace_change_order_label_test_plan(null, array('address_id' => 9), 'complete', $two)['why']);
 	pg_assert_contains('no shipping address', workspace_change_order_label_test_plan(null, array(), 'complete', array())['why']);

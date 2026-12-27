@@ -708,7 +708,7 @@ function pg_email_campaign_profile_access_problem($values)
                 return lang('The custom form does not exist.');
             }
 
-            if (!$page['page_folder'] || !check_edit_access($page['page_folder'])) {
+            if (!$page['page_folder'] || !pg_page_edit_access($item_id, $page['page_folder'])) {
                 return lang('Sorry, you do not have access to that custom form.');
             }
 
@@ -746,7 +746,7 @@ function pg_email_campaign_profile_access_problem($values)
     if (($values['format'] ?? '') === 'html') {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) ($values['page_id'] ?? 0) . "'");
 
-        if (!$folder || !check_view_access($folder)) {
+        if (!$folder || !pg_page_view_access((int) ($values['page_id'] ?? 0), $folder)) {
             return lang('You are not authorized to select that page. Please select a different page.');
         }
     }
@@ -1645,7 +1645,7 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0, $st
                 // If there is not already an error for the custom form field and the user does not have edit access to the custom form, then add error.
                 if (
                     ($liveform->check_field_error('custom_form_page_id') == false)
-                    && (check_edit_access(db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($liveform->get_field_value('custom_form_page_id')) . "'")) == false)
+                    && !pg_page_edit_access($liveform->get_field_value('custom_form_page_id'), db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($liveform->get_field_value('custom_form_page_id')) . "'"))
                 ) {
                     log_activity(lang('access denied for user to set custom form for a campaign profile, because user does not have edit access to custom form page'), $_SESSION['sessionusername']);
                     $liveform->mark_error('custom_form_page_id', lang('Sorry, you do not have access to that custom form.'));
@@ -1721,7 +1721,7 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0, $st
         // then log activity and add error.
         if (
             ($liveform->check_field_error('page_id') == false)
-            && (check_view_access(db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($liveform->get_field_value('page_id')) . "'")) == false)
+            && (pg_page_view_access($liveform->get_field_value('page_id'), db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($liveform->get_field_value('page_id')) . "'")) == false)
         ) {
             log_activity(lang('access denied for user to set page for a campaign profile, because user does not have view access to the page'), $_SESSION['sessionusername']);
             $liveform->mark_error('page_id', lang('You are not authorized to select that page. Please select a different page.'));

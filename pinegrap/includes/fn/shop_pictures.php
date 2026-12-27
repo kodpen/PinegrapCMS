@@ -312,6 +312,28 @@ function pg_shop_picture($image_name, $product_id = 0)
 }
 
 /**
+ * The picture an Order Form page shares: its product group's, none while the
+ * shop is switched off or the group is, as the form lists nothing then.
+ *
+ * @param int      $page_id
+ * @param int|null $group_id the group of the form the page drew, 0 for none;
+ *                           null when it drew no form: the group of the
+ *                           page's own settings
+ * @return string '' for none
+ */
+function pg_order_form_share_picture($page_id, $group_id = null)
+{
+    if (pg_shop_off() || (($group_id !== null) && ((int) $group_id <= 0))) {
+        return '';
+    }
+
+    $group = ($group_id !== null) ? (string) (int) $group_id
+        : '(SELECT product_group_id FROM order_form_pages WHERE page_id = ' . (int) $page_id . ' LIMIT 1)';
+
+    return pg_shop_picture(db_value("SELECT image_name FROM product_groups WHERE (id = $group) AND (enabled = 1)"));
+}
+
+/**
  * The pictures of some products by their ids, read once for all of them.
  *
  * @param array $product_ids

@@ -126,6 +126,12 @@ function ws_change_chain_already($row)
         return ws_return_label_read($record)['made'];
     }
 
+    if (($type === 'return') && ($action === 'return_inv')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+
+        return ws_return_invoice_read(ws_change_viewer_for_id((int) $row['requested_by']), $record)['made'];
+    }
+
     if (ws_order_document_is($type, $action)) {
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
@@ -134,6 +140,12 @@ function ws_change_chain_already($row)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
 
         return (ws_erp_invoice_read($action, (int) $record['id'])['key'] === 'already') ? $same : null;
+    }
+
+    if (($type === 'erp_account') && ($action === 'remind')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+
+        return (ws_erp_reminder_read((int) $record['id'])['key'] === 'already') ? $same : null;
     }
 
     if (($type === 'erp_quote') && ($action === 'invoice')) {
@@ -278,8 +290,8 @@ function ws_change_chain_ready($step, $steps, $viewer)
 
     if (!$checked['ok']) {
         $step = array('record_id' => $item['id']) + $step;
-        // Refused because the label it makes is there: the step is done.
-        $same = !empty($checked['same']) || (((string) $step['action'] === 'label') && ws_change_chain_already($step));
+        // Refused because the label or the return invoice it makes is there: the step is done.
+        $same = !empty($checked['same']) || (in_array((string) $step['action'], array('label', 'return_inv'), true) && ws_change_chain_already($step));
 
         return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => $same, 'step' => $step);
     }

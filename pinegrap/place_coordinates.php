@@ -68,7 +68,7 @@ if (($session_token === '') || !hash_equals($session_token, (string) ($_POST['to
 $page_id = (int) ($_POST['page_id'] ?? 0);
 $folder_id = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'");
 
-if (!pg_place_map_may($user, ($folder_id > 0) && check_edit_access($folder_id))) {
+if (!pg_place_map_may($user, ($folder_id > 0) && pg_page_edit_access($page_id, $folder_id))) {
     log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
     place_coordinates_answer(array('ok' => false, 'message' => lang('Access denied.')), 403);
 }

@@ -18,135 +18,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/assistant_conversations_world.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/panel/actions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel_context.php');
-
-/**
- * Runs $scenario in a process of its own. Person 5 has talks 7 (Pinegrap
- * AI), 8 (Claude) and 9 (a removed model assistant); person 6, an
- * administrator, has talk 17 (Pinegrap AI). Kept of person 5: 1 (talk 7,
- * named), 2 (talk 8, continues 1), 3 (talk 7, unnamed), 4 (talk 9, pinned).
- * Kept of person 6: 5, which names 3 as what it continues. The conversation
- * of now of talk 7 has two lines of its person, that of talk 8 none.
- *
- * @param string $scenario echoes one JSON value
- * @param bool   $linked   the columns of the step are there
- * @return mixed
- */
-function assistant_conversations_test_run($scenario, $linked = true)
-{
-	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
-		return null;
-	}
-
-	$world = '$linked = ' . var_export($linked, true) . ";\n" . <<<'PHP'
-define('PG_FUNCTIONS_DIR', $pg_dir);
-define('OUTPUT_PATH', '/');
-define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
-require $pg_dir . '/../tests/helpers/sqlite.php';
-$pdo = pg_test_sqlite();
-$queries = array();
-$ai_on = 1;
-$caller = null;
-class db { public static $con = true; }
-function e($value) { return str_replace("'", "''", (string) $value); }
-function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => implode(',', (array) $text['vars']))) : $text; }
-function db($sql)
-{
-	global $pdo, $queries;
-	$queries[] = $sql;
-	// SQLite knows neither the index named to MySQL nor its CONVERT().
-	return $pdo->query(preg_replace(array('/ FORCE INDEX \\(\\w+\\)/', '/CONVERT\\(([\\w.]+) USING \\w+\\)/'), array('', '$1'), $sql));
-}
-function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
-function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
-function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
-function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : ''; }
-function pg_schema_has($table, $column = null) { global $linked; return $linked || !in_array($column, array('continues_id', 'pinned_at', 'era_continues'), true); }
-function pg_schema_column_type($table, $column) { return "enum('public','assistant')"; }
-function waf_table_has_column($table, $column) { return pg_schema_has($table, $column); }
-function api_current_app() { return $GLOBALS['caller']; }
-function ws_file_group_counted_sql($alias = '') { return ''; }
-function ws_refs_resolve($viewer, $tokens)
-{
-	$names = array('user:6' => '@Zoë', 'order:12' => 'Order 1042', 'page:3' => 'Home');
-	db("SELECT 'the tags'");
-	$out = array();
-	foreach ($tokens as $token) { $key = $token['type'] . ':' . $token['id']; if (isset($names[$key])) { $out[$key] = array('label' => $names[$key], 'known' => true); } }
-	return $out;
-}
-function ws_ref_types($viewer) { return array('page' => array('label' => 'Page')); }
-function ws_tokens($body)
-{
-	preg_match_all('/<([@#])(user|order|page):([0-9]+)>/', $body, $found, PREG_SET_ORDER);
-	return array_map(function ($one) { return array('sigil' => $one[1], 'type' => $one[2], 'id' => (int) $one[3]); }, $found);
-}
-function ws_plain_line($viewer, $body, $refs = null)
-{
-	if ($refs === null) { throw new Exception('the tags of a row are read alone'); }
-	return trim(preg_replace('/\s+/u', ' ', preg_replace_callback('/<[@#]([a-z]+:[0-9]+)>/', function ($one) use ($refs) { return $refs[$one[1]]['label'] ?? ''; }, $body)));
-}
-// What the files of the world below load of each other is there already.
-function apart($source) { return preg_replace("~require_once\\(PG_FUNCTIONS_DIR \\. '/includes/workspace/assistant_(conversations(_search|_view)?|talk_continue)\\.php'\\);~", '', $source); }
-foreach (array('access', 'eras', 'assistant_talk', 'assistant_talk_ask', 'assistant_talk_told', 'assistant_conversations', 'assistant_talk_continue') as $file) {
-	$source = substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5);
-	// The switches of the site and of the person, as the scenario sets them.
-	foreach (array('ws_channel_clear', 'ws_ready', 'ws_talk_assistant_on', 'ws_talk_model_rows', 'ws_user_may_use_assistants') as $name) {
-		$source = str_replace('function ' . $name . '(', 'function real_' . $name . '(', $source);
-	}
-	eval(apart($source));
-}
-function ws_ready() { return true; }
-// What the module's own does with the lines: they are kept, the floor moves.
-function ws_channel_clear($viewer, $channel, $title = '')
-{
-	global $pdo;
-	$span = ws_channel_clear_span((int) $channel['id']);
-	db("INSERT INTO ws_channel_eras (channel_id, title, first_message_id, last_message_id, message_count) VALUES (" . (int) $channel['id'] . ", '" . e($title) . "', " . $span['first_id'] . ", " . $span['last_id'] . ", " . $span['written'] . ")");
-	$era = (int) $pdo->lastInsertId();
-	db("UPDATE ws_channels SET era_floor = " . $span['last_id'] . " WHERE id = " . (int) $channel['id']);
-	ws_channel_floor_forget();
-	ws_message_system((int) $channel['id'], 'New conversation');
-	return array('ok' => true, 'error' => '', 'era' => array('id' => $era));
-}
-function ws_message_system($channel_id, $body) { db("INSERT INTO ws_messages (channel_id, sender_kind, sender_id, body, created_at) VALUES (" . (int) $channel_id . ", 'system', 0, '" . e($body) . "', 100)"); }
-function ws_talk_model_rows() { return array(); }
-function ws_talk_assistant_on($assistant) { return ($assistant === 'claude') || (($assistant === 'ai') && $GLOBALS['ai_on']); }
-function ws_user_may_use_assistants($user) { return !in_array((int) $user, $GLOBALS['barred'] ?? array(), true); }
-$more = $linked ? ', continues_id INT DEFAULT 0, pinned_at INT DEFAULT 0' : '';
-$pdo->exec("CREATE TABLE ws_channels (id INTEGER PRIMARY KEY, kind TEXT, assistant TEXT, created_by INT, assistant_compact_after INT DEFAULT 0, era_floor INT DEFAULT 0" . ($linked ? ', era_continues INT DEFAULT 0' : '') . ");
-CREATE TABLE ws_channel_members (channel_id INT, user_id INT);
-CREATE TABLE ws_channel_eras (id INTEGER PRIMARY KEY, channel_id INT, number INT DEFAULT 1, title TEXT DEFAULT '', first_message_id INT, last_message_id INT, message_count INT DEFAULT 2, started_at INT DEFAULT 100, ended_at INT DEFAULT 200" . $more . ");
-CREATE TABLE ws_agents (id INTEGER PRIMARY KEY, name TEXT, handle TEXT, kind TEXT, status TEXT DEFAULT 'removed', app_id INT DEFAULT 0);
-CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 5, body TEXT DEFAULT '', file_name TEXT DEFAULT '', asked_place TEXT DEFAULT '', created_at INT DEFAULT 100, deleted_at INT DEFAULT 0);
-INSERT INTO ws_channels (id, kind, assistant, created_by, era_floor) VALUES (7, 'assistant', 'ai', 5, 30), (8, 'assistant', 'claude', 5, 20), (9, 'assistant', 'model:4', 5, 40), (17, 'assistant', 'ai', 6, 50), (30, 'public', '', 5, 0);
-INSERT INTO ws_channel_members VALUES (7, 5), (8, 5), (9, 5), (17, 6), (30, 5), (30, 6);
-INSERT INTO ws_agents (id, name, handle, kind) VALUES (4, 'Writer', 'writer', 'model');
-INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (1, 7, 'The first', 1, 10), (2, 8, '', 11, 20), (3, 7, '', 21, 30), (4, 9, 'Of the writer', 31, 40), (5, 17, '', 41, 50);
-INSERT INTO ws_messages (id, channel_id, body, asked_place) VALUES (1, 7, 'One', 'panel:view_orders.php'), (11, 8, 'Goes on', 'studio:3'), (31, 9, 'Write', ''), (60, 7, 'What is new?', ''), (61, 7, 'And more', '');
-INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (21, 7, 'system', 0, 'New conversation'), (22, 7, 'app', 1, 'The answer'), (62, 7, 'app', 1, 'Nothing');
-INSERT INTO ws_messages (id, channel_id, body, asked_place) VALUES (23, 7, 'Ship <#order:12>' || char(10) || 'for  <@user:6>', 'panel:view_orders.php <#order:12>'), (24, 7, 'x', 'panel:view_orders.php'), (25, 7, 'y', 'dashboard'), (26, 7, 'z', 'dashboard'), (27, 7, 'z', 'panel:view_orders.php <#order:13>');
-INSERT INTO ws_messages (id, channel_id, sender_id, body) VALUES (41, 17, 6, 'A secret of six'), (55, 17, 6, 'Another secret');");
-if ($linked) {
-	$pdo->exec('UPDATE ws_channel_eras SET continues_id = 1 WHERE id = 2; UPDATE ws_channel_eras SET continues_id = 3 WHERE id = 5; UPDATE ws_channel_eras SET pinned_at = 9 WHERE id = 4;');
-}
-$five = array('id' => 5, 'role' => 3, 'member' => true);
-$six = array('id' => 6, 'role' => 0, 'member' => true);
-function shown($list) { return array(array_column($list['now'], 'key'), array_column($list['rows'], 'key'), $list['next']); }
-function spans($parts) { return array_map(function ($part) { return array($part['talk'], $part['first'], $part['last']); }, $parts); }
-
-PHP;
-
-	$result = pg_test_php_run($world . $scenario);
-
-	if (is_array($result) && isset($result['error'])) {
-		pg_assert_same('', $result['error'], 'the scenario ran');
-	}
-
-	return $result;
-}
 
 function test_assistant_conversations_stand_in_one_list()
 {
@@ -388,44 +263,6 @@ function test_assistant_conversations_step_adds_the_columns()
 	pg_assert_same(1, substr_count($source, "\tupgrade_2026_11_0_conversation_parts();"));
 }
 
-/**
- * Runs $scenario in the world of assistant_conversations_test_run() with the
- * talk's own view and the list's (assistant_conversations_view.php) loaded:
- * a message is drawn as its words, a file's name is seen when its folder is
- * a talk of the reader's own or the scenario opens it ($open_files).
- *
- * @param string $scenario echoes one JSON value
- * @return mixed
- */
-function assistant_conversations_test_view($scenario)
-{
-	return assistant_conversations_test_run(<<<'PHP'
-$open_files = array();
-$pdo->exec("ALTER TABLE ws_channels ADD COLUMN folder_id INT DEFAULT 0; UPDATE ws_channels SET folder_id = id * 10 WHERE kind = 'assistant';
-CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, status TEXT);
-CREATE TABLE files (id INTEGER PRIMARY KEY, folder INT); INSERT INTO files VALUES (1, 70), (2, 170), (3, 5), (4, 6);");
-foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) {
-	eval(apart(substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
-}
-function ws_notes_ready() { return true; }
-function ws_assistants() { return array('ai' => array('avatar' => 'ai.svg')); }
-function ws_agent_avatar_url($agent) { return 'any.svg'; }
-function ws_day_label($day, $year = false) { return $day; }
-function ws_people($ids) { return array(); }
-function pg_short_time_text($at, $parts) { return date(array('time' => 'H:i', 'day' => 'd.m', 'date' => 'd.m.Y')[$parts], $at); }
-function ws_message_payloads($viewer, $rows)
-{
-	return array_map(function ($row) use ($viewer) {
-		return array('id' => $row['id'], 'mine' => ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === $viewer['id']), 'kind' => ($row['sender_kind'] === 'system') ? 'system' : 'message',
-			'html' => h($row['body']), 'timestamp' => $row['created_at'], 'deleted' => (int) $row['deleted_at'] > 0, 'can_edit' => true, 'can_react' => true, 'raw' => $row['body']);
-	}, $rows);
-}
-function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
-
-PHP
-		. $scenario);
-}
-
 function test_assistant_conversations_view_rows_stand_under_their_last_lines_day()
 {
 	$run = assistant_conversations_test_view(<<<'PHP'
@@ -618,8 +455,8 @@ PHP
 function test_assistant_conversations_view_is_no_road_of_the_api()
 {
 	// No route of the Site API, none of MCP and no Workspace action reads
-	// the list: only the six actions of a signed-in person's panel do.
-	$own = array('assistant_talk_continue.php', 'assistant_conversations.php', 'assistant_conversations_note.php', 'assistant_conversations_search.php', 'assistant_conversations_view.php');
+	// the list: only the seven actions of a signed-in person's panel do.
+	$own = array('assistant_talk_continue.php', 'assistant_conversation_delete.php', 'assistant_conversations.php', 'assistant_conversations_note.php', 'assistant_conversations_search.php', 'assistant_conversations_view.php');
 	$readers = array();
 
 	foreach (array_diff($own, array('assistant_talk_continue.php')) as $file) {
@@ -628,7 +465,7 @@ function test_assistant_conversations_view_is_no_road_of_the_api()
 	}
 
 	// What New conversation keeps a talk under reads that talk alone.
-	$readers = array_merge(array_diff($readers, array('ws_conversation_name_now')), array('ws_conversation_continue', 'ws_conversation_continue_in', 'ws_talk_continued_view', 'ws_talk_begin'));
+	$readers = array_merge(array_diff($readers, array('ws_conversation_name_now')), array('ws_conversation_delete', 'ws_conversation_delete_run', 'ws_conversation_continue', 'ws_conversation_continue_in', 'ws_talk_continued_view', 'ws_talk_begin'));
 	// New conversation begins one with none before it.
 	$new = array('assistant_talk_told.php' => array('ws_talk_begin'));
 
@@ -641,11 +478,11 @@ function test_assistant_conversations_view_is_no_road_of_the_api()
 		// first and last line of the asker's own one, and no text.
 		$barred = array_diff($readers, $new[basename($file)] ?? array());
 		$barred = (basename($file) === 'assistant_screen_question.php') ? array_diff($barred, array('ws_conversation_parts')) : $barred;
-		$found = preg_match_all('/\b(' . implode('|', $barred) . ')\b|assistant_conversations_(note|search|view)/', (string) file_get_contents($file));
+		$found = preg_match_all('/\b(' . implode('|', $barred) . ')\b|assistant_conversations_(note|search|view)|assistant_conversation_delete/', (string) file_get_contents($file));
 		pg_assert_same(0, $found, basename($file) . ' reads no conversation');
 	}
 
-	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true, 'assistant_conversation_pin' => true, 'assistant_conversation_continue' => true, 'assistant_conversation_note' => true) as $name => $write) {
+	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true, 'assistant_conversation_pin' => true, 'assistant_conversation_continue' => true, 'assistant_conversation_delete' => true, 'assistant_conversation_note' => true) as $name => $write) {
 		$action = pg_panel_actions()[$name];
 		pg_assert_same(array('assistant.php', 'pg_panel_' . $name, true, true, $write), array($action['file'], $action['handler'], $action['exempt'], $action['token'], $action['write']), $name);
 	}
@@ -1042,12 +879,21 @@ eval(apart(preg_match('/^function ws_ai_lines_before\(.*?^}/ms', $source, $found
 function lines_read($asker, $channel, $where, $order, $limit) { return db_items('SELECT body text FROM ws_messages WHERE ' . ws_talk_lines_sql($channel) . $where . ' ORDER BY id ' . $order . ' LIMIT ' . $limit); }
 $card = function ($channel, $message) use ($whole) { return ws_ai_card_in_talk(array('channel_id' => $channel, 'message_id' => $message, 'requested_by' => 5), $whole, 30); };
 eval(apart(preg_match('/^function ws_ai_card_in_talk\(.*?^}/ms', (string) file_get_contents($pg_dir . '/includes/workspace/ai_cards.php'), $found) ? $found[0] : ''));
+// An answer that writes out a card's handle: c5, c15 and c25 stand under the lines 5, 15 and 25.
+function ws_ai_cards_load() { }
+function pg_time_format_code() { return 'H:i'; }
+function ws_ai_viewer($id) { return array('id' => $id, 'of_request' => true); }
+function ws_change_types() { return array(); }
+function ws_answer_inner_card($asker, $channel, $handle) { $line = (int) substr($handle, 1); return ws_ai_card_in_talk(array('channel_id' => ($line === 15) ? 8 : 7, 'message_id' => $line, 'requested_by' => 5), $channel, 30) ? 'Order 1042' : null; }
+$pdo->exec('CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, requested_by INT, status TEXT, note_text TEXT)');
+eval(str_replace('function ws_answer_inner_card(', 'function real_inner_card(', apart(substr((string) file_get_contents($pg_dir . '/includes/workspace/answer_inner.php'), 5))));
 echo json_encode(array('before' => ws_ai_lines_before(array('message_id' => 61) + $request, $asker), 'sql' => array(ws_talk_lines_sql($talk), count(db_items('SELECT id FROM ws_messages WHERE ' . ws_talk_lines_sql($whole)))), 'whole' => array_map('ws_talk_turn_whole', $turns), 'line' => ws_talk_turn_line($turns[1]),
 	'begins' => array(ws_talk_begins_told($talk), ws_talk_begins_told($whole)),
 	'request' => array(count(ws_talk_whole($asker, $talk, $request)['parts']), isset(ws_talk_whole($asker, $talk)['parts']), isset(ws_talk_whole($asker, $talk, array('status' => 'answered') + $request)['parts']), isset(ws_talk_whole($asker, $talk, array('channel_id' => 30) + $request)['parts']), isset(ws_talk_whole($six, $talk)['parts'])),
 	'cards' => array($card(7, 5), $card(8, 15), $card(7, 25), $card(7, 60)),
 	'away' => array(ws_talk_message_put_away(array('id' => 5, 'channel_id' => 7), $whole), ws_talk_message_put_away(array('id' => 25, 'channel_id' => 7), $whole), ws_talk_message_put_away(array('id' => 5, 'channel_id' => 7), $talk)),
 	'unmarked' => array_column(ws_talk_rows_unmarked(array(array('id' => 1, 'sender_kind' => 'user'), array('id' => 11, 'sender_kind' => 'system'), array('id' => 12, 'sender_kind' => 'app'), array('id' => 13, 'sender_kind' => 'system'), array('id' => 31, 'sender_kind' => 'system'), array('id' => 60, 'sender_kind' => 'user')), $whole), 'id'),
+	'named' => ws_answer_inner_said('As in c5, c15 and c25.', 5, 7),
 	'all' => array(count(ws_talk_parts_all(7)), count(ws_talk_parts_all(8)), count(ws_talk_parts_all(99)))));
 PHP
 	);
@@ -1072,5 +918,6 @@ PHP
 	pg_assert_same(array(true, false, false, true), $run['cards'], 'a card is read back of the same talk\'s part, not of another assistant\'s nor of a conversation that is not this one');
 	pg_assert_same(array(false, true, true), $run['away'], 'so are its files');
 	pg_assert_same(array(1, 12, 13, 60), $run['unmarked'], 'the line New conversation wrote between two parts is told nowhere');
+	pg_assert_same('As in “Order 1042”, c15 and c25.', $run['named'], 'a card of a part before is called by its name, no other');
 	pg_assert_same(array(3, 1, 0), $run['all']);
 }

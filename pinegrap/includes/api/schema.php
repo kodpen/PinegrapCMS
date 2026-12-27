@@ -4383,6 +4383,22 @@ function api_schema() {
 			)
 		),
 
+		array(
+			'id'      => 'calendars.visitors',
+			'method'  => 'GET',
+			'path'    => '/calendars/visitors',
+			'scope'   => 'orders:read',
+			'handler' => 'api_calendar_visitors',
+			'returns' => 'EventVisitors',
+			'summary' => 'Visitors by kind of ticket, for a month of visits',
+			'description' => 'For the events\' dates in a month: how many tickets of each kind were sold, how many of those were refunded, and how many people were checked in, as Calendars › Visitors by kind shows. The month is the one of the visit, not of the order. kinds adds up all events, events gives the same by event and kind. Only events of the calendars the owner may open are counted.',
+			'details' => 'refunded is among sold; the units refunded returns and refunds by lines took. Lines of cancelled orders are not counted. people is the tickets checked in times the people one admits: the places a piece of its kind takes now, one for a kind that takes none. An event sold as a whole series counts its tickets in the month of its first date, and its people in the month they came. name is \'\' for a product that was deleted.',
+			'params'  => array(
+				array('name' => 'month',    'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month of the visits as YYYY-MM. Defaults to the current month in the site\'s time zone.'),
+				array('name' => 'event_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this event. 404 for an event on none of the calendars the owner may open.')
+			)
+		),
+
 		/* ----- Webhooks ----------------------------------------------------- */
 
 		array(
@@ -8637,6 +8653,9 @@ function api_error_catalogue() {
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes delivery notes of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
+		'outside_the_team'         => array(403, 'Claude\'s own key: somebody outside the team reads the place this write goes to, so a person has to put it there.'),
+		'wider_place'              => array(403, 'Claude\'s own key: people who cannot read where the request was asked would see this. Send wider only when the person\'s own message asked for exactly that.'),
+		'asker_may_not'            => array(403, 'Claude\'s own key: the person who asked the request this write names may not do it, or what it is about is not there. Tell them so; do not try another way.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),
 		'shelf'                    => array(422, 'shelf holds text that is not UTF-8. Send the shelf address as plain text, such as A-03-2.'),

@@ -1497,22 +1497,33 @@ function pg_picture_tr_save_rows($html, $languages, $base, $hosts, $query, $binn
         }
     }
 
-    if (!$saved['files']) {
-        return $saved;
+    if ($saved['files']) {
+        $saved['inserted'] = (int) $query(pg_picture_tr_wait_sql($saved['files'], $languages));
     }
 
+    return $saved;
+}
+
+/**
+ * The insert of a waiting row per picture and language; a row already there
+ * stays as it is. Pure but for the clock.
+ *
+ * @param int[]    $file_ids  one at least
+ * @param string[] $languages one at least
+ * @return string SQL
+ */
+function pg_picture_tr_wait_sql($file_ids, $languages)
+{
     $now = time();
     $values = array();
 
-    foreach ($saved['files'] as $file_id) {
+    foreach ($file_ids as $file_id) {
         foreach ($languages as $language) {
             $values[] = "('" . (int) $file_id . "', '" . e((string) $language) . "', 0, '$now')";
         }
     }
 
-    $saved['inserted'] = (int) $query("INSERT IGNORE INTO file_translation (file_id, language, state, created_at) VALUES " . implode(', ', $values));
-
-    return $saved;
+    return "INSERT IGNORE INTO file_translation (file_id, language, state, created_at) VALUES " . implode(', ', $values);
 }
 
 /**
@@ -1648,6 +1659,49 @@ function pg_picture_tr_texts_saved($texts, $user_id)
     if (((int) $user_id > 0) && ($html !== '')) {
         pg_picture_tr_page_saved(pg_designer_resolve_output_placeholders($html, (string) PATH), (int) $user_id);
     }
+}
+
+/**
+ * The read of which of some files are pictures with words. Pure.
+ *
+ * @param int[] $file_ids one at least
+ * @return string SQL
+ */
+function pg_picture_tr_record_files_sql($file_ids)
+{
+    return "SELECT f.id, f.folder FROM files f
+            WHERE f.id IN (" . implode(', ', array_map('intval', $file_ids)) . ")
+              AND EXISTS (SELECT 1 FROM translation_uses u WHERE u.owner_type = 'file' AND u.owner_id = f.id)";
+}
+
+/**
+ * After a record was saved: the pictures with words in its upload fields, a
+ * post's cover among them, wait to be drawn as those of its texts do
+ * (pg_picture_tr_page_saved()).
+ *
+ * @param array $file_ids pg_tr_records_saved_sql()'s, null for a text's row
+ * @param int   $user_id  who saved it; pg_picture_tr_item_ready() was asked
+ */
+function pg_picture_tr_record_files_saved($file_ids, $user_id)
+{
+    $file_ids = array_unique(array_filter(array_map('intval', (array) $file_ids)));
+    $files = array();
+
+    foreach ($file_ids ? (array) db_items(pg_picture_tr_record_files_sql($file_ids)) : array() as $row) {
+        if (is_array($row) && !pg_folder_binned((int) $row['folder'])) {
+            $files[] = (int) $row['id'];
+        }
+    }
+
+    if (!$files) {
+        return;
+    }
+
+    if (db(pg_picture_tr_wait_sql($files, pg_picture_tr_languages())) && ((int) mysqli_affected_rows(db::$con) > 0)) {
+        pg_picture_tr_mark_set();
+    }
+
+    pg_picture_tr_texts_jobs($files, $user_id);
 }
 
 /**

@@ -71,7 +71,7 @@ function test_form_photo_copy_is_decided_after_the_one_access_check()
 		pg_assert_contains('($' . $kind . ' === false)', substr($source, strpos($source, '$form_photo = false;'), 400), $kind . ' is no form photo');
 	}
 
-	pg_assert_contains("if (\$file['attachment'] == 1) {\n    \$cache_control_type = 'private';", $source, 'copy and original alike');
+	pg_assert_contains("if ((\$file['attachment'] == 1) || \$file_open['upload']) {\n    \$cache_control_type = 'private';", $source, 'copy and original alike');
 }
 
 function test_form_photo_is_an_image_field_and_nothing_else()

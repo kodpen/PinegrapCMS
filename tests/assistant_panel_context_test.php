@@ -54,7 +54,7 @@ function test_assistant_panel_context_commands_parsed()
 	$names = array_map(function ($one) {
 		return $one['name'];
 	}, pg_assistant_panel_commands());
-	pg_assert_same(array('compact', 'clear', 'history', 'resume', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
+	pg_assert_same(array('compact', 'clear', 'history', 'resume', 'delete', 'autocompact', 'context', 'usage'), $names, 'the list\'s order');
 }
 
 function test_assistant_panel_context_command_never_stored()

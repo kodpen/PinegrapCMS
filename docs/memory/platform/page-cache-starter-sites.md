@@ -11,7 +11,7 @@ module: page_cache, widgets
 
 ## Why are the others drawn each time?
 - Proven by taking the parts away one after the other, on the 1,042 pages not kept: without the CAPTCHA none is kept (the token stays); without the site form as well 503; without the Add to Cart forms as well 445; without the guest comment form 4.
-- The site form is the newsletter form of the shared footer on Events, Launch, Law, Clinic and others: one form in a shared part keeps every page of the site from being kept. The Speed settings say so in one sentence.
+- The site form is the newsletter form of the shared footer on Events, Launch, Law, Clinic and others: one form in a shared part keeps every page of the site from being kept.
 - An Add to Cart button on a card or a product page is a form with a token too: 336 pages carry nothing else.
 - The last 90: 72 event pages at `?id=N` (`query`) and 18 calendar pages.
 - Figures per template: [[page-cache-starter-figures]].

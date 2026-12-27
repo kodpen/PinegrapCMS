@@ -336,7 +336,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
     $app = $asker ? ws_ai_app() : null;
 
     if (!$app) {
-        return ws_ai_permission_stop($row, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)));
+        return ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
     }
 
     if ($name === 'propose_flow') {
@@ -359,7 +359,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
         }
     }
 
-    $result = ws_ai_permission_stop($row, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)));
+    $result = ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
 
     return ($name === 'search_records') ? ws_ai_permission_search_note($result, (array) $args, ws_ai_permission_waiting($reach['records'], (array) $app['scopes'])) : $result;
 }

@@ -7,7 +7,7 @@ description: An order marked as paid (paid) or its refund given as store credit 
 - Kind `order` of `ws_change_types()`; code in `includes/workspace/change_order_money.php`, reached through the document actions (road `money` in `change_order_documents.php`), so both are tier 3: only a person's own press applies one.
 - `paid`: the order screen's Payment Received, `pg_order_record_payment()`. `credit`: "Give it as store credit" of Mark refund as processed, `pg_credit_refund_cancelled_order()`. The Site Log lines are theirs.
 - The shop's right alone is asked for, as the order screen asks. A chain's reader without it sees the step's name and no figure.
-- The refund sent through the payment provider is no action yet.
+- A refund sent through the payment service is `refund` (`assistant-chain-order-refund.md`), reached through the same functions.
 
 ## Which amount is applied?
 - The site fills it at the proposal (`ws_order_money_fill()`): `amount` and `part` for `paid`, `amount` and `credit` for `credit`. An amount an assistant sends is only compared.
@@ -36,4 +36,4 @@ description: An order marked as paid (paid) or its refund given as store credit 
 
 Tests: `tests/workspace_change_order_money_test.php`.
 
-Related: docs/memory/workspace/assistant-chain-order-documents.md, docs/memory/workspace/assistant-chain-apply.md, docs/memory/commerce/store-credit-refunds.md
+Related: docs/memory/workspace/assistant-chain-order-refund.md, docs/memory/workspace/assistant-chain-order-documents.md, docs/memory/workspace/assistant-chain-apply.md, docs/memory/commerce/store-credit-refunds.md

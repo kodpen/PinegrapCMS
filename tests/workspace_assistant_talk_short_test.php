@@ -201,6 +201,28 @@ PHP
 	pg_assert_same(array(array('id' => 4)), $run['ran']);
 }
 
+// A line that joins Claude's request: the site has no model of Claude's to
+// ask, so the mark stands alone and no window asks for more.
+function test_workspace_talk_short_a_line_in_claudes_request_has_the_mark_alone()
+{
+	$run = workspace_talk_short_run(<<<'PHP'
+$pdo->exec("UPDATE ws_ai_requests SET agent = 'claude'");
+$to = ws_talk_added_join($viewer, $talk, 66, 'claude');
+$due = now_of('due');
+echo json_encode(array('to' => $to, 'due' => $due, 'text' => short(66), 'shown' => now_of('short'), 'calls' => count($calls), 'marks' => marks()));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(1, $run['to'], 'the line joined it');
+	pg_assert_same(array(), $run['due'], 'no window is told to ask');
+	pg_assert_same(array('', array(), 0), array($run['text'], $run['shown'], $run['calls']), 'and one that asks gets nothing');
+	pg_assert_same(array('66' => 'waiting'), $run['marks']);
+}
+
 // A failed call, a refused one and one cut in its middle leave the mark and
 // the request as they were.
 function test_workspace_talk_short_a_failed_call_breaks_nothing()

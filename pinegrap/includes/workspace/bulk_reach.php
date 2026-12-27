@@ -68,7 +68,8 @@ function ws_bulk_page_seen(&$state, $args, $result)
  */
 function ws_bulk_page_named($state, $bulk)
 {
-    if ((string) ($bulk['scope'] ?? '') !== 'ids') {
+    // A job for many orders takes its ids without a scope (bulk_orders.php).
+    if (((string) ($bulk['scope'] ?? '') !== 'ids') && ((string) ($bulk['type'] ?? '') !== 'order')) {
         return null;
     }
 
@@ -99,7 +100,10 @@ function ws_bulk_page_named($state, $bulk)
 function ws_bulk_page_reach($asker, $bulk, $page)
 {
     if (ws_bulk_work_is($bulk)) {
-        return array('scope' => ((string) $bulk['type'] === 'task') ? 'filter' : '', 'total' => $page['total']);
+        // An order's filter holds its status, days and payment, no word.
+        $filter = ((string) $bulk['type'] === 'task') || (((string) $bulk['type'] === 'order') && ((string) $page['query'] === ''));
+
+        return array('scope' => $filter ? 'filter' : '', 'total' => $page['total']);
     }
 
     $query = $page['query'];
@@ -188,7 +192,7 @@ function ws_bulk_search_told($kinds)
     $types = ws_change_types();
     $out = array();
 
-    foreach (array_diff($kinds, array('task', 'plan_item', 'mail_state')) as $kind) {
+    foreach (array_diff($kinds, array('task', 'plan_item', 'mail_state', 'order')) as $kind) {
         $names = array();
 
         foreach ((array) ($types[$kind]['names'] ?? array()) as $column) {

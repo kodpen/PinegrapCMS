@@ -90,7 +90,7 @@ function ws_change_bin_label($bin)
  */
 function ws_change_no_way_back_actions()
 {
-    return array_merge(array('ship', 'reply', 'contact', 'call', 'issue', 'email'), ws_order_document_actions());
+    return array_merge(array('ship', 'reply', 'contact', 'call', 'issue', 'email', 'remind'), ws_order_document_actions());
 }
 
 /**
@@ -136,6 +136,11 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
     }
 
     if ($action === 'bulk') {
+        // A row each with an action of its own (bulk_orders.php).
+        if (array_intersect(array_filter(array_column((array) ($fields['rows'] ?? array()), 'action'), 'is_string'), ws_change_no_way_back_actions())) {
+            return true;
+        }
+
         // One rule for many records: what it sets, by name.
         $action = ((string) ($fields['action'] ?? '') !== '') ? (string) $fields['action'] : 'update';
         $values = (array) ($fields['values'] ?? array());
@@ -155,7 +160,7 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
         return true;
     }
 
-    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen'), true)) {
+    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen', 'payment'), true)) {
         return true;
     }
 

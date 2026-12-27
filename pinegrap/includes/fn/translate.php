@@ -888,8 +888,9 @@ function pg_tr_auto_languages()
  * engine is ready gets a job for the records' pending texts, opened the way
  * pg_tr_auto_update_page() opens one (pg_tr_auto_update(): no engine is
  * called here, and an open job of the same scope is not opened twice). The
- * pictures in the saved record's rich texts wait to be drawn in the other
- * languages from then on (pg_picture_tr_texts_saved()), whether a language
+ * pictures in the saved record's rich texts and upload fields wait to be
+ * drawn in the other languages from then on (pg_picture_tr_texts_saved(),
+ * pg_picture_tr_record_files_saved()), whether a language
  * translates on save or not.
  *
  * Callers come here only for a record saved by someone who may edit the
@@ -944,6 +945,7 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
 
     if ($pictures) {
         pg_picture_tr_texts_saved(array_column($rows, 'data'), $user_id);
+        pg_picture_tr_record_files_saved(array_column($rows, 'file_id'), $user_id);
     }
 
     return $opened;
@@ -953,8 +955,10 @@ function pg_tr_records_saved($form_page_id, $user_id = 0)
  * The read of a record's save: a row when a page draws the form's records
  * translated, none otherwise. With a user, one row for each rich text of
  * the complete record of the form that user saved last (data, null when it
- * has none), out of the fields translated: a caller hands over the form
- * only, and every save stamps its record with who saved it. Pure.
+ * has none), out of the fields translated, and one for each file of Files in
+ * its upload fields (file_id): a caller hands over the form only, and every
+ * save stamps its record with who saved it. A file uploaded for the record
+ * is left out: a language's picture of it would open to more people. Pure.
  *
  * @param int  $form_page_id
  * @param int  $user_id      0 leaves the record's texts out
@@ -973,19 +977,20 @@ function pg_tr_records_saved_sql($form_page_id, $user_id, $switch = true)
         return $shown;
     }
 
-    return "SELECT shown.used, texts.data
+    return "SELECT shown.used, texts.data, texts.file_id
             FROM ($shown) shown
             LEFT JOIN (
-                SELECT form_data.data
+                SELECT form_data.data, files.id AS file_id
                 FROM form_data
                 INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+                LEFT JOIN files ON files.id = form_data.file_id AND form_fields.type = 'file upload' AND files.attachment = '0'
                 WHERE form_data.form_id = (
                         SELECT id FROM forms
                         WHERE page_id = '$form_page_id' AND complete = '1' AND last_modified_user_id = '$user_id'
                         ORDER BY last_modified_timestamp DESC, id DESC LIMIT 1)
-                  AND form_fields.type = 'text area'
+                  AND (files.id IS NOT NULL OR (form_fields.type = 'text area'
                   AND form_fields.wysiwyg = '1'" . ($switch ? "
-                  AND form_fields.translate_values = '1'" : '') . "
+                  AND form_fields.translate_values = '1'" : '') . "))
             ) texts ON 1 = 1";
 }
 

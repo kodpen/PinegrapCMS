@@ -136,7 +136,7 @@ function test_screen_question_is_asked_on_a_panel_screen_in_the_own_talk_alone()
 			continue;
 		}
 
-		$may = in_array($where, array('talk', 'claude', 'model'), true);
+		$may = in_array($where, array('talk', 'claude', 'model', 'workspace'), true);
 		pg_assert_same(array($may ? array('ask_to_watch_screen') : array(), $may ? '' : 'not_offered', $may ? 1 : 0, $may ? 2 : 0), array($did['offered'], $did['code'], $did['polls'], $did['claude']), $where);
 	}
 
@@ -155,8 +155,8 @@ function test_screen_question_own_talk_begun_as_claudes()
 // answer, the note the person reads and the switch after it.
 function assistant_screen_question_test_watch($kind, $picture, $on, $stop = false)
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
-	$code = 'var watching = false, note = "", told = [], FRAME = 3000, tabs = {postMessage: function (m) { told.push(m.on); }},'
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_watch_switch.js');
+	$code = 'var opts = {kept: function () {}, sees: function () { return true; }}, watching = false, note = "", told = [], FRAME = 3000, tabs = {postMessage: function (m) { told.push(m.on); }},'
 		. ' watchWords = {picture_no: "refused", picture_tab: "tab", picture_none: "none"}, going = false;'
 		. ' var window = {setTimeout: function (go) { setTimeout(go, 1); }}, pictureNote = "";'
 		. ' var picture = {on: function () { return going; }, frame: function () { return going ? "frame" : ""; }, start: function () { ' . ($stop ? 'watching = false; ' : '') . $picture . ' }};'

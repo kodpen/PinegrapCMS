@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
 }
@@ -25,7 +27,7 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php')) {
 // The body of a function, or the part of a file between two markers.
 function cart_product_changes_test_between($file, $from, $to)
 {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	$source = str_replace("\r\n", "\n", pg_test_checkout_source($file));
 	$start = strpos($source, $from);
 	$end = ($start !== false) ? strpos($source, $to, $start + strlen($from)) : false;
 
@@ -78,7 +80,7 @@ function test_cart_product_changes_submit_weighs_the_offers_again()
 	pg_assert_contains('check_form_notices() == TRUE) && !pg_payment_is_return_mode(', $back, 'after a change, not on a payment\'s return');
 	pg_assert_true(strpos($back, 'update_order_item_prices();') !== false && strpos($back, 'update_order_item_prices();') < strpos($back, 'apply_offers_to_cart();'), 'the cart is priced, then the offers');
 
-	$hold = cart_product_changes_test_between('submit_order.php', "if (!\$stock_hold['placed']) {", "header('Location: ");
+	$hold = cart_product_changes_test_between('includes/fn/order_checks.php', '$stock_hold = pg_stock_hold_place(', "\n}\n");
 	pg_assert_true(strpos($hold, 'apply_offers_to_cart();') > strpos($hold, 'check_inventory($liveform);'), 'also when the stock could not be held');
 }
 
@@ -108,7 +110,7 @@ function test_cart_product_changes_required_product_sold()
 function test_cart_product_changes_required_product_callers()
 {
 	foreach (array('submit_order.php', 'shopping_cart.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains('if (!pg_required_product_add(', $source, $file . ' asks whether it went in');
 		pg_assert_same(false, strpos($source, "['required_product'], 1, 0, '', '')") !== false, $file . ' does not add it unasked');
 	}

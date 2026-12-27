@@ -267,9 +267,10 @@ function ws_assist_sources($actor)
         $collection = pg_schema_has('custom_form_pages', 'collection');
         $forms = (array) db_items("SELECT c.page_id, c.form_name, p.page_name, p.page_folder" . ($collection ? ', c.collection' : '') . "
             FROM custom_form_pages c JOIN page p ON p.page_id = c.page_id ORDER BY c.form_name, c.page_id");
+        $judged = pg_page_draft_judged_folders();
 
         foreach ($forms as $form) {
-            if (in_array((int) $form['page_folder'], $bin, true) || !ws_viewer_folder_open($actor, $form['page_folder'])) {
+            if (in_array((int) $form['page_folder'], $bin, true) || !ws_viewer_folder_open($actor, $judged[(int) $form['page_id']] ?? $form['page_folder'])) {
                 continue;
             }
 
@@ -296,7 +297,7 @@ function ws_assist_sources($actor)
     $folders = array();
 
     if (isset($readable['page'])) {
-        foreach ((array) db_values("SELECT DISTINCT page_folder FROM page") as $folder) {
+        foreach ((array) db_values('SELECT folder_id FROM folder') as $folder) {
             if (!in_array((int) $folder, $bin, true) && ws_viewer_folder_open($actor, $folder)) {
                 $folders[] = (int) $folder;
             }
@@ -310,7 +311,7 @@ function ws_assist_sources($actor)
             'review'  => $review ? 'page' : '',
             'table'   => 'page',
             'id'      => 'page.page_id',
-            'where'   => empty($folders) ? '0 = 1' : "page.page_folder IN ('" . implode("', '", $folders) . "')",
+            'where'   => pg_page_judged_folder_sql($folders),
             'changed' => 'page.page_timestamp',
             'translation' => $translates ? 'page' : '',
         ));

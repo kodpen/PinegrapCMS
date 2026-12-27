@@ -49,6 +49,7 @@ function pg_address_line_length() { return 100; }
 function log_activity($description, $user = '') { $GLOBALS['run_log'][] = $description; }
 function validate_user() { return array('id' => 7, 'role' => 2, 'manage_forms' => true); }
 function check_edit_access($folder_id) { return true; }
+function pg_page_edit_access($page_id, $page_folder) { return true; }
 
 // The site's Photon server, so the public instance's bound is not asked.
 function pg_connect_app($provider)

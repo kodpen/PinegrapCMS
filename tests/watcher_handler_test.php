@@ -43,7 +43,7 @@ function test_watcher_add_asks_the_comment_thread()
 
 	// The check comes after the page gates and before either add.
 	$verify = strpos($source, '$watcher_thread = pg_comment_thread_verify(');
-	pg_assert_true($verify > strpos($source, 'check_view_access($folder_id) == false'), 'after the page gates');
+	pg_assert_true($verify > strpos($source, 'pg_page_view_access($page_id, $folder_id) == false'), 'after the page gates');
 	pg_assert_true($verify < strpos($source, 'if ($management == TRUE)'), 'before the manager and self branches');
 }
 

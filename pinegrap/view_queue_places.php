@@ -28,7 +28,7 @@ $liveform = new liveform('view_queue_places');
 
 $places_sort_columns = array(
     'name'     => lang('Place'),
-    'services' => lang('Services'),
+    'services' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')),
     'desks'    => lang('Desks open'),
     'waiting'  => lang('Waiting now'),
     'status'   => lang('Status'),
@@ -72,7 +72,7 @@ $places_list = pg_list_table_printed(array(
     'list' => 'view_queue_places',
     'columns' => array(
         'name' => array('heading' => lang('Place')),
-        'services' => array('heading' => lang('Services')),
+        'services' => array('heading' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services'))),
         'desks' => array('heading' => lang('Desks open'), 'kind' => 'number'),
         'waiting' => array('heading' => lang('Waiting now'), 'kind' => 'number'),
         'status' => array('heading' => lang('Status')),

@@ -64,7 +64,8 @@ if (!defined('PG_FILE_AUTHOR_KEPT')) {
  *                          membership_ended, attachment, left (the note or
  *                          the conversation it belonged to was deleted) or
  *                          bin (in the Recycle Bin, and the place it came
- *                          from is gone)
+ *                          from is gone) or source (a picture's copy in a
+ *                          language, whose source is gone)
  *               doors      what the file belongs to beside its folder: erp,
  *                          workspace, chat, product_form, order_proof,
  *                          volunteer
@@ -72,6 +73,8 @@ if (!defined('PG_FILE_AUTHOR_KEPT')) {
  *                          the folder was not asked
  *               designed   a page of the visual editor opened it
  *               signed_in  null when nobody had to be asked
+ *               upload     a form's, a comment's or an order's upload, or a
+ *                          language's copy of one: no shared cache keeps it
  */
 function pg_file_open($file, $person = null)
 {
@@ -750,6 +753,8 @@ function pg_file_open_inspects($ask, $channel_id)
  *   product_form   file id => pg_pfu_files_lines()
  *   order_proof    file id => pg_order_proof_file_rows()
  *   volunteer      file id => the volunteer documents holding it
+ *   sources        file id => the files row of the picture it shows in
+ *                  another language of the site, null when that is gone
  *
  * @param stdClass $ask
  * @param string   $kind
@@ -934,9 +939,60 @@ function pg_file_open_facts($ask, $kind)
             }
 
             break;
+
+        case 'sources':
+            // get_file.php has read with the file whether it is a copy.
+            foreach ($ask->files as $file) {
+                if (isset($file['copy']) && !$file['copy']) {
+                    unset($ids[(int) $file['id']]);
+                }
+            }
+
+            $rows = $ids ? pg_file_open_rows("SELECT ft.picture_file_id AS copy_id, f.id, f.name, f.folder AS folder_id, f.attachment
+                FROM file_translation ft
+                LEFT JOIN files f ON f.id = ft.file_id
+                WHERE ft.picture_file_id IN (" . implode(',', $ids) . ")") : array();
+
+            foreach ($rows ? $rows : array() as $row) {
+                $facts[(int) $row['copy_id']] = ($row['id'] === null) ? null : $row;
+            }
+
+            break;
     }
 
     return $ask->facts[$kind] = $facts;
+}
+
+/**
+ * The answer for a picture's copy in a language of the site: that of the
+ * picture it was drawn from, asked now. Null for any other file.
+ *
+ * @param int      $id
+ * @param stdClass $ask pg_file_open_ask()
+ * @return array|null pg_file_open_answer()'s
+ */
+function pg_file_open_source_answer($id, $ask)
+{
+    $sources = isset($ask->source) ? array() : pg_file_open_facts($ask, 'sources');
+
+    if (!array_key_exists($id, $sources)) {
+        return null;
+    }
+
+    if ($sources[$id] === null) {
+        return array('open' => false, 'reason' => 'source', 'doors' => array(), 'access' => 'private', 'designed' => false,
+            'signed_in' => pg_file_open_viewer($ask)['signed_in'], 'upload' => false);
+    }
+
+    if (!isset($ask->sources)) {
+        $ask->sources = pg_file_open_ask(array_values(array_filter($sources)), $ask->person);
+        // A source is asked as a file of its own, never as a copy again.
+        $ask->sources->source = true;
+        $ask->sources->viewer = $ask->viewer;
+        $ask->sources->memo = $ask->memo;
+    }
+
+    return pg_file_open_answer($sources[$id], $ask->sources);
 }
 
 /**
@@ -953,7 +1009,7 @@ function pg_file_open_answer($file, $ask)
     $file = $bin ? pg_file_open_as_before($file, $bin) : $file;
     $folder = pg_file_open_folder($file);
     $attachment = ((int) ($file['attachment'] ?? 0) === 1);
-    $answer = array('open' => false, 'reason' => '', 'doors' => array(), 'access' => 'public', 'designed' => false, 'signed_in' => null);
+    $answer = array('open' => false, 'reason' => '', 'doors' => array(), 'access' => 'public', 'designed' => false, 'signed_in' => null, 'upload' => $attachment);
     $refuse = function ($reason) use (&$answer, $ask) {
         $answer['reason'] = $reason;
         $answer['signed_in'] = ($reason === 'withheld') ? null : pg_file_open_viewer($ask)['signed_in'];
@@ -966,6 +1022,13 @@ function pg_file_open_answer($file, $ask)
     // leaves the server, whatever folder its record sits in.
     if (mb_strtolower((string) $file['name']) === 'dkim.key') {
         return $refuse('withheld');
+    }
+
+    // A picture's copy in another language has no rule of its own.
+    $of_source = pg_file_open_source_answer($id, $ask);
+
+    if ($of_source !== null) {
+        return $of_source;
     }
 
     // A document the ERP keeps (an issued invoice, a delivery note, an

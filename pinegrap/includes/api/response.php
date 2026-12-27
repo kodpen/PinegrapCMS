@@ -119,6 +119,14 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
+	// A write of Claude's that went to a wider place leaves its line
+	// (includes/workspace/api_claude_wider.php).
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('ws_api_claude_wider_line')) {
+
+		ws_api_claude_wider_line(false);
+
+	}
+
 	if (($status_code >= 200) && ($status_code < 300)) {
 
 		$body = api_answer_warned($body, api_answer_warnings());

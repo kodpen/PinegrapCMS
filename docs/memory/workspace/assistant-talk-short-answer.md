@@ -15,7 +15,7 @@ module: assistant_panel
 ## Which lines get the mark alone?
 - The fourth line of a request and those after it (`WS_TALK_SHORT_MOST` 3): the first three lines are answered, by their place, whether or not their call worked.
 - Any line once the day's allowance is spent or the provider is held; a line with no words (a picture, a file); a call that failed or was too slow. Nothing is said of it in the talk; what a waiting question says of a spent allowance is `ws_talk_waits_line()` (#21794).
-- Claude and applications: their lines join no running request, so none is due.
+- A line that joins Claude's request (`claude-talk-added-lines.md`): Claude works outside the site, so there is no model to ask and none is due.
 
 ## Why does it hold nothing up?
 - The window asks for it in a request of its own, outside the lock a step holds (`ws_ai_kick()`). The step goes on beside it.

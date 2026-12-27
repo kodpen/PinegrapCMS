@@ -61,6 +61,13 @@
   gap: 8px;
   padding: 2px 0 4px;
 }
+/* A sentence under the pill: a part that is not watched, or why no picture. */
+.pg-assistant-watching {
+  flex-wrap: wrap;
+}
+.pg-assistant-watching > .pg-text-meta {
+  flex: 1 0 100%;
+}
 /* Who looked at this screen last, under "Watching this screen": its place is
    kept while it is empty, and a long name is cut, never the time. */
 .pg-assistant-looked {

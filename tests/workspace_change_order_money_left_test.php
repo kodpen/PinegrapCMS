@@ -33,7 +33,7 @@ function _wcom_run($script)
 	$source = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*\n/m', '', substr(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php'), 5));
 	$real = '';
 
-	foreach (array('pg_order_refund_instruction', 'pg_order_refund_refusal_text', 'pg_order_refund_waits', 'pg_order_cancel_parts_lines', 'ws_change_notice_lines') as $name) {
+	foreach (array('pg_order_refund_instruction', 'pg_order_refund_refusal_text', 'pg_order_refund_waits', 'pg_credit_refund_card_id', 'pg_order_cancel_parts_lines', 'ws_change_notice_lines') as $name) {
 		$real .= pg_test_function_source($name) . "\n";
 	}
 
@@ -78,6 +78,7 @@ function test_order_money_left_answers_every_refund_status()
 {
 	$cases = array(
 		'refunded'                 => array('$o["refund_status"] = "refunded";', 'refunded', ''),
+		'given as store credit'    => array('$o["refund_status"] = "refunded"; $o["refund_reference"] = "store_credit:3";', 'refunded', ''),
 		'nothing paid'             => array('$o["refund_status"] = ""; $GLOBALS["owed"]["payment"] = 0;', '', ''),
 		'failed'                   => array('$o["refund_status"] = "failed";', 'by_hand', '$81.02 to give back by hand'),
 		'pending'                  => array('$o["refund_status"] = "pending";', 'by_hand', '$81.02 to give back by hand'),
@@ -95,7 +96,7 @@ function test_order_money_left_answers_every_refund_status()
 		$left = _wcom_run('$o = $GLOBALS["order"]; ' . $c[0] . ' return ws_order_money_left($o);');
 		pg_assert_same(array($c[1], $c[2]), array($left['state'], $left['mark']), $case);
 		pg_assert_same($c[1] === '', $left['lines'] === array(), $case . ': the sentences');
-		pg_assert_same(in_array($c[1], array('refunded'), true) || ($case === 'voided, cards left'), in_array('The payment has been refunded.', $left['lines'], true), $case . ': given back');
+		pg_assert_same((($c[1] === 'refunded') && ($case !== 'given as store credit')) || ($case === 'voided, cards left'), in_array('The payment has been refunded.', $left['lines'], true), $case . ': given back');
 	}
 }
 

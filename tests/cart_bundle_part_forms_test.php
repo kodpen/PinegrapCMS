@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 foreach (array('bundle_part_forms', 'product_form_uploads', 'product_form_pieces', 'cart_quotes', 'widgets_lists_cart') as $cart_bundle_forms_module) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $cart_bundle_forms_module . '.php');
 }
@@ -37,7 +39,7 @@ function cart_bundle_forms_test_run($name)
 
 function cart_bundle_forms_test_source($file)
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	return pg_test_checkout_source($file);
 }
 
 function cart_bundle_forms_test_part($line, $part, $quantity, $kind = 'One Form per Quantity')

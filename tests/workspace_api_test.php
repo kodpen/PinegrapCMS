@@ -36,9 +36,10 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+// The handlers of the module's own routes that a call loads by their route.
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/agent_request_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
@@ -50,10 +51,6 @@ function test_ws_api_routes_reach_a_handler()
 	foreach (ws_api_routes() as $route) {
 		pg_assert_false(isset($ids[$route['id']]), $route['id'] . ' is declared once');
 		$ids[$route['id']] = true;
-
-		if (api_route_file($route['id']) !== '') {
-			api_route_load($route);
-		}
 
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ': ' . $route['handler'] . '() exists');
 		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'memory:read', 'memory:write', 'workspace:screen'), true), $route['id'] . ' asks for one of the module\'s scopes');
@@ -147,6 +144,16 @@ function ws_api_test_handler_source($handler)
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 }
 
+// The same for a route, whose handler may stand in a file of its own.
+function ws_api_test_route_source($route)
+{
+	if (api_route_file($route['id']) !== '') {
+		api_route_load($route);
+	}
+
+	return ws_api_test_handler_source($route['handler']);
+}
+
 // A route that only a team devices session may call refuses every OAuth
 // connection, and so every MCP client: it is offered to none as a tool. The
 // gate is called by the handler itself or by a helper of the module it calls
@@ -168,7 +175,7 @@ function test_ws_api_own_words_routes_are_no_tools()
 	$gated = array();
 
 	foreach (ws_api_routes() as $route) {
-		$source = ws_api_test_handler_source($route['handler']);
+		$source = ws_api_test_route_source($route);
 
 		foreach ($gates as $gate) {
 			if (strpos($source, $gate) !== false) {
@@ -219,7 +226,7 @@ function test_ws_api_claude_only_routes_are_no_tools()
 
 	foreach (array_merge(ws_api_routes(), translate_api_routes()) as $route) {
 		$routes[$route['id']] = $route;
-		$source = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source($route['handler']));
+		$source = preg_replace('~^\s*//.*$~m', '', ws_api_test_route_source($route));
 
 		foreach ($gates as $gate) {
 			if (strpos($source, $gate) !== false) {

@@ -1415,7 +1415,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 /**
  * Why someone who does not manage a custom form may not edit or delete one of
  * its records from a site's form item view page; '' when they may. The page
- * must show this form and be one the person may open (check_view_access() of
+ * must show this form and be one the person may open (pg_page_view_access() of
  * its folder: a page in a private folder or the Recycle Bin gives nobody
  * outside it a way in). Then any signed-in user may when the page says so,
  * else the submitter of an incomplete record, the submitter when the page
@@ -1629,6 +1629,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
 
     $view_page_id = (int) $view_page_id;
+    $may_view = pg_page_view_checker();
     $lists = array();
     $pages = array();
 
@@ -1645,7 +1646,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
     foreach ($lists ? pg_record_moved_live_pages(array_keys($lists)) : array() as $page) {
         foreach (pg_sw_page_widgets((int) $page['page_id']) as $widget) {
             if (isset($lists[(int) $widget['id']])) {
-                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => $lists[(int) $widget['id']]);
+                $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => $may_view($page['page_id'], $page['page_folder']), 'own' => $lists[(int) $widget['id']]);
             }
         }
     }
@@ -1666,7 +1667,7 @@ function pg_submitted_form_deleted_list_page($view_page_id)
              AND (form_list_view_pages.collection = 'a')
              AND (page.page_type = 'form list view')
          ORDER BY page.page_id") as $page) {
-        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => check_view_access($page['page_folder']), 'own' => !empty($page['viewer_filter']));
+        $pages[] = array('page_id' => (int) $page['page_id'], 'opens' => $may_view($page['page_id'], $page['page_folder']), 'own' => !empty($page['viewer_filter']));
     }
 
     return array('page_id' => pg_submitted_form_deleted_list_pick($pages), 'classic' => true);

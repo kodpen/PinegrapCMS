@@ -116,7 +116,7 @@ function get_custom_form_screen_content($properties) {
                 
                 // if the user does not have edit rights to this folder,
                 // then we need to check if the membership trial custom form should be displayed to the user
-                if (check_edit_access($folder_id) == false) {
+                if (pg_page_edit_access($current_page_id, $folder_id) == false) {
                     // get member id for user, if one exists
                     $query =
                         "SELECT contacts.member_id

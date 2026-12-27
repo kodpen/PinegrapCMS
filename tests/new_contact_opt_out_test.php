@@ -15,10 +15,12 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // The part of a file from one text to the next one after it.
 function _new_contact_part($file, $from, $to)
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	$source = pg_test_checkout_source($file);
 	$start = strpos($source, $from);
 	$end = ($start === false) ? false : strpos($source, $to, $start);
 

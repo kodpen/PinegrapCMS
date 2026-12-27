@@ -114,7 +114,7 @@ function file_open_bin_test_answers()
 				"edits" => ($p[0] === 7) ? array(5) : array());
 			$channel = array("kind" => "private", "channel_id" => 3);
 			$ask->facts = array(
-				"erp" => array($ids["erp"] => true), "channel_names" => array(), "note_locks" => array(),
+				"sources" => array(), "erp" => array($ids["erp"] => true), "channel_names" => array(), "note_locks" => array(),
 				"channels" => array(60 => $channel, 61 => array("kind" => "public", "channel_id" => 4), 62 => array("kind" => "direct", "channel_id" => 5)),
 				"notes" => array(70 => array("id" => 1, "user_id" => 8, "owner_channel_id" => 0), 71 => array("id" => 2, "user_id" => 8, "owner_channel_id" => 3)),
 				"chat" => array($ids["chat"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))),
