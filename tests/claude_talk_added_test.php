@@ -106,7 +106,7 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
 	return db_items("SELECT id, body AS text, created_at, '' AS place FROM ws_messages WHERE deleted_at = 0 AND id > " . (int) $GLOBALS['floor'] . " AND channel_id = " . (int) $channel['id'] . $where . " ORDER BY id " . $order . " LIMIT " . (int) $limit);
 }
-function ws_talk_leave_ended_by_line($row) { return 1; }
+function ws_talk_leave_ended_by_line($row) { if (!empty($GLOBALS['disk_full'])) { $GLOBALS['dir'] = '/dev/null/none'; } return 1; }
 function ws_talk_reply_line() { return null; }
 function ws_talk_reply_told($line) { return ''; }
 function ws_file_group_rows($message) { return array(); }
@@ -182,6 +182,25 @@ PHP
 	pg_assert_same(array(array('id' => 63, 'new' => false), array('id' => 64, 'new' => true)), $run['again']['lines']);
 	pg_assert_contains('First', $run['again']['text']);
 	pg_assert_same(array(), $run['then']['lines']);
+}
+
+// A mark that cannot be kept: the line is not told, it goes on waiting.
+function test_claude_talk_added_tells_nothing_it_cannot_mark()
+{
+	$run = claude_talk_added_run(<<<'PHP'
+say(63); $kept = $dir; $disk_full = true;
+$full = call(); $GLOBALS['dir'] = $kept; $disk_full = false;
+echo json_encode(array('full' => $full, 'marks' => marks(), 'then' => call()));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('request_id' => 1, 'lines' => array(), 'text' => ''), $run['full']);
+	pg_assert_same(array('63' => 'waiting'), $run['marks']);
+	pg_assert_same(array(array('id' => 63, 'new' => true)), $run['then']['lines']);
 }
 
 // Whoever is not the run that claimed the request reads nothing, and what

@@ -87,7 +87,7 @@ function ws_api_claude_added_take($row, $entries)
         $read['lines'] = array();
     }
 
-    $new = ws_talk_added_mark_taken((int) $row['id'], $waited, $read['gone']);
+    $new = (array) ws_talk_added_mark_taken((int) $row['id'], $waited, $read['gone']);
     $lines = array();
     $texts = array();
 

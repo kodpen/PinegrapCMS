@@ -2288,6 +2288,10 @@
                 hintMark.hidden = joins;
             }
             hintText.textContent = boxHint(joins, held || waitsFor, words);
+            // A longer line under the box takes room from the talk.
+            if (atEnd) {
+                talkBox.scrollTop = talkBox.scrollHeight;
+            }
             go.textContent = "";
             go.appendChild(icon("bi-arrow-up"));
             go.setAttribute("aria-label", words.send);
