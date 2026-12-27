@@ -11,8 +11,9 @@
  *   Bin, a design file or another record's upload. It is written by
  *   pg_submitted_form_set_upload(), as Edit Submitted Form and the external
  *   API write it, so the upload it replaces is deleted where they delete it.
- *   "canvas:<message id>" in its place names a canvas, which becomes a file
- *   as the change is applied (change_cover.php).
+ *   "canvas:<message id>" in its place names a canvas, and the id of a
+ *   picture with layers in a conversation (one draw_picture made) is kept as
+ *   one: it becomes a file as the change is applied (change_cover.php).
  * - A page's share picture is the og:image of its own custom meta tags
  *   (page.page_meta_tags). It takes a picture's id and writes the address
  *   pages give a file (pg_og_image_from_file_row()). The tags that describe
@@ -50,7 +51,7 @@ function ws_cp_types()
 
 /**
  * A value asked for, as the change keeps it: per upload field array(id,
- * name, new), with canvas (a message's id) and no id for a canvas; for a
+ * name, new), with canvas (ws_cp_canvas()) and no id for a canvas; for a
  * page array(tags, file, name). An id of 0, '' or null takes the file off.
  *
  * @param array $field a field of the catalogue
@@ -85,14 +86,26 @@ function ws_cp_value($field, $value)
     foreach ($value as $name => $given) {
         $name = trim((string) $name);
         $canvas = ws_cp_canvas($given);
-        $id = ($canvas > 0) ? 0 : ws_cp_id(is_array($given) ? ($given['id'] ?? null) : $given);
+        $id = $canvas ? 0 : ws_cp_id(is_array($given) ? ($given['id'] ?? null) : $given);
 
         if (($name === '') || is_numeric($name) || (mb_strlen($name) > 100) || ($id === null)) {
             return null;
         }
 
         $file = (is_int($id) && ($id > 0)) ? ws_cp_file($id) : null;
-        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''), 'new' => 1) + (($canvas > 0) ? array('canvas' => $canvas) : array());
+
+        // Drawn in a conversation: a private file, set as its canvas is.
+        if ($file && ((int) $file['attachment'] !== 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+
+            if (ws_change_cover_drawn($file)) {
+                $canvas = 'file:' . (int) $file['id'];
+                $id = 0;
+                $file = null;
+            }
+        }
+
+        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''), 'new' => 1) + ($canvas ? array('canvas' => $canvas) : array());
     }
 
     return $files;
@@ -146,17 +159,24 @@ function ws_cp_id($value)
 }
 
 /**
- * The message whose canvas a value names, "canvas:12" or array(canvas); 0
- * for any other. Pure.
+ * The canvas a value names, "canvas:12" or array(canvas): the message that
+ * carries it, or "file:71" for one kept as a conversation's file alone; 0
+ * for any other value. Pure.
  *
  * @param mixed $value
- * @return int
+ * @return int|string
  */
 function ws_cp_canvas($value)
 {
-    $value = is_array($value) ? 'canvas:' . (int) ($value['canvas'] ?? 0) : $value;
+    if (is_array($value)) {
+        $value = is_scalar($value['canvas'] ?? null) ? 'canvas:' . $value['canvas'] : '';
+    }
 
-    return (is_string($value) && preg_match('/^\s*canvas:([1-9][0-9]{0,9})\s*$/D', $value, $match)) ? (int) $match[1] : 0;
+    if (!is_string($value) || !preg_match('/^\s*canvas:(file:)?([1-9][0-9]{0,9})\s*$/D', $value, $match)) {
+        return 0;
+    }
+
+    return ($match[1] === '') ? (int) $match[2] : 'file:' . $match[2];
 }
 
 /**
@@ -430,7 +450,7 @@ function ws_cp_files_refusal($viewer, $page_id, $files, $record = null)
 
         if (!empty($file['canvas'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-            $refusal = ws_change_cover_refusal($viewer, (int) $file['canvas'], $page_id);
+            $refusal = ws_change_cover_refusal($viewer, ws_cp_canvas($file), $page_id);
 
             if ($refusal !== '') {
                 return $refusal;
@@ -773,7 +793,7 @@ function ws_cp_rows($row, $field, $item, $action)
 
         if ($cover) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
-            $new = !empty($file['canvas']) ? ws_change_cover_shown((int) $file['canvas'], (int) ($row['channel_id'] ?? 0)) : $new;
+            $new = !empty($file['canvas']) ? ws_change_cover_shown(ws_cp_canvas($file), (int) ($row['channel_id'] ?? 0)) : $new;
         }
 
         // A deleted record's empty field has nothing to tell.
