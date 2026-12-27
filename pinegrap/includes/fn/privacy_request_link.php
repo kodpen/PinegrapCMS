@@ -327,7 +327,7 @@ function pg_privacy_link_prepare(array $request, array $operator, array $choice 
     $built = pg_privacy_export_build(
         pg_privacy_request_input($request, $choice),
         $operator,
-        array('site' => pg_privacy_request_site(), 'prepared_by' => '')
+        array('site' => pg_privacy_request_site(), 'prepared_by' => '', 'sent_to' => (string) $request['email'])
     );
 
     if ($built['status'] !== 'ok') {

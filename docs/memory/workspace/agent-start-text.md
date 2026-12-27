@@ -12,7 +12,7 @@ description: The start text of an application agent: the short bootstrap it hold
 ## What does it say about waiting?
 - Both ways in a line each (#20406): on a computer, by a knock (`GET /workspace/agent-door` says how it is set up); in the cloud, by polling. One text for both, so a text copied for the other place still helps.
 - `$way` is `computer` or `cloud` when a screen had the person choose, and the text names the choice; '' otherwise. Always: "If the person who set you up did not say which way, ask them; never guess."
-- The choice is not stored and the agent's Door can say the other way: the instructions win and the agent tells the person. For a knock it sets the listener up, says what to enter for the Push door, and polls until then.
+- The choice is not stored and the agent's Door can say the other way: the instructions win and the agent tells the person. For a knock it sets the listener up, says what to enter for the Push door (or sets it itself once the guide says it may, `agent-sets-own-door.md`), and polls until then.
 
 ## Which screens copy it?
 - The Agents card's box and the AI agent tab (no way named), Connect of an agent (`api/application-access-connect-step.md`, the chosen way), the Claude Console guide (polling).
