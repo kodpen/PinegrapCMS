@@ -263,9 +263,11 @@ function ws_flow_trigger_outputs($kind, $config = array())
  * A value of what started a run as a text prints it: a moment (ISO-8601,
  * kept in UTC) in the site's date order, clock and time zone; the last day
  * something ending at a moment may still be used, one ending at midnight
- * the day before; minor units with the site's currency. '' for no value.
+ * the day before; minor units with the site's currency; a return's reason
+ * and the way it was refunded by their names, one without a name as it is.
+ * '' for no value.
  *
- * @param string $as    moment, last_day or money
+ * @param string $as    moment, last_day, money, return_reason or refund_method
  * @param mixed  $value the raw value
  * @return string
  */
@@ -277,6 +279,12 @@ function ws_flow_trigger_worded($as, $value)
 
     if ($as === 'money') {
         return is_numeric($value) ? ws_money_out((int) $value) : '';
+    }
+
+    if (($as === 'return_reason') || ($as === 'refund_method')) {
+        $names = ($as === 'return_reason') ? pg_return_reasons() : pg_return_refund_methods();
+
+        return (string) ($names[(string) $value] ?? $value);
     }
 
     $time = strtotime((string) $value);
@@ -432,8 +440,8 @@ function ws_flow_event_outputs()
     $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
     $actor = $value('actor_id', 'number', lang('The person who did it'));
-    $return = array($order, $value('return_id', 'number', lang('Return No.')), $value('reason', 'text', lang('Reason')),
-        $value('exchange_order_number', 'text', lang('Exchange order')));
+    $return = array($order, $value('return_id', 'number', lang('Return No.')), $value('reason', 'text', lang('Reason')) + array('values' => pg_return_reasons()),
+        $worded('reason_text', 'reason', 'return_reason', lang('Reason, in words')), $value('exchange_order_number', 'text', lang('Exchange order')));
     $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
         $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
         $value('issue_date', 'text', lang('Issue date')), $value('due_date', 'text', lang('Due date')), $value('currency', 'text', lang('Currency')),
@@ -511,7 +519,8 @@ function ws_flow_event_outputs()
         'order.pack_short'       => array_merge(array($order, $value('units', 'number', lang('Units')), $value('scanned', 'number', lang('Units in the box')), $value('wave_id', 'number', lang('Wave'))), $follows),
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
-        'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')) + array('values' => pg_return_refund_methods()),
+            $worded('refund_method_text', 'refund_method', 'refund_method', lang('How it was refunded, in words')))),
         'order.withdrawal.received' => $withdrawal,
         'order.withdrawal.handled' => $withdrawal,
         'order.withdrawal.refused' => $withdrawal,
