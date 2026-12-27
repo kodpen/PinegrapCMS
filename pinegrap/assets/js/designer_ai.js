@@ -1398,6 +1398,16 @@
             holder: el.panel, button: el.past, title: t('conversations'), blank: true, field: el.input,
             post: window.pgAssistantCards.post,
             closed: function () { state.toEnd = true; draw(); },
+            gone: function (began) {
+                began.forEach(function (agent) {
+                    if (tabs) {
+                        tabs.postMessage({ began: agent });
+                    }
+                });
+                if (began.indexOf(state.agent) !== -1) {
+                    load();
+                }
+            },
             went: function (agent) {
                 if (tabs) {
                     tabs.postMessage({ began: agent });

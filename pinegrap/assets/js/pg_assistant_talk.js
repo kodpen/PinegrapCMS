@@ -2056,6 +2056,16 @@
                 closed: function () {
                     draw(false);
                 },
+                gone: function (began) {
+                    began.forEach(function (key) {
+                        if (tabs) {
+                            tabs.postMessage({began: key});
+                        }
+                    });
+                    if (began.indexOf(assistant.key) !== -1) {
+                        reopen();
+                    }
+                },
                 went: function (key) {
                     if (tabs) {
                         tabs.postMessage({began: key});
@@ -2117,6 +2127,11 @@
             if (((parsed.name === "history") || (parsed.name === "resume")) && conversations) {
                 clearSent(text);
                 conversations.open(null, "", (parsed.name === "resume") ? parsed.value : undefined);
+                return;
+            }
+            if ((parsed.name === "delete") && conversations) {
+                clearSent(text);
+                conversations.remove({key: "now", assistant: assistant.key});
                 return;
             }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {

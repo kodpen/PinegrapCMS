@@ -385,7 +385,13 @@ function ws_answer_inner_said($text, $asker_id, $channel_id)
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
     $own = is_array($channel) && ws_channel_is_assistant_talk($channel) && ((int) $channel['created_by'] === $asker_id);
     $asker = ws_ai_viewer($asker_id);
-    $talks = $own ? array($channel) : null;
+    // With the parts it goes on from: a card of theirs is called by its name too.
+    $whole = function ($talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+        return ((int) ($talk['era_continues'] ?? 0) > 0) ? array('parts' => ws_talk_parts_all((int) $talk['id'])) + $talk : $talk;
+    };
+    $talks = $own ? array($whole($channel)) : null;
 
     // What the person wrote is theirs to read back: their last lines here,
     // and what is asked from a note.
@@ -405,7 +411,7 @@ function ws_answer_inner_said($text, $asker_id, $channel_id)
         'zone'     => new DateTimeZone(date_default_timezone_get()),
         'now'      => time(),
         'untitled' => lang('the card'),
-        'card'     => function ($handle) use ($asker, $asker_id, $own, &$talks) {
+        'card'     => function ($handle) use ($asker, $asker_id, $own, $whole, &$talks) {
             if (!$asker) {
                 return null;
             }
@@ -420,7 +426,7 @@ function ws_answer_inner_said($text, $asker_id, $channel_id)
                     $talk = ws_channel((int) $id);
 
                     if (is_array($talk) && ws_channel_is_assistant_talk($talk) && ((int) $talk['created_by'] === $asker_id)) {
-                        $talks[] = $talk;
+                        $talks[] = $whole($talk);
                     }
                 }
 

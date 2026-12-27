@@ -14,6 +14,7 @@ description: A past conversation with an assistant goes on, with the same assist
 - `ws_talk_whole($viewer, $channel, $request)` gives the talk its `parts` through the gate of `ws_conversation_talks()`; `ws_talk_lines()` and everything over it (the told block, `read_talk`, Claude's talk route, Compress, the Context figure) follows them. Without it a reader has the part of now alone, so a new reader must ask for it.
 - Told as the asker may see it that day: a record by its tag, a card's values only of a record they still open. What an old answer wrote out in words (a name, an amount) is told on, also of a record they lost since. Coordinator (2026-12-27): it stays so, as the person reads the same words on their screen, and holding it back would mean searching text for names.
 - A turn of another assistant's part carries its name in brackets; its cards have title and state and no handle, so they are neither read back nor replaced. Its files are told by name and not opened.
+- A handle an answer writes out ("c12") is replaced by the card's name for every part of the same talk (`ws_answer_inner_said()`).
 - A part of the same talk keeps its card handles, and `read_file` opens its files (`ws_talk_holds()`); a picture is not shown to it again by itself (`ws_ai_image_can_open()` is asked without the request).
 
 ## What stays closed?
@@ -27,6 +28,5 @@ description: A past conversation with an assistant goes on, with the same assist
 ## On screen?
 - `pgAssistantConversations.above()` draws the conversation read only over the talk's first line, then "Continued · Today 15:20"; the talk's own lines follow. The panel's column, the Artifact Canvas and the Studio's tab.
 - The Studio reads the talk as the assistants' viewer; the parts are asked with `ws_viewer()` of the signed-in person, or they come empty.
-- Sandbox: a request is told a continued conversation of 20 lines in about 10 ms.
 
 Tests: `tests/assistant_conversations_test.php`. Related: docs/memory/workspace/assistant-conversations-readers.md, docs/memory/ui/assistant-conversations-list.md, docs/memory/workspace/assistant-talk-told.md

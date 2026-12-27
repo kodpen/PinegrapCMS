@@ -27,7 +27,7 @@ Architect (2026-12-27):
 
 ## Which files go?
 - One in the talk's own folder that nothing else names: no row (`pg_record_files_named()`), no proof, no tag, and no text of a page, product, note, task, table or message. In doubt it stays. It goes for good, not to the Recycle Bin.
-- Also `data/assistant_talk/` of its requests and lines, and the pieces still to be drawn.
+- Also `data/assistant_talk/` of its requests and lines (`asked-screen-<talk>.json` loses their numbers), and the pieces still to be drawn.
 
 ## What if it is cut short, or something runs?
 - The newest part first, 500 lines a transaction, the kept row last: what is left is still in the list and is deleted again.
