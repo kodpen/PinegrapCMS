@@ -17,8 +17,10 @@ description: Screens of the plan agent-security-test in words: the "Security tes
 - The drawer's foot keeps "Save", "Try" and "Delete". The agent's row on the card gains nothing: an agent not tested is no fault.
 
 ## Where is the token card?
-- In the channel the agent names in its call, which must be one it works in. Only people who may edit agents (administrators) see it; for everybody else, the API and every agent there is no card and no line until it is decided.
-- It is an asking card (`plans/assistant-asks-alike.md`) with one field, drawn by `pgAssistantCards`. If the builder cannot carry a field, the step asks the architect for the part before it builds one.
+- In the channel the agent names in its call, one it works in: above the message box, above the question stack when both wait. Only people who may edit agents see it, decided on the server at the panel's load; nobody else, no API and no agent gets a card or a line, after it either: the decided state stands on the agent's drawer.
+- Architect (2026-12-27): an asking card (`plans/assistant-asks-alike.md`) of the kind `door`. `pgAssistantAsk.card()` gets `spec.field` {id, label, type, help, error, disabled}, drawn after the facts while undecided; the builder takes no value and gives the node back.
+- The value lives in the input alone: no spec, data attribute, draft or store, and a repaint keeps the node. The Assistant's page reader, watch and fill tool never touch it; no saved password is filled into it.
+- The waiting request: one `config_text` row an agent (address, reason, channel, state), never the token. A second call renews it; it lapses in seven days; after a dismissal the agent's next call is refused for an hour. https only, no query; the reason cut at 200 characters.
 
 ## What does the token card hold, in order?
 - Head: the agent's picture and "<name> asks for a push door".

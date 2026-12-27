@@ -28,6 +28,10 @@ description: Plan timed-entry-tickets, the rules every step keeps: an event's ki
 - Create Order takes a kind with one of the event's dates that has places; the places are taken when the order is saved, paid or not, and return when it is cancelled.
 - An unpaid order's reservation line may be made smaller; the places return at once. A paid one goes by a refund.
 
+## What may an application write? (TT9b)
+- Architect (2026-12-27): it moves a reservation and makes an unpaid line smaller behind the screens' own functions and refusals, with a dry run; the scope stands for the right the screen asks. The buyer's mail has no default: true or false, else refused. The smaller line is given as the pieces that stay, with the expected total (409 when it differs). One reservation or line a call.
+- Closing a day is no write of the API: an application reads it, hears the event and over MCP proposes it; a person with the event's right presses.
+
 ## What does every step keep?
 - Hours in the site's time zone and the language's clock; the week's first day by the language; no country's rule anywhere.
 - Each step's API fields and MCP tools are listed in TT9; a step that adds a field staff can set makes sure the API can read it.
