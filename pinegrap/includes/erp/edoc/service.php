@@ -944,6 +944,115 @@ function erp_edoc_invoice_send_claim_where($invoice)
 }
 
 /**
+ * Whether the last send of the invoice ended without an answer, so that its
+ * document may already be at the active provider: the send stopped in the
+ * middle, or the driver knows of a create that was never answered
+ * (send_lost, see the registry). No provider is asked.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return bool
+ */
+function erp_edoc_invoice_send_unclear($invoice)
+{
+    if (erp_edoc_invoice_send_stalled($invoice)) {
+        return true;
+    }
+
+    $provider = erp_edoc_active();
+
+    return ($provider !== '') && erp_edoc_supports('send_lost', $provider)
+        && !empty(erp_edoc_call('send_lost', array($invoice), $provider)['lost']);
+}
+
+/**
+ * What stands at the head of erp_invoices.edoc_error from the moment a draft
+ * is handed to GİB until the provider answers. It stays there when no answer
+ * comes, or when the process ends in between, with whatever the provider
+ * said behind it; the status is still 'created' then.
+ */
+const ERP_EDOC_HAND_OVER_MARK = '[?]';
+
+/**
+ * Whether the last hand-over to GİB ended without an answer, so that GİB may
+ * already have the document. True too while one is under way. Pure.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return bool
+ */
+function erp_edoc_invoice_hand_over_unclear($invoice)
+{
+    return strpos((string) ($invoice['edoc_error'] ?? ''), ERP_EDOC_HAND_OVER_MARK) === 0;
+}
+
+/**
+ * The provider's last words on the invoice as they are shown: edoc_error
+ * without the mark of a hand-over that got no answer.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return string
+ */
+function erp_edoc_invoice_last_message($invoice)
+{
+    $message = trim((string) ($invoice['edoc_error'] ?? ''));
+
+    if (!erp_edoc_invoice_hand_over_unclear($invoice)) {
+        return $message;
+    }
+
+    $message = trim(substr($message, strlen(ERP_EDOC_HAND_OVER_MARK)));
+
+    return ($message !== '') ? $message : lang('The hand-over to GİB ended without an answer.');
+}
+
+/**
+ * Why an unclear send or hand-over is not repeated before somebody looked,
+ * and where to look.
+ *
+ * @param string $step      'send' or 'hand_over'
+ * @param string $provider  The provider's code
+ * @return string
+ */
+function erp_edoc_invoice_unclear_text($step, $provider)
+{
+    $label = (string) (erp_edoc_info($provider)['label'] ?? $provider);
+
+    return ($step === 'hand_over')
+        ? lang(array('string' => 'The last hand-over of this document to GİB ended without an answer, so GİB may already have it. Ask after its status or look on {var:1}\'s screen first; hand it over again only when it is still a draft there.', 'vars' => $label))
+        : lang(array('string' => 'The last send of this invoice ended without an answer, so its document may already be at {var:1}. Look on {var:1}\'s screen first; send it again only when it is not there.', 'vars' => $label));
+}
+
+/**
+ * Whether a person has said, in this request, that they looked at the
+ * provider and the unclear send or hand-over of the invoice may be repeated.
+ * Not kept on the row: a yes that led to nothing is asked for again.
+ *
+ * @param int  $invoice_id
+ * @param bool $confirm  true to say it
+ * @return bool
+ */
+function erp_edoc_invoice_unclear_confirmed($invoice_id, $confirm = false)
+{
+    static $confirmed = array();
+
+    if ($confirm) {
+        $confirmed[(int) $invoice_id] = true;
+    }
+
+    return isset($confirmed[(int) $invoice_id]);
+}
+
+/**
+ * Says that yes, for the erp_edoc_invoice_send() or erp_edoc_invoice_submit()
+ * that follows in this request.
+ *
+ * @param int $invoice_id
+ */
+function erp_edoc_invoice_unclear_confirm($invoice_id)
+{
+    erp_edoc_invoice_unclear_confirmed((int) $invoice_id, true);
+}
+
+/**
  * May this invoice be sent now, and if not, why not - in the operator's words.
  *
  * @param array $invoice  An erp_invoices row
@@ -1180,7 +1289,8 @@ function erp_edoc_invoice_lines_exemption($lines)
 
 /**
  * Sends an invoice through the active provider and writes the outcome on
- * the row. The operator sees the provider's own message on failure.
+ * the row. The operator sees the provider's own message on failure. After a
+ * send without an answer it is refused until erp_edoc_invoice_unclear_confirm().
  *
  * @param int $invoice_id
  * @param int $user_id
@@ -1204,6 +1314,11 @@ function erp_edoc_invoice_send($invoice_id, $user_id = 0)
     }
 
     $provider = $gate['provider'];
+
+    if (!erp_edoc_invoice_unclear_confirmed($invoice_id) && erp_edoc_invoice_send_unclear($invoice)) {
+        return array('success' => false, 'message' => '', 'error' => erp_edoc_invoice_unclear_text('send', $provider), 'unclear' => true);
+    }
+
     $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
 
     // A line at 0% VAT has to name its exemption code on the e-document, and
@@ -1415,11 +1530,25 @@ function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
         return array('success' => false, 'message' => '', 'error' => lang(array('string' => 'The {var:1} driver cannot hand a document to GİB yet.', 'vars' => erp_edoc_info($provider)['label'])));
     }
 
+    if (erp_edoc_invoice_hand_over_unclear($invoice) && !erp_edoc_invoice_unclear_confirmed($invoice_id)) {
+        return array('success' => false, 'message' => '', 'error' => erp_edoc_invoice_unclear_text('hand_over', $provider), 'unclear' => true);
+    }
+
+    // Marked before the call: a process that ends inside it writes nothing
+    // more, and the next press then still knows that GİB may have the
+    // document. A row that cannot be marked is not handed over.
+    if (erp_query("UPDATE erp_invoices SET edoc_error = '" . escape(ERP_EDOC_HAND_OVER_MARK) . "', updated_at = '" . time() . "'
+            WHERE id = '" . $invoice_id . "'") === false) {
+        return array('success' => false, 'message' => '', 'error' => lang('That could not be saved.'));
+    }
+
     $result = erp_edoc_call('submit_invoice', array($invoice, (string) $invoice['edoc_external_id']), $provider);
 
     if (empty($result['success'])) {
+        $said = (!empty($result['unclear']) ? ERP_EDOC_HAND_OVER_MARK . ' ' : '') . (string) $result['error'];
+
         erp_query("UPDATE erp_invoices
-            SET edoc_error = '" . escape(mb_substr((string) $result['error'], 0, 2000)) . "', updated_at = '" . time() . "'
+            SET edoc_error = '" . escape(mb_substr($said, 0, 2000)) . "', updated_at = '" . time() . "'
             WHERE id = '" . $invoice_id . "'");
 
         return array('success' => false, 'message' => '', 'error' => (string) $result['error'], 'unclear' => !empty($result['unclear']));
