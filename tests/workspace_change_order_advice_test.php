@@ -35,6 +35,7 @@ foreach (array("ORGANIZATION_ADDRESS_1", "ORGANIZATION_ADDRESS_2", "ORGANIZATION
 function ws_order_ship_addresses($id) { return array(); }
 function ws_order_ship_load() { }
 function pg_returns_ready() { return false; }
+function ws_order_money_now($id) { return array(); }
 function ws_order_ship_refusal($status, $addresses, $values, $day) { return ""; }
 function erp_invoice_returns($id) { return $GLOBALS["erp"]["returns"]; }
 function erp_invoice_returned_total($id) { return 0; }

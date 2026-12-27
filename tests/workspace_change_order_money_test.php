@@ -129,6 +129,8 @@ function test_workspace_change_order_money_asks_what_the_screen_asks()
 function workspace_change_order_money_test_scene($scene)
 {
 	return pg_test_change_chain('
+defined("OUTPUT_PATH") || define("OUTPUT_PATH", "/");
+defined("OUTPUT_SOFTWARE_DIRECTORY") || define("OUTPUT_SOFTWARE_DIRECTORY", "pinegrap");
 $GLOBALS["holds"] = array("ecommerce" => true, "erp" => false);
 $GLOBALS["pdo"]->exec("CREATE TABLE money (id INT, total INT, paid_at INT DEFAULT 0, gift_card_short INT DEFAULT 0, refund_status TEXT DEFAULT \'\', refund_reference TEXT DEFAULT \'\')");
 $GLOBALS["pdo"]->exec("INSERT INTO money (id, total) VALUES (7, 5000)");
