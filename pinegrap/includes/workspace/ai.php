@@ -4518,9 +4518,29 @@ function ws_ai_propose_change($row, &$state, $args)
             . $rest
             . 'Then call answer, saying that you propose it.'
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
+            . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : ''),
     ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+}
+
+/**
+ * The words a proposed picture of a record holds inside its drawing, told to
+ * the assistant (change_cover.php).
+ *
+ * @param string  $type
+ * @param array[] $rows ws_changes_input() rows
+ * @return string
+ */
+function ws_ai_cover_told($type, $rows)
+{
+    if (($type !== 'form') || !$rows) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+
+    return ws_change_cover_told($rows);
 }
 
 /**
@@ -5276,7 +5296,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
             case 'record_files':
-                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, not an address or a name; "" takes the file off; only the ones to change)';
+                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, or "canvas:<message id>" for a canvas drawn here, saved as a picture with its layers when applied; not an address or a name; "" takes the file off; only the ones to change)';
             case 'page_picture':
                 return ' (the id of a picture file already on the site, not an address or a name; "" takes the page\'s own picture off)';
             // A product's own kinds, as product_reach.php reads them.
@@ -6893,7 +6913,7 @@ function ws_ai_tool_groups()
 {
     $page = array('sayfa', 'page', 'tasarım', 'tasarim', 'design', 'bölüm', 'section', 'başlık', 'heading', 'banner', 'menü', 'menu', 'buton', 'button', 'renk', 'colo', 'font', 'yazı tipi', 'landing', 'açılış', 'html');
     $picture = array('resim', 'görsel', 'gorsel', 'picture', 'image', 'foto', 'photo', 'çiz', 'ciz', 'draw', 'illüstr', 'illustr', 'logo', 'afiş', 'poster', 'video', 'animasyon', 'animat');
-    $canvas = array_merge($picture, array('tuval', 'canvas', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
+    $canvas = array_merge($picture, array('tuval', 'canvas', 'kapak', 'cover', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 

@@ -1104,6 +1104,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
 
     $record = ws_ai_rt_posts($asker, $home['kind'], array(array('id' => $post['id'])))[0];
     ws_ai_rt_seen($state, $record);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+    $cover = (($home['kind'] === 'page') || !isset($record['change'])) ? '' : ws_change_cover_draft_told($home['__fields'], $values, (int) $post['id']);
 
     return array('drafted' => true) + $record + array(
         'visible' => $written['visible'],
@@ -1112,7 +1114,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         'note'    => ($home['kind'] === 'page')
             ? 'Made as a draft page, a copy of the folder\'s newest article with its title and body written; nothing is live. Say so in one or two sentences, that its other texts (a date, an author, a lead) are still that article\'s to look over, that the person publishes it from the page editor, and name what removed lists, if anything.'
             : 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
-    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array());
+    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array()) + (($cover !== '') ? array('cover' => $cover) : array());
 }
 
 /* ---------------------------------------------------------------------------

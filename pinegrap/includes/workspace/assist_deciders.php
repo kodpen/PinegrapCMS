@@ -489,7 +489,7 @@ function ws_assist_decide_close($job)
 
         $fields = ws_assist_change_fields($change);
 
-        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change)
+        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change) && !ws_change_takes_canvas($change)
             && (ws_assist_change_tier((string) $change['record_type'], (string) $change['action'], $fields) < WS_TIER_IRREVERSIBLE)
             && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
     }

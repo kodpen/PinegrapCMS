@@ -3285,6 +3285,7 @@
     "{var:1} text(s) were skipped because their source contains markup that cannot be kept as written; translate them by hand.": "{var:1} metin atlandı: kaynakları yazıldığı gibi korunamayan işaretler içeriyor; bunları elle çevirin.",
     "{var:1} texts replaced: “{var:2}” for “{var:3}”": "{var:1} metin değiştirildi: “{var:3}” yerine “{var:2}”",
     "{var:1} text{suffix:1}": "{var:1} metin",
+    "{var:1} text{suffix:1} part of the drawing: not translated into the site's other languages. Ask the assistant to make them text layers.": "{var:1} yazı çizimin parçası: sitenin diğer dillerine çevrilmez. Asistandan bunları yazı katmanı yapmasını isteyin.",
     "{var:1} that accounts already hold, not yet matched to an invoice, is taken off their oldest open invoices.": "Cari hesaplarda duran ve henüz bir faturayla eşleştirilmemiş {var:1}, en eski açık faturalardan düşülür.",
     "{var:1} things to look at": "Bakılacak {var:1} şey var",
     "{var:1} ticked · {var:2} lighter.": "{var:1} işaretli · {var:2} daha hafif.",

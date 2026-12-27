@@ -21,6 +21,8 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 - Values: field name => text, HTML, a list of option values, or a file id for an upload field (pictures already on the site; Pinegrap AI uploads none; an address is refused).
 - Publishing is the person's, on the record's screen. No `publish_post` tool exists; one added later is a change kind that asks every time (`decisions-made-product-234.md`).
 
+- `cover` in the answer: `post-cover-from-canvas.md`.
+
 ## Which permissions does it need?
 - Pinegrap AI's key with `forms:read` (find, read) or `forms:write` (draft); without it the model names it and Site Settings > Assistants and agents. Then the key narrowed to the asker (`ws_report_ai_scopes()`), and the API's folder rule (`api_form_owner_filter()`) with the asker as owner.
 - The route runs with `api_current_app()` set to Pinegrap AI's key owned by the asker, and `sessionusername` for the log, all restored after (`ws_ai_posts_route_run()`); a panel request has none again (`api_current_app(false)`).
@@ -28,7 +30,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 ## What does the person see?
 - In a talk and the panel's Assistant column, a card: "Draft · Post: <title>", Where: the home, "Saved as a draft. It is published only from its own screen." and "Open the post" (`workspace-ai-post-card-open.md`).
 - Document card's draft post: `workspace-ai-post-document-card.md`.
-- Drawn by `pg_assistant_cards.js` as a decided card; `ws_talk_extras()` adds it from the work file's `posts`.
+- Drawn by `pg_assistant_cards.js` as a decided card, from the work file's `posts`.
 
 ## Does Claude have the same road?
 - Yes, over MCP: `forms.list`, `forms.get`, `forms.submissions`, `forms.submission_create` and the `blog_post` prompt (`api/mcp-form-guidance.md`). The three tools stand in the `forms` family of `ws_ai_parity()`.
