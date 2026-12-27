@@ -203,7 +203,7 @@ function pg_cart_quote_lines_clean($given)
  * @param array $lines    list of product_id, quantity (cart_quote_items)
  * @param array $products product id => products row (enabled, selection_type,
  *                        gift_card, inventory, inventory_quantity, backorder,
- *                        minimum_quantity, maximum_quantity)
+ *                        minimum_quantity, maximum_quantity, set_most)
  * @return array add (list of product_id, quantity), skipped (list of
  *               product_id, reason: missing | unavailable | date | stock)
  */
@@ -253,6 +253,16 @@ function pg_cart_quote_plan(array $lines, array $products)
         // The same for the pieces one line has product forms for.
         if (!pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)) {
             $quantity = pg_product_form_pieces($product['form_quantity_type'], $quantity, 0);
+        }
+
+        // And for the pieces of a part of a set, none when one set has more.
+        if (isset($product['set_most'])) {
+            $quantity = min($quantity, (int) $product['set_most']);
+        }
+
+        if ($quantity < 1) {
+            $skipped[] = array('product_id' => $id, 'reason' => 'unavailable');
+            continue;
         }
 
         if (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)) {
@@ -710,6 +720,12 @@ function pg_cart_quote_products(array $lines)
 
     foreach (array_keys(pg_event_ticket_only(array_keys($products))) as $id) {
         $products[$id]['needs_date'] = true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+
+    foreach (pg_bundle_piece_limits(array_keys($products)) as $id => $limit) {
+        $products[$id]['set_most'] = pg_bundle_piece_most($limit);
     }
 
     return $products;

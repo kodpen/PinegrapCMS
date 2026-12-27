@@ -75,6 +75,10 @@ function ws_change_measure() { return ''; }
 function ws_change_measure_rows($type, $field, $rows) { return $rows; }
 function ws_change_card_name($type, $record) { return '#' . $record['id']; }
 function ws_change_show($type, $name, $value) { return (($value === '') || ($value === array())) ? '(empty)' : (string) $value; }
+function ws_change_is_item() { return false; }
+function ws_change_name_value() { return null; }
+function ws_change_plain_text($text) { return (string) $text; }
+function ws_change_item_show($type, $item) { return ws_change_show($type, $item['name'], $item['to']); }
 function ws_change_record($type, $id) { return db_item('SELECT * FROM ' . ws_change_types()[$type]['table'] . ' WHERE id = ' . (int) $id) ?: null; }
 function ws_change_twins_done() {}
 function ws_change_offer_checked($values) { return (($values['start_date'] ?? null) === '') ? 'An offer needs a start date.' : ''; }
@@ -124,7 +128,7 @@ function bulk_reach_load($file, $functions)
 // What the loaded functions would load beside them.
 function bulk_reach_part($file)
 {
-	if (in_array($file, array('bulk_reach.php'), true)) {
+	if (in_array($file, array('bulk_reach.php', 'change_difference.php'), true)) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	}
 }
@@ -143,6 +147,7 @@ bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 
 bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
 	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish'));
 bulk_reach_part('bulk_reach.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
 
 for ($i = 1; $i <= 30; $i++) {
 	// Two have nothing but their address.

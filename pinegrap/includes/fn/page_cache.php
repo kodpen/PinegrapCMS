@@ -213,6 +213,30 @@ function pg_page_cache_session_anonymous(array $session)
 }
 
 /**
+ * What the marker cookie says of a session: '' for an anonymous one; 1 for
+ * one whose pages look different from the kept ones (a cart, a sign-in, a
+ * currency); 2 for one that only sent a form or has a message waiting. It
+ * says nothing else about the person, and 1 is what a key added later gives.
+ *
+ * @param array $session
+ * @return string
+ */
+function pg_page_cache_session_mark(array $session)
+{
+    if (pg_page_cache_session_anonymous($session)) {
+        return '';
+    }
+
+    if (isset($session['software']) && is_array($session['software'])) {
+        $session['software'] = array_diff_key($session['software'], array_flip(array(
+            'form_sent', 'liveforms', 'form_captcha', 'pg_form_retry', 'submitted_form_reference_codes',
+            'forms_sent_once', 'form_sent_again', 'added_comments', 'stock_notify_stop', 'cart_press')));
+    }
+
+    return pg_page_cache_session_anonymous($session) ? '2' : '1';
+}
+
+/**
  * Whether the pending CAPTCHA questions and the forms of a session hold only
  * what drawing the built-in question wrote (pg_form_captcha_issue(),
  * get_captcha_fields(), get_captcha_info()): the questions, and in each form
@@ -573,21 +597,22 @@ function pg_page_cache_shared_private($served, $running_unserved, array $vary)
 
 /**
  * What to do with the marker cookie: 'set' for a personal session that does
- * not carry it yet, 'clear' for an anonymous one that still does, '' when it
+ * not carry it yet or carries another value, 'clear' for an anonymous one that still does, '' when it
  * is right already or the answer is going to a shared cache.
  *
  * @param bool $anonymous  the session is anonymous
  * @param bool $has_cookie the request carried the marker
  * @param bool $cacheable  this answer may be kept by a shared cache
+ * @param bool $changed    the marker's value is not the session's
  * @return string
  */
-function pg_page_cache_marker_action($anonymous, $has_cookie, $cacheable)
+function pg_page_cache_marker_action($anonymous, $has_cookie, $cacheable, $changed = false)
 {
     if ($cacheable) {
         return '';
     }
 
-    if (!$anonymous && !$has_cookie) {
+    if (!$anonymous && (!$has_cookie || $changed)) {
         return 'set';
     }
 
@@ -715,13 +740,15 @@ function pg_page_cache_marker_hook()
 {
     $session = (isset($_SESSION) && is_array($_SESSION)) ? $_SESSION : array();
 
+    $mark = pg_page_cache_session_mark($session);
     $action = pg_page_cache_marker_action(
-        pg_page_cache_session_anonymous($session),
+        $mark === '',
         isset($_COOKIE[PG_PAGE_CACHE_MARKER]),
-        pg_page_cache_cacheable());
+        pg_page_cache_cacheable(),
+        ($_COOKIE[PG_PAGE_CACHE_MARKER] ?? '') !== $mark);
 
     if ($action === 'set') {
-        pg_page_cache_marker_cookie('1', null);
+        pg_page_cache_marker_cookie($mark, null);
     } elseif ($action === 'clear') {
         pg_page_cache_marker_cookie('', time() - 86400);
     }
@@ -751,7 +778,8 @@ function pg_page_cache_marker_cookie_params(array $params, $now)
 
 /**
  * Writes the marker cookie: as long and as wide as the session cookie,
- * HttpOnly, SameSite Lax, Secure over https. $expires null sets it, a past
+ * SameSite Lax, Secure over https; not HttpOnly, as a kept page's script reads
+ * it (pg_page_cache_back_inject()). $expires null sets it, a past
  * time clears it.
  *
  * @param string   $value
@@ -772,13 +800,13 @@ function pg_page_cache_marker_cookie($value, $expires)
             'expires' => $expires,
             'path' => $path,
             'secure' => $secure,
-            'httponly' => true,
+            'httponly' => false,
             'samesite' => 'Lax',
         ));
     } else {
         // Before 7.3 setcookie() has no SameSite parameter; the attribute
         // rides on the path, which is printed as it is.
-        setcookie(PG_PAGE_CACHE_MARKER, $value, $expires, $path . '; samesite=Lax', '', $secure, true);
+        setcookie(PG_PAGE_CACHE_MARKER, $value, $expires, $path . '; samesite=Lax', '', $secure, false);
     }
 }
 
@@ -880,7 +908,36 @@ function pg_page_cache_apply($content, array $context)
         register_shutdown_function('pg_page_cache_drop_new_session');
     }
 
-    return $stripped;
+    return pg_page_cache_back_inject($stripped);
+}
+
+/**
+ * Adds the script by which a kept page that Back brings from the browser's
+ * own cache loads anew when the visit's pages look different now: without it
+ * the page stood there with an empty cart after Add to Cart, or with "Log In"
+ * after a sign-in. A page drawn for a visitor of its own is no-store and has
+ * no need of it. The mark alone is read (pg_page_cache_session_mark()), so
+ * nothing is asked of the server; with none, or with 2, the page stays as it
+ * was left, what was typed included. Only for Back and Forward: a page opened
+ * or loaded again with the mark came from a cache in front that ignores it,
+ * and would be loaded for ever.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_page_cache_back_inject($html)
+{
+    $at = strripos($html, '</body>');
+
+    if ($at === false) {
+        return $html;
+    }
+
+    return substr($html, 0, $at) . '<script>(function(){addEventListener("pageshow",function(e){try{'
+        . 'var n=performance.getEntriesByType("navigation")[0];'
+        . '}catch(x){}'
+        . 'if((e.persisted||(n&&n.type==="back_forward"))&&/(?:^|;\s*)' . PG_PAGE_CACHE_MARKER . '=1(?:;|$)/.test(document.cookie)){location.reload();}'
+        . '});})();</script>' . substr($html, $at);
 }
 
 /**

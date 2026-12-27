@@ -418,6 +418,7 @@ function test_assistant_canvas_only_sender_runs()
 	file_put_contents($file, 'var window = global.window = {};
 function Editor() {}
 Editor.inits = [];
+Editor.escapes = [];
 window.PgImageEditor = { parts: { Editor: Editor, M: {}, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return {}; } } };
 require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
 var a = new Editor(), b = new Editor(), ran = [];
@@ -470,6 +471,7 @@ function test_assistant_canvas_leaves_for_layers_tab()
 	file_put_contents($file, 'var window = global.window = {};
 function Editor() {}
 Editor.inits = [];
+Editor.escapes = [];
 Editor.prototype.renderPanel = function () {};
 window.PgImageEditor = { parts: { Editor: Editor, M: {}, t: function (k) { return k; }, el: function () { return { appendChild: function () {} }; }, config: function () { return {}; } } };
 require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_assistant.js') . ');
@@ -768,6 +770,7 @@ global.setTimeout = function (f) { f(); return 1; };
 global.clearTimeout = function () {};
 function Editor() {}
 Editor.inits = [];
+Editor.escapes = [];
 Editor.prototype.renderView = function () {};
 Editor.prototype.renderPanel = function () {};
 var M = {};
@@ -933,6 +936,7 @@ global.document = { createTextNode: function () { return {}; } };
 var M_ = M;
 function Editor() {}
 Editor.inits = [];
+Editor.escapes = [];
 Editor.prototype = {
     constructor: Editor,
     render: function () { this.renderView(); }, renderView: function () {}, renderPanel: function () {},

@@ -257,7 +257,8 @@ function test_bundle_part_forms_asked_a_custom_layout_gets_them_as_one()
 // The contents of the sets are read once a page, never in the loop of lines.
 function test_bundle_part_forms_asked_the_sets_are_read_once()
 {
-	foreach (array('express_order.php' => 1, 'get_express_order.php' => 2, 'includes/fn/widgets_cart.php' => 1) as $file => $times) {
+	foreach (array('express_order.php' => 1, 'get_express_order.php' => 2, 'includes/fn/widgets_cart.php' => 2,
+		'shopping_cart.php' => 1, 'get_shopping_cart.php' => 2, 'cart_action.php' => 1) as $file => $times) {
 		pg_assert_same($times, substr_count(bundle_part_forms_asked_test_source($file), 'pg_bundle_order_part_forms('), $file . ' (system and custom layout are two pages)');
 	}
 }

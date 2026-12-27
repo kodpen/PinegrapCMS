@@ -1797,7 +1797,16 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
                 $refusal = ws_assist_chain_refusal($job, $state, $args);
 
-                return ($refusal !== '') ? array('error' => $refusal) : ws_ai_propose_chain($row, $state, $args);
+                if ($refusal !== '') {
+                    return array('error' => $refusal);
+                }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                $args = ws_assist_picture_args($job, $args);
+
+                return isset($args['error']) ? $args : ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                    return ws_ai_propose_chain($row, $state, $args);
+                });
             }
 
             $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
@@ -1834,6 +1843,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refusal;
             }
 
+            // A picture it made, by the job's own id (assist_picture.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+            $args = ws_assist_picture_args($job, $args);
+
+            if (isset($args['error'])) {
+                return $args;
+            }
+
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
             if (!empty($job['trial'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
@@ -1852,7 +1869,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => $over);
             }
 
-            $proposed = ws_ai_propose_change($row, $state, $args);
+            $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                return ws_ai_propose_change($row, $state, $args);
+            });
             $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
 
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
@@ -1984,13 +2003,17 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
     $chains = array_filter((array) $changes, function ($change) {
         return isset($change['chain']);
     });
 
     // The steps of a chain count, so it is a batch of its own.
     foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
-        $checked = ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row) {
+            return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        });
 
         if (!$checked['ok']) {
             return $checked;

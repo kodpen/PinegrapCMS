@@ -27,6 +27,7 @@ validate_ecommerce_report_access();
 
 include_once('liveform.class.php');
 $liveform = new liveform('view_order_report');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_saved_filters.php');
 
 // Only set below when an existing report is loaded; a new report leaves it
 // blank and the heading falls back to "[new order report]".
@@ -296,6 +297,7 @@ if (!$_POST) {
                     'field' => $liveform->get_field_value('filter_' . $i . '_field'),
                     'operator' => $liveform->get_field_value('filter_' . $i . '_operator'),
                     'value' => $liveform->get_field_value('filter_' . $i . '_value'),
+                    'kept' => (int) $liveform->get_field_value('filter_' . $i . '_kept'),
                     'dynamic_value' => $dynamic_value,
                     'dynamic_value_attribute' => $dynamic_value_attribute
                 );
@@ -306,6 +308,7 @@ if (!$_POST) {
     } else {
         $query =
             "SELECT
+                id,
                 field,
                 operator,
                 value,
@@ -325,13 +328,13 @@ if (!$_POST) {
                 $field_type = 'date';
             }
             
-            $filters[] = array(
+            $filters[] = pg_order_report_filter_shown(array(
                 'field' => $row['field'],
                 'operator' => $row['operator'],
                 'value' => prepare_form_data_for_output($row['value'], $field_type, false),
                 'dynamic_value' => $row['dynamic_value'],
                 'dynamic_value_attribute' => $row['dynamic_value_attribute']
-            );
+            ), $row['id'], $user);
         }
     }
     
@@ -1169,6 +1172,7 @@ if (!$_POST) {
                 <form name="form" id="edit_form" action="view_order_report.php" method="post">
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'id'=>'last_filter_number', 'name'=>'last_filter_number', 'value'=>'0')) . '
+                    ' . pg_order_report_filters_kept_html($filters) . '
                     ' . $output_hidden_id_field . '
                     <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . (($open_settings_at_load !== '') ? ' data-pg-open-at-load="' . $open_settings_at_load . '"' : '') . '>
                     <div class="drawer-header">
@@ -1546,6 +1550,8 @@ if (!$_POST) {
             exit();
         }
 
+        $saved_filters = array();
+
         // if the user is creating a new order report, then create order report record
         if ($liveform->field_in_session('id') == false) {
             $query =
@@ -1601,6 +1607,9 @@ if (!$_POST) {
                 WHERE id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('name'), (string) $liveform->get_field_value('detail'), (string) $liveform->get_field_value('summarize_by_1'), (string) $liveform->get_field_value('order_by_1'), (string) $liveform->get_field_value('summarize_by_2'), (string) $liveform->get_field_value('order_by_2'), (string) $liveform->get_field_value('summarize_by_3'), (string) $liveform->get_field_value('order_by_3'), (string) $user['id'], (string) $liveform->get_field_value('id'))) or output_error('Query failed.');
             
+            // A value drawn as the person may see it stands for the saved one.
+            $saved_filters = db_items("SELECT id, field, value FROM order_report_filters WHERE order_report_id = '" . (int) $liveform->get_field_value('id') . "' ORDER BY id");
+
             // delete order report filters
             $query = "DELETE FROM order_report_filters WHERE order_report_id = ?";
             $result = db_q($query, array((string) $liveform->get_field_value('id'))) or output_error('Query failed.');
@@ -1636,7 +1645,12 @@ if (!$_POST) {
                     }
                 }
                 
-                $filter_value = $liveform->get_field_value('filter_' . $i . '_value');
+                $filter_value = pg_order_report_filter_value_kept(
+                    $saved_filters,
+                    $liveform->get_field_value('filter_' . $i . '_kept'),
+                    $liveform->get_field_value('filter_' . $i . '_field'),
+                    $liveform->get_field_value('filter_' . $i . '_value')
+                );
 
                 // A date is stored as YYYY-MM-DD, whichever form it was typed in.
                 if ($field_type == 'date') {
