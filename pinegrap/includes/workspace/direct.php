@@ -696,13 +696,13 @@ function ws_talks_address_allowed($get)
 
 /**
  * The talk of the chat's that workspace.php was asked to open in the
- * channel view's place: ?chat=N a conversation, ?chat=ai staff's AI Chat,
- * ?chat_with=N a talk with an account outside the team. Null while the chat
- * is off or nothing of it is asked.
+ * channel view's place: ?chat=N a conversation, ?chat_with=N a talk with an
+ * account outside the team. Null while the chat is off or nothing of it is
+ * asked.
  *
  * @param array $get     the query
  * @param bool  $chat_on pg_chat_enabled()
- * @return array|null chat ('ai' or the id, 0 with chat_with), with
+ * @return array|null chat (the id, 0 with chat_with), with
  */
 function ws_chat_talk_asked($get, $chat_on)
 {
@@ -712,10 +712,6 @@ function ws_chat_talk_asked($get, $chat_on)
 
     $chat = (string) ($get['chat'] ?? '');
     $with = (int) ($get['chat_with'] ?? 0);
-
-    if ($chat === 'ai') {
-        return array('chat' => 'ai', 'with' => 0);
-    }
 
     if (((int) $chat > 0) || ($with > 0)) {
         return array('chat' => ($with > 0) ? 0 : (int) $chat, 'with' => max(0, $with));

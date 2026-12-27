@@ -64,6 +64,7 @@ function groups_row($rows)
 	return is_array($row) ? array_values($row) : $row;
 }
 
+function pg_widget_load($family) {}
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }

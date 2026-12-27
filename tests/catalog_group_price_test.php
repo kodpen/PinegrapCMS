@@ -55,6 +55,7 @@ function test_catalog_group_price_in_a_currency_without_decimals()
 	foreach (array('JPY' => array(1900, 6100, 8000), 'USD' => array(1900, 6120, 7995)) as $base => $expected) {
 		$code = 'define("BASE_CURRENCY_CODE", "' . $base . '"); define("VISITOR_CURRENCY_CODE", "' . $base . '");'
 			. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';'
+			. 'pg_widget_load("catalog");'
 			. '$own = pg_catalog_own_prices(array(7 => array(1 => 1900, 2 => 6120)), array(3 => 7995.0));'
 			. '$folded = pg_catalog_group_card_price($own["prices"][7], $own["offers"]);'
 			. 'echo json_encode(array($folded["min"], $folded["max"], (int) $own["offers"][3]));';

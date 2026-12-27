@@ -68,7 +68,8 @@ function test_workspace_erp_start_events_outputs()
 {
 	$outputs = ws_flow_event_outputs();
 	$keys = function ($event) use ($outputs) {
-		return array_column($outputs[$event], 'key');
+		// Without the names of the coded values (<key>_text).
+		return array_column(array_filter($outputs[$event], function ($output) { return !isset(ws_flow_code_lists()[$output['as'] ?? '']); }), 'key');
 	};
 	$invoice = array('number', 'direction', 'doc_type', 'status', 'account_id', 'order_id', 'order_number', 'issue_date', 'due_date', 'currency', 'edoc_status');
 
