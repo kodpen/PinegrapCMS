@@ -1,0 +1,363 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the step "Permission" of the Site keeper's set-up: the plan
+ * the site keeps, one card a duty in plain words, and "Allow and start". What
+ * a duty would do by itself is a switch each, with the person's own words
+ * that asked for it; a switch only takes, but for the one that a person alone
+ * turns on (ws_keeper_person_switch()). The browser sends the proposal's mark
+ * and the switches, never the plan.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+
+/**
+ * The step's body.
+ *
+ * @param array $viewer
+ * @param array $keeper ws_site_keeper(), with a proposal
+ * @return string HTML
+ */
+function ws_keeper_allow_html($viewer, $keeper)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
+
+    $permission = ws_keeper_permission($keeper);
+    $plan = $permission['proposed']['plan'];
+    $name = ws_assistant_name($plan['assistant']);
+    $can = array_values(array_filter($plan['duties'], function ($duty) {
+        return $duty['can'];
+    }));
+    $cards = '';
+    $not = '';
+
+    foreach ($plan['duties'] as $duty) {
+        if ($duty['can']) {
+            $cards .= ws_keeper_allow_duty_html($viewer, $duty, $name);
+        } else {
+            $not .= ws_keeper_allow_not_html($duty);
+        }
+    }
+
+    $body = ($permission['allowed'] ? ws_keeper_allow_new_html($viewer, ws_keeper_plan_difference($permission['allowed'], $plan), $name) : '')
+        . (($can && !WS_SITE_KEEPER_ALONE) ? '<div class="alert theme-primary small py-3 mb-0">' . h(lang('For now it changes nothing by itself: whatever it would change waits for you on a card.')) . '</div>' : '')
+        . $cards
+        . (($not !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('Left out: it cannot do these')) . '</div><div class="pg-card-inner">' . $not . '</div></div>' : '')
+        . ($can ? ws_keeper_allow_never_html() . ws_keeper_allow_reports_html($viewer, $plan, ($keeper['allowed_at'] === 0)) : '');
+
+    return ws_keeper_setup_card_html($can ? lang('What may it do?') : lang('It cannot do any of these duties'),
+        $can ? lang('Read what each duty does and turn off what you do not want. Only what is on here is allowed.') : lang('Go back, change the words of the duties and try again.'),
+        '<div class="ws-keeper-allow" data-ws-keeper-allow data-mark="' . h($permission['proposed']['mark']) . '">' . $body . '</div>',
+        '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>'
+            . ($can ? '<button type="button" class="pg-button pg-button-fill" data-ws-keeper-start data-none="' . h(lang('Leave at least one duty on.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Allow and start')) . '</button>' : ''));
+}
+
+/**
+ * A row with a switch at its end; its name is the switch's label, its line
+ * the switch's description. Pure.
+ *
+ * @param string $id
+ * @param string $tone  a pg-tone-* name
+ * @param string $icon
+ * @param string $name
+ * @param string $line
+ * @param bool   $on
+ * @param string $marks attributes the script reads
+ * @param bool   $weighs drawn in the warning tint
+ * @return string HTML
+ */
+function ws_keeper_allow_switch_html($id, $tone, $icon, $name, $line, $on, $marks, $weighs = false)
+{
+    return '<div class="pg-set-switch-row' . ($weighs ? ' ws-keeper-weighs' : '') . '"><span class="pg-icon-tile pg-tone-' . $tone . '" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
+        . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . h($id) . '">' . h($name) . '</label><span class="pg-set-fold-line" id="' . h($id) . '-line">' . h($line) . '</span></span>'
+        . '<input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-line"' . ($on ? ' checked' : '') . $marks . '></div>';
+}
+
+/**
+ * What a duty would do by itself, a switch each: an area it changes at once,
+ * publishing, a change that stands by its name, and last the switch only a
+ * person turns on. Reads the catalogues.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return string HTML, '' for a duty that does nothing by itself
+ */
+function ws_keeper_allow_changes_html($duty)
+{
+    $id = 'ws-keeper-may-' . $duty['key'] . '-';
+    $quoted = function ($about, $line) use ($duty) {
+        $words = (string) ($duty['because'][$about] ?? '');
+
+        return (($words !== '') ? lang(array('string' => 'You wrote: “{var:1}”.', 'vars' => $words)) . ' ' : '') . $line;
+    };
+    $rows = '';
+
+    foreach (array_keys($duty['areas'], 'apply', true) as $area) {
+        $rows .= ws_keeper_allow_switch_html($id . $area, 'blue', 'bi-pencil', ws_keeper_named($area),
+            $quoted($area, lang('I change them at once, without asking you. Off: I propose and you decide.')), true, ' data-off="areas" data-name="' . h($area) . '"');
+    }
+
+    if ($duty['publish']) {
+        $rows .= ws_keeper_allow_switch_html($id . 'publish', 'amber', 'bi-globe', ws_keeper_named('publish'),
+            $quoted('publish', lang('I publish without asking you, and visitors see it at once. Off: it stays a draft.')), true, ' data-off="publish"', true);
+    }
+
+    foreach ($duty['tier3'] as $at => $name) {
+        $delete = (explode('.', $name)[1] ?? '') === 'delete';
+        $rows .= ws_keeper_allow_switch_html($id . 't' . $at, 'amber', $delete ? 'bi-trash' : 'bi-exclamation-triangle', ws_keeper_named($name),
+            $quoted($name, $delete ? lang('I delete without asking you; what I delete goes to the Recycle Bin.') : lang('I make this change without asking you. It weighs more than others.')), true, ' data-off="tier3" data-name="' . h($name) . '"', true);
+    }
+
+    $person = ws_keeper_person_switch($duty);
+
+    return $rows . ($person ? ws_keeper_allow_switch_html($id . 'outside', 'amber', 'bi-chat-left-quote', $person['label'], $person['help'], $person['on'], ' data-on="' . h($person['key']) . '"', true) : '');
+}
+
+/**
+ * The card of one duty.
+ *
+ * @param array  $viewer
+ * @param array  $duty      ws_keeper_duty(), one it can do
+ * @param string $assistant its name
+ * @return string HTML
+ */
+function ws_keeper_allow_duty_html($viewer, $duty, $assistant)
+{
+    $id = 'ws-keeper-allow-' . $duty['key'];
+    $name = ($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80);
+    $row = function ($label, $html) {
+        return ($html !== '') ? '<div class="ws-keeper-fact"><dt>' . h($label) . '</dt><dd>' . $html . '</dd></div>' : '';
+    };
+    $named = function ($list) {
+        return h(implode(', ', array_map('ws_keeper_named', $list)));
+    };
+    $outside = $duty['web_search'] ? array(lang('Web search')) : array();
+
+    foreach ($duty['mcp'] as $server) {
+        $outside[] = $server['name'] . ' (' . implode(', ', array_keys($server['tools'])) . ')';
+    }
+
+    $changes = ws_keeper_allow_changes_html($duty);
+    $proposes = array_keys($duty['areas'], 'propose', true);
+    $notes = array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen');
+
+    return '<section class="pg-card-inner ws-keeper-may" data-ws-keeper-may="' . h($duty['key']) . '" aria-labelledby="' . h($id) . '-name">'
+        . '<div class="ws-keeper-may-head"><h3 class="pg-title-status mb-0" id="' . h($id) . '-name">' . h($name) . '</h3>'
+        . '<label class="pg-text-2" for="' . h($id) . '">' . h(lang('Allow')) . '</label><input type="checkbox" class="pg-switch" id="' . h($id) . '" aria-describedby="' . h($id) . '-name" data-ws-keeper-duty-on checked></div>'
+        . '<div data-ws-keeper-may-body><dl class="ws-keeper-facts">'
+        . $row(lang('What I do'), h($duty['does']))
+        . $row(lang('When I wake'), implode('<br>', array_map(function ($wake) use ($viewer) {
+            return h(ws_keeper_wake_text($viewer, $wake));
+        }, $duty['wakes'])))
+        . $row(lang('What I read'), $named(array_merge(array_keys($duty['areas']), $duty['reads'])))
+        . $row(lang('Read outside the site'), h(implode(', ', array_merge($outside, $duty['web']))))
+        . $row(lang('What I propose, and you decide'), $named($proposes))
+        . (($changes === '') ? $row(lang('What I change'), h($proposes ? lang('Nothing by myself.') : lang('Nothing. I only look and tell you.'))) : '')
+        . $row(lang('How I tell you'), h(($duty['report'] === 'at_once') ? lang('By e-mail at once') : lang('In the summary by e-mail')))
+        . '</dl>'
+        . (($changes !== '') ? '<div class="pg-group-label ws-keeper-may-label">' . h(lang('What I do by myself')) . '</div><div class="pg-set-fold">' . $changes . '</div>' : '')
+        . (($notes) ? pg_sub_fold(lang('What was left out, and why'), (string) count($notes), '<ul class="mb-0 ps-5">' . implode('', array_map(function ($note) {
+            return '<li>' . h($note) . '</li>';
+        }, $notes)) . '</ul>') : '')
+        . ($duty['fits'] ? '' : '<div class="alert theme-warning small py-3 mb-0">' . h(lang('It needs more tokens than are left of the keeper\'s share of the day, so it will not run every time.')) . '</div>')
+        . '<p class="pg-text-meta mb-0">' . h(lang(array('string' => 'This duty\'s words and what I read go to {var:1}. I wake at most about {var:2} time{suffix:1} in a day.', 'vars' => array($assistant, $duty['runs_day']), 'suffix' => ($duty['runs_day'] === 1) ? '' : 's'))) . '</p></div></section>';
+}
+
+/**
+ * A duty that cannot be done, with its reasons.
+ *
+ * @param array $duty
+ * @return string HTML
+ */
+function ws_keeper_allow_not_html($duty)
+{
+    $lines = '';
+
+    foreach (array_filter(array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes'])), 'strlen') as $line) {
+        $lines .= '<span class="pg-value-row-line">' . h($line) . '</span>';
+    }
+
+    return '<div class="pg-value-row"><span class="pg-value-row-text"><span class="pg-value-row-name">' . h(($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80)) . '</span>' . $lines . '</span></div>';
+}
+
+/**
+ * What a changed plan asks beyond what is allowed now.
+ *
+ * @param array   $viewer
+ * @param array[] $asks      ws_keeper_plan_difference()
+ * @param string  $assistant
+ * @return string HTML
+ */
+function ws_keeper_allow_new_html($viewer, $asks, $assistant)
+{
+    $lines = '';
+
+    foreach ($asks as $item) {
+        $lines .= '<li class="pg-effect pg-effect-info"><i class="bi bi-plus-circle-fill" aria-hidden="true"></i><div>' . h(ws_keeper_difference_text($viewer, $item, $assistant))
+            . (($item['duty'] !== '') ? '<span class="pg-effect-line">' . h($item['duty']) . '</span>' : '') . '</div></li>';
+    }
+
+    return ($lines !== '') ? '<div><div class="pg-group-label mb-3">' . h(lang('New since you last allowed it')) . '</div><ul class="pg-card-inner pg-effects">' . $lines . '</ul></div>' : '';
+}
+
+/**
+ * What no permission ever holds, in the open. Pure but for lang().
+ *
+ * @return string HTML
+ */
+function ws_keeper_allow_never_html()
+{
+    $lines = '';
+
+    foreach (ws_keeper_never_topics() as $label) {
+        $lines .= '<li class="pg-effect pg-effect-go"><i class="bi bi-x-circle-fill" aria-hidden="true"></i><div>' . h($label) . '</div></li>';
+    }
+
+    return '<div><div class="pg-group-label mb-3">' . h(lang('It never touches these, whatever is allowed')) . '</div><ul class="pg-card-inner pg-effects ws-keeper-never">' . $lines . '</ul></div>';
+}
+
+/**
+ * Where it reports, and the trial week before the first permission.
+ *
+ * @param array $viewer
+ * @param array $plan
+ * @param bool  $first nothing was allowed yet
+ * @return string HTML
+ */
+function ws_keeper_allow_reports_html($viewer, $plan, $first)
+{
+    $options = '<option value="0">' . h(lang('Choose a channel')) . '</option>';
+    $public = '';
+
+    // Whether one may be is asked as it is allowed (ws_site_keeper_channel_refusal()):
+    // it reads each channel's guests.
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $channel) {
+        if (!in_array((string) $channel['kind'], array('public', 'private'), true)) {
+            continue;
+        }
+
+        $note = ws_site_keeper_channel_note($channel);
+        $public = ($note !== '') ? $note : $public;
+        $options .= '<option value="' . (int) $channel['id'] . '"' . (($note !== '') ? ' data-public' : '') . (((int) $channel['id'] === $plan['report_channel']) ? ' selected' : '') . '>#' . h($channel['name']) . '</option>';
+    }
+
+    return '<div><div class="pg-group-label mb-3">' . h(lang('Where it tells you')) . '</div><div class="ws-keeper-reports">'
+        . '<div><label class="pg-field-label" for="ws-keeper-report-to">' . h(lang('E-mail addresses')) . '</label><input type="text" class="pg-input" id="ws-keeper-report-to" value="' . h(implode(', ', $plan['report_to'])) . '" autocomplete="off" aria-describedby="ws-keeper-report-to-help">'
+        . '<p class="pg-field-help mb-0" id="ws-keeper-report-to-help">' . h(lang('It writes to these addresses and adds none by itself. Put a comma between two.')) . '</p></div>'
+        . '<div><label class="pg-field-label" for="ws-keeper-report-channel">' . h(lang('Workspace channel')) . '</label><select class="pg-input" id="ws-keeper-report-channel" aria-describedby="ws-keeper-report-channel-help">' . $options . '</select>'
+        . '<p class="pg-field-help mb-0" id="ws-keeper-report-channel-help">' . h(lang('Its work and what waits for you stand here as cards.')) . ' <span data-ws-keeper-public hidden>' . h($public) . '</span></p></div>'
+        . '</div></div>'
+        . ($first ? '<div class="pg-set-fold">' . ws_keeper_allow_switch_html('ws-keeper-trial', 'teal', 'bi-hourglass-split', lang('Try for a week first'), lang('For seven days it changes nothing; you see what it would do.'), true, ' data-ws-keeper-trial') . '</div>' : '');
+}
+
+/**
+ * After "Allow and start", the duties that are allowed and yet do not start,
+ * with the reason of each. Pure but for lang().
+ *
+ * @param array $plan
+ * @param array $stopped duty key => why
+ * @return string HTML
+ */
+function ws_keeper_allow_stopped_html($plan, $stopped)
+{
+    $rows = '';
+
+    foreach ($plan['duties'] as $duty) {
+        if (isset($stopped[$duty['key']])) {
+            $rows .= '<div class="pg-value-row"><span class="pg-value-row-text"><span class="pg-value-row-name">' . h(($duty['name'] !== '') ? $duty['name'] : mb_substr($duty['text'], 0, 80)) . '</span><span class="pg-value-row-line">' . h($stopped[$duty['key']]) . '</span></span></div>';
+        }
+    }
+
+    return ws_keeper_setup_card_html(lang('It is allowed, but not every duty has started'), lang('Put these right, then allow the duties again.'),
+        '<div class="pg-card-inner">' . $rows . '</div>',
+        '<a class="pg-button pg-button-ghost" href="site_keeper.php">' . h(lang('Close')) . '</a><a class="pg-button pg-button-fill" href="site_keeper.php?step=2">' . h(lang('Change the duties')) . '</a>');
+}
+
+/**
+ * "Allow and start": what the person was shown, less what they turned off.
+ *
+ * @param array $viewer
+ * @param array $request mark, off, on, trial, report_to (text), channel_id
+ * @param int   $now
+ * @return array ws_action_ok() or ws_action_error(), with the mark that is good now
+ */
+function ws_keeper_allow_action($viewer, $request, $now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_ask.php');
+
+    $keeper = ws_site_keeper();
+    $mark = is_string($request['mark'] ?? null) ? $request['mark'] : '';
+    $proposed = ($keeper && $keeper['living']) ? ws_keeper_proposal($keeper, $mark, $now) : null;
+
+    if (!$proposed) {
+        return ws_action_error(lang('What you were shown has changed since, or is more than a day old. Look at the plan again.'));
+    }
+
+    $plan = $proposed['plan'];
+    $off = is_array($request['off'] ?? null) ? $request['off'] : array();
+    $left = array_filter(ws_keeper_plan_narrow($plan, $off)['duties'], function ($duty) {
+        return $duty['can'];
+    });
+
+    if (!$left) {
+        return ws_action_error(lang('Leave at least one duty on.'));
+    }
+
+    $typed = preg_split('/[\s,;]+/', is_string($request['report_to'] ?? null) ? $request['report_to'] : '', -1, PREG_SPLIT_NO_EMPTY);
+    $to = ws_scheduled_draft_addresses($typed);
+
+    foreach ($typed as $address) {
+        if (!ws_scheduled_draft_addresses(array($address))) {
+            return ws_action_error(lang(array('string' => '“{var:1}” is not an e-mail address.', 'vars' => $address)));
+        }
+    }
+
+    if (!$to) {
+        return ws_action_error(lang('Write the e-mail address it reports to.'));
+    }
+
+    $channel = ws_scheduled_draft_int($request['channel_id'] ?? 0);
+    $refused = ws_site_keeper_channel_refusal($viewer, $channel);
+    $refused = ($refused !== '') ? $refused : ws_site_keeper_channel_assistant_refusal($plan['assistant'], $channel);
+
+    if ($refused !== '') {
+        return ws_action_error($refused);
+    }
+
+    // The addresses and the channel are the person's own, typed beside the
+    // plan: they are kept in it first, so that the mark covers them too.
+    if (($to !== $plan['report_to']) || ($channel !== $plan['report_channel'])) {
+        $kept = ws_keeper_propose($viewer, array('report_to' => $to, 'report_channel' => $channel) + $plan, $now);
+
+        if (!$kept['ok']) {
+            return ws_action_error($kept['error']);
+        }
+
+        $mark = $kept['mark'];
+    }
+
+    $id = ws_model_agent_id_of($plan['assistant']);
+    $lists = ws_keeper_lists($viewer, $plan['assistant'], ($id > 0) ? ws_model_agent_row($id) : null);
+    $done = ws_keeper_allow($viewer, $mark, $off, $lists, $now, !empty($request['trial']), $request['on'] ?? array());
+
+    if (!$done['ok']) {
+        return array('mark' => $mark) + ws_action_error($done['error']);
+    }
+
+    return ws_action_ok($done['stopped'] ? array('html' => ws_keeper_allow_stopped_html($plan, $done['stopped'])) : array('url' => 'site_keeper.php'));
+}

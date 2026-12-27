@@ -49001,6 +49001,78 @@ body.workspace.workspace_site_keeper .ws-shell-main {
   gap: 12px;
   margin-bottom: 8px;
 }
+/* The permission: a card a duty, its facts as a name over its words on a
+   phone and beside them from 576 px; what weighs more stands on a tint. */
+.ws-keeper-allow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.ws-keeper-may {
+  padding: 16px;
+}
+.ws-keeper-may-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ws-keeper-may-head > h3 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-keeper-may-head > .pg-switch {
+  flex: none;
+}
+.ws-keeper-may > [data-ws-keeper-may-body]:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+}
+.ws-keeper-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.ws-keeper-fact > dt {
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-medium);
+  color: var(--pg-fg-2);
+}
+.ws-keeper-fact > dd {
+  margin: 0;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+@media (min-width: 576px) {
+  .ws-keeper-fact {
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 12px;
+  }
+  .ws-keeper-never {
+    columns: 2;
+    column-gap: 0;
+  }
+  .ws-keeper-never > .pg-effect {
+    break-inside: avoid;
+    border-top: 0;
+  }
+  .ws-keeper-reports {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ws-keeper-may-label {
+  margin: 4px 0 0;
+}
+.ws-keeper-weighs {
+  background: color-mix(in srgb, var(--pg-tone-amber) 8%, transparent);
+}
+.ws-keeper-reports {
+  display: grid;
+  gap: 16px;
+}
 .ws-keeper-foot {
   display: flex;
   justify-content: space-between;

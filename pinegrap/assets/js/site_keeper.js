@@ -3,7 +3,8 @@
  *
  * The Site keeper's set-up (site_keeper.php): shows one step at a time,
  * fills and removes the duties' boxes, asks for the list of assistants again
- * once a test ended, and sends the duties to the keeper's assistant.
+ * once a test ended, sends the duties to the keeper's assistant, and sends
+ * what a person allows of its plan: the switches, never the plan.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,12 +20,139 @@
         return;
     }
 
+    // Asks the panel, with the button at rest until the answer: a page to go
+    // to, or why not.
+    function send(button, says, body) {
+        function failed(answer) {
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+            says((answer && answer.message) || button.getAttribute('data-lost'), 'theme-danger', answer);
+        }
+
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        window.pgTokenFetch(body).then(function (answer) {
+            if (answer && (answer.status === 'success') && answer.data.html) {
+                root.innerHTML = answer.data.html;
+                root.querySelector('h2').focus();
+            } else if (answer && (answer.status === 'success')) {
+                window.location.assign(answer.data.url);
+            } else {
+                failed(answer);
+            }
+        }, function () {
+            failed(null);
+        });
+    }
+
+    function speak(place, message, tone) {
+        var line = document.createElement('div');
+
+        line.className = tone ? 'alert ' + tone + ' small py-3 mb-0' : 'pg-text-2';
+        line.textContent = message;
+        place.replaceChildren.apply(place, message ? [line] : []);
+    }
+
+    var plan = root.querySelector('[data-ws-keeper-allow]');
+
+    if (plan) {
+        permission();
+        return;
+    }
+
     var list = root.querySelector('[data-ws-keeper-duties]');
     var made = 0;
 
-    // The step 3 is drawn by the server and has none of the rest.
-    if (!list) {
-        return;
+    // The step "Permission": the switches become what is taken from the plan
+    // and what the person alone turns on.
+    function permission() {
+        var channel = document.getElementById('ws-keeper-report-channel');
+
+        function duties() {
+            return Array.prototype.slice.call(plan.querySelectorAll('[data-ws-keeper-may]'));
+        }
+
+        function follow() {
+            duties().forEach(function (card) {
+                card.querySelector('[data-ws-keeper-may-body]').hidden = !card.querySelector('[data-ws-keeper-duty-on]').checked;
+            });
+
+            if (channel) {
+                plan.querySelector('[data-ws-keeper-public]').hidden = !channel.selectedOptions[0].hasAttribute('data-public');
+            }
+        }
+
+        function taken() {
+            var off = {};
+
+            duties().forEach(function (card) {
+                var key = card.getAttribute('data-ws-keeper-may');
+
+                if (!card.querySelector('[data-ws-keeper-duty-on]').checked) {
+                    off[key] = true;
+                    return;
+                }
+
+                off[key] = { areas: {}, tier3: [] };
+                card.querySelectorAll('[data-off]:not(:checked)').forEach(function (box) {
+                    var kind = box.getAttribute('data-off');
+
+                    if (kind === 'areas') {
+                        off[key].areas[box.getAttribute('data-name')] = 'propose';
+                    } else if (kind === 'tier3') {
+                        off[key].tier3.push(box.getAttribute('data-name'));
+                    } else {
+                        off[key][kind] = true;
+                    }
+                });
+            });
+
+            return { duties: off };
+        }
+
+        plan.addEventListener('change', follow);
+        follow();
+        root.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-ws-keeper-start]');
+            var says = function (message, tone, answer) {
+                speak(root.querySelector('[data-ws-keeper-says]'), message, tone);
+
+                if (answer && answer.mark) {
+                    plan.setAttribute('data-mark', answer.mark);
+                }
+            };
+
+            if (!button) {
+                return;
+            }
+
+            var left = duties().filter(function (card) {
+                return card.querySelector('[data-ws-keeper-duty-on]').checked;
+            });
+
+            if (!left.length) {
+                says(button.getAttribute('data-none'), 'theme-danger');
+                return;
+            }
+
+            says('', '');
+
+            var trial = plan.querySelector('[data-ws-keeper-trial]');
+
+            send(button, says, {
+                action: 'ws_site_keeper_allow',
+                mark: plan.getAttribute('data-mark'),
+                off: taken(),
+                on: left.filter(function (card) {
+                    return card.querySelector('[data-on]:checked');
+                }).map(function (card) {
+                    return card.getAttribute('data-ws-keeper-may');
+                }),
+                trial: !!(trial && trial.checked),
+                report_to: document.getElementById('ws-keeper-report-to').value,
+                channel_id: channel.value
+            });
+        });
     }
 
     function boxes() {
@@ -36,12 +164,7 @@
     }
 
     function say(step, message, tone) {
-        var place = root.querySelector('[data-ws-keeper-step="' + step + '"] [data-ws-keeper-says]');
-        var line = document.createElement('div');
-
-        line.className = tone ? 'alert ' + tone + ' small py-3 mb-0' : 'pg-text-2';
-        line.textContent = message;
-        place.replaceChildren.apply(place, message ? [line] : []);
+        speak(root.querySelector('[data-ws-keeper-step="' + step + '"] [data-ws-keeper-says]'), message, tone);
     }
 
     function show(step) {
@@ -138,29 +261,15 @@
             return;
         }
 
-        function failed(message) {
-            button.disabled = false;
-            button.removeAttribute('aria-busy');
-            say('2', message || button.getAttribute('data-lost'), 'theme-danger');
-        }
-
-        button.disabled = true;
-        button.setAttribute('aria-busy', 'true');
         say('2', button.getAttribute('data-working'), '');
-        window.pgTokenFetch({
+        send(button, function (message, tone) {
+            say('2', message, tone);
+        }, {
             action: 'ws_site_keeper_ask',
             assistant: chosen(),
             duties: duties,
             quiet_start: document.getElementById('ws-keeper-quiet-start').value,
             quiet_end: document.getElementById('ws-keeper-quiet-end').value
-        }).then(function (answer) {
-            if (answer && (answer.status === 'success')) {
-                window.location.assign(answer.data.url);
-            } else {
-                failed(answer && answer.message);
-            }
-        }, function () {
-            failed('');
         });
     }
 
