@@ -19,7 +19,7 @@ description: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page an
 - One page for every answer; the browser reads the cookie: `page-cache-consent-answer.md`.
 
 ## What is pg_nc?
-- Lifetime and path of the session cookie (`session_get_cookie_params()`), HttpOnly, Lax, Secure on https; set while the session is not anonymous, cleared when it is again, at header-send time, so the POST/redirect that fills a cart or signs in carries it. A CDN or proxy passes requests with it. Listed as necessary in `pg_consent_catalogue()` while the cache is on.
+- Lifetime and path of the session cookie (`session_get_cookie_params()`), Lax, Secure on https, readable by script; 1 or 2 (`page-cache-back.md`); set while the session is not anonymous, cleared when it is again, at header-send time, so the POST/redirect that fills a cart or signs in carries it. A CDN or proxy passes requests with it. Listed as necessary in `pg_consent_catalogue()` while the cache is on.
 
 ## What is the header callback trap?
 - `header_register_callback()` keeps one callback; a second call silently replaces the first (`pg_tr_define_from_request()`, init.php ~870, registered one first). Use `pg_header_callback_add()`, never `header_register_callback()`.

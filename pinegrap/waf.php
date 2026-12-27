@@ -8617,6 +8617,10 @@ function waf_handle_rate_global($ip, $blocking)
         return;
     }
 
+    if (waf_counted_alone(waf_script_name())) {
+        return;
+    }
+
     $limit = (int) waf_setting('waf_rate_limit_requests', 300);
 
     if (!waf_rate_exceeded(waf_ip_subject($ip), 'g', $limit, 60)) {
@@ -8831,13 +8835,28 @@ function waf_handle_rate_queue_status($ip, $blocking)
  * allowance a school or an office behind one address would spend the 30 a
  * minute its sign-ins and orders are then sent with. Over the limit the call
  * gets a 429 without running the script, and the form goes the way of a
- * browser without scripts, so nobody is kept from sending it.
+ * browser without scripts, so nobody is kept from sending it. The general
+ * allowance leaves the call out (waf_counted_alone()).
  */
 function waf_handle_rate_form_values($ip, $blocking)
 {
     if (waf_script_name() === 'form_values.php') {
         waf_rate_small_bucket($ip, $blocking, 'form_values', WAF_FORM_VALUES_RATE_LIMIT, 60);
     }
+}
+
+/**
+ * Whether a script's requests are held to an allowance of their own and not
+ * to the general one as well: form_values.php, which half the people behind a
+ * school's or an office's address could else not ask for, because the pages
+ * they had opened spent the same allowance. Pure.
+ *
+ * @param string $script waf_script_name()
+ * @return bool
+ */
+function waf_counted_alone($script)
+{
+    return $script === 'form_values.php';
 }
 
 /**

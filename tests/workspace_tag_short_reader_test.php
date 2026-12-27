@@ -32,7 +32,7 @@ function workspace_tag_short_reader_run($readers, $kinds)
 {
 	$sources = '';
 
-	foreach (array('ws_refs_resolve', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
+	foreach (array('ws_refs_resolve', 'ws_order_ref_label', 'ws_order_ref_kept_sql', 'ws_viewer_filled', 'ws_form_title_from_sql') as $name) {
 		$sources .= preg_replace('/^\s*require_once\(.*$/m', '', pg_test_function_source($name)) . "\n";
 	}
 
@@ -54,6 +54,8 @@ function db_items($sql) {
 function db_values($sql) { return array(); }
 function pg_order_charged_ready() { return false; }
 function pg_cart_quotes_ready() { return true; }
+function pg_order_cart_lines_sql() { return '1'; }
+function pg_order_view_head_title($number, $id) { return 'Cart ' . $id; }
 function pg_booking_ready() { return true; }
 function pg_booking_row_took_sql($alias) { return ''; }
 function pg_booking_rows_took($rows) { return $rows; }

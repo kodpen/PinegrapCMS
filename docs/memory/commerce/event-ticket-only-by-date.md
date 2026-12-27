@@ -15,7 +15,7 @@ module: event_ticket_only
 ## Where is it refused?
 - In `add_order_item()`, through `pg_line_quantity_refusal()`: a door that forgets to ask is closed too. Doors print it with `pg_line_quantity_refusal_html()`, which puts "Choose a date" (the event's page, on its first open date) behind the sentence when a page shows the event.
 - Offers write gift lines beside it: `pg_offer_gift_dated_sql()` leaves such a gift out of every offer query.
-- Create Order and `POST /orders` ask through `local_sale_product_refusal()`; the order form asks before it adds anything, or a second press would add its other products twice.
+- `POST /orders` and Create Order's pasted list ask through `local_sale_product_refusal()`; Create Order asks for the date (`counter-sale-event-date.md`); the order form asks before it adds anything.
 - A cart quote and a reorder link leave it out of their plan (`needs_date`, reason `date`) and say so; a new quote with it is refused as `product_unavailable`.
 - Not asked: marketplace orders (paid elsewhere), subscription renewals, form fees.
 
@@ -26,14 +26,14 @@ module: event_ticket_only
 ## What do the pages draw?
 - Order Form and the classic product page: no box, "Choose a date" where the out of stock message stands (`pg_event_ticket_only_rows()`). The designed product page: the link in place of the add button, with its classes, and no quantity box.
 - A catalog card and a Favourites row lose the button (an event's address costs several queries each); the product page has the link.
-- The quick add list still names the product; the press says where its date is.
+- The quick add list names the product; its press says where the date is.
 
 ## What does it cost?
-- Calendars off: nothing. No event that takes reservations: one query a request (`pg_event_ticket_any()`). Else a list asks three, up to seven when an event sells one of its products or parts, whatever the length (catalog page 82 to 88, measured 2026-12-26).
+- Calendars off: nothing. No event that takes reservations: one query a request (`pg_event_ticket_any()`). Else a list asks three, up to seven when an event sells one of its products or parts, whatever the length (measured 2026-12-26).
 - The file is loaded by `require_once` in each function that calls it; a test reads every caller.
 
 ## What does staff read?
-- The product screen, under "Enabled" (`pg_event_ticket_product_note()`): sold only with a date and which bundles that holds back, also sold without one, or sold again; a set names its part. The Bundle card says it of a ticket in its search and above its rows (`pg_event_ticket_part_note()`).
+- The product screen, under "Enabled" (`pg_event_ticket_product_note()`): sold only with a date and which bundles that holds back, also sold without one, or sold again; The Bundle card says it of a ticket in its search and above its rows (`pg_event_ticket_part_note()`).
 
 Tests: `tests/event_ticket_only_test.php`. PR #21580, sets #21662.
 

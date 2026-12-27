@@ -270,6 +270,18 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return $name_text;
     }
 
+    return ws_assist_diff_lines($value);
+}
+
+/**
+ * A text's words, a paragraph or a line of it apart from the next, without
+ * its markup. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_assist_diff_lines($value)
+{
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
     $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();
@@ -701,6 +713,13 @@ function ws_assist_diff_data($viewer, $change_id)
     $type = (string) $change['record_type'];
     $tag = (string) ($types[$type]['tag'] ?? '');
     $hidden = !empty($entry['hidden']);
+
+    // The pictures the job puts on it, in words.
+    if (ws_change_job_pictures($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $change = ws_assist_picture_worded($viewer, array($change))[0];
+    }
+
     $record = (!$hidden && ((int) $change['record_id'] > 0)) ? ws_change_record($type, (int) $change['record_id']) : null;
     $ref = (!$hidden && ($tag !== '') && ((int) $change['record_id'] > 0)) ? (ws_refs_resolve($viewer, array(array('type' => $tag, 'id' => (int) $change['record_id'])))[$tag . ':' . (int) $change['record_id']] ?? null) : null;
     $known = is_array($ref) && !empty($ref['known']);
@@ -740,7 +759,8 @@ function ws_assist_diff_data($viewer, $change_id)
         'looked'    => $hidden ? array() : ws_assist_diff_looked(ws_assist_lines_as_read($viewer, $lines), $item, $memory),
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
-        'warning'   => (string) ($entry['warning'] ?? ''),
+        'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . (string) ($entry['warning'] ?? '')),
+        'fields'    => (string) $change['fields'],
         'choices_html' => (string) ($entry['choices_html'] ?? ''),
         'chosen'    => implode(' ', (array) ($entry['chosen'] ?? array())),
         'approvals' => (string) ($entry['approvals'] ?? ''),

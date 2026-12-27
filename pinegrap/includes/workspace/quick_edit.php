@@ -541,13 +541,15 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         $shown = $named ? array() : $site;
         $told = array_merge($told, $shown ? ws_change_site_said($types[$row['type']], $row['type'], 'update', $row['fields'], $shown) : array());
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
 
             if ($field !== null) {
                 $lines[] = ((string) $field[3] === '')
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
-                    : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
+                    : $field[2] . ': “' . implode('” → “', ws_change_pair_said($row['type'], $field, $item, 120)) . '”';
 
                 $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', $named, $own);
 

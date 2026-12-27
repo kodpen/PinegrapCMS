@@ -461,7 +461,7 @@
     // (cart rows, quick-amount chips, customer card). The control that had
     // focus goes with the old markup, so its key is taken before the rewrite
     // and the same control is focused in the fresh markup.
-    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust', 'data-sale-separate', 'data-sale-exempt'];
+    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-date', 'data-sale-recv', 'data-sale-cust', 'data-sale-separate', 'data-sale-exempt'];
 
     // The line id of the first cart row from this sibling on, walking
     // forward or back.
@@ -1056,7 +1056,11 @@
         productError('');
         what.quantity = quantity || 1;
         el.qty.value = 1;
-        send('add_item', what, { announce: true, field: 'product' });
+        send('add_item', what, { announce: true, field: 'product' }).then(function (answer) {
+            if (answer && answer.ok && answer.ask_date) {
+                askDate(answer.ask_date);
+            }
+        });
     }
 
     /* A small combobox: a text box, a listbox under it, arrow keys moving an
@@ -1292,6 +1296,8 @@
             send('set_qty', { item_id: button.getAttribute('data-sale-dec'), quantity: Math.max(0, current - 1) });
         } else if (button.hasAttribute('data-sale-rm')) {
             send('set_qty', { item_id: button.getAttribute('data-sale-rm'), quantity: 0 }, { toast: true });
+        } else if (button.hasAttribute('data-sale-date')) {
+            askDate(button.getAttribute('data-sale-date'));
         }
     });
 
@@ -1791,6 +1797,89 @@
             // As above: the focus goes back to the product field once the
             // window has closed, or it lands on the Clear button again.
             pgUI.dialog.hide(byId('pg_sale_clear')).then(function () { el.product.focus(); });
+        });
+    }
+
+    /* ── The date of a ticket ─────────────────────────────────────────────
+       A ticket's line has no date until one is picked here, among the dates
+       with places left (pg_counter_event_window()). */
+
+    var date = {
+        window: byId('pg_sale_date'),
+        body: byId('pg_sale_date_body'),
+        error: byId('pg_sale_date_error'),
+        go: byId('pg_sale_date_go'),
+        line: 0,
+        asked: 0
+    };
+
+    function dateError(message) {
+        date.error.textContent = message || '';
+        date.error.hidden = !message;
+    }
+
+    function pickedDate() {
+        return date.body.querySelector('[data-tm-date]:checked');
+    }
+
+    function loadDates(from, limit) {
+        var number = ++date.asked;
+
+        date.go.disabled = true;
+        getJson({ request: 'event_dates', item_id: date.line, from: from || '', limit: limit || '' }).then(function (answer) {
+            if (number !== date.asked) {
+                return;
+            }
+            date.body.innerHTML = answer.html || '';
+            dateError(answer.ok ? '' : answer.message);
+            if (window.pgFields) {
+                window.pgFields.init(date.body);
+            }
+        }).catch(function () {
+            if (number === date.asked) {
+                dateError(t.offline);
+            }
+        });
+    }
+
+    function askDate(line) {
+        date.line = line;
+        date.body.textContent = '';
+        dateError('');
+        pgUI.dialog.show(date.window);
+        loadDates();
+    }
+
+    if (date.window) {
+        // The next scan goes to the product box, whichever way it closed.
+        pgUI.dialog.on(date.window, 'hidden', function () { el.product.focus(); });
+        date.body.addEventListener('change', function (event) {
+            if (event.target.id === 'pg_sale_date_from') {
+                loadDates(event.target.value);
+            } else if (event.target.matches('[data-tm-date]')) {
+                date.go.disabled = false;
+            }
+        });
+        date.body.addEventListener('click', function (event) {
+            var later = event.target.closest('[data-tm-limit]');
+            if (later) {
+                loadDates(byId('pg_sale_date_from').value, later.getAttribute('data-tm-limit'));
+            }
+        });
+        date.go.addEventListener('click', function () {
+            var picked = pickedDate();
+            if (!picked) {
+                return;
+            }
+            date.go.disabled = true;
+            send('set_date', { item_id: date.line, event_date: picked.value }, { quiet: true }).then(function (answer) {
+                date.go.disabled = false;
+                if (answer && answer.ok) {
+                    pgUI.dialog.hide(date.window);
+                } else {
+                    dateError(answer ? answer.message : t.offline);
+                }
+            });
         });
     }
 
