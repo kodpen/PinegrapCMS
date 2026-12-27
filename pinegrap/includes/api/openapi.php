@@ -1484,7 +1484,8 @@ function api_openapi_dry_run_schema()
  * What one route answers with, as the 200 content.
  *
  * A route declares it as 'returns' => 'Product' for the object itself, or
- * array('list' => 'Product') for the listing envelope around it; a listing
+ * array('list' => 'Product') for the listing envelope around it, or with the
+ * row's fields in place, array('list' => array('label' => 'string')); a listing
  * that carries a field of its own beside data and page names it there too,
  * array('list' => 'WorkspaceInboxItem', 'reload' => 'boolean'). A route that
  * returns something with no shape worth naming - the OpenAPI document, the
@@ -1509,7 +1510,7 @@ function api_openapi_success_schema($route)
         unset($beside['list']);
 
         return api_openapi_type_spec(array(
-            'data' => $returns['list'] . '[]',
+            'data' => array($returns['list']),
             'page' => 'Paging'
         ) + $beside);
 
