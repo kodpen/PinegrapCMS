@@ -865,6 +865,7 @@ function ws_assist_areas_offer($viewer)
         // What a box saved before a late area has there, for the tab.
         'late'      => ws_assist_areas_late(),
         'late_maps' => ws_assist_area_maps(),
+        'design_held' => lang('Only read here: a page design is applied by one person\'s yes, and “Limits and approval” asks for more than one, or for all or nothing.'),
         'page_new'  => function_exists('ws_assist_pn_offer') ? ws_assist_pn_offer($viewer) : null,
     );
 }

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
 // The offer as ws_assist_areas_offer() gives it, without the site's list
 // and the folders, which need the database.
@@ -120,6 +121,27 @@ function test_workspace_flow_assist_perm_js_late()
 
 	foreach (($out === null) ? array() : $boxes as $index => $areas) {
 		pg_assert_same(ws_assist_areas_normalize($areas), $out[$index], 'box ' . $index);
+	}
+}
+
+// The tab says where "Proposes" of page designs is only read, as the job takes it.
+function test_workspace_flow_assist_perm_js_design_held()
+{
+	$boxes = array();
+
+	foreach (array('one', 'all') as $need) {
+		foreach (array('go', 'none') as $partial) {
+			foreach (array('owner', 'chosen') as $kind) {
+				$boxes[] = array('areas' => array('page_design' => 'propose'), 'partial' => $partial, 'deciders' => array('kind' => $kind, 'ids' => ($kind === 'chosen') ? array(4, 5) : array(), 'need' => $need));
+			}
+		}
+	}
+
+	$boxes[] = array('deciders' => array('kind' => 'chosen', 'ids' => array(4), 'need' => 'all')) + $boxes[0];
+	$out = workspace_flow_assist_perm_js_test_run('return ' . json_encode($boxes) . '.map(P.designHeld);');
+
+	foreach (($out === null) ? array() : $boxes as $index => $box) {
+		pg_assert_same(ws_assist_design_level(ws_step_assist_normalize($box)) === 'read', $out[$index], 'box ' . $index);
 	}
 }
 
