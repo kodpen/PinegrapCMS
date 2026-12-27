@@ -38,6 +38,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/sale_flag_gate.php');
+require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // The offer screen's loader is the one reading of the seven offer tables, and
 // the API reuses it rather than restating the joins. The file holds only
@@ -552,18 +553,14 @@ function api_offers_list($params) {
 	// nor go missing across a page boundary.
 	$cursor_clause = '';
 
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
+	// sort=newest walks the last change and id the other way (list_order.php).
+	$descending = api_list_descending($params);
 
-		$cursor = api_cursor_decode($params['cursor']);
+	$cursor = api_list_cursor($params, $descending);
 
-		if ($cursor === null) {
+	if ($cursor !== null) {
 
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$cursor_clause = "(offers.timestamp > '" . $cursor['v'] . "'
-			OR (offers.timestamp = '" . $cursor['v'] . "' AND offers.id > '" . $cursor['i'] . "'))";
+		$cursor_clause = api_list_keyset_sql(api_list_column($params, 'offers.timestamp'), 'offers.id', $cursor, $descending);
 
 	}
 
@@ -580,7 +577,7 @@ function api_offers_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_offer_select() . $where_sql . "
-		ORDER BY offers.timestamp ASC, offers.id ASC
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'offers.timestamp'), 'offers.id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -597,7 +594,7 @@ function api_offers_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_cursor_encode($last['timestamp'], $last['id']);
+		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending, api_list_by_added($params));
 
 	}
 
