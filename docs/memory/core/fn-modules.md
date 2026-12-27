@@ -432,6 +432,7 @@ description: Generated from the module field of the memory files: each includes/
 - `event_ticket_only`: [[event-ticket-only-by-date]]
 - `event_tickets`: [[event-tickets]], [[event-tickets-api]], [[event-tickets-hunt]], [[event-tickets-hunt-3]], [[event-tickets-key]], [[event-tickets-model]], [[event-tickets-returns]], [[event-tickets-returns-which]], [[event-tickets-series]], [[language-school-hunt]], [[music-school-hunt]], [[theatre-season-hunt]]
 - `event_tickets_page`: [[event-ticket-guest-name]], [[event-tickets-hunt]], [[event-tickets-hunt-3]], [[event-tickets-page]], [[event-tickets-series]], [[public-swimming-pool-hunt]], [[two-day-conference-hunt]]
+- `event_visitors`: [[event-visitors-by-kind]]
 - `events`: [[api-announce-door]], [[form-submitted-source]], [[webhook-record-numbers]], [[workspace-flows-event-depth]], [[workspace-flows-shipment-start-values]], [[workspace-flows-shipment-untold]], [[workspace-flows-starts-wait]], [[workspace-watch-events-hunt]]
 - `exact_columns`: [[exact-columns-catch-up]], [[install-exact-columns]]
 - `experiments`: [[experiment-goals]], [[lead-score-beacons-hunt]], [[page-experiments-hunt]], [[page-experiments-model]], [[page-experiments-prefetch]], [[page-experiments-serving]], [[staff-session-counts-nothing]]
