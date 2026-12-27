@@ -1802,7 +1802,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 }
 
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-                $args = ws_assist_picture_args($job, $args);
+                $args = ws_assist_picture_args($row, $state, $job, $args);
 
                 return isset($args['error']) ? $args : ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
                     return ws_ai_propose_chain($row, $state, $args);
@@ -1843,9 +1843,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refusal;
             }
 
-            // A picture it made, by the job's own id (assist_picture.php).
+            // A picture it made or chose, by the job's own id (assist_picture.php).
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-            $args = ws_assist_picture_args($job, $args);
+            $args = ws_assist_picture_args($row, $state, $job, $args);
 
             if (isset($args['error'])) {
                 return $args;

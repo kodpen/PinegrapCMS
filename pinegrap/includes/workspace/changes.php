@@ -6214,7 +6214,7 @@ function ws_change_apply_record_check($viewer, $change)
  */
 function ws_change_job_pictures($change)
 {
-    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"m[1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
+    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"[mp][1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
 }
 
 /**
@@ -6425,7 +6425,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
 
-    // The pictures put, by name.
+    // The pictures put, by name and with a photo's credit.
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);

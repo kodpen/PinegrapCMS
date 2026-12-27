@@ -479,7 +479,7 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
 
         // Those of the assistant's job whose change this is, by its own ids.
-        if (function_exists('ws_assist_picture_known') && preg_grep('/^m[1-9][0-9]*$/D', $names)) {
+        if (function_exists('ws_assist_picture_known') && preg_grep('/^[mp][1-9][0-9]*$/D', $names)) {
             $found = array_merge($found, ws_assist_picture_known());
         }
 
@@ -588,7 +588,7 @@ function ws_pr_show($field, $value, $limit = 300)
 
             // A picture of an assistant's job, told to it as a person reads it.
             if (function_exists('ws_assist_picture_job') && (ws_assist_picture_job() > 0)) {
-                $names = preg_replace('/^m[1-9][0-9]*$/D', lang('A picture'), $names);
+                $names = preg_replace('/^[mp][1-9][0-9]*$/D', lang('A picture'), $names);
             }
 
             $parts = $names ? array(lang(array('string' => '{var:1} picture{suffix:1}', 'vars' => count($names), 'suffix' => (count($names) === 1) ? '' : 's')) . ': ' . implode(', ', $names)) : array();

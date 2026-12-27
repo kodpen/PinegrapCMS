@@ -1019,7 +1019,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
         foreach ($calls as $at => $call) {
-            $calls[$at] = ws_assist_picture_args($job, $call);
+            $calls[$at] = ws_assist_picture_args($row, $state, $job, $call);
 
             if (isset($calls[$at]['error'])) {
                 return $calls[$at];
@@ -1112,6 +1112,11 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $list = '';
 
         foreach ($rows as $name => $value) {
+            // Its pictures stand as pictures under the values.
+            if (isset($data['pictures'][$name])) {
+                continue;
+            }
+
             // A product's value as the card prints it: a price is kept in
             // minor units and a switch as true or false.
             // It comes as plain text: a "<" in it is part of the value.
@@ -1133,6 +1138,12 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body = '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h($product ? lang('The product to make') : lang('The record to make')) . '</h6>'
             . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
             . '<tbody>' . $list . '</tbody></table></div>';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+            $body .= '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h(lang('Pictures')) . '</h6>' . ws_assist_picture_list_html($sides['to']) . '</div>';
+        }
 
         $notes = '';
         $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(
