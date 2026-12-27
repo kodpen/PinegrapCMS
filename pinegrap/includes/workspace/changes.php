@@ -4705,6 +4705,7 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
 
     // Kept in the memory with the answer, where no card has to ask.
     if (in_array('memory_record', array_column($rows, 'type'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
         ws_memory_records_stored($request, $ids);
     }
 
