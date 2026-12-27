@@ -8747,6 +8747,8 @@ function ws_ai_row_html($v)
     // The licence's count of the day, every site of the licence together.
     if (!empty($v['quota'])) {
         $facts .= '<span aria-hidden="true">·</span><span' . (($v['quota']['tone'] !== 'success') ? ' class="fg-' . h($v['quota']['tone']) . '"' : '') . '>' . h(lang(array('string' => 'Licence today: {var:1}', 'vars' => pg_ai_quota_line($v['quota'])))) . '</span>';
+        $cached = pg_ai_quota_cached_line($v['quota']);
+        $facts .= ($cached !== '') ? '<span aria-hidden="true">·</span><span>' . h($cached) . '</span>' : '';
     }
 
     // The fold "Application": the application, or the button that makes it,
