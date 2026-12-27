@@ -41,7 +41,7 @@ const WS_REQUEST_LANGUAGE_READ = 2000;
  */
 function ws_request_language_told($text, $message, $panel)
 {
-    $text = ws_request_language_words($text);
+    $text = ws_request_language_site_text_out(ws_request_language_words($text));
 
     if (!preg_match('/\p{L}{2}/u', $text)) {
         return $message ? 'the language the person last wrote in (' . $panel . ' if they wrote nothing yet)' : $panel;
@@ -92,16 +92,70 @@ function ws_request_language_remind($state)
 }
 
 /**
- * The words of a request the person wrote: without tags and the names the
- * site puts before them, links, addresses, code, file names and the
- * site's own words around a recording. Pure.
+ * A request without the line the Assistant column writes behind the
+ * person's words, "(Orders · Period: This month)": it is in the panel's
+ * language. The line ends a message, but a recording's words or the next
+ * message of the person may follow it. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_request_language_screen_line_out($text)
+{
+    $pieces = preg_split('/(\r\n|\r|\n|(?=\[voice message, (?:not transcribed|machine transcript)))/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($text);
+
+    foreach ($pieces as $index => $piece) {
+        if (ws_talk_screen_line_parts($piece)) {
+            $piece = rtrim($piece);
+            $pieces[$index] = substr($piece, 0, -strlen('(' . ws_talk_screen_line_text($piece) . ')')) . ' ';
+        }
+    }
+
+    return implode('', $pieces);
+}
+
+/**
+ * The words without the texts the site sends in the person's name, in the
+ * panel's language: a button that is the whole message ("Go on"), and the
+ * line that counts the notes of a canvas sent without a message, their own
+ * texts under it. Known in the request's language and in English; the other
+ * languages are not read, an answering application's call has no memory
+ * left for them.
+ *
+ * @param string $text ws_request_language_words()
+ * @return string
+ */
+function ws_request_language_site_text_out($text)
+{
+    $lines = preg_split('/\R/u', $text, 2) ?: array($text);
+    $first = trim($lines[0]);
+
+    if (count($lines) === 1 && in_array($first, array('Go on', lang('Go on'), 'Fix what is found', lang('Fix what is found')), true)) {
+        return '';
+    }
+
+    $notes = array('1 note on the canvas', lang('1 note on the canvas'));
+
+    if (preg_match('/[0-9]+/', $first, $count)) {
+        $notes[] = $count[0] . ' notes on the canvas';
+        $notes[] = lang(array('string' => '{var:1} notes on the canvas', 'vars' => $count[0]));
+    }
+
+    return in_array($first, $notes, true) ? (string) ($lines[1] ?? '') : $text;
+}
+
+/**
+ * The words of a request the person wrote: without the screen's line, tags
+ * and the names the site puts before them, links, addresses, code, file
+ * names and the site's own words around a recording. Pure.
  *
  * @param string $text
  * @return string
  */
 function ws_request_language_words($text)
 {
-    $text = mb_substr((string) $text, 0, WS_REQUEST_LANGUAGE_READ);
+    // Before the cut, which would open a line's brackets.
+    $text = mb_substr(ws_request_language_screen_line_out((string) $text), 0, WS_REQUEST_LANGUAGE_READ);
     $name = '\p{Lu}[^\s<>:;,.!?]*';
     $joint = '(?:of|and|for|the|with|ve|ile|için|&|-)';
 

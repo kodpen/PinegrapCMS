@@ -134,3 +134,96 @@ function test_ai_request_language_wiring()
 		pg_assert_false(strpos(ai_request_language_test_source($function), 'ws_ai_language_name(') !== false, $function . ' names no language');
 	}
 }
+
+// The line the Assistant column writes behind the words is in the panel's
+// language and says nothing of the person's.
+function test_ai_request_language_screen_line()
+{
+	$turkish = array(
+		'Orders as it opens' => ' (Siparişleri Görüntüle · Dönem: 30 Haziran 2019 – 27 Aralık 2026 · Sipariş Türü: Yerel · Hızlı filtreler: Gönderilecek)',
+		'one filter'         => ' (Siparişleri Görüntüle · Dönem: Bu ay)',
+		'Products'           => ' (Tüm Ürünler · Sıralama: Ürün Adı ↑ · Gösterilen satırlar: 1–50 / 312)',
+		'brackets of its own' => ' (Siparişleri Görüntüle · Müşteri: Güneş Gıda (Şube))',
+	);
+	$english = array(
+		'Orders as it opens' => ' (View Orders · Period: 30 June 2019 – 27 December 2026 · Order Type: Local · Quick filters: To be shipped)',
+		'one filter'         => ' (View Orders · Period: This month)',
+		'Products'           => ' (All Products · Sort: Product Name ↑ · Rows shown: 1–50 / 312)',
+	);
+
+	foreach (array('How many products are out of stock?', 'Show the last order', 'thanks', 'What is the price of the mug?') as $text) {
+		pg_assert_same('English', ai_request_language_test_told($text), $text);
+
+		foreach ($turkish as $name => $line) {
+			pg_assert_same('English', ai_request_language_test_told($text . $line), $text . ' on ' . $name);
+		}
+	}
+
+	foreach (array('Bugün hangi siparişler geldi?', 'Son sipariş?', 'stok durumu', 'tamam') as $text) {
+		pg_assert_same('Turkish', ai_request_language_test_told($text, true, 'English'), $text);
+
+		foreach ($english as $name => $line) {
+			pg_assert_same('Turkish', ai_request_language_test_told($text . $line, true, 'English'), $text . ' on ' . $name);
+		}
+	}
+
+	// A message that is the line alone says nothing.
+	foreach (array(trim($turkish['Orders as it opens']), trim($english['one filter']), '<@app:1>' . $turkish['one filter']) as $text) {
+		pg_assert_same('the language the person last wrote in (Turkish if they wrote nothing yet)', ai_request_language_test_told($text), $text);
+		pg_assert_same('Turkish', ai_request_language_test_told($text, false), 'a job: ' . $text);
+	}
+}
+
+// The line also stands before what the site puts behind it (a recording's
+// words, a second message sent while the first waited), and past the
+// characters read of a long text.
+function test_ai_request_language_screen_line_not_last()
+{
+	$line = ' (Siparişleri Görüntüle · Dönem: Bu ay · Sipariş Türü: Yerel · Hızlı filtreler: Gönderilecek)';
+
+	pg_assert_same('English', ai_request_language_test_told('thanks' . $line . ' [voice message, machine transcript: how many tasks are open]'));
+	pg_assert_same('English', ai_request_language_test_told(trim($line) . ' [voice message, machine transcript: how many tasks are open]'));
+	pg_assert_same('English', ai_request_language_test_told('thanks' . $line . ' [voice message, not transcribed: it failed]'));
+	pg_assert_same('English', ai_request_language_test_told('Show the last order' . $line . "\nand the one before it" . $line));
+	pg_assert_same('English', ai_request_language_test_told("Show the last order" . $line . "\r\nthanks" . $line));
+
+	$long = str_repeat('Show the last order. ', 94);
+	pg_assert_true(mb_strlen($long) < 2000 && mb_strlen($long . $line) > 2000, 'the cut falls into the line');
+	pg_assert_same('English', ai_request_language_test_told('thanks ' . str_repeat('1', 1930) . $line), 'a line the cut would open');
+	pg_assert_same('English', ai_request_language_test_told(rtrim($long) . $line));
+}
+
+// A person's own words in brackets are theirs, last or not.
+function test_ai_request_language_own_brackets()
+{
+	pg_assert_same('Turkish', ai_request_language_test_told('Mug 20 (bunu değiştir lütfen)', true, 'English'));
+	pg_assert_same('English', ai_request_language_test_told('Mug 20 (please change this)'));
+	pg_assert_same('Turkish', ai_request_language_test_told('(bugün gelen siparişler)', true, 'English'));
+	pg_assert_same('English', ai_request_language_test_told('Show SKU 12 (note: please change the price)'));
+	pg_assert_same('the language of the request', ai_request_language_test_told('Show the last order (bugün gelen siparişler için hazırla)'), 'two languages of their own');
+	pg_assert_same('Turkish', ai_request_language_test_told('Mug 20 (bunu değiştir lütfen) (View Orders · Period: This month)', true, 'English'), 'their own before the line');
+}
+
+// What a button of the column sends, and what stands for a line of notes
+// alone, are the site's texts in the panel's language.
+function test_ai_request_language_site_texts()
+{
+	$before = 'the language the person last wrote in (Turkish if they wrote nothing yet)';
+	$on_turkish = function ($text) {
+		return pg_tr_hold_language('tr', function () use ($text) {
+			return ai_request_language_test_told($text);
+		});
+	};
+
+	foreach (array('Go on', 'Devam et', 'Fix what is found', 'Bulunanları düzelt', '1 note on the canvas', '3 notes on the canvas', 'Tuvalde 1 not', 'Tuvalde 3 not') as $text) {
+		pg_assert_same($before, $on_turkish($text), $text);
+		pg_assert_same($before, $on_turkish('<@app:1> ' . $text . ' (Siparişleri Görüntüle · Dönem: Bu ay)'), $text . ' with a tag and a line');
+	}
+
+	pg_assert_same('English', $on_turkish("Tuvalde 2 not\nMake the title bigger\nand this one red please"));
+	pg_assert_same('Turkish', ai_request_language_test_told("2 notes on the canvas\nBu başlığı büyüt\nbunu kırmızı yap", true, 'English'));
+
+	// In a sentence they are the person's.
+	pg_assert_same('English', ai_request_language_test_told('Go on with the next product'));
+	pg_assert_same('Turkish', $on_turkish('Devam et, fiyatı da değiştir'));
+}
