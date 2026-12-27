@@ -1539,6 +1539,10 @@ function ws_api_claude_talk($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    $channel = $away ? $channel : ws_talk_whole($asker, $channel, $row);
+
     api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
 }
 

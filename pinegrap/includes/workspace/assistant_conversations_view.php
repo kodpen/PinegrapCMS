@@ -95,7 +95,7 @@ function ws_conversation_day($at, $now)
  * @param array[] $avatars assistant => its picture's address
  * @param int     $now
  * @return array key, now, title, named (a name was written by hand or kept),
- *               pinned, assistant (its name), avatar, meta, heading ('' for
+ *               pinned, assistant (its name), by (its key), avatar, meta, heading ('' for
  *               one of now), hit (id, pieces) where a search found a line
  */
 function ws_conversation_shown($row, $avatars, $now)
@@ -109,6 +109,7 @@ function ws_conversation_shown($row, $avatars, $now)
         'named'     => (string) $row['title'] !== '',
         'pinned'    => (int) $row['pinned_at'] > 0,
         'assistant' => (string) $row['assistant_name'],
+        'by'        => (string) $row['assistant'],
         'avatar'    => (string) ($avatars[(string) $row['assistant']] ?? ws_agent_avatar_url(array())),
         'meta'      => implode(' · ', array_filter(array(
             (string) $row['place'],
@@ -129,7 +130,8 @@ function ws_conversation_shown($row, $avatars, $now)
  * @param array $request before (the page before's next), assistant (whose
  *                       talk the screen shows), query (the search field)
  * @return array a respond() answer: rows (ws_conversation_shown(), with own
- *               for the talk shown), next, words (the first page)
+ *               for the talk shown), next, words and with (the first page:
+ *               ws_talk_continue_with())
  */
 function ws_conversations_answer($viewer, $request)
 {
@@ -162,7 +164,7 @@ function ws_conversations_answer($viewer, $request)
     }
 
     return array('status' => 'success', 'data' => array('rows' => array_merge($own, $others), 'next' => $list['next'])
-        + (($before === '') ? array('words' => ws_conversations_words()) : array()));
+        + (($before === '') ? ws_conversations_told() : array()));
 }
 
 /**
@@ -294,19 +296,6 @@ function ws_conversation_line($line, $seen)
 }
 
 /**
- * The condition that a row of ws_messages is a line of these parts.
- *
- * @param array[] $parts ws_conversation_parts(), not empty
- * @return string in brackets
- */
-function ws_conversation_spans_sql($parts)
-{
-    return '(' . implode(' OR ', array_map(function ($part) {
-        return "(channel_id = '" . (int) $part['talk'] . "' AND id >= '" . (int) $part['first'] . "' AND id <= '" . (int) $part['last'] . "')";
-    }, $parts)) . ')';
-}
-
-/**
  * A page of a conversation's lines over its parts: the newest, or those
  * before a line. The ids of its parts rise with them, as each part was
  * written after the one it continues.
@@ -364,7 +353,8 @@ function ws_conversation_page($viewer, $parts, $before_id = 0)
  * there either way.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request key, before_id (Show earlier), at_id, after_id (Show later)
+ * @param array $request key, before_id (Show earlier), at_id, after_id (Show later),
+ *                       words (the screen has none yet)
  * @return array a respond() answer: conversation (ws_conversation_shown()),
  *               lines, earlier, later (the after_id of the page after, 0
  *               where the newest line is among these)
@@ -398,7 +388,8 @@ function ws_conversation_answer($viewer, $request)
 
     $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
-    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, $avatars, time())) + $page + array('later' => $later));
+    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, $avatars, time())) + $page + array('later' => $later)
+        + (!empty($request['words']) ? ws_conversations_told() : array()));
 }
 
 /**
@@ -473,6 +464,19 @@ function ws_conversation_write($viewer, $request, $set)
 }
 
 /**
+ * What a screen is told once: the words, and the assistants a conversation
+ * may go on with.
+ *
+ * @return array words, with
+ */
+function ws_conversations_told()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    return array('words' => ws_conversations_words(), 'with' => ws_conversations_linked() ? ws_talk_continue_with() : array());
+}
+
+/**
  * The words of the list and of a conversation read, for the script; '' for
  * an entry the site's database is not ready for.
  *
@@ -492,6 +496,9 @@ function ws_conversations_words()
         'found_one' => lang('1 conversation found'),
         'found'     => lang('{n} conversations found'),
         'more'      => lang('More actions'),
+        'go_on'     => lang('Continue'),
+        'go_on_this' => lang('Continue this conversation'),
+        'cancel'    => lang('Cancel'),
         'rename'    => lang('Rename'),
         'pin'       => ws_conversations_linked() ? lang('Pin') : '',
         'unpin'     => lang('Unpin'),

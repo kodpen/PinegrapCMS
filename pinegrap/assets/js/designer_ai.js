@@ -1390,12 +1390,28 @@
     var past = null;
 
     function openConversations() {
+        pastList().open(el.past, state.agent);
+    }
+
+    function pastList() {
         past = past || window.pgAssistantConversations.attach({
             holder: el.panel, button: el.past, title: t('conversations'), blank: true, field: el.input,
             post: window.pgAssistantCards.post,
-            closed: function () { state.toEnd = true; draw(); }
+            closed: function () { state.toEnd = true; draw(); },
+            went: function (agent) {
+                if (tabs) {
+                    tabs.postMessage({ began: agent });
+                }
+                state.agent = agent;
+                storeSet(AGENT_KEY, agent);
+                state.toEnd = true;
+                drawAgents();
+                load();
+                el.input.focus();
+            }
         });
-        past.open(el.past, state.agent);
+
+        return past;
     }
 
     // A New conversation pressed in another window of this browser: the tab
@@ -3029,7 +3045,7 @@
 
             // The start, while nothing was asked on this page since the
             // talk's last New conversation: under what was asked elsewhere.
-            if (!state.requests.length && !state.problem && !none) {
+            if (!state.requests.length && !state.problem && !none && !(state.talk && state.talk.continued)) {
                 html += drawStart();
             }
 
@@ -3056,6 +3072,10 @@
         var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
 
         el.list.innerHTML = html;
+        // The conversation the talk goes on from, over its first line.
+        if (state.talk && state.talk.continued && !state.more && !state.loading) {
+            el.list.insertBefore(pastList().above(state.talk.continued, el.list), el.list.firstChild);
+        }
         placePermissions();
         placeRecords();
         watchPieces();
