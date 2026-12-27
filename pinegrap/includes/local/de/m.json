@@ -2107,7 +2107,7 @@
     "Move the view": "Ansicht verschieben",
     "Move the visitors table to InnoDB now? A copy is built next to it a few thousand records at a time while the site keeps running, so the database server needs about {var:1} of free disk until the old table is removed. The general job carries the move on.": "Die Besuchertabelle jetzt auf InnoDB umstellen? Daneben wird eine Kopie aufgebaut, jeweils einige tausend Datensätze, während die Website weiterläuft, daher braucht der Datenbankserver etwa {var:1} freien Speicher, bis die alte Tabelle entfernt ist. Der allgemeine Job führt den Umzug fort.",
     "Move this note to the channel? It leaves your notes and belongs to the channel: whoever may post here can change it, and it is no longer shared anywhere else.": "Diese Notiz in den Kanal verschieben? Sie verlässt Ihre Notizen und gehört dem Kanal: Wer hier posten darf, kann sie ändern, und sie ist nirgends sonst mehr geteilt.",
-    "Move this page out of the recycle bin before marking it as the home page.": "Nehmen Sie diese Seite aus dem Papierkorb, bevor Sie sie als Startseite markieren.",
+    "Move this page out of the Recycle Bin before marking it as the home page.": "Nehmen Sie diese Seite aus dem Papierkorb, bevor Sie sie als Startseite markieren.",
     "Move this page to the Recycle Bin? It can be restored from the file manager.": "Diese Seite in den Papierkorb verschieben? Sie kann aus dem Dateimanager wiederhergestellt werden.",
     "Move through the results and add": "Durch die Ergebnisse gehen und hinzufügen",
     "Move to": "Verschieben nach",

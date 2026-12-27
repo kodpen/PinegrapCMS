@@ -212,6 +212,8 @@
     "I paint the rooms people have just walked out of. What stays behind, a chair turned to the window, a cup on the sill, says more about them than a face would.": "İnsanların az önce çıktığı odaları resmediyorum. Geride kalanlar, pencereye dönük bir sandalye, pervazdaki bir fincan, onlar hakkında bir yüzden daha çok şey anlatır.",
     "I plan the technicians' days and answer when you call about a visit, an estimate or an invoice.": "Ustaların günlerini planlar, bir ziyaret, fiyat teklifi ya da fatura için aradığınızda yanıtlarım.",
     "I propose it below. Nothing is changed until you press Apply under it.": "Aşağıda öneriyorum. Altındaki Uygula'ya basılana kadar hiçbir şey değişmez.",
+    "I propose it below. Nothing is changed until you press “{var:1}” under it.": "Aşağıda öneriyorum. Altındaki “{var:1}” düğmesine basılana kadar hiçbir şey değişmez.",
+    "I propose the steps below. Nothing is changed until they are applied.": "Adımları aşağıda öneriyorum. Uygulanana kadar hiçbir şey değişmez.",
     "I put off learning shortcuts for a long time. These five changed how fast I take notes:": "Kısayolları öğrenmeyi uzun süre erteledim. Şu beşi not alma hızımı değiştirdi:",
     "I read every request myself and answer within two working days.": "Her talebi kendim okur, iki iş günü içinde yanıtlarım.",
     "I received your project brief": "Proje talebinizi aldım",

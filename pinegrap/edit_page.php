@@ -1868,7 +1868,7 @@ if (!$_POST) {
             $sql_home_page = " page_home = 'no',";
             $home_refused = pg_page_is_draft($folder_write['page_folder'])
                 ? lang('Publish this draft before marking it as the home page: a draft cannot be the home page.')
-                : lang('Move this page out of the recycle bin before marking it as the home page.');
+                : lang('Move this page out of the Recycle Bin before marking it as the home page.');
         }
 
         // update page

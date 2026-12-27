@@ -51,7 +51,7 @@ function pg_theme_file_form_validate($liveform)
     } elseif ($folder_refusal === 'missing') {
         $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
     } elseif ($folder_refusal === 'bin') {
-        $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
+        $liveform->mark_error('folder', lang('A folder in the Recycle Bin cannot be used here.'));
     }
 
     // The Recycle Bin and every folder below it is closed to visitors: a theme

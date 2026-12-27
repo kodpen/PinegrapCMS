@@ -137,7 +137,9 @@ function ws_change_chain_marks($row, $types)
     );
     $keys = (array) ($types[$type]['marks'][$action] ?? array());
 
-    if (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+    if (ws_change_no_way_back($row, $types)) {
         $keys[] = 'lasting';
     }
 

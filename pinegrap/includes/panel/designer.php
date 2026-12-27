@@ -786,7 +786,7 @@ function pg_panel_designer($request, $action)
             // come back with its assets.
             require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
             if (pg_recycle_ready() == false) {
-                respond(array('status' => 'error', 'message' => lang('The recycle bin is not available. Delete the page from the pages list instead.')));
+                respond(array('status' => 'error', 'message' => lang('The Recycle Bin is not available. Delete the page from the pages list instead.')));
             }
             $folders_that_user_has_access_to = ($user['role'] == 3) ? get_folders_that_user_has_access_to($user['id']) : array();
             // Replies on its own: {status, binned, errors, message}.

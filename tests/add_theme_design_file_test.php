@@ -67,7 +67,7 @@ function test_add_theme_design_file_folder_checked_before_the_write()
 		pg_assert_true($bin !== false, $screen . ': a folder in the bin is refused');
 		pg_assert_true($check < strpos($source, $write) && $bin < strpos($source, $write), $screen . ': before the file is written');
 		pg_assert_contains("lang('The folder you selected no longer exists. Please select another folder.')", $source, $screen . ': the missing folder sentence');
-		pg_assert_contains("lang('A folder in the recycle bin cannot be used here.')", $source, $screen . ': the bin sentence');
+		pg_assert_contains("lang('A folder in the Recycle Bin cannot be used here.')", $source, $screen . ': the bin sentence');
 	}
 
 	$design = file_get_contents(PG_FUNCTIONS_DIR . '/add_design_file.php');

@@ -349,7 +349,7 @@ if (!$_POST) {
     if (($upload_folder_id <= 0) || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $upload_folder_id . "'")) {
         $upload_folder_refusal = lang('The folder you selected no longer exists. Please select another folder.');
     } elseif (pg_recycle_is_inside($upload_folder_id)) {
-        $upload_folder_refusal = lang('A folder in the recycle bin cannot be used here.');
+        $upload_folder_refusal = lang('A folder in the Recycle Bin cannot be used here.');
     }
 
     if ($upload_folder_refusal !== '') {

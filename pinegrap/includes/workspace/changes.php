@@ -3445,11 +3445,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'page':
             if ($action === 'delete') {
                 if (!ws_change_recycle_ready()) {
-                    return lang('This site has no recycle bin, so a page is not deleted from here.');
+                    return lang('This site has no Recycle Bin, so a page is not deleted from here.');
                 }
 
                 if (pg_recycle_is_inside($record['page_folder'])) {
-                    return lang('This page is already in the recycle bin.');
+                    return lang('This page is already in the Recycle Bin.');
                 }
 
                 if ((string) $record['page_home'] === 'yes') {
@@ -3507,11 +3507,11 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             }
 
             if (ws_change_recycle_ready() && pg_recycle_is_inside($record['folder'])) {
-                return lang('This file is in the recycle bin.');
+                return lang('This file is in the Recycle Bin.');
             }
 
             if ($action === 'delete') {
-                return ws_change_recycle_ready() ? '' : lang('This site has no recycle bin, so a file is not deleted from here.');
+                return ws_change_recycle_ready() ? '' : lang('This site has no Recycle Bin, so a file is not deleted from here.');
             }
 
             if (array_key_exists('content', $values) && !(function_exists('ws_file_is_text') && ws_file_is_text($record['name']))) {
@@ -3526,7 +3526,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 }
 
                 if (ws_change_recycle_ready() && pg_recycle_is_inside($folder)) {
-                    return lang('A file goes to the recycle bin by being deleted, not moved.');
+                    return lang('A file goes to the Recycle Bin by being deleted, not moved.');
                 }
 
                 if (!pg_folder_edit_access($folder, $viewer['id'], $viewer['role'])) {
@@ -5183,6 +5183,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $types = ws_change_types();
     $people_ids = array();
     $tokens = array();
+    // What a card says of undoing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
     // The new records they name (change_new.php).
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
@@ -5351,13 +5353,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'warning'      => '',
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
-                // Allowed by a person, it has no Undo (ws_agent_undo_asked()).
-                'note'         => $asks ? lang('This cannot be undone.') : '',
+                'note'         => ($pending && ws_change_no_way_back($row, $types)) ? lang('This cannot be undone.') : '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
                 'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
                     'total'    => $bulk['total'],
                     'delete'   => is_array($spec) && (($spec['action'] ?? '') === 'delete'),
+                    // Where a deletion goes, '' for good (change_way_back.php).
+                    'bin'      => (is_array($spec) && (($spec['action'] ?? '') === 'delete')) ? ws_change_bin_of($type) : '',
                     'create'   => is_array($spec) && (($spec['action'] ?? '') === 'create'),
                     'progress' => ($sees || !is_array($bulk['progress'])) ? $bulk['progress'] : array('errors' => array()) + $bulk['progress'],
                     'mine'     => $asker,
@@ -5655,8 +5658,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
-            $warning = ws_change_binned($type)
-                ? lang('This moves the record to the Recycle Bin, where it can be restored.')
+            $bin = ws_change_bin_of($type);
+            $warning = ($bin !== '')
+                ? ws_change_bin_said($bin)
                 : (!ws_change_deleted_kept($viewer, $type, $right) ? lang('This deletes the record for good.')
                     : (empty(ws_change_decision_left_out($type))
                     ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
@@ -5719,7 +5723,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $said = !$sees && ($record_html === '') && ($type !== 'setting');
 
         if ($said) {
-            $label = ws_change_kind_said($types[$type]['label'] . $number, $action, (string) $row['status'], ws_change_binned($type));
+            $label = ws_change_kind_said($types[$type]['label'] . $number, $action, (string) $row['status'], ($action === 'delete') && (ws_change_bin_of($type) === 'site'));
         }
 
         // The site's settings: headed by the card, with the gear, a quiet line
@@ -5731,7 +5735,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $action_labels = array(
             'update' => '',
             'create' => lang('New record'),
-            'delete' => ws_change_binned($type) ? lang('To the Recycle Bin') : lang('To be deleted'),
+            'delete' => ($action === 'delete') ? ws_change_bin_label(ws_change_bin_of($type)) : '',
             'add'    => lang('Into the group'),
             'remove' => lang('Out of the group'),
             'invoice' => lang('Into an invoice draft'),
@@ -5772,8 +5776,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'warning'      => $warning,
             'choices_html' => $choices_html,
             'chosen'       => $chosen,
-            // Applied, no card offers an Undo (agent_tiers.php).
-            'lasting'      => $pending && (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE),
+            // Nothing brings it back (change_way_back.php), whatever its tier.
+            'lasting'      => $pending && ws_change_no_way_back($row, $types),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
@@ -8941,7 +8945,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
         $bin_id = ws_change_recycle_ready() ? (int) pg_recycle_folder_id(true) : 0;
 
         if ($bin_id <= 0) {
-            return array('ok' => false, 'error' => lang('This site has no recycle bin, so a page is not deleted from here.'), 'id' => $id);
+            return array('ok' => false, 'error' => lang('This site has no Recycle Bin, so a page is not deleted from here.'), 'id' => $id);
         }
 
         db("UPDATE page SET page_folder = '" . $bin_id . "', page_timestamp = UNIX_TIMESTAMP(), page_user = '" . (int) $viewer['id'] . "'
@@ -8956,7 +8960,7 @@ function ws_change_write_page($viewer, $action, $record, $values)
             VALUES ('page', '" . $id . "', '" . (int) $record['page_folder'] . "', UNIX_TIMESTAMP(), '" . (int) $viewer['id'] . "')");
         pg_recycle_keep_home_mark('page', $id);
 
-        ws_change_log(lang(array('string' => 'Page ({var:1}) was moved to the recycle bin in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
+        ws_change_log(lang(array('string' => 'Page ({var:1}) was moved to the Recycle Bin in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['page_name'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id, 'binned' => true);
     }
@@ -9050,7 +9054,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
         $bin_id = ws_change_recycle_ready() ? (int) pg_recycle_folder_id(true) : 0;
 
         if ($bin_id <= 0) {
-            return array('ok' => false, 'error' => lang('This site has no recycle bin, so a file is not deleted from here.'), 'id' => $id);
+            return array('ok' => false, 'error' => lang('This site has no Recycle Bin, so a file is not deleted from here.'), 'id' => $id);
         }
 
         // As in the file manager: a conversation's or a note's file is binned
@@ -9070,7 +9074,7 @@ function ws_change_write_file($viewer, $action, $record, $values)
         db("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
             VALUES ('file', '" . $id . "', '" . (int) $record['folder'] . "', UNIX_TIMESTAMP(), '" . (int) $viewer['id'] . "')");
 
-        ws_change_log(lang(array('string' => 'File ({var:1}) was moved to the recycle bin in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
+        ws_change_log(lang(array('string' => 'File ({var:1}) was moved to the Recycle Bin in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
         return array('ok' => true, 'error' => '', 'id' => $id, 'binned' => true);
     }

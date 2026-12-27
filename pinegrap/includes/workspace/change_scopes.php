@@ -950,13 +950,14 @@ function ws_change_unnamed_text($types, $change, $undone, $told = '')
     }
 
     $values = array_column($fields, 'to', 'name');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 
     // A sales quote's decision tags the draft it became.
     $invoice_id = preg_match('/<#invoice:(\d+)>/', $told, $match) ? (int) $match[1] : 0;
 
     if (!$undone) {
         return ws_ai_voice(ws_change_decision_text($types, $type, $action, $fields, $values, null, $record_id,
-            array('binned' => ws_change_binned($type), 'invoice_id' => $invoice_id), '', false)['body'], $change);
+            array('binned' => ($action === 'delete') && (ws_change_bin_of($type) === 'site'), 'invoice_id' => $invoice_id), '', false)['body'], $change);
     }
 
     $way = ($action === 'create') ? 'delete' : 'update';
