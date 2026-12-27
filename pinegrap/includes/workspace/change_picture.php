@@ -750,6 +750,26 @@ function ws_cp_row($name, $label, $from, $to)
 }
 
 /**
+ * What a card's rows say the press does beside setting a file, for a place
+ * that shows the pictures without those rows (assist_card.php). Pure.
+ *
+ * @param array|null $entry ws_changes_map()'s entry
+ * @return string[]
+ */
+function ws_cp_told($entry)
+{
+    $told = array();
+
+    foreach ((array) ($entry['fields'] ?? array()) as $field) {
+        if (in_array($field['name'] ?? '', array('old_file', 'old_tags', 'share_after', 'file_closed'), true)) {
+            $told[] = (string) $field['to'];
+        }
+    }
+
+    return $told;
+}
+
+/**
  * What the press does beside setting an upload field's file: the upload it
  * replaces is deleted or stays, and visitors who do not see the new one.
  *

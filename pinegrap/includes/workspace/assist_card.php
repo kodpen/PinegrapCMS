@@ -616,6 +616,13 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
     }
 
+    // What the press does beside: an upload it deletes for good, who does
+    // not see the new file.
+    if ($pending && $sees) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+        $row['line'] = implode(' · ', array_filter(array_merge(array((string) $row['line']), ws_cp_told($entry)), 'strlen'));
+    }
+
     // A step of a chain is applied with the others, never on its own.
     if ($pending && !empty($entry['chain'])) {
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['blocked'];
