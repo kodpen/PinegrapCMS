@@ -87,6 +87,7 @@ function ws_ai_parity_tools()
         'read_report'              => 'reports.sales',
         'read_site'                => 'orders.list',
         'read_module'              => 'erp.invoices.list',
+        'read_memory'              => 'workspace.claude.requests.memory',
         'search_messages'          => 'workspace.search',
         'read_flow_runs'           => 'workspace.flow_runs.list',
         'list_waiting'             => 'workspace.my_day.get',
@@ -244,6 +245,9 @@ function ws_ai_parity_off_mcp()
     return array(
         'auth.*'                                      => 'api/api-mcp-server',
         'push.*'                                      => 'api/api-mcp-server',
+        // Its token travels in a header no MCP client sends, and a shopper's
+        // consent for one does not exist yet.
+        'storefront.cart.*'                           => 'api/api-storefront-cart',
         'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',
         'design.prototype_links.create'               => 'api/api-mcp-no-tool-routes',

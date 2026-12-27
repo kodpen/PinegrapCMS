@@ -184,6 +184,10 @@ if (!defined('PG_INIT_LOADED')) {
         // and its toggle's name follow the answer, and a row the chip in use
         // no longer matches is hidden.
         if (root) {
+            root.addEventListener('pg-list-table:again', function () {
+                applyFilter();
+                recount();
+            });
             root.addEventListener('pg-list-table:saved', function (event) {
                 var row = (event.detail && event.detail.data) ? event.detail.data.row : null;
                 var tr = event.detail ? event.detail.row : null;

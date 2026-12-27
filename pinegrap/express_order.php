@@ -1259,6 +1259,11 @@ if ($order_submitted == false) {
     apply_offers_to_cart();
 }
 
+// The forms the parts of the sets ask, for all lines at once.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+$pg_part_forms = pg_bundle_order_part_forms($order_id);
+pg_bundle_part_answers_gone_drop($order_id);
+
 // Loop through order items in order to validate and store recurring schedule,
 // gift card data, and product form data if any exists.
 foreach ($order_items as $order_item) {
@@ -1451,8 +1456,13 @@ foreach ($order_items as $order_item) {
         }
     }
     
-    // if the order item has a form, then save form data
-    if ($order_item['form'] == 1) {
+    // Save the form data of the order item: its own form, then those of the
+    // parts of a set, each as an order item of the part.
+    foreach (pg_bundle_line_forms($order_item, $pg_part_forms[$order_item['id']] ?? array()) as $order_item) {
+        $pg_part = (int) ($order_item['part_product_id'] ?? 0);
+        $pg_part_column = ($pg_part > 0) ? ', part_product_id' : '';
+        $pg_part_value = ($pg_part > 0) ? ", '" . $pg_part . "'" : '';
+
         // get fields for this product form
         $query =
             "SELECT
@@ -1474,7 +1484,7 @@ foreach ($order_items as $order_item) {
         
         // loop through all fields in order to add them to array
         while ($row = mysqli_fetch_assoc($result)) {
-            $form_fields[] = $row;
+            $form_fields[] = pg_bundle_form_field($row, $order_item);
         }
         
         // if there should be one form per quantity, then set the number of forms to the quantity of this order item
@@ -1508,7 +1518,7 @@ foreach ($order_items as $order_item) {
         // for the pieces above it until the quantity is lowered.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
         pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
-            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0, $pg_part);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
@@ -1644,7 +1654,7 @@ foreach ($order_items as $order_item) {
                                     form_field_id,
                                     data,
                                     name,
-                                    type)
+                                    type" . $pg_part_column . ")
                                 VALUES (
                                     ?,
                                     ?,
@@ -1652,7 +1662,7 @@ foreach ($order_items as $order_item) {
                                     ?,
                                     ?,
                                     ?,
-                                    ?)";
+                                    ?" . $pg_part_value . ")";
                             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($value, $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
                         }
 
@@ -1667,7 +1677,7 @@ foreach ($order_items as $order_item) {
                                 form_field_id,
                                 data,
                                 name,
-                                type)
+                                type" . $pg_part_column . ")
                             VALUES (
                                 ?,
                                 ?,
@@ -1675,7 +1685,7 @@ foreach ($order_items as $order_item) {
                                 ?,
                                 ?,
                                 ?,
-                                ?)";
+                                ?" . $pg_part_value . ")";
                         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($liveform->get_field_value($html_field_name), $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
                     }
                 }
@@ -1700,6 +1710,7 @@ if (ECOMMERCE_SHIPPING) {
     if ($recipients) {
 
         require_once(dirname(__FILE__) . '/shipping.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_to_choice.php');
 
         // Get all active arrival dates, so later we know which arrival dates are valid for recipients
         $arrival_dates = db_items(
@@ -1751,24 +1762,10 @@ if (ECOMMERCE_SHIPPING) {
         // If a country has been selected and then determine if state and zip code are required.
         if ($country) {
 
-            // If there is a state in this system for the selected country, then require state.
-            if (db(
-                "SELECT states.id FROM states
-                LEFT JOIN countries ON countries.id = states.country_id
-                WHERE countries.code = '" . e($country) . "'
-                LIMIT 1")
-            ) {
-                $state_required = true;
-            }
-
-            // If this country requires a zip code, then require it.
-            if (
-                db(
-                    "SELECT zip_code_required FROM countries
-                    WHERE code = '" . e($country) . "'")
-            ) {
-                $zip_code_required = true;
-            }
+            // A country whose states this system lists asks for one, and some ask for a zip code.
+            $address_needs = pg_ship_to_address_needs($country);
+            $state_required = $address_needs['state'];
+            $zip_code_required = $address_needs['zip_code'];
         }
 
         // If the order has been submitted (not just updated), then require address fields
@@ -2050,33 +2047,13 @@ if (ECOMMERCE_SHIPPING) {
         }
 
         // Update recipient in db
-        db(
-            "UPDATE ship_tos SET
-                salutation = '" . e($liveform->get($prefix . 'salutation')) . "',
-                first_name = '" . e($liveform->get($prefix . 'first_name')) . "',
-                last_name = '" . e($liveform->get($prefix . 'last_name')) . "',
-                company = '" . e($liveform->get($prefix . 'company')) . "',
-                address_1 = '" . e($liveform->get($prefix . 'address_1')) . "',
-                address_2 = '" . e($liveform->get($prefix . 'address_2')) . "',
-                city = '" . e($liveform->get($prefix . 'city')) . "',
-                state = '" . e($liveform->get($prefix . 'state')) . "',
-                zip_code = '" . e($liveform->get($prefix . 'zip_code')) . "',
-                country = '" . e($liveform->get($prefix . 'country')) . "',
-                address_type = '" . e($liveform->get($prefix . 'address_type')) . "',
-                address_verified = '" . e($address_verified) . "',
-                phone_number = '" . e($liveform->get($prefix . 'phone_number')) . "',
-                arrival_date_id = '" . e($arrival_date['id']) . "',
-                arrival_date_code = '" . e($arrival_date['code']) . "',
-                arrival_date = '" . e($arrival_date['arrival_date']) . "',
-                shipping_method_id = '" . e($shipping_method['id'] ?? '') . "',
-                shipping_method_code = '" . e($shipping_method['code'] ?? '') . "',
-                zone_id = '" . e($zone['id'] ?? '') . "',
-                complete = '$complete'"
-                // Without a method the order holds no shipping for this recipient: the totals
-                // add up every recipient's cost, complete or not.
-                . ($complete ? '' : ", shipping_cost = 0, original_shipping_cost = 0, offer_id = 0")
-                . pg_ship_to_district_address_sql($liveform->get($prefix . 'district'), $liveform->get($prefix . 'country'), $shipping_method['id'] ?? 0, $liveform->get($prefix . 'city')) . "
-            WHERE id = '" . e($recipient['id']) . "'");
+        $recipient_address = array('address_verified' => $address_verified);
+
+        foreach (array('salutation', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'district', 'state', 'zip_code', 'country', 'address_type', 'phone_number') as $address_field) {
+            $recipient_address[$address_field] = $liveform->get($prefix . $address_field);
+        }
+
+        pg_ship_to_choice_write($recipient['id'], $recipient_address, $arrival_date, $shipping_method, $zone);
 
         // If the recipient is complete, then update shipping cost for recipient
         if ($complete) {

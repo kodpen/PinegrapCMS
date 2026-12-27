@@ -119,9 +119,9 @@ function test_practice_phone_numbers_compare_by_digits()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
-	pg_assert_true(pg_booking_phone_same('0544 777 88 99', '+90 (544) 777-88-99'));
+	pg_assert_true(pg_booking_phone_same('0555 555 55 55', '+90 (555) 555-55-55'));
 	pg_assert_true(pg_booking_phone_same('020 7946 0123', '020-7946-0123'));
-	pg_assert_false(pg_booking_phone_same('0544 777 88 99', '0544 777 88 98'));
+	pg_assert_false(pg_booking_phone_same('0555 555 55 55', '0555 555 55 56'));
 	pg_assert_false(pg_booking_phone_same('', ''), 'no number is nobody\'s');
 	pg_assert_false(pg_booking_phone_same('112', '112'), 'too short to be a person\'s');
 }
@@ -130,8 +130,8 @@ function test_practice_booking_by_phone_finds_its_person()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
-	$contact = array('first_name' => 'Fatma', 'last_name' => 'Telefon', 'company' => '', 'mobile_phone' => '0544 777 88 99', 'home_phone' => null, 'business_phone' => '');
-	$booking = array('name' => 'FATMA TELEFON', 'email' => '', 'phone' => '+905447778899');
+	$contact = array('first_name' => 'Fatma', 'last_name' => 'Telefon', 'company' => '', 'mobile_phone' => '0555 555 55 55', 'home_phone' => null, 'business_phone' => '');
+	$booking = array('name' => 'FATMA TELEFON', 'email' => '', 'phone' => '+905555555555');
 
 	pg_assert_true(pg_booking_phone_fit($booking, $contact) > 0);
 	pg_assert_same(0, pg_booking_phone_fit(array('name' => 'Ali Telefon') + $booking, $contact), 'one of the family');

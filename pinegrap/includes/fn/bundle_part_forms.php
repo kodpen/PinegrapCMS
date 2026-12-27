@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The product forms of the products inside a bundle, on a placed order: an
+ * The product forms of the products inside a bundle: an
  * answer keeps the part it belongs to (form_data.part_product_id, 0 for the
  * line's own form), and its quantity_number counts within the part over the
  * whole line - a bundle of two cups bought twice has the cup's pieces 1 to 4.
@@ -11,7 +11,11 @@
  * line's own first, then the parts in the order the sale kept them. Every
  * page, print and answer that shows a part's form takes it from here; a
  * reader of a line's own answers leaves the parts' out with
- * pg_form_data_part_sql(0). Loaded by its callers.
+ * pg_form_data_part_sql(0).
+ *
+ * pg_bundle_order_part_forms() is the other side: what the sets of an order
+ * still open ask as they are now, for both Express Orders. Loaded by its
+ * callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_form_reads.php');
 
 /**
  * Whether answers know their part; not until the upgrade added the column.
@@ -613,4 +618,300 @@ function pg_order_parts_unasked_html($order_id, $status)
                 <div class="flex-grow-1 text-break">'
         . h(lang(array('string' => 'The buyer was not asked for the details of {var:1}. Ask for them before you prepare the order.', 'vars' => array(implode(', ', $names))))) . '</div>
             </div>';
+}
+
+/**
+ * What tells that a set holds a part that asks something now: the set's own
+ * mark, its contents and a form with a field in it. The joins and conditions
+ * of a query over product_bundle_items, the part's product as `products`.
+ *
+ * @return array joins, where
+ */
+function pg_bundle_part_asks_sql()
+{
+    return array(
+        "INNER JOIN products AS bundles ON (bundles.id = product_bundle_items.bundle_id) AND (bundles.bundle = '1')
+        INNER JOIN products ON products.id = product_bundle_items.product_id",
+        "(product_bundle_items.quantity > 0) AND (products.form = '1')
+            AND EXISTS (SELECT 1 FROM form_fields WHERE (form_fields.product_id = products.id) AND (form_fields.form_type = 'product'))",
+    );
+}
+
+/**
+ * The forms the parts of an order's sets ask as the sets are now, read once
+ * for all its lines. Nothing before the upgrade: an answer could not be kept
+ * with its part.
+ *
+ * @param int|string $order_id
+ * @return array order item id => part product id => row
+ *               (pg_bundle_part_forms_grouped())
+ */
+function pg_bundle_order_part_forms($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_bundles_ready() || !pg_form_data_part_ready()) {
+        return array();
+    }
+
+    list($joins, $where) = pg_bundle_part_asks_sql();
+
+    return pg_bundle_part_forms_grouped((array) db_items(
+        "SELECT order_items.id AS order_item_id, product_bundle_items.product_id, product_bundle_items.quantity,
+            products.name, products.short_description, products.form_name, products.form_quantity_type, products.form_label_column_width
+        FROM order_items
+        INNER JOIN product_bundle_items ON product_bundle_items.bundle_id = order_items.product_id
+        " . $joins . "
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . " AND " . $where . "
+        ORDER BY order_items.id, product_bundle_items.sort_order, product_bundle_items.id"));
+}
+
+/**
+ * Those rows by line and part, in the order of the contents. A product listed
+ * twice is one part at its first place, its pieces added up. Pure.
+ *
+ * @param array $rows order_item_id, product_id, quantity (in one set), ...
+ * @return array order item id => part product id => row
+ */
+function pg_bundle_part_forms_grouped(array $rows)
+{
+    $lines = array();
+
+    foreach ($rows as $row) {
+        $line = (int) $row['order_item_id'];
+        $part = (int) $row['product_id'];
+
+        if (isset($lines[$line][$part])) {
+            $lines[$line][$part]['quantity'] += (int) $row['quantity'];
+        } else {
+            $lines[$line][$part] = array('quantity' => (int) $row['quantity']) + $row;
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The forms an Express Order asks on a line, each as a line of its own: the
+ * line itself when its product has a form, then its parts in the set's order.
+ * A part's line has the part as product_id and part_product_id, its pieces
+ * over the whole line as quantity, and never a submitted form to update: that
+ * is a setting of the product sold.
+ *
+ * @param array $line  id (or item_id), form, quantity and what its page reads
+ * @param array $parts the line's rows of pg_bundle_order_part_forms()
+ * @return array lines; a line without parts comes back as it is
+ */
+function pg_bundle_line_forms(array $line, array $parts)
+{
+    $forms = !empty($line['form']) ? array($line) : array();
+
+    foreach ($parts as $part) {
+        $name = pg_order_part_form_name(array('title' => (string) $part['short_description'], 'code' => (string) $part['name'], 'gone' => false), false);
+        $form_name = trim((string) $part['form_name']);
+        $legend = $name . (($form_name !== '') ? ': ' . pg_tr_data_text($form_name) : '');
+
+        $forms[] = array(
+            'form' => 1,
+            'product_id' => (int) $part['product_id'],
+            'part_product_id' => (int) $part['product_id'],
+            'part_name' => $name,
+            'quantity' => max(0, (int) $line['quantity']) * (int) $part['quantity'],
+            'form_name' => $legend,
+            'form_title' => $legend,
+            'form_quantity_type' => ((string) $part['form_quantity_type'] === 'One Form per Quantity') ? 'One Form per Quantity' : 'One Form per Product',
+            'form_label_column_width' => $part['form_label_column_width'],
+            'submit_form' => 0,
+        ) + $line;
+    }
+
+    return $forms;
+}
+
+/**
+ * A field of one of those forms as the save takes it: a part's knows its part
+ * (pg_pfu_keep()) and names it in every message. Pure.
+ *
+ * @param array $field a form_fields row: name, label
+ * @param array $form  a line of pg_bundle_line_forms()
+ * @return array
+ */
+function pg_bundle_form_field(array $field, array $form)
+{
+    if (empty($form['part_product_id'])) {
+        return $field;
+    }
+
+    $label = trim((string) $field['label']);
+
+    return array(
+        'part_product_id' => (int) $form['part_product_id'],
+        'label' => $form['part_name'] . ': ' . (($label !== '') ? $label : (string) $field['name']),
+    ) + $field;
+}
+
+/**
+ * The saved answers of the parts put beside the lines' own, for a page that
+ * prefills its boxes: a field belongs to one product, so the two never meet.
+ *
+ * @param array $answers pg_cart_form_answers()
+ * @param array $parts   pg_bundle_order_part_forms()
+ * @return array as $answers
+ */
+function pg_bundle_part_form_answers(array $answers, array $parts)
+{
+    $ids = pg_cart_form_id_list(array_keys($parts));
+
+    if ($ids === '') {
+        return $answers;
+    }
+
+    foreach (pg_cart_form_answer_groups((array) db_items(
+        "SELECT form_data.order_item_id, form_data.quantity_number, form_data.form_field_id, form_data.data, form_fields.type
+        FROM form_data
+        INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE (form_data.order_item_id IN (" . $ids . ")) AND (form_data.part_product_id > 0)
+        ORDER BY form_data.id")) as $line => $units) {
+        foreach ($units as $unit => $fields) {
+            $answers[$line][$unit] = array_merge($answers[$line][$unit] ?? array(), $fields);
+        }
+    }
+
+    return $answers;
+}
+
+/**
+ * The products of the parts, for the reads of their fields.
+ *
+ * @param array $parts pg_bundle_order_part_forms()
+ * @return array product ids
+ */
+function pg_bundle_part_form_products(array $parts)
+{
+    $ids = array();
+
+    foreach ($parts as $line) {
+        $ids += array_combine(array_keys($line), array_keys($line));
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * Removes the answers of parts a set no longer holds, or whose form asks
+ * nothing any more, with their files: nobody can see or correct them on the
+ * page, and the order would show them as sold.
+ *
+ * @param int|string $order_id
+ */
+function pg_bundle_part_answers_gone_drop($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_bundles_ready() || !pg_form_data_part_ready()) {
+        return;
+    }
+
+    list($joins, $where) = pg_bundle_part_asks_sql();
+
+    foreach ((array) db_items(
+        "SELECT DISTINCT form_data.order_item_id, form_data.part_product_id
+        FROM order_items
+        INNER JOIN form_data ON (form_data.order_item_id = order_items.id) AND (form_data.part_product_id > 0)
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+            AND NOT EXISTS (SELECT 1 FROM product_bundle_items
+                " . $joins . "
+                WHERE (product_bundle_items.bundle_id = order_items.product_id) AND (product_bundle_items.product_id = form_data.part_product_id) AND " . $where . ")") as $row) {
+        $gone = "(form_data.order_item_id = '" . (int) $row['order_item_id'] . "') AND (form_data.order_item_id != '0')" . pg_form_data_part_sql($row['part_product_id']);
+
+        pg_pfu_remove_files_where($gone);
+        db("DELETE FROM form_data WHERE " . $gone);
+    }
+}
+
+/**
+ * A line as a custom layout gets it, its parts' forms drawn. A layout prints
+ * one form number_of_forms times under one title, so a line with parts is
+ * given as one form whose only field is an information one, which every layout
+ * prints as it is: the set's own form and the parts', each drawn by
+ * product_form.php. A line without parts comes back as it was prepared.
+ *
+ * @param array $line  the layout's item
+ * @param array $forms its lines of pg_bundle_line_forms(), prepared
+ * @return array
+ */
+function pg_bundle_line_forms_joined(array $line, array $forms)
+{
+    if (!$forms) {
+        return $line;
+    }
+
+    if ((count($forms) === 1) && empty($forms[0]['part_product_id'])) {
+        return $forms[0];
+    }
+
+    $html = '';
+
+    foreach ($forms as $form) {
+        foreach ($form['fields'] as $key => $field) {
+            if ($field['type'] === 'file upload') {
+                $form['fields'][$key]['file_html'] = pg_bundle_form_file_html($form['id'], $field);
+            }
+        }
+
+        $html .= render(array('template' => 'product_form.php', 'item' => $form));
+    }
+
+    return array('form' => true, 'form_title' => '', 'number_of_forms' => 1, 'fields' => array(array(
+        'id' => 0,
+        'name' => '',
+        'label' => '',
+        'type' => 'information',
+        'required' => 0,
+        'information' => $html,
+        'titles' => array(1 => array('title' => '', 'title_label' => '')),
+        'title' => '',
+        'title_label' => '',
+    ))) + $line;
+}
+
+/**
+ * The box of a File Upload field by piece, with the file its answer keeps.
+ *
+ * @param int|string $order_item_id
+ * @param array      $field a prepared field: files, file_box and file_line by
+ *                          piece
+ * @return array piece => HTML
+ */
+function pg_bundle_form_file_html($order_item_id, array $field)
+{
+    $boxes = array();
+
+    foreach ($field['files'] as $piece => $file) {
+        $name = 'order_item_' . (int) $order_item_id . '_quantity_number_' . (int) $piece . '_form_field_' . (int) $field['id'];
+        $boxes[$piece] = ($file['html'] ?? '')
+            . '<input type="file" name="' . $name . '" id="' . $name . '" class="form-control"' . $field['file_box'][$piece]
+            . (($field['required'] && !$file) ? ' required' : '') . '>' . $field['file_line'][$piece];
+    }
+
+    return $boxes;
+}
+
+/**
+ * The forms of a line's parts on the designed Express Order, drawn as the
+ * line's own is.
+ *
+ * @param array  $item    a row of the widget's items, with its part_forms
+ * @param string $form_id the form the boxes post with
+ * @return string HTML, '' for a line without parts
+ */
+function pg_bundle_item_part_forms_html(array $item, $form_id)
+{
+    $html = '';
+
+    foreach (pg_bundle_line_forms(array('form' => 0) + $item, $item['part_forms'] ?? array()) as $form) {
+        if ($form['quantity'] > 0) {
+            // As many pieces as the save keeps.
+            $html .= _pg_render_cart_item_form_data((int) $item['item_id'], $form['product_id'],
+                pg_product_form_pieces($form['form_quantity_type'], $form['quantity'], 0), $form['part_name'], $form['form_quantity_type'], $form_id, $form['form_name']);
+        }
+    }
+
+    return $html;
 }
