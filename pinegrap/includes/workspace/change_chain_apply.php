@@ -232,7 +232,17 @@ function ws_change_chain_ready($step, $steps, $viewer)
     }
 
     $item['id'] = (int) ($made['new:step' . (int) $meta['on']] ?? 0);
-    $checked = ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    $ask = function () use ($item, $viewer, $step) {
+        return ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    };
+
+    // A job's step may name the pictures of that job.
+    if ((int) ($step['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $checked = ws_assist_picture_within((int) $step['assist_job_id'], $ask);
+    } else {
+        $checked = $ask();
+    }
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => !empty($checked['same']), 'step' => array('record_id' => $item['id']) + $step);

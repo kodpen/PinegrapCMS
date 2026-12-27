@@ -1792,7 +1792,16 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
                 $refusal = ws_assist_chain_refusal($job, $state, $args);
 
-                return ($refusal !== '') ? array('error' => $refusal) : ws_ai_propose_chain($row, $state, $args);
+                if ($refusal !== '') {
+                    return array('error' => $refusal);
+                }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                $args = ws_assist_picture_args($job, $args);
+
+                return isset($args['error']) ? $args : ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                    return ws_ai_propose_chain($row, $state, $args);
+                });
             }
 
             $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
@@ -1829,12 +1838,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refusal;
             }
 
-            // A picture it made or chose, by the job's own id (assist_picture.php).
+            // A picture it made, by the job's own id (assist_picture.php).
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-            $args = ws_assist_picture_args($row, $state, $job, $args);
+            $args = ws_assist_picture_args($job, $args);
 
             if (isset($args['error'])) {
-                return array('error' => $args['error']);
+                return $args;
             }
 
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
@@ -1984,7 +1993,6 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
     $chains = array_filter((array) $changes, function ($change) {

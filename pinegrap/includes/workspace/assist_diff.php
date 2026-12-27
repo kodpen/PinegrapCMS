@@ -699,6 +699,13 @@ function ws_assist_diff_data($viewer, $change_id)
     $type = (string) $change['record_type'];
     $tag = (string) ($types[$type]['tag'] ?? '');
     $hidden = !empty($entry['hidden']);
+
+    // The pictures the job puts on it, in words.
+    if (ws_change_job_pictures($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $change = ws_assist_picture_worded($viewer, array($change))[0];
+    }
+
     $record = (!$hidden && ((int) $change['record_id'] > 0)) ? ws_change_record($type, (int) $change['record_id']) : null;
     $ref = (!$hidden && ($tag !== '') && ((int) $change['record_id'] > 0)) ? (ws_refs_resolve($viewer, array(array('type' => $tag, 'id' => (int) $change['record_id'])))[$tag . ':' . (int) $change['record_id']] ?? null) : null;
     $known = is_array($ref) && !empty($ref['known']);
@@ -710,15 +717,6 @@ function ws_assist_diff_data($viewer, $change_id)
     // A decided proposal opened from its row still has its own place.
     if (!in_array((int) $change['id'], $ids, true)) {
         $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"));
-    }
-
-    // The pictures the job puts on it (assist_picture_card.php).
-    $pictures = array();
-
-    if (!$hidden && (strpos((string) $change['fields'], '"put"') !== false || preg_match('/"[mp][1-9]/', (string) $change['fields']))) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
-        $pictures = ws_assist_picture_sides($viewer, array($change))[(int) $change['id']] ?? array();
-        $change = ws_assist_picture_worded($viewer, array($change))[0];
     }
 
     $last = ws_assist_diff_last_edit($record);
@@ -748,7 +746,7 @@ function ws_assist_diff_data($viewer, $change_id)
         'rule'      => $hidden ? '' : ws_assist_diff_rule($lines, $type, $tag, (int) $change['record_id']),
         'status'    => (string) $change['status'],
         'warning'   => trim((((string) $change['status'] === 'pending') && !$hidden && ((string) ($change['error'] ?? '') !== '') ? lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . ' ' : '') . (string) ($entry['warning'] ?? '')),
-        'pictures'  => $pictures,
+        'fields'    => (string) $change['fields'],
         'choices_html' => (string) ($entry['choices_html'] ?? ''),
         'chosen'    => implode(' ', (array) ($entry['chosen'] ?? array())),
         'approvals' => (string) ($entry['approvals'] ?? ''),
@@ -835,16 +833,6 @@ function ws_assist_diff_html($data)
             // A language of a translation: its texts, folded (assist_translation.php).
             if (isset($tab['texts'])) {
                 $panes .= ws_assist_tr_pane_html($tab, $id, $index > 0);
-                continue;
-            }
-
-            $pictures = $data['pictures'][$tab['name']] ?? null;
-
-            // Pictures stand as pictures, old beside new.
-            if ($pictures !== null) {
-                $panes .= '<div class="ws-diff-pane" role="tabpanel" id="' . h($id) . '" data-field="' . h($tab['name']) . '"' . ($index ? ' hidden' : '') . '>'
-                    . '<div class="ws-diff-cols"><section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('On the site now')) . '</h6>' . ws_assist_picture_list_html($pictures['from']) . '</section>'
-                    . '<section class="ws-diff-col"><h6 class="pg-field-label">' . h(lang('The assistant\'s proposal')) . '</h6>' . ws_assist_picture_list_html($pictures['to']) . '</section></div></div>';
                 continue;
             }
 

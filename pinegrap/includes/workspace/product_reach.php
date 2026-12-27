@@ -479,7 +479,7 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
 
         // Those of the assistant's job whose change this is, by its own ids.
-        if (function_exists('ws_assist_picture_known') && preg_grep('/^[mp][1-9][0-9]*$/D', $names)) {
+        if (function_exists('ws_assist_picture_known') && preg_grep('/^m[1-9][0-9]*$/D', $names)) {
             $found = array_merge($found, ws_assist_picture_known());
         }
 
