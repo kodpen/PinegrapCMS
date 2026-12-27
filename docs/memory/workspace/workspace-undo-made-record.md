@@ -1,23 +1,22 @@
 ---
 name: workspace-undo-made-record
-description: Undo of a record an agent or an assistant's job made (agent_undo_made.php, #22293): which new records go back, what holds one, a page changed since, the order of "Undo this run"
+description: Undo of a new page an agent or a job made at once (page_new, #22293, PR #22294): its publishing taken back first, a page a person published, the order of "Undo this run"
 ---
 
-## Which new records can be undone?
-- A `create` of a kind with `delete` in its catalogue actions, at tier 2. `ws_agent_undo_reverse()` compares the fields that name a column and passes over those that name none (`page_new` has none that does), so the undo may be a `delete` with no fields.
-- `ws_agent_undo_kept_whole()` lists the kinds that answer as before, no Undo once a field names no column: `file` (a saved canvas: `agent-canvas-save.md`) and `task` (its steps are taken back from what the change kept, `task_whole.php`; a row that kept nothing is not).
-- #22293 opened `page_new`, `menu_item` and `folder`: none of their new records could be undone before, as one field names no column (`menu_id`, `parent_id`, every field of a page).
-- Money, stock and what writes to people are tier 3: no Undo, whatever the fields name.
+## Why had a new page no Undo?
+- `ws_agent_undo_reverse()` answers null at the first field that names no column, as there is nothing to compare; none of a new page's fields names one. "Undo this run" also went by the decision's time alone, and the page's publishing, applied inside the page's own write, can carry the older second: the page was then still on the site and refused.
 
-## What holds a new record?
-- "The record changed after this change, so it cannot be undone.": `ws_agent_undo_touched()` for the kinds deleted for good (contact, calendar event, own plan, menu item, folder), `ws_agent_undo_page_changed()` for a new page.
-- `ws_agent_undo_made_held()`: a menu item with items under it (its delete takes the branch), a new page a menu links to. A page on the site and one in the Recycle Bin are refused by `ws_assist_pn_check()`; a folder with something in it by its own delete.
+## Which new records go back now?
+- `ws_agent_undo_compares_nothing()`: a kind with `delete` none of whose fields names a column is undone as a `delete` with no fields, under its own check. `page_new` is the only such kind of the catalogue.
+- A kind with only some columnless fields stays without an Undo on what it made: `menu_item` (`menu_id`), `folder` (`parent_id`), `file` of a canvas (`agent-canvas-save.md`). A task's steps: `task_whole.php`.
 
-## When was a new page changed since?
-- When it was written at a moment the job does not explain: `page.page_timestamp`, `page_revisions.created_at` and the page's `audit_log` lines, later than the change's `decided_at` + 10 s.
-- Explained: the moments the same job's own changes of that page were applied and undone. Taking a page off the site stamps `page_timestamp`, so the stamp alone would refuse every published page; the revision still tells a person's save made before that.
+## How is a published new page undone?
+- First off the site, then to the Recycle Bin. `ws_agent_change_undo()` calls `ws_assist_pn_undo_publishing()`, which undoes each `page_publish` of that page the same proposal or job applied at once, as its own card's Undo does; both cards then read "Undone".
+- No half undo for a known reason: a site with no Recycle Bin, or a page an experiment holds, is refused before the page leaves the site.
+- A page a person put on the site is not taken off it: "This page is on the site now, so it is not taken back from here." (`ws_assist_pn_check()`).
+- A page edited since is not refused: the bin keeps the edit, as for the other kinds with a bin (`agent-tiers-hunt.md`).
 
 ## In which order does "Undo this run" go?
-- Newest first, and a record's creation after every other change of that record, whatever `decided_at` says (`ws_agent_undo_order()`): a new page's publishing is applied inside the page's own write, so it can carry the older second. Records are told apart by table and id, as `page_new` and `page_publish` are two kinds of one page.
+- Newest first, the records the run made last (`ORDER BY (action = 'create'), decided_at DESC, id DESC` in `ws_assist_undo_run()`), so a page's publishing goes before the page and both are counted.
 
 Related: docs/memory/workspace/agent-risk-tiers.md, docs/memory/workspace/workspace-flows-assist-applies.md, docs/memory/workspace/workspace-flows-assist-page-new.md

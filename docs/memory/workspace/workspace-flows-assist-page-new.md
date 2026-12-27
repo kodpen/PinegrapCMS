@@ -22,7 +22,7 @@ description: New page area of the assistant box (AB26, #13993): kinds page_new a
 
 ## Who applies, how is it undone?
 - A full designer (`pg_designer_is_full()`), a made page's folder theirs to edit; the proposal's folder must be one they may add pages to.
-- `page_publish` undo takes the page back to the drafts, `page_new` undo bins the draft, in that order: `workspace-undo-made-record.md`.
+- `page_new` undo takes the publishing its job made back first, then bins the page: `workspace-undo-made-record.md`.
 
 ## What does the drawer show?
 - `ws_assist_pn_diff()`, in `ws_assist_diff()`: title, "New page · /<address> · opens as a draft", pill "New"; "The page's content" (texts, the first bold, "and N more texts", "Form · <name>") beside "Page information" (Template, Title, Meta description: N characters, "In search: off (draft)"); "Publishing:", why, where it looked, the rule; foot "Approve and open the draft", "Edit" (title, meta description), "Dismiss", once applied "made as a draft" and the `open` link.

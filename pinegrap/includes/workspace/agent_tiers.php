@@ -567,8 +567,9 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
  * update written back from its before values, a new record deleted. Null when
  * the change cannot be undone: a tier 3 change (it was allowed as
  * irreversible), a kind that cannot delete what it made, or a field whose
- * value the record does not keep (nothing to compare it with). Pure but for
- * the catalogue.
+ * value the record does not keep (nothing to compare it with). A kind none of
+ * whose fields is kept in a column (a new page) has nothing to compare at all:
+ * what it made is deleted under its own check. Pure but for the catalogue.
  *
  * @param array      $row   ws_ai_changes
  * @param array|null $types
@@ -628,6 +629,10 @@ function ws_agent_undo_reverse($row, $types = null)
         return array('action' => ($action === 'create') ? 'delete' : 'update', 'fields' => array(), 'task' => $kept);
     }
 
+    if (($action === 'create') && ws_agent_undo_compares_nothing($kind)) {
+        return array('action' => 'delete', 'fields' => array());
+    }
+
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
     $out = array();
 
@@ -663,6 +668,26 @@ function ws_agent_undo_reverse($row, $types = null)
     }
 
     return array('action' => ($action === 'create') ? 'delete' : 'update', 'fields' => $out);
+}
+
+/**
+ * Whether no field of a kind names a column of its record, so a record it
+ * made cannot be laid against what was written. Pure.
+ *
+ * @param array $kind its entry of ws_change_types()
+ * @return bool
+ */
+function ws_agent_undo_compares_nothing($kind)
+{
+    $fields = (array) ($kind['fields'] ?? array());
+
+    foreach ($fields as $spec) {
+        if ((string) ($spec[3] ?? '') !== '') {
+            return false;
+        }
+    }
+
+    return !empty($fields);
 }
 
 /**
@@ -1005,6 +1030,15 @@ function ws_agent_change_undo($viewer, $change_id)
     $channel = $checked['channel'];
     $reverse = $checked['reverse'];
     $type = (string) $change['record_type'];
+
+    // A new page its own job put on the site comes off it first.
+    if (($type === 'page_new') && ($reverse['action'] === 'delete')) {
+        $held = ws_assist_pn_undo_publishing($viewer, $change);
+
+        if ($held !== '') {
+            return $fail($held);
+        }
+    }
 
     if (function_exists('ws_ai_voice_change')) {
         ws_ai_voice_change($change);

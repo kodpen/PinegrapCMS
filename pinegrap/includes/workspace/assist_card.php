@@ -1472,6 +1472,8 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, 
  * Undo this run (the done card and the job record): every change the job
  * applied that is still open is undone through ws_agent_change_undo() and
  * its checks, newest first, so a record changed twice goes back in order.
+ * The records it made go last: a new page's publishing is applied inside the
+ * page's own write and can carry the older time of the two.
  * One the check refuses (the record changed since, no right) is counted
  * with its reason.
  *
@@ -1494,7 +1496,7 @@ function ws_assist_undo_run($viewer, $job_id)
     $done = 0;
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'applied' AND applied_by_kind = 'assist'
-            ORDER BY decided_at DESC, id DESC") as $change) {
+            ORDER BY (action = 'create'), decided_at DESC, id DESC") as $change) {
         if (!ws_agent_undo_open($change, $now)) {
             continue;
         }

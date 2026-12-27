@@ -13,7 +13,7 @@ description: An agent saves a canvas into Files (POST messages/{id}/canvas/save)
 - A save is a change of the `file` kind, action `create` (create-only fields `canvas`, `name`, `format`; with `folder_id`, `description`), so it takes the one proposal route: the route builds the change (`ws_canvas_save_change()`), checks it with `ws_changes_input()`, stores it with `ws_proposal_store()` and runs `ws_agent_apply_within_tier()`.
 - The kind carries `create_reversible` (its create-only fields count as fields), but its `folder_id` is tier 3 (who may open the file), so a save with one is tier 3.
 - Tier 3: applied at once, the decision under the message names the file (`<#file:id>`); the answer gives `saved: true`, file_id, file_name, file_url. Below: a card the person applies (`saved: false`).
-- No Undo on the card: `file` is a kind `ws_agent_undo_kept_whole()` names, and `canvas` and `format` name no column. The decision then says "Applied at once within the tier this channel allows …" without the 7 days (`ws_change_apply()`).
+- No Undo on the card: `ws_agent_undo_reverse()` needs a column for every field, and `canvas` and `format` have none. The decision then says "Applied at once within the tier this channel allows …" without the 7 days (`ws_change_apply()`).
 - The same change can be proposed through `workspace.changes.propose` ({type: file, action: create, fields: {canvas, folder_id, format, …}}) and by the assistants in their answers.
 
 ## What is refused?
