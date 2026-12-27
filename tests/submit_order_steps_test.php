@@ -57,6 +57,22 @@ function test_submit_steps_a_guest_order_takes_and_fills_its_contact()
 	pg_assert_same(array('joins 3 to 21', 'tax number of 7', 'mail from  to ann@example.com', 'consent 3 true'), $checkouts['express']['new']['steps']);
 }
 
+// The first submit that fills a new contact announces it, once.
+function test_submit_steps_a_new_contact_is_announced_once()
+{
+	$announced = _submit_steps_run(false)['announced'];
+	$line = array('announces 3 ann@example.com');
+	pg_assert_same(array($line, array()), $announced['whole']);
+	pg_assert_same(array(array(), $line, array()), $announced['refused first']);
+
+	foreach (array('submit_order.php', 'express_order.php', 'billing_information.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$at = strpos($source, 'pg_checkout_contact_announce(');
+		pg_assert_true(($at !== false) && ($at > strpos($source, 'pg_checkout_contact_write(')), $file . ': once it is filled in');
+		pg_assert_same(0, substr_count($source, 'pg_announce_contact_created('), $file);
+	}
+}
+
 function test_submit_steps_a_signed_in_buyer_keeps_the_own_contact()
 {
 	foreach (_submit_steps_run(true)['checkouts'] as $door => $cases) {

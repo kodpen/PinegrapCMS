@@ -276,3 +276,26 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
 
     return null;
 }
+
+/**
+ * Announces a contact a checkout made (customer.created), once and only when
+ * the billing block that filled it was whole, so a receiver that fetches the
+ * customer gets a real one. A submit takes its contact before it checks the
+ * form: one it made and then refused waits in the visitor's session.
+ *
+ * @param int|string $contact_id
+ * @param bool       $made           pg_checkout_contact_take(): the contact is new
+ * @param bool       $billing_whole  the billing block was complete
+ * @return void
+ */
+function pg_checkout_contact_announce($contact_id, $made, $billing_whole)
+{
+    if ($made) {
+        $_SESSION['ecommerce']['contact_to_announce'] = (int) $contact_id;
+    }
+
+    if ($billing_whole && ((int) ($_SESSION['ecommerce']['contact_to_announce'] ?? 0) === (int) $contact_id)) {
+        unset($_SESSION['ecommerce']['contact_to_announce']);
+        pg_announce_contact_created((int) $contact_id);
+    }
+}

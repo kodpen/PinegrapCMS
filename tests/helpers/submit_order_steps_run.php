@@ -97,6 +97,7 @@ function pg_email_move_waiting_mail($old, $new) { db::$steps[] = 'mail from ' . 
 function pg_consent_checkout_sms_answers() { return array(); }
 function pg_checkout_sms_answers() { return array(); }
 function pg_consent_log_checkout($email, $user_id, $contact_id, $answered) { db::$steps[] = 'consent ' . $contact_id . ' ' . $answered; }
+function pg_announce_contact_created($id) { db::$steps[] = 'announces ' . $id . ' ' . (string) db("SELECT email_address FROM contacts WHERE id = '" . $id . "'"); }
 function pg_checkout_fill_contact_tax($id, $number, $office, $country, $user_id, $audit) { db::$steps[] = 'fills tax ' . $number . ($audit ? ' traced' : ''); }
 function pg_checkout_fill_contact_phone($id, $phone, $drawn, $user_id, $audit) { db::$steps[] = 'fills phone ' . $phone . ($audit ? ' traced' : ''); }
 function pg_checkout_opt_in_alone($form, $id, $made, $user_id, $audit) { db::$steps[] = 'answers alone' . ($made ? ' new' : '') . ($audit ? ' traced' : ''); }
@@ -206,6 +207,26 @@ foreach (array('submit', 'express') as $door) {
 			'gone'                => checkout($door, '', '', 99, $box),
 		);
 }
+
+// The submits of one visit: each finds the contact as the one before left it.
+function visit(array $submits)
+{
+	fresh();
+	$told = array();
+
+	foreach ($submits as $whole) {
+		$form = new liveform(array('billing_email_address' => $whole ? 'ann@example.com' : ''));
+		$taken = pg_checkout_contact_take(7, '', '', false);
+		db::$steps = array();
+		pg_checkout_contact_write(7, $taken['contact_id'], '', $taken['made'], '1', false, $form, false);
+		pg_checkout_contact_announce($taken['contact_id'], $taken['made'], $whole);
+		$told[] = array_values(preg_grep('/^announces/', db::$steps));
+	}
+
+	return $told;
+}
+
+$out['announced'] = array('whole' => visit(array(true, true)), 'refused first' => visit(array(false, true, true)));
 
 // The lines: two, the first of a product that is off and the second one that requires another.
 function lines(array $says = array(), $returned = false, $off = false)
