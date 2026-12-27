@@ -22,6 +22,13 @@ description: When a side read may go through a list it went through already: for
 - Where the question names a field that only the record has, the list's sheet says so in `the_question_names` (`ws_side_read_named()`), and it is told to name all the fields at once. The line is about 100 characters; giving a product's long texts a place among the first fields would be about 530, in every sheet.
 - `fields` is understood as a list, as words with commas and as JSON text.
 
+## Why does the reader trust its notes once the rows are gone?
+- The sentence in the rows' place says that they were shown there, with which fields, and that the notes that follow were written from them and stand. The end of the list, a refused second read, the notes after a fold and the reader's first message say the same; the request is told it before the reader's summary.
+- With a bare "Put away: 22 rows" the reader took 22 right notes for made up and took them back, three times out of three; the request answered from eight rows (#21921).
+
+## And more than twelve fields?
+- One pass reads twelve (`WS_SIDE_READ_FIELDS`), those not read yet first; id and name do not count. The others are named with the first rows (`left_out_fields`) and at the end of the pass (`not_read_yet`), as the first rows are put away by then. The same call again reads them alone. Before, they were dropped without a word (#21922).
+
 ## Why was it changed?
 - #21911 (PR #21913): the reader read 121 products by `short_description`, saw that it was the wrong field and was refused the list for `full_description`: no answer after 140,000 to 386,000 tokens.
 
