@@ -397,7 +397,7 @@ function pg_booking_pay_html()
           . get_token_field() . '<input type="hidden" name="pg_booking_pay" value="1">'
           . '<input type="hidden" name="pg_booking_pay_booking" value="' . (int) $pending['booking_id'] . '">'
           . '<input type="hidden" name="pg_booking_pay_page" value="' . h((string) ($pending['page'] ?? '')) . '">'
-          . '<p>' . h(lang('A deposit is asked for this service. Your time is kept while you pay.')) . '</p>';
+          . '<p>' . h(pg_booking_pay_line(db_item("SELECT status, hold_until, start_at FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1"), time())) . '</p>';
 
     if ((string) ($order['transaction_id'] ?? '') !== '') {
         $html .= '<div class="alert alert-info" role="status">' . h(lang('If you have just paid, the payment may take a moment to be confirmed. Reload this page before paying again.')) . '</div>';
@@ -416,6 +416,29 @@ function pg_booking_pay_html()
     return $html . $step
          . (($methods !== array()) ? '<button type="submit" class="btn btn-primary">' . h(lang('Pay')) . '</button>' : '')
          . '</form>';
+}
+
+/**
+ * The line over the deposit's payment. Once the hold ran out nothing keeps
+ * the time: it is named, and Pay tries to hold it again before it charges
+ * (pg_booking_pay_keep_hold()).
+ *
+ * @param array|null $row bookings row: status, hold_until, start_at
+ * @param int        $now
+ * @return string
+ */
+function pg_booking_pay_line($row, $now)
+{
+    if (!is_array($row) || !pg_booking_deposit_lapsed($row, $now)) {
+        return lang('A deposit is asked for this service. Your time is kept while you pay.');
+    }
+
+    $zone = pg_booking_widget_policy()['zone'];
+    $start = (new DateTime('@' . (int) $row['start_at']))->setTimezone(new DateTimeZone($zone));
+
+    // Noon of the day in the server's own zone, which the long date reads.
+    return lang(array('string' => 'We no longer keep {var:1} for you: the time to pay ran out. When you press Pay, we try to keep it again before anything is charged.',
+        'vars' => array(_pg_sw_long_date(strtotime($start->format('Y-m-d') . ' 12:00:00')) . ' ' . pg_booking_time_label((int) $row['start_at'], $zone))));
 }
 
 /* ---------------------------------------------------------------------------
@@ -740,13 +763,17 @@ function pg_booking_pay_return()
  * was not the open one, the payment still open (its markup and its time, which
  * Back gives back), its end (the booking's closing words) or nothing.
  *
+ * @param bool $waiting the page was opened at its plain address by a browser
+ *                      with a payment waiting: an open payment is answered
+ *                      while its hold lives alone, and a refusal is left to
+ *                      the page it is meant for
  * @return array
  */
-function pg_booking_pay_state_request()
+function pg_booking_pay_state_request($waiting = false)
 {
     pg_widget_load('booking');
 
-    if (!empty($_SESSION['software']['booking_pay_refused'])) {
+    if (!$waiting && !empty($_SESSION['software']['booking_pay_refused'])) {
         unset($_SESSION['software']['booking_pay_refused']);
 
         return array('ok' => true, 'state' => 'other_window', 'message' => lang('Nothing was charged: the payment on this page is no longer open. Please pick a time again, or go on in the window where you picked another time.'));
@@ -759,6 +786,10 @@ function pg_booking_pay_state_request()
 
         if (is_array($order) && ($order['status'] === 'incomplete')) {
             $row = db_item("SELECT service_id, staff_id, status, order_id, paid_at, start_at, hold_until FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1");
+
+            if ($waiting && (!is_array($row) || ($row['status'] !== 'held') || pg_booking_deposit_lapsed($row, time()))) {
+                return array('ok' => true, 'state' => 'none');
+            }
 
             return array('ok' => true, 'state' => 'open', 'pay' => array('html' => pg_booking_pay_html()),
                 'hold' => is_array($row) ? array('service' => (int) $row['service_id'], 'staff' => (int) $row['staff_id'], 'start' => (int) $row['start_at']) : null,

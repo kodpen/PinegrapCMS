@@ -909,7 +909,7 @@
     //   options.onPick(iso)    a day was clicked
     //   options.onMonth(month) another month is shown ('YYYY-MM')
     // Returns { calendar, days(list), destroy() }; days() swaps the days that
-    // can be picked and keeps the month shown.
+    // can be picked and keeps the month shown and a picked day still free.
     function month(el, options) {
         var o = options || {}, target = document.createElement('div'), theme = themeOf(el), calendar = null, stop = null;
         el.appendChild(target);
@@ -975,8 +975,12 @@
         return {
             calendar: calendar,
             days: function (list) {
+                var free = list || [];
                 calendar.set({
-                    enableDates: list || [],
+                    enableDates: free,
+                    selectedDates: (calendar.context.selectedDates || []).filter(function (iso) {
+                        return free.indexOf(iso) !== -1;
+                    }),
                     disableAllDates: true,
                     selectedYear: calendar.context.selectedYear,
                     selectedMonth: calendar.context.selectedMonth

@@ -315,3 +315,38 @@ function test_booking_deposit_pay_open_payment_names_its_time()
 	$resume = substr($script, strpos($script, 'Widget.prototype.resume'));
 	pg_assert_contains("summary.hidden = when === '';", $resume, 'no empty box without a time');
 }
+
+// Opened at the page's plain address, the widget is told of a payment only
+// while the time is held, and does not use up a refusal meant for another page.
+function test_booking_deposit_pay_waiting_is_told_while_the_hold_lives()
+{
+	$kept = $_SESSION ?? null;
+	$_SESSION = array('software' => array('booking_pay_refused' => true));
+	$plain = pg_booking_pay_state_request(true);
+	$left = !empty($_SESSION['software']['booking_pay_refused']);
+	$_SESSION = $kept;
+
+	pg_assert_same(array('ok' => true, 'state' => 'none'), $plain);
+	pg_assert_true($left, 'the refusal waits for its own page');
+
+	$state = pg_test_function_source('pg_booking_pay_state_request');
+	$asked = strpos($state, 'if ($waiting && (!is_array($row)');
+	pg_assert_true(($asked !== false) && ($asked < strpos($state, 'pg_booking_pay_html()')), 'asked before the payment is drawn, which says a refusal once');
+	pg_assert_contains("pg_booking_pay_state_request(!empty(\$request['waiting']))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_slots.php'));
+}
+
+// Over a payment whose hold ran out nothing says that the time is kept.
+function test_booking_deposit_pay_line_is_true_after_the_hold()
+{
+	$row = array('status' => 'held', 'hold_until' => 2000, 'start_at' => 1798621200);
+
+	pg_assert_contains('Your time is kept while you pay.', pg_booking_pay_line($row, 1999));
+	pg_assert_contains('Your time is kept while you pay.', pg_booking_pay_line(null, 1999));
+
+	foreach (array($row, array('status' => 'cancelled') + $row) as $lapsed) {
+		$line = pg_booking_pay_line($lapsed, 2001);
+		pg_assert_contains('We no longer keep', $line);
+		pg_assert_contains('2026', $line, 'the day is named');
+		pg_assert_false(strpos($line, '{var') !== false);
+	}
+}

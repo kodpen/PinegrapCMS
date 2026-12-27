@@ -23,8 +23,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_booking.php');
 
 // Runs one scenario against the widget and gives what it returned; null
 // when Node is not there. calls holds the requests in the order sent;
-// answer(n, data) and lose(n) end one of them.
-function booking_slow_line_run($scenario)
+// answer(n, data) and lose(n) end one of them. $before runs ahead of the
+// widget, on a page nobody has pressed yet.
+function booking_slow_line_run($scenario, $before = null)
 {
 	$out = array();
 	$code = 1;
@@ -84,8 +85,8 @@ function held(label) { return { ok: true, hold: { until: 1, label: label }, visi
 JS;
 
 	$file = tempnam(sys_get_temp_dir(), 'pgbookslow');
-	file_put_contents($file, $page . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js') . "\n"
-		. "(async function () {\n await act('service', { 'data-pg-booking-service': '1' });\n" . $scenario . "\n})().then(function (r) { console.log(JSON.stringify(r)); });\n");
+	file_put_contents($file, $page . "\n" . $before . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js') . "\n"
+		. "(async function () {\n" . (($before === null) ? "await act('service', { 'data-pg-booking-service': '1' });\n" : '') . $scenario . "\n})().then(function (r) { console.log(JSON.stringify(r)); });\n");
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	unlink($file);
@@ -295,6 +296,61 @@ function test_booking_back_from_a_payment_opened_again_names_its_time()
 	}
 
 	pg_assert_same(array('step_details', array('action' => 'release', 'service' => 1, 'staff' => 5, 'start' => 2000), 'step_service'), $got);
+}
+
+// A browser with a storage of its own, and what stands in it.
+function booking_waiting_page($mark)
+{
+	return "var store = {}; window.localStorage = { getItem: function (k) { return k in store ? store[k] : null; }, setItem: function (k, v) { store[k] = String(v); }, removeItem: function (k) { delete store[k]; } };
+		var focused = 0; parts.form.parentNode = { insertBefore: function () {} }; El.prototype.focus = function () { focused++; };
+		var mark = " . $mark . "; if (mark) { store.pg_booking_payment = JSON.stringify(mark); }";
+}
+
+function test_booking_payment_waiting_shows_on_a_plain_opening()
+{
+	$live = booking_waiting_page('{ service: 1, staff: 5, start: 2000, until: Date.now() + 60000 }');
+	$open = "{ ok: true, state: 'open', pay: { html: '' }, hold: { service: 1, staff: 5, start: 2000 }, when: { day: '2026-11-04', label: '10:00' } }";
+	$got = booking_slow_line_run("
+		await answer(find('payment'), " . $open . "); var step = shown();
+		var kept = 'pg_booking_payment' in store, still = focused; await act('back');
+		return [find('payment').body, step, still, kept, find('release').body.start, 'pg_booking_payment' in store, shown()];", $live);
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('action' => 'payment', 'waiting' => true), 'step_details', 0, true, 2000, false, 'step_service'), $got, 'the payment opens without taking the focus, and Back ends it');
+
+	$none = 'await tick(); return [calls.length, Object.keys(store).length, shown()];';
+	pg_assert_same(array(0, 0, 'step_service'), booking_slow_line_run($none, booking_waiting_page('null')), 'no mark, no request');
+	pg_assert_same(array(0, 0, 'step_service'), booking_slow_line_run($none, booking_waiting_page('{ service: 1, staff: 5, start: 2000, until: Date.now() - 1 }')), 'a hold that ran out asks nothing and leaves nothing');
+	pg_assert_same(array(0, 1, 'step_service'), booking_slow_line_run($none, booking_waiting_page('{ service: 9, staff: 5, start: 2000, until: Date.now() + 60000 }')), 'a widget without the service leaves it to its own page');
+	pg_assert_same(0, booking_slow_line_run('await tick(); return calls.length;', "Object.defineProperty(window, 'localStorage', { get: function () { throw new Error('refused'); } });"), 'a browser that refuses its storage');
+
+	pg_assert_same(array('step_service', 0, ''), booking_slow_line_run("await answer(find('payment'), { ok: true, state: 'none' }); return [shown(), Object.keys(store).length, parts.status.textContent];", $live), 'nothing open any more');
+	pg_assert_same(array('step_service', 1, ''), booking_slow_line_run("await lose(find('payment')); return [shown(), Object.keys(store).length, parts.status.textContent];", $live), 'a lost line says nothing about a question the visitor did not ask');
+
+	$pick = "await act('service', { 'data-pg-booking-service': '1' }); picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two()); await press(parts.times.children[0]);";
+	pg_assert_same(array('step_when', 0), booking_slow_line_run($pick . ' await answer(find("payment"), ' . $open . '); return [shown(), Object.keys(store).length];', $live), 'a time picked meanwhile wins');
+}
+
+function test_booking_payment_marks_its_browser()
+{
+	$got = booking_slow_line_run("
+		await act('service', { 'data-pg-booking-service': '1' }); picker.onPick('2026-11-04'); await tick(); await answer(find('day'), two());
+		await press(parts.times.children[1]); await answer(find('hold'), held('10:00')); var before = Object.keys(store).length;
+		root.on.submit({ target: parts.form, preventDefault: function () {} }); await tick();
+		await answer(find('confirm'), { ok: true, status: 'pay', pay: { html: '' } });
+		var mark = JSON.parse(store.pg_booking_payment), left = Math.round((mark.until - Date.now()) / 60000);
+		store = {}; var form = new El('pay'); form.attrs['data-pg-booking-pay'] = ''; root.on.submit({ target: form });
+		var again = JSON.parse(store.pg_booking_payment).start;
+		await act('back'); return [before, mark.service, mark.staff, mark.start, left, again, Object.keys(store).length, count('day')];", booking_waiting_page('null'));
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(0, 1, 5, 2000, 10, 2000, 0, 2), $got, 'marked when the payment opens and at each Pay; Back takes the mark away and reads the times again');
 }
 
 function test_booking_payment_of_another_tab_is_told_and_opens_nothing()

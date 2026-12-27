@@ -144,7 +144,7 @@ try {
     }
 
     if ($action === 'payment') {
-        booking_slots_answer(pg_booking_pay_state_request());
+        booking_slots_answer(pg_booking_pay_state_request(!empty($request['waiting'])));
     }
 
     if ($action === 'confirm') {
