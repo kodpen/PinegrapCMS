@@ -1,6 +1,6 @@
 ---
 name: page-cache-classic-pages
-description: Classic catalog, product, custom form, calendar and event pages and the comment form on a page the page cache keeps: marks, the question in a layout, "Back" from the browser tab, what stays in the session
+description: Page cache on classic catalog, product, form, calendar and event pages and the comment form: the question in a layout, "Back" kept by the browser tab, what stays in the session
 module: page_cache_catalog, page_cache_forms, page_cache_event
 ---
 
@@ -16,7 +16,8 @@ module: page_cache_catalog, page_cache_forms, page_cache_event
 - The answer box in a copy is neither read-only nor disabled: classic themes draw such a box transparent, and on a dark footer it was gone. It only is not `required` until the question comes (`data-pg-required`).
 
 ## How does "Back" work in the classic shop?
-- Drawn as ever, each item link carries `previous_url_id`, a line of the session's own list of addresses: no copy could be shared, and a product opened from the catalog has a query. With the setting on, a visitor who is not signed in gets plain links; the page's script keeps in the tab's `sessionStorage` (`pg_catalog_back`, the last fifty) which page led where, and shows the button there (`includes/fn/page_cache_catalog.php`). Without scripts there is no button; the catalog's menu form keeps none either.
+- Drawn as ever, each item link carries `previous_url_id`, a line of the session's own list of addresses: no copy could be shared, and a product opened from the catalog has a query.
+- With the setting on, a visitor who is not signed in gets plain links; the page's script keeps in the tab's `sessionStorage` (`pg_catalog_back`, the last fifty) which page led where, and shows the button there (`includes/fn/page_cache_catalog.php`). Without scripts there is no button; the catalog's menu form keeps none either.
 - A calendar page writes its address once the page is read: on the sample site every page shows a small calendar, and the event page overwrote the way back with itself.
 
 ## What did classic pages leave in the session?
