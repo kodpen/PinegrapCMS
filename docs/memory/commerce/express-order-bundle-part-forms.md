@@ -14,7 +14,7 @@ module: bundle_part_forms
 - The template's `file upload` case prints only what the caller gives as `file_html`. A product's own File Upload field is still not drawn by the starter custom layout.
 
 ## How often is a part's form asked?
-- Sets times pieces in a set, or once a line where the form is asked once. Above 100 the page draws and keeps the pieces 1 to 100, and the order goes through with no form for the rest (tried with 102 pieces); the refusal comes with the carts.
+- Sets times pieces in a set, or once a line where the form is asked once. More than 100 pieces of a part are refused where the quantity is written, and once more at the submit ([[cart-bundle-part-forms]]).
 
 ## Which posted fields are taken?
 - Only those of the set's own form and of the forms the parts ask now: the save goes over the fields it reads by product, never over the posted names. Another part's field, a field on the wrong line and a piece the line does not hold are ignored (tried on a sandbox, confirmed 1, 2026-12-26).
@@ -26,4 +26,4 @@ module: bundle_part_forms
 
 Pinned by `tests/bundle_part_forms_asked_test.php`.
 
-Related: [[product-bundle-parts-forms]], [[cart-product-form-file-field]]
+Related: [[product-bundle-parts-forms]], [[cart-bundle-part-forms]], [[cart-product-form-file-field]]
