@@ -415,8 +415,13 @@
 
         // The open tab read again behind what stands over it: the keyboard's
         // row keeps the focus, and an open drawer takes what changed, but for
-        // what is typed in it.
+        // what is typed in it. In a drawer that is closed nothing is asked: it
+        // is drawn anew when it is opened.
         function again() {
+            if (!root.getClientRects().length) {
+                return;
+            }
+
             var row = root.contains(document.activeElement) ? document.activeElement.closest('.ws-memory-row') : null;
             var id = row ? row.getAttribute('data-ws-memory-id') : '';
 
