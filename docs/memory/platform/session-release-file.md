@@ -18,4 +18,7 @@ module: session_release
 - `tests/address_service_session_test.php` runs each page in a PHP process of its own with a faked `init.php` that loads what the page is given in place of the database, a faked provider answer and a real file session. It checks the status and the JSON, that the lock is free while the provider is asked, and what the stored session holds afterwards: this request's own writes and another request's.
 - A provider that does not answer: status 200, `{"ok": false, "suggestions": []}`.
 
+## Which panel requests must let the session go?
+- Each one that calls an outside service: the rule and the pages are in `outside-call-session-release.md`.
+
 Related: docs/memory/platform/settings-pane-session-release.md, docs/memory/platform/session-lock-light-requests.md, docs/memory/commerce/address-autocomplete-hunt.md, docs/memory/platform/place-coordinates.md
