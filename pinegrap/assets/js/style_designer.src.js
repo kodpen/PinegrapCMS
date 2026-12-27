@@ -36209,6 +36209,10 @@ const StyleDesigner = (function () {
                 if (w.__pgConsoleMute) { if (ev.preventDefault) ev.preventDefault(); return; }
                 var t = ev.target;
                 if (t && t !== w && t.nodeType === 1) {
+                    // An empty address (<img src="">) asks for no file, while
+                    // the property answers the document's own address.
+                    var given = t.getAttribute(t.src === undefined ? 'href' : 'src');
+                    if (!t.currentSrc && given !== null && !given.trim()) return;
                     var url = t.currentSrc || t.src || t.href || '';
                     if (url) send({ level: 'error', kind: 'load', text: '', url: String(url), line: 0, status: status(String(url)) });
                     return;
