@@ -1,5 +1,5 @@
 ---
-name: site-keeper-record
+name: site-keeper-row
 description: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
 ---
 
