@@ -117,6 +117,7 @@ pg_test_stand_in_files(array('/includes/workspace/model_test_jobs.php', '/includ
 require PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ai_quota.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/ai.php';
+require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/message_refs.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/ai_product_pictures.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php';
