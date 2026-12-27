@@ -851,6 +851,8 @@ function ws_assist_areas_offer($viewer)
         $never[] = array('type' => (string) $entry['type'], 'id' => (int) $entry['id'], 'label' => $ref ? (string) $ref['label'] : '#' . (int) $entry['id']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making_server.php');
+
     return array(
         'areas'    => $areas,
         'levels'   => ws_assist_levels_offered(),
@@ -859,6 +861,8 @@ function ws_assist_areas_offer($viewer)
         'ceiling'  => (string) $site['ceiling'],
         'never'    => $never,
         'folders'  => ws_assist_folders_offered($viewer),
+        // Why "Pictures and designs" makes none on this server, '' where it does.
+        'makes_closed' => ws_assist_making_offer_text(),
         // The languages translations may be narrowed to.
         'languages' => ws_assist_tr_languages_offered(),
         // The new page area's template pages and "May publish" (assist_page_new.php).

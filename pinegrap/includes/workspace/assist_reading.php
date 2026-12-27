@@ -333,8 +333,9 @@ function ws_assist_reading_pick($tools, $state)
         }
     }
 
+    // A group's short list, but for a tool this job is not given.
     foreach ($left as $key => $names) {
-        $left[$key] = $groups[$key]['named'] ?? $names;
+        $left[$key] = array_values(array_intersect($groups[$key]['named'] ?? $names, $names)) ?: $names;
     }
 
     if (!empty($left)) {
