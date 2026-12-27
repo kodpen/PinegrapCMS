@@ -32,59 +32,26 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
    --------------------------------------------------------------------------- */
 
 /**
- * The folder a cover is saved in, of those the person may edit: the first
- * one visitors may open, else the first. Pure.
- *
- * @param int[]    $folders  in the order they are wanted
- * @param callable $editable folder id => bool
- * @param callable $open     folder id => bool
- * @return int 0 for none
- */
-function ws_change_cover_folder_pick($folders, $editable, $open)
-{
-    $may = array_values(array_filter(array_map('intval', (array) $folders), function ($id) use ($editable) {
-        return ($id > 0) && $editable($id);
-    }));
-
-    foreach ($may as $id) {
-        if ($open($id)) {
-            return $id;
-        }
-    }
-
-    return $may ? $may[0] : 0;
-}
-
-/**
- * Whether visitors may open a folder's files.
- *
- * @param int $folder_id
- * @return bool
- */
-function ws_change_cover_folder_open($folder_id)
-{
-    $tree = pg_folder_access_tree();
-
-    return in_array((int) $folder_id, array_map('intval', pg_folder_public_ids($tree['rows'], $tree['bin'])), true);
-}
-
-/**
- * The folder a record's cover is saved in: the applications' folder, where
- * POST /files/drawings files a picture too, else the form's own.
+ * The folder a record's cover is saved in: the first one whose files every
+ * visitor opens and the person may add to, of the applications' folder,
+ * where POST /files/drawings files a picture too, and the form's own.
  *
  * @param array $viewer
  * @param int   $page_id the form's page
- * @return int 0 when the person may add files to neither
+ * @return int 0 for none
  */
 function ws_change_cover_folder($viewer, $page_id)
 {
-    return ws_change_cover_folder_pick(
-        array(pg_default_upload_folder('api_upload_folder_id'), db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'")),
-        function ($id) use ($viewer) {
-            return !pg_folder_binned($id) && pg_folder_edit_access($id, (int) $viewer['id'], (int) $viewer['role']);
-        },
-        'ws_change_cover_folder_open'
-    );
+    $tree = pg_folder_access_tree();
+    $open = array_map('intval', pg_folder_public_ids($tree['rows'], $tree['bin']));
+
+    foreach (array(pg_default_upload_folder('api_upload_folder_id'), db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'")) as $id) {
+        if (in_array((int) $id, $open, true) && !pg_folder_binned((int) $id) && pg_folder_edit_access((int) $id, (int) $viewer['id'], (int) $viewer['role'])) {
+            return (int) $id;
+        }
+    }
+
+    return 0;
 }
 
 /**
@@ -105,7 +72,7 @@ function ws_change_cover_refusal($viewer, $message_id, $page_id)
         return lang('canvas is the id of a message that carries a canvas.');
     }
 
-    return (ws_change_cover_folder($viewer, $page_id) > 0) ? '' : lang('You may not add files to the folder a new picture goes into, so the canvas cannot be saved as one.');
+    return (ws_change_cover_folder($viewer, $page_id) > 0) ? '' : lang('There is no folder open to visitors that you may add files to, so the canvas cannot be saved as a picture for this record.');
 }
 
 /* ---------------------------------------------------------------------------
@@ -317,9 +284,6 @@ function ws_change_cover_notes($file, $user_id, $page_id)
         $folder = $viewer ? ws_change_cover_folder($viewer, $page_id) : 0;
         $rows[] = array('name' => 'canvas_saved', 'label' => lang('Saved in'), 'from' => '', 'to' => (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder . "'"), 'html' => '');
 
-        if (($folder > 0) && !ws_change_cover_folder_open($folder)) {
-            $rows[] = ws_cp_closed_row();
-        }
     }
 
     if ($words > 0) {

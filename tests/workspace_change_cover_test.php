@@ -65,25 +65,6 @@ function test_ws_change_cover_waits_for_a_person()
 	}
 }
 
-// Of the folders the person may edit, one visitors may open comes first.
-function test_ws_change_cover_folder()
-{
-	$all = function () {
-		return true;
-	};
-	$is = function ($id) {
-		return function ($folder) use ($id) {
-			return $folder === $id;
-		};
-	};
-
-	pg_assert_same(4, ws_change_cover_folder_pick(array(4, 7), $all, $all), 'the first');
-	pg_assert_same(7, ws_change_cover_folder_pick(array(4, '7'), $all, $is(7)), 'the open one');
-	pg_assert_same(4, ws_change_cover_folder_pick(array(4, 7), $all, $is(9)), 'none is open');
-	pg_assert_same(7, ws_change_cover_folder_pick(array(4, 7), $is(7), $is(4)), 'the one that may be edited');
-	pg_assert_same(0, ws_change_cover_folder_pick(array(0, null, 4), $is(9), $all), 'none');
-}
-
 // Texts of a drawing are counted; text layers, empty and hidden ones not.
 function test_ws_change_cover_words_inside()
 {
@@ -139,6 +120,7 @@ function test_ws_change_cover_applied()
 	pg_assert_same(array(90 => 'Cover.png'), $out['laid']['covers']);
 	pg_assert_contains('Cover.png', $out['laid']['said']);
 	pg_assert_same(array('format' => 'png', 'folder' => 4), $out['saved'], 'with its layers, in the open folder');
+	pg_assert_same(array(4, 7, 0, 0), $out['folders'], 'open to visitors and the person\'s: the applications\', the form\'s, neither closed nor another\'s');
 	pg_assert_true(isset($out['pending']['error']) && !isset($out['pending']['fields']), 'not drawn yet');
 	pg_assert_same(1, $out['drawn'], 'the server was asked to draw it');
 	pg_assert_same(array('A canvas', 'A canvas. 1 text'), $out['said'], 'told without its name, with the texts of its drawing');

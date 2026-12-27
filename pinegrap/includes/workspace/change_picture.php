@@ -873,16 +873,6 @@ function ws_cp_closed_rows($file_id)
         return array();
     }
 
-    return array(ws_cp_closed_row());
-}
-
-/**
- * The card row that says so.
- *
- * @return array
- */
-function ws_cp_closed_row()
-{
-    return array('name' => 'file_closed', 'label' => lang('Visitors'), 'from' => '',
-        'to' => lang('This file is in a folder that is closed to visitors: they will not see it. The folder stays closed.'), 'html' => '');
+    return array(array('name' => 'file_closed', 'label' => lang('Visitors'), 'from' => '',
+        'to' => lang('This file is in a folder that is closed to visitors: they will not see it. The folder stays closed.'), 'html' => ''));
 }

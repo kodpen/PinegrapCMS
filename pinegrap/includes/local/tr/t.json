@@ -12312,6 +12312,7 @@
     "There is no file named {var:1} in the Files library.": "Dosya kitaplığında {var:1} adında bir dosya yok.",
     "There is no file to move into — create a new CSS file.": "Aktarılacak dosya yok — yeni bir CSS dosyası oluşturun.",
     "There is no folder in the file manager you can open.": "Dosya yöneticisinde açabileceğiniz bir klasör yok.",
+    "There is no folder open to visitors that you may add files to, so the canvas cannot be saved as a picture for this record.": "Ziyaretçilere açık olup dosya ekleyebileceğiniz bir klasör yok; bu yüzden tuval bu kaydın resmi olarak kaydedilemez.",
     "There is no folder with that id.": "Bu numarayla bir klasör yok.",
     "There is no folder you can save into.": "Kaydedebileceğiniz bir klasör yok.",
     "There is no following here. Open their profile to see every post they shared, or save a post to come back to it.": "Burada takip yoktur. Paylaştığı tüm gönderileri görmek için profilini açın ya da sonra dönmek için bir gönderiyi kaydedin.",

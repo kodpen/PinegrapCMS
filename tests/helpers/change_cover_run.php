@@ -22,16 +22,18 @@ error_reporting(E_ALL);
 ini_set('display_errors', '1');
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 
+$cover_open = array(4, 7);
+$cover_edits = array(4, 7);
 $cover_drawn = 0;
 $cover_saved = array();
 $cover_forgotten = array();
 
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function pg_folder_access_tree() { return array('rows' => array(), 'bin' => 0); }
-function pg_folder_public_ids($rows, $bin) { return array(4); }
+function pg_folder_public_ids($rows, $bin) { return $GLOBALS['cover_open']; }
 function pg_default_upload_folder($setting) { return 4; }
 function pg_folder_binned($id) { return false; }
-function pg_folder_edit_access($id, $user_id, $role) { return true; }
+function pg_folder_edit_access($id, $user_id, $role) { return in_array($id, $GLOBALS['cover_edits'], true); }
 function pg_picture_load() {}
 function pg_image_editor_export_formats() { return array('jpeg', 'png'); }
 function ws_message($id) { return array('id' => $id, 'file_id' => $id, 'channel_id' => 2, 'file_name' => 'Cover.png', 'deleted_at' => 0); }
@@ -53,7 +55,7 @@ function pg_image_editor_canvas_export($source, $name, $folder, $format, $user_i
 
 	return array('ok' => true, 'error' => '', 'id' => 90, 'name' => $name);
 }
-function db_value($sql) { return (strpos($sql, 'SELECT name FROM files') === 0) ? 'Cover.png' : 4; }
+function db_value($sql) { return (strpos($sql, 'SELECT name FROM files') === 0) ? 'Cover.png' : ((strpos($sql, 'page_folder') !== false) ? 7 : 4); }
 
 // The canvas's drawing and its board are not what is run here.
 foreach (array('canvas_save', 'change_cover') as $cover_file) {
@@ -76,5 +78,11 @@ $cover_laid = $cover_run(array('cover' => $cover_canvas(12), 'second' => $cover_
 $cover_out = array('laid' => $cover_laid, 'saved' => $cover_saved);
 $cover_out['pending'] = $cover_run(array('cover' => $cover_canvas(12), 'second' => $cover_canvas(13)));
 $cover_out['said'] = array(ws_change_cover_said($cover_canvas(12)), substr(ws_change_cover_said($cover_canvas(14)), 0, 16));
+
+// Folder 4 is the applications', 7 the form's.
+foreach (array(array(array(4, 7), array(4, 7)), array(array(7), array(4, 7)), array(array(4), array(7)), array(array(), array(4, 7))) as $cover_case) {
+	list($cover_open, $cover_edits) = $cover_case;
+	$cover_out['folders'][] = ws_change_cover_folder(array('id' => 7, 'role' => 3), 3);
+}
 
 echo json_encode($cover_out + array('drawn' => $cover_drawn, 'forgotten' => $cover_forgotten));

@@ -15,7 +15,7 @@ description: A canvas set as a post's cover in one card ("canvas:<message id>" i
 - A write that fails takes the new file away again.
 
 ## In which folder, and who presses?
-- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own, of those the person may edit the one visitors may open first (`ws_change_cover_folder()`). The card says the folder, and when it is closed.
+- The folder of `POST /files/drawings` (`api_upload_folder_id`, else the top folder) or the form's own: the first one visitors may open and the person may add files to (`ws_change_cover_folder()`); with neither it is refused. The card names the folder.
 - A person, every time (`ws_change_takes_canvas()`): no tier, leave, job or end of time applies it.
 - Its name and small picture stand only on a card of the canvas's own channel; elsewhere "A canvas".
 
@@ -26,7 +26,7 @@ description: A canvas set as a post's cover in one card ("canvas:<message id>" i
 
 ## When do its languages wait?
 - From the save of a complete record on: `core/picture-text-record-rows.md`. A draft's when it is published.
-- A cover with a picture layer (a 3D drawing) is drawn in a language only by an open panel (`core/picture-text-auto-server.md`).
+- The server draws a cover with a picture layer (a 3D drawing) too, from a file open to visitors (`core/picture-text-auto-server.md`).
 
 ## What when 3D is asked for by the site's rules and is shut?
 - `ws_talk_canvas_no_drawing()` told the reason only when the request named 3D. For a request about a post, a cover or a picture it now reads the content rules too, and offers a flat canvas drawing in its place.
