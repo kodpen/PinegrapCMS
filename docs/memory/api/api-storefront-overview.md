@@ -20,4 +20,4 @@ description: Start here for the storefront API (/storefront/*): what a call may 
 - The customer: [[api-storefront-customer-token]], [[api-storefront-customer-account]], [[api-storefront-customer-addresses-returns]].
 
 ## What is not there yet?
-- Paying at a payment service, over the API: `plans/storefront-api-agentic-commerce.md`.
+- Paying at a payment service, over the API: [[api-storefront-payment-services]], `plans/storefront-api-agentic-commerce.md`.
