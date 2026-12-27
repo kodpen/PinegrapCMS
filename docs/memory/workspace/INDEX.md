@@ -186,6 +186,7 @@
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
+- assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
