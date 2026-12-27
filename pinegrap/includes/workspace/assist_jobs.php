@@ -544,6 +544,7 @@ function ws_assist_cap_line($changes_max)
  */
 function ws_assist_tools($types, $changes = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
             'name'        => $name,
@@ -606,7 +607,7 @@ function ws_assist_tools($types, $changes = null)
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.'),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
-            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ) + $currency, array('type', 'action', 'id')),
         empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks.', array(
@@ -614,13 +615,13 @@ function ws_assist_tools($types, $changes = null)
             'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),
             'language' => array('type' => 'string', 'description' => 'The language code, as read_record names it.'),
             'texts'    => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'Text id => its translation. Keep the markup and {placeholders} as they are.'),
-            'reason'   => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'   => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'     => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('type', 'id', 'language', 'texts')),
         $words ? $tool('propose_page_text', 'Change words on a design page: each pair\'s find, copied as the page has it, must be found exactly once, and only words change (design, images and links stay).', array(
             'page'   => array('type' => 'integer', 'description' => 'The page id, as read.'),
             'words'  => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => (object) array('find' => array('type' => 'string'), 'replace' => array('type' => 'string')), 'required' => array('find', 'replace')), 'description' => 'Up to ' . WS_ASSIST_PT_PAIRS_MAX . ' pairs of {find, replace}.'),
-            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), array('page', 'words')) : null,
         $tool('ask_question', 'Ask a person for their choice about one record.', array(

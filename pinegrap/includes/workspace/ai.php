@@ -5313,16 +5313,20 @@ function ws_ai_team_text()
  *                             every kind
  * @param bool          $alone only the kinds of $told, without what holds for
  *                             all
+ * @param bool|null     $brief the fields a kind tells later (ws_ai_change_later())
+ *                             by their names alone; null as a request starts: with
+ *                             $told, and not $alone
  * @return string
  */
-function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
+function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false, $brief = null)
 {
+    $brief = ($brief === null) ? (($told !== null) && !$alone) : $brief;
     $kind = function ($field) {
         switch ($field[0]) {
             case 'money':
                 return ' (minor units, the hundredths read as its _minor: 6490 is 64.90)';
             case 'bool':
-                return ' (true or false)';
+                return ' (true/false)';
             case 'task_items':
                 return ' (a JSON list of texts)';
             case 'task_ticks':
@@ -5400,6 +5404,21 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
         }
     };
 
+    // Long words of a shape are said once in a kind: a later field with the
+    // same ones names the first that has them.
+    $shape = function ($name, $field, &$said) use ($kind) {
+        $words = $kind($field);
+        $as = ' (as ' . ($said[$words] ?? '') . ')';
+
+        if (isset($said[$words]) && (strlen($as) < strlen($words))) {
+            return $as;
+        }
+
+        $said += array($words => $name);
+
+        return $words;
+    };
+
     $lines = array();
     $areas = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
@@ -5428,9 +5447,17 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
         }
 
         $fields = array();
+        $said = array();
+        $later = array();
 
-        foreach ($type['fields'] as $name => $field) {
-            $fields[] = ws_change_field_told($key, $name, $field, $kind($field));
+        if ($brief && !empty($type['later'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+            $later = ws_ai_change_later($type);
+            unset($type['guide']);
+        }
+
+        foreach (array_diff_key($type['fields'], array_flip($later)) as $name => $field) {
+            $fields[] = ws_change_field_told($key, $name, $field, $shape(ws_change_field_called($key, $name), $field, $said));
         }
 
         $line = '- ' . $key . ' (' . implode(', ', $type['actions']) . '): ' . implode(', ', $fields);
@@ -5439,7 +5466,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
             $extra = array();
 
             foreach ($type['create'] as $name => $field) {
-                $extra[] = ws_change_field_told($key, $name, $field, $kind($field));
+                $extra[] = ws_change_field_told($key, $name, $field, $shape(ws_change_field_called($key, $name), $field, $said));
             }
 
             $line .= '. A new one also takes ' . implode(', ', $extra);
@@ -5485,6 +5512,10 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
         // needs in a variant set (product_reach.php).
         if (($key === 'product') || ($key === 'product_new')) {
             $line .= '. ' . ws_pr_guide($key, $type['fields']);
+        }
+
+        if ($later) {
+            $line .= '. More fields, told when a call names one: ' . implode(', ', $later);
         }
 
         // What a kind of a module of its own says of itself.
@@ -6537,6 +6568,7 @@ function ws_ai_start($row)
  */
 function ws_ai_tools($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     $note = ((int) ($row['note_id'] ?? 0) > 0);
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     $asker = ws_ai_viewer((int) $row['requested_by']);
@@ -6833,7 +6865,7 @@ function ws_ai_tools($row)
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
             'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in the order asked for, a task about it among them: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
-            'reason' => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
         ) + $currency + ws_ai_new_params($talk), array('type', 'action'));
 
         // How a change is proposed and the records it takes: said here
@@ -6848,7 +6880,7 @@ function ws_ai_tools($row)
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped) or a payment reminder to several ERP accounts or all overdue: a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
+                'rows'        => array('type' => 'string', 'description' => 'A JSON list of objects. create: one per new record, of the fields a new one takes (a product: name is the Product ID / SKU, product_name the Product Name, price in minor units, images or placeholder: true); at most ' . WS_BULK_CREATE_MAX . ' products or ' . WS_BULK_SETS_MAX . ' of variant_set. pictures (type product, action update): {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
                 'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search. type order: which orders, a JSON object of status, from, to, paid.'),
                 'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
@@ -6864,7 +6896,7 @@ function ws_ai_tools($row)
                 'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
-                'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
+                'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
             ) + $currency, array('type', 'action'));
             $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_bulk_guide($asker, isset($row['change_kinds']) ? ws_ai_change_kinds_bulk($row['change_kinds']) : null) : '');
 
@@ -6985,8 +7017,8 @@ function ws_ai_change_tool_guide($asker, $channel_id, $task, $told = null)
 
     if (!$task) {
         $lines[] = 'Find the record first with search_records or read_record (for a new one, check that it is not there already), then call this once for the record, with the id you found and all it is to hold in fields. Never guess an id. When it answers with an error, fix the call and call it again.';
-        $lines[] = 'For example, asked to set the stock of the red mug to 50: call search_records with type product and query "mug", then this with type stock, the id from the results, field quantity and value 50, then answer that you propose it. Asked for a new product: one call with type product, action create and fields {"name": "MUG-RED", "product_name": "Red mug", "price": 1250}.';
-        $lines[] = 'Minor units are for the values you give here. To a person write an amount as the card or read_record shows it, such as 12.50 with its currency, and never speak of minor units.';
+        $lines[] = 'For example, asked to set the stock of the red mug to 50: call search_records with type product and query "mug", then this with type stock, the id from the results, field quantity and value 50. Asked for a new product: one call with type product, action create and fields {"name": "MUG-RED", "product_name": "Red mug", "price": 1250}.';
+        $lines[] = 'Minor units are only for the values given here: to a person write an amount as the card or read_record shows it (12.50 with its currency) and never speak of minor units.';
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
@@ -7012,6 +7044,7 @@ function ws_ai_tool_groups()
     $canvas = array_merge($picture, array('tuval', 'canvas', 'kapak', 'cover', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
     return array(
         'change' => array(
@@ -7042,7 +7075,7 @@ function ws_ai_tool_groups()
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
             'about' => 'list and read e-mail conversations',
-            'words' => array('e-posta', 'eposta', 'e-mail', 'email', 'mail', 'posta', 'gelen kutu', 'inbox'),
+            'words' => ws_ai_mail_words(),
         ),
         'module' => ws_ai_module_reads_group(),
         'report' => array(
@@ -7125,6 +7158,7 @@ function ws_ai_tool_groups_called($words, $task, $loaded, $groups = null)
     $text = mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8');
     $called = $task ? array('change', 'task') : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
     foreach ($groups as $key => $group) {
         // Whatever verb asks for it; its words only help to read a question.
@@ -7134,7 +7168,7 @@ function ws_ai_tool_groups_called($words, $task, $loaded, $groups = null)
         }
 
         foreach ($group['words'] as $stem) {
-            if (mb_strpos($text, $stem) !== false) {
+            if (ws_ai_words_hold($text, $stem)) {
                 $called[] = $key;
                 break;
             }
@@ -7281,6 +7315,9 @@ function ws_ai_tools_offered($row, $state, $tools = null)
     if (!empty($canvas['drawings'])) {
         $loaded[] = 'drawing3d';
     }
+
+    // A kind of change comes with the tool that finds its record.
+    $loaded = array_merge($loaded, ws_ai_change_kinds_reading($state['change_kinds'] ?? array()));
 
     $called = ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), $loaded, $groups);
 

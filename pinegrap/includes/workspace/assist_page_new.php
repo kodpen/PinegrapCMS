@@ -801,6 +801,7 @@ function ws_assist_pn_offer($viewer)
  */
 function ws_assist_pn_tool($changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
     if (!in_array('create', (array) ($changes['page_new'] ?? array()), true)) {
         return null;
     }
@@ -817,7 +818,7 @@ function ws_assist_pn_tool($changes)
             'pictures'    => array('type' => 'object', 'description' => 'Picture place key => a picture made in this job (m1) or a photo {source, id}. A place left out keeps the template\'s.'),
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
-            'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
+            'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'        => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('title')),
     ));
