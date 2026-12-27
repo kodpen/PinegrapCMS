@@ -278,6 +278,38 @@ function test_site_keeper_permission_history_keeps_the_newest()
 	pg_assert_same(5030, $permission['history'][0]['at'], 'the oldest went');
 }
 
+// Does a function write the column permission? Read from its statements'
+// own columns, up to WHERE or VALUES; columns put together at run time may be
+// any and count.
+function site_keeper_permission_test_writes($code)
+{
+	preg_match_all('/(?:UPDATE|INSERT INTO|REPLACE INTO)\s+ws_site_keepers\b(.*?)(?:\bWHERE\b|\bVALUES\b|;)/s', $code, $statements);
+
+	foreach ($statements[1] as $columns) {
+		if (preg_match('/\bpermission\b/', $columns) || preg_match('/(?:\bSET|\()\s*["\']\s*\./', $columns)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function test_site_keeper_permission_a_write_of_the_column_is_seen()
+{
+	foreach (array(
+		'the column'               => array('db_q("UPDATE ws_site_keepers SET permission = ? WHERE id = ?");', true),
+		'among others'             => array("db_q(\"UPDATE ws_site_keepers SET report = ?,\n permission = ?\n WHERE id = ?\");", true),
+		'columns built at run time' => array('db_q("UPDATE ws_site_keepers SET " . $names . " WHERE id = ?");', true),
+		'a new row'                => array('db_q("INSERT INTO ws_site_keepers (living, permission) VALUES (1, ?)");', true),
+		'a new row, built'         => array('db_q("INSERT INTO ws_site_keepers (" . $names . ") VALUES (?)");', true),
+		'another column'           => array("// as the permission\ndb_q(\"UPDATE ws_site_keepers SET report = ? WHERE id = ?\"); \$permission = 1;", false),
+		'asked and not written'    => array('db_q("UPDATE ws_site_keepers SET state = ? WHERE permission = ?");', false),
+		'a new row without it'     => array('db_q("INSERT INTO ws_site_keepers (living, state) VALUES (1, ?)");', false),
+	) as $what => $case) {
+		pg_assert_same($case[1], site_keeper_permission_test_writes($case[0]), $what);
+	}
+}
+
 // Every place that makes a plan the allowed one is the allowing of a mark or
 // the narrowing of what is allowed, and one function writes the column.
 function test_site_keeper_permission_has_one_way_to_be_allowed()
@@ -303,7 +335,7 @@ function test_site_keeper_permission_has_one_way_to_be_allowed()
 				$writes[] = $name;
 			}
 
-			if (preg_match('/(UPDATE|INSERT INTO|REPLACE INTO) ws_site_keepers/', $part) && (strpos($part, 'permission') !== false)) {
+			if (site_keeper_permission_test_writes($part)) {
 				$columns[] = $name;
 			}
 		}
