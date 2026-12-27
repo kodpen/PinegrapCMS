@@ -5539,6 +5539,14 @@ function pg_design_ai_revert($user, $id)
     db("UPDATE design_proposals SET status = 'reverted', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    // The sentence of a flow's job no longer says that it is applied.
+    $job = pg_design_ai_job_id($row);
+
+    if (($job > 0) && pg_design_ai_workspace()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        ws_assist_words_renew($job);
+    }
+
     return array('ok' => true, 'error' => '', 'code' => 'reverted', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
 

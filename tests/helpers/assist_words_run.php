@@ -37,7 +37,7 @@ db::$pdo = pg_test_sqlite();
 db::$pdo->exec("CREATE TABLE ws_assist_jobs (id INT, mode TEXT, summary TEXT DEFAULT '', config TEXT, log TEXT DEFAULT '')");
 db::$pdo->exec('CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, assist_job_id INT, request_id INT, status TEXT)');
 db::$pdo->exec('CREATE TABLE ws_ai_requests (id INT, assist_job_id INT)');
-db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, status TEXT)');
+db::$pdo->exec('CREATE TABLE design_proposals (id INTEGER PRIMARY KEY, request_id INT, page_id INT, status TEXT, decided_by INT DEFAULT 0)');
 
 function db_items($sql)
 {
@@ -142,7 +142,7 @@ $out['config'] = json_decode(ws_assist_job(1)['config'], true);
 
 // A page design a person applies, then takes back.
 $job();
-db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 'pending')");
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1); INSERT INTO design_proposals VALUES (1, 4, 9, 'pending', 0)");
 ws_assist_words_kept($ask(4, ''), 'The design is ready as a proposal. A person must approve it. Three blocks.');
 $look('design');
 db::$pdo->exec("UPDATE design_proposals SET status = 'applied'");
@@ -172,6 +172,17 @@ $change(2, 2, 'applied');
 db_q('UPDATE ws_assist_jobs SET log = ?', array(ws_assist_log_line(array('t' => 1, 'kind' => 'decided', 'values' => array('change' => 1, 'status' => 'replaced')))));
 ws_assist_words_kept($ask(2, 'answer'), 'I changed it.');
 $look('replaced');
+
+// A newer design of a page takes the place of the one that waited, but not
+// of one a person dismissed.
+$job();
+db::$pdo->exec("INSERT INTO ws_ai_requests VALUES (4, 1), (5, 1);
+	INSERT INTO design_proposals VALUES (1, 4, 9, 'dismissed', 0), (2, 5, 9, 'applied', 0)");
+ws_assist_words_kept($ask(5, 'answer'), 'I changed the page.');
+$look('design_replaced');
+db::$pdo->exec('UPDATE design_proposals SET decided_by = 74 WHERE id = 1');
+ws_assist_words_renew(1);
+$look('design_refused');
 
 // A list: the last record's own changes.
 $job('list');

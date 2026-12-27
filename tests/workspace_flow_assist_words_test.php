@@ -63,6 +63,8 @@ function test_workspace_flow_assist_words_after_a_person_decides()
 	pg_assert_same('Applied 1 of 2 changes.', $run['one_dismissed']['text']);
 	pg_assert_same('None of the proposed changes was applied.', $run['none']['text']);
 	pg_assert_same('Applied 1 change. I changed it.', $run['replaced']['text'], 'a replaced proposal is not counted');
+	pg_assert_same('Applied 1 change. I changed the page.', $run['design_replaced']['text'], 'nor a replaced page design');
+	pg_assert_same('Applied 1 of 2 changes.', $run['design_refused']['card'], 'one a person dismissed is');
 	pg_assert_same('Applied 1 change. I changed the second.', $run['list']['text']);
 	pg_assert_same('As it was.', $run['older']['text']);
 }
@@ -115,4 +117,13 @@ function test_workspace_flow_assist_words_are_renewed()
 	pg_assert_contains('ws_assist_words_kept($row, ', pg_test_function_source('ws_assist_answered'));
 	pg_assert_contains('ws_assist_words_renew($job_id);', pg_test_function_source('ws_assist_job_settle'));
 	pg_assert_contains("ws_assist_words_renew((int) \$change['assist_job_id']);", pg_test_function_source('ws_agent_undo_said'));
+}
+
+function test_workspace_flow_assist_words_renewed_by_every_take_back()
+{
+	// Taking back is not deciding: no settle follows, so each says it itself.
+	foreach (array('designer_ai.php' => 'pg_design_ai_revert', 'workspace/agent_tiers.php' => 'ws_agent_undo_said') as $file => $function) {
+		preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(dirname(__DIR__) . '/pinegrap/includes/' . $file), $code);
+		pg_assert_true(strpos($code[0] ?? '', 'ws_assist_words_renew(') !== false, $function);
+	}
 }

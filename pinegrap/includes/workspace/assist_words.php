@@ -94,8 +94,16 @@ function ws_assist_words_counts($job, $request = 0)
     }
 
     if (pg_schema_has('design_proposals', 'request_id')) {
-        foreach ((array) db_items("SELECT p.id, p.status FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
-            WHERE r.assist_job_id = '" . (int) $job['id'] . "'" . (((int) $request > 0) ? " AND r.id = '" . (int) $request . "'" : '')) as $row) {
+        $newer = array();
+
+        foreach ((array) db_items("SELECT p.id, p.page_id, p.status, p.decided_by FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
+            WHERE r.assist_job_id = '" . (int) $job['id'] . "'" . (((int) $request > 0) ? " AND r.id = '" . (int) $request . "'" : '') . " ORDER BY p.id DESC") as $row) {
+            // Dismissed by nobody with a newer one of its page: replaced.
+            if (((string) $row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0) && isset($newer[(int) $row['page_id']])) {
+                continue;
+            }
+
+            $newer[(int) $row['page_id']] = true;
             $rows[] = array('status' => ((string) $row['status'] === 'reverted') ? 'undone' : (string) $row['status']);
         }
     }
