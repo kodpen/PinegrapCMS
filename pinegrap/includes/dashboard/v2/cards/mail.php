@@ -79,8 +79,8 @@ function pg_dashboard_v2_card_mail($user, $period, $compare)
         return array('status' => 'denied');
     }
 
-    $viewer = ws_viewer($user);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    $viewer = ws_viewer($user);
 
     // The tab opens on Incoming, open conversations of every box and kind.
     $filters = ws_mail_list_filters(array());

@@ -82,7 +82,7 @@ function db_items($sql, $key = '')
 }
 function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? array('ws_ai_enabled' => 0) : db($sql); }
 function ws_ai_schema_ready($column = '') { return true; }
-function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind = 'model'") ? array(3) : db($sql); }
+function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind IN ('model', 'app')") ? array(3) : db($sql); }
 function pg_schema_has($table, $column = '') { return true; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text_ahead($names) { }
@@ -137,7 +137,7 @@ $files = array(
 	'assistant_talk_ask.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'ai_request_asks.php', 'assistant_memory.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'ai_request_asks.php', 'assistant_memory.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {

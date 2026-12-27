@@ -12,7 +12,7 @@ module: shipment_labels
 
 ## Which codes does a refusal carry?
 - E-document, 409: `edocument_not_sendable`, `edocument_already_sent`, `edocument_held`, `edocument_incomplete`, `edocument_date_refused`, `edocument_refused`, `edocument_not_handed_over` (the draft stands there, `hand_over` sends it), `edocument_not_sent`, `edocument_unclear`. An unanswered refresh is 503 `service_unavailable`.
-- Label, 409: `label_cancelled`, `no_label_service`, `label_refused`, `label_unclear` (also a row in state `asked`). `pg_shipment_label_cancel_check()` holds the checks for the screen and the API.
+- Label, 409: `label_busy` (another create or cancel of the address runs), `label_cancelled`, `no_label_service`, `label_refused`, `label_unclear` (also a row in state `asked`). `pg_shipment_label_cancel_check()` holds the checks for the screen and the API.
 
 ## What is said when the provider or carrier gives no clear answer?
 - The driver marks its answer `unclear` (no answer, a 5xx, a success that names no record), the service hands the mark on, the route answers `edocument_unclear` or `label_unclear`. It never says the work was done.

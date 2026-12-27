@@ -150,7 +150,7 @@ function test_store_credit_webhook_events()
 function test_store_credit_webhook_data()
 {
 	$card = api_customer_credit_test_card(array('customer_id' => '12', 'expires_at' => '1806476400'));
-	$data = pg_credit_event_data($card, array('order_id' => '501', 'amount_used' => 1800));
+	$data = pg_credit_event_data($card, array('order_id' => '501', 'order_number' => '1729', 'amount_used' => 1800));
 
 	pg_assert_same(31, $data['id'], 'card id');
 	pg_assert_same(17, $data['account_id'], 'account');
@@ -159,6 +159,7 @@ function test_store_credit_webhook_data()
 	pg_assert_same(3200, $data['balance'], 'balance');
 	pg_assert_same('2027-03-31T07:00:00Z', $data['expires_at'], 'end moment');
 	pg_assert_same(501, $data['order_id'], 'order');
+	pg_assert_same('1729', $data['order_number'], 'its number stays a text');
 	pg_assert_same(1800, $data['amount_used'], 'amount used');
 	pg_assert_true(!array_key_exists('code', $data), 'no code');
 	pg_assert_same('', $data['name'], 'no name read');

@@ -24378,6 +24378,20 @@
                     if (fold) {
                         card.appendChild(fold);
                     }
+
+                    // A value too long for its row is read whole beside the
+                    // one from before.
+                    if (!many && window.pgAssistantCards && change.fields.some(function (field) { return field.cut; })) {
+                        var whole = lookButton('pg-button pg-button-quiet pg-button-sm ws-change-compare', t('change_compare'), 'bi-arrow-left-right');
+                        whole.addEventListener('click', function () {
+                            window.pgAssistantCards.compare({
+                                id: change.id,
+                                name: change.record_label,
+                                compare: change.fields
+                            }, S.change_compare_words);
+                        });
+                        card.appendChild(whole);
+                    }
                 }
 
                 // A quiet line under the rows: a settings change says the
@@ -24429,6 +24443,12 @@
                 if (change.choices_html) {
                     choices = el('div', 'ws-change-choices');
                     setHtml(choices, change.choices_html);
+
+                    // Set before this drawing, it is set again.
+                    if (window.pgAssistantCards) {
+                        window.pgAssistantCards.choices(choices);
+                    }
+
                     card.appendChild(choices);
                 }
 

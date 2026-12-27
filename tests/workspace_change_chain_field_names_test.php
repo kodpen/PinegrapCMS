@@ -50,6 +50,7 @@ function pg_test_chain_names_tool($scene)
 function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { $GLOBALS['asked'][] = $field; return ''; }
 function ws_change_measures_unsaid($kind, $fields) { return ''; }
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
+take('ai_standing', array('ws_ai_standing_id'));
 take('ai_chain', array('ws_ai_chain_steps', 'ws_ai_propose_chain'));
 $row = array('requested_by' => 1, 'channel_id' => 3);
 $tool = function ($chain) use ($row) { $state = array(); $said = ws_ai_propose_chain($row, $state, array('chain' => $chain)); return array($said, $state); };
@@ -234,7 +235,7 @@ return array($tool($named)[0], $GLOBALS["asked"], $tool($made)[0],
 	pg_assert_same(array(null, '0'), array_slice($ran['out'], 3), 'nor has it over the API, where it read as nought');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	require_once(__DIR__ . '/helpers/source_reader.php');
-	pg_assert_contains("isset(\$item['from'])) || (\$action === 'delete') ? ws_change_show(", pg_test_function_source('ws_changes_map'), 'nor on its card');
+	pg_assert_contains("isset(\$item['from'])) || (\$action === 'delete'), \$action !== 'delete')", pg_test_function_source('ws_changes_map'), 'nor on its card');
 }
 
 // A card told in a later turn, or read back: a step of a chain is a row like

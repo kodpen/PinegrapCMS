@@ -892,7 +892,9 @@ function ws_assist_rn_refusal($row, $state, $calls)
     $out = array();
 
     foreach ($calls as $call) {
-        $out = ws_ai_propose_change($row, $state, $call);
+        $out = ws_assist_picture_within((int) $row['assist_job_id'], function () use ($row, &$state, $call) {
+            return ws_ai_propose_change($row, $state, $call);
+        });
 
         if (!empty($out['error'])) {
             return (string) $out['error'];
@@ -1011,6 +1013,17 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         // makes room: laid over it, no corrected proposal would pass.
         if (isset($list[$key]) && !ws_assist_changes_input(array(ws_ai_change_out($list[$key])), $row)['ok']) {
             unset($list[$key], $state['proposals']['changes'][$key], $state['trial_changes'][$key]);
+        }
+
+        // Its pictures by the job's own ids (assist_picture.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+        foreach ($calls as $at => $call) {
+            $calls[$at] = ws_assist_picture_args($job, $call);
+
+            if (isset($calls[$at]['error'])) {
+                return $calls[$at];
+            }
         }
 
         $probe = $state;
@@ -1176,6 +1189,9 @@ function ws_assist_rn_diff($data)
     if (!is_array($change) || !in_array((string) $change['record_type'], array('record_new', 'product_new'), true)) {
         return null;
     }
+
+    // Its pictures in words, as this reader sees them.
+    $change['fields'] = $data['fields'] ?? $change['fields'];
 
     $labels = array();
     $where = '';

@@ -1144,7 +1144,9 @@ function ws_ai_content_search($viewer, &$state, $kind, $tries)
         }
     }
 
-    return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    return array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_AI_CONTENT_MAX) + array('matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try one shorter word, a number, or an empty query for the newest.'
             : 'At most ' . WS_AI_CONTENT_MAX . ', the newest first.' . (($kind === 'design') ? '' : ' Change one with propose_change (type ' . $kind . ').'));
 }

@@ -29,7 +29,11 @@ function erp_webhook_event_payloads()
 		'status'            => array('string', 'draft, issued, partially_paid, paid or cancelled.'),
 		'account_id'        => array('integer', 'The customer or supplier card (GET /erp/accounts/{id}).'),
 		'order_id'          => array('integer', 'The store order it was made from, 0 for none.'),
+		'order_number'      => array('string?', 'The number of that order, null for none.'),
 		'parent_invoice_id' => array('integer', 'For a return, the invoice it returns; 0 otherwise.'),
+		'parent_invoice_number' => array('string?', 'The number of that invoice, null for none.'),
+		'quote_id'          => array('integer', 'The quote it was made from (GET /erp/quotes/{id}), 0 for none.'),
+		'quote_number'      => array('string?', 'The number of that quote, null for none.'),
 		'issue_date'        => array('string?', 'The issue date, null for none.'),
 		'due_date'          => array('string?', 'The due date, null for none.'),
 		'currency'          => array('string', 'The currency code.'),
@@ -39,7 +43,7 @@ function erp_webhook_event_payloads()
 	);
 
 	$invoice_sample = function ($status, $paid) {
-		return array('id' => 318, 'number' => 'ABC2026000000318', 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'parent_invoice_id' => 0, 'issue_date' => '2026-11-17', 'due_date' => '2026-12-17', 'currency' => 'TRY', 'grand_total' => 118000, 'paid_total' => $paid, 'edoc' => array('provider' => 'uyumsoft', 'status' => 'accepted', 'gib_number' => 'ABC2026000000318', 'gib_uuid' => '6f1c2a7e-3b9d-4c55-9a0e-2f4d8b7c1e90'));
+		return array('id' => 318, 'number' => 'ABC2026000000318', 'direction' => 'sales', 'doc_type' => 'invoice', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'order_number' => '100318', 'parent_invoice_id' => 0, 'parent_invoice_number' => null, 'quote_id' => 25, 'quote_number' => 'TKL2026000000025', 'issue_date' => '2026-11-17', 'due_date' => '2026-12-17', 'currency' => 'TRY', 'grand_total' => 118000, 'paid_total' => $paid, 'edoc' => array('provider' => 'uyumsoft', 'status' => 'accepted', 'gib_number' => 'ABC2026000000318', 'gib_uuid' => '6f1c2a7e-3b9d-4c55-9a0e-2f4d8b7c1e90'));
 	};
 
 	$receipt = array(
@@ -54,10 +58,11 @@ function erp_webhook_event_payloads()
 		'cash_account_id' => array('integer', 'The till or bank account.'),
 		'payment_method'  => array('string', 'How it was paid, such as cash, bank or card.'),
 		'invoice_id'      => array('integer', 'On a recording, the invoice the money was named for; 0 for none and on a cancellation.'),
+		'invoice_number'  => array('string?', 'The number of that invoice, null for none.'),
 		'description'     => array('string', 'The note written with it.')
 	);
 
-	$receipt_sample = array('id' => 902, 'number' => 'PGFR2026000000012', 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'bank', 'invoice_id' => 318, 'description' => 'Transfer for invoice 318');
+	$receipt_sample = array('id' => 902, 'number' => 'PGFR2026000000012', 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'bank', 'invoice_id' => 318, 'invoice_number' => 'ABC2026000000318', 'description' => 'Transfer for invoice 318');
 
 	$waybill = array(
 		'id'            => array('integer', 'The delivery note (GET /erp/waybills/{id}).'),
@@ -65,14 +70,16 @@ function erp_webhook_event_payloads()
 		'status'        => array('string', 'issued or cancelled.'),
 		'account_id'    => array('integer', 'The customer or supplier card.'),
 		'order_id'      => array('integer', 'The store order, 0 for none.'),
+		'order_number'  => array('string?', 'The number of that order, null for none.'),
 		'invoice_id'    => array('integer', 'The invoice, 0 for none.'),
+		'invoice_number' => array('string?', 'The number of that invoice, null for none.'),
 		'issue_date'    => array('string?', 'The issue date.'),
 		'ship_date'     => array('string?', 'The ship date, null for none.'),
 		'carrier_title' => array('string', 'The carrier, empty for none.')
 	);
 
 	$waybill_sample = function ($status) {
-		return array('id' => 77, 'number' => 'IRS2026000000077', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'invoice_id' => 318, 'issue_date' => '2026-11-17', 'ship_date' => '2026-11-18', 'carrier_title' => 'Yurtiçi Kargo');
+		return array('id' => 77, 'number' => 'IRS2026000000077', 'status' => $status, 'account_id' => 41, 'order_id' => 1042, 'order_number' => '100318', 'invoice_id' => 318, 'invoice_number' => 'ABC2026000000318', 'issue_date' => '2026-11-17', 'ship_date' => '2026-11-18', 'carrier_title' => 'Yurtiçi Kargo');
 	};
 
 	$expense = array(
@@ -109,6 +116,7 @@ function erp_webhook_event_payloads()
 		'state'       => array('string', 'The status as the panel shows it: an open quote past valid_until is expired.'),
 		'account_id'  => array('integer', 'The customer card.'),
 		'invoice_id'  => array('integer', 'The invoice made from it, 0 for none.'),
+		'invoice_number' => array('string?', 'The number of that invoice, null for none and for a draft.'),
 		'issue_date'  => array('string?', 'The issue date.'),
 		'valid_until' => array('string?', 'The last day it runs, null for no end.'),
 		'currency'    => array('string', 'The currency code.'),
@@ -116,7 +124,7 @@ function erp_webhook_event_payloads()
 	);
 
 	$quote_sample = function ($status, $invoice_id) {
-		return array('id' => 25, 'number' => 'TKL2026000000025', 'status' => $status, 'state' => $status, 'account_id' => 41, 'invoice_id' => $invoice_id, 'issue_date' => '2026-11-10', 'valid_until' => '2026-11-30', 'currency' => 'TRY', 'grand_total' => 236000);
+		return array('id' => 25, 'number' => 'TKL2026000000025', 'status' => $status, 'state' => $status, 'account_id' => 41, 'invoice_id' => $invoice_id, 'invoice_number' => ($invoice_id > 0) ? 'ABC2026000000318' : null, 'issue_date' => '2026-11-10', 'valid_until' => '2026-11-30', 'currency' => 'TRY', 'grand_total' => 236000);
 	};
 
 	$order = array(
@@ -190,7 +198,7 @@ function erp_webhook_event_payloads()
 		),
 
 		'erp.receipt.created'   => array('fields' => $receipt, 'sample' => $receipt_sample),
-		'erp.receipt.cancelled' => array('fields' => $receipt, 'sample' => array_merge($receipt_sample, array('invoice_id' => 0))),
+		'erp.receipt.cancelled' => array('fields' => $receipt, 'sample' => array_merge($receipt_sample, array('invoice_id' => 0, 'invoice_number' => null))),
 
 		'erp.waybill.created'   => array('fields' => $waybill, 'sample' => $waybill_sample('issued')),
 		'erp.waybill.cancelled' => array('fields' => $waybill, 'sample' => $waybill_sample('cancelled')),

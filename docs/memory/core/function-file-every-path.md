@@ -25,6 +25,8 @@ Each was seen on the code before, in a process with what its entry point loads.
 - Panel: a flow started in the request that applied an assistant's task card stopped (`ws_api_app_id()` asked for the API's sign-in).
 - API: the look of a 3D draft on a site with the Workspace off (`ws_ai_vision()`, `ai_images.php`).
 
+- Studio, with the Workspace switched off while a tab waits for its assistant's answer: the status call stopped (`pg_design_ai_tab_records()`, `ws_channel_is_assistant_talk()`). A question that answers "nobody" when a module is off says nothing about its file: the next line still calls it.
+
 The other loads added there stood on a branch beside the call or behind an answer the reading cannot follow; they were not walked one by one.
 
 Related: docs/memory/core/functions-manifest-load.md, docs/memory/core/function-file-reader.md

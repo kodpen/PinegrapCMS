@@ -326,6 +326,27 @@ function test_a_load_after_a_return_is_not_there_for_the_caller()
 	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load), 'a loader that ran before');
 }
 
+// function &name() gives a reference. PHP 8.1 reads its sign as a token of its
+// own, before it was a character: the function has its own name on both.
+function test_a_function_that_gives_a_reference_is_read_by_its_name()
+{
+	$product = function ($work) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function &pg_kept_one() { ' . $work . ' } function & pg_kept_other() { static $row = 1; return $row; }',
+			'includes/fn/pg_apart.php' => 'function &pg_apart_door() { static $door = 1; return $door; }',
+			'pg_screen.php' => 'include("init.php"); pg_kept_other(); $one = &pg_kept_one();',
+		), 'includes/fn/pg_apart.php');
+	};
+	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php"); ';
+
+	pg_assert_same(array('functions.php pg_kept_one() names pg_apart_door of pg_apart.php'), $product('$door = &pg_apart_door(); return $door;'), 'named without its file');
+	pg_assert_same(array(), $product($load . '$door = &pg_apart_door(); return $door;'), 'its own load counts for it');
+
+	$read = file_loads_file('includes/workspace/model_test_run.php');
+	pg_assert_true(isset($read['functions']['ws_model_test_now']) && !isset($read['functions']['&']), 'no function is called &');
+}
+
 // A question that loads before it says yes: "is the ERP on". What stands
 // after it has the file only where the answer was asked and was a yes.
 function test_a_loader_behind_a_question_counts_where_it_said_yes()
