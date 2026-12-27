@@ -22,7 +22,7 @@ module: shipment_labels
 ## How is a request run?
 - `shipment_label.php` → `pg_shipment_label_pickup_rows()` (active outbound labels of orders not cancelled or incomplete, as the card and Create Labels; the parcel's `carrier` joined by (ship_to_id, number)) → `pg_shipment_label_pickup_request()`: `pg_shipment_label_pickup_groups()` (one request per driver + carrier, cancelled, returns and other drivers left out), `pg_shipment_label_pickup_window()` (site time zone; bad date/time, end before start, a window gone by refused).
 - Groups leave out a parcel the carrier has (`parcel_status` in_transit to returned, `parcel_delivered_at`), #13601.
-- Double booking: without `pickup_again` any booked label (`pg_shipment_label_pickup_booked()`) stops the request with `pg_shipment_label_pickup_warning()`; nothing is sent. One lock a site; a second press books nothing.
+- Double booking: without `pickup_again` any booked label (`pg_shipment_label_pickup_booked()`) stops the request with `pg_shipment_label_pickup_warning()`; nothing is sent. One lock a site: a second press books none.
 - Only a success writes `pickup_ref`/`pickup_at` on the group's ids, with `log_activity()`. Notices go back to the list or the order.
 - A group that booked nothing says `pg_shipment_label_pickup_failure()`: "<service>: " and the driver's reason once, or that the service did not say whether it booked (unclear, or a confirmation over 64 characters).
 
