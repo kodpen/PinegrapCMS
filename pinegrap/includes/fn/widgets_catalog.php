@@ -3781,7 +3781,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $chips = array();
     if ($url_drill_active && $active_group_id > 0) {
         $chips[] = array(
-            'label' => lang(array('string' => 'Category: {var:1}', 'vars' => array($active_group_name ?: '#' . $active_group_id))),
+            'label' => lang(array('string' => 'Category: {var:1}', 'vars' => array(pg_tr_data_text($active_group_name) ?: '#' . $active_group_id))),
             'href'  => pg_catalog_group_link($listing_root_url, $group_filter_query),
         );
     }

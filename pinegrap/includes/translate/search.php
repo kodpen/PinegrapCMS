@@ -278,9 +278,10 @@ function pg_tr_search_pages_find($query, $limit = 100)
 
 /**
  * The part of a product's or product group's text a translated field belongs
- * to for the ranking: the line read as its name (short_description), its
- * title and keywords count as 'seo', the rest as 'body'. A field stored in
- * several texts ("full_description#2", "details@3#0") is read by its base.
+ * to for the ranking: the lines read as its name (short_description, and a
+ * group's name), its title and keywords count as 'seo', the rest as 'body'.
+ * A field stored in several texts ("full_description#2", "details@3#0") is
+ * read by its base.
  * Pure.
  *
  * @param string $field translation_uses.field
@@ -290,7 +291,7 @@ function pg_tr_search_catalog_part($field)
 {
     $base = preg_replace('~[@#].*$~', '', (string) $field);
 
-    return in_array($base, array('short_description', 'title', 'keywords'), true) ? 'seo' : 'body';
+    return in_array($base, array('name', 'short_description', 'title', 'keywords'), true) ? 'seo' : 'body';
 }
 
 /**
