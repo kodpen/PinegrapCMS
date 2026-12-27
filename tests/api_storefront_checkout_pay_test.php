@@ -75,18 +75,83 @@ function test_storefront_checkout_totals_have_one_place()
 
 function test_storefront_payment_methods_take_no_card_number()
 {
-	pg_assert_same('card_fields', api_storefront_payment_kind('Credit/Debit Card', 'stripe', 'stripe', true));
-	pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', '', 'iyzico', true), 'a card typed into the site\'s own form');
-	pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', '', '', false), 'a gateway without a driver');
-	pg_assert_same('redirect', api_storefront_payment_kind('PayPal Checkout', '', 'paypal', true));
-	pg_assert_same('', api_storefront_payment_kind('PayPal Express Checkout', 'stripe', '', false), 'no driver starts it');
-	pg_assert_same('offline', api_storefront_payment_kind('Offline Payment', '', '', false));
+	$services = array('stripe', 'paypal', 'iyzico');
+
+	pg_assert_same('card_fields', api_storefront_payment_kind('Credit/Debit Card', 'stripe', 'stripe', true, $services));
+	pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', '', 'iyzico', true, $services), 'a card typed into the site\'s own form');
+	pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', '', '', false, $services), 'a gateway without a driver');
+	pg_assert_same('redirect', api_storefront_payment_kind('PayPal Checkout', '', 'paypal', true, $services));
+	pg_assert_same('', api_storefront_payment_kind('PayPal Checkout', '', 'paypal', false, $services), 'its driver starts nothing');
+	pg_assert_same('', api_storefront_payment_kind('PayPal Express Checkout', 'stripe', '', false, $services), 'no driver starts it');
+	pg_assert_same('offline', api_storefront_payment_kind('Offline Payment', '', '', false, array()));
 
 	foreach (api_schema() as $route) {
 		if (strpos($route['id'], 'storefront.') === 0) {
 			pg_assert_same(array(), array_values(array_intersect(array('card_number', 'card_verification_number', 'cvc', 'expiration'), array_column($route['params'], 'name'))), $route['id']);
 		}
 	}
+}
+
+// No payment service is offered to an application yet; the confirm finds what
+// it takes in the same rows.
+function test_storefront_payment_services_not_offered()
+{
+	pg_assert_same(array(), api_storefront_payment_services());
+
+	foreach (array('stripe', 'paytr', 'paypal', 'iyzico') as $driver) {
+		pg_assert_same('', api_storefront_payment_kind('Credit/Debit Card', $driver, $driver, true, api_storefront_payment_services()), $driver . ' for a card');
+		pg_assert_same('', api_storefront_payment_kind('Another method', '', $driver, true, api_storefront_payment_services()), $driver . '\'s page');
+	}
+
+	$pay = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout_pay.php');
+	$confirm = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_confirm.php');
+
+	pg_assert_true(strpos($pay, "pg_payment_can(\$driver, 'authorize'), api_storefront_payment_services())") !== false, 'the list asks the one function');
+	pg_assert_same(1, substr_count($confirm, 'api_storefront_payment_rows($order_id, $checkout)'), 'the confirm reads the list');
+	pg_assert_same(false, strpos($confirm, 'pg_payment_checkout_methods('), 'and no other');
+}
+
+// Over every setting of the shop that changes the ways to pay: the confirm
+// takes what the list offers and nothing else, and what it lists for the
+// website alone says why.
+function test_storefront_payment_list_and_confirm_are_one_answer()
+{
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/storefront_payment_ways_run.php') . ' 2>&1', $lines);
+	$cases = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($cases) && (count($cases) === 256), substr(implode("\n", $lines), 0, 500));
+
+	$met = array();
+
+	foreach ((array) $cases as $case) {
+		$is = implode(' ', array_keys(array_filter($case['is'])));
+
+		foreach ($case['confirmed'] as list($method, $answer)) {
+			if (!$case['is']['due']) {
+				// A gift card covers the whole sum: no way is listed, none is asked.
+				$expected = 'taken ';
+			} elseif ($method === '') {
+				$expected = '422 method';
+			} else {
+				$expected = (($case['listed'][$method] ?? '') === 'offline') ? 'taken ' . $method : '409 payment_method_unavailable';
+			}
+
+			pg_assert_same($expected, $answer, $is . ': ' . $method);
+			$met[$answer] = true;
+		}
+
+		pg_assert_true($case['is']['due'] || ($case['listed'] === array()), $is . ': nothing is due');
+
+		foreach ($case['listed'] as $method => $kind) {
+			pg_assert_true(($kind === 'offline') || (($kind === 'website') && ($case['messages'][$method] !== '')), $is . ': ' . $method . ' ' . $kind);
+		}
+
+		// Offline payment by the shop's settings as they are now.
+		$offered = $case['is']['due'] && $case['is']['offline'] && (!$case['is']['specific'] || $case['is']['allowed']);
+		$kind = ($case['is']['texts'] && $case['is']['handed']) ? 'website' : 'offline';
+		pg_assert_same($offered ? $kind : '', $case['listed']['Offline Payment'] ?? '', $is);
+	}
+
+	pg_assert_same(4, count($met), 'each answer was met');
 }
 
 function test_storefront_payment_method_tells_its_own_total()

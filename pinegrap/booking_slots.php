@@ -57,8 +57,6 @@
 include('init.php');
 pg_widget_load('booking');
 
-pg_error_throws(true);
-
 /**
  * Sends one JSON answer and stops.
  *
@@ -94,6 +92,10 @@ if (isset($_POST['pg_booking_pay'])) {
 
     pg_booking_pay_retry(time());
 }
+
+// From here every answer is JSON; the two doors above are pages, whose
+// refusals are the site's error page.
+pg_error_throws(true);
 
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     header('Allow: POST');

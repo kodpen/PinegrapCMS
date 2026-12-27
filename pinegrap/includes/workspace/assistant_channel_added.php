@@ -76,43 +76,100 @@ function ws_channel_added_same($up, $line)
 }
 
 /**
+ * The requests of some questions, and those their late replies were asked
+ * as, on down the row: each late one is asked of the same assistant for the
+ * same person, and may leave late ones of its own.
+ *
+ * @param int[] $questions message ids
+ * @param int   $newest    no reply after this one is looked for: one asked by it has none
+ * @param int   $settle    the person whose own late replies left by a cut process are asked first, 0 for nobody
+ * @return array[] request id => id, message_id, requested_by, status, agent, entries (ws_talk_added_of()), held (every reply the row to it holds)
+ */
+function ws_channel_added_requests($questions, $newest, $settle = 0)
+{
+    $out = array();
+    $from = array();
+
+    while ($questions) {
+        $rows = (array) db_items("SELECT id, message_id, requested_by, status, agent FROM ws_ai_requests
+            WHERE message_id IN (" . implode(',', array_map('intval', $questions)) . ") AND agent <> 'mcp' ORDER BY id");
+        $late = array();
+
+        foreach ($rows as $row) {
+            $id = (int) $row['id'];
+            $whose = $row['agent'] . '/' . (int) $row['requested_by'];
+
+            if (isset($out[$id]) || ($from && !isset($from[(int) $row['message_id']][$whose]))) {
+                continue;
+            }
+
+            if (((int) $row['requested_by'] === (int) $settle) && in_array((string) $row['status'], array('answered', 'failed'), true)) {
+                ws_talk_added_settle($id);
+            }
+
+            $entries = ws_talk_added_of(ws_talk_work_file($id));
+            $held = array_keys($entries + array_flip($from[(int) $row['message_id']][$whose] ?? array()));
+            $out[$id] = $row + array('entries' => $entries, 'held' => $held);
+
+            foreach ($entries as $line => $entry) {
+                if ($entry['late'] && ($line < (int) $newest)) {
+                    $late[$line][$whose] = $held;
+                }
+            }
+        }
+
+        $from = $late;
+        $questions = array_keys($late);
+    }
+
+    return $out;
+}
+
+/**
  * The requests a reply adds to: those an assistant holds now for the
- * question it stands under. Between the two stand only replies the request
- * holds already.
+ * question it stands under, or for a reply that question asked late. Between
+ * the reply and the question stand only replies held already.
  *
  * @param array $line ws_message()
- * @return array[] ws_ai_requests
+ * @return array[] ws_ai_requests, the nearest question's first
  */
 function ws_channel_added_open($line)
 {
+    // Claimed: until then the brief reads the channel's latest messages.
+    $open = array_column((array) db_items("SELECT * FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $line['channel_id'] . "' AND requested_by = '" . (int) $line['sender_id'] . "'
+            AND status IN ('sent', 'running') AND claimed_at > 0 AND agent <> 'mcp' ORDER BY id"), null, 'id');
+
+    if (!$open) {
+        return array();
+    }
+
     ws_ai_cards_load();
+    $open = array_filter($open, function ($row) {
+        return (ws_ai_made_window($row) === 'channel') && !ws_approval_agent_request_of($row);
+    });
 
     $between = array();
+    $found = array();
     $up = $line;
 
-    for ($deep = 0; $deep < WS_CHANNEL_ADDED_DEEP; $deep++) {
+    for ($deep = 0; (count($found) < count($open)) && ($deep < WS_CHANNEL_ADDED_DEEP); $deep++) {
         $up = ((int) $up['parent_id'] > 0) ? ws_message((int) $up['parent_id']) : null;
 
         if (!ws_channel_added_same($up, $line)) {
-            return array();
+            break;
         }
 
-        // Claimed: until then the brief reads the channel's latest messages.
-        $rows = array_filter((array) db_items("SELECT * FROM ws_ai_requests
-            WHERE message_id = '" . (int) $up['id'] . "' AND requested_by = '" . (int) $line['sender_id'] . "'
-                AND status IN ('sent', 'running') AND claimed_at > 0 AND agent <> 'mcp' ORDER BY id"), function ($row) use ($between) {
-            return (ws_ai_made_window($row) === 'channel') && !ws_approval_agent_request_of($row)
-                && !array_diff($between, array_keys(ws_talk_added_of(ws_talk_work_file((int) $row['id']))));
-        });
-
-        if ($rows) {
-            return array_values($rows);
+        foreach (array_intersect_key(ws_channel_added_requests(array((int) $up['id']), (int) $line['id']), $open) as $id => $row) {
+            if (!array_diff($between, $row['held'])) {
+                $found += array($id => $open[$id]);
+            }
         }
 
         $between[] = (int) $up['id'];
     }
 
-    return array();
+    return array_values($found);
 }
 
 /**
@@ -249,7 +306,7 @@ function ws_channel_added_ask($asker, $channel, $line, $row)
  *
  * @param array   $viewer
  * @param array[] $rows ws_messages
- * @return array message id => mark (waiting | taken), to (the question), short; due (1: the writer's window asks for the short answer)
+ * @return array message id => mark (waiting | taken), to (the question whose work has it), short; due (1: the writer's window asks for the short answer)
  */
 function ws_channel_added_map($viewer, $rows)
 {
@@ -290,20 +347,16 @@ function ws_channel_added_map($viewer, $rows)
 
     $out = array();
 
-    foreach ($above ? (array) db_items("SELECT id, message_id, requested_by, status, agent FROM ws_ai_requests
-        WHERE message_id IN (" . implode(',', array_keys($above)) . ") AND agent <> 'mcp' ORDER BY id") : array() as $row) {
+    $under = array_values(array_unique(array_merge(array(), ...array_values($above))));
+
+    // A process cut between the end of the work and the asking of its late
+    // lines: the writer's own screen asks them.
+    foreach ($under ? ws_channel_added_requests(array_keys($above), max($under), defined('PG_API_ENTRY') ? 0 : (int) $viewer['id']) : array() as $row) {
         $own = ((int) $row['requested_by'] === (int) $viewer['id']);
-
-        // A process cut between the end of the work and the asking of its
-        // late lines: the writer's own screen asks them.
-        if ($own && !defined('PG_API_ENTRY') && in_array((string) $row['status'], array('answered', 'failed'), true)) {
-            ws_talk_added_settle((int) $row['id']);
-        }
-
-        $entries = ws_talk_added_of(ws_talk_work_file((int) $row['id']));
+        $entries = $row['entries'];
         $due = ($own && ws_channel_added_speaks((string) $row['agent']) && in_array((string) $row['status'], array('queued', 'sent', 'running'), true)) ? ws_talk_added_short_due($entries) : array();
 
-        foreach (array_intersect($above[(int) $row['message_id']], array_keys($entries)) as $id) {
+        foreach (array_intersect($under, array_keys($entries)) as $id) {
             $mark = ((int) $known[$id]['sender_id'] === (int) $row['requested_by']) ? ws_talk_added_mark($entries[$id], (string) $row['status']) : '';
 
             if ($mark === '') {

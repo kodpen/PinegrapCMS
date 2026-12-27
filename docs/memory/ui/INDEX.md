@@ -29,6 +29,7 @@
 - ascii-names-in-urls-iis.md: IIS hands non-ASCII paths over in the ANSI code page: file names made ASCII, the request address read back as UTF-8 (pg_request_uri_utf8); no stored file name ends in a dot
 - assistant-card-press-answer.md: A press on an Assistant card (Apply, Dismiss, Apply all, a leave, a bulk step) while the talk is drawn again: how its answer reaches the card on the screen, and when a sync redraws
 - assistant-chain-card-drawn.md: How the one card of a chain of changes is drawn and pressed in every assistant window and under a channel answer: its lines, ticks, the run step by step, the danger confirm, who sees no button
+- assistant-column-behind-question.md: Below 1200 px the Assistant column waits behind a question window (pgConfirm, ws-ask): the data-pg-question sign, which windows carry it, what stays in place, focus and Escape (#22216)
 - assistant-column-escape.md: Escape in the assistant's windows (column, canvas, Studio) closes only the topmost dialog, menu or box (#21872); a class name of the assistant's CSS has one use (#21875)
 - assistant-column-floating-parts.md: Where a floating part of the Assistant column goes: floatHost() in pg_assistant_talk.js puts it above the canvas window, a dialog or a full screen; presses beside it and focus (#21283)
 - assistant-column-place-kept.md: The Assistant column keeps its scroll places and caret when a window takes it in or gives it back, and reads once what another window wrote into the same talk (catchUp, leave)
@@ -121,7 +122,7 @@
 - calendar-event-locations-hunt.md: Bug hunt of calendar event locations (2026-12-06, #13956): two room check faults fixed, what was read clean, the Workspace move left as bug issue #13960
 - calendar-event-max-repeats.md: A calendar event repeats at most 999 times ("Up To"); a larger count is refused, stored ones stay; the repeating room check reads each location once (#13619) [decision: here]
 - calendar-event-shared-form.md: add_calendar_event.php and edit_calendar_event.php draw and check the event form through includes/forms/calendar_event_form.php; what differs between the two calls
-- calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, the unpublished star is named and explained under the grid, the filter row's widths and its two phone rows
+- calendar-grid-day-link.md: The panel's calendar (calendars.php, get_calendar()): a day starts Create Event on that day, how an event's state is said (star, tooltip, pill, line), the filter row's widths and its two phone rows
 - calendar-grid.md: The server-drawn calendar grid (pg_calendar_grid_html()) of Communication › Sends › Calendar and a Data table's Calendar view: what it draws, what a screen hands in, how a further screen uses it
 - calendar-large-site.md: The site's calendar and every page that carries the calendar widget with thousands of events: what each event cost, how the calendars of the events are read now, the figures on MariaDB and MySQL
 - calendar-location-availability.md: How check_calendar_event_location_availability() finds a room already booked, including recurring, overnight and multi-day events
@@ -572,7 +573,7 @@
 - image-editor-assistant-line-scene.md: An assistant's answer on the Artifact Canvas runs with the scope, the chosen layers and the scene of the line it answers (#17729): closed scenes, deleted scenes and layers, reused ids
 - image-editor-assistant-looks.md: How the open canvas runs change_canvas's looks (assistLooks()), the ground's gradient and texture, a device, a layout and a ready look, and the rows they leave
 - image-editor-assistant-notes-seen.md: The canvas notes' numbers drawn on the picture an assistant gets, and a sent note's faded mark: placing, colours, which canvas a sent line is known to belong to, when it goes
-- image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage
+- image-editor-assistant-notes.md: The notes pinned on the Artifact Canvas for the assistant, the editor's side: the floating bar, marks, note box, chips above the writing box, what is refused before sending, session storage [decision: decisions-made-product-335.md]
 - image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]

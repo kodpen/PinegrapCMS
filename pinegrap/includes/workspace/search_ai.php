@@ -788,9 +788,12 @@ function ws_search_ai_assignee_id($value, $asker_id, $people)
 
 /**
  * The SQL that finds the tasks of a filtered search, latest due first among
- * the open ones. Pure but for escaping.
+ * the open ones. The tasks asked for by number (task_numbers.php), at most a
+ * page of them, stand first; a title that holds the same words is found too,
+ * but not by a bare "17" or "#17". Pure but for escaping and the language.
  *
- * @param string $query    a word of the title, or '' for every title
+ * @param string $query    a word of the title, task numbers, or '' for every
+ *                         title
  * @param array  $filter   assignee (user id, 0 for anyone), status ('' for
  *                         any, open, or a stored status), from, to (days)
  * @param int    $limit
@@ -802,10 +805,15 @@ function ws_search_ai_task_sql($query, $filter, $limit, $offset = 0)
     $where = array(ws_task_live_sql('t'));
     $query = trim((string) $query);
 
-    if (preg_match('/^#?([0-9]{1,10})$/', $query, $digits)) {
-        $where[] = "t.id = '" . (int) $digits[1] . "'";
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+    $numbers = array_slice(array_keys(ws_task_numbers_asked($query)), 0, WS_SEARCH_AI_RECORDS_MAX);
+    $first = $numbers ? 't.id IN (' . implode(', ', $numbers) . ')' : '';
+
+    if (preg_match('/^#?[0-9]{1,10}$/', $query)) {
+        $where[] = ($first !== '') ? $first : '0 = 1';
     } elseif ($query !== '') {
-        $where[] = "t.title LIKE '%" . e(escape_like($query)) . "%'";
+        $titled = "t.title LIKE '%" . e(escape_like($query)) . "%'";
+        $where[] = ($first !== '') ? '(' . $first . ' OR ' . $titled . ')' : $titled;
     }
 
     $status = (string) ($filter['status'] ?? '');
@@ -829,7 +837,7 @@ function ws_search_ai_task_sql($query, $filter, $limit, $offset = 0)
     }
 
     return "SELECT t.id FROM ws_tasks t WHERE " . implode(' AND ', $where) . "
-        ORDER BY (t.status IN ('done', 'cancelled')), (t.due_date IS NULL), t.due_date, t.id DESC
+        ORDER BY " . (($first !== '') ? '(' . $first . ') DESC, ' : '') . "(t.status IN ('done', 'cancelled')), (t.due_date IS NULL), t.due_date, t.id DESC
         LIMIT " . ws_search_ai_limit_sql($limit, $offset);
 }
 
@@ -1023,6 +1031,12 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
         $filter['yearly'] = ($type === 'plan') && function_exists('ws_workdays_ready') && ws_workdays_ready();
     }
 
+    // Numbers are read from the whole query: cut short, "G-17" is "G-1".
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+    $written = is_scalar($args['query'] ?? null) ? (string) $args['query'] : $query;
+    $asked = ($type === 'task') ? ws_task_numbers_asked($written) : array();
+    $query = $asked ? $written : $query;
+
     $page = WS_SEARCH_AI_RECORDS_MAX * 3;
     $found = array();
     $whole = false;
@@ -1036,42 +1050,10 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
                 ? (array) db_items(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset))
                 : (array) db_values(ws_search_ai_dated_sql($type, $query, $filter, $page, $offset)));
         $ids = ($type === 'plan') ? ws_search_ai_plan_ids($rows, ws_search_ai_range_times($filter['from'], $filter['to'])) : $rows;
-        $tokens = array();
 
-        foreach ($ids as $id) {
-            $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
-        }
-
-        $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
-        $tasks = (($type === 'task') && $tokens) ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
-
-        foreach ($tokens as $token) {
-            $ref = $resolved[$type . ':' . $token['id']] ?? null;
-
-            if (!$ref || empty($ref['known'])) {
-                continue;
-            }
-
-            $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
-                'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
-
-            if ($type === 'task') {
-                $task = $tasks[(int) $token['id']] ?? null;
-
-                if (!$task || !ws_search_ai_task_reached($asker, $task)) {
-                    continue;
-                }
-
-                $item['status'] = (string) $task['status'];
-                $item['due'] = (string) ($task['due_date'] ?? '');
-            }
-
+        foreach (ws_search_ai_records_seen($asker, $type, $ids, WS_SEARCH_AI_RECORDS_MAX - count($found)) as $item) {
             $found[] = $item;
             ws_ai_seen_add($state, $item['tag']);
-
-            if (count($found) >= WS_SEARCH_AI_RECORDS_MAX) {
-                break;
-            }
         }
 
         if (count($rows) < $page) {
@@ -1082,8 +1064,115 @@ function ws_search_ai_records($asker, &$state, $type, $query, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
 
-    return array('results' => $found) + ws_search_count_told(count($found), $whole) + array(
-        'note' => empty($found) ? 'Nothing matched these filters.' : (($type === 'task') ? 'Read a task with read_task before you state its details.' : 'Read a record with read_record before you state its details.'));
+    $missed = ws_search_ai_numbers_missed($asker, $state, $asked, $found);
+
+    return array('results' => $found) + ws_search_count_told(count($found), $whole) + array_diff_key($missed, array('note' => 1)) + array(
+        'note' => $missed['note'] . (empty($found) ? 'Nothing matched these filters.' : (($type === 'task') ? 'Read a task with read_task before you state its details.' : 'Read a record with read_record before you state its details.')));
+}
+
+/**
+ * Of the records with these ids, those the person who asked may see, as a
+ * filtered search gives them.
+ *
+ * @param array  $asker
+ * @param string $type
+ * @param int[]  $ids
+ * @param int    $limit
+ * @return array[] tag, name, about; a task's status and due
+ */
+function ws_search_ai_records_seen($asker, $type, $ids, $limit)
+{
+    $tokens = array();
+    $seen = array();
+
+    foreach ((array) $ids as $id) {
+        $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
+    }
+
+    $resolved = $tokens ? ws_refs_resolve($asker, $tokens) : array();
+    $tasks = (($type === 'task') && $tokens) ? ws_search_ai_task_rows(array_column($tokens, 'id')) : array();
+
+    foreach ($tokens as $token) {
+        if (count($seen) >= $limit) {
+            break;
+        }
+
+        $ref = $resolved[$type . ':' . $token['id']] ?? null;
+
+        if (!$ref || empty($ref['known'])) {
+            continue;
+        }
+
+        $item = array('tag' => '<#' . $type . ':' . (int) $token['id'] . '>', 'name' => (string) $ref['label'],
+            'about' => trim($ref['meta'] . (($ref['status'] !== '') ? ' · ' . $ref['status'] : ''), ' ·'));
+
+        if ($type === 'task') {
+            $task = $tasks[(int) $token['id']] ?? null;
+
+            if (!$task || !ws_search_ai_task_reached($asker, $task)) {
+                continue;
+            }
+
+            $item['status'] = (string) $task['status'];
+            $item['due'] = (string) ($task['due_date'] ?? '');
+        }
+
+        $seen[] = $item;
+    }
+
+    return $seen;
+}
+
+/**
+ * What became of the task numbers a search does not list: a task the filters
+ * leave out is given apart, so that it is not said to be missing; a task the
+ * person may not see reads as one that is not there.
+ *
+ * @param array    $asker
+ * @param array    $state the conversation, by reference
+ * @param string[] $asked ws_task_numbers_asked()
+ * @param array[]  $found the search's results
+ * @return array note ('' or a sentence for each), and where there are any
+ *               outside_filters (as the results), not_found and
+ *               not_looked_for (numbers as they were written)
+ */
+function ws_search_ai_numbers_missed($asker, &$state, $asked, $found)
+{
+    $tag = function ($id) {
+        return '<#task:' . $id . '>';
+    };
+    $over = array_slice($asked, WS_SEARCH_AI_RECORDS_MAX, null, true);
+    $listed = array_column($found, 'tag');
+    $missed = array_filter(array_diff_key($asked, $over), function ($id) use ($tag, $listed) {
+        return !in_array($tag($id), $listed, true);
+    }, ARRAY_FILTER_USE_KEY);
+    $outside = $missed ? ws_search_ai_records_seen($asker, 'task', array_keys($missed), count($missed)) : array();
+    $out = array('note' => '');
+
+    foreach ($outside as $item) {
+        ws_ai_seen_add($state, $item['tag']);
+    }
+
+    if ($outside) {
+        $out['outside_filters'] = $outside;
+        $out['note'] .= 'The tasks of outside_filters are there, only your filters leave them out. ';
+    }
+
+    $gone = array_filter($missed, function ($id) use ($tag, $outside) {
+        return !in_array($tag($id), array_column($outside, 'tag'), true);
+    }, ARRAY_FILTER_USE_KEY);
+
+    if ($gone) {
+        $out['not_found'] = array_values($gone);
+        $out['note'] .= 'Say which numbers of not_found you could not find. ';
+    }
+
+    if ($over) {
+        $out['not_looked_for'] = array_values($over);
+        $out['note'] .= 'Search the numbers of not_looked_for next: one search takes ' . WS_SEARCH_AI_RECORDS_MAX . '. ';
+    }
+
+    return $out;
 }
 
 /**

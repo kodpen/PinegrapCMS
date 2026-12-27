@@ -172,6 +172,73 @@ function ws_assist_job_places($job)
 }
 
 /**
+ * The place of a request of a flow's job (ws_ai_answer_place()) with every
+ * other one its answer is read in: what the job reads of the site is asked
+ * for all of them. The place as it is where the report channel is the only
+ * one.
+ *
+ * @param array $place  of the report channel
+ * @param int   $job_id
+ * @return array with also, and outsider where one of them has a guest
+ */
+function ws_assist_answer_places($place, $job_id)
+{
+    $job = ws_assist_job((int) $job_id);
+    $also = array();
+
+    foreach ($job ? ws_assist_job_places($job)['channels'] : array() as $id) {
+        if ((int) $id !== (int) $place['told']) {
+            $channel = ((int) $id > 0) ? ws_channel((int) $id) : null;
+            $also[] = array('alone' => false, 'channel' => (int) $id, 'told' => (int) $id, 'outsider' => $channel && ws_change_channel_outsider($channel));
+        }
+    }
+
+    return $also ? array('also' => $also, 'outsider' => $place['outsider'] || in_array(true, array_column($also, 'outsider'), true)) + $place : $place;
+}
+
+/**
+ * What a job may have drawn on by reading the site, kept with it as the
+ * memory it was given is (memory_of), so that a box about to write its
+ * values asks the readers of a place that was not known before. The records
+ * a right opens whole (orders, products, customers) are of no channel. Pure.
+ *
+ * @param string[] $reads ws_assist_told_reads()
+ * @param array    $place ws_ai_answer_place()
+ * @return int[] 0 for what the team reads, else the report channel's id
+ */
+function ws_assist_reads_of($reads, $place)
+{
+    $rights = ws_assist_told_rights();
+    $kept = array_filter($reads, function ($key) use ($rights) {
+        return !isset($rights[preg_match('/^([a-z_]+):[0-9]+$/', (string) $key, $match) ? (string) ws_ai_type_scope($match[1]) : (string) $key]);
+    });
+
+    if (!$kept) {
+        return array();
+    }
+
+    return array_merge($place['outsider'] ? array() : array(0), (empty($place['also']) && ((int) $place['told'] > 0)) ? array((int) $place['told']) : array());
+}
+
+/**
+ * Why a box's job reads nothing of the channel it reports to, though its
+ * answer is written there: '' when it does.
+ *
+ * @param array $places     ws_assist_places_of()
+ * @param int   $channel_id the report channel
+ * @return string '' | place (others read the answer elsewhere) | guest (and
+ *                one of them is a guest: no channel is read)
+ */
+function ws_assist_readings_held($places, $channel_id)
+{
+    if (count($places['channels']) < 2) {
+        return '';
+    }
+
+    return $places['outside'] ? 'guest' : ((ws_assist_record_kept_from((int) $channel_id, $places) !== '') ? 'place' : '');
+}
+
+/**
  * Why the records of one memory are not handed to a job: the readers of a
  * place may not open them, or the assistant is not let into their channel.
  * '' when they are: the general memory's, a public channel's, and a
@@ -251,7 +318,9 @@ function ws_assist_memory_note($job_id, $of)
 }
 
 /**
- * What the canvas is told of the chosen records a flow's boxes leave out, as
+ * What the canvas is told of what a flow's boxes leave out: the report
+ * channel's own (readings_left_out, held: ws_assist_readings_held()), and the
+ * chosen records, as
  * warnings by their numbers: the panel names those its reader may open. Read
  * with the rights of the flow's owner, as a run reads them.
  *
@@ -270,18 +339,28 @@ function ws_assist_memory_warnings($owner_id, $graph, $channel_id)
     foreach (is_array($owner) ? $graph['nodes'] : array() as $node) {
         $config = ($node['kind'] === 'assist') ? ws_step_assist_normalize($node['config']) : null;
 
-        if (!$config || ($config['channel_id'] <= 0) || !in_array($config['memory']['kind'], array('selected', 'one', 'tag'), true)) {
+        if (!$config || ($config['channel_id'] <= 0)) {
             continue;
         }
 
-        $read = ws_assist_entries_read(ws_assist_memory_entries($owner, $config['memory']),
-            ws_assist_places($graph, (string) $node['id'], $config['channel_id'], array('channel_id' => (int) $channel_id)), $config['assistant']);
+        $places = ws_assist_places($graph, (string) $node['id'], $config['channel_id'], array('channel_id' => (int) $channel_id));
+        $held = ws_assist_readings_held($places, $config['channel_id']);
+        $name = $names[(string) $node['id']] ?? ws_flow_box_name($node);
+
+        if ($held !== '') {
+            $warnings[] = ws_flow_problem('readings_left_out', (string) $node['id'], null, ($held === 'guest')
+                ? lang(array('string' => 'The box {var:1} reads nothing of any channel: what it writes goes to more than one place and a guest reads one of them.', 'vars' => $name))
+                : lang(array('string' => 'The box {var:1} reads nothing of the channel it reports to: not everybody who reads what it writes may open that channel.', 'vars' => $name)), true)
+                + array('field' => 'channel_id', 'held' => $held);
+        }
+
+        $read = in_array($config['memory']['kind'], array('selected', 'one', 'tag'), true)
+            ? ws_assist_entries_read(ws_assist_memory_entries($owner, $config['memory']), $places, $config['assistant']) : array('left' => array());
 
         if (!$read['left']) {
             continue;
         }
 
-        $name = $names[(string) $node['id']] ?? ws_flow_box_name($node);
         $tag = ($config['memory']['kind'] === 'tag');
         $text = $tag
             ? lang(array('string' => 'The box {var:1} does not hand its assistant every record of the tag: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.', 'vars' => $name))
@@ -319,9 +398,12 @@ function ws_assist_box_read($run, $graph, $box)
             continue;
         }
 
-        foreach ((array) db_items("SELECT config, log LIKE '%\"memory_read\"%' AS told FROM ws_assist_jobs
-            WHERE flow_id = '" . (int) $run['flow_id'] . "' AND node_id = '" . e((string) $node['id']) . "'" . ($reach['kept'] ? '' : " AND run_id = '" . (int) $run['id'] . "'") . "
-            ORDER BY id DESC LIMIT " . WS_ASSIST_READ_JOBS) as $job) {
+        $jobs = "SELECT config, log LIKE '%\"memory_read\"%' AS told FROM ws_assist_jobs
+            WHERE flow_id = '" . (int) $run['flow_id'] . "' AND node_id = '" . e((string) $node['id']) . "'";
+
+        // The run's own are read whole: a loop makes many.
+        foreach (array_merge((array) db_items($jobs . " AND run_id = '" . (int) $run['id'] . "'"),
+            $reach['kept'] ? (array) db_items($jobs . " ORDER BY id DESC LIMIT " . WS_ASSIST_READ_JOBS) : array()) as $job) {
             $config = json_decode((string) $job['config'], true);
 
             if (isset($config['memory_of'])) {
@@ -395,7 +477,7 @@ function ws_assist_post_hold($run, $step, $node, $graph, $owner, $texts)
 
     $box = ws_flow_graph_box_name($graph, $node);
     $title = mb_substr(lang(array('string' => 'Let the box {var:1} write', 'vars' => $box)), 0, 255);
-    $text = lang(array('string' => 'Flow “{var:1}” waits for {var:2}: this box writes where not everybody may open the memory its assistant read. Look at the run before you answer.',
+    $text = lang(array('string' => 'Flow “{var:1}” waits for {var:2}: this box writes where not everybody may open what its assistant read. Look at the run before you answer.',
         'vars' => array((string) (ws_flow_run_context($run)['flow_name'] ?? ''), ws_person_name((int) $owner['id']))));
     $shown = str_replace(array('```', '<'), array("'''", "<\u{2060}"), implode("\n\n", $texts));
 
@@ -409,13 +491,13 @@ function ws_assist_post_hold($run, $step, $node, $graph, $owner, $texts)
 
     if (!$asked['ok']) {
         $end = ws_step_settlement(false, ws_flow_outcome_routed($graph, $node['id'], 'failed'));
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], lang(array('string' => 'The box wrote nothing: not everybody there may open the memory its assistant read, and {var:1} could not be asked. {var:2}', 'vars' => array(ws_person_name((int) $owner['id']), (string) $asked['error']))));
+        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], lang(array('string' => 'The box wrote nothing: not everybody there may open what its assistant read, and {var:1} could not be asked. {var:2}', 'vars' => array(ws_person_name((int) $owner['id']), (string) $asked['error']))));
 
         return true;
     }
 
     ws_notify((int) $owner['id'], 'approval_requested', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $asked['message_id'], 'actor_id' => (int) $owner['id']));
-    ws_flow_approval_wait($step, (int) $asked['approval_id'], lang(array('string' => 'waits for {var:1}: not everybody there may open the memory its assistant read', 'vars' => ws_person_name((int) $owner['id']))),
+    ws_flow_approval_wait($step, (int) $asked['approval_id'], lang(array('string' => 'waits for {var:1}: not everybody there may open what its assistant read', 'vars' => ws_person_name((int) $owner['id']))),
         array('call' => array('memory' => $mark)), (string) $node['kind']);
 
     return true;

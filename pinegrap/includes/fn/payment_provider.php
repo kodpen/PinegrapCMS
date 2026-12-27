@@ -284,7 +284,7 @@ function pg_payment_provider_elsewhere_dialog(array $order, $keys_url = '')
     $panel = pg_payment_provider_panel($order);
 
     return
-        '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label">
+        '<dialog class="dialog" id="payment-refund-modal" aria-labelledby="payment-refund-modal-label" data-pg-question>
             <div class="dialog-header">
                 <h5 class="dialog-title" id="payment-refund-modal-label">' . h(lang('Payment Refund')) . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

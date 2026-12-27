@@ -187,7 +187,7 @@ function test_workspace_assist_job_person_change_targets()
 
 // ws_assist_api_targets_stop() for a job of person 2 in channel 9; the gate
 // opens what the person reads: every record but 40.
-function _workspace_assist_job_person_change($owner, $changes)
+function _workspace_assist_job_person_change($owner, $changes, $also = array())
 {
 	if (!function_exists('PgTestJobTargets\\ws_assist_api_targets_stop')) {
 		$own = '
@@ -198,6 +198,7 @@ function _workspace_assist_job_person_change($owner, $changes)
 			function ws_change_types() { return array("product" => array("tag" => "product"), "stock" => array("tag" => "product"), "task" => array("tag" => "task"), "task_note" => array("tag" => "task"), "comment" => array("tag" => ""), "note" => array("tag" => "")); }
 			function ws_record_kinds() { return array("product" => array()); }
 			function ws_ai_viewer($id) { return array("id" => $id); }
+			function ws_assist_api_reader($job, $viewer) { return empty($job["also"]) ? $viewer : array("answers_in" => array(), "opens" => $job["also"]); }
 			function ws_viewer($person) { return $person; }
 			function ws_assist_gate($job, $type, $action, $id) { return ($action === "read") && ($id !== 40) ? "read" : "off"; }
 			function ws_assist_record_ref($viewer, $type, $id) { $second = $viewer["both"]["viewer"] ?? $viewer; return in_array($id, $second["opens"], true) ? array("label" => "Its name") : null; }
@@ -209,7 +210,7 @@ function _workspace_assist_job_person_change($owner, $changes)
 	\PgTestJobTargets\S::$owner = $owner + array('id' => 1, 'role' => 1, 'opens' => array(5, 40));
 
 	try {
-		\PgTestJobTargets\ws_assist_api_targets_stop(array('id' => 1, 'actor_id' => 2, 'channel_id' => 9), $changes);
+		\PgTestJobTargets\ws_assist_api_targets_stop(array('id' => 1, 'actor_id' => 2, 'channel_id' => 9, 'also' => $also), $changes);
 	} catch (\PgTestJobTargets\Refused $refused) {
 		return $refused->getMessage();
 	}
@@ -230,6 +231,8 @@ function test_workspace_assist_job_person_change_of_a_closed_record()
 	pg_assert_same('stock 6 changes[0]', $one('stock', 6), 'by the record its kind is about');
 	pg_assert_same('task 6 changes[0]', $one('task_note', 0, array(), array('fields' => array('task_id' => array(6)))), 'a note on a task');
 	pg_assert_same('goes on', $one('product', 6, array('id' => 2)), 'the owner\'s own job');
+	pg_assert_same('task 6 changes[0]', _workspace_assist_job_person_change(array('id' => 2), array(array('type' => 'task', 'id' => 6)), array(5)), 'a task not everybody may see who reads the job\'s answer');
+	pg_assert_same('goes on', _workspace_assist_job_person_change(array('id' => 2), array(array('type' => 'task', 'id' => 5)), array(5)));
 	pg_assert_same('goes on', $one('comment', 3), 'a kind with no record to look up: the staff read all of them');
 	pg_assert_same('comment 3 changes[0]', $one('comment', 3, array('role' => 3)), 'of another owner that cannot be told');
 	pg_assert_same('goes on', $one('note', 0), 'a new record');

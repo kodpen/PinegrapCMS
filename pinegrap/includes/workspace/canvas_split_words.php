@@ -996,6 +996,25 @@ function ws_canvas_words_inverse($m)
 }
 
 /**
+ * A gradient and the ones its href names in turn: what a gradient does not
+ * say it takes from the next. Six at most, so two naming each other end.
+ *
+ * @param DOMElement   $paint
+ * @param DOMElement[] $ids
+ * @return DOMElement[]
+ */
+function ws_canvas_words_gradient_chain($paint, $ids)
+{
+    $chain = array();
+
+    for ($g = $paint; $g && (count($chain) < 6); $g = $ids[ltrim($g->getAttribute('href') . $g->getAttributeNS('http://www.w3.org/1999/xlink', 'href'), '#')] ?? null) {
+        $chain[] = $g;
+    }
+
+    return $chain;
+}
+
+/**
  * An SVG gradient as the gradient of a text layer: the layer's own runs
  * through the middle of its box from corner to corner, so the stops are
  * worked out again for that line, a stop past an end becoming the colour at
@@ -1016,13 +1035,7 @@ function ws_canvas_words_gradient($paint, $ids, $layer, $m)
         return null;
     }
 
-    // What a gradient does not say it takes from the one its href names.
-    $chain = array();
-
-    for ($g = $paint; $g && (count($chain) < 6); $g = $ids[ltrim($g->getAttribute('href') . $g->getAttributeNS('http://www.w3.org/1999/xlink', 'href'), '#')] ?? null) {
-        $chain[] = $g;
-    }
-
+    $chain = ws_canvas_words_gradient_chain($paint, $ids);
     $attr = function ($name) use ($chain, $kind) {
         foreach ($chain as $g) {
             if ($g->hasAttribute($name) && (($g->localName === $kind) || in_array($name, array('gradientUnits', 'gradientTransform', 'spreadMethod'), true))) {

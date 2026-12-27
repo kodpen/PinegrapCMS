@@ -270,6 +270,12 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return $name_text;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+    if (ws_plain_field_sort($type, $name) === 'plain') {
+        return trim(str_replace("\r\n", "\n", (string) $value));
+    }
+
     return ws_assist_diff_lines($value);
 }
 

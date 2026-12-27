@@ -575,7 +575,7 @@ function pg_order_send_again_dialog($order_id, array $deliveries, array $typed, 
         </div>';
     }
 
-    return '<dialog class="dialog" id="order-send-again-modal" aria-labelledby="order-send-again-modal-label">
+    return '<dialog class="dialog" id="order-send-again-modal" aria-labelledby="order-send-again-modal-label" data-pg-question>
         <form class="d-contents" method="post">
             ' . get_token_field() . '
             <input type="hidden" name="id" value="' . (int) $order_id . '">
