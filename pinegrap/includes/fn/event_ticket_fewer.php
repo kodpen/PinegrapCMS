@@ -270,11 +270,12 @@ function pg_event_ticket_fewer_refusal_html($refusal, $read, array $user)
  * @param int $was   the pieces the person saw
  * @param int $total the order's total the person saw, minor units
  * @param int $keep  the pieces that stay
+ * @param bool $try  only see whether it would go: nothing is kept
  * @return array refusal ('' when it was written), read (the line and order as
  *               they were), amounts (the order's new ones), freed (the dates
  *               whose waiting list is told)
  */
-function pg_event_ticket_fewer_write($order_item_id, $was, $total, $keep)
+function pg_event_ticket_fewer_write($order_item_id, $was, $total, $keep, $try = false)
 {
     $out = array('refusal' => 'busy', 'read' => null, 'amounts' => null, 'freed' => array());
     $line = pg_event_ticket_move_line($order_item_id);
@@ -316,9 +317,9 @@ function pg_event_ticket_fewer_write($order_item_id, $was, $total, $keep)
 
         $begun = (bool) db_q("START TRANSACTION");
         $out = pg_event_ticket_fewer_stored($line, (int) $was, (int) $total, (int) $keep) + $out;
-        $stored = ($out['refusal'] === '') && db_q("COMMIT");
+        $stored = ($out['refusal'] === '') && !$try && db_q("COMMIT");
 
-        if (($out['refusal'] === '') && !$stored) {
+        if (($out['refusal'] === '') && !$stored && !$try) {
             $out['refusal'] = 'failed';
         }
     } finally {
@@ -487,6 +488,12 @@ function pg_event_ticket_fewer($order_item_id, $was, $total, $keep, $tell, $log_
         function () use ($order, $done) {
             $columns = array('subtotal' => 0, 'tax' => 0, 'total' => 0);
             pg_audit('update', 'order', (int) $order['id'], array_intersect_key($order, $columns), array_intersect_key($done['amounts'], $columns), (string) $order['order_number']);
+        },
+        function () use ($line, $order, $was, $keep, $done) {
+            $side = pg_calendar_event_notice_side((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
+            pg_announce('calendar_event.reservation_reduced', array('quantity' => (int) $keep)
+                + pg_event_ticket_line_event($line, (int) $line['calendar_event_id'], (int) $line['recurrence_number'], $side)
+                + array('quantity_was' => (int) $was, 'total' => $done['amounts']['total'], 'total_was' => (int) $order['total']));
         },
         function () use ($line, $order, $was, $keep) {
             pg_event_ticket_fewer_points($order, (int) $line['order_item_id'], (int) $was - (int) $keep);

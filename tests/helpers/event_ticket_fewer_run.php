@@ -187,6 +187,9 @@ db::$con->exec("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate
 $out['smaller'] = array(fewer(1, 5, 2), amounts(1), array_map('intval', array_values(db_item('SELECT quantity, places_taken FROM order_items WHERE id = 1'))), left(1, 3),
 	db_values("SELECT unit || ' ' || state FROM event_tickets ORDER BY unit"), orders::$held, array_sum(db::$locks),
 	array_map('intval', db_values('SELECT amount FROM order_tax_parts ORDER BY id')));
+// Only tried: judged as the real one, nothing kept.
+$tried = pg_event_ticket_fewer_write(1, 2, 5300, 1, true);
+$out['tried'] = array($tried['refusal'], $tried['amounts']['total'], amounts(1)[2], left(1, 3), db_values("SELECT unit || ' ' || state FROM event_tickets ORDER BY unit"), pg_event_ticket_fewer_write(1, 2, 5300, 2, true)['refusal']);
 // A press sent twice: the second person saw five tickets.
 $out['twice'] = array(fewer(1, 5, 2), left(1, 3), amounts(1)[2]);
 $out['again'] = array(fewer(1, 2, 1), left(1, 3), pg_reservation_spots_recount(1, 3, 10));

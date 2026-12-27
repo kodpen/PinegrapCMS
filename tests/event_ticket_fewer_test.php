@@ -176,6 +176,11 @@ function test_event_ticket_fewer_a_dropped_ticket_never_comes_back()
 	pg_assert_same(1, $run['line read'], 'a return finds only what the line still has');
 }
 
+function test_event_ticket_fewer_only_tried_keeps_nothing()
+{
+	pg_assert_same(array('', 3500, 5300, 8, array('1 valid', '2 valid', '3 void', '4 void', '5 void'), 'count'), event_ticket_fewer_test_run()['tried']);
+}
+
 function test_event_ticket_fewer_twice_and_wrong_numbers()
 {
 	$run = event_ticket_fewer_test_run();

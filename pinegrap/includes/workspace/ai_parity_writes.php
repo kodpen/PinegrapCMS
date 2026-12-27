@@ -323,6 +323,8 @@ function ws_ai_parity_writes()
             'orders.create'         => 'owed:a counter sale recorded',
             'orders.update'         => 'propose_change:order',
             'orders.ship'           => 'propose_change:order',
+            'orders.reservations.move'   => 'owed:an event reservation moved to another date',
+            'orders.reservations.reduce' => 'owed:an unpaid event reservation made smaller',
             'orders.answers.update' => 'owed:a typing mistake in an order line\'s answers corrected',
             'orders.payment.record' => 'owed:a payment that arrived recorded on an order',
             'orders.payment.undo'   => 'owed:a payment recorded by mistake taken back',

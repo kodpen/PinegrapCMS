@@ -1308,6 +1308,46 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'orders.reservations.move',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/reservations/{line_id}/move',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_reservation_move',
+			'dry_run' => true,
+			'returns' => 'OrderReservationMove',
+			'summary' => 'Move a reservation to another date',
+			'description' => 'Moves an order line that reserves an event to another date of that event, or of another published event that sells the same product, as Move to another date on the order screen. All its tickets move and keep their codes; the price stays. Needs calendars:write beside orders:write, and an owner who may manage both events. notify is required: true writes to the buyer. Sent again it answers changed false and mails nobody.',
+			'details' => 'The new date\'s places are taken before the old ones are given back, all or nothing, and the old date\'s waiting list is told. customer_notice: email, text (the order has no e-mail address), failed (the buyer could not be told: a person has to), not_requested, or nothing_new. 409 reservation_order (the order is not placed or was cancelled), reservation_returned (every ticket was refunded), reservation_used (a ticket was checked in), reservation_date (the date cannot be picked: over, off the calendar, or an event that does not sell this product or that the owner may not manage), reservation_full (not enough places), reservation_moved (somebody moved it meanwhile: read it again), order_busy (send it again). A dry run judges all of them and keeps nothing. The calendar_event.reservation_moved webhook announces it.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'line_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}, or order_item_id of GET /calendars/events/{id}/reservations.'),
+				array('name' => 'event_id',          'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The event of the new date; the same event for another of its dates.'),
+				array('name' => 'recurrence_number', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The new date\'s number: 0 for the event\'s own date or a series that shares its places, 1 for its first repeat.'),
+				array('name' => 'notify',            'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'true tells the buyer the new day and hour, false does not. There is no default.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.reservations.reduce',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/reservations/{line_id}/reduce',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_reservation_reduce',
+			'dry_run' => true,
+			'returns' => 'OrderReservationReduce',
+			'summary' => 'Make an unpaid reservation smaller',
+			'description' => 'Lowers the pieces of an order line that reserves an event while the order still awaits its payment, as Fewer pieces on the order screen. The order is worked out again for quantity, the pieces that stay; the last tickets become void and their places are free again. total is the order\'s total as you read it: another one is refused with 409 total_changed. notify is required: true mails the buyer the new amount. Sent again it answers changed false and mails nobody.',
+			'details' => 'No money moves. Tell the buyer the new amount, or they pay the old one: customer_notice is email, failed (no e-mail could go: a person has to), not_requested or nothing_new. 409 reservation_paid (money was received, or the order awaits none), reservation_pending (a payment is under way), reservation_document (an invoice or delivery note was issued: correct it with a return in the ERP), reservation_returned, reservation_reduced (a discount, an offer, a gift card or store credit), reservation_charge (a surcharge or an instalment charge), reservation_marketplace, reservation_commission, reservation_product (the ticket gives more than a place), reservation_delivery, reservation_amounts (the order cannot be worked out again exactly), reservation_one (one ticket: cancel the order), reservation_used (a ticket was checked in), reservation_order, reservation_count (quantity is not lower than now), reservation_changed (read it again), order_busy (send it again); the message says what is left to do. A dry run judges all of them and answers the new total. The calendar_event.reservation_reduced webhook announces it.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'line_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}, or order_item_id of GET /calendars/events/{id}/reservations.'),
+				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The pieces that stay, from 1 to one fewer than now.'),
+				array('name' => 'total',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'required' => true, 'description' => 'totals.total of the order as you read it, in hundredths whatever decimals its currency has.'),
+				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'true e-mails the buyer the new amount to pay, false does not. There is no default.')
+			)
+		),
+
+		array(
 			'id'      => 'orders.answers.update',
 			'method'  => 'POST',
 			'path'    => '/orders/{id}/answers',

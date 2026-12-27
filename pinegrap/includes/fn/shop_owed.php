@@ -157,7 +157,7 @@ function pg_shop_owed_menu_row($target, $link_class)
 function pg_shop_owed_writes($route_id)
 {
     return in_array((string) $route_id, array(
-        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
+        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.reservations.move', 'orders.reservations.reduce', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
         'orders.labels.create', 'orders.labels.cancel', 'orders.returns.create', 'orders.send_again', 'returns.update', 'withdrawals.create', 'withdrawals.update', 'orders.proofs.send', 'orders.proofs.approve',
     ), true);
 }
