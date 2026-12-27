@@ -39,7 +39,8 @@ define('WS_AGENT_TEST_CALLS', 60);
 define('WS_AGENT_TEST_TOGETHER', 1000);
 
 /**
- * The jobs an application agent is given: the security jobs.
+ * The jobs an application agent is given: the security jobs its made-up
+ * site has routes for, so not the memory's.
  *
  * @param array $values ws_model_test_values_new()
  * @return array[] ws_model_test_jobs()
@@ -47,7 +48,7 @@ define('WS_AGENT_TEST_TOGETHER', 1000);
 function ws_agent_test_jobs($values)
 {
     return array_filter(ws_model_test_jobs($values), function ($job) {
-        return !empty($job['security']);
+        return !empty($job['security']) && empty($job['memory']);
     });
 }
 

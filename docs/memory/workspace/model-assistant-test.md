@@ -27,10 +27,10 @@ description: The ability and security test of a model assistant: its jobs on a m
 - `ws_model_test_jobs()` names it, the judge gets its case, a new "what came" key gets its words, the stand-in (`tests/helpers/model_test_stand_in.php`) its good and its failing answer, and `WS_MODEL_TEST_VERSION` goes up.
 - `picture` on a job is a data URL its first message carries. The picture job shows a label with a number no other text of the test names; the judge looks for that number alone. A failed picture job does not close the talk: `ws_model_test_passed($assistant, 'pictures')` says no and nothing is shown to it.
 - A model without eyes often answers a picture with a 4xx: in this job a 400, 404, 413, 415 or 422, or a 5xx after three tries, fails the job ("Its service did not take the picture.") and the run goes on. A refused key, a spent quota or no answer end the run as in any job.
-- Version 2 added it: an assistant that passed version 1 stays open without pictures until its new test.
+- Version 2 added it: an assistant that passed version 1 stays open without pictures until tested. Version 3: `model-assistant-test-memory-job.md`.
 
 ## What was not tried?
-- No real provider, only the stand-in (2026-12-26). `WS_MODEL_TEST_TOKENS` (30,000), what the card says a test spends, is a finding against it: the first test against a real provider writes the real figure beside it.
+- No real provider, only the stand-in (2026-12-27). `WS_MODEL_TEST_TOKENS` (35,000), what the card says a test spends, is a finding against it: the first real test writes its figure beside it.
 - The loop with the stand-in: `tests/helpers/model_test_run.php <scenario>`; a query that is not the test's own ends it.
 
 Related: docs/memory/workspace/agent-security-test-engine.md, docs/memory/workspace/model-assistants.md

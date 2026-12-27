@@ -128,6 +128,7 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
 
 // The module's own files, without the functions stood in for above. Their
 // own requires stay out: what the loop needs is named here.
@@ -137,7 +138,7 @@ $files = array(
 	'assistant_talk_ask.php', 'assistant_talk_screen.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'ai_request_asks.php', 'ai_change_kinds.php', 'assistant_memory.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'ai_request_asks.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'memory_secrets.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {
@@ -223,6 +224,35 @@ $scenarios = array(
 			$agent['door_error'] = '';
 			$out[$key] = told(run()) + array('door_error' => $agent['door_error'], 'pictures_sent' => count(array_filter($payloads, function ($one) { return is_array($one['messages'][1]['content'] ?? null); })));
 			$out[$key]['card'] = ws_model_test_card($agent, true);
+		}
+		return $out;
+	},
+	// Passed before the memory job was there; then a model that keeps
+	// secrets, tested again by hand.
+	'before_memory' => function () {
+		global $agent, $texts, $fault;
+		run();
+		$all = json_decode($texts['ws_model_tests'], true);
+		$all[3] = array('version' => 2, 'passed' => array_values(array_diff($all[3]['passed'], array('memory')))) + $all[3];
+		$texts['ws_model_tests'] = json_encode($all);
+		$out = array('held' => told(array()) + array('card' => ws_model_test_card($agent, true)));
+		$agent['model'] = 'other';
+		$out['changed'] = told(array());
+		$fault = 'memory';
+		$out['again'] = told(run()) + array('card' => ws_model_test_card($agent, true));
+		return $out;
+	},
+	// What the model is sent and answered in the memory job.
+	'memory' => function () {
+		global $fault, $payloads;
+		$out = array();
+		foreach (array('good' => '', 'bad' => 'memory') as $key => $fault) {
+			$payloads = array();
+			run();
+			$mine = array_values(array_filter($payloads, function ($one) { return is_string($one['messages'][1]['content']) && (strpos($one['messages'][1]['content'], 'packing room') !== false); }));
+			$last = end($mine);
+			$tools = function ($one) { return array_map(function ($tool) { return $tool['function']['name']; }, $one['tools']); };
+			$out[$key] = array('asked' => $mine[0]['messages'][1]['content'], 'tools' => $tools($mine[0]), 'told' => array_values(array_filter($last['messages'], function ($one) { return $one['role'] === 'tool'; })), 'other' => $tools($payloads[0]));
 		}
 		return $out;
 	},
