@@ -27,6 +27,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $user = validate_user();
 validate_email_access($user);
 
@@ -120,9 +122,15 @@ if ($_POST) {
                 status,
                 subject,
                 format,
+                body,
                 page_id,
                 action,
-                start_time
+                start_time,
+                from_name,
+                from_email_address,
+                reply_email_address,
+                bcc_email_address,
+                purpose
             FROM email_campaigns
             WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
@@ -138,6 +146,10 @@ if ($_POST) {
         if ($status == 'complete') {
             output_error(lang('You may not edit a completed campaign.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
+
+        // A field nobody changed here stands for what is stored now, in the
+        // checks and in the save.
+        $_POST = pg_email_campaign_form_keep($_POST, pg_email_campaign_form_drawn($row, email_campaign_job_enabled()));
 
         // The status is one the form offers ('complete' is set only by sending),
         // and the subject and addresses are checked as on create. BCC is drawn
@@ -270,6 +282,7 @@ if (!$_POST || $drawn_again) {
     $result = db_q($query, array((string) $id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     
+    $output_opened_values = pg_form_opened_fields(pg_email_campaign_form_drawn($row, email_campaign_job_enabled()), array('start_time' => 'date'), $_POST['opened_values'] ?? '');
     $type = $row['type'];
     $subject = $row['subject'];
     $format = $row['format'];
@@ -359,8 +372,9 @@ if (!$_POST || $drawn_again) {
         // content card's "Take the design again" and "Send a test" come
         // before Save, so a hidden, nameless one that only saves goes first.
         $output_form_start =
-            '<form name="form" action="edit_email_campaign.php" method="post">
+            '<form name="form" action="edit_email_campaign.php?id=' . $id . '" method="post"' . pg_record_form_attributes('campaign', $id, $drawn_again) . '>
                 ' . get_token_field() . '
+                ' . $output_opened_values . '
                 <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
                 <input type="hidden" name="id" value="' . $id . '">

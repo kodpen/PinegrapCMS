@@ -939,7 +939,7 @@ function pg_short_link_form_answer($liveform, $short_link_id, $name, $current_co
  */
 function pg_short_link_form_fill($liveform, $short_link)
 {
-    foreach (pg_short_link_form_values($short_link) as $field => $value) {
+    foreach (pg_short_link_form_now($short_link) as $field => $value) {
         $liveform->assign_field_value($field, $value);
     }
 }
@@ -1044,4 +1044,36 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
             $answer_values,
             array((string) (int) $user_id, (string) (int) $id)
         ));
+}
+
+/**
+ * What the form of a stored link holds, every field of it: one the link does
+ * not have is empty, never 0, which the checks would read as a choice.
+ *
+ * @param array $short_link pg_short_link_form_values()
+ * @return array field => value
+ */
+function pg_short_link_form_now($short_link)
+{
+    $now = array_map('strval', pg_short_link_form_values($short_link));
+
+    foreach (array('page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file') as $field) {
+        $now[$field] = empty($now[$field]) ? '' : $now[$field];
+    }
+
+    return $now;
+}
+
+/**
+ * The posted form with what is stored now in each field nobody changed.
+ * Where the link leads is one choice of several fields.
+ *
+ * @param array $post
+ * @param array $now pg_short_link_form_now()
+ * @return array
+ */
+function pg_short_link_form_keep($post, $now)
+{
+    return pg_form_opened_post($post, $now, array(),
+        array(array('destination_type', 'page_id', 'catalog_page_id', 'catalog_detail_page_id', 'product_group_id', 'product_id', 'url', 'file')));
 }

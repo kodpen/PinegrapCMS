@@ -140,26 +140,18 @@ function between($text, $from, $to)
 	return preg_replace('/^\s*require_once\(.*$/m', '', substr($text, $start, $end - $start));
 }
 
-function take($file, array $names = null)
-{
-	preg_match_all('/^function (\w+)\(.*?^\}$/ms', source($file), $found);
-
-	foreach ($found[0] as $i => $code) {
-		if ((($names === null) || in_array($found[1][$i], $names, true)) && !function_exists(__NAMESPACE__ . '\\' . $found[1][$i])) {
-			eval('namespace PgAccountOpening; ' . preg_replace('/^\s*require_once\(.*$/m', '', $code));
-		}
-	}
-}
-
-take('includes/fn/account_opening.php');
-take('includes/fn/account_existence.php', array('pg_account_existence_hidden'));
-take('includes/fn/form_account.php');
-take('includes/fn/form_account_mails.php', array('pg_form_account_after_answer', 'pg_form_account_tell_new', 'pg_form_account_tell_known', 'pg_form_account_own_mail_due', 'pg_form_account_link_carried'));
-take('includes/fn/custom_form.php', array('pg_cf_email_is_someone_else', 'pg_cf_new_account_recipient', 'pg_cf_new_account_for_submitter', 'pg_cf_new_account_email', 'pg_cf_new_account_mailing',
-	'pg_cf_new_account_link_mailed', 'pg_cf_new_account_link', 'pg_cf_new_account_plain_text', 'pg_cf_new_account_html', 'pg_cf_confirmation_shows_message'));
-take('includes/fn/auth.php', array('pg_order_receipt_audience', 'pg_order_new_account_for_customer', 'pg_order_receipt_new_account', 'pg_order_new_account_entry', 'pg_order_new_account_link_mailed',
-	'pg_order_new_account_email', 'pg_order_new_account_drawn_for_customer', 'pg_order_new_account_link', 'pg_order_new_account_block'));
-take('includes/fn/order_completion.php', array('pg_order_auto_register_none', 'pg_order_auto_register_action', 'pg_order_auto_register'));
+require_once(__DIR__ . '/function_text.php');
+\pg_test_functions_define(array(
+	'includes/fn/account_opening.php' => array_keys(\pg_test_functions_of_file('includes/fn/account_opening.php')),
+	'includes/fn/account_existence.php' => array('pg_account_existence_hidden'),
+	'includes/fn/form_account.php' => array_keys(\pg_test_functions_of_file('includes/fn/form_account.php')),
+	'includes/fn/form_account_mails.php' => array('pg_form_account_after_answer', 'pg_form_account_tell_new', 'pg_form_account_tell_known', 'pg_form_account_own_mail_due', 'pg_form_account_link_carried'),
+	'includes/fn/custom_form.php' => array('pg_cf_email_is_someone_else', 'pg_cf_new_account_recipient', 'pg_cf_new_account_for_submitter', 'pg_cf_new_account_email', 'pg_cf_new_account_mailing',
+		'pg_cf_new_account_link_mailed', 'pg_cf_new_account_link', 'pg_cf_new_account_plain_text', 'pg_cf_new_account_html', 'pg_cf_confirmation_shows_message'),
+	'includes/fn/auth.php' => array('pg_order_receipt_audience', 'pg_order_new_account_for_customer', 'pg_order_receipt_new_account', 'pg_order_new_account_entry', 'pg_order_new_account_link_mailed',
+		'pg_order_new_account_email', 'pg_order_new_account_drawn_for_customer', 'pg_order_new_account_link', 'pg_order_new_account_block'),
+	'includes/fn/order_completion.php' => array('pg_order_auto_register_none', 'pg_order_auto_register_action', 'pg_order_auto_register'),
+), 'PgAccountOpening', function ($code) { return preg_replace('/^\s*require_once.*$/m', '', $code); });
 
 function form_block($html)
 {

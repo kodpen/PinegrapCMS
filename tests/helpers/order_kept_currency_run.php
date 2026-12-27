@@ -92,7 +92,6 @@ if (!empty($case['pages'])) {
 
 	// The three functions alone, in a namespace whose stubs stand for what they
 	// call beside the currency.
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'));
 	$code = 'namespace OrderPages;
 	function pg_return_load($id) { return array("id" => $id, "order_id" => $id, "items" => array()); }
 	function pg_order_mail_address($order_id) { return "buyer@example.test"; }
@@ -109,12 +108,9 @@ if (!empty($case['pages'])) {
 	function pg_payment_provider_without_keys($order) { return ""; }
 	';
 
-	foreach (array('pg_return_money_text', 'pg_return_mail_context', 'pg_return_refund_plan') as $name) {
-		$at = strpos($source, 'function ' . $name . '(');
-		$code .= substr($source, $at, strpos($source, "\n}\n", $at) + 3 - $at);
-	}
-
 	eval($code);
+	require_once(__DIR__ . '/function_text.php');
+	pg_test_functions_define(array('includes/fn/returns.php' => array('pg_return_money_text', 'pg_return_mail_context', 'pg_return_refund_plan')), 'OrderPages');
 
 	foreach (array_keys($case['orders']) as $id) {
 		$queries = array();
