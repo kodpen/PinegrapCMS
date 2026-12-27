@@ -535,3 +535,132 @@ function test_page_cache_forms_site_form_order()
 
 	pg_assert_true(($again !== false) && ($again < strpos($source, "\nvalidate_token_field();")));
 }
+
+// ── The CAPTCHA question ───────────────────────────────────────────────────
+
+function page_cache_forms_question_page(array $change = array())
+{
+	return page_cache_forms_run(page_cache_forms_request(array(), $change + array('door' => 'page', 'captcha' => true, 'forms' => array('12' => true, '7' => true))));
+}
+
+// The copy has the question's place: the same block, no question, no key.
+function test_page_cache_forms_question_leaves_the_copy()
+{
+	$page = page_cache_forms_question_page();
+	$taken = $page['taken'];
+
+	pg_assert_same(2, preg_match_all('/What is \d \+ \d \?/', $page['drawn']), 'drawn with a question each');
+	pg_assert_same(0, preg_match('/What is|[0-9a-f]{32}/', $taken), 'no question, no key, no token');
+	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="captcha_correct_answer" value="" autocomplete="off">'), 'not the fake answer either');
+	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="captcha_validation" value="" autocomplete="off">'));
+	pg_assert_same(2, substr_count($taken, '<span class="pg-captcha-place">The question appears when you start filling in the form.</span>'));
+	pg_assert_same(2, preg_match_all('~<noscript>.*?The question comes after you press the button\.</noscript>~', $taken));
+	pg_assert_same(2, preg_match_all('~<input readonly autocomplete="off" type="number"[^>]* name="captcha_submitted_answer"~', $taken), 'a box that takes a touch');
+	pg_assert_same(array(), $page['reasons'], 'the page may be kept');
+	pg_assert_same(true, $page['anonymous']);
+
+	foreach (array('captcha_submitted_answer', 'captcha_submitted_answer_2') as $id) {
+		pg_assert_contains('for="' . $id . '" data-pg-captcha>', $taken, 'the label of its own box');
+		pg_assert_contains(' id="' . $id . '"', $taken);
+	}
+
+	foreach (array('drawn', 'taken') as $what) {
+		pg_assert_same(2, substr_count($page[$what], 'software_captcha_label" style="font-weight: bold; margin-bottom: .5em">To prevent spam, please tell us:</div><label class="software_captcha_question"'), $what . ': one look');
+	}
+}
+
+// A question left anywhere keeps the page out.
+function test_page_cache_forms_question_that_stays()
+{
+	$mixed = page_cache_forms_question_page(array('forms' => array('12' => true, '7' => false)));
+	pg_assert_same(array('captcha'), $mixed['reasons'], 'one of two forms is not marked');
+	pg_assert_same(array('captcha'), page_cache_forms_question_page(array('loose' => true))['reasons'], 'one that get_captcha_fields() did not draw');
+
+	$off = page_cache_forms_question_page(array('setting' => ''));
+	pg_assert_same(array(array('captcha'), $off['drawn']), array($off['reasons'], $off['taken']), 'the setting off');
+
+	pg_assert_true(pg_captcha_questions_gone('<p>x</p>', array('ab' => array('html' => 'x'))));
+	pg_assert_false(pg_captcha_questions_gone('<p>ab</p>', array('ab' => array('html' => 'x'))));
+	pg_assert_false(pg_captcha_questions_gone('<p>x</p>', array('ab' => null)));
+}
+
+// A provider's box holds nothing of a visitor and stays; staff see neither.
+function test_page_cache_forms_question_of_a_provider_and_of_staff()
+{
+	$provider = page_cache_forms_question_page(array('provider' => true));
+	pg_assert_same(2, substr_count($provider['taken'], 'class="cf-turnstile"'));
+	pg_assert_same(array(array(), array()), array($provider['reasons'], $provider['questions']));
+
+	$asked = array('post' => array('forms' => 'form:12', 'captcha' => array('form:12' => '')), 'captcha' => true);
+
+	foreach (array('a provider' => array('provider' => true), 'staff' => array('staff' => true), 'the CAPTCHA off' => array('captcha' => false)) as $label => $change) {
+		$reply = json_decode(page_cache_forms_run(page_cache_forms_request(array(), $change + $asked))['body'], true);
+		pg_assert_same(array('pg_form_issued', 'pg_form_drawing'), array_keys($reply['forms']['form:12']), $label);
+	}
+}
+
+// The address gives a question the server then takes the answer of; one the
+// form holds is left alone while it can be answered.
+function test_page_cache_forms_question_is_given()
+{
+	$ask = function ($held, $pending = null) {
+		return page_cache_forms_run(page_cache_forms_request(array(), array('captcha' => true, 'post' => array('forms' => 'form:12') + $held,
+			'session' => array('software' => array('token' => page_cache_forms_token()) + (($pending === null) ? array() : array('form_captcha' => $pending))))));
+	};
+	$first = $ask(array('captcha' => array('form:12' => '')));
+	$given = json_decode($first['body'], true)['forms']['form:12']['captcha'];
+	$entry = $first['pending'][$given['key']];
+
+	pg_assert_same(1, preg_match('/^What is (\d) \+ (\d) \?$/', $given['question'], $number));
+	pg_assert_same(array((int) $number[1] + (int) $number[2], '12/0'), array($entry['answer'], $entry['form']));
+	pg_assert_true($given['fake'] !== (string) $entry['answer'], 'the answer is not told');
+	pg_assert_same(array('question', 'key', 'fake'), array_keys($given));
+
+	$again = $ask(array('captcha' => array('form:12' => $given['key'])), $first['pending']);
+	pg_assert_false(isset(json_decode($again['body'], true)['forms']['form:12']['captcha']), 'the form holds one');
+	pg_assert_same(1, count($again['pending']), 'none is spent on it');
+
+	foreach (array('spent, or of a session that ended' => array('captcha' => array('form:12' => str_repeat('ab', 16))),
+		'a list' => array('captcha' => array('form:12' => array('x')))) as $label => $held) {
+		pg_assert_true(isset(json_decode($ask($held, $first['pending'])['body'], true)['forms']['form:12']['captcha']), $label);
+	}
+
+	foreach (array('no place in the form' => array(), 'a text' => array('captcha' => 'form:12'), 'another form' => array('captcha' => array('form:7' => ''))) as $label => $held) {
+		pg_assert_same(array(), $ask($held)['pending'], $label);
+	}
+
+	// Twenty-one tabs: the first one's question is gone, as with drawn pages.
+	$pending = array();
+
+	for ($tab = 1; $tab <= 21; $tab++) {
+		$pending = $ask(array('captcha' => array('form:12' => '')), $pending)['pending'];
+		$oldest = $oldest ?? key($pending);
+	}
+
+	pg_assert_same(20, count($pending));
+	pg_assert_false(isset($pending[$oldest]));
+}
+
+// A question lives an hour, and the values of a form count ten minutes.
+function test_page_cache_forms_question_that_runs_out()
+{
+	$pending = array('k' => array('answer' => 3, 'issued' => 1000));
+
+	pg_assert_true(pg_form_captcha_held($pending, 'k', 1000));
+	pg_assert_true(pg_form_captcha_held($pending, 'k', 4000));
+	pg_assert_false(pg_form_captcha_held($pending, 'k', 4001));
+	pg_assert_false(pg_form_captcha_held($pending, 'x', 1000));
+	pg_assert_false(pg_form_captcha_held($pending, array('k'), 1000));
+	pg_assert_false(pg_form_captcha_held(null, 'k', 1000));
+}
+
+function test_page_cache_forms_question_without_scripts()
+{
+	$post = array('page_id' => '12', 'send_to' => '/contact', 'captcha_validation' => '', 'captcha_submitted_answer' => '');
+	$said = function ($files) use ($post) {
+		return page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'site', 'files' => $files)))['forms']['12'][0]['notices'];
+	};
+
+	pg_assert_same(array('One more step: answer the question and press the button again.'), $said(array()));
+	pg_assert_same(array('One more step: choose your file again, answer the question and press the button again.'), $said(array('9' => array('name' => 'cv.pdf'))));
+}
