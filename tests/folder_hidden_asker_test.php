@@ -70,7 +70,8 @@ function folder_hidden_asker_test_run($script, $session = 1)
 		function api_ok($row) { $GLOBALS["said"] = $row; }
 		function api_fail_not_found($what) { throw new Exception("not found"); }
 		// The world has this one of the file already.
-		eval(substr(str_replace("function api_folders_hidden_sql(", "function api_folders_hidden_sql_again(", file_get_contents($pg_dir . "/includes/api/resources/folders.php")), 5));
+		eval(substr(str_replace(array("function api_folders_hidden_sql(", "dirname(dirname(__FILE__))"), array("function api_folders_hidden_sql_again(", "\$pg_dir . \'/includes/api\'"),
+			file_get_contents($pg_dir . "/includes/api/resources/folders.php")), 5));
 		$place = null;
 		$ids = function () { $ids = array_map("intval", array_column($GLOBALS["said"]["rows"], "id")); sort($ids); return $ids; };
 		$list = function ($owner, $params = array()) use ($ids) { api_folders_list_for($owner, $params + array("limit" => 100, "include_count" => 1)); return $ids(); };
