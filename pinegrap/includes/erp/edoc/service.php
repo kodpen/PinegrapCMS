@@ -1393,6 +1393,32 @@ function erp_edoc_invoice_submit_refusal($invoice)
  */
 function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
 {
+    // The row says "sent" only once the provider has answered, so a second
+    // hand-over in those seconds (a double press, a bulk action or an
+    // application beside the screen) would still read a draft and send it
+    // too. It is refused at once instead of waiting. The lock goes with the
+    // connection: a process that dies holding it leaves nothing behind.
+    if (!erp_start_lock('edoc_submit', (int) $invoice_id, 0)) {
+        return array('success' => false, 'message' => '', 'error' => lang('This document is being handed to GİB right now by another request. Ask after its status in a moment.'));
+    }
+
+    try {
+        return erp_edoc_invoice_submit_now((int) $invoice_id, (int) $user_id);
+    } finally {
+        erp_start_unlock('edoc_submit', (int) $invoice_id);
+    }
+}
+
+/**
+ * erp_edoc_invoice_submit() under its lock. The row is read here, after the
+ * lock was taken, so a hand-over that has just ended is seen.
+ *
+ * @param int $invoice_id
+ * @param int $user_id
+ * @return array  as erp_edoc_invoice_submit()
+ */
+function erp_edoc_invoice_submit_now($invoice_id, $user_id = 0)
+{
     $invoice_id = (int) $invoice_id;
     $invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
 
