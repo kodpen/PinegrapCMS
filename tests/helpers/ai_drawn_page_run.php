@@ -59,6 +59,7 @@ function db_item($sql)
 }
 function get_access_control_type($folder) { return ((int) $folder === 1) ? 'public' : 'private'; }
 function pg_page_is_draft($folder) { return (int) $folder === 3; }
+function pg_page_judged_folder($page, $folder) { return ((int) $folder === 3) ? 2 : (int) $folder; }
 function pg_folder_binned($folder) { return (int) $folder === 9; }
 function pg_maintenance_active() { return false; }
 function pg_sw_page_is_visual($id) { return false; }

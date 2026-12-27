@@ -137,6 +137,11 @@ function ws_channel_is_mailbox($channel)
 	return false;
 }
 
+function pg_page_draft_judged_folders()
+{
+	return array();
+}
+
 function escape_like($text)
 {
 	return $text;

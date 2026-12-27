@@ -2353,6 +2353,147 @@ function pg_page_draft_publish_folder($page_id)
 }
 
 /**
+ * The folder whose rights decide about a page: the one a draft is published
+ * to, and for every other page the one it sits in. Every screen, list and
+ * picker asks this (or pg_page_judged_folder_sql(), pg_page_draft_judged_folders()),
+ * so they agree on who may work on a draft.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @return int
+ */
+function pg_page_judged_folder($page_id, $page_folder)
+{
+    return (((int)$page_id > 0) && pg_page_is_draft($page_folder))
+        ? pg_page_draft_publish_folder($page_id)
+        : (int)$page_folder;
+}
+
+/**
+ * Whether the signed-in user may edit a page: check_edit_access() of the
+ * folder that decides about it.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @return bool
+ */
+function pg_page_edit_access($page_id, $page_folder)
+{
+    // A manager and above edits every folder: which one it is changes nothing.
+    if (defined('USER_ROLE') && (USER_ROLE < 3)) return check_edit_access($page_folder);
+
+    return check_edit_access(pg_page_judged_folder($page_id, $page_folder));
+}
+
+/**
+ * The folders a draft can be published to (every one but the Drafts folder
+ * and the recycle bin with the folders under it), and the top folder, which
+ * a draft goes to when its own is none of them.
+ *
+ * @return array 'offered' => folder ids, 'top' => folder id
+ */
+function pg_page_draft_targets()
+{
+    $off  = array_flip(pg_page_off_site_folder_ids());
+    $out  = array('offered' => array(), 'top' => 0);
+    $rows = db_items("SELECT folder_id, folder_parent FROM folder ORDER BY folder_id");
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        $id = (int)$row['folder_id'];
+        if (((int)$row['folder_parent'] === 0) && ($out['top'] === 0)) $out['top'] = $id;
+        if (!isset($off[$id])) $out['offered'][] = $id;
+    }
+
+    return $out;
+}
+
+/**
+ * pg_page_judged_folder() of every draft in one read, for a list that goes
+ * through its rows: `$judged[$page_id] ?? $page_folder`.
+ *
+ * @return array page id => folder id
+ */
+function pg_page_draft_judged_folders()
+{
+    $draft = pg_page_draft_folder_id(false);
+    if ($draft <= 0) return array();
+
+    $rows = db_items(
+        "SELECT page.page_id, page_drafts.folder_id
+         FROM page
+         LEFT JOIN page_drafts ON page_drafts.page_id = page.page_id
+         WHERE page.page_folder = '$draft'");
+    if (!is_array($rows) || !$rows) return array();
+
+    $targets = pg_page_draft_targets();
+    $offered = array_flip($targets['offered']);
+    $out     = array();
+    foreach ($rows as $row) {
+        $out[(int)$row['page_id']] = isset($offered[(int)$row['folder_id']]) ? (int)$row['folder_id'] : $targets['top'];
+    }
+
+    return $out;
+}
+
+/**
+ * The condition that keeps the pages whose deciding folder
+ * (pg_page_judged_folder()) is one of these. It names only the table `page`,
+ * and MySQL finds the drafts itself: no read a page.
+ *
+ * @param array $folder_ids
+ * @return string
+ */
+function pg_page_judged_folder_sql($folder_ids)
+{
+    $draft   = pg_page_draft_folder_id(false);
+    $targets = (($draft > 0) && $folder_ids) ? pg_page_draft_targets() : array('offered' => array(), 'top' => 0);
+
+    return pg_page_judged_folder_condition($folder_ids, $draft, $targets['offered'], $targets['top']);
+}
+
+/**
+ * The condition of pg_page_judged_folder_sql(). Pure.
+ *
+ * @param array $folder_ids the folders whose pages are kept
+ * @param int   $draft      the Drafts folder, 0 when there is none
+ * @param array $offered    the folders a draft can be published to
+ * @param int   $top        the top folder
+ * @return string
+ */
+function pg_page_judged_folder_condition($folder_ids, $draft, $offered, $top)
+{
+    $folder_ids = array_values(array_unique(array_map('intval', $folder_ids)));
+    if (!$folder_ids) return '(1 = 0)';
+
+    $draft = (int)$draft;
+    if ($draft <= 0) return '(page.page_folder IN (' . implode(', ', $folder_ids) . '))';
+
+    $offered = array_map('intval', $offered);
+    $own     = array_values(array_diff($folder_ids, array($draft)));
+
+    // A draft without a folder to go to (no row, a folder that is gone or
+    // binned) goes to the top folder, so with the top folder kept only the
+    // drafts of the other folders are left out.
+    if (in_array((int)$top, $folder_ids, true)) {
+        $others = array_values(array_diff($offered, $folder_ids));
+        $drafts = $others
+            ? ' AND page.page_id NOT IN (SELECT page_drafts.page_id FROM page_drafts WHERE page_drafts.folder_id IN (' . implode(', ', $others) . '))'
+            : '';
+    } else {
+        $kept = array_values(array_intersect($offered, $folder_ids));
+        $drafts = $kept
+            ? ' AND page.page_id IN (SELECT page_drafts.page_id FROM page_drafts WHERE page_drafts.folder_id IN (' . implode(', ', $kept) . '))'
+            : null;
+    }
+
+    $parts = array();
+    if ($own) $parts[] = 'page.page_folder IN (' . implode(', ', $own) . ')';
+    if ($drafts !== null) $parts[] = '(page.page_folder = ' . $draft . $drafts . ')';
+
+    return $parts ? '(' . implode(' OR ', $parts) . ')' : '(1 = 0)';
+}
+
+/**
  * One page taken off the site into the drafts folder, or put back on it:
  * the move the designs list makes for every page of a design
  * (pg_designer_design_set_draft()) and the general job makes for a page whose

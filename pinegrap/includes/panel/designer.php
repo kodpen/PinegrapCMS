@@ -320,9 +320,14 @@ function pg_panel_designer($request, $action)
             $co_key   = isset($request['session_key']) ? (string)$request['session_key'] : '';
             $co_style = isset($request['style_id'])    ? (int)$request['style_id']       : 0;
             $co_page  = isset($request['page_id'])     ? (int)$request['page_id']        : 0;
-            // A page the editor does not open for this person is no page here.
-            if (!pg_designer_page_opens($co_page, $user)) $co_page = 0;
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+            // A page this person may not edit is no page here: its lock is
+            // neither taken nor kept, so who may edit it finds it free. The
+            // save refuses the page by the same right.
+            if ($co_page > 0 && pg_designer_page_access($co_page, $user) !== 'edit') {
+                pg_collab_release_page($co_key, $co_page);
+                $co_page = 0;
+            }
             if (!pg_collab_ready()) {
                 // No schema yet: the editor behaves exactly as it did
                 // before this feature existed.

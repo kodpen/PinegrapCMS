@@ -125,7 +125,7 @@ function pg_explorer_handle_pages_bulk_edit($type, $request, $user)
             continue;
         }
 
-        if (check_edit_access($page['page_folder']) == false) {
+        if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
             $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $page['page_name']));
             continue;
         }

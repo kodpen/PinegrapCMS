@@ -109,7 +109,7 @@ if ($type == 'page') {
         exit(lang('Sorry, we could not find that record.'));
     }
 
-    if (!check_edit_access($seo_page_folder)) {
+    if (!pg_page_edit_access($id, $seo_page_folder)) {
         log_activity(lang('access denied to SEO detail because user does not have access to page'), $_SESSION['sessionusername']);
         exit(lang('Access denied.'));
     }

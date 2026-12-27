@@ -70,7 +70,7 @@ if ($page_home == 'yes') {
 // target=_parent because this shell runs inside the toolbar iframe;
 // no-popover so the title stays a plain browser tooltip - the heading's own
 // popover already names the page, and two of them stacked is noise.
-if (pg_page_properties_visible($page_folder, $user)) {
+if (pg_page_properties_visible(pg_page_judged_folder($page_id, $page_folder), $user)) {
 
     $page_edit_url = pg_page_edit_url_by_id($page_id);
 

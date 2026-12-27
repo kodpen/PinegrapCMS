@@ -72,6 +72,7 @@ function ws_person_edit_url($viewer, $person) { return ''; }
 function pg_row_own_name($name) { return $name; }
 function encode_url_path($path) { return $path; }
 function pg_page_is_draft($folder) { return false; }
+function pg_page_draft_judged_folders() { return array(); }
 function pg_folder_edit_access($folder, $user, $role) { return false; }
 function ws_scheduled_chains_ready() { return true; }
 function ws_mail_on() { return false; }

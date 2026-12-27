@@ -663,5 +663,5 @@ function test_picker_value_visible()
 	pg_assert_false(pg_picker_value_visible(12, false, null, array(12), array('12')), 'closed for a User too, ids as numbers');
 	pg_assert_true(pg_picker_value_visible(40, true, 3, null, array(12)), 'a binned item is still told as binned');
 
-	pg_assert_contains('pg_picker_value_visible($folder, $binned, $row[\'original_parent_id\'] ?? null, $granted, $closed)', picker_test_source('includes/fn/picker.php'), 'resolve asks it');
+	pg_assert_contains('pg_picker_value_visible($judged[($kind[\'source\'] === \'pages\') ? (int) $value : 0] ?? $folder, $binned, $row[\'original_parent_id\'] ?? null, $granted, $closed)', picker_test_source('includes/fn/picker.php'), 'resolve asks it');
 }

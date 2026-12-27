@@ -7589,7 +7589,8 @@ function get_toolbar_page_row($page_id)
  * Whether this user may be told what a page is, and offered what to do with it.
  *
  * The two gates the toolbar dropdown applied: a plain user needs edit rights
- * somewhere at all, and on this page's own folder. Memoized because both
+ * somewhere at all, and on the folder that decides about this page
+ * (pg_page_judged_folder()). Memoized because both
  * pg_page_facts() and pg_page_actions() ask, and the answer for a plain user
  * costs a walk of the whole folder tree.
  *
@@ -7661,7 +7662,7 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
     $facts = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $facts;
     }
 
@@ -7915,7 +7916,7 @@ function pg_page_actions($page_id, $style_id, $user, $send_to = null)
     $groups = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $groups;
     }
 
@@ -8092,7 +8093,7 @@ function pg_page_preview_tools($page_id, $style_id, $user, $send_to = null)
     $none = array('html' => '', 'css' => '');
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $none;
     }
 
