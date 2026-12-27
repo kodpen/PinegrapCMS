@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** Records the editor's Preview names. */
 define('WS_ASSIST_PREVIEW_TITLES', 5);
 
@@ -811,7 +813,7 @@ function ws_assist_job_advance($job_id)
 
     // Pinegrap AI's jobs stop between records once the flows used the
     // site's share of its day.
-    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+    if (($verdict === 'next') && ((string) $job['assistant'] === 'ai') && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent()) {
         $verdict = 'tokens';
     }
 

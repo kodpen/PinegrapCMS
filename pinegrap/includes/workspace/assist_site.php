@@ -390,7 +390,9 @@ function ws_assist_site_ai_share_spent($quota, $share, $used)
 
 /**
  * ws_assist_site_ai_share_spent() now: the jobs of Pinegrap AI started
- * since midnight in the site's zone, against the site's share.
+ * since midnight in the site's zone, against the site's share. The Site
+ * keeper has a share of its own (site_keeper_allowance.php): its jobs are
+ * neither counted here nor asked about it.
  *
  * @return bool
  */
@@ -402,7 +404,7 @@ function ws_assist_site_ai_spent()
         return false;
     }
 
-    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND started_at >= '" . (int) strtotime('today') . "'");
+    $used = (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_assist_jobs WHERE assistant = 'ai' AND actor_id <> " . PG_SITE_KEEPER_ID . " AND started_at >= '" . (int) strtotime('today') . "'");
 
     return ws_assist_site_ai_share_spent($quota, (int) ws_assist_site_settings()['ai_share'], $used);
 }

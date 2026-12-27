@@ -287,6 +287,13 @@ function ws_keeper_reading_not($tool, $kind = '')
  */
 function ws_keeper_call_refused($job, &$state, $name, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+
+    // Paused, or its run cut, since the turn began.
+    if (ws_keeper_job_stop($job, count((array) ($state['proposals']['changes'] ?? array())), time()) !== '') {
+        return 'The site stopped this run. Call no more tools.';
+    }
+
     if (ws_keeper_reading_not($name)) {
         return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
     }
