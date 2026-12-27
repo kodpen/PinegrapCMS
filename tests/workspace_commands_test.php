@@ -1000,7 +1000,7 @@ function test_workspace_commands_api_route_is_a_read_and_no_tool()
 	pg_assert_same('workspace:read', $route['scope']);
 	pg_assert_same('ws_api_commands_list', $route['handler']);
 	pg_assert_same(array('list' => 'WorkspaceCommand'), $route['returns']);
-	pg_assert_same(array(), $route['params']);
+	pg_assert_same(array('request'), array_column($route['params'], 'name'));
 	pg_assert_same(false, $route['mcp'] ?? null, 'carries \'mcp\' => false');
 	pg_assert_false(pg_mcp_route_is_offered($route), 'no MCP tool');
 	pg_assert_false(!empty($route['dry_run']), 'a read does not rehearse');

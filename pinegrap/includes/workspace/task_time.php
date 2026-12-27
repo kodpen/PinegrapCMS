@@ -2316,8 +2316,8 @@ function ws_task_time_range($viewer, $from, $to, $after, $limit)
         $channel_ids = array_filter(array_keys(ws_timeline_channels($viewer)), function ($channel_id) use ($viewer) {
             return ws_answer_tells_of($viewer, (int) $channel_id);
         });
-        $told = " AND task_id IN (SELECT id FROM ws_tasks WHERE id = '" . (int) $viewer['answers_in']['task'] . "'"
-            . ($channel_ids ? " OR channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ")" : '') . ")";
+        $told = " AND task_id IN (SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND (id = '" . (int) $viewer['answers_in']['task'] . "'"
+            . ($channel_ids ? " OR channel_id IN (" . implode(',', array_map('intval', $channel_ids)) . ")" : '') . "))";
     }
 
     $rows = (array) db_items("SELECT * FROM ws_task_time WHERE " . ws_task_time_range_where($viewer['id'], $from, $to, $after) . $told
