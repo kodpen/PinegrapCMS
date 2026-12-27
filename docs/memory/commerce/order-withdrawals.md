@@ -35,4 +35,4 @@ module: withdrawals
 - An erasure and the retention rule of orders keep the row and replace the name, the address, both notes and the account (`pg_privacy_erase_tables()`); a statement the person made for somebody else's order is found by its account or address. Of a shared address, account and name say whose it is (`pg_privacy_address_owners()`).
 - The export of a person's data has the section `withdrawals` with the lines, found as the erasure finds them.
 
-Related: docs/memory/plans/withdrawal-online.md, docs/memory/plans/withdrawal-online-rules.md, docs/memory/commerce/order-returns.md
+Related: docs/memory/commerce/withdrawal-online.md, docs/memory/commerce/order-returns.md

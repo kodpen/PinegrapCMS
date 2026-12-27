@@ -45,7 +45,8 @@
     // The controls tried without steps, in this order; each control once.
     var TRIES = [
         { kind: 'menu', sel: '.navbar-toggler, [data-bs-toggle="dropdown"]' },
-        { kind: 'tab', sel: '[data-bs-toggle="tab"], [data-bs-toggle="pill"], [data-bs-toggle="list"]' },
+        { kind: 'tab', sel: '[data-bs-toggle="tab"], [data-bs-toggle="pill"], [data-bs-toggle="list"], [role="tab"], '
+            + '.nav-tabs a, .nav-tabs button, .nav-pills a, .nav-pills button', take: isTab },
         { kind: 'accordion', sel: '.accordion-button, [data-bs-toggle="collapse"]:not(.navbar-toggler)' },
         { kind: 'dialog', sel: '[data-bs-toggle="modal"], [data-bs-toggle="offcanvas"]' },
         { kind: 'slider', sel: '[data-bs-slide="next"], .carousel-control-next' }
@@ -192,6 +193,27 @@
         return cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.01;
     }
 
+    // Is a control of a tab list a tab: not a link that leads to a page or to
+    // a place on this one, nor a menu, a slider's dot, a form's button or one
+    // that is switched off. Pure but for the element.
+    function isTab(el) {
+        var toggle = el.getAttribute('data-bs-toggle');
+
+        if (el.disabled || el.getAttribute('aria-disabled') === 'true' || /(^|\s)disabled(\s|$)/.test(el.getAttribute('class') || '')) {
+            return false;
+        }
+
+        if (toggle) {
+            return /^(tab|pill|list)$/.test(toggle);
+        }
+
+        if (el.hasAttribute('data-bs-slide-to') || el.hasAttribute('data-bs-slide') || (el.tagName === 'BUTTON' && el.type === 'submit' && el.form)) {
+            return false;
+        }
+
+        return el.tagName !== 'A' || /^\s*(#?\s*$|javascript:)/i.test(el.getAttribute('href') || '');
+    }
+
     // The element a control acts on: its target, the menu beside it, or
     // the slider it moves.
     function targetOf(el, doc) {
@@ -267,10 +289,58 @@
         });
     }
 
+    // A tab whose pane is not on the page, or that no Bootstrap toggle works:
+    // it passes when the press changes the page, which the page's own script
+    // may do. What changes by itself is watched first and left out. A
+    // Bootstrap tab with no pane moves its mark in the list and no more, so
+    // for one a change has to be outside its list. One already chosen has
+    // nothing to change and is not judged.
+    function tryBareTab(el, t, doc, out) {
+        var list = el.hasAttribute('data-bs-toggle') ? (el.closest('[role="tablist"], .nav, .list-group') || el) : null;
+        var chosen = /(^|\s)active(\s|$)/.test(el.getAttribute('class') || '') || el.getAttribute('aria-selected') === 'true';
+        var noise = [];
+        var pressed = false;
+        var changed = false;
+        var label = labelOf(el);
+        var watch = new doc.defaultView.MutationObserver(function (rows) {
+            rows.forEach(function (m) {
+                if (!pressed) {
+                    noise.push(m.target);
+                } else if (noise.indexOf(m.target) === -1 && !(list && list.contains(m.target))) {
+                    changed = true;
+                }
+            });
+        });
+
+        try { el.scrollIntoView({ block: 'center' }); } catch (e) {}
+        watch.observe(doc.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+
+        return sleep(450).then(function () {
+            pressed = true;
+            press(el);
+            out.clicks++;
+
+            return sleep(450);
+        }).then(function () {
+            watch.disconnect();
+
+            if (changed || !chosen) {
+                out.tries.push({ kind: 'tab', label: label, ok: changed });
+            } else if (t) {
+                out.tries.push({ kind: 'tab', label: label, ok: seen(t) });
+            }
+        });
+    }
+
     // One try of a control: pressed, judged by what changed, then put back
     // (a menu or a section closed again, a dialog dismissed).
     function tryOne(kind, el, doc, out) {
         var t = targetOf(el, doc);
+
+        if (kind === 'tab' && (!t || !el.hasAttribute('data-bs-toggle'))) {
+            return tryBareTab(el, t || doc.getElementById(el.getAttribute('aria-controls') || ''), doc, out);
+        }
+
         var before = stateOf(el, t);
         // A tab already showing its pane changes nothing when pressed: it
         // passes when the pane is still seen.
@@ -473,7 +543,7 @@
 
                 TRIES.forEach(function (kind) {
                     Array.prototype.slice.call(doc.querySelectorAll(kind.sel)).forEach(function (el) {
-                        if (used.indexOf(el) === -1 && seen(el)) {
+                        if (used.indexOf(el) === -1 && seen(el) && (!kind.take || kind.take(el))) {
                             used.push(el);
                             jobs.push(function () { return tryOne(kind.kind, el, doc, out); });
                         }

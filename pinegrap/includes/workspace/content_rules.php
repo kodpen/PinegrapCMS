@@ -110,9 +110,10 @@ function ws_content_rules_save($text)
    --------------------------------------------------------------------------- */
 
 /**
- * The kinds of change (ws_change_types()) that hold what a visitor reads,
- * each with the fields that do; null where every change of the kind does.
- * Pure.
+ * The kinds of change (ws_change_types()) the content rules are about, each
+ * with the fields that hold such content; null where every change of the kind
+ * does. Which changes wait after words from outside is a list of its own
+ * (ws_outside_texts_kinds()). Pure.
  *
  * @return array kind => fields
  */
@@ -131,6 +132,8 @@ function ws_content_rules_kinds()
         // A post is a record of a form or a collection.
         'form'               => array('answers', 'files'),
         'record_new'         => null,
+        // The answer under a visitor's comment, a review or a question.
+        'comment'            => array('reply'),
         'calendar_event'     => array('name', 'short_description', 'description'),
         'common_region'      => array('content'),
         'ad'                 => array('content', 'caption'),
@@ -361,7 +364,7 @@ function ws_content_rules_brief($words, $asked = false, $again = true, $for = 'a
         return array();
     }
 
-    return array('This site has content rules. Before you write or change what its visitors read (a post, a page\'s text, a product\'s description, a picture for them), read this brief again with content_rules=1: they come with it. Nothing else needs them.', '');
+    return array('This site has content rules. Before you write or change what its visitors read (a post, a page\'s text, a product\'s description, an answer to a comment, a picture for them), read this brief again with content_rules=1: they come with it. Nothing else needs them.', '');
 }
 
 /**
@@ -579,23 +582,15 @@ function ws_content_rules_waits($change, $private, $outside, $rules)
         return false;
     }
 
-    $type = (string) ($change['type'] ?? '');
-    $action = (string) ($change['action'] ?? 'update');
-
-    if (!array_key_exists($type, ws_content_rules_kinds()) || ($action === 'delete')) {
+    if (!array_key_exists((string) ($change['type'] ?? ''), ws_content_rules_kinds())) {
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
+
     // Any text it writes, not the content fields alone: a visitor or a search
-    // engine may meet it in another field too. A price or a switch is no text.
-    // Many records at once have a shape of their own.
-    $texts = array_filter((array) ($change['fields'] ?? array()), function ($field) {
-        $to = is_array($field) ? ($field['to'] ?? ($field['value'] ?? '')) : $field;
-
-        return is_array($to) || (is_string($to) && (trim($to) !== ''));
-    });
-
-    return ($action === 'bulk') || (bool) $texts;
+    // engine may meet it in another field too.
+    return ws_outside_texts_writes($change);
 }
 
 /**
@@ -674,15 +669,18 @@ function ws_content_rules_stamp($request, $row)
     $job = ((int) ($request['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $request['assist_job_id']) : null;
 
     // A job's change may be stored with no request open.
-    if ((((int) ($request['id'] ?? 0) <= 0) && !$job) || !array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds())) {
+    if (((int) ($request['id'] ?? 0) <= 0) && !$job) {
         return $snapshot;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
+
     $agent = (string) ($request['agent'] ?? ($job['assistant'] ?? ''));
     // Words from outside hold it on every site, rules or not.
-    $from_outside = ($job && ws_content_rules_job_outside($job, $agent) && ws_content_rules_waits($row, false, true, true)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
+    $from_outside = ($job && ws_outside_texts_waits($row) && ws_content_rules_job_outside($job, $agent)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
 
-    if (ws_content_rules() === '') {
+    // The other marks are about what the content rules are.
+    if (!array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds()) || (ws_content_rules() === '')) {
         return $from_outside;
     }
 
@@ -757,8 +755,8 @@ function ws_content_rules_outside_says($change, $assistant)
     }
 
     return ws_content_rules_job_unseen($assistant)
-        ? lang('It waits for a person: visitors see it, and what this assistant read outside the job is not seen here.')
-        : lang(array('string' => 'It waits for a person: visitors see it, and the job read words from outside. The switch “{var:1}” on the box\'s Permissions tab applies such a change at once.', 'vars' => array(lang('May change the site after reading from outside'))));
+        ? lang('It waits for a person: people outside the team see it, and what this assistant read outside the job is not seen here.')
+        : lang(array('string' => 'It waits for a person: people outside the team see it, and the job read words from outside. The switch “{var:1}” on the box\'s Permissions tab applies such a change at once.', 'vars' => array(lang('May change the site, answer and publish after reading from outside'))));
 }
 
 /* ---------------------------------------------------------------------------

@@ -17,7 +17,7 @@
 // and id, walked the other way. A record added meanwhile has the newest value
 // and lands before the first page, never inside a later one.
 //
-// The two walks resume from different cursors. A newest-first cursor starts
+// The walks resume from different cursors. A newest-first cursor starts
 // with "n."; '.' is not in api_cursor_encode()'s alphabet, so an oldest-first
 // cursor never carries it, and cursors handed out before this file existed
 // stay readable under the default walk. A cursor used under the other walk is
@@ -36,38 +36,59 @@ function api_list_sort_values() {
 
 }
 
-// Whether the call asks for the newest first.
+// Whether the call asks for the newest first, by the list's own column or by
+// when a row was added.
 function api_list_descending($params) {
 
-	return isset($params['sort']) && ($params['sort'] === 'newest');
+	return isset($params['sort']) && in_array($params['sort'], array('newest', 'added'), true);
+
+}
+
+// Whether the call asks for the ones added last first. Taken by the lists that
+// go by the last change; there it walks the id alone, which a later change
+// does not move.
+function api_list_by_added($params) {
+
+	return isset($params['sort']) && ($params['sort'] === 'added');
+
+}
+
+// The column a list that takes sort=added walks: '' for the id alone.
+function api_list_column($params, $column) {
+
+	return api_list_by_added($params) ? '' : $column;
 
 }
 
 // The cursor for the last row of a page: its sort value and id, marked when
-// the walk is newest first.
-function api_list_cursor_encode($value, $id, $descending) {
+// the walk is newest first ("n.") or the ones added last first ("a.").
+function api_list_cursor_encode($value, $id, $descending, $added = false) {
 
-	$cursor = api_cursor_encode($value, $id);
+	return api_list_cursor_mark($descending, $added) . api_cursor_encode($value, $id);
 
-	return $descending ? 'n.' . $cursor : $cursor;
+}
+
+function api_list_cursor_mark($descending, $added) {
+
+	return $added ? 'a.' : ($descending ? 'n.' : '');
 
 }
 
 // array('v' => int, 'i' => int), or null when the cursor is unreadable or was
 // made for the other walk.
-function api_list_cursor_decode($cursor, $descending) {
+function api_list_cursor_decode($cursor, $descending, $added = false) {
 
 	$cursor = (string)$cursor;
 
-	$marked = (strpos($cursor, 'n.') === 0);
+	$mark = preg_match('/^[an]\./', $cursor) ? substr($cursor, 0, 2) : '';
 
-	if ($marked !== (bool)$descending) {
+	if ($mark !== api_list_cursor_mark($descending, $added)) {
 
 		return null;
 
 	}
 
-	return api_cursor_decode($marked ? (string)substr($cursor, 2) : $cursor);
+	return api_cursor_decode((string)substr($cursor, strlen($mark)));
 
 }
 
@@ -81,7 +102,7 @@ function api_list_cursor($params, $descending) {
 
 	}
 
-	$cursor = api_list_cursor_decode($params['cursor'], $descending);
+	$cursor = api_list_cursor_decode($params['cursor'], $descending, api_list_by_added($params));
 
 	if ($cursor === null) {
 
