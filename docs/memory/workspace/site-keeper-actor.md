@@ -23,8 +23,8 @@ description: A keeper's duty is a flow with one start box and one assistant box;
 - A record's history: a run of `job.php` is written as the job's, with no person (`pg_audit_actor()`), so "Site keeper" there is a source of its own: about 30.
 
 ## What is the hard part?
-- The id. The columns are unsigned, and 0 already means nobody in several of them, so 0 alone cannot stand for the keeper: the mark must come from the flow or the run, and the two loaders are given an id alone. Either the loaders are handed the run, or a number no user can have is kept for the keeper.
-- Every query that joins `user` on the actor drops the keeper's rows silently: SK1 searches for them first.
+- Architect (2026-12-27): the id is a number no user can have, in one constant, and no column is added: `ws_flows.owner_id` with it is the mark of a duty. 0 stays "nobody", and a place that was forgotten finds no user row and refuses. The actor is a step of its own (SK1b).
+- No query joins `user` on the actor with an INNER JOIN (searched by pattern on 2026-12-27). What goes wrong instead: the keeper reads as an owner who left, so its flow is offered for taking over (`gone_flows.php`, `flow_takeover.php`); it is not on the team, so no notice of a failed run goes out (`ws_is_team_member()`); as a channel's member it would be deleted (`channel_gone.php`); rights and names read by id come back empty (`ws_change_person()`, `ws_rights_for_ids()`).
 - In all about 200 to 250 lines with the tests, near the size of an account row of its own, which would need a mark in the user table and a place left out of every list of people.
 
 Related: docs/memory/workspace/site-keeper-proofs.md, docs/memory/workspace/workspace-flows-assist-rules.md

@@ -165,6 +165,15 @@ if ($ws_card !== '') {
     $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
 }
 
+// ── Site keeper ──
+// Nothing before the keeper is open (WS_SITE_KEEPER_OPEN).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+$ws_keeper = ws_site_keeper_part($ws_viewer);
+
+if ($ws_keeper !== null) {
+    $ws_parts['ws-keeper'] = $ws_keeper;
+}
+
 // ── Voice message transcripts ──
 $ws_card = ws_voice_settings_card('', $ws_viewer, $ws_form);
 
