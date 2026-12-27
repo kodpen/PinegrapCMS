@@ -695,6 +695,8 @@ function erp_api_late_fee_present($account_id, $fee, $charged, $draft_id)
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'unallocated' => erp_api_late_fee_held_present($fee['held']),
         'unallocated_off' => api_money($fee['held_off']),
+        'own_debt' => erp_api_late_fee_held_present($fee['own_debt']),
+        'own_debt_off' => api_money($fee['own_debt_off']),
         'held_deposits' => erp_api_late_fee_held_present($fee['deposits']),
         'lines' => array_values(array_map('erp_api_late_fee_line_present', $fee['lines'])),
         'draft_invoice_id' => ((int) $draft_id > 0) ? (int) $draft_id : null,
@@ -721,6 +723,11 @@ function erp_api_late_fee_schema()
             'amount' => 'integer',
         )),
         'unallocated_off' => 'integer',
+        'own_debt' => array(array(
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
+        'own_debt_off' => 'integer',
         'held_deposits' => array(array(
             'currency' => 'string',
             'amount' => 'integer',
@@ -832,6 +839,8 @@ function erp_api_accounts_late_fee_invoice($params)
         'uncharged_total' => api_money(($fee['left_out'] === null) ? 0 : $fee['left_out']['total']),
         'unallocated' => erp_api_late_fee_held_present($fee['held']),
         'unallocated_off' => api_money($fee['held_off']),
+        'own_debt' => erp_api_late_fee_held_present($fee['own_debt']),
+        'own_debt_off' => api_money($fee['own_debt_off']),
         'invoice_count' => count($fee['lines']),
     ));
 
@@ -900,6 +909,7 @@ function erp_api_dashboard_side_schema()
             'total' => 'integer',
             'unallocated' => 'integer',
             'held_deposit' => 'integer',
+            'own_debt' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

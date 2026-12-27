@@ -12,7 +12,7 @@ module: page_cache_forms
 ## Which setting?
 - The `config_text` row `page_cache_forms`, 1 for on; no row is off. No screen writes it yet. Turn it with `pg_page_cache_forms_save()`, which raises the generation; a row written by SQL leaves the old copies until their lifetime ends.
 - Off (or the page cache off): no mark is printed, no page changes, and `form_values.php` answers 404.
-- No form is marked yet. The one kind is `cart` (the token alone), posting to `catalog_detail.php`.
+- The one kind is `cart` (the token alone); which forms carry it: `page-cache-cart-forms.md`.
 
 ## What does the script do?
 - It holds a press after the browser's own validation and before any other script (capture on window), then `requestSubmit()` with the same button. Past 0.4 s `pg_send_once.js` says it is being sent (event `pg-send-held`).

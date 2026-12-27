@@ -28,4 +28,4 @@ module: accounting_sync_xero
 
 Tests: `tests/xero_one_piece_item_test.php` against a stand-in (`tests/helpers/xero_stand_in.php`); no real organisation was tried.
 
-Related: docs/memory/api/xero-sync-driver.md, docs/memory/erp/erp-fine-unit-price-services.md
+Related: docs/memory/api/one-piece-item-rule.md, docs/memory/api/xero-sync-driver.md, docs/memory/erp/erp-fine-unit-price-services.md

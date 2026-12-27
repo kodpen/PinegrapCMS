@@ -62,6 +62,14 @@ function test_base_move_erp_rounding()
 	pg_assert_same(15100, pg_base_move_erp_amount(100, $yen['rate'], 'JPY'), 'whole yen, kept in hundredths');
 }
 
+function test_base_move_erp_cost_in_millionths()
+{
+	pg_assert_same(240000000, pg_base_move_erp_millionths('300000000', '0.80000000'));
+	pg_assert_same(135467, pg_base_move_erp_millionths('169334', '0.80000000'), 'rounded to the millionth');
+	pg_assert_same(1, pg_base_move_erp_millionths('1', '0.01000000'), 'never 0 from one that was not');
+	pg_assert_same(0, pg_base_move_erp_millionths('0', '0.80000000'));
+}
+
 function test_base_move_erp_expense_adds_up()
 {
 	$set = pg_base_move_erp_values('erp_expenses', array('currency' => 'USD', 'exchange_rate' => '1.00000000', 'net_base' => '103', 'tax_base' => '103', 'total_base' => '206'), base_move_erp_test_move(array('rate' => '0.50000000')))['set'];

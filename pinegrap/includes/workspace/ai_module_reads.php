@@ -604,7 +604,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }
 
-        return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return isset($read['error']) ? $read : array('kind' => $key, 'read' => ws_ai_times_tell($read));
     }
 
     $one = (($id > 0) && ($kind['get'] !== '')) || ($kind['list'] === '');
@@ -642,12 +644,19 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $route['path_values'] = $path['values'];
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $effective, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $effective, $key, $readable) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        return $done;
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);
-    $done = ws_ai_reads_run_fit($drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
+    $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    $query = $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params);
+    $done = empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, $query) : ws_side_read_whole($run, $query, $one ? array() : (array) ($route['params'] ?? array()));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
@@ -666,6 +675,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
     return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 

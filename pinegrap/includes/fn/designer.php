@@ -11549,7 +11549,15 @@ function _pg_tpl_preview_tree($node, $tpl, $depth = 0, $context = null)
             if (!_pg_tpl_requirement_met(isset($w['requires']) ? $w['requires'] : '')) return null;
             $layout = ($w['tree'] === 'starter') ? _pg_tpl_preview_starter_tree(pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array())) : $w['tree'];
             if (!is_array($layout)) return null;
-            $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => ''),
+            $kind = pg_sw_widget_kind(isset($w['config']) ? $w['config'] : array());
+            if ($kind === 'custom_form') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_forms.php');
+                $layout = _pg_tpl_preview_form_tree($layout);
+            }
+            // A form without a <form> element is named for the preview's script.
+            $is_form = in_array($kind, array('custom_form', 'login_form', 'registration', 'forgot_password'), true);
+            $wrap = array('type' => 'semantic', 'props' => array('tag' => 'div', 'cssClass' => '')
+                              + ($is_form ? array('_attrs' => array(array('name' => 'data-pg-preview-form', 'value' => ''))) : array()),
                           'children' => isset($layout['children']) ? $layout['children'] : array());
             return _pg_tpl_preview_tree($wrap, $tpl, $depth + 1, _pg_tpl_preview_context($tpl, $w));
         }
@@ -11787,11 +11795,13 @@ function pg_design_template_preview_html($template_id, $page_key, $look = '', $p
     if (!empty($fw['bootstrap'])) $head .= '<link rel="stylesheet" href="' . h(pg_design_icons_url()) . '">';
     if (function_exists('pg_design_theme_links')) $head .= pg_design_theme_links($look, $palette, $tpl['framework']);
     $head .= _pg_tpl_preview_assets($tpl, (string)$page_key);
-    // A preview is looked at, not used: nothing on it is submitted.
-    $head .= '<style>form{pointer-events:none}</style>';
+    // A picture of the page has no script to stop a form being sent; where the
+    // scripts run, _pg_tpl_preview_foot() takes this off and answers instead.
+    $head .= '<style id="pg-preview-still">form{pointer-events:none}</style>';
     $foot = ($fw['js'] !== '') ? '<script src="' . h($fw['js']) . '"></script>' : '';
     $foot .= '<script>try{parent.postMessage({pgDesignPreview:' . json_encode((string)$page_key) . '},"*")}catch(e){}</script>';
     $html = pg_sw_hide_empty_fields($html);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_preview_forms.php');
     $foot .= _pg_tpl_preview_foot($html);
 
     $html = preg_replace('~<!--pg-active:(?:begin|end)-->~', '', $html);
