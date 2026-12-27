@@ -235,6 +235,9 @@ function ws_keeper_note_text($note)
         case 'right':
             return lang(array('string' => '{var:1}: left out, as the person who allows it does not hold that right.', 'vars' => $about));
 
+        case 'right_words':
+            return lang('The changed words were not taken: they need rights the person who allows them does not hold.');
+
         case 'idle':
             return lang(array('string' => '{var:1}: left out, as nothing is changed there.', 'vars' => $about));
 
