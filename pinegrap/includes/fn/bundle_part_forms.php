@@ -810,6 +810,7 @@ function pg_bundle_part_answers_gone_drop($order_id)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     list($joins, $where) = pg_bundle_part_asks_sql();
 
     foreach ((array) db_items(
