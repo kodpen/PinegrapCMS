@@ -848,6 +848,7 @@ function pg_look_examples_talk_samples($now)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $images = $base . 'assets/images/';
@@ -859,10 +860,15 @@ function pg_look_examples_talk_samples($now)
         return ws_talk_line(array('id' => $id, 'mine' => $mine, 'html' => '<p>' . h($text) . '</p>', 'time' => pg_short_time_text($now - $ago, 'time'), 'timestamp' => $now - $ago), '', $now, 'panel');
     };
     $change = function ($id, $name, $fields, $more) {
-        return ws_talk_change_card($more + array(
+        // Its whole values on the card: "Compare" asks nobody for a sample's.
+        $card = ws_talk_change_card($more + array(
             'id' => $id, 'type' => 'product', 'action' => 'update', 'status' => 'pending', 'type_label' => lang('Product'),
             'action_label' => lang('Update'), 'record_label' => $name, 'fields' => $fields, 'can_apply' => true, 'can_dismiss' => true,
         ), 'bi-box-seam') + array('asks' => '');
+
+        return $card + array('whole' => array('create' => false, 'rows' => ws_change_compare_rows(array_map(function ($field) {
+            return ($field['whole'] ?? array()) + $field;
+        }, $fields), 'update')));
     };
     $render = function ($text) {
         return nl2br(h($text));
@@ -883,9 +889,16 @@ function pg_look_examples_talk_samples($now)
         'commands'   => pg_assistant_panel_commands(),
     );
 
+    // A long text: its row on the card is cut around what changed.
+    $told = ws_change_text_pair(
+        '<p>' . lang('A mug of glazed stoneware, thrown by hand, that keeps the coffee warm through a long morning.') . '</p><p>' . lang('Safe in the dishwasher and in the microwave.') . '</p><p><a href="/delivery">' . lang('Delivery and returns') . '</a></p>',
+        '<p>' . lang('A mug of glazed stoneware, thrown by hand, that keeps the coffee warm through a long morning.') . '</p><p>' . lang('Safe in the dishwasher, the microwave and the oven.') . '</p><p><a href="/winter-delivery">' . lang('Delivery and returns') . '</a></p>'
+    );
+    $about = array('label' => lang('Description'), 'whole' => $told) + ws_change_pair_line($told, 120);
+
     $cards = array(
         $change(1, lang('Ceramic mug'), array(array('label' => lang('Name'), 'from' => lang('Ceramic mug'), 'to' => lang('Ceramic mug · Winter edition'))), array()),
-        $change(2, lang('Ceramic mug'), array(array('label' => lang('Price'), 'from' => '18.00', 'to' => '16.50')), array()),
+        $change(2, lang('Ceramic mug'), array(array('label' => lang('Price'), 'from' => '18.00', 'to' => '16.50'), $about), array()),
     );
     $answer = $line(2, false, lang('The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.'), 600);
     $answer['steps'] = ws_talk_work_rows(array(

@@ -136,7 +136,8 @@ function ws_change_form_reply_check($viewer, $action, $record, $values)
  * @param array   $record
  * @param array[] $list   name, from, to
  * @param bool    $by_app proposed by an application: no contact's id is said
- * @return array list, error
+ * @return array list, error; asks, the field the person's choice comes in
+ *               where that alone is missing (change_asked.php)
  */
 function ws_change_form_reply_fill($viewer, $action, $record, $list, $by_app = false)
 {
@@ -161,7 +162,7 @@ function ws_change_form_reply_fill($viewer, $action, $record, $list, $by_app = f
 
         $error = lang(array('string' => '{var:1} contacts have the e-mail address of this submission. Ask the person which one it is, then propose it again with chosen true.', 'vars' => count($named['others']) + 1));
 
-        return array('list' => $list, 'error' => $error . ($by_app ? '' : ' ' . lang(array('string' => 'The others: {var:1}.', 'vars' => implode(', ', $named['others'])))));
+        return array('list' => $list, 'error' => $error . ($by_app ? '' : ' ' . lang(array('string' => 'The others: {var:1}.', 'vars' => implode(', ', $named['others'])))), 'asks' => 'chosen');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');

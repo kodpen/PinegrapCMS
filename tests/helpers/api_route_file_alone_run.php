@@ -23,7 +23,9 @@ ini_set('display_errors', '1');
 define('PG_TEST_RUNNER', true);
 define('ECOMMERCE', true);
 define('ERP_ENABLED', false);
-define('WORKSPACE_ENABLED', false);
+// Off but for a file that holds the handlers of the module's own routes.
+define('WORKSPACE_ENABLED', preg_match("/'workspace\\.[a-z_.]+' *=> '" . preg_quote($argv[1], '/') . "'/",
+	(string) file_get_contents(dirname(dirname(__DIR__)) . '/pinegrap/includes/api/route_files.php')) === 1);
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 

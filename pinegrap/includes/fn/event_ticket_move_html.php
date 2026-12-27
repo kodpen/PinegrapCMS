@@ -140,11 +140,13 @@ function pg_event_ticket_move_pick_html(array $line, array $user, $from, $now)
  * @param string $from
  * @param int    $limit
  * @param int    $now
+ * @param bool   $full  the dates without enough places too, which cannot be
+ *                      picked and say why
  * @return string HTML
  */
-function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit, $now)
+function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit, $now, $full = false)
 {
-    $found = pg_event_ticket_move_dates($line, $user, $from, $limit, $now);
+    $found = pg_event_ticket_move_dates($line, $user, $from, $limit, $now, $full);
     $time_format = pg_calendar_event_notice_time_format();
     $date_format = pg_sw_default_date_format('date');
     $html = '';
@@ -168,7 +170,9 @@ function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit
             : date($time_format, $start) . (($end > $start) ? ' – ' . trim(((date('Y-m-d', $end) !== $day) ? date($date_format, $end) : '') . ' ' . date($time_format, $end)) : '');
         $series = $many ? lang(array('string' => 'Every date until {var:1}', 'vars' => array(date($date_format, end($date['windows'])[0])))) : '';
         $spots = ($date['spots'] === null) ? '' : lang(array('string' => '{var:1} left', 'vars' => array(pg_format_number($date['spots'], 0))));
-        $html .= '<li class="pg-list-row pg-dc-row"><input type="radio" class="radio" name="pg_ticket_move_to" id="pg_tm_' . $i . '" value="' . $date['event_id'] . '-' . $date['number'] . '" data-tm-date>'
+        $words = array('full' => lang(array('string' => 'Full (no places left)', 'if_known' => true)) ?? lang('Full'), 'kind' => lang('Sold out for this kind'), 'few' => lang('Not enough left'));
+        $spots = ($date['full'] === '') ? $spots : $words[$date['full']] . (($date['full'] === 'few') ? ' · ' . $spots : '');
+        $html .= '<li class="pg-list-row pg-dc-row"><input type="radio" class="radio" name="pg_ticket_move_to" id="pg_tm_' . $i . '" value="' . $date['event_id'] . '-' . $date['number'] . '" data-tm-date' . (($date['full'] === '') ? '' : ' disabled') . '>'
             . '<label class="pg-list-row-main" for="pg_tm_' . $i . '"><span class="pg-list-row-title">' . h($hours) . '</span><span class="pg-list-row-text">'
             . h(implode(' · ', array_filter(array(pg_calendar_event_notice_line($event['name']), $series, trim(strip_tags((string) $event['location']))), 'strlen'))) . '</span></label>'
             . (($spots !== '') ? '<span class="pg-text-2 pg-tabular flex-shrink-0">' . h($spots) . '</span>' : '') . '</li>';
