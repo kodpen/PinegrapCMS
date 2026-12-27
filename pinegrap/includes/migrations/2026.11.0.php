@@ -429,6 +429,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_note_via();       // 11.0.440
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
+	upgrade_2026_11_0_ws_site_keepers();        // 11.0.NNN
 
 }
 
@@ -15975,5 +15976,34 @@ function upgrade_2026_11_0_booking_without_staff() {
 		. "ADD UNIQUE INDEX idx_staff_slot (staff_id, lane, slot_at)");
 
 	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'bookings idx_staff_slot')));
+
+}
+
+// 11.0.NNN - The Site keeper's record (includes/workspace/site_keeper.php).
+// living is 1 on the keeper the site has and NULL on one that ended, so the
+// unique key lets one in and keeps every ended one. permission and report
+// are JSON, NULL until they are given; share is in percent.
+function upgrade_2026_11_0_ws_site_keepers() {
+
+	install_create_table('ws_site_keepers', "CREATE TABLE ws_site_keepers (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		living      TINYINT UNSIGNED NULL DEFAULT 1,
+		state       VARCHAR(16) NOT NULL DEFAULT 'set_up',
+		assistant   VARCHAR(16) NOT NULL DEFAULT '',
+		permission  MEDIUMTEXT NULL,
+		share       TINYINT UNSIGNED NOT NULL DEFAULT 30,
+		report      TEXT NULL,
+		allowed_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		allowed_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_living (living)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The site can keep the record of its Site keeper.'));
 
 }

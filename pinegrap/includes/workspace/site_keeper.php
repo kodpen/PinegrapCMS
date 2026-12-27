@@ -1,0 +1,205 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's record: the one assistant of a site that is
+ * given its daily duties. A row of ws_site_keepers holds which assistant it
+ * is, its state, its permission, its share of the day and its report.
+ * `living` is 1 on the keeper the site has and NULL on one that ended, and
+ * its unique key lets no second one in, also when two people press at once.
+ * Nothing runs by this file: it keeps the record and says who may touch it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether the table is there: between the new files and the upgrade it is not.
+ *
+ * @return bool
+ */
+function ws_site_keeper_ready()
+{
+    return pg_schema_has('ws_site_keepers');
+}
+
+/**
+ * Whether the keeper is offered on this site. Every screen, route and tool
+ * of the keeper asks here and nowhere else.
+ *
+ * @return bool
+ */
+function ws_site_keeper_offered()
+{
+    return ws_ai_license_problem() === '';
+}
+
+/**
+ * Whether a person may read and change the record: an administrator.
+ *
+ * @param array|null $viewer ws_viewer()
+ * @return bool
+ */
+function ws_site_keeper_may($viewer)
+{
+    return is_array($viewer) && !empty($viewer['member']) && ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($viewer['role'] ?? 3) === 0);
+}
+
+/**
+ * A row of ws_site_keepers with its values typed. Pure.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_site_keeper_row($row)
+{
+    $out = array('living' => ((int) ($row['living'] ?? 0) === 1), 'state' => (string) $row['state'], 'assistant' => (string) $row['assistant']);
+
+    foreach (array('id', 'share', 'allowed_by', 'allowed_at', 'created_by', 'created_at', 'updated_by', 'updated_at', 'ended_at') as $name) {
+        $out[$name] = (int) $row[$name];
+    }
+
+    foreach (array('permission', 'report') as $name) {
+        $kept = json_decode((string) $row[$name], true);
+        $out[$name] = is_array($kept) ? $kept : array();
+    }
+
+    return $out;
+}
+
+/**
+ * The keeper of the site or, when it has none now, the last one that ended.
+ * Read each time, never kept for the request: a pause has to hold at once.
+ *
+ * @return array|null ws_site_keeper_row()
+ */
+function ws_site_keeper()
+{
+    // NULL comes last in a descending order.
+    $row = ws_site_keeper_ready() ? db_item("SELECT * FROM ws_site_keepers ORDER BY living DESC, id DESC LIMIT 1") : null;
+
+    return is_array($row) ? ws_site_keeper_row($row) : null;
+}
+
+/**
+ * The state of a record: none, set_up, paused or ended. Pure.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @return string
+ */
+function ws_site_keeper_state($keeper)
+{
+    return is_array($keeper) ? (string) $keeper['state'] : 'none';
+}
+
+/**
+ * The states each state may be left for. An ended keeper is left for none:
+ * the site sets up a new one. Pure.
+ *
+ * @return array state => string[]
+ */
+function ws_site_keeper_moves()
+{
+    return array(
+        'set_up' => array('paused', 'ended'),
+        'paused' => array('set_up', 'ended'),
+    );
+}
+
+/**
+ * Sets up the site's keeper with nothing allowed yet.
+ *
+ * @param array|null $viewer
+ * @param string     $assistant a key of ws_assistants()
+ * @param int        $now
+ * @return array ok, error, id
+ */
+function ws_site_keeper_create($viewer, $assistant, $now)
+{
+    $refuse = function ($error) {
+        return array('ok' => false, 'error' => $error, 'id' => 0);
+    };
+
+    if (!ws_site_keeper_may($viewer)) {
+        return $refuse(lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    if (!ws_site_keeper_ready()) {
+        return $refuse(lang('The database has to be updated first.'));
+    }
+
+    if (!ws_site_keeper_offered()) {
+        return $refuse(lang('The Site keeper is not open on this site yet.'));
+    }
+
+    $chosen = ws_assistant((string) $assistant);
+
+    if (!$chosen) {
+        return $refuse(lang('Choose an assistant of this site.'));
+    }
+
+    // No look before the write: the table's key answers for a keeper that is
+    // there and for one set up in the same moment alike.
+    $written = db_q("INSERT INTO ws_site_keepers (living, state, assistant, created_by, created_at, updated_by, updated_at)
+        VALUES (1, 'set_up', ?, ?, ?, ?, ?)", array((string) $assistant, (int) $viewer['id'], (int) $now, (int) $viewer['id'], (int) $now));
+    $keeper = ws_site_keeper();
+
+    if (!$written || !$keeper) {
+        return $refuse(($keeper && $keeper['living'])
+            ? lang('This site has a Site keeper already; a site has one.')
+            : lang('The Site keeper could not be saved. Try again.'));
+    }
+
+    log_activity(lang(array('string' => 'the Site keeper was set up with {var:1}', 'vars' => (string) $chosen['name'])));
+
+    return array('ok' => true, 'error' => '', 'id' => $keeper['id']);
+}
+
+/**
+ * Moves the site's keeper to another state: a pause, its end, or on again.
+ * It asks nothing of the offer, so a keeper can be stopped anywhere.
+ *
+ * @param array|null $viewer
+ * @param string     $to  set_up | paused | ended
+ * @param int        $now
+ * @return array ok, error
+ */
+function ws_site_keeper_move($viewer, $to, $now)
+{
+    if (!ws_site_keeper_may($viewer)) {
+        return array('ok' => false, 'error' => lang('Only an administrator sets up or changes the Site keeper.'));
+    }
+
+    $keeper = ws_site_keeper();
+    $from = ws_site_keeper_state($keeper);
+    $to = (string) $to;
+
+    if (!in_array($to, ws_site_keeper_moves()[$from] ?? array(), true)) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    // The state it was read in is asked again by the write: of two people
+    // who press at once one moves it.
+    db_q("UPDATE ws_site_keepers SET state = ?, living = " . (($to === 'ended') ? 'NULL' : '1') . ", ended_at = ?, updated_by = ?, updated_at = ?
+        WHERE id = ? AND living = 1 AND state = ?",
+        array($to, ($to === 'ended') ? (int) $now : 0, (int) $viewer['id'], (int) $now, $keeper['id'], $from));
+
+    if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
+    }
+
+    $said = array(
+        'set_up' => lang('the Site keeper was turned on again'),
+        'paused' => lang('the Site keeper was paused'),
+        'ended'  => lang('the Site keeper was removed'),
+    );
+    log_activity($said[$to]);
+
+    return array('ok' => true, 'error' => '');
+}
