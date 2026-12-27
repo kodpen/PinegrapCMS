@@ -5917,6 +5917,13 @@ function ws_handle_action($action, $request)
 
             return ws_memory_panel_save($viewer, $request);
 
+        // "Use my memory", for the viewer's own memory alone.
+        case 'ws_memory_use':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+            $kept = ws_my_memory_keep($viewer, !empty($request['on']));
+
+            return ($kept === null) ? ws_action_error(lang('That could not be saved.')) : ws_action_ok(array('on' => $kept));
+
         case 'ws_memory_delete':
             $row = ws_memory_row((int) ($request['id'] ?? 0));
 

@@ -354,6 +354,17 @@ function ws_ai_propose_chain($row, &$state, $args)
         // A record a step before it makes has no id to have been read.
         $made = ($step['action'] !== 'create') && (ws_change_chain_ref($step['id']) > 0);
 
+        // A booking that rests on no order has no order to be read first.
+        if (($step['type'] === 'order') && ($step['action'] === 'refund') && !$made && ((int) ($step['id'] ?? 0) <= 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+            $asker = ws_ai_viewer((int) $row['requested_by']);
+            $apart = !$asker ? '' : ws_booking_chain_refusal($asker, $step, ws_booking_chain_cancelled($asker, array_slice($steps, 0, $index)));
+
+            if ($apart !== '') {
+                return array('error' => 'chain[' . $index . ']: ' . $apart . ' ' . $fixed);
+            }
+        }
+
         foreach ($step['fields'] ?: array('' => '') as $field => $value) {
             $refused = ws_ai_propose_refusal($row, $state, $step['type'], $made ? 'create' : $step['action'], (int) ($step['id'] ?? 0), $field, $value);
 
@@ -458,7 +469,8 @@ function ws_assist_chain_refusal($job, $state, $args)
         }
 
         if ($why !== '') {
-            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'propose_change', 'record_type' => $step['type'], 'action' => $step['action'], 'record_id' => $id));
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'propose_change', 'record_type' => $step['type'], 'action' => $step['action'], 'record_id' => $id)
+                + ws_assist_held($job, $step['type'], $step['action'], $id, array_keys($step['fields']), ws_change_chain_ref($step['id'] ?? null) > 0));
 
             return 'chain[' . $index . ']: ' . $why . ' Leave that step out.';
         }

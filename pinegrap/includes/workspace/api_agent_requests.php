@@ -535,6 +535,9 @@ function ws_agent_brief_reach_refused($row, $agent_id, $wake, $reach_ids, $task_
  */
 function ws_api_agent_request_reach_stop($agent, $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    ws_api_asked_setter_stop($agent, $row);
+
     $wake = (ws_agent_wake_of($row) !== null);
     $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
     $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
@@ -1058,6 +1061,8 @@ function ws_api_agent_request_answer($params)
             api_fail_validation(ws_agent_answer_refusal_text('no_channel', (int) $row['id']), 'text');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+        ws_api_asked_setter_stop($agent, $row);
         $place = ws_api_agent_request_place($viewer, $agent, $row);
 
         if (!$place) {

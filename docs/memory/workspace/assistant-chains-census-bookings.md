@@ -7,7 +7,7 @@ Read in code on 2026-12-26, not tried: findings, not rules.
 
 ## What holds for every line?
 - Screen `edit_booking.php`: its POST branch is inline and redirects, but every part it calls stands without it. Right: `pg_booking_agenda_user_scope()` (`includes/fn/booking_agenda.php`): roles 0 to 2 every booking, role 3 their own as staff. The kind `booking` asks the same (`ws_ai_agenda_allowed()`).
-- Kind `booking` (`includes/workspace/ai_agenda_kinds.php`): actions `create`, `update`; `ask_always`; tier 3. Writer `ws_change_write_booking()`.
+- Kind `booking` (`includes/workspace/ai_agenda_kinds.php`): actions `create`, `update`, `email`; `ask_always`; tier 3. Writer `ws_change_write_booking()`.
 - Only the screen compares `updated_at` (`pg_booking_agenda_form_stale()`) and says whether a message went out.
 - No calendar entry is written: the Work Calendar and the Google or Outlook sync read confirmed bookings (`pg_booking_calendar_items()`). A chain needs no calendar step.
 
@@ -28,13 +28,13 @@ Read in code on 2026-12-26, not tried: findings, not rules.
 - It touches neither the order nor the money.
 
 ## Refund of what was paid?
-- The deposit is an order's payment: the booking screen only links to the order, and the refund is View Order's (CHN6).
+- The deposit is an order's payment: the booking screen only links to the order, and the refund is View Order's.
 - Cancelling that order may cancel the booking: `pg_booking_deposit_order_cancelled()` (`includes/fn/booking_deposit_back.php`), field `cancel_booking` of the `order` kind. The customer is then told, and a booking step after it has nothing left to do: it must count as done.
 - A refund without a cancel leaves the booking and tells the staff (`pg_booking_deposit_order_refunded()`).
-- Missing: a chain that starts on a booking and holds a step on its order.
+- A chain cancels and refunds: [[assistant-chain-booking]].
 
 ## The mail again?
-- "Send the link again": `pg_booking_link_again_send($id, $now)` (`includes/fn/booking_link_again.php`), answers sent, closed, no_mail or failed. It does not ask the person's scope: the caller does. No kind.
+- "Send the link again": `pg_booking_link_again_send($id, $now)` (`includes/fn/booking_link_again.php`), answers sent, closed, no_mail or failed. It does not ask the person's scope: the caller does. Kind: there (`email`).
 
 ## No-show and Done?
 - Kind: there, from the booking's start. No-show tells nobody; Done announces `booking.completed`.

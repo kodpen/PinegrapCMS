@@ -886,6 +886,8 @@ function ws_talk_change_card($change, $icon)
         'kind'        => (string) ($change['type_label'] ?? ''),
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
+        // The written memory record's drawer (ws_memory_record_entry()).
+        'record_url'  => (string) ($change['record_url'] ?? ''),
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
         // What the decided line says before the name, where a name alone does
         // not tell what was done, and the document it made (change_made.php).

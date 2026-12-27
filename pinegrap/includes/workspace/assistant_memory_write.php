@@ -734,7 +734,20 @@ function ws_memory_record_entry($row, $entry)
 
     $entry['icon'] = 'bi-journal-bookmark';
     // A corrected record by the title it bears now.
-    $entry['record_label'] = (($action === 'update') && empty($entry['hidden'])) ? (string) (ws_memory_row((int) $row['record_id'])['title'] ?? '') : $entry['record_label'];
+    $record_id = (int) ($row['record_id'] ?? 0);
+    $entry['record_label'] = (($action === 'update') && empty($entry['hidden'])) ? (string) (ws_memory_row($record_id)['title'] ?? '') : $entry['record_label'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+    // A written one opens from its line, with no read a card: the Memory
+    // screen says so where the record is gone since.
+    $opens = ((string) $row['status'] === 'applied') && ($action !== 'delete') && ($record_id > 0) && ($of !== null) && empty($entry['hidden']);
+    $entry['record_url'] = ($opens && ws_my_memory_screen_on()) ? ws_my_memory_url($of, $record_id) : '';
+
+    // For a Memory screen that is open beside the channel (memoryTold(),
+    // workspace.js).
+    if (in_array((string) $row['status'], array('applied', 'undone'), true) && ($record_id > 0) && empty($entry['hidden'])) {
+        $entry['changed'] = array(array('kind' => 'memory_record', 'id' => $record_id));
+    }
+
     $entry['fields'] = array_values(array_filter($entry['fields'], function ($field) {
         return ($field['name'] ?? '') !== 'memory';
     }));

@@ -716,6 +716,10 @@ function pg_assistant_talk_open($user, $request)
 
     // The switch "Read my plans" of this talk (ai_own_plans.php).
     $data['plans'] = ws_ai_own_plans_view($key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+
+    // "My memory" in the head's menu.
+    $data['memory'] = ws_my_memory_view($viewer);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
     // "+" offers the file manager too, where the screen printed the picker.

@@ -445,9 +445,57 @@ function ws_conversation_delete_run($viewer, $parts)
         db("UPDATE ws_channels SET last_message_id = (SELECT COALESCE(MAX(id), 0) FROM ws_messages WHERE channel_id = '" . (int) $part['talk'] . "') WHERE id = '" . (int) $part['talk'] . "'");
     }
 
-    log_activity(lang('conversations with an assistant were deleted by their person'), (string) ($_SESSION['sessionusername'] ?? ''));
-
     return $began;
+}
+
+/**
+ * Deletes a talk itself with all its conversations, for an account that goes
+ * or is gone. Nothing holds it up: what still works is stopped, and an answer
+ * that comes after finds its request closed.
+ *
+ * @param array $talk id, created_by
+ * @return void
+ */
+function ws_conversation_delete_talk($talk)
+{
+    $id = (int) $talk['id'];
+    $viewer = array('id' => (int) $talk['created_by']);
+    $part = array('talk' => $id, 'era' => 0, 'first' => 1, 'last' => 4294967295);
+
+    pg_ignore_user_abort(true);
+
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . $id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
+        ws_agent_request_cancel((int) $request, lang('The conversation was deleted.'));
+    }
+
+    while ($lines = array_map('intval', (array) db_values("SELECT id FROM ws_messages WHERE channel_id = '" . $id . "' ORDER BY id DESC LIMIT " . WS_CONVERSATION_DELETE_LINES))) {
+        ws_conversation_delete_lines($viewer, $part, $lines, array($part));
+    }
+
+    ws_inbox_delete("channel_id = '" . $id . "'");
+
+    $folder_id = (int) db_value("SELECT folder_id FROM ws_channels WHERE id = '" . $id . "' AND kind = 'assistant'");
+
+    db("START TRANSACTION");
+
+    // Nobody's right on its folder outlives the talk.
+    if (($folder_id > 0) && !db_value("SELECT 1 FROM ws_channels WHERE folder_id = '" . $folder_id . "' AND id <> '" . $id . "' LIMIT 1")) {
+        ws_folder_left_behind($folder_id);
+    }
+
+    foreach (array('ws_channel_eras', 'ws_channel_members', 'ws_channel_agents') as $table) {
+        ws_conversation_delete_from($table, "channel_id = '" . $id . "'");
+    }
+
+    db("DELETE FROM ws_channels WHERE id = '" . $id . "' AND kind = 'assistant'");
+    db("COMMIT");
+    ws_channel_membership_forget();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_screen_question.php');
+
+    if (is_file(ws_talk_screen_asks_path($id))) {
+        @unlink(ws_talk_screen_asks_path($id));
+    }
 }
 
 /**
@@ -496,6 +544,8 @@ function ws_conversation_delete_lines($viewer, $part, $lines, $parts)
 
     ws_conversation_delete_from('ws_message_quotes', "quoted_id IN (" . $in . ")");
     ws_conversation_delete_from('ws_refs', "source_type = 'message' AND source_id IN (" . $in . ")");
+    // A text elsewhere that points at one (<#message:N>) keeps its words.
+    ws_conversation_delete_from('ws_refs', "ref_type = 'message' AND ref_id IN (" . $in . ")");
     ws_conversation_delete_from('ws_blocks', "source_kind = 'message' AND source_id IN (" . $in . ")");
     ws_inbox_delete("message_id IN (" . $in . ") AND kind <> 'mail_held'");
 
@@ -676,8 +726,11 @@ function ws_conversation_delete($viewer, $request)
         return array('status' => 'error', 'message' => $waits);
     }
 
+    $began = ws_conversation_delete_run($viewer, $parts);
+    log_activity(lang('conversations with an assistant were deleted by their person'), (string) ($_SESSION['sessionusername'] ?? ''));
+
     return array('status' => 'success', 'data' => array(
-        'began' => ws_conversation_delete_run($viewer, $parts),
+        'began' => $began,
         'text'  => $all ? lang('All conversations deleted') : lang('Conversation deleted'),
     ));
 }

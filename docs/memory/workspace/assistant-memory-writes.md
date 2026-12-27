@@ -19,12 +19,12 @@ description: How an assistant writes the three memories: remember, correct_memor
 - Not caught: a customer's words pasted without quotes read as the person's own.
 
 ## What does the talk show?
-- Done: the card's quiet line "Added to memory · yours · text", "Memory corrected", "Removed from memory", with Undo (`ws_memory_record_entry()`); in a channel and on a task the Workspace's card says the same. Waiting: Add / Correct it / Remove and No; a general one is never taken by "Apply all".
+- Done: the card's quiet line "Title · Added to memory · yours · text", "Memory corrected", "Removed from memory", with Undo (`ws_memory_record_entry()`); the title is a link (`assistant-my-memory.md`); in a channel and on a task the Workspace's card says the same. Waiting: Add / Correct it / Remove and No; a general one is never taken by "Apply all".
 - No decision line is posted, so no record's text stands in a channel's messages or decisions.
 - A card of this kind is told to no request whose answer others read, and a person's own to no application without `memory:read` (`ws_memory_record_sees()`): `read_card` and the told turns ask it.
 
 ## What does Undo bring back?
-- For 7 days, whoever pressed or nobody: `ws_agent_undo_always()`. A new record goes, a corrected one gets its words back, a removed one stands again under its own number with its dates and writer (the whole row is in the change's `snapshot`). Not where somebody changed it since.
+- For 7 days, whoever pressed or nobody: `ws_agent_undo_always()`. A new record goes, a corrected one gets its words back, a removed one stands again under its own number with its dates and writer (from the change's `snapshot`). Not where somebody changed it since.
 - A record that held a secret leaves none of its words on the card, so it has no Undo (`ws_memory_record_kept()`).
 - After the 7 days `ws_memory_sweep()` empties the change of its words: what a person had forgotten is not kept on in a card.
 

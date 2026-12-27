@@ -97,7 +97,8 @@ function ws_change_types()
 {
 	$form = array('label' => 'Form', 'right' => 'forms', 'tag' => 'form', 'names' => array('reference_code'), 'actions' => array('create', 'update', 'delete'), 'fields' => array(
 		'form_id' => array('int', 0, 'Form', 'page_id'), 'complete' => array('bool', 0, 'Status', 'complete'), 'answers' => array('answers', 0, 'Answers', '__answers')));
-	return array('form' => $form, 'record_new' => array('label' => 'New record', 'fields' => array('form' => array('int', 0, 'Collection', 'page_id'), 'answers' => array('answers', 0, 'Answers', '__rn_answers'))) + $form);
+	$booking = array('label' => 'Booking', 'right' => '', 'tag' => '', 'names' => array('name'), 'actions' => array('create', 'update', 'email'), 'fields' => array());
+	return array('booking' => $booking, 'form' => $form, 'record_new' => array('label' => 'New record', 'fields' => array('form' => array('int', 0, 'Collection', 'page_id'), 'answers' => array('answers', 0, 'Answers', '__rn_answers'))) + $form);
 }
 function ws_change_new_cards($rows) { return array('rows' => $rows, 'named' => array()); }
 function ws_ai_dk_card() { return array('rows' => array(), 'action' => '', 'note' => ''); }
@@ -105,7 +106,8 @@ function ws_ai_bk_card() { return array('rows' => array(), 'warning' => ''); }
 function ws_change_show($type, $name, $value) { return is_bool($value) ? ws_change_bool_words($type, $name)[$value ? 0 : 1] : (string) $value; }
 function ws_change_item_show($type, $item) { return ws_change_show($type, $item['name'], $item['to']); }
 foreach (array('ws_agent_undo_kinds', 'ws_ai_cn_card_rows', 'ws_change_form_sender_rows', 'ws_people', 'ws_refs_resolve', 'ws_tokens') as $name) { eval('function ' . $name . '() { return array(); }'); }
-foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_nk_message_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label', 'ws_change_reader_name') as $name) { eval('function ' . $name . '() { return ""; }'); }
+foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_nk_message_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label') as $name) { eval('function ' . $name . '() { return ""; }'); }
+function ws_change_reader_name($viewer, $type, $id) { return ($type === 'booking') ? '#' . $id . ' · Massage' : ''; }
 function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_after_look_told($user_id, $rows, $out) { return $out; }
@@ -164,6 +166,25 @@ PHP
 	pg_assert_false(strpos($run['no title']['name'], '9') !== false, 'a staff field is no title');
 
 	pg_assert_same(array('Form', '', array()), array($run['unseen']['place'], (string) $run['unseen']['name'], $run['unseen']['rows']), 'who may not open it reads neither its form nor its title');
+}
+
+// A record without a tag is named on the card, so whoever presses sees whose
+// link is mailed again; to who may not open it, it is not.
+function test_workspace_change_record_title_of_a_record_mailed_about()
+{
+	$run = _workspace_change_record_title_run(<<<'PHP'
+$out['mailed'] = card('booking', 'email', 12, array())['name'];
+$out['changed'] = card('booking', 'update', 12, array())['name'];
+$GLOBALS['sees'] = false;
+$out['unseen'] = card('booking', 'email', 12, array())['name'];
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('#12 · Massage', '#12 · Massage', ''), array($run['mailed'] ?? null, $run['changed'] ?? null, (string) ($run['unseen'] ?? '')), json_encode($run));
 }
 
 // A step of a chain is said as a card of its own: its title, form and rows,

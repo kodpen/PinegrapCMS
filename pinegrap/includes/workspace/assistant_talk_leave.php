@@ -175,6 +175,8 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // Mails everybody who reserved (change_calendar_day.php).
+        'calendar_day'   => 'asks',
         // Which times the site offers (ai_booking_room_kinds.php).
         'booking_room'   => 'asks',
         'booking_needs'  => 'asks',
@@ -217,9 +219,10 @@ function ws_talk_leave_kinds()
  * @param string     $action
  * @param string[]   $fields the fields it writes
  * @param array|null $types  the catalogue
+ * @param array|null $values field => value where they are known
  * @return bool
  */
-function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
+function ws_talk_leave_may($type, $action, $fields = array(), $types = null, $values = null)
 {
     $kinds = ws_talk_leave_kinds();
 
@@ -227,7 +230,7 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
         return false;
     }
 
-    if (ws_change_asks_always($type, $action, $fields, $types)) {
+    if (ws_change_asks_always($type, $action, $fields, $types, $values)) {
         return false;
     }
 
@@ -265,7 +268,7 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types)) {
         return false;
     }
 
@@ -276,7 +279,7 @@ function ws_talk_leave_row_may($row, $types = null)
         $names[] = (string) ($field['name'] ?? '');
     }
 
-    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types, ws_change_row_values($row));
 }
 
 /**

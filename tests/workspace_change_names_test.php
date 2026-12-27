@@ -211,6 +211,7 @@ function test_workspace_change_names_the_card_of_an_update()
 		pg_assert_contains($gate, $source, $gate);
 	}
 
+	pg_assert_contains("ws_change_allowed(\$viewer, 'booking', \$id) ? ws_ai_agenda_booking_label(\$id) : ''", pg_test_function_source('ws_change_reader_name'), 'a booking by its service and time');
 	pg_assert_same('', ws_change_reader_name(array('id' => 5), 'no_such_kind', 4), 'a kind it does not know is not named');
 	pg_assert_contains('ws_change_reader_name($viewer, $type, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'));
 }

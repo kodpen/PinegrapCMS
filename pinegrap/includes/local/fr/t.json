@@ -9998,6 +9998,7 @@
     "The store credit is given now, and the customer can spend it at once. The customer is told by e-mail.": "L’avoir est donné maintenant et le client peut le dépenser aussitôt. Le client est prévenu par e-mail.",
     "The store credit mail of card {var:1} could not be prepared: {var:2}": "L’e-mail d’avoir de la carte {var:1} n’a pas pu être préparé : {var:2}",
     "The store credit we gave you ends in a week. If you still have some left, use it before then: it comes off your next order.": "Le crédit boutique que nous vous avons accordé expire dans une semaine. S’il vous en reste, utilisez-le avant : il sera déduit de votre prochaine commande.",
+    "The store credit will be given now and the return marked as refunded. The customer can spend it at once.": "L’avoir sera donné maintenant et le retour marqué comme remboursé. Le client peut le dépenser aussitôt.",
     "The store does not issue it on its own while the two differ: check them, then issue it here.": "La boutique ne l’émet pas d’elle-même tant que les deux diffèrent : vérifiez-les, puis émettez-la ici.",
     "The store has no e-mail address to send from. Set one under Settings.": "La boutique n’a pas d’adresse e-mail d’envoi. Définissez-en une sous Paramètres.",
     "The store has no second orders yet to judge them by": "La boutique n’a pas encore de deuxièmes commandes pour les juger",

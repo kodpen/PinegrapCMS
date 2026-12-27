@@ -134,6 +134,12 @@ function ws_answer_tells_of($rights, $channel_id)
 
     $channel = (array) ws_channel((int) $channel_id);
 
+    // An application's agent (api_agent_asked.php) has no switch of its own
+    // on a channel but its row there, asked when it is given the request.
+    if (!empty($rights['answers_in']['agent'])) {
+        return ws_answer_draws_on($rights['answers_in'], $channel);
+    }
+
     return !empty($rights['answers_in']['claude'])
         ? (ws_answer_draws_on($rights['answers_in'], $channel) && ws_claude_channel_allowed($channel))
         : ws_ai_loop_channel_told($channel, $rights);

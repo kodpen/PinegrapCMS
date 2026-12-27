@@ -26,6 +26,7 @@ return array(
 		'assets/js/pg_assistant_permission.js',
 		'assets/js/pg_assistant_feedback.js',
 		'assets/js/pg_assistant_plans.js',
+		'assets/js/pg_assistant_memory.js',
 		'assets/js/pg_assistant_pieces.js',
 		'assets/js/pg_assistant_conversations.js',
 		'assets/js/pg_assistant_chain.js',

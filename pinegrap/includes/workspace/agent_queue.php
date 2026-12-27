@@ -1771,6 +1771,12 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
     $mcp = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/mcp.php';
     $lines = array_merge($lines, ws_agent_brief_tool_lines($mcp, $scopes, (int) $row['id']));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+    if (ws_agent_asked_only($agent['id'])) {
+        $lines = array_merge($lines, ws_agent_asked_brief_lines($row, $wake, $channel ? (string) $channel['name'] : ''));
+    }
+
     // Where the agent's instructions are and their version now
     // (agent_instructions.php, loaded with the API).
     if (function_exists('ws_agent_instructions_brief_line_for')) {

@@ -1233,7 +1233,7 @@
     "People's accounts, roles and rights": "Kişilerin hesapları, rolleri ve yetkileri",
     "People's own assistant memory": "Kişilerin kendi asistan belleği",
     "People's own assistant memory is looked through when the erasure runs. You are then told whom to ask, never what is written there.": "Kişilerin kendi asistan belleğine silme çalışırken bakılır. O zaman size kime soracağınız söylenir, orada ne yazdığı hiç söylenmez.",
-    "People's own memory": "Kişilerin kendi hafızası",
+    "People's own memory": "Kişilerin kendi belleği",
     "People, tags, places…": "Kişiler, etiketler, yerler…",
     "People, times and rules are changed on the canvas.": "Kişiler, zamanlar ve kurallar tuvalde değiştirilir.",
     "People: {var:1} · Agents: {var:2}": "İnsan: {var:1} · Ajan: {var:2}",
@@ -4650,5 +4650,6 @@
     "purchase_order_line is only taken on a purchase invoice draft made from a purchase order.": "purchase_order_line yalnızca satın alma siparişinden oluşturulmuş alış faturası taslağında kabul edilir.",
     "purchase_order_replacement is only taken beside purchase_order_line.": "purchase_order_replacement yalnızca purchase_order_line ile birlikte kabul edilir.",
     "put {var:1} on the site": "{var:1} sayfasını sitede yayınladı",
+    "puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search": "yaptığı taslağı siteye koyar; dışarıdan söz okuduysa, dış asistansa ya da web araması açıksa koymaz",
     "puts the draft on the site": "taslağı siteye koyar"
 }
