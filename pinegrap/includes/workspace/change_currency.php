@@ -346,6 +346,7 @@ function ws_change_currency_column($cells, $columns)
  */
 function ws_change_currency_said($sent, $names, $type = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     if (is_string($sent) && (substr(ltrim($sent), 0, 1) === '{')) {
         $sent = json_decode($sent, true);
     }
@@ -410,6 +411,7 @@ function ws_change_currency_apply($type, $action, $record, $fields, $sent)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $base = pg_shop_currency_code();
     $kind = ws_change_types()[(string) $type] ?? null;
 
