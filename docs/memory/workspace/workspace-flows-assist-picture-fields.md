@@ -16,7 +16,7 @@ description: A flow's assistant job puts its picture or photo beside a product -
 - A still JPG, PNG or WebP the person may edit; not a design file, not an ERP document. The picture is drawn into the file's own format; see-through becomes white in a JPG.
 - What it held is kept as a version. The change names both by the bytes' SHA-1, and the Undo puts back the version with that sum; gone from the versions, it says so.
 - A photo's author and licence are added to the file's description as a second field of the change, so the Undo takes them back too. No room in 255 letters: it waits and says so, nobody's words are cut.
-- A credit already in the description stays when the next picture comes: it is the owner's text by then.
+- The next picture takes the earlier photo's credit out where it stands at the end word for word as the last applied change wrote it (`ws_assist_picture_credit_before()`). Words somebody wrote on, or a photo put as a public file of a product, stay.
 
 ## What about a visitor's upload?
 - A press that deletes it for good waits for a person every time, also under "Applies" (`ws_change_deletes_upload()`). The card's row and "See the difference" say that it is deleted (`ws_cp_told()`).

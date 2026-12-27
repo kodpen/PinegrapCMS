@@ -519,11 +519,11 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
             $again = $again || in_array($shape, array('files', 'page'), true);
         }
 
-        // A photo in a file's place: its credit stands in the description,
-        // and the Undo takes it back with the picture.
-        if ($put && ($shape === 'one') && ((string) reset($put)['credit'] !== '')) {
+        // A photo in a file's place: its credit stands in the description, an
+        // earlier photo's leaves it, and the Undo takes both back.
+        if ($put && ($shape === 'one')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_file.php');
-            $credited = ws_assist_picture_credited($fields, $values, $laid['record'] ?? array(), (string) reset($put)['credit']);
+            $credited = ws_assist_picture_credited($fields, $values, $laid['record'] ?? array(), (string) reset($put)['credit'], ws_assist_picture_credit_before((int) $change['record_id']));
 
             if (isset($credited['error'])) {
                 return $credited;

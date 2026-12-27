@@ -69,22 +69,46 @@ function ws_assist_picture_target($viewer, $file_id)
 }
 
 /**
+ * The credit the last change of a file's picture put in its description, ''
+ * for none: the picture it names is the one that leaves now.
+ *
+ * @param int $file_id
+ * @return string
+ */
+function ws_assist_picture_credit_before($file_id)
+{
+    $fields = json_decode((string) db_value("SELECT fields FROM ws_ai_changes WHERE record_type = 'file' AND record_id = '" . (int) $file_id . "' AND status = 'applied'
+        AND fields LIKE '%\"put\"%' ORDER BY decided_at DESC, id DESC LIMIT 1"), true);
+
+    foreach ((array) $fields as $item) {
+        if (($item['name'] ?? '') === 'picture') {
+            return (string) ($item['put'][0]['credit'] ?? '');
+        }
+    }
+
+    return '';
+}
+
+/**
  * The change of a file's picture with a photo's credit in the description:
  * at the end of the words the change or the file has, whole, or not at all.
+ * An earlier photo's goes where it stands at the end as it was written.
  *
  * @param array  $fields the change's fields
  * @param array  $values
  * @param array  $record files row
- * @param string $credit
+ * @param string $credit '' for a made picture
+ * @param string $before ws_assist_picture_credit_before()
  * @return array error, or fields and values
  */
-function ws_assist_picture_credited($fields, $values, $record, $credit)
+function ws_assist_picture_credited($fields, $values, $record, $credit, $before = '')
 {
     $was = trim((string) ($record['description'] ?? ''));
     $words = array_key_exists('description', $values) ? trim((string) $values['description']) : $was;
-    $to = (strpos($words, $credit) !== false) ? $words : implode(' · ', array_filter(array($words, $credit), 'strlen'));
+    $words = (($before !== '') && (substr($words, -strlen($before)) === $before)) ? (string) preg_replace('/ ·\s*$/u', '', rtrim(substr($words, 0, -strlen($before)))) : $words;
+    $to = (($credit !== '') && (strpos($words, $credit) !== false)) ? $words : implode(' · ', array_filter(array($words, $credit), 'strlen'));
 
-    if (mb_strlen($to) > (int) ws_change_types()['file']['fields']['description'][1]) {
+    if (($credit !== '') && (mb_strlen($to) > (int) ws_change_types()['file']['fields']['description'][1])) {
         return array('error' => lang('The description of this file has no room for the author and the licence of the photo. Shorten it first.'));
     }
 
@@ -92,7 +116,9 @@ function ws_assist_picture_credited($fields, $values, $record, $credit)
 
     if ($at !== false) {
         $fields[$at]['to'] = $to;
-    } elseif ($to !== $was) {
+    } elseif ($to === $was) {
+        return array($fields, $values);
+    } else {
         $fields[] = array('name' => 'description', 'from' => $was, 'to' => $to);
     }
 

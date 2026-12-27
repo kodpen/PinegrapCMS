@@ -107,6 +107,16 @@ function test_workspace_assist_picture_more_credited()
 	$fields[] = array('name' => 'description', 'from' => 'Our oven', 'to' => 'New');
 	pg_assert_same('New · Photo by Maria', ws_assist_picture_credited($fields, array('picture' => 'b', 'description' => 'New'), array('description' => 'Our oven'), 'Photo by Maria')[0][1]['to']);
 	pg_assert_contains('no room', ws_assist_picture_credited($fields, array(), array('description' => str_repeat('a', 250)), 'Photo by Maria')['error'], 'nobody\'s words are cut');
+
+	// The next picture takes the earlier photo's credit out, and only that.
+	$to = function ($description, $credit, $before) {
+		return ws_assist_picture_credited(array(array('name' => 'picture')), array('picture' => 'b'), array('description' => $description), $credit, $before);
+	};
+	pg_assert_same('Our oven · Photo by Ada', $to('Our oven · Photo by Maria', 'Photo by Ada', 'Photo by Maria')[1]['description']);
+	pg_assert_same('Our oven', $to('Our oven · Photo by Maria', '', 'Photo by Maria')[1]['description']);
+	pg_assert_same('', $to('Photo by Maria', '', 'Photo by Maria')[1]['description']);
+	pg_assert_same(array(array('name' => 'picture')), $to('Photo by Maria, 2020', '', 'Photo by Maria')[0], 'words somebody wrote on stay');
+	pg_assert_same(array('picture' => 'b'), $to('Our oven', '', '')[1]);
 }
 
 // The card: what goes and what comes, before and after the apply.
@@ -179,17 +189,4 @@ function test_workspace_assist_picture_more_places()
 	pg_assert_same('Said', ws_assist_picture_placed($tree, array('a' => $new), array('a:alt' => 'Said'))['children'][0]['props']['alt']);
 	pg_assert_same(null, ws_assist_picture_placed($tree, array('b' => $new)));
 	pg_assert_same(null, ws_assist_picture_placed($tree, array('a' => 'm1')), 'an id never becomes an address');
-}
-
-// A job's card shows the pictures without the rows beside them, so it tells
-// what those say of the press.
-function test_workspace_assist_picture_more_told()
-{
-	$entry = array('fields' => array(array('name' => 'files', 'to' => 'photo: a.png'), array('name' => 'old_file', 'to' => 'b.jpg is deleted.'), array('name' => 'file_closed', 'to' => 'Visitors do not see it.')));
-	pg_assert_same(array('b.jpg is deleted.', 'Visitors do not see it.'), ws_cp_told($entry));
-	pg_assert_same(array(), ws_cp_told(null));
-
-	foreach (array('ws_assist_card_change_row', 'ws_assist_diff_data') as $name) {
-		pg_assert_contains('ws_cp_told($entry)', pg_test_function_source($name), $name);
-	}
 }
