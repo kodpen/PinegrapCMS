@@ -131,6 +131,24 @@ function test_site_keeper_gate_reads_what_is_named_alone()
 	pg_assert_same(array(), ws_keeper_readable($list, null), 'and no duty lists nothing');
 
 	pg_assert_same('read', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), 'workspace'), 'a reading of an area it has');
+	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), 'files'), 'a reading of an area it has not');
+
+	// Orders, bookings, accounting: a reading in no area, closed also where
+	// the duty reads such a record, as the reading holds far more than it.
+	$wide = site_keeper_gate_test_duty(array('areas' => array('' => 'apply', 'products' => 'apply'), 'reads' => array('order', 'booking', 'invoice')));
+	pg_assert_same('off', site_keeper_gate_test_ask($wide, '', 'read', array(), array(), ''), 'a reading in no area');
+	pg_assert_same('read', site_keeper_gate_test_ask($wide, '', 'read', array(), array(), '', 5), 'where a person\'s job reads it');
+	pg_assert_same('off', ws_keeper_gate_allows($wide, '', 'read', array(), ''));
+	$own = array();
+
+	foreach (ws_assist_reading_rows() as $tool => $kinds) {
+		foreach ((array) $kinds as $kind => $area) {
+			$own[] = (strpos($area, 'own:') === 0) ? ws_keeper_gate_allows($wide, '', 'read', array(), ws_assist_reading_of($tool, $kind)['area']) : 'off';
+		}
+	}
+
+	pg_assert_same(array('off'), array_values(array_unique($own)), 'every kind the readings name so');
+	pg_assert_same('off', ws_keeper_gate_allows($wide, '', 'read', array(), ws_assist_reading_of('read_site', 'a_new_kind')['area']), 'and one with no row yet');
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), 'files'), 'of one it has not');
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), ''), 'of none: sales, accounting, campaigns');
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'make', array(), array(), 'makes'), 'and makes nothing it is not allowed');

@@ -23,7 +23,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - `ws_keeper_tools_not()`, each with its reason: `ask_question`, `load_tools`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory. The last four were open by the area Workspace.
 - `test_site_keeper_gate_every_tool_is_held_or_not_given()` is red for a new tool of a job until it is placed: held by the gate, or here.
 - `ws_assist_tool_run()` asks `ws_keeper_call_refused()` once before any tool runs: a new check of a call as a whole goes in there.
-- A reading in no area (sales, accounting, campaigns) is off until a kind names it.
+- A reading in no area (`own:` in `ws_assist_reading_rows()`: orders, bookings, accounting, campaigns, the store's settings) is off, also for a duty whose `reads` names such a record: `read_site` of orders holds gift cards and commissions too. The record itself is read by `search_records` and `read_record`.
 
 ## Who decides on a proposal?
 - Architect (2026-12-27): an administrator who reads the report channel, may open the record and may change it (`ws_keeper_decides()`); one press.
