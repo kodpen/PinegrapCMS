@@ -2752,6 +2752,8 @@
     "Exchange difference, the balance in {var:1} is zero": "Kur farkı, {var:1} bakiyesi sıfır",
     "Exchange for": "Şununla değiştir",
     "Exchange for order {var:1}": "{var:1} numaralı siparişin değişimi",
+    "Exchange or sent again": "Değişim ya da yeniden gönderim",
+    "Exchange order": "Değişim siparişi",
     "Exchange rate": "Kur",
     "Exchange rate date": "Kur tarihi",
     "Exchange rate note": "Döviz kuru notu",

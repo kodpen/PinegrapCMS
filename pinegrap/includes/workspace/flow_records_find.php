@@ -54,7 +54,7 @@ function ws_step_records_find_columns($kind)
 {
     $out = array();
     $types = array('text' => 'text', 'number' => 'number', 'money' => 'number', 'bool' => 'checkbox', 'time' => 'date', 'day' => 'date');
-    $texts = array('email' => 'email', 'order_number' => 'digits', 'reference_code' => 'code', 'currency' => 'code');
+    $texts = array('email' => 'email', 'order_number' => 'digits', 'follows_order_number' => 'digits', 'reference_code' => 'code', 'currency' => 'code');
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
         if (!isset($types[$field[0]])) {
@@ -104,6 +104,11 @@ function ws_step_records_find_choices($kind, $key)
     switch ($kind . '.' . $key) {
         case 'order.status':
             $labels = array('incomplete' => lang('Incomplete'), 'complete' => lang('Complete'), 'exported' => lang('Exported'), 'cancelled' => lang('Cancelled'));
+            break;
+
+        case 'order.follows_kind':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+            $labels = pg_order_follow_kind_labels();
             break;
 
         case 'booking.status':
@@ -613,6 +618,15 @@ function ws_step_records_find_source($viewer, $kind, $page_id, $now)
             // What an order's amounts are in; currency_code is what the
             // visitor was shown.
             $currency = pg_order_charged_ready() ? "IF(orders.charged_currency = '', " . $base . ", orders.charged_currency)" : $base;
+            // As ws_step_record_get_order_row() gives them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+            $follows = pg_order_send_again_ready();
+            $own['own_sale'] = $follows ? substr(pg_order_own_sale_sql('orders'), strlen(' AND ')) : '1';
+            $own['follows_kind'] = $follows ? 'orders.follows_kind' : "''";
+            $own['follows_order_number'] = $follows ? '(SELECT followed.order_number FROM orders AS followed WHERE (orders.follows_order_id > 0) AND (followed.id = orders.follows_order_id))' : 'NULL';
+            $own['return_paid'] = pg_order_return_paid_ready() ? 'orders.return_paid' : '0';
             break;
 
         case 'product':

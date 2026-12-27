@@ -1747,14 +1747,14 @@ function pg_return_load($return_id)
 
 /**
  * Return rows with what their exchange orders say (pg_return_exchange_rows()),
- * unread where none of them has one.
+ * unread where none of them has one, or all were asked before.
  *
  * @param array $returns order_returns rows
  * @return array the rows, their keys kept
  */
 function pg_return_rows_exchanged($returns)
 {
-    if (!array_filter(array_column((array) $returns, 'exchange_order_id'))) {
+    if (!array_filter((array) $returns, function ($return) { return !empty($return['exchange_order_id']) && !array_key_exists('exchange_made', $return); })) {
         return $returns;
     }
 
@@ -2231,8 +2231,9 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  *               move), source, reason, without_goods (they are not wanted
  *               back), items (order_item_id, quantity, pieces: the units
  *               that come back, null while not said, exchange_product_id:
- *               the variant wished for instead, null for money back), then
- *               $extra
+ *               the variant wished for instead, null for money back),
+ *               exchange_order_id and exchange_order_number (null for none,
+ *               read from exchange_made), then $extra
  */
 function pg_return_event_payload($return, $order_number, $extra = array())
 {
@@ -2257,6 +2258,8 @@ function pg_return_event_payload($return, $order_number, $extra = array())
         'reason'       => (string) $return['reason'],
         'without_goods' => pg_return_without_goods($return),
         'items'        => $items,
+        'exchange_order_id'     => !empty($return['exchange_made']) ? (int) $return['exchange_made']['id'] : null,
+        'exchange_order_number' => !empty($return['exchange_made']) ? (string) $return['exchange_made']['order_number'] : null,
     );
 
     return $payload + (array) $extra;
@@ -2282,6 +2285,11 @@ function pg_return_announce($event, $return, $extra = array())
     }
 
     $order_number = db_value("SELECT order_number FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+
+    if ((int) ($return['exchange_order_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange_order.php');
+        $return['exchange_made'] = pg_return_exchange_order($return);
+    }
 
     pg_announce($event, pg_return_event_payload($return, (string) $order_number, $extra));
 }

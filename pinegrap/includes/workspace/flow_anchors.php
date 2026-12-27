@@ -424,10 +424,16 @@ function ws_flow_event_outputs()
     $start_text = $worded('start_text', 'start_at', 'moment', lang('Start, as the site writes a time'));
     $end_text = $worded('end_text', 'end_at', 'moment', lang('End, as the site writes a time'));
     $order = $value('order_number', 'text', lang('Order number'));
+    // The order an order follows (pg_order_follow_event_fields()); empty for a
+    // sale of its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+    $follows = array($value('follows_kind', 'text', lang('Exchange or sent again')) + array('values' => pg_order_follow_kind_labels()),
+        $value('follows_order_number', 'text', lang('Follows order')));
     $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
     $actor = $value('actor_id', 'number', lang('The person who did it'));
-    $return = array($order, $value('return_id', 'number', lang('Return')), $value('reason', 'text', lang('Reason')));
+    $return = array($order, $value('return_id', 'number', lang('Return')), $value('reason', 'text', lang('Reason')),
+        $value('exchange_order_number', 'text', lang('Exchange order')));
     $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
         $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')),
         $value('issue_date', 'text', lang('Issue date')), $value('due_date', 'text', lang('Due date')), $value('currency', 'text', lang('Currency')),
@@ -495,14 +501,14 @@ function ws_flow_event_outputs()
     $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
     return array(
-        'order.created'          => array($order),
-        'order.status_changed'   => array($order, $value('status', 'text', lang('Status')), $value('previous', 'text', lang('Previous status'))),
-        'order.shipped'          => array_merge(array($order), $tracking),
-        'order.delivered'        => array_merge(array($order, $value('delivery_date', 'text', lang('Delivery date'))), $tracking),
-        'order.cancelled'        => array($order),
+        'order.created'          => array_merge(array($order), $follows),
+        'order.status_changed'   => array_merge(array($order, $value('status', 'text', lang('Status')), $value('previous', 'text', lang('Previous status'))), $follows),
+        'order.shipped'          => array_merge(array($order), $tracking, $follows),
+        'order.delivered'        => array_merge(array($order, $value('delivery_date', 'text', lang('Delivery date'))), $tracking, $follows),
+        'order.cancelled'        => array_merge(array($order), $follows),
         'order.return.requested' => array($order),
-        'order.packed'           => array($order, $value('units', 'number', lang('Units')), $value('wave_id', 'number', lang('Wave'))),
-        'order.pack_short'       => array($order, $value('units', 'number', lang('Units')), $value('scanned', 'number', lang('Units in the box')), $value('wave_id', 'number', lang('Wave'))),
+        'order.packed'           => array_merge(array($order, $value('units', 'number', lang('Units')), $value('wave_id', 'number', lang('Wave'))), $follows),
+        'order.pack_short'       => array_merge(array($order, $value('units', 'number', lang('Units')), $value('scanned', 'number', lang('Units in the box')), $value('wave_id', 'number', lang('Wave'))), $follows),
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
