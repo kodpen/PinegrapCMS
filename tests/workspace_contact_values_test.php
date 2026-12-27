@@ -450,6 +450,13 @@ function test_contact_values_of_a_general_read_over_the_api()
 	pg_assert_same(array(array_keys($talk), array_keys($mail)), array(array_keys($given[0]), array_keys($given[0]['mails'][0])), 'every key is kept');
 	pg_assert_same(false, isset($given[1]['mails']));
 
+	$line = array('type' => 'record', 'id' => 30, 'title' => 'c@example.com', 'detail' => 'X, c@example.com', 'record_type' => 'contact', 'url' => 'https://x.test/');
+	pg_assert_same(array($line), ws_contact_values_api_hits($team, array($line)));
+	$told = ws_contact_values_api_hits($guest, array($line, array('type' => 'message', 'record_type' => null) + $line));
+	pg_assert_same(array('…', 'X, …', 'https://x.test/'), array($told[0]['title'], $told[0]['detail'], $told[0]['url']));
+	pg_assert_same('c@example.com', $told[1]['title'], 'a message of the channel is read as it was written');
+	pg_assert_contains('ws_contact_values_api_hits($viewer, ', pg_test_function_source('ws_api_search'));
+
 	foreach (array('ws_api_records_search', 'ws_api_mail_conversations_list', 'ws_api_mail_conversations_get', 'ws_api_mail_items_get') as $function) {
 		pg_assert_contains('ws_contact_values_api_rows($viewer, ', pg_test_function_source($function), $function);
 	}

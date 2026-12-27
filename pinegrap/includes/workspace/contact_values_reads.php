@@ -101,6 +101,26 @@ function ws_contact_values_api_rows($viewer, $rows, $mail = false)
 }
 
 /**
+ * Lines of the search box over the API, for the same reader: a record's name
+ * and the line about it, as the record search gives them.
+ *
+ * @param array   $viewer ws_api_viewer()
+ * @param array[] $hits   ws_api_search_hit_present()
+ * @return array[]
+ */
+function ws_contact_values_api_hits($viewer, $hits)
+{
+    foreach ($hits as $i => $hit) {
+        if ($hit['record_type'] !== null) {
+            $told = ws_contact_values_api_rows($viewer, array(array('type' => $hit['record_type'], 'id' => $hit['id'], 'name' => $hit['title'], 'about' => $hit['detail'], 'details' => array())))[0];
+            $hits[$i] = array_replace($hit, array('title' => $told['name'], 'detail' => $told['about']));
+        }
+    }
+
+    return $hits;
+}
+
+/**
  * A conversation or a mail as the API gives it, every key kept, without who
  * wrote or was written to, what and which files (ws_contact_values_mail()).
  * Pure.
