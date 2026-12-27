@@ -53,6 +53,13 @@ function test_workspace_outside_words_the_list_by_name()
 	pg_assert_false(ws_outside_words_tool('search_records', array('type' => 'product')));
 	pg_assert_false(ws_outside_words_tool('read_site', array('kind' => 'menus')));
 	pg_assert_false(ws_outside_words_tool('propose_page', array('title' => 'x')));
+
+	// The page and 3D tools of a job write and read what the team made.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+	foreach (array_merge(array_keys(ws_assist_design_tool_kinds()), array('read_3d_guide', 'draw_3d')) as $tool) {
+		pg_assert_false(ws_outside_words_tool($tool, array('page_id' => 7)), $tool);
+	}
 }
 
 function test_workspace_outside_words_what_started_and_filled_it()

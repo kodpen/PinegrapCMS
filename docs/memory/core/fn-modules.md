@@ -568,6 +568,7 @@ description: Generated from the module field of the memory files: each includes/
 - `kb_votes`: [[kb-votes-helpful]], [[kb-votes-hunt]]
 - `key_code_list`: [[gift-card-key-code-paged-lists]]
 - `key_code_list_edit`: [[list-table-quick-edit-key-codes]]
+- `key_reach_status`: [[claude-key-reach]]
 - `kiosk`: [[kiosk-mode]], [[trade-fair-stand-hunt]]
 - `lang`: [[built-in-text-settings-save]], [[guest-page-language]], [[lang-loader]], [[lang-placeholders]], [[log-line-language]], [[page-language-figures]], [[panel-language-switched-hunt]], [[reader-language]], [[secure-screen-direction]]
 - `lang_files`: [[lang-file-writes]], [[lang-files]], [[lang-key-behind-condition]], [[request-memory-limit]]

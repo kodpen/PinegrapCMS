@@ -231,7 +231,7 @@ function test_ws_ai_request_asks_a_flows_job_keeps_its_own_list()
 	$groups = ws_assist_reading_groups();
 
 	pg_assert_same(array(), ws_ai_tool_groups_called('Ürünü satıştan çek.', false, array(), $groups), 'its instruction calls nothing new');
-	pg_assert_same(array(), array_values(array_intersect(array_keys($groups), array('change', 'task', 'schedule', 'design'))), 'and there is no change group to call');
+	pg_assert_false(isset($groups['change']), 'and what changes a record is always given, never called');
 	pg_assert_false(ws_ai_tools_picked_for(array('assist_job_id' => 4)), 'a job of a flow or of a schedule');
 	pg_assert_false(ws_ai_tools_picked_for(array('mcp_server_id' => 2)), 'an MCP server\'s alias');
 

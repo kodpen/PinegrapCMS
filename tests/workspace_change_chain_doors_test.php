@@ -47,6 +47,7 @@ function ws_assist_gate() { return 'apply'; }
 function ws_assist_pn_held_why() { return ''; }
 function ws_assist_second_did_job($config) { return false; }
 function ws_assist_second_close_filter($pending, $config) { return $pending; }
+function ws_assist_design_set_aside($job, $why) { return 0; }
 function ws_assist_second_aside_ids($config) { return array(); }
 function ws_assist_applying($on = null) { return false; }
 function ws_assist_deciding($on = null) { return false; }

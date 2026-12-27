@@ -188,6 +188,7 @@
     "Reaches design, content, the store and settings; not the administrator's screens.": "Tasarıma, içeriğe, mağazaya ve ayarlara erişir; yönetici ekranlarına erişmez.",
     "Reaches every screen and every setting.": "Her ekrana ve her ayara erişir.",
     "Reaches everything": "Her şeye erişir",
+    "Reaches everything its permissions allow.": "İzinlerinin verdiği her şeye erişiyor.",
     "React with {var:1}": "{var:1} ile tepki ver",
     "Read": "Oku",
     "Read Along Row": "Birlikte Okuma Satırı",

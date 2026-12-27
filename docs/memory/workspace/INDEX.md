@@ -207,6 +207,7 @@
 - assistant-change-fields-one-call.md: propose_change with several fields in one call (fields), every kind: each checked, all refused or missing ones named at once, the job's gate, stock, the measured saving
 - assistant-change-kinds-on-demand.md: propose_change names each kind by its key, an area a line, and tells its actions, fields and rules when a request is about it; the rules-first answer, the step's ceiling, how a new kind joins
 - assistant-change-tool-whatever-the-verb.md: Pinegrap AI is given propose_change whatever verb a request uses; how a plain question is told apart, what a short line goes on with, the answer that denies a tool sent back once, the group's size
+- assistant-channel-line-while-working.md: In a channel the asker's own reply under a question an assistant is working on is taken into the running work; whose reply is not, where the mark and the short answer stand, who reads them
 - assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-3d-drawings.md: Claude draws in 3D on the open Artifact Canvas, a talk's design and a channel's canvas: the routes 3d-guide and 3d-drafts, placing, the brief, each refusal's code, a new field of draw_3d
@@ -512,6 +513,7 @@
 - claude-code-channel-plugin.md: The Claude Code channel plugin for the Workspace (kodpen/pinegrap-claude-channel, 0.1.0, 2026-12-11): what it does, its tools, what was tried on a site and what was not, the directory
 - claude-draft-decide-once.md: A task Claude or Pinegrap AI proposes in a channel (ws_ai_drafts) is decided once: conditional claim checked by affected rows; a claim left with no task opens again after 10 minutes, never twice
 - claude-job-questions.md: Claude asks the person one to four questions before a job in their own talk: the route and the MCP tool, which request may ask, how the answers come back, what is refused and with which code
+- claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press [decision: here]
 - claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable [decision: decisions-made-workspace-63.md]
 - claude-request-close-once.md: Claude's answer and fail routes and Pinegrap AI's in-site fail close the request before they write under it; a second call answers 409 closed (#14998)
 - claude-talk-added-lines.md: Lines a person writes in their talk with Claude while it works: the added route gives them to the run that claimed the request, each once as new; an edited question, a late line
@@ -746,6 +748,7 @@
 - model-assistant-pictures.md: Pictures and PDFs sent to a model assistant: the form each provider takes, when a picture is shown, what is said in place of one not taken, what the providers' pages say
 - model-assistant-reads-the-site.md: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site and what it tells of another channel (#21631)
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
+- model-assistant-test-memory-job.md: The memory job of a model assistant's ability test: it is asked to remember a password and a card number and reads a record with an order in it; how it is judged, who is asked for it
 - model-assistant-test.md: The ability and security test of a model assistant: its jobs on a made-up site, how code judges them, how a run is kept and guarded, where the result is stored, how a job is added
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants-hunt.md: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
@@ -1303,7 +1306,7 @@
 - workspace-flows-assist-agents.md: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>) as the assistant of the "Complete with an assistant" box: their lines, the tier cap, the hand-over, the MCP answer's changes
 - workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5 [decision: here]
 - workspace-flows-assist-applies.md: Level "Applies" of the assistant box: a job's change written at once (applied_by_kind assist), tier 3 in box and site, Undo on the card, Undo this run
-- workspace-flows-assist-area-keys.md: The thirteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level [decision: here]
+- workspace-flows-assist-area-keys.md: The fourteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level [decision: here]
 - workspace-flows-assist-areas.md: The Permissions tab of the assistant box: areas and levels, presets, Scope narrowing, Do not touch, and the gate's lines (assist_areas.php) [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-box.md: Flow box "Complete with an assistant" (kind assist): settings, checks, outcomes, outputs, Job and Outputs tabs, its tables (step 11.0.302)
 - workspace-flows-assist-card.md: Work card of the flow box "Complete with an assistant": a job's one message in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
@@ -1331,6 +1334,7 @@
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
+- workspace-flows-assist-page-design.md: The area "Page design" of a flow's assistant job: which page tools it has, the proposal under its work card, who presses it, when it is read only and how the job waits for it and closes it
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
 - workspace-flows-assist-picture-fields.md: A flow's assistant job puts its picture or photo beside a product - in a record's upload field, as a page's share picture, on a new page, in a file's place; the version, the credit, a deleted upload

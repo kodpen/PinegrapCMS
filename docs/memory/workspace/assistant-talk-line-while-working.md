@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What happens to a line written while the assistant works?
 - It joins the talk's open request (`ws_talk_added_join()`, `includes/workspace/assistant_talk_added.php`) and `ws_ai_step()` tells it at the next step as written while the assistant was working, in order, each once (#21634). Before, it was a second request that waited with no word, and its run knew nothing of what had been asked.
-- For Pinegrap AI, the model assistants the site runs and Claude, who fetches the lines between its steps by a route of its request (`claude-talk-added-lines.md`). An application agent has no talk of its own: a line in a channel asks it as before.
+- For Pinegrap AI, the model assistants the site runs and Claude, who fetches the lines between its steps by a route of its request (`claude-talk-added-lines.md`). In a channel the asker's own reply does the same, for an application agent too: `assistant-channel-line-while-working.md`.
 - Only the asker's own lines, read with their rights at that moment; a line gives no right, tool or reach. A taken line ends the leave given for the job, as a new question does.
 - Under the mark of the first three lines stands a short answer (`assistant-talk-short-answer.md`).
 - With the day's allowance spent the line still joins; it is one more line of a request already paid for.

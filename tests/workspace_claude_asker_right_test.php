@@ -49,7 +49,10 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. 'function ws_api_asked_run_place($agent, $route, $params, $named) {}'
 			. 'function ws_api_asked_records_stop($route, $named) {}'
 			. 'function ws_api_asked_reader($owner, $asker) { return $owner; }'
+			. 'function ws_api_claude_key_narrow() { return $GLOBALS["wcar"]["narrow"] ?? true; }'
+			. 'function ws_api_claude_unnamed_place() { return ws_api_claude_key_narrow() ? array() : null; }'
 			. 'function ws_ai_agent_where($agent) { return " AND agent = \'" . $agent . "\'"; }'
+			. 'function ws_api_claude_request_text() { return "no request"; }'
 			. 'function db_item($sql) { $GLOBALS["wcar"]["sql"] = $sql; $job = $GLOBALS["wcar"]["job"] ?? 0; return $job ? array("assist_job_id" => $job, "note_text" => $GLOBALS["wcar"]["review"] ?? "") : false; }'
 			. 'function db_value($sql) { return $GLOBALS["wcar"]["open"] ?? 0; }'
 			. 'function ws_assist_api_job() { return $GLOBALS["wcar"]["token"] ?? null; }'
@@ -79,7 +82,7 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. ' $given = $GLOBALS["wcar"]["answers"][api_current_app()["owner"]["id"]]; $GLOBALS["wcar"]["as"][] = api_current_app()["owner"]["id"];'
 			. ' $answer = new ApiAnswerCaptured(); $answer->status = $given[0]; $answer->body = ($given[0] < 400) ? array("dry_run" => true) : array("error" => array("code" => "c" . $given[0], "message" => $given[1])); throw $answer; }';
 
-		foreach (array('ws_api_asked_own_route', 'ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_asker_reads', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed', 'ws_api_claude_job_stop',
+		foreach (array('ws_api_asked_own_route', 'ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_asker_reads', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed', 'ws_api_claude_job_stop', 'ws_api_claude_proposal_stop', 'ws_api_claude_site_work',
 			'ws_assist_api_gate', 'ws_assist_api_refuse', 'ws_assist_api_record', 'ws_assist_api_record_routes') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
@@ -212,13 +215,80 @@ function test_workspace_claude_asker_right_reads()
 	pg_assert_same('403 asker_may_not', $run($orders), 'a permission their rights do not give');
 	pg_assert_same(array(5, array('tasks:write')), $run($tasks), 'read as them, with their permissions alone');
 	pg_assert_same('403 asker_may_not', $run($tasks, array('answers' => array(1 => 1))), 'an account that is gone or switched off');
-	pg_assert_same($own, $run($orders, array('request' => 0)), 'no number: the key\'s permissions');
+	pg_assert_same($own, $run($orders, array('request' => 0, 'narrow' => false)), 'no number, a key as before the update: its permissions');
+	pg_assert_same('404 not_found', $run($orders, array('request' => 0)), 'no number');
+	pg_assert_same($own, $run(array('path' => '/meta') + $orders, array('request' => 0)), 'what the site is');
+	pg_assert_same($own, $run(array('path' => '/translations/jobs/{id}/items') + $orders, array('request' => 0)), 'the work the site hands it');
 	pg_assert_same($own, $run($orders, array('claude' => false)), 'another application');
 	pg_assert_same($own, $run($orders, array('asker' => 1)), 'the owner asked');
 	pg_assert_same($own, $run(array('path' => '/workspace/tasks') + $orders), 'the Workspace narrows its own by the place');
 	pg_assert_same($own, $run(array('params' => array(array('name' => 'request'))) + $orders), 'a route with a request of its own');
 	pg_assert_contains('ws_api_claude_asker_stop($route, $values)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/batch.php'), 'an entry of a batch');
 	pg_assert_contains("(\$name === 'request') && !isset(\$where['request'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php'), 'an MCP tool takes it unlisted');
+}
+
+// Every write route outside the Workspace, by Claude's key: refused and sent
+// to the proposal, but the work the site hands it; another application's key
+// is not touched.
+function test_workspace_claude_asker_right_records_by_proposal()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	$open = array();
+	$refused = 0;
+
+	foreach (api_schema() as $route) {
+		if (($route['method'] === 'GET') || (strpos($route['path'], '/workspace/') === 0) || ((string) $route['scope'] === '')) {
+			continue;
+		}
+
+		$asked = array('params' => array()) + $route;
+		pg_assert_same('done', workspace_claude_asker_right_run($asked, array(), array('claude' => false)), $route['id'] . ', another application');
+		pg_assert_same('done', workspace_claude_asker_right_run($asked, array(), array('narrow' => false)), $route['id'] . ', a key as before the update');
+		$answer = workspace_claude_asker_right_run($asked, array());
+
+		if ($answer === 'done') {
+			$open[$route['path']] = true;
+		} else {
+			pg_assert_same('403 proposal_only', $answer, $route['id']);
+			$refused++;
+		}
+	}
+
+	ksort($open);
+	pg_assert_same(array('/design/pages/{id}/proposals', '/files/drawings', '/files/drawings/3d-drafts'), array_keys($open), 'the work the site hands it');
+
+	foreach (array('/translations/jobs/{id}/claim' => 'done', '/translations/jobs/{id}/results' => 'done', '/translations/glossary' => '403 proposal_only', '/erp/invoices' => '403 proposal_only') as $path => $answer) {
+		pg_assert_same($answer, workspace_claude_asker_right_run(array('id' => $path, 'method' => 'POST', 'path' => $path, 'scope' => 'translations:write', 'params' => array()), array()), $path . ', a module\'s route');
+	}
+	pg_assert_true($refused > 180, 'the records of the site');
+}
+
+// The card of such a proposal: pressed by the person who asked alone, who
+// needs the right for the record.
+function test_workspace_claude_asker_right_the_press()
+{
+	$check = pg_test_function_source('ws_change_apply_check');
+	pg_assert_contains("if ((int) \$change['requested_by'] !== (int) \$viewer['id'])", $check, 'the one who asked');
+	pg_assert_contains("!ws_change_allowed(\$viewer, \$type, (int) \$change['record_id'])", $check, 'with the right');
+
+	$member = array('id' => 5, 'role' => 3, 'member' => true, 'ecommerce' => false, 'contacts' => false, 'erp' => false, 'forms' => false);
+
+	foreach (array('product', 'stock', 'order', 'contact') as $type) {
+		pg_assert_false(ws_change_allowed($member, $type, 0), $type . ', a member without the right');
+		pg_assert_true(ws_change_allowed(array('role' => 1, 'ecommerce' => true, 'contacts' => true) + $member, $type, 0), $type . ', with it');
+	}
+}
+
+// A read that names no request is refused; a flow job's
+// token names one, whether its request is still open or not.
+function test_workspace_claude_asker_right_a_token_counts_as_a_number()
+{
+	$products = array('id' => 'products.list', 'path' => '/products');
+	$as = array(5, array('tasks:write'));
+
+	pg_assert_same('404 not_found', workspace_claude_asker_right_job_read($products, array()), 'neither');
+	pg_assert_same($as, workspace_claude_asker_right_job_read($products, array('token' => array('id' => 43, 'actor_id' => 5))), 'the token');
+	pg_assert_same($as, workspace_claude_asker_right_job_read($products, array('request' => 11)), 'the number');
 }
 
 // One read of Claude's in a flow job, of the person 5: the reader and the

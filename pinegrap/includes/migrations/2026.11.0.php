@@ -432,6 +432,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
 	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
 	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
+	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 
 }
@@ -16087,6 +16088,47 @@ function upgrade_2026_11_0_report_card_numbers() {
 	install_ran((count($reports) === 1)
 		? lang('Order Reports: 1 saved report now keeps only the last four digits of a card number.')
 		: lang(array('string' => 'Order Reports: {var:1} saved reports now keep only the last four digits of a card number.', 'vars' => count($reports))));
+
+}
+
+// 11.0.446 - Claude's key works for Claude's requests alone from the moment
+// an application is chosen (includes/workspace/claude_key_reach.php). A site
+// that has one chosen keeps its key as it was: its application's id goes into
+// the config_text row, once. A site without a choice gets no row, and one
+// that is there, a later choice or the administrator's button, stays.
+function upgrade_2026_11_0_ws_claude_key_before() {
+
+	if (!install_table_exists('config_text') || !install_column_exists('config', 'ws_claude_app_id')) {
+
+		install_skipped('config_text does not exist, skipped');
+
+		return;
+
+	}
+
+	$app_id = (int) db_value("SELECT ws_claude_app_id FROM config LIMIT 1");
+
+	if ($app_id <= 0) {
+
+		install_skipped('no application is chosen for Claude, skipped');
+
+		return;
+
+	}
+
+	if (db_value("SELECT name FROM config_text WHERE name = 'ws_claude_key_before'")) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ws_claude_key_before')));
+
+		return;
+
+	}
+
+	db("INSERT INTO config_text (name, value) VALUES ('ws_claude_key_before', '" . $app_id . "')");
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'config_text ws_claude_key_before')));
+
+	install_note(lang('Claude\'s key reaches what it did before. System Status says how to set it to work for Claude\'s requests alone.'));
 
 }
 

@@ -8,4 +8,4 @@ description: What an application agent may do with contact details it reads over
 - One line of the never-list (`ws_agent_instructions_never_lines()`, `agent_instructions.php`).
 
 ## Why is it a rule of the text and not of the site?
-- An application agent's own reads name no request: its key's scopes hold them, and what it writes in a channel is its own act. The parameter `request` is read for Claude's own key alone (assistant-claude-request-reads.md) and ignored for every other application.
+- What an application agent reads is held by its key's scopes and, with "Works only on what it is asked", by the request's place (agent-asked-only.md); what it writes in a channel is its own act. The parameter `request` is read for Claude's key (assistant-claude-request-reads.md) and such an agent's, and ignored for every other application.

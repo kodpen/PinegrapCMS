@@ -18,9 +18,11 @@
  * with the conversation itself, so a run cut between reading and answering
  * goes on with the lines it had, once.
  *
- * Only the asker's own lines of their own talk are taken, read with their
- * rights now; no tool and no reach comes with one. Claude works outside the
- * site and asks for its lines between its steps (api_claude_added.php).
+ * Only the asker's own lines are taken, those of their talk and their
+ * replies in a channel (assistant_channel_added.php), read with their rights
+ * now; no tool and no reach comes with one. Claude and an application work
+ * outside the site and ask for their lines between their steps
+ * (api_claude_added.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -210,7 +212,25 @@ function ws_talk_added_join($viewer, $channel, $message_id, $assistant, $page_id
 {
     $message_id = (int) $message_id;
     $row = ($message_id > 0) ? ws_talk_added_open($viewer, $channel, $assistant, $message_id, $page_id) : null;
-    $line = $row ? ws_message($message_id) : null;
+
+    return $row ? ws_talk_added_join_row($viewer, $channel, $message_id, $row, $page_id, $with) : 0;
+}
+
+/**
+ * Keeps a line with the open request it was written to.
+ *
+ * @param array $viewer     the writer
+ * @param array $channel
+ * @param int   $message_id
+ * @param array $row        ws_ai_requests, open
+ * @param int   $page_id    as ws_talk_added_join()
+ * @param array $with       as ws_talk_added_join()
+ * @return int the request that took it, 0 for a line to ask
+ */
+function ws_talk_added_join_row($viewer, $channel, $message_id, $row, $page_id = 0, $with = array())
+{
+    $message_id = (int) $message_id;
+    $line = ws_message($message_id);
 
     if (!is_array($line) || ((string) $line['sender_kind'] !== 'user') || ((int) $line['sender_id'] !== (int) $viewer['id'])
         || ((int) $line['channel_id'] !== (int) $channel['id']) || ((int) $line['deleted_at'] > 0) || ws_talk_added_unattended($line)) {
@@ -254,7 +274,69 @@ function ws_talk_added_join($viewer, $channel, $message_id, $assistant, $page_id
         return 0;
     }
 
+    ws_talk_added_touch($channel, array($message_id));
+
     return $request_id;
+}
+
+/**
+ * The open screens of a channel draw its lines again. A talk's marks go to
+ * its one reader by themselves (ws_talk_added_now()).
+ *
+ * @param array $channel
+ * @param int[] $ids
+ * @return void
+ */
+function ws_talk_added_touch($channel, $ids)
+{
+    if (!ws_channel_is_assistant_talk($channel)) {
+        array_map('ws_message_touch', $ids);
+    }
+}
+
+/**
+ * Whether the asker's lines are still given to the assistant of a request.
+ *
+ * @param array|null $asker   ws_ai_viewer()
+ * @param array|null $channel
+ * @param array      $row     ws_ai_requests
+ * @return bool
+ */
+function ws_talk_added_reads($asker, $channel, $row)
+{
+    if (!$asker || !is_array($channel)) {
+        return false;
+    }
+
+    if (ws_channel_is_assistant_talk($channel)) {
+        return ws_talk_asker_reads($asker, $channel);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+
+    return ws_channel_added_reads($asker, $channel, (string) $row['agent']);
+}
+
+/**
+ * The asker as the one who is told the lines may read: in a channel no more
+ * than an answer others read may say, and over the API by the key's scopes,
+ * as the request's brief.
+ *
+ * @param array $asker   ws_ai_viewer()
+ * @param array $channel
+ * @param array $row     ws_ai_requests
+ * @return array
+ */
+function ws_talk_added_reader($asker, $channel, $row)
+{
+    $app = (strpos((string) $row['agent'], 'agent:') === 0);
+
+    if (!$app && !ws_channel_is_assistant_talk($channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+        $asker = ws_ai_asker($row, $asker);
+    }
+
+    return ($app || ((string) $row['agent'] === 'claude')) ? ws_viewer_scoped($asker, ws_change_reader_scopes()) : $asker;
 }
 
 /**
@@ -342,6 +424,7 @@ function ws_talk_added_take($row, &$state)
 
     ws_talk_added_tell($read['asker'], $read['channel'], $read['lines'], $waiting, $state);
     $state['taken'] = array_merge($known, $told);
+    ws_talk_added_touch($read['channel'], $told);
 
     return count($told);
 }
@@ -361,18 +444,33 @@ function ws_talk_added_read($row, $entries)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $out = array('asker' => $asker, 'channel' => $channel, 'lines' => array(), 'told' => array(), 'gone' => array());
 
-    if (!$asker || !is_array($channel) || !ws_talk_asker_reads($asker, $channel)) {
+    if (!ws_talk_added_reads($asker, $channel, $row)) {
         return $out;
     }
+
+    $elsewhere = array();
+
+    if (!ws_channel_is_assistant_talk($channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+        $elsewhere = ws_channel_added_elsewhere($channel, array_keys($entries), (string) $row['agent']);
+        $entries = array_diff_key($entries, array_flip($elsewhere));
+
+        if (!$entries) {
+            return array('gone' => $elsewhere) + $out;
+        }
+    }
+
+    $asker = ws_talk_added_reader($asker, $channel, $row);
+    $out['asker'] = $asker;
 
     $out['lines'] = ws_talk_lines($asker, $channel, " AND id > '" . (int) $row['message_id'] . "' AND id IN (" . implode(',', array_keys($entries)) . ")
         AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'", 'ASC', count($entries));
     $out['told'] = array_map('intval', array_column($out['lines'], 'id'));
-    $out['gone'] = array_values(array_filter(array_diff(array_keys($entries), $out['told']), function ($id) {
+    $out['gone'] = array_merge($elsewhere, array_values(array_filter(array_diff(array_keys($entries), $out['told']), function ($id) {
         $line = ws_message($id);
 
         return is_array($line) && (((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $line['channel_id'])));
-    }));
+    })));
 
     return $out;
 }
@@ -509,7 +607,8 @@ function ws_talk_added_tell($asker, $channel, $lines, $entries, &$state)
 function ws_talk_added_line_parts($asker, $channel, $message, $entry, $routes = false)
 {
     $parts = array();
-    $replied = ws_talk_reply_told(ws_talk_reply_line($asker, $channel, $message));
+    // In a channel it stands under the question it adds to.
+    $replied = ws_channel_is_assistant_talk($channel) ? ws_talk_reply_told(ws_talk_reply_line($asker, $channel, $message)) : '';
 
     if ($replied !== '') {
         $parts[] = 'It replies to this earlier line of the talk:';
@@ -641,7 +740,7 @@ function ws_talk_added_settle($request_id)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $asked = 0;
 
-    if ($asker && is_array($channel) && ws_talk_asker_reads($asker, $channel)) {
+    if (ws_talk_added_reads($asker, $channel, $row)) {
         foreach ($claimed as $id => $entry) {
             $answer = ws_talk_added_ask($asker, $channel, $entry, $row);
 
@@ -664,6 +763,10 @@ function ws_talk_added_settle($request_id)
         return $entries;
     });
 
+    if (is_array($channel)) {
+        ws_talk_added_touch($channel, array_keys($claimed));
+    }
+
     return $asked;
 }
 
@@ -680,8 +783,17 @@ function ws_talk_added_ask($asker, $channel, $entry, $row)
 {
     $line = ws_message($entry['id']);
 
-    if (!is_array($line) || ((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $channel['id']))
-        || ((int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = '" . (int) $line['id'] . "'") > 0)) {
+    if (!is_array($line) || ((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $channel['id']))) {
+        return 'none';
+    }
+
+    if (!ws_channel_is_assistant_talk($channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+
+        return ws_channel_added_ask($asker, $channel, $line, $row);
+    }
+
+    if ((int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = '" . (int) $line['id'] . "'") > 0) {
         return 'none';
     }
 

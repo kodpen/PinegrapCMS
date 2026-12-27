@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
 // The offer as ws_assist_areas_offer() gives it, without the site's list
 // and the folders, which need the database.
@@ -38,7 +39,7 @@ function workspace_flow_assist_perm_js_test_offer()
 		$presets[$preset] = ws_assist_preset_levels($preset, 'apply');
 	}
 
-	return array('areas' => $areas, 'levels' => ws_assist_levels_offered(), 'presets' => $presets, 'defaults' => ws_assist_area_defaults(), 'ceiling' => 'apply', 'never' => array(), 'folders' => array());
+	return array('areas' => $areas, 'levels' => ws_assist_levels_offered(), 'presets' => $presets, 'defaults' => ws_assist_area_defaults(), 'late' => ws_assist_areas_late(), 'late_maps' => ws_assist_area_maps(), 'ceiling' => 'apply', 'never' => array(), 'folders' => array());
 }
 
 function workspace_flow_assist_perm_js_test_run($body)
@@ -101,6 +102,47 @@ function test_workspace_flow_assist_perm_js_presets()
 	), $out, 'the same preset as ws_assist_preset_of()');
 	pg_assert_same('editor', $out[0], 'a box without areas reads as Content editor');
 	pg_assert_same('custom', $out[3]);
+}
+
+// A box saved before an area reads on the tab as the job takes it.
+function test_workspace_flow_assist_perm_js_late()
+{
+	$boxes = array();
+
+	foreach (ws_assist_area_maps() as $levels) {
+		foreach (array(array('makes', 'page_design'), array('page_design'), array('makes')) as $lacks) {
+			$boxes[] = array_diff_key($levels, array_flip($lacks));
+		}
+	}
+
+	$boxes[] = array('files' => 'off') + $boxes[0];
+	$boxes[] = array('files' => 'off');
+	$out = workspace_flow_assist_perm_js_test_run('return ' . json_encode($boxes) . '.map(function (areas) { return P.levelsOf({ areas: areas }, O); });');
+
+	foreach (($out === null) ? array() : $boxes as $index => $areas) {
+		pg_assert_same(ws_assist_areas_normalize($areas), $out[$index], 'box ' . $index);
+	}
+}
+
+// The tab says where "Proposes" of page designs is only read, as the job takes it.
+function test_workspace_flow_assist_perm_js_design_held()
+{
+	$boxes = array();
+
+	foreach (array('one', 'all') as $need) {
+		foreach (array('go', 'none') as $partial) {
+			foreach (array('owner', 'chosen') as $kind) {
+				$boxes[] = array('areas' => array('page_design' => 'propose'), 'partial' => $partial, 'deciders' => array('kind' => $kind, 'ids' => ($kind === 'chosen') ? array(4, 5) : array(), 'need' => $need));
+			}
+		}
+	}
+
+	$boxes[] = array('deciders' => array('kind' => 'chosen', 'ids' => array(4), 'need' => 'all')) + $boxes[0];
+	$out = workspace_flow_assist_perm_js_test_run('return ' . json_encode($boxes) . '.map(P.designHeld);');
+
+	foreach (($out === null) ? array() : $boxes as $index => $box) {
+		pg_assert_same(ws_assist_design_level(ws_step_assist_normalize($box)) === 'read', $out[$index], 'box ' . $index);
+	}
 }
 
 // "Do not touch": an entry is added once and taken out by its kind and id.
@@ -182,7 +224,7 @@ function test_workspace_flow_assist_perm_js_narrow_names_page_areas()
 		return;
 	}
 
-	pg_assert_same(array('page_info', 'page_text', 'page_new'), $out[0], 'each folder choice is labelled with its area');
+	pg_assert_same(array('page_info', 'page_text', 'page_design', 'page_new'), $out[0], 'each folder choice is labelled with its area');
 	pg_assert_contains('page_text', $out[1], 'the Scope chip names the area it narrows');
 }
 

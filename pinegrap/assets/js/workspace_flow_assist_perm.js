@@ -53,12 +53,16 @@
             out[key] = (typeof kept[key] === 'string') ? kept[key] : offer.defaults[key];
         });
 
-        // A box saved before "Pictures and designs" makes them where its
-        // preset now does (ws_assist_area_makes_before()).
-        if (out.makes && Object.keys(kept).length && (typeof kept.makes !== 'string')) {
-            out.makes = (offer.makes_before || []).some(function (before) {
-                return Object.keys(before).every(function (key) { return out[key] === before[key]; });
-            }) ? 'propose' : 'off';
+        // A box saved before an area has there what its preset now means
+        // (ws_assist_areas_before()).
+        var missing = Object.keys(kept).length ? (offer.late || []).filter(function (key) { return typeof kept[key] !== 'string'; }) : [];
+
+        if (missing.length) {
+            var map = (offer.late_maps || []).filter(function (levels) {
+                return Object.keys(levels).every(function (key) { return (missing.indexOf(key) >= 0) || (out[key] === levels[key]); });
+            })[0] || {};
+
+            missing.forEach(function (key) { out[key] = map[key] || 'off'; });
         }
 
         return out;
@@ -81,6 +85,15 @@
         });
 
         return found;
+    }
+
+    // Page designs are only read where one yes is not enough
+    // (ws_assist_design_level()).
+    function designHeld(config) {
+        var deciders = config.deciders || {};
+
+        return (config.areas.page_design === 'propose') && ((config.partial === 'none')
+            || ((deciders.kind === 'chosen') && (deciders.need === 'all') && ((deciders.ids || []).length > 1)));
     }
 
     // A copy of a preset's levels, all areas.
@@ -175,6 +188,10 @@
 
             if (area.help) {
                 words.appendChild(K.el('div', 'wsf-assist-area-help', area.help));
+            }
+
+            if ((area.key === 'page_design') && designHeld(node.config)) {
+                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.design_held));
             }
 
             // The New page row's template page, while the area is not off.
@@ -665,6 +682,6 @@
     window.PGWsFlowAssistPerm = {
         draw: draw,
         presetName: presetName,
-        pure: { levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
+        pure: { designHeld: designHeld, levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
     };
 }());

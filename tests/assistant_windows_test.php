@@ -39,6 +39,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -105,7 +106,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_assist_drawing_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_assist_drawing_tools', 'ws_assist_design_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
 		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools',
 		'ws_assistant_memory_tools'), array_keys($answers));
 	$code = '';
@@ -333,7 +334,7 @@ function test_assistant_windows_wired()
 	$source = pg_test_function_source('ws_ai_request_tools');
 
 	// The made-up site of a model assistant's test has tools of its own.
-	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');\n        return ws_model_test_tools();", $source);
+	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');\n        return ws_model_test_tools((string) (ws_model_test_now()['job']['key'] ?? ''));", $source);
 	pg_assert_same(2, substr_count($source, 'return '), 'one way out for every real request');
 	pg_assert_contains('return ws_assistant_window_tools($tools, ws_assistant_window_of($row));', $source);
 	pg_assert_contains('/includes/workspace/assistant_windows.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php'));
