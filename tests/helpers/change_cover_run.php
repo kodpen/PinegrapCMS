@@ -102,6 +102,8 @@ $cover_out['drawn_file'] = array(
 	'laid'    => $cover_run(array('cover' => $cover_canvas('file:71'))),
 	'copied'  => $cover_copied,
 	'pending' => $cover_run(array('cover' => $cover_canvas('file:73'))),
+	'closed'  => $cover_run(array('cover' => $cover_canvas('file:75'))),
+	'copies'  => count($cover_copied),
 	'tried'   => $cover_drawn - $cover_drawn_first,
 	'refused' => array_map(function ($id) use ($cover_viewer) { return ws_change_cover_refusal($cover_viewer, 'file:' . $id, 3); }, array(71, 75, 76)),
 	'shown'   => array(ws_change_cover_shown('file:71', 2)['name'], ws_change_cover_shown('file:71', 9)['name']),

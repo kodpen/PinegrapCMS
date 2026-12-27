@@ -182,6 +182,8 @@ function test_workspace_post_cover_roads_applied()
 	pg_assert_same(array(array(71, 4)), $out['copied'], 'into the open folder');
 	pg_assert_contains('not drawn yet', $out['pending']['error']);
 	pg_assert_same(1, $out['tried'], 'the server was asked to draw it');
+	pg_assert_true(isset($out['closed']['error']) && !isset($out['closed']['fields']), 'asked again at the press: not one they may not open');
+	pg_assert_same(1, $out['copies'], 'and no copy of it is made');
 	pg_assert_same('', $out['refused'][0]);
 	pg_assert_contains('75 is not a file you may use here', $out['refused'][1], 'another conversation\'s');
 	pg_assert_contains('76 is not a file you may use here', $out['refused'][2], 'no drawn one');
