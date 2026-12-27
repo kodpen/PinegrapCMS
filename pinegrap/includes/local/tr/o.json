@@ -2598,6 +2598,7 @@
     "Opening one for inspection leaves a line in the channel and in the activity log; its decisions then join this list for as long as you are signed in.": "Birini denetim için açmak kanala ve etkinlik günlüğüne bir satır yazar; o kanalın kararları oturumunuz sürdükçe bu listeye katılır.",
     "Opening stock": "Açılış stoku",
     "Opening stock entry (Pinegrap sync)": "Açılış stok girişi (Pinegrap senkronizasyonu)",
+    "Opening the animated picture...": "Hareketli görsel açılıyor...",
     "Opening the coming months of the visitors table stopped: {var:1}. Visits are recorded all the same, in the partition for later visits.": "Ziyaretçi tablosunda gelecek ayların bölümlerini açma durdu: {var:1}. Ziyaretler yine de kaydedilir; sonraki ziyaretlere ayrılan bölüme yazılır.",
     "Opening the conversation…": "Görüşme açılıyor…",
     "Opening the image…": "Görsel açılıyor…",

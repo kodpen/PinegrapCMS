@@ -1055,6 +1055,11 @@ function pg_image_editor_open($request, $user)
             // Stamped: the browser may keep a file for a week under one address.
             'url'     => PATH . encode_url_path($file['row']['name']) . '?v=' . (int) @filemtime($file['path']),
             'replace' => $file['replace'],
+            // An animated picture opens as a canvas holding it as a clip, whose
+            // save writes new files into its folder (pg_image_editor_clip.js);
+            // the notice is for the editors that keep it a still picture.
+            'animated' => $file['animated'],
+            'folder'  => (int) $file['row']['folder'],
             'notice'  => $file['animated'] ? lang('An animated image is saved as a still copy.') : ''),
         // The newest save's document and the version it was drawn on, which
         // the browser loads instead of the file (action picture).
@@ -6781,7 +6786,7 @@ function pg_image_editor_doc_media_named($doc, $files)
 
 /**
  * The addresses of a reopened document's clips and sounds, read again from
- * Files: only video and sound files the opener could pick in the editor
+ * Files: only video, animated picture and sound files the opener could pick in the editor
  * (pg_image_editor_sound_where(): not in the Recycle Bin, no ERP document,
  * a role-3 user's folders). One query for the whole document.
  *
@@ -6796,7 +6801,7 @@ function pg_image_editor_doc_media_fresh($doc, $user)
         return $doc;
     }
 
-    $types = array_merge(pg_image_editor_clip_types(), pg_image_editor_sound_types());
+    $types = array_merge(pg_image_editor_clip_types(), pg_image_editor_clip_picture_types(), pg_image_editor_sound_types());
     $folders = ((int) $user['role'] === 3) ? get_folders_that_user_has_access_to($user['id']) : null;
     $where = pg_image_editor_sound_where('', $folders, pg_recycle_bin_folder_ids(), null, $types);
     $rows = ($where === null) ? array() : db_items(
@@ -8056,6 +8061,13 @@ function pg_image_editor_strings_clip()
         'clipTransition'  => lang('Transition to the next clip'),
         'clipTransitionNone' => lang('No clip starts where this one ends on its row. Put the next clip right after it to add a transition.'),
         'clipTransitionOpen' => lang('Transition after {name}'),
+        'clipPictureName' => lang('Animated picture'),
+        'clipPictureLoading' => lang('Opening the animated picture...'),
+        'clipPictureUploading' => lang('Uploading the animated picture into Files...'),
+        'clipPictureStill' => lang('This browser cannot play it'),
+        'clipPictureStillNote' => lang('This browser cannot play animated pictures: the first picture is shown and saved.'),
+        'clipPictureNote' => lang('The picture plays with the play bar in the Animate tool. A saved picture shows its frame at the source in.'),
+        'clipPictureNot'  => lang('{name} is not an animated picture.'),
     );
 }
 
@@ -8070,17 +8082,29 @@ function pg_image_editor_clip_types()
 }
 
 /**
- * A video upload's format told by its bytes, never its name: 'mp4' or
- * 'webm', '' for anything else (pg_image_editor_animation_type()). Pure.
+ * The animated picture types a clip reads beside the videos (the model's
+ * picAnim()).
  *
- * @param string $bytes
+ * @return array lower-case file types
+ */
+function pg_image_editor_clip_picture_types()
+{
+    return array('gif', 'png', 'webp');
+}
+
+/**
+ * The format of a clip's upload told by its bytes, never its name:
+ * 'mp4', 'webm' or an animated picture's 'gif', 'png', 'webp', '' for
+ * anything else (pg_image_editor_animation_type()). Pure.
+ *
+ * @param string $bytes the file, or at least its head
  * @return string
  */
 function pg_image_editor_clip_format($bytes)
 {
-    $format = pg_image_editor_animation_type(substr((string) $bytes, 0, 4096));
+    $format = pg_image_editor_animation_type($bytes);
 
-    return (($format === 'mp4') || ($format === 'webm')) ? $format : '';
+    return in_array($format, array_merge(array('mp4', 'webm'), pg_image_editor_clip_picture_types()), true) ? $format : '';
 }
 
 /**
@@ -8129,7 +8153,7 @@ function pg_image_editor_action_video_files($request, $user)
 }
 
 /**
- * Action video_upload: a video from this computer into Files, so a clip
+ * Action video_upload: a video or an animated picture from this computer into Files, so a clip
  * names a file of the site. The bytes follow the request's line
  * (pg_image_editor_binary_body()), or came in parts (its upload member,
  * pg_image_editor_upload_take()); the type is told by them. It lands as
@@ -8154,7 +8178,9 @@ function pg_image_editor_action_video_upload($request, $user)
         return pg_image_editor_refusal(lang('Only MP4 and WebM videos can be added.'));
     }
 
-    return pg_image_editor_upload_place($request, $user, $format, lang('Video'), $head, $id);
+    $stem = in_array($format, pg_image_editor_clip_picture_types(), true) ? lang('Picture') : lang('Video');
+
+    return pg_image_editor_upload_place($request, $user, $format, $stem, $head, $id);
 }
 
 // -- An animation's sound in its video (pg_image_editor_mix.js) --
