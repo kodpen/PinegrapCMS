@@ -248,6 +248,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Drag fields to canvas' => lang('Drag fields to canvas'),
         'Reset to Default' => lang('Reset to Default'),
         'Cancel' => lang('Cancel'),
+        // The way out of a question before a cancellation (pgConfirm()).
+        'Do Not Cancel' => lang('Do Not Cancel'),
         'Save Template' => lang('Save Template'),
         'SKU' => lang('SKU'),
         'Product Name' => lang('Product Name'),

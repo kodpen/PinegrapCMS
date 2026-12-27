@@ -238,7 +238,7 @@ if ($subscription_id > 0) {
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $row['id'] . '">
                     <input type="hidden" name="action" value="' . h($action) . '">
-                    <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
+                    <button type="submit" class="pg-button ' . $button['class'] . '" data-confirm-content="' . h($button['confirm']) . '"' . (($action === 'cancel') ? ' data-confirm-cancels' : '') . '><i class="bi bi-' . $button['icon'] . '" aria-hidden="true"></i>' . h($button['label']) . '</button>
                 </form>';
 
         if ($output_primary === '') {

@@ -25398,7 +25398,7 @@
             }
 
             function stop(run, control) {
-                ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true).then(function (yes) {
+                ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true, null, { cancel: t('fl_run_keep') }).then(function (yes) {
                     if (!yes) {
                         return null;
                     }
@@ -35266,7 +35266,7 @@
         if (item.status === 'active' || item.status === 'paused' || item.status === 'failed') {
             var cancelButton = button('pg-button pg-button-danger pg-button-sm', t('sa_cancel'), 'bi-x-circle');
             cancelButton.addEventListener('click', function () {
-                ask(t('sa_cancel_confirm'), t('sa_cancel'), true).then(function (yes) {
+                ask(t('sa_cancel_confirm'), t('sa_cancel'), true, null, { cancel: t('sa_cancel_no') }).then(function (yes) {
                     if (yes) {
                         api('ws_scheduled_status', { id: item.id, status: 'cancelled' }).then(refresh).catch(fail);
                     }
