@@ -119,7 +119,7 @@ function get_preview_style($properties)
                     // If the device type is set to mobile and a default mobile style id
                     // could not be found, then get desktop style id because we fallback
                     // to a desktop style when a mobile style cannot be found for a page
-                    if (($device_type == 'mobile') && ($style_id == 0)) {
+                    if (($device_type == 'mobile') && !$style_id) {
                         $style_id = get_style($folder_id, 'desktop');
                     }
                     // Otherwise the selected style is not blank, so use that style.
@@ -173,6 +173,9 @@ function get_preview_style($properties)
 // then it will check its parent folders for the style.
 // This function ignores any style that might be being previewed.
 // It just gets the current production style for a page.
+// The page's own style ids come as the row holds them: NULL, '' and 0 all mean
+// "from the folder". They are asked as falsy, never with == 0: on PHP 8 '' == 0
+// is false, and the page would be drawn with no style at all.
 function get_activated_style($properties)
 {
     $page_id = $properties['page_id'];
@@ -187,21 +190,21 @@ function get_activated_style($properties)
         default:
             $style_id = $page_style_id;
             // if the page does not have a desktop style, then get desktop style from parent folders
-            if ($style_id == 0) {
+            if (!$style_id) {
                 $style_id = get_style($folder_id, 'desktop');
             }
             break;
         case 'mobile':
             $style_id = $page_mobile_style_id;
             // if the page does not have a mobile style, then get mobile style from parent folders
-            if ($style_id == 0) {
+            if (!$style_id) {
                 $style_id = get_style($folder_id, 'mobile');
                 // If a mobile style could not be found, then get desktop style and switch device type to desktop,
                 // so that we don't use mobile theme.
-                if ($style_id == 0) {
+                if (!$style_id) {
                     $style_id = $page_style_id;
                     // if the page does not have a desktop style, then get desktop style from parent folders
-                    if ($style_id == 0) {
+                    if (!$style_id) {
                         $style_id = get_style($folder_id, 'desktop');
                     }
                     $device_type = 'desktop';

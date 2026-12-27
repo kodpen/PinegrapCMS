@@ -1490,17 +1490,20 @@ function erp_profit_order_refunded($amount, $order)
  *
  * @param string $amount        SQL over one order's amounts
  * @param bool   $has_refunded  orders.refunded_amount exists
+ * @param string $exchanged     SQL of what the order's returns paid other
+ *                              orders with, taken off as a refund is
  * @return string
  */
-function erp_profit_order_left_sql($amount, $has_refunded)
+function erp_profit_order_left_sql($amount, $has_refunded, $exchanged = '')
 {
     if (!$has_refunded) {
         return $amount;
     }
 
     $gross = '(orders.total + orders.gift_card_discount)';
+    $back = 'COALESCE(orders.refunded_amount, 0)' . (($exchanged !== '') ? ' + ' . $exchanged : '');
 
-    return '((' . $amount . ') - COALESCE(ROUND(LEAST(' . $gross . ', GREATEST(0, COALESCE(orders.refunded_amount, 0)))'
+    return '((' . $amount . ') - COALESCE(ROUND(LEAST(' . $gross . ', GREATEST(0, ' . $back . '))'
         . ' * (' . $amount . ') / NULLIF(' . $gross . ', 0)), 0))';
 }
 

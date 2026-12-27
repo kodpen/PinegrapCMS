@@ -144,6 +144,19 @@ function test_answer_inner_times_of_the_site()
 	pg_assert_same('2026-07-01 16:33', answer_inner_test_out('2026-07-01T14:33:00Z', '', 'Europe/Berlin'), 'the offset of that day');
 }
 
+// The form the reading tools give a time in, quoted as it stands.
+function test_answer_inner_times_with_their_offset()
+{
+	pg_assert_same('Changed at 2026-12-25 01:22.', answer_inner_test_out('Changed at 2026-12-25T01:22:00+03:00.'));
+	pg_assert_same('Changed at 2026-12-25 1:22 AM.', answer_inner_test_out('Changed at 2026-12-25T01:22:00+03:00.', '', 'Europe/Istanbul', '2026-12-26 12:00', 'twelve_hours'));
+	pg_assert_same('From 2026-10-25 02:30 to 2026-10-25 02:30.', answer_inner_test_out('From 2026-10-25T02:30:00+02:00 to 2026-10-25T02:30:00+01:00.', '', 'Europe/Berlin'), 'the hour that comes twice');
+	pg_assert_same('2026-12-24 21:00', answer_inner_test_out('2026-12-24T21:00:00-0600', '', 'America/Chicago'));
+	pg_assert_same('2026-02-31T10:00:00+03:00', answer_inner_test_out('2026-02-31T10:00:00+03:00'), 'no such day');
+	pg_assert_same('`2026-12-25T01:22:00+03:00`', answer_inner_test_out('`2026-12-25T01:22:00+03:00`'), 'code');
+	pg_assert_same('2026-12-25T01:22:00+03:00', answer_inner_test_out('2026-12-25T01:22:00+03:00', 'when, in UTC?'), 'asked for');
+	pg_assert_same('Between 09:00-14:33.', answer_inner_test_out('Between 09:00-14:33.'));
+}
+
 // Every answer a person reads passes the one filter, and what it needs is
 // asked first without a query.
 function test_answer_inner_stands_on_every_path()

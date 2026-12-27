@@ -125,6 +125,11 @@ foreach (array('sales', 'purchase') as $held_direction) {
     foreach (erp_held_money($account_id, $options['as_of'], $held_direction, $held_open_rows) as $held_row) {
         $held_amounts = array();
 
+        if ((int) $held_row['own'] > 0) {
+            $output_held .= '<div class="pg-text-2 mb-3">' . h(implode(' ', array_merge(array(erp_held_money_own_text($held_row)), erp_reconciliation_later_texts(array($held_row))))) . '</div>';
+            continue;
+        }
+
         foreach (array('held', 'open', 'left') as $held_key) {
             $held_amounts[] = erp_money_out_currency((int) $held_row[$held_key], $held_row['currency'], false);
         }
