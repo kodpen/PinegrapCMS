@@ -1,6 +1,6 @@
 ---
 name: assistant-conversations-search
-description: The list Conversations' search field and Pin: what a search reads and never finds, why its index is named, how a hit opens at its line, times
+description: The list Conversations' search field, Pin and "Save as note": what a search reads and never finds, how a hit opens, what the note holds, why pressing twice makes one, times
 ---
 
 ## What does the search field read?
@@ -22,5 +22,13 @@ description: The list Conversations' search field and Pin: what a search reads a
 
 ## What does Pin do?
 - `ws_channel_eras.pinned_at` of the newest kept part, under the heading "Pinned" on top of the list; Unpin puts it back to its day. That of now has none, as it is no kept row yet. The list is read again and the focus stays on the row's "…".
+
+## What does "Save as note" write?
+- A note of My Notes that is the person's alone, shared with nobody: who and when, the words as stored (records stay tags), files by name with their address where the person may open them, documents and proposals by title and state. No quiet and no deleted line. That of now can be saved too.
+- Its title is the conversation's name, else the first words; first words with a tag give "Conversation with …", so no record's name is frozen in a title.
+- A long one is cut at a whole line and says so (`WS_NOTE_MAX`).
+- Pressed twice, in two windows or on another day, the note made before is answered ("This conversation is in your notes already."), found by title and same words under a lock; a note or a conversation changed since makes a new one.
+- "Open the note" stands above the list and opens a tab of its own: the screen behind may hold something not saved.
+- It is the person's own copy: deleting the conversation leaves it, deleting it is done in My Notes.
 
 Tests: `tests/assistant_conversations_test.php`. Related: docs/memory/ui/assistant-conversations-list.md, docs/memory/workspace/assistant-conversations-readers.md, docs/memory/workspace/workspace-text-fold.md

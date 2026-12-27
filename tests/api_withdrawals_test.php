@@ -92,13 +92,13 @@ function test_api_withdrawals_read()
 	pg_assert_same(array_keys(api_withdrawal_schema()), array_keys($one));
 	pg_assert_same(array_keys(api_withdrawal_period_schema()), array_keys($one['period']));
 	pg_assert_same(array_keys(api_withdrawal_moves_schema()), array_keys($one['moves']));
-	pg_assert_same('2026-12-24', $one['refund_due_by']);
+	pg_assert_same(array('2026-12-24', true), array($one['refund_due_by'], $one['refund_may_wait']));
 	pg_assert_same(array(array('ship_to_id' => 9, 'items' => array(array('order_item_id' => 11, 'quantity' => 2)))), $one['moves']['open_return']);
 	pg_assert_same(array_merge($one, array('period' => null, 'moves' => null, 'done' => null)), $run['listed'][1][0], 'a list leaves out what reads the order');
 	pg_assert_same(array(array(array(3, 2), '0-2'), array(array(1), null), array(array(2), $run['pages'][2][1]), array(array(3), null)), $run['pages']);
 	pg_assert_same(0, strpos($run['pages'][2][1], 'm.'));
 	pg_assert_same(array(0, 3), $run['of status']);
-	pg_assert_same(5, $run['list queries'], 'three rows or two hundred');
+	pg_assert_same(6, $run['list queries'], 'three rows or two hundred');
 }
 
 function test_api_withdrawals_moves()
@@ -107,7 +107,8 @@ function test_api_withdrawals_moves()
 
 	pg_assert_same(array('dry run', array(1, 0)), $run['return rehearsed']);
 	pg_assert_same(array('action' => 'open_return', 'return_id' => 1, 'return_approved' => true, 'buyer_mailed' => true, 'message' => null), $run['returned'][1]['done']);
-	pg_assert_same(array('handled', array(1), 7, null), array($run['returned'][1]['status'], $run['returned'][1]['return_ids'], $run['returned'][1]['handled_by'], $run['returned'][1]['refund_due_by']));
+	pg_assert_same(array('handled', array(1), 7, '2026-12-24', true), array($run['returned'][1]['status'], $run['returned'][1]['return_ids'], $run['returned'][1]['handled_by'], $run['returned'][1]['refund_due_by'], $run['returned'][1]['refund_may_wait']), 'the day stays while the money is not paid');
+	pg_assert_same(array(null, null), array($run['turned down'][1]['refund_due_by'], $run['turned down'][1]['refund_may_wait']), 'nothing is due of a refused one');
 	pg_assert_same(1, count(array_keys($run['returned told'], 'event: order.withdrawal.handled', true)));
 	pg_assert_same(array(array(409, 'withdrawal_changed'), array(409, 'withdrawal_changed')), $run['answered already']);
 	pg_assert_same(array('refused', 'Worn', true), array($run['turned down'][1]['status'], $run['turned down'][1]['staff_note'], $run['turned down'][1]['done']['buyer_mailed']));

@@ -21,17 +21,17 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/bookings.php');
 
-// A room or device as the API shows it; $position is its place in the list,
-// from 1. Pure.
-function api_booking_room_present($row, $position) {
+// Days out of use as the API shows them: each day with the hours it can still
+// be booked in, none for a whole day. Pure.
+function api_booking_room_days_present($exceptions) {
 
 	$days = array();
 
-	foreach (pg_booking_exceptions_clean($row['exceptions']) as $day => $ranges) {
+	foreach (pg_booking_exceptions_clean($exceptions) as $day => $ranges) {
 
 		$days[] = array(
-			'day'   => (string)$day,
-			'hours' => array_map(function ($range) {
+			'day'        => (string)$day,
+			'open_hours' => array_map(function ($range) {
 
 				return array('from' => $range[0], 'until' => $range[1]);
 
@@ -40,13 +40,21 @@ function api_booking_room_present($row, $position) {
 
 	}
 
+	return $days;
+
+}
+
+// A room or device as the API shows it; $position is its place in the list,
+// from 1. Pure.
+function api_booking_room_present($row, $position) {
+
 	return array(
 		'id'              => (int)$row['id'],
 		'name'            => (string)$row['name'],
 		'enabled'         => ((int)$row['enabled'] === 1),
 		'customer_sees'   => ((int)$row['customer_sees'] === 1),
 		'position'        => (int)$position,
-		'days_out_of_use' => $days,
+		'days_out_of_use' => api_booking_room_days_present($row['exceptions']),
 		'created_at'      => api_time($row['created_at']),
 		'updated_at'      => api_time($row['updated_at']),
 	);
@@ -69,12 +77,12 @@ function api_booking_room_schema() {
 
 }
 
-// A day out of use: the whole day, or in use for its hours alone.
+// A day out of use: the whole day, or all of it but its open hours.
 function api_booking_room_closed_day_schema() {
 
 	return array(
-		'day'   => 'string',
-		'hours' => 'BookingResourceHours[]',
+		'day'        => 'string',
+		'open_hours' => 'BookingResourceHours[]',
 	);
 
 }
@@ -419,8 +427,9 @@ function api_booking_rooms_writer_or_fail($owner = null) {
 
 // days_out_of_use as the rows the screen's drawer posts: a row a range of
 // hours, one without hours for a whole day. What is no day is given as text
-// no day reads, so the screen's own check refuses it. Pure.
-function api_booking_room_day_rows($days) {
+// no day reads, so the screen's own check refuses it. $key is the name an item
+// holds its hours under. Pure.
+function api_booking_room_day_rows($days, $key = 'open_hours') {
 
 	$rows = array('x_from' => array(), 'x_to' => array(), 'x_open' => array(), 'x_close' => array());
 
@@ -434,7 +443,7 @@ function api_booking_room_day_rows($days) {
 
 	foreach ((array)$days as $item) {
 
-		$hours = (is_array($item) && isset($item['hours'])) ? $item['hours'] : array();
+		$hours = (is_array($item) && isset($item[$key])) ? $item[$key] : array();
 
 		foreach (is_array($hours) ? ($hours ?: array(null)) : array('-') as $range) {
 
@@ -455,6 +464,75 @@ function api_booking_room_day_rows($days) {
 
 }
 
+// What a day keeps open once a stretch of it is closed. $open and $closed are
+// ranges as pg_booking_ranges_clean() gives them. Pure.
+function api_booking_room_hours_left($open, $closed) {
+
+	foreach ($closed as $shut) {
+
+		$left = array();
+
+		foreach ($open as $range) {
+
+			// Times are HH:MM up to 24:00, so they compare as text; a part that
+			// ends where it starts is dropped below.
+			$left[] = array($range[0], min($range[1], $shut[0]));
+
+			$left[] = array(max($range[0], $shut[1]), $range[1]);
+
+		}
+
+		$open = pg_booking_ranges_clean($left);
+
+	}
+
+	return $open;
+
+}
+
+// Days out of use once closed_hours are taken out of them: a day that kept
+// hours keeps what is left of those, a day out of use stays so, any other day
+// keeps the rest of itself, as a room has no weekly hours. An item without
+// hours closes its days whole. $closed are items of day, last_day and hours.
+// Answers exceptions, and error: '' or a reason of
+// pg_booking_resource_refusal_text(). Pure.
+function api_booking_room_closed_out($exceptions, $closed, $today) {
+
+	$days = pg_booking_exceptions_clean($exceptions);
+
+	$rows = api_booking_room_day_rows($closed, 'hours');
+
+	// A row at a time: read together, the later of two rows over one day would
+	// take the place of the earlier one.
+	foreach (array_keys($rows['x_from']) as $index) {
+
+		$read = pg_booking_settings_exceptions_from_rows(array($rows['x_from'][$index]), array($rows['x_to'][$index]), array($rows['x_open'][$index]), array($rows['x_close'][$index]), $today);
+
+		if ($read['bad'] || $read['long']) {
+
+			return array('exceptions' => $days, 'error' => $read['bad'] ? 'days' : 'long');
+
+		}
+
+		foreach ($read['exceptions'] as $day => $shut) {
+
+			$days[$day] = $shut ? api_booking_room_hours_left($days[$day] ?? array(array('00:00', '24:00')), $shut) : array();
+
+		}
+
+	}
+
+	return array('exceptions' => pg_booking_exceptions_clean($days), 'error' => '');
+
+}
+
+// What is said of hours in days_out_of_use that do not say which they are.
+function api_booking_room_which_hours_text() {
+
+	return lang('Say which hours these are: the hours of a day in days_out_of_use are the ones it can still be booked in, given as open ("open 09:00-12:00" in a proposal, open_hours over the API). Hours it is closed go in closed_hours.');
+
+}
+
 // What a write of a room is, checked with the screen's own check against the
 // rooms there are now; refused in its words. $id 0 for a new one; what $params
 // leaves out stays. $rooms are pg_booking_resources(). Answers id, row (the
@@ -468,14 +546,47 @@ function api_booking_room_prepare($params, $id, $rooms, $today) {
 
 	$room = ($id > 0) ? $known[$id] : array('name' => '', 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => null);
 
-	$days = isset($params['days_out_of_use']) ? $params['days_out_of_use']
-		: api_booking_room_present($room + array('id' => 0, 'created_at' => 0, 'updated_at' => 0), 0)['days_out_of_use'];
+	$days = isset($params['days_out_of_use']) ? $params['days_out_of_use'] : api_booking_room_days_present($room['exceptions']);
+
+	// Passed over, they would close the whole day.
+	foreach ((array)$days as $item) {
+
+		if (is_array($item) && array_key_exists('hours', $item)) {
+
+			api_fail_validation(api_booking_room_which_hours_text(), 'days_out_of_use');
+
+		}
+
+	}
+
+	$rows = api_booking_room_day_rows($days);
+
+	if (!empty($params['closed_hours'])) {
+
+		$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], $today);
+
+		// A list that is not right is refused below, as without closed hours.
+		if (!$read['bad'] && !$read['long']) {
+
+			$left = api_booking_room_closed_out($read['exceptions'], $params['closed_hours'], $today);
+
+			if ($left['error'] !== '') {
+
+				api_fail_validation(pg_booking_resource_refusal_text($left['error']), 'closed_hours');
+
+			}
+
+			$rows = api_booking_room_day_rows(api_booking_room_days_present($left['exceptions']));
+
+		}
+
+	}
 
 	$checked = pg_booking_resources_checked(array($key => array(
 		'name'          => isset($params['name']) ? (string)$params['name'] : (string)$room['name'],
 		'enabled'       => isset($params['enabled']) ? (bool)$params['enabled'] : !empty($room['enabled']),
 		'customer_sees' => isset($params['customer_sees']) ? (bool)$params['customer_sees'] : !empty($room['customer_sees']),
-	) + api_booking_room_day_rows($days)), $rooms, $today, true);
+	) + $rows), $rooms, $today, true);
 
 	foreach ($checked['errors'] as $refused) {
 

@@ -781,7 +781,8 @@ function ws_step_assist_check($viewer, $config)
     // The assistant is asked in the report channel, so it must be allowed
     // there.
     $allowed = ws_step_assist_channel_allowed($config['assistant'], $model, $channel);
-    $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], (string) $channel['name'], $allowed);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    $refusal = ws_step_assist_channel_refusal((string) $assistants[$config['assistant']]['name'], ws_channel_said($viewer, $channel), $allowed);
 
     if ($refusal !== '') {
         return $fail($refusal);
@@ -789,7 +790,7 @@ function ws_step_assist_check($viewer, $config)
 
     // "If it does not answer" and "Second pair of eyes" by the same rules
     // (assist_second.php).
-    $refusal = ws_assist_second_refusal($config, $assistants, $channel, ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
+    $refusal = ws_assist_second_refusal($viewer, $config, $assistants, $channel, ($config['mode'] === 'list') ? (string) $sources[$config['source']]['type'] : null);
 
     if ($refusal !== '') {
         return $fail($refusal);
@@ -880,13 +881,13 @@ function ws_step_assist_channel_allowed($assistant, $model, $channel)
  * allowed in the report channel; '' when it is. Pure but for lang().
  *
  * @param string $assistant the assistant's name
- * @param string $channel   the report channel's name
+ * @param string $channel   the report channel as its reader reads it (ws_channel_said())
  * @param bool   $allowed
  * @return string
  */
 function ws_step_assist_channel_refusal($assistant, $channel, $allowed)
 {
-    return $allowed ? '' : lang(array('string' => '{var:1} may not be asked in #{var:2}.', 'vars' => array((string) $assistant, (string) $channel)));
+    return $allowed ? '' : lang(array('string' => '{var:1} may not be asked in {var:2}.', 'vars' => array((string) $assistant, (string) $channel)));
 }
 
 /**

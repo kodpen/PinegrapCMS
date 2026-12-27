@@ -202,3 +202,18 @@ function test_ws_bulk_orders_guide_given_when_asked()
 	pg_assert_true(in_array('order', ws_ai_change_kinds_bulk($kinds), true), 'the tool holds them from the start');
 	pg_assert_contains("\$has('order') ? ws_bulk_orders_guide()", pg_test_function_source('ws_bulk_guide'), 'and another request gets them with its first call');
 }
+
+// The ids of a search that was cut are not all the orders asked for.
+function test_ws_bulk_orders_a_cut_search_is_told()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+
+	$page = array('type' => 'order', 'ids' => array(7, 8), 'query' => null, 'total' => 40);
+	$bulk = array('type' => 'order', 'action' => 'update', 'operation' => 'run', 'value' => 'invoice', 'ids' => '8,7');
+
+	pg_assert_same($page, ws_bulk_page_named(array('bulk_pages' => array($page)), $bulk), 'without a scope too');
+	pg_assert_same(null, ws_bulk_page_named(array('bulk_pages' => array($page)), array('ids' => '7') + $bulk), 'one order of the page');
+	pg_assert_same(array('scope' => 'filter', 'total' => 40), ws_bulk_page_reach(array(), $bulk, $page), 'a filter reaches them all');
+	pg_assert_same('', ws_bulk_page_reach(array(), $bulk, array('query' => 'Yilmaz') + $page)['scope'], 'a name no filter holds');
+	pg_assert_same('', ws_bulk_search_told(array('order')), 'and no scope search is offered');
+}

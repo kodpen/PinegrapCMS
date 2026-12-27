@@ -340,6 +340,7 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
             // A run of its test under way ends with it (model_test_run.php).
             pg_config_text_save('ws_model_test_run_' . (int) $current['id'], '');
             pg_config_text_save('ws_model_test_spent_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_door_ask_' . (int) $current['id'], '');
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
         }
@@ -1017,6 +1018,10 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $state = ws_agent_door_state_words($agent, $now);
     $door_error = ws_agent_door_error_shown($agent);
     $error = ($state !== '') ? '<p class="pg-text-2 mb-0" data-ws-agent-door-state>' . h($state) . '</p>' : '';
+    // What an administrator decided about the push door it asked for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+    $asked = $admin ? ws_agent_door_ask_words($agent, $now) : '';
+    $error .= ($asked !== '') ? '<p class="pg-text-meta mb-0" data-ws-agent-door-ask>' . h($asked) . '</p>' : '';
     $error .= ($door_error !== '') ? '<div class="alert theme-danger small py-3">' . h($door_error) . '</div>' : '';
     $error .= ws_agent_door_double($agent) ? '<div class="alert theme-danger small py-3" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
     // Its requests hold no field: a pane with a later address draws skeleton

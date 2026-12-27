@@ -16,7 +16,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-$run = json_decode($argv[1], true) + array('door' => 'address', 'setting' => '1', 'ttl' => 120, 'server' => array(), 'post' => array(), 'get' => array(), 'files' => array(), 'cookies' => array('x' => '1'), 'session' => array());
+$run = json_decode($argv[1], true) + array('door' => 'address', 'captcha' => false, 'staff' => false, 'provider' => false, 'setting' => '1', 'ttl' => 120, 'server' => array(), 'post' => array(), 'get' => array(), 'files' => array(), 'cookies' => array('x' => '1'), 'session' => array());
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_TEST_FORM_VALUES_SETTING', $run['setting']);
@@ -25,6 +25,8 @@ define('URL_SCHEME', 'https://');
 define('HOSTNAME', 'www.example.com');
 define('PATH', '/');
 define('ENCRYPTION_KEY', 'k');
+define('CAPTCHA', $run['captcha']);
+define('PG_TEST_FORM_VALUES_STAFF', $run['staff']);
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
 $_SERVER = $run['server'] + $_SERVER;
@@ -39,7 +41,15 @@ $GLOBALS['form_values_run'] = array('session' => $run['session'], 'out' => array
 
 function pg_config_text($name) { return ($name === 'page_cache_forms') ? PG_TEST_FORM_VALUES_SETTING : ''; }
 function pg_post_body_discarded() { return false; }
-function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function lang($text) { return is_array($text) ? str_replace(array('{var:1}', '{var:2}'), $text['vars'], $text['string']) : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function waf_user_is_staff() { return PG_TEST_FORM_VALUES_STAFF; }
+function pg_tr_script_url($url) { return $url; }
+
+if ($run['provider']) {
+	function pg_captcha_active() { return array('provider' => 'turnstile', 'site_key' => 'k'); }
+	function pg_captcha_widget() { return '<div class="cf-turnstile" data-sitekey="k"></div>'; }
+}
 function pg_full_width_plain($text) { return $text; }
 function pg_email_one_spelling($text) { return $text; }
 
@@ -52,6 +62,7 @@ register_shutdown_function(function () {
 
 	echo json_encode(array('status' => http_response_code(), 'body' => $body, 'no_session' => defined('PG_NO_SESSION'),
 		'init' => !empty($GLOBALS['form_values_run']['init']), 'post' => $_POST,
+		'pending' => $_SESSION['software']['form_captcha'] ?? array(),
 		'forms' => isset($_SESSION['software']['liveforms']) ? $_SESSION['software']['liveforms'] : null) + $GLOBALS['form_values_run']['out']);
 });
 
@@ -66,6 +77,7 @@ if ($run['door'] === 'address') {
 		$GLOBALS["form_values_run"]["init"] = true;
 		if (!defined("PG_NO_SESSION")) { $_SESSION = $GLOBALS["form_values_run"]["session"] + array("software" => array("token" => "' . str_repeat('ab', 32) . '")); }
 		require_once(PG_FUNCTIONS_DIR . "/includes/fn/page_cache.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/fn/auth.php");
 		require_once(PG_FUNCTIONS_DIR . "/includes/fn/custom_form.php");');
 	register_shutdown_function(function () use ($folder) {
 		unlink($folder . '/init.php');
@@ -82,6 +94,32 @@ $_SESSION = $run['session'] + array('software' => array('token' => str_repeat('a
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+if ($run['door'] === 'page') {
+	// A drawn page with one site form for each entry of forms, and what the
+	// gate makes of it.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$page = '<html><body>';
+
+	foreach ($run['forms'] as $id => $mark) {
+		$form = new liveform($id);
+		$page .= '<form' . ($mark ? pg_form_values_mark('form:' . $id) : '') . ' method="post" action="/pinegrap/custom_form.php"><input type="hidden" name="token" value="'
+			. $_SESSION['software']['token'] . '">' . pg_cf_issued_field() . get_captcha_fields($form) . '</form>';
+	}
+
+	if (!empty($run['loose'])) {
+		pg_captcha_question_new('9/0');
+	}
+
+	$page .= '</body></html>';
+	$GLOBALS['form_values_run']['out'] += array('drawn' => $page, 'taken' => pg_page_cache_forms_taken($page, $_SESSION['software']['token']),
+		'reasons' => pg_page_cache_personal_reasons(), 'questions' => array_keys($_SESSION['software']['form_captcha'] ?? array()),
+		'anonymous' => pg_page_cache_session_anonymous($_SESSION));
+	exit;
+}
 
 $GLOBALS['form_values_run']['out']['kept_post'] = pg_form_values_kept_post($_POST, $_GET, $_SERVER);
 $GLOBALS['form_values_run']['out']['location'] = ($run['door'] === 'site')

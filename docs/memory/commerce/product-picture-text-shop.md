@@ -29,7 +29,6 @@ module: shop_pictures, product_picture_text
 - The translation belongs to the wording, so a renamed file keeps it.
 
 ## What is left out?
-- No change kind of the assistant writes a text (`ai_parity_writes.php`: owed).
 - Create Product: a picture brought to one variant alone gets its text on that variant's Edit Product.
 
 Related: docs/memory/commerce/product-pictures-order-alt.md, docs/memory/core/content-translation-uses.md

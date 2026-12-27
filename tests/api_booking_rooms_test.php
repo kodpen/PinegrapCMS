@@ -69,9 +69,10 @@ function test_api_booking_rooms_present()
 	pg_assert_same(array_keys(api_booking_room_schema()), array_keys($out), 'declared as built');
 	pg_assert_same(array(4, 'Room 1', true, false, 2), array($out['id'], $out['name'], $out['enabled'], $out['customer_sees'], $out['position']));
 	pg_assert_same(array(
-		array('day' => '2027-03-02', 'hours' => array()),
-		array('day' => '2027-03-04', 'hours' => array(array('from' => '09:00', 'until' => '12:00'))),
-	), $out['days_out_of_use']);
+		array('day' => '2027-03-02', 'open_hours' => array()),
+		array('day' => '2027-03-04', 'open_hours' => array(array('from' => '09:00', 'until' => '12:00'))),
+	), $out['days_out_of_use'], 'the answer says the hours are the open ones');
+	pg_assert_same(array_keys(api_booking_room_closed_day_schema()), array_keys($out['days_out_of_use'][0]), 'a day as declared');
 	pg_assert_same(array(), api_booking_room_present(api_booking_rooms_test_room(array('exceptions' => null)), 1)['days_out_of_use']);
 }
 
@@ -218,7 +219,7 @@ function test_api_booking_rooms_day_rows()
 {
 	$rows = api_booking_room_day_rows(array(
 		array('day' => '2027-03-02', 'last_day' => '2027-03-05'),
-		array('day' => '2027-03-09', 'hours' => array(array('from' => '09:00', 'until' => '12:00'), array('from' => '13:00', 'until' => '24:00'))),
+		array('day' => '2027-03-09', 'open_hours' => array(array('from' => '09:00', 'until' => '12:00'), array('from' => '13:00', 'until' => '24:00'))),
 	));
 	$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], '2027-03-01');
 
@@ -227,12 +228,47 @@ function test_api_booking_rooms_day_rows()
 	pg_assert_same(array(array('09:00', '12:00'), array('13:00', '24:00')), $read['exceptions']['2027-03-09'], 'both ranges of one day');
 
 	// Nothing that is no day is passed over in silence, or taken as a whole day.
-	foreach (array(array(), 'x', array('day' => ''), array('day' => '2027-02-30'), array('day' => '2027-03-02', 'hours' => 'x'), array('day' => '2027-03-02', 'hours' => array(array())),
-		array('day' => '2027-03-02', 'hours' => array(array('from' => '12:00', 'until' => '09:00'))), array('day' => '2027-03-02', 'hours' => array(array('from' => '12:00')))) as $item) {
+	foreach (array(array(), 'x', array('day' => ''), array('day' => '2027-02-30'), array('day' => '2027-03-02', 'open_hours' => 'x'), array('day' => '2027-03-02', 'open_hours' => array(array())),
+		array('day' => '2027-03-02', 'open_hours' => array(array('from' => '12:00', 'until' => '09:00'))), array('day' => '2027-03-02', 'open_hours' => array(array('from' => '12:00')))) as $item) {
 		$rows = api_booking_room_day_rows(array($item));
 		$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], '2027-03-01');
 		pg_assert_same(array(0), $read['bad'], json_encode($item));
 	}
+}
+
+// The hours a room is closed on a day, and what the day keeps open.
+function test_api_booking_rooms_closed_hours_leave_the_rest_open()
+{
+	$at = function ($day, $from = null, $until = null, $last = '') {
+		return array('day' => $day, 'last_day' => $last) + (($from === null) ? array() : array('hours' => array(array('from' => $from, 'until' => $until))));
+	};
+	$day = '2027-03-09';
+	$other = array('2027-03-02' => array());
+
+	foreach (array(
+		array(array(), array($at($day, '09:00', '12:00')), array(array('00:00', '09:00'), array('12:00', '24:00')), 'open before and after'),
+		array(array(), array($at($day, '09:00', '12:00'), $at($day, '14:00', '16:00')), array(array('00:00', '09:00'), array('12:00', '14:00'), array('16:00', '24:00')), 'two stretches'),
+		array(array(), array($at($day, '14:00', '16:00'), $at($day, '15:00', '17:00')), array(array('00:00', '14:00'), array('17:00', '24:00')), 'two that overlap'),
+		array(array(), array($at($day, '20:00', '24:00')), array(array('00:00', '20:00')), 'up to midnight'),
+		array(array(), array($at($day, '20:00', '00:00')), array(array('00:00', '20:00')), 'midnight as 00:00'),
+		array(array(), array($at($day, '00:00', '08:00')), array(array('08:00', '24:00')), 'from midnight'),
+		array(array($day => array(array('09:00', '18:00'))), array($at($day, '12:00', '13:00')), array(array('09:00', '12:00'), array('13:00', '18:00')), 'a day that kept hours'),
+		array(array($day => array(array('09:00', '18:00'))), array($at($day, '19:00', '20:00')), array(array('09:00', '18:00')), 'closed there already'),
+		array(array($day => array(array('09:00', '12:00'))), array($at($day, '08:00', '13:00')), array(), 'nothing left is a whole day'),
+		array(array($day => array()), array($at($day, '09:00', '12:00')), array(), 'closed all day stays so'),
+		array(array(), array($at($day)), array(), 'a day without hours'),
+	) as $case) {
+		$left = api_booking_room_closed_out($case[0] + $other, $case[1], '2027-03-01');
+		pg_assert_same(array('exceptions' => $other + array($day => $case[2]), 'error' => ''), $left, $case[3]);
+	}
+
+	// Days in a row, one of which has a stretch of its own.
+	$left = api_booking_room_closed_out(null, array($at('2027-03-09', '09:00', '10:00', '2027-03-11'), $at('2027-03-10', '12:00', '13:00')), '2027-03-01')['exceptions'];
+	pg_assert_same(array(array('00:00', '09:00'), array('10:00', '24:00')), $left['2027-03-11']);
+	pg_assert_same(array(array('00:00', '09:00'), array('10:00', '12:00'), array('13:00', '24:00')), $left['2027-03-10']);
+
+	pg_assert_same('days', api_booking_room_closed_out(null, array($at('next week')), '2027-03-01')['error']);
+	pg_assert_same('long', api_booking_room_closed_out(null, array($at('2027-03-09', '09:00', '10:00', '2029-03-09')), '2027-03-01')['error']);
 }
 
 function test_api_booking_rooms_write_is_checked_as_the_screen_checks()
@@ -264,6 +300,24 @@ function test_api_booking_rooms_write_is_checked_as_the_screen_checks()
 			$prepare($case[0], $case[1]);
 		}), json_encode($case[0]));
 	}
+
+	// Hours it is closed are sent as they are, and the days it had stay.
+	$closed = $prepare(array('closed_hours' => array(array('day' => '2027-03-04', 'hours' => array(array('from' => '10:00', 'until' => '11:00'))))), 4);
+	pg_assert_same(array('2027-03-02' => array(), '2027-03-04' => array(array('09:00', '10:00'), array('11:00', '12:00'))), $closed['row']['exceptions']);
+	pg_assert_same(array(array('00:00', '09:00'), array('12:00', '24:00')), $prepare(array('name' => 'Room 2', 'closed_hours' => array(
+		array('day' => '2027-03-04', 'hours' => array(array('from' => '09:00', 'until' => '12:00'))))))['row']['exceptions']['2027-03-04'], 'a new room');
+	pg_assert_same(array('2027-03-09' => array(array('09:00', '12:00'), array('13:00', '18:00'))), $prepare(array(
+		'days_out_of_use' => array(array('day' => '2027-03-09', 'open_hours' => array(array('from' => '09:00', 'until' => '18:00')))),
+		'closed_hours'    => array(array('day' => '2027-03-09', 'hours' => array(array('from' => '12:00', 'until' => '13:00')))),
+	), 4)['row']['exceptions'], 'taken out of the list sent beside them');
+
+	// Hours that do not say which they are close no day and open none.
+	pg_assert_same(array(422, 'days_out_of_use', api_booking_room_which_hours_text()), api_booking_rooms_test_refusal(function () use ($prepare) {
+		$prepare(array('days_out_of_use' => array(array('day' => '2027-03-04', 'hours' => array(array('from' => '09:00', 'until' => '12:00'))))), 4);
+	}));
+	pg_assert_same(array(422, 'closed_hours', pg_booking_resource_refusal_text('days')), api_booking_rooms_test_refusal(function () use ($prepare) {
+		$prepare(array('closed_hours' => array(array('day' => '2027-03-04', 'hours' => array(array('from' => '12:00', 'until' => '09:00'))))), 4);
+	}));
 
 	pg_assert_same('9,4', api_booking_room_order($rooms, 9, 1));
 	pg_assert_same('9,4', api_booking_room_order($rooms, 4, 50), 'past the end is last');

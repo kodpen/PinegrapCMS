@@ -190,6 +190,7 @@ Node.prototype = {
 	removeAttribute: function (name) { delete this.attrs[name]; },
 	addEventListener: function (name, run) { this.on[name] = run; },
 	reportValidity: function () { asked.push("missing"); },
+	checkValidity: function () { return (this.type === "checkbox") ? !!this.checked : /^\S+@\S+$/.test(this.value || ""); },
 	appendChild: function (node) { this.children.push(node); return node; },
 	all: function () { return this.children.reduce(function (list, child) { return list.concat([child], child.all()); }, []); }
 };

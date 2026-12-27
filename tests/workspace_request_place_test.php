@@ -48,7 +48,7 @@ function workspace_request_place_other_columns()
 {
 	return array(
 		'id' => 'the request', 'requested_by' => 'who asked', 'status' => 'its state', 'agent' => 'who is asked',
-		'note_text' => 'the asking line, given with its place', 'note_reply' => 'the answer', 'note_done' => 'the answer was written in',
+		'note_text' => 'the asking line, given with its place', 'note_reply' => 'the answer, or the whole reason it ended with', 'note_done' => 'the answer was written in',
 		'node_id' => 'a part of page_id\'s page', 'design_base' => 'page_id\'s page as it was open',
 		'reply_message_id' => 'the answer\'s message, read in its channel', 'session_url' => 'the run', 'error' => 'why it ended',
 		'attempts' => 'a count', 'ai_steps' => 'a count', 'ai_attempts' => 'a count', 'tokens_in' => 'a count', 'tokens_out' => 'a count', 'tokens_cached' => 'a count',

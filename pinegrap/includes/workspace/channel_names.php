@@ -75,6 +75,27 @@ function ws_channel_said($viewer, $channel)
 }
 
 /**
+ * The channel somebody joined, as a value that is filled names it: judged
+ * as it is filled, with the rights of the person the flow or the action is
+ * of. What is written with it stays as written.
+ *
+ * @param array|null $owner
+ * @param int        $channel_id 0 for none
+ * @param bool       $mark       with the "#" before a name
+ * @return string '' for none
+ */
+function ws_channel_filled($owner, $channel_id, $mark = true)
+{
+    if ((int) $channel_id <= 0) {
+        return '';
+    }
+
+    $said = ws_channel_said($owner, ws_channel($channel_id));
+
+    return (!$mark && (strpos($said, '#') === 0)) ? substr($said, 1) : $said;
+}
+
+/**
  * The channels a box's or an action's settings point at.
  *
  * @param mixed $config

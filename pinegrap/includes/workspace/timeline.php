@@ -356,7 +356,7 @@ function ws_timeline_claude_changes($message_ids)
     $agent = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready());
     $server = $agent && function_exists('ws_mcp_ready') && ws_mcp_ready();
 
-    foreach ((array) db_items("SELECT c.decision_message_id, c.channel_id, c.record_type, c.action, c.record_id,
+    foreach ((array) db_items("SELECT c.decision_message_id, c.message_id, c.channel_id, c.record_type, c.action, c.record_id,
             IF(c.record_type IN ('" . implode("','", ws_change_decision_kinds_alone()) . "'), c.fields, '') AS fields" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
         WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
@@ -369,8 +369,9 @@ function ws_timeline_claude_changes($message_ids)
             'agent'      => ((string) ($row['agent'] ?? '') === 'ai') ? 'ai' : 'claude',
             'agent_key'  => function_exists('ws_change_agent_key') ? ws_change_agent_key((string) ($row['agent'] ?? '')) : 'claude',
             // An application's proposal (proposals.php) is named by the
-            // application, an MCP server's agent by its alias.
-            'proposer'   => ws_timeline_proposer_name(ws_timeline_proposer_key((string) ($row['agent'] ?? ''), (int) ($row['mcp_server_id'] ?? 0))),
+            // application, an MCP server's agent by its alias, a model
+            // assistant by its name.
+            'proposer'   => ws_change_model_name((string) ($row['agent'] ?? ''), (int) $row['message_id']) ?: ws_timeline_proposer_name(ws_timeline_proposer_key((string) ($row['agent'] ?? ''), (int) ($row['mcp_server_id'] ?? 0))),
         );
     }
 

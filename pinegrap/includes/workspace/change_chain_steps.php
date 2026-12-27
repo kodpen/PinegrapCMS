@@ -126,6 +126,12 @@ function ws_change_refusal_key($viewer, $type, $action, $record, $values)
         return ws_order_documents_refusal_key($viewer, (string) $action, $record, $values);
     }
 
+    // An invoice still a draft, which its issue step ends.
+    if (is_array($record) && ((string) $type === 'erp_invoice') && ((string) $action !== 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        return ws_erp_invoice_read((string) $action, (int) $record['id'])['key'];
+    }
+
     if (((string) $type !== 'order') || !is_array($record) || ((string) ($record['status'] ?? '') !== 'cancelled')) {
         return '';
     }
@@ -372,7 +378,17 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
     $fields = ws_change_fields_keyed($type, $fields);
     $list = array();
 
-    if (!$fields && !in_array($action, array('ship', 'invoice'), true)) {
+    // What the site is not set up for is said before anything is written.
+    if ($type === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $never = ws_erp_invoice_never($action);
+
+        if ($never !== '') {
+            return $refuse($never);
+        }
+    }
+
+    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email'), true)) {
         return $refuse(lang('fields names at least one field and its new value.'));
     }
 
@@ -487,6 +503,17 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         } else {
             if (ws_change_chain_makes($type, $action) !== '') {
                 $item['new'] = 'step' . $position;
+            }
+
+            // A return invoice where the step before makes a cancellation
+            // possible would be a second document nobody takes back.
+            if (($type === 'order') && ($action === 'return_inv') && isset($lifted['order:' . (int) ($item['id'] ?? 0)]['order_open'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_advice.php');
+                $return = ws_order_chain_return_refusal($asker, (int) $item['id']);
+
+                if ($return !== '') {
+                    return $refuse($at . $return);
+                }
             }
 
             $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()),

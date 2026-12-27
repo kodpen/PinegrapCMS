@@ -23,7 +23,7 @@ description: Pinegrap AI sees the pictures attached in a channel (#17190): which
 - Pinegrap AI's brief leaves pictures out of the request's file lines ("You cannot open a file here"); Claude's brief is unchanged (it reads files over the API).
 
 ## How is an older picture seen?
-- `view_image` (message_id), offered on a channel request when the model reads pictures: it checks the picture now, and the next turn is a user line naming it with its `image_url` part. Same rights and limits.
+- `view_image` (message_id, or `file`: a picture of the site visitors can see, `assistant-picture-texts.md`), offered on a channel request when the model reads pictures: it checks the picture now, and the next turn is a user line naming it with its `image_url` part. Same rights and limits.
 
 ## What about a model without vision?
 - The gateway's licence answer may carry `ai.vision`; `ws_ai_vision_keep()` keeps it as the config_text row `ws_ai_vision` ('' unknown, counts as yes). With '0', no picture is sent, view_image is not offered, and the lines say "not shown" and that it must not be described.

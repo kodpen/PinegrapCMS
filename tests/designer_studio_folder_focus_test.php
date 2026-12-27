@@ -68,7 +68,7 @@ function _test_studio_focus_preview($folder, $body)
 		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; } function _sdRtlSheet() { return ""; }'
 		. 'function _sdIsBootstrapCssHref() { return false; }'
 		. 'function _sdPreviewHarness() { return ""; } function _sdPreviewPlayHarness() { return ""; }'
-		. 'function _sdPageScriptFiles() { return []; } function _sdInsertBeforeBodyEnd(h) { return h; }'
+		. 'function _sdPageScriptFiles() { return []; } function _sdPreviewPageNames() { return ""; } function _sdInsertBeforeBodyEnd(h) { return h; }'
 		. 'console.log(JSON.stringify(_sdPreviewDocHtml({}, ' . json_encode('<html><head><meta charset="utf-8"></head><body>' . $body . '</body></html>') . ')));'
 	);
 }

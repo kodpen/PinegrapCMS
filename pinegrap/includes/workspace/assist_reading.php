@@ -67,14 +67,14 @@ function ws_assist_reading_rows()
             'redirects'      => array('short_links'),
             'comments'       => array('comments'),
             'files'          => array('files', 'artifacts'),
-            'products'       => array('products', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
+            'products'       => array('products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
             'own:orders'     => array('orders', 'returns', 'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards'),
             'own:store'      => array('shipping_methods', 'zones', 'tax_zones', 'countries', 'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
         )),
         'read_report'            => $of(array(
             'page_info'      => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues'),
             'redirects'      => array('not_found'),
-            'own:orders'     => array('sales', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
+            'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
     );
