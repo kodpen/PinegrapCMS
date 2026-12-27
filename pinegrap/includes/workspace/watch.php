@@ -1908,7 +1908,7 @@ function ws_events_own_values($viewer, $event, $payload, $values, $ref)
  * form: a label and a value each, the values of one field (the boxes ticked)
  * joined. A file is never written out - only that one is attached - nor a
  * signature, nor a field kept for the office; a field left empty is left
- * out.
+ * out, and so is one whose file is no longer there.
  *
  * @param int[] $form_ids submissions (forms.id)
  * @param int   $limit    the most fields of each, 0 for all
@@ -1926,10 +1926,12 @@ function ws_events_form_values($form_ids, $limit = 0)
 
     $fields = array();
 
-    foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data, form_data.file_id,
-            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only
+    foreach ((array) db_items("SELECT form_data.form_id, form_data.form_field_id, form_data.name, form_data.data,
+            form_data.type AS data_type, form_fields.label, form_fields.type, form_fields.wysiwyg, form_fields.office_use_only,
+            files.id AS stored_file_id
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+        LEFT JOIN files ON files.id = form_data.file_id
         WHERE form_data.form_id IN (" . implode(',', $form_ids) . ")
         ORDER BY form_data.form_id, form_fields.sort_order, form_data.id
         LIMIT 2000") as $row) {
@@ -1942,10 +1944,14 @@ function ws_events_form_values($form_ids, $limit = 0)
         $label = trim(strip_tags((string) (($row['label'] ?? '') !== '' ? $row['label'] : $row['name'])));
         $label = rtrim(preg_replace('/\s+/u', ' ', $label), ': ');
 
-        if ($type === 'file upload' || ((int) $row['file_id'] > 0)) {
-            $value = lang('(file attached)');
-        } elseif ($type === 'signature') {
-            $value = lang('(signed)');
+        // An empty upload and a signature not drawn have a row too, with no
+        // file; a drawn signature is a file itself.
+        $stored = ((int) ($row['stored_file_id'] ?? 0) > 0);
+
+        if ($type === 'signature') {
+            $value = $stored ? lang('(signed)') : '';
+        } elseif (($type === 'file upload') || $stored) {
+            $value = $stored ? lang('(file attached)') : '';
         } else {
             $value = (string) $row['data'];
 
