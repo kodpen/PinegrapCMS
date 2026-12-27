@@ -731,7 +731,7 @@
             buttons: buttons,
             open: words.card_open,
             decided: pending ? null : {
-                icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
+                icon: (data.status === "applied" && !data.nothing) ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,

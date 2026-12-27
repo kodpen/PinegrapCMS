@@ -4511,6 +4511,7 @@
     "wholesale-enquiry": "toptan-satis-talebi",
     "wholesale-enquiry-details": "toptan-satis-talebi-ayrintilari",
     "whose name holds “{var:1}”": "adında “{var:1}” geçenler",
+    "whose name, company or e-mail address holds “{var:1}”": "adında, şirketinde veya e-posta adresinde “{var:1}” geçenler",
     "why choose us, values, quality": "neden biz, değerlerimiz, kalite",
     "why the amount changes, when the VAT id is the cause (price change); a text that leaves it out gets it at its end": "neden KDV numarası olduğunda tutarın niçin değiştiği (fiyat değişikliği); metninizde kullanmazsanız sonuna eklenir",
     "width": "genişlik",

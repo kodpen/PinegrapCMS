@@ -1,0 +1,237 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * One process of tests/workspace_bulk_reach_test.php: bulk changes proposed
+ * and run over records in memory (includes/workspace/bulk.php,
+ * bulk_reach.php). Prints what each came to.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+error_reporting(E_ALL);
+ini_set('display_errors', '1');
+
+define('PG_FUNCTIONS_DIR', dirname(__DIR__, 2) . '/pinegrap');
+define('WS_SEARCH_AI_RECORDS_MAX', 20);
+define('WS_CHANGE_APPLYING_TIMEOUT', 600);
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT DEFAULT '', company TEXT DEFAULT '', email_address TEXT, office_location TEXT DEFAULT '');
+	CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, brand TEXT, price INT, keywords TEXT);
+	CREATE TABLE offers (id INTEGER PRIMARY KEY, code TEXT, description TEXT, start_date TEXT, end_date TEXT);
+	CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, fields TEXT, snapshot TEXT, status TEXT, action TEXT DEFAULT 'bulk', message_id INT DEFAULT 1, channel_id INT DEFAULT 1, request_id INT DEFAULT 1,
+		requested_by INT DEFAULT 7, decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, error TEXT DEFAULT '')");
+
+function db_rows($sql)
+{
+	// The lock is always had, and MySQL's escaped percent is not needed.
+	return (strpos($sql, 'GET_LOCK') || strpos($sql, 'RELEASE_LOCK')) ? array(array(1)) : $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_BOTH);
+}
+
+function db($sql) { return $GLOBALS['pdo']->exec($sql); }
+function db_item($sql) { return $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC) ?: ''; }
+function db_values($sql) { return array_column(db_rows($sql), 0); }
+function db_value($sql) { return db_values($sql)[0] ?? ''; }
+function e($text) { return str_replace("'", "''", (string) $text); }
+function escape_like($text) { return $text; }
+function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($at) use ($text) { return (string) (((array) $text['vars'])[$at[1] - 1] ?? ''); }, preg_replace('/\{suffix:\d\}/', 's', $text['string'])) : $text; }
+function waf_table_has_column($table, $column) { return ($column !== 'recycled'); }
+function pg_time_limit() {}
+function pg_contact_identity_message() { return 'A contact needs a name, a company or an e-mail address.'; }
+function pg_email_address_pasted($text) { return $text; }
+function pg_shop_money_step() { return 1; }
+function log_activity() {}
+function ws_person_name() { return 'Ada'; }
+function ws_changes_ready() { return true; }
+function ws_message_touch() {}
+function ws_channel() { return null; }
+function ws_ai_mk_is() { return false; }
+function ws_ai_mk_moved_text() { return ''; }
+function ws_off_sale_bulk_before() { return array(); }
+function ws_change_open_load() {}
+function ws_change_site_bulk_before() { return array(); }
+function ws_change_site_bulk_after() { return array(); }
+function ws_change_decision_named() { return true; }
+function ws_change_bulk_values_said() { return true; }
+function ws_change_notice_lines() { return array(); }
+function ws_task_taken_hold() { return array(); }
+function ws_task_taken_merge() { return array(); }
+function ws_task_taken_tell() {}
+function ws_change_viewer_for_id($id) { return array('id' => $id, 'role' => 0); }
+function ws_change_allowed($viewer, $type, $id) { return true; }
+function ws_change_bulk_keyed($bulk) { return $bulk; }
+function ws_change_field_called($type, $name) { return $name; }
+function ws_change_fields_off_card($type) { return $type['fields']; }
+function ws_change_measure() { return ''; }
+function ws_change_measure_rows($type, $field, $rows) { return $rows; }
+function ws_change_card_name($type, $record) { return '#' . $record['id']; }
+function ws_change_show($type, $name, $value) { return (($value === '') || ($value === array())) ? '(empty)' : (string) $value; }
+function ws_change_record($type, $id) { return db_item('SELECT * FROM ' . ws_change_types()[$type]['table'] . ' WHERE id = ' . (int) $id) ?: null; }
+function ws_change_twins_done() {}
+function ws_change_offer_checked($values) { return (($values['start_date'] ?? null) === '') ? 'An offer needs a start date.' : ''; }
+function ws_change_check($viewer, $type, $action, $record, $values) { return ($type === 'offer') ? ws_change_offer_checked($values) : ''; }
+
+function ws_change_write($viewer, $type, $action, $record, $values)
+{
+	$kind = ws_change_types()[$type];
+
+	foreach ($values as $name => $value) {
+		db('UPDATE ' . $kind['table'] . ' SET ' . $kind['fields'][$name][3] . " = '" . e($value) . "' WHERE id = " . (int) $record['id']);
+	}
+
+	return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+}
+
+function ws_change_types()
+{
+	$text = function ($column) { return array('text', 100, $column, $column); };
+	$kind = function ($table, $names, $required, $fields) { return array('label' => $table, 'tag' => $table, 'table' => $table, 'actions' => array('update', 'delete'), 'names' => $names, 'required' => $required, 'fields' => $fields); };
+
+	return array(
+		'contact' => $kind('contacts', array('first_name', 'company', 'email_address'), array('first_name', 'company', 'email'),
+			array('first_name' => $text('first_name'), 'company' => $text('company'), 'email' => $text('email_address'), 'office_location' => $text('office_location'))),
+		'product' => $kind('products', array('name'), array('name'),
+			array('name' => $text('name'), 'brand' => $text('brand'), 'price' => array('money', 0, 'price', 'price'), 'keywords' => array('keywords', 200, 'keywords', 'keywords'))),
+		'offer' => $kind('offers', array('code'), array('code'),
+			array('code' => $text('code'), 'description' => $text('description'), 'start_date' => array('date', 0, 'start_date', 'start_date'), 'end_date' => array('date', 0, 'end_date', 'end_date'))),
+	);
+}
+
+// The real code of the modules' heavy files, a function at a time.
+function bulk_reach_load($file, $functions)
+{
+	$code = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file));
+
+	foreach ($functions as $name) {
+		if (!preg_match('/^function ' . $name . '\(.*?^}/ms', $code, $found)) {
+			fwrite(STDERR, $name . ' is not in ' . $file . "\n");
+			exit(1);
+		}
+
+		eval(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/", "bulk_reach_part('", $found[0]));
+	}
+}
+
+// What the loaded functions would load beside them.
+function bulk_reach_part($file)
+{
+	if (in_array($file, array('bulk_reach.php'), true)) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
+	}
+}
+
+foreach (array('MAX' => 1000, 'STEP' => 40, 'AI_STEP' => 6, 'SAMPLE' => 5, 'ROWS' => 50, 'VALUES_MAX' => 500, 'CREATE_MAX' => 200, 'CREATE_STEP' => 10) as $name => $value) {
+	define('WS_BULK_' . $name, $value);
+}
+
+function ws_bulk_sets_is() { return false; }
+function ws_bulk_pictures_is() { return false; }
+function ws_bulk_generate_ready() { return true; }
+function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
+
+bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
+bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_work_changes', 'ws_bulk_work_find'));
+bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
+	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish'));
+bulk_reach_part('bulk_reach.php');
+
+for ($i = 1; $i <= 30; $i++) {
+	// Two have nothing but their address.
+	db("INSERT INTO contacts (first_name, email_address, office_location) VALUES ('" . (($i > 2) ? 'Ada' . $i : '') . "', 'ada" . $i . "@example.com', 'West')");
+}
+
+for ($i = 1; $i <= 3; $i++) {
+	db("INSERT INTO products (name, brand, price, keywords) VALUES ('mug-$i', 'Acme', 1000, 'a,b')");
+	db("INSERT INTO offers (code, description, start_date, end_date) VALUES ('spring-$i', 'Hello', '2026-01-01', '2026-12-31')");
+}
+
+$asker = array('id' => 7, 'role' => 0);
+
+// Proposes, applies and says how it went.
+$run = function ($bulk) use ($asker) {
+	$checked = ws_bulk_input($asker, $bulk + array('action' => 'update', 'scope' => 'all', 'operation' => 'set'));
+
+	if (!$checked['ok']) {
+		return array('refused' => $checked['error']);
+	}
+
+	db("INSERT INTO ws_ai_changes (fields, snapshot, status, decided_at) VALUES ('" . e(json_encode($checked['spec'])) . "', '" . e(json_encode(array('matched' => $checked['matched'], 'sample' => $checked['sample']))) . "', 'applying', 1)");
+	$id = (int) db_value('SELECT MAX(id) FROM ws_ai_changes');
+	ws_bulk_start($asker, db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id));
+
+	for ($i = 0; ($i < 20) && ((string) db_value('SELECT status FROM ws_ai_changes WHERE id = ' . $id) === 'applying'); $i++) {
+		ws_bulk_step($id);
+	}
+
+	$row = db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id);
+	$shown = ws_bulk_present($row);
+
+	return array('matched' => $checked['matched'], 'to' => $checked['sample'][0]['to'] ?? null, 'summary' => $shown['summary'], 'status' => $row['status']) + $shown['progress'];
+};
+
+$count = function ($table, $where) { return (int) db_value('SELECT COUNT(*) FROM ' . $table . ' WHERE ' . $where); };
+$out = array('empty' => array(), 'pages' => array());
+
+// Emptying, by kind of record and of field.
+$out['contacts'] = $run(array('type' => 'contact', 'scope' => 'search', 'search' => 'example.com', 'field' => 'office_location', 'value' => '')) + array('left' => $count('contacts', "office_location <> ''"));
+$out['again'] = $run(array('type' => 'contact', 'scope' => 'search', 'search' => 'example.com', 'field' => 'office_location', 'value' => ''));
+$out['no value'] = $run(array('type' => 'contact', 'field' => 'office_location'));
+$out['identity'] = $run(array('type' => 'contact', 'field' => 'email', 'value' => '')) ;
+$out['bare'] = $run(array('type' => 'contact', 'scope' => 'ids', 'ids' => array(1, 2), 'field' => 'email', 'value' => ''));
+$out['generate'] = $run(array('type' => 'product', 'field' => 'brand', 'operation' => 'generate', 'instruction' => 'Write')) + array('left' => $count('products', "brand = 'Acme'"));
+$out['values'] = $run(array('type' => 'product', 'field' => 'brand', 'operation' => 'values', 'values' => array(1 => '', 2 => 'Bolt'))) + array('brands' => implode('|', db_values('SELECT brand FROM products ORDER BY id')));
+$out['values required'] = $run(array('type' => 'product', 'field' => 'name', 'operation' => 'values', 'values' => array(1 => '', 2 => 'Bolt')));
+
+foreach (array('product' => array('name', 'keywords', 'price'), 'offer' => array('code', 'description', 'start_date', 'end_date')) as $type => $fields) {
+	foreach ($fields as $field) {
+		$out['empty'][$type . '.' . $field] = $run(array('type' => $type, 'field' => $field, 'value' => ''));
+	}
+}
+
+// A task's date left out of the call, and sent empty.
+$out['task'] = array(
+	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date')),
+	ws_bulk_work_changes($asker, 'task', array('ids' => array(4), 'field' => 'due_date', 'value' => '')),
+);
+
+// The pages of searches, and bulk changes that name their ids.
+db("UPDATE contacts SET email_address = 'ada' || id || '@example.com'");
+$page = function ($ids) { return array_map(function ($id) { return array('tag' => '<#contact:' . $id . '>'); }, $ids); };
+$check = function ($args, $result, $bulk, $only = false) use ($asker) {
+	$state = array();
+	ws_bulk_page_seen($state, $args + array('type' => 'contact'), $result);
+
+	return ws_bulk_page_check($asker, $state, $bulk + array('type' => 'contact', 'action' => 'update', 'scope' => 'ids'), $only);
+};
+$ten = range(30, 21);
+$found = array('results' => $page($ten), 'count' => 10, 'matched' => 'example.com');
+$out['pages'] = array(
+	'search'     => $check(array(), $found, array('ids' => implode(',', $ten))),
+	'counted'    => $check(array(), array('count' => 30, 'shown' => 10) + $found, array('ids' => array_reverse($ten))),
+	'only these' => $check(array(), $found, array('ids' => $ten), true),
+	'nine'       => $check(array(), $found, array('ids' => array_slice($ten, 1))),
+	'other kind' => $check(array(), $found, array('ids' => $ten, 'type' => 'product')),
+	'by search'  => $check(array(), $found, array('ids' => $ten, 'scope' => 'search')),
+	'whole'      => $check(array(), array('results' => $page(range(1, 9)), 'matched' => 'example.com'), array('ids' => range(1, 9))),
+	'just ten'   => $check(array(), array('results' => $page(array(1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19)), 'matched' => 'ada1'), array('ids' => array(1, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19))),
+	'no word'    => $check(array(), array('matched' => '') + $found, array('ids' => $ten)),
+	'phone'      => $check(array(), array('matched' => '5551234') + $found, array('ids' => $ten)),
+	'filter'     => $check(array(), array('results' => $page($ten), 'count' => 112, 'shown' => 10), array('ids' => $ten)),
+	'task'       => $check(array('type' => 'task'), array('results' => array_map(function ($id) { return array('tag' => '<#task:' . $id . '>'); }, $ten), 'shown' => 10), array('type' => 'task', 'ids' => $ten)),
+	'nothing'    => $check(array(), array('error' => 'x'), array('ids' => $ten)),
+);
+$listed = array('type' => 'contact', 'scope' => 'ids', 'ids' => $ten, 'of' => 30, 'field' => 'office_location', 'operation' => 'set', 'value' => 'East');
+$out['card'] = ws_bulk_summary(ws_bulk_input($asker, $listed)['spec'], 10, true);
+$out['app'] = ws_bulk_summary(ws_bulk_input($asker, $listed, true)['spec'], 10, true);
+$out['looks in'] = ws_bulk_search_told(array('contact', 'product', 'offer', 'task'));
+
+print json_encode($out);

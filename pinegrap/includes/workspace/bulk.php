@@ -543,6 +543,12 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         }
 
         $spec['scope'] = 'ids';
+
+        // A page of a longer search, named on purpose: how many match
+        // (ws_bulk_page_check()). An application's word is not taken for it.
+        if (!$for_proposal && ((int) ($bulk['of'] ?? 0) > count($spec['ids']))) {
+            $spec['of'] = (int) $bulk['of'];
+        }
     }
 
     if ($action === 'update') {
@@ -581,10 +587,15 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
         switch ($operation) {
             case 'set':
-                $value = ws_change_value($field, $bulk['value'] ?? null);
+                // Left out it is a slip; sent empty, it empties the field.
+                if (!array_key_exists('value', $bulk)) {
+                    return $fail(lang('value is the new value; an empty text empties the field.'));
+                }
+
+                $value = ws_change_value($field, $bulk['value']);
 
                 if ($value === null) {
-                    return $fail(ws_change_value_refusal($field, $bulk['value'] ?? null, $names[0]));
+                    return $fail(ws_change_value_refusal($field, $bulk['value'], $names[0]));
                 }
 
                 $spec['value'] = $value;
@@ -677,6 +688,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     // and the same ones again on the next proposal: refused instead.
     if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
         return $fail(ws_bulk_reach_refusal((int) $match['total']));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $refusal = ($action === 'update') ? ws_bulk_empty_refusal($asker, $spec, $match['ids']) : '';
+
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
@@ -1142,9 +1160,13 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
         $group = ws_change_record('product_group', $spec['group_id']);
         $where[] = lang(array('string' => 'in the group “{var:1}”', 'vars' => $group ? ws_change_record_name('product_group', $group) : '#' . (int) $spec['group_id']));
     } elseif ($spec['scope'] === 'search') {
-        $where[] = lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
+        $where[] = ($spec['type'] === 'contact')
+            ? lang(array('string' => 'whose name, company or e-mail address holds “{var:1}”', 'vars' => $spec['search']))
+            : lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
     } elseif ($spec['scope'] === 'ids') {
-        $where[] = lang('the records listed');
+        $where[] = !empty($spec['of'])
+            ? lang(array('string' => 'only {var:1} of the {var:2} that match', 'vars' => array($count, (int) $spec['of'])))
+            : lang('the records listed');
     }
 
     if ($spec['only_empty'] !== '') {
@@ -1182,6 +1204,7 @@ function ws_bulk_present($row)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
 
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
@@ -1196,6 +1219,8 @@ function ws_bulk_present($row)
             'failed'  => (int) ($state['failed'] ?? 0),
             'total'   => count((array) $state['ids']),
             'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
+            // Beside "Applied by" once it is done.
+            'outcome' => ws_bulk_outcome($state, ($spec['action'] ?? '') === 'create'),
         ) : null,
         // How an Undo went (ai_mail_kinds.php).
         'undone'   => is_array($state['undone'] ?? null) ? ws_ai_mk_undone_text((int) $state['undone']['done'], (int) $state['undone']['left']) : '',
@@ -1424,9 +1449,20 @@ function ws_bulk_step($change_id)
                     $to = ws_bulk_new_value($spec, $field, $record);
                 }
 
-                if (($to !== null) && ($to !== '')) {
+                // An empty text the model wrote is nothing to write; one
+                // that was asked for empties the field.
+                if (($to !== null) && (($to !== '') || ($spec['operation'] !== 'generate'))) {
                     $values[$name] = $to;
                 }
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+            $bare = ws_bulk_bare_refusal($type, $record, $values);
+
+            if ($bare !== '') {
+                $state['failed']++;
+                $state['errors'][] = '#' . (int) $id . ': ' . $bare;
+                continue;
             }
 
             if (empty($values)) {
@@ -1933,10 +1969,12 @@ function ws_bulk_guide($asker)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
 
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
-        . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
-        . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
+        . 'scope says which: all for every record of the kind; search for all that hold a word (it looks in ' . ws_bulk_search_told($kinds) . '); group, a product group\'s products (group_id); ids only for records the person named or ticked, never the ids of a list that was cut. '
+        . 'A condition no scope holds (a country, a date) cannot reach them all: say so first in your answer, before what you propose. One bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
+        . 'operation set (value; "" empties the field), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value, "" to empty). '
         . (in_array('product', $kinds, true) ? ws_bulk_pictures_guide() : '')
         . (in_array('task', $kinds, true) ? ws_bulk_work_guide() : '')
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
