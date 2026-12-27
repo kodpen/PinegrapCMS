@@ -32,6 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
  */
 function ws_ai_chain_steps($chain)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_standing.php');
+
     $chain = is_string($chain) ? json_decode($chain, true) : $chain;
     $steps = array();
 
@@ -55,7 +57,7 @@ function ws_ai_chain_steps($chain)
         }
 
         if ($out['action'] !== 'create') {
-            $out['id'] = ctype_digit($word('id')) ? (int) $step['id'] : $word('id');
+            $out['id'] = ws_ai_standing_id($out['type']) ?: (ctype_digit($word('id')) ? (int) $step['id'] : $word('id'));
         }
 
         $out['fields'] = $fields;

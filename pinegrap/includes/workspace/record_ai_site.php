@@ -790,7 +790,9 @@ function ws_record_site_search($row, $asker, &$state, $kind, $tries)
         'subscription_address' => 'Search with the subscription\'s number. An address is chosen on the subscription\'s own screen.',
     );
 
-    return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    return array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_RECORD_SITE_MAX) + array('matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try one shorter word, a status, or an empty query for the newest.'
             : 'At most ' . WS_RECORD_SITE_MAX . ', the newest first. ' . $notes[$kind]);
 }

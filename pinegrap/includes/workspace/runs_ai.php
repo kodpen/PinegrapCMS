@@ -378,11 +378,12 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
     }
 
     ws_ai_seen_add($state, implode(' ', array_column($runs, 'channel')));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
 
     return array(
         'flow'  => array('id' => (int) $flow['id'], 'name' => (string) $flow['name'], 'status' => (string) $flow['status'], 'may_change' => ((string) $flow['access'] === 'edit')),
         'runs'  => $runs,
-        'count' => count($runs),
+    ) + ws_search_count_told(count($runs), ($page['next'] ?? null) === null) + array(
         'note'  => empty($runs)
             ? 'No run of this flow can be read here.'
             : 'Newest first. A failed run\'s box can be tried again or skipped only by a person, on the run\'s screen of the Flows canvas; never say it was.',

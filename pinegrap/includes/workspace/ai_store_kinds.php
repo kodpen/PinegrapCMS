@@ -1889,7 +1889,9 @@ function ws_ai_store_search(&$state, $kind, $tries)
         }
     }
 
-    return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+    return array('results' => $found) + ws_search_count_told(count($found), count($found) < WS_AI_STORE_READ_MAX) + array('matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try a number, a status, or an empty query for the newest.'
             : 'At most ' . WS_AI_STORE_READ_MAX . ', the newest first. Change one with propose_change (type ' . $kind . ').');
 }

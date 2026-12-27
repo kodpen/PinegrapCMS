@@ -2931,6 +2931,44 @@ function ws_form_ref_name($form_name, $code, $title)
 }
 
 /**
+ * The kinds whose search holds the reader's scope in its own query
+ * (ws_record_search_scope()), so every row it matches is one they may see.
+ * Pure.
+ *
+ * @return string[]
+ */
+function ws_ref_search_scoped_kinds()
+{
+    return array('order', 'product', 'product_group', 'offer', 'contact', 'user_account', 'form', 'booking', 'file', 'page');
+}
+
+/**
+ * What ws_ref_search() asks of a kind of ws_ref_search_scoped_kinds(): the
+ * words, then the reader's scope.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $query
+ * @return string SQL after WHERE, over the kind's search from
+ */
+function ws_ref_search_where($viewer, $type, $query)
+{
+    $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
+        return ws_ref_search_like_sql($words, $names, $exact);
+    }) . ws_record_search_scope($type, $viewer);
+
+    // Files with no folder are the ones other modules keep for themselves
+    // (ERP documents, a channel's attachments before channels had folders);
+    // the Workspace folder's files belong to the conversation or note they
+    // were posted in.
+    if ($type === 'file') {
+        $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
+    }
+
+    return $where;
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -2938,11 +2976,14 @@ function ws_form_ref_name($form_name, $code, $title)
  * @param string $type
  * @param string $query
  * @param int    $limit
+ * @param array|null $only the kinds asked among, for every kind at once
+ * @param bool   $cut   by reference: there may be more than were returned
  * @return array[] token, type, id, label, meta, icon, badge; and for the #
  *                 list detail, end and status (ws_ref_search_row())
  */
-function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
+function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut = false)
 {
+    $cut = ($type === 'all');
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
@@ -2961,6 +3002,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 }
 
                 if (count($out) >= $limit) {
+                    $cut = true;
                     break;
                 }
             }
@@ -3032,17 +3074,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             }
 
             $search = ws_record_kinds()[$type]['search'];
-            $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
-                return ws_ref_search_like_sql($words, $names, $exact);
-            }) . ws_record_search_scope($type, $viewer);
-
-            // Files with no folder are the ones other modules keep for
-            // themselves (ERP documents, a channel's attachments before
-            // channels had folders); the Workspace folder's files belong to
-            // the conversation or note they were posted in.
-            if ($type === 'file') {
-                $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
-            }
+            $where = ws_ref_search_where($viewer, $type, $query);
 
             // A number typed: the record named by that very number first, then
             // those starting with it, then the one with it as its id, so
@@ -3167,6 +3199,9 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
     $tokens = array();
 
+    // The kinds whose rights are asked below read three pages of rows.
+    $cut = (count((array) $found) >= $limit * (in_array($type, array('task', 'channel', 'calendar_event', 'plan'), true) ? 3 : 1));
+
     foreach ((array) $found as $id) {
         $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
     }
@@ -3193,6 +3228,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         ) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
+            $cut = $cut || (count($tokens) > $limit);
             break;
         }
     }

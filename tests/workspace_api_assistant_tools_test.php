@@ -147,7 +147,7 @@ function test_ws_api_records_search_refusals()
 
 	// Every kind at once is looked for among the kinds read, so a record of
 	// another takes no place and shows by no count.
-	pg_assert_contains('ws_ref_search($asker, $type, $try, 10, array_keys($readable))', workspace_api_assistant_tools_test_source('ws_ai_tool_run'));
+	pg_assert_contains('ws_ref_search($asker, $type, $try, 10, array_keys($readable), $cut)', workspace_api_assistant_tools_test_source('ws_ai_tool_run'));
 }
 
 function workspace_api_assistant_tools_test_source($function)
