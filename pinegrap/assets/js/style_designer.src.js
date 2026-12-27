@@ -97268,7 +97268,9 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+        // The theme file is in the document but not in the markup.
+        var theme = _sdThemeInUse();
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,

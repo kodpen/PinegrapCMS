@@ -390,3 +390,23 @@ function test_page_scripts_preview_document_loads_the_theme_file_last()
 	$theme['name'] = 'theme-blue';
 	pg_assert_same($plain, _test_page_scripts_preview_doc($raw, array(), $theme, $css), 'a theme that is no .css file is not loaded, as on the canvas');
 }
+
+// A picture of the Prototype view kept from before is drawn again once the
+// design has another theme file, or none.
+function test_page_scripts_prototype_picture_key_names_the_theme_file()
+{
+	$fn = _test_page_scripts_js_function('_sdProtoPicInput');
+	pg_assert_true($fn !== '', '_sdProtoPicInput is found');
+	$keys = _test_page_scripts_run(
+		$fn . "\n"
+		. 'var canvasDarkTheme = false, theme = null, _sdProto = { pics: { gen: 1, prep: { a: { gen: 1, raw: "<p>x</p>" } } } };'
+		. 'function _sdThemeInUse() { return theme; } function _pgPageByKey() { return null; } function _sdPreviewWidgetPayload() { return null; }'
+		. 'var out = [null, { url: "/theme-blue.css" }, { url: "/theme-orange.css" }, null].map(function (t) { theme = t; return _sdProtoPicInput({ id: "a", key: "a" }, false).key; });'
+		. 'console.log(JSON.stringify(out));'
+	);
+	if ($keys === null) {
+		return;
+	}
+	pg_assert_same(3, count(array_unique($keys)), 'no theme and two themes: three keys');
+	pg_assert_same($keys[0], $keys[3], 'the same choice, the same picture');
+}
