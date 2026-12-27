@@ -177,6 +177,7 @@
 - assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-order-label-restock.md: An order's shipping label (order action label), the stock of a cancelled order (restock, restock_sent) and Paraşüt's own invoice and waybill proposed by an assistant: rights, cost, unclear carrier
+- assistant-chain-order-money.md: An order marked as paid (paid) or its refund given as store credit (credit) by an assistant: rights, the amount on the card and at the press, what counts as done, mails
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
 - assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
 - assistant-chain-return-open-label.md: A return opened for an order and its carrier label as changes an assistant proposes: what the card says, one label however often it is pressed, the chain "open, approve, label"
