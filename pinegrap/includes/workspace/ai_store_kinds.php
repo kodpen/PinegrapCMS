@@ -104,7 +104,7 @@ function ws_ai_store_kinds()
             'table'      => 'order_returns',
             'hangs'      => array('order' => 'order_id'),
             'follows'    => true,
-            'actions'    => array('create', 'update', 'label'),
+            'actions'    => array('create', 'update', 'label', 'return_inv'),
             'names'      => array(),
             'create'     => ws_return_open_fields(),
             'required'   => array('reason'),
@@ -117,13 +117,14 @@ function ws_ai_store_kinds()
                 'carrier'         => array('text', 32, lang('Carrier'), 'carrier'),
                 'tracking_number' => array('text', 100, lang('Tracking number'), 'tracking_number'),
                 'amount'          => array('money', 0, lang('Refund amount'), ''),
-                'method'          => array('enum', array('driver', 'manual'), lang('Refund method'), ''),
+                'method'          => array('enum', array('driver', 'credit', 'manual'), lang('Refund method'), ''),
+                'credit'          => array('money', 0, lang('Store credit given'), ''),
                 'reference'       => array('text', 255, lang('Reference'), ''),
                 'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods'),
             ),
-            'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods', 'order_id', 'lines', 'reason', 'customer_note', 'notify'),
+            'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'credit', 'reference', 'goods', 'order_id', 'lines', 'reason', 'customer_note', 'notify'),
             'ask_always' => true,
-            'guide'      => 'create opens a return for a completed order: order_id, lines ("order_item_id x quantity" each, of one delivery; the order\'s read lists what can come back), reason, customer_note (the customer\'s words, needed for reason other) and notify (true only when the person wants the customer mailed). label makes the return label of an approved return, no fields; the service may charge for it, and the customer is mailed its code. Opening, approving and labelling one return are one chain: the later steps carry id "step:1". A refund is proposed once the return is there. Moves: one a change, as the return\'s screen makes it; its moves may be steps of one chain, in order, with one refund an order: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
+            'guide'      => 'create opens a return for a completed order: order_id, lines ("order_item_id x quantity" each, of one delivery; the order\'s read lists what can come back), reason, customer_note (the customer\'s words, needed for reason other) and notify (true only when the person wants the customer mailed). label makes the return label of an approved return, no fields; the service may charge for it, and the customer is mailed its code. Opening, approving and labelling one return are one chain: the later steps carry id "step:1". A refund is proposed once the return is there. Moves: one a change, as the return\'s screen makes it; its moves may be steps of one chain, in order, with one refund an order: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service), credit (store credit on the customer\'s account; its amount, credit, is filled in) or manual (recorded, with reference); ask the person which). return_inv, no fields, issues the return invoice of a refunded return, for its lines alone, with the ERP\'s right; it may follow the refund in one chain and has no way back. The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -326,7 +327,7 @@ function ws_ai_store_return_refusal($status, $values, $moves)
         'closed'   => array(),
         'given_back' => array(),
         'not_sent' => array(),
-        'refunded' => array('amount', 'method', 'reference'),
+        'refunded' => array('amount', 'method', 'credit', 'reference'),
     );
 
     foreach (array_keys($values) as $name) {
@@ -340,11 +341,17 @@ function ws_ai_store_return_refusal($status, $values, $moves)
     }
 
     if ($to === 'refunded') {
-        if (!in_array((string) ($values['method'] ?? ''), array('driver', 'manual'), true)) {
-            return lang('Choose how the money goes back: driver or manual.');
+        $method = (string) ($values['method'] ?? '');
+
+        if (!in_array($method, array('driver', 'credit', 'manual'), true)) {
+            return lang('Choose how the money goes back: driver, credit or manual.');
         }
 
-        if (!isset($values['amount']) || ((int) $values['amount'] < 0) || (((string) $values['method'] === 'driver') && ((int) $values['amount'] === 0))) {
+        if (isset($values['credit']) && ($method !== 'credit')) {
+            return lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array('credit', $method)));
+        }
+
+        if (!isset($values['amount']) || ((int) $values['amount'] < 0) || (($method !== 'manual') && ((int) $values['amount'] === 0))) {
             return lang('The refund amount must be greater than 0.');
         }
     }
@@ -420,8 +427,14 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
     }
 
     if ($type === 'return') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+
         if (!is_array($record)) {
             return lang('The return could not be found.');
+        }
+
+        if ($action === 'return_inv') {
+            return ws_return_invoice_read($viewer, $record)['why'];
         }
 
         // A refund the order's currency cannot hold is refused here already.
@@ -438,6 +451,10 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
         $status = (string) ($record['status'] ?? '');
 
         $refusal = ws_ai_store_return_refusal($status, (array) $values, ws_ai_store_return_moves($record));
+
+        if (($refusal === '') && ws_return_credit_is($action, (array) $values)) {
+            return ws_return_credit_read($record, (array) $values)['why'];
+        }
 
         if (($refusal !== '') || empty($values['goods'])) {
             return $refusal;
@@ -805,6 +822,12 @@ function ws_change_write_return($viewer, $action, $record, $values)
         return ($action === 'create') ? ws_return_open_write($viewer, (array) $values) : ws_return_label_write($viewer, $record);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+
+    if (($action === 'return_inv') && is_array($record)) {
+        return ws_return_invoice_write($viewer, $record);
+    }
+
     $id = is_array($record) ? (int) $record['id'] : 0;
     $to = (string) ($values['status'] ?? '');
     // '' logs the signed-in person, as the return's screen does.
@@ -815,6 +838,13 @@ function ws_change_write_return($viewer, $action, $record, $values)
     }
 
     if ($to === 'refunded') {
+        // The store credit its card showed, compared before any money moves.
+        $why = ws_return_credit_is($action, $values) ? (isset($values['credit']) ? ws_return_credit_read($record, $values)['why'] : lang('Invalid request.')) : '';
+
+        if ($why !== '') {
+            return array('ok' => false, 'error' => $why, 'id' => $id);
+        }
+
         $options += array(
             'amount'    => (int) round((float) ($values['amount'] ?? 0)),
             'method'    => (string) ($values['method'] ?? ''),
@@ -833,7 +863,7 @@ function ws_change_write_return($viewer, $action, $record, $values)
         // refunded, but nobody knows whether the money went back: its words
         // (look on the service's own screen, do not send it again) are shown
         // as on the return's screen, never "applied".
-        return ws_ai_store_refund_answer($done, $id) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done);
+        return ws_ai_store_refund_answer($done, $id) + ws_return_credit_told($done) + ws_ai_store_return_unmailed(($options['amount'] > 0) ? $to : '', $done);
     }
 
     $options['status_was'] = (string) ($record['status'] ?? '');

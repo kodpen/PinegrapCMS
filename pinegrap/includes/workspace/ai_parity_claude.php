@@ -158,6 +158,7 @@ function ws_ai_parity_kinds()
         'note_copy'            => 'workspace.notes.copy_mine',
         'note_word'            => 'workspace.notes.word.send',
         'channel_note'         => 'workspace.channels.notes.create',
+        'channel_message'      => 'workspace.messages.create',
         'note_group'           => 'workspace.note_groups.create',
         'plan_item'            => 'workspace.plan_items.create',
         'own_status'           => 'workspace.status.set',

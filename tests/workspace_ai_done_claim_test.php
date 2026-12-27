@@ -134,9 +134,12 @@ function workspace_ai_done_claim_acts()
 		'contact'    => array('I have tied the submission to the contact.', 'Formu kişiye bağladım.'),
 		'issue'      => array('I have issued the invoice.', 'Faturayı kestim.'),
 		'email'      => array('I have e-mailed the invoice.', 'Faturayı postaladım.'),
+		'payment'    => array('I have recorded the payment.', 'Ödemeyi işledim.'),
+		'remind'     => array('I have reminded the customer of the overdue invoices.', 'Müşteriye geciken faturalarını hatırlattım.', 'Cariye ödeme hatırlatması attım.'),
 		'label'      => array('I have printed the parcel\'s label.', 'Kargo etiketini bastım.'),
 		'paid'       => array('I have marked the order as paid.', 'I have recorded the payment.', 'Siparişi ödendi olarak işaretledim.', 'Siparişin ödemesini aldım.'),
 		'credit'     => array('I have given the customer store credit.', 'I have credited the customer.', 'Müşteriye mağaza kredisi verdim.', 'Krediyi müşteriye tanımladım.'),
+		'refund'     => array('I have refunded the order.', 'I have sent the money back.', 'Ödemeyi iade ettim.', 'Parasını müşteriye geri gönderdim.'),
 	);
 }
 
@@ -304,7 +307,7 @@ function test_workspace_ai_done_claim_a_refusal_says_nothing_was_seen()
 	pg_assert_contains('previous answer', ws_ai_refused_told());
 
 	$source = pg_test_function_source('ws_ai_finish_answer');
-	pg_assert_same(1, substr_count($source, '$refused = (string) $result[\'error\'] . ws_ai_refused_told();'), 'every refusal ends with it');
+	pg_assert_same(1, substr_count($source, '$refused = ws_contact_values_refusal($row, (string) $result[\'error\'], $state[\'proposals\'] ?? array()) . ws_ai_refused_told();'), 'every refusal ends with it');
 	pg_assert_same(1, substr_count($source, 'ws_ai_tool_message($call_id, null, $refused)'));
 	pg_assert_contains('\'That could not be written: \' . $refused', $source);
 	pg_assert_contains('ws_ai_claims_done($text, $state)', $source);

@@ -921,11 +921,11 @@ function get_product_group_options($product_group_id = 0, $parent_product_group_
                 } else {
                     $selected = '';
                 }
-                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h($child_product_group['name']) . $disabled . '</option>';
+                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled . '</option>';
                 // Otherwise the format is array, so prepare output for that format.
             } else {
                 $output[] = array(
-                    'label' => $indentation . h($child_product_group['name']) . $disabled,
+                    'label' => $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled,
                     'value' => $child_product_group['id']
                 );
             }

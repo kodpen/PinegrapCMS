@@ -35,18 +35,29 @@ define('WS_API_FILE_CONTENT_MAX', 1048576);
  */
 function ws_api_viewer()
 {
-    static $viewer = null;
+    static $viewers = array();
 
-    if ($viewer === null) {
-        $app = api_current_app();
+    // By person: a write of Claude's is rehearsed as the one who asked
+    // (ws_api_claude_asker_stop()).
+    $owner = (array) (api_current_app()['owner'] ?? array());
+    $key = (int) ($owner['id'] ?? 0);
+
+    if (!isset($viewers[$key])) {
         // Records are named by the application's scopes, not by its owner's
         // rights alone (change_scopes.php).
-        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
+        $viewers[$key] = ws_api_reader(ws_viewer($owner));
     }
+
+    $viewer = $viewers[$key];
 
     if (!$viewer['member']) {
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
     }
+
+    // A job's read of tasks is held to what the application's owner sees too
+    // (ws_assist_api_as_person()).
+    $both = api_current_app()['both'] ?? null;
+    $viewer = $both ? ws_viewer_with($both, $viewer) : $viewer;
 
     return ws_api_claude_reader($viewer);
 }
@@ -6344,6 +6355,7 @@ function ws_api_tasks_list($params)
         }
     }
 
+    $filters['seen_sql'] = ws_api_tasks_both_sql($viewer);
     $more = null;
     $out = ws_api_tasks_present($viewer, array_column(ws_tasks_list($viewer, $filters, $more), 'id'));
 
@@ -7931,6 +7943,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        foreach (ws_erp_payment_told($fields) as $item) {
+            $out[] = array('name' => $item['name'], 'label' => $item['label'], 'from_shown' => null, 'to_shown' => $item['to']);
+        }
+
+        return $out;
+    }
+
     // Many tasks or plan items (bulk_work.php): a row each, one that is not
     // proposed or was not written with the reason.
     if (ws_bulk_work_is($fields)) {
@@ -8169,6 +8192,30 @@ function ws_api_changes_present($viewer, $rows)
     }
 
     return $out;
+}
+
+/**
+ * For a reader held to what a second person sees as well (ws_viewer_with()),
+ * the tasks both see, asked in the query: a row left out afterwards would
+ * show in the pages' gaps and in the place the next one starts from. Empty
+ * for any other reader.
+ *
+ * @param array $viewer
+ * @return string[] conditions on ws_tasks t
+ */
+function ws_api_tasks_both_sql($viewer)
+{
+    if (!isset($viewer['both'])) {
+        return array();
+    }
+
+    $own = (int) $viewer['both']['channel'];
+    $second = ws_api_task_seen_sql($viewer['both']['viewer'], 't');
+
+    return array(
+        ws_api_task_seen_sql(array_diff_key($viewer, array('both' => 1)), 't'),
+        ($own > 0) ? '(' . $second . " OR t.channel_id = '" . $own . "')" : $second,
+    );
 }
 
 /**

@@ -248,6 +248,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Drag fields to canvas' => lang('Drag fields to canvas'),
         'Reset to Default' => lang('Reset to Default'),
         'Cancel' => lang('Cancel'),
+        // The way out of a question before a cancellation (pgConfirm()).
+        'Do Not Cancel' => lang('Do Not Cancel'),
         'Save Template' => lang('Save Template'),
         'SKU' => lang('SKU'),
         'Product Name' => lang('Product Name'),
@@ -4689,6 +4691,11 @@ function output_menu($properties = false)
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendar_event_locations.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-geo-alt bi-me-2\'>' . lang('Event Locations') . '</a>';
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_calendar_event_location.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Calendar Event Location'))) . '</a>';
         }
+        // CALENDARS > Visitors by kind: while event tickets are on.
+        if (pg_event_tickets_on()) {
+            $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
+            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/event_visitors.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-bar-chart bi-me-2\'>' . lang('Visitors by kind') . '</a>';
+        }
         // CALENDARS > Bookings: once a booking service exists, for those the
         // agenda opens to (includes/fn/booking_agenda.php).
         if (pg_menu_bookings_open($user)) {
@@ -5691,6 +5698,7 @@ function output_menu($properties = false)
         case 'view_queue_places.php':
         case 'edit_queue_place.php':
         case 'queue_desk.php':
+        case 'event_visitors.php':
             $active_menu = 4;
             break;
         case 'view_submitted_forms.php':

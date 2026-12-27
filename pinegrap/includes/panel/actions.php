@@ -130,6 +130,7 @@ function pg_panel_actions()
         'assistant_conversation_rename' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_rename', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_conversation_pin' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_pin', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_conversation_continue' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_continue', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_conversation_delete' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_delete', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_conversation_note' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_note', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),

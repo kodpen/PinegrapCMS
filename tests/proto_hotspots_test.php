@@ -1442,7 +1442,7 @@ function test_proto_hotspots_view_failed_widgets_not_cached()
 
 	pg_assert_contains('var show = function (doc, keep) {', $make, 'show() is told whether to keep the document');
 	pg_assert_contains('if (keep !== false) P.cache[item.id] = { key: key, doc: doc };', $make, 'only a kept document goes into the cache');
-	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);", $make, 'a failed widget answer is not kept');
+	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw, null, input.page)) : '', html !== null);", $make, 'a failed widget answer is not kept');
 }
 
 // The core reads the view before it writes the layer's transform, so the

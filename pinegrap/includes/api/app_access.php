@@ -471,6 +471,7 @@ function api_app_event_area($name, $module_label = '') {
 		'form'            => 'Forms',
 		'application'     => 'Forms',
 		'calendar_event'  => 'Calendars',
+		'calendar_day'    => 'Calendars',
 		'ticket'          => 'Calendars',
 		'campaign'        => 'Campaigns',
 		'course'          => 'Courses',

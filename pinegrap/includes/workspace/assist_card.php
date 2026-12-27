@@ -218,6 +218,9 @@ function ws_assist_card_stop_reason($log, $name = '')
         case 'budget':
             return lang('The job reached its token budget.');
 
+        case 'steps':
+            return lang('The job used up its turns.');
+
         case 'run':
             return lang('The run was cancelled.');
     }
@@ -532,6 +535,16 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['line'] = ws_assist_card_stop_reason(ws_assist_log_lines((string) ($job['log'] ?? '')), (string) ($reader['stopped_by'] ?? ''));
     } elseif (!$list && ws_assist_records_open($reader, $items)) {
         $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+    }
+
+    // One that was cut after it changed something says so too.
+    if (($state !== 'failed') && ($state !== 'unfinished')) {
+        $log = ws_assist_log_lines((string) ($job['log'] ?? ''));
+
+        if (in_array('stopped', array_column($log, 'kind'), true)) {
+            $said = ws_assist_card_stop_reason($log, (string) ($reader['stopped_by'] ?? ''));
+            $card['line'] = (strpos((string) $card['line'], $said) !== false) ? $card['line'] : trim($said . ' ' . $card['line']);
+        }
     }
 
     $card['line'] = trim($unsaved . ' ' . $card['line']);

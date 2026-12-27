@@ -1020,180 +1020,18 @@ if ($order_submitted == false) {
             $contact_id = USER_CONTACT_ID;
         }
 
-        // If a contact has not been found, then look for one in order.
-        if (!$contact_id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
+        $contact_taken = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, true);
+        $contact_id = $contact_taken['contact_id'];
 
-            // get contact id for this order
-            $query = "SELECT contact_id FROM orders WHERE id = ?";
-            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $contact_id = $row['contact_id'];
-            
-            // check to see if this contact is connected to a user
-            $query = "SELECT user_id FROM user WHERE user_contact = ?";
-            $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
-            
-            // if the contact is connected to a user, then the contact should not be used
-            if (mysqli_num_rows($result) > 0) {
-                $contact_id = 0;
-            }
-        }
-
-        // If a contact id has been found, then check to make sure contact still exists.
-        if ($contact_id) {
-            $contact_id = db("SELECT id FROM contacts WHERE id = '" . e($contact_id) . "'");
-        }
-        
-        // If we could not find a contact, then create one.
-        if (!$contact_id) {
-
-            // The contact starts opted out: an answer of the e-mail box is
-            // written below.
-            $query =
-                "INSERT INTO contacts
-                SET
-                    " . pg_contact_opt_in_sql(false, true, 0) . ",
-                    user = ?,
-                    timestamp = UNIX_TIMESTAMP()";
-            $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
-            $contact_id = mysqli_insert_id(db::$con);
-            $new_contact_id = $contact_id;
-
-            // if user is logged in, connect new contact record to user record
-            if ($user_id) {
-                $query = "UPDATE user SET user_contact = ? WHERE user_id = ?";
-                $result = db_q($query, array((string) $contact_id, (string) $user_id)) or output_error('Query failed.');
-            }
-        }
-        
-        // add contact to the Orders contact group (unless already in it or the group
-        // is filled by rules) and announce the join
-        pg_audience_door_join($contact_id, pg_audience_orders_group_id());
-
-        // update order record
-        $query = "UPDATE orders
-                 SET
-                    user_id = ?,
-                    contact_id = ?,
-                    billing_complete = '1'
-                 WHERE id = ?";
-        $result = db_q($query, array((string) $user_id, (string) $contact_id, (string) (int) ($_SESSION['ecommerce']['order_id'] ?? 0))) or output_error('Query failed.');
-
-        // If the user is logged in and not ghosting and the user selected that he/she
-        // does not want his/her contact info updated with billing info,
-        // then remember that in the session, so if the user comes back
-        // to the billing information screen the check box will be unchecked.
-        if (USER_LOGGED_IN and !$ghost and !$liveform->get_field_value('update_contact')) {
-            $_SESSION['software']['update_contact'] = false;
-        } else {
-            unset($_SESSION['software']['update_contact']);
-        }
-
-        // The order keeps the number typed for it, whatever the card below keeps.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
-        pg_order_tax_save_typed((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
-
-        // If the user is not logged in or is ghosting or if the user is logged in and wants
-        // his/her contact info updated with billing info, then update contact.
-        if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
-
-            $sql_fax = '';
-
-            // If a fax field appeared on the form, then update fax number for contact.
-            // We don't want to clear the contact's fax number if there was no fax field.
-            if ($liveform->field_in_session('billing_fax_number')) {
-                $sql_fax = "business_fax = '" . e($liveform->get('billing_fax_number')) . "', ";
-            }
-
-            // The tax fields only when the form had them: a layout without
-            // them must not clear what the contact already carries.
-            $sql_tax = '';
-            if ($liveform->field_in_session('tax_number') || $liveform->field_in_session('tax_office')) {
-                $sql_tax = "tax_number = '" . e(trim((string) $liveform->get_field_value('tax_number'))) . "', " .
-                           "tax_office = '" . e(trim((string) $liveform->get_field_value('tax_office'))) . "', ";
-            }
-            
-            // The box's answer where the screen drew it; without the box a contact
-            // made above starts at 0 and one found keeps its own opt_in.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
-            $opt_in_written = pg_checkout_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
-            $sql_opt_in = $opt_in_written['set'];
-
-            $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
-
-            // a contact made above is traced once it is filled in, as a create
-            $audit_before = empty($new_contact_id) ? pg_audit_fetch('contacts', (int) $contact_id) : array();
-            $query = "UPDATE contacts " .
-                     "SET " .
-                         "salutation = '" . escape($liveform->get_field_value('billing_salutation')) . "', " .
-                         "first_name = '" . escape($liveform->get_field_value('billing_first_name')) . "', " .
-                         "last_name = '" . escape($liveform->get_field_value('billing_last_name')) . "', " .
-                         "company = '" . escape($liveform->get_field_value('billing_company')) . "', " .
-                         "business_address_1 = '" . escape($liveform->get_field_value('billing_address_1')) . "', " .
-                         "business_address_2 = '" . escape($liveform->get_field_value('billing_address_2')) . "', " .
-                         "business_city = '" . escape($liveform->get_field_value('billing_city')) . "', " .
-                         "business_state = '" . escape($liveform->get_field_value('billing_state')) . "', " .
-                         "business_zip_code = '" . escape($liveform->get_field_value('billing_zip_code')) . "', " .
-                         "business_country = '" . escape($liveform->get_field_value('billing_country')) . "', " .
-                         "business_phone = '" . escape($liveform->get_field_value('billing_phone_number')) . "', " .
-                         $sql_fax .
-                         $sql_tax .
-                         "email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "', " .
-                         "lead_source = '" . escape($liveform->get_field_value('referral_source')) . "', " .
-                         $sql_opt_in .
-                         "user = '$user_id', " .
-                         "timestamp = UNIX_TIMESTAMP() " .
-                     "WHERE id = '" . $contact_id . "'";
-            $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-
-            // An address that had unsubscribed stays so when the contact takes it
-            // and the box was not drawn; an answer given here stands. The contact's
-            // own 0 is a refusal only for a signed-in buyer: one found through the
-            // order started at 0 because nobody was asked.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
-
-            if (!$opt_in_written['answered'] && empty($new_contact_id) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
-                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
-            }
-
-            // The other contacts of a proven address, and an answer that waits.
-            pg_checkout_opt_in_spread($opt_in_written, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
-
-            pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
-
-            if (empty($new_contact_id)) {
-                pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
-            }
-
-            // The box's answer goes to the consent log as the contact now
-            // holds it, here where the contact takes it: the order may never
-            // be submitted, and the contact keeps the answer then too.
-            pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
-                pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
-                    (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
-        } else {
-            if ($liveform->field_in_session('tax_number')) {
-                // The card is not updated from the billing block, but a card with no
-                // tax number still takes the one typed here, for the customer's next
-                // order; this one keeps its own (pg_order_tax_save_typed()).
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
-            }
-
-            // So does a card without a phone, when the form had no "Update my
-            // contact info" box for the buyer to answer.
-            pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
-
-            // The marketing boxes are questions of their own: their answers are
-            // written whether or not the contact takes the billing block.
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
-            pg_checkout_opt_in_alone($liveform, (int) $contact_id, !empty($new_contact_id), (int) $user_id, empty($new_contact_id));
-        }
+        // a contact made above is traced once it is filled in, as a create
+        pg_checkout_contact_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_taken['made'], $opt_in, $ghost, $liveform, !$contact_taken['made']);
 
         // Announced only now: the row above was created empty and has just been
         // filled in, so a receiver that fetches the customer gets a real one.
-        if (!empty($new_contact_id)) {
-            pg_audit_site_record('create', 'contacts', (int) $new_contact_id);
-            pg_announce_contact_created($new_contact_id);
+        if ($contact_taken['made']) {
+            pg_audit_site_record('create', 'contacts', (int) $contact_id);
+            pg_announce_contact_created($contact_id);
         }
 
         // if visitor tracking is on, update geographic data for visitor, using billing information

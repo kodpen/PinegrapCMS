@@ -2032,7 +2032,10 @@ function ws_tasks_filters_sql($filters)
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
  *                       after (a place in the list: ws_tasks_after_sql()),
- *                       field (ws_task_field_filter_check()'s filter)
+ *                       field (ws_task_field_filter_check()'s filter),
+ *                       seen_sql (string[]: conditions that leave out what a
+ *                       reader held to a second person's may not see:
+ *                       ws_api_tasks_both_sql())
  * @param array|null $more set to the place of the last row read when more
  *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs
@@ -2075,7 +2078,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
 
     $narrowed = ws_tasks_filters_sql($filters);
     $join .= $narrowed['join'];
-    $where = array_merge($where, $narrowed['where']);
+    $where = array_merge($where, $narrowed['where'], (array) ($filters['seen_sql'] ?? array()));
 
     // An agent channel's tasks stay apart, for the readers that ask
     // (My Tasks, GET /workspace/tasks).

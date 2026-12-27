@@ -8794,6 +8794,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .pg-assistant-me { background: var(--sd-raised-bg-2); color: var(--sd-text); }
 .sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .pg-card-inner { border: 1px solid var(--sd-border-strong); background: var(--sd-input-bg); }
 .sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .menu { border: 1px solid var(--sd-border-strong); background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 12.5px; }
+.sd-ai-panel .pg-assistant-past-menu .fg-emphasis-danger { color: var(--sd-danger) !important; }
 .sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) a { color: var(--sd-accent); }
 .sd-ai-ctx:hover { color: var(--sd-text); }
 .sd-ai-ctx:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }

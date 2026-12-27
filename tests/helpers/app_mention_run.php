@@ -105,6 +105,11 @@ function h($text)
 
 function lang($text)
 {
+	// The box has no language file, as English has none.
+	if (is_array($text) && !empty($text['if_known'])) {
+		return null;
+	}
+
 	return is_array($text) ? str_replace('{var:1}', implode(', ', (array) $text['vars']), $text['string']) : $text;
 }
 

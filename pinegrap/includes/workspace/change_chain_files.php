@@ -155,7 +155,7 @@ function ws_change_chain_files_offer($viewer, $rows, $channel)
     // Which roads make a document of the site's own that the person may open.
     $roads = array_keys(array_filter(array('erp' => !empty($viewer['erp']), 'label' => !empty($viewer['ecommerce']))));
     $makes = array_filter($rows, function ($row) use ($roads) {
-        return ws_order_document_is($row['record_type'], $row['action']) && ((string) $row['action'] !== 'unbill')
+        return (ws_order_document_is($row['record_type'], $row['action']) || (($row['record_type'] === 'return') && ($row['action'] === 'return_inv'))) && ((string) $row['action'] !== 'unbill')
             && ((string) $row['status'] !== 'dismissed') && in_array(ws_order_document_road($row['action']), $roads, true);
     });
 

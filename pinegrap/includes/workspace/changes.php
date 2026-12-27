@@ -343,7 +343,7 @@ function ws_change_types()
             // Those after "ship" write its documents (the ERP's right is
             // asked for too, change_order_documents.php), its label and its
             // money (change_order_money.php).
-            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit'),
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit', 'refund'),
             // What an update of these fields, or the action itself (true),
             // ends: the refusal of a later step of a chain, by its key
             // (ws_change_refusal_key()).
@@ -351,6 +351,8 @@ function ws_change_types()
                 'update'  => array('order_cancelled' => array('status', array('complete', 'exported')), 'order_open' => array('status', array('cancelled'))),
                 'invoice' => array('no_invoice' => true),
                 'waybill' => array('waybill_turn' => true),
+                // The whole amount back cancels the order.
+                'refund'  => array('order_open' => true),
             ),
             'marks'   => array('edocument' => array('provider')),
             'hangs'   => array('contact' => 'contact_id'),
@@ -443,7 +445,9 @@ function ws_change_types()
             'right'    => 'erp',
             'tag'      => 'erp_account',
             'table'    => 'erp_accounts',
-            'actions'  => array('update', 'create'),
+            // remind sends its payment reminder (change_erp_reminder.php).
+            'actions'  => array('update', 'create', 'remind'),
+            'remind'   => array('reminder' => array('int', 0, lang('Overdue sales invoices'), '')),
             'required' => array('title'),
             'names'    => array('title'),
             'fields'   => array(
@@ -532,13 +536,13 @@ function ws_change_types()
             ),
         ),
         // A sales invoice: a draft from its lines, then issued, sent as an
-        // e-document and e-mailed (change_erp_invoice.php).
+        // e-document, e-mailed and paid (change_erp_invoice.php).
         'erp_invoice' => array(
             'label'      => lang('Invoice'),
             'right'      => 'erp',
             'tag'        => 'invoice',
             'table'      => 'erp_invoices',
-            'actions'    => array('create', 'issue', 'edocument', 'email'),
+            'actions'    => array('create', 'issue', 'edocument', 'email', 'payment'),
             'names'      => array('full_number'),
             'fields'     => array(
                 'account_id' => array('ids', 'erp_account', lang('Current account'), 'account_id'),
@@ -554,6 +558,16 @@ function ws_change_types()
                 'to'      => array('text', 500, lang('To'), ''),
                 'subject' => array('text', 255, lang('Subject'), ''),
                 'message' => array('long', 5000, lang('Message'), ''),
+            ),
+            // What is not given is filled in (change_erp_payment.php).
+            'payment'    => array(
+                'amount'          => array('money', 0, lang('Amount'), ''),
+                'cash_account_id' => array('int', array(1, 4294967295), lang('Till or bank account'), ''),
+                'doc_date'        => array('date', 0, lang('Date'), ''),
+                'payment_method'  => array('enum', array('cash', 'transfer', 'card', 'cheque', 'other'), lang('Payment Method'), ''),
+                'currency'        => array('code', 3, lang('Currency'), ''),
+                'exchange_rate'   => array('decimal', array(0, 999999999, 8, true), lang('Exchange Rate'), ''),
+                'description'     => array('text', 255, lang('Description'), ''),
             ),
             'lifts'      => array('issue' => array('not_issued' => true)),
             'marks'      => array('edocument' => array('provider'), 'email' => array('mail')),
@@ -1074,6 +1088,12 @@ function ws_change_types()
         unset($types['erp_quote'], $types['erp_invoice']);
     }
 
+    // The columns erp_overdue_notify_followups_ready() asks for.
+    if (isset($types['erp_account']) && function_exists('waf_table_has_column')
+        && (!waf_table_has_column('erp_invoices', 'overdue_snoozed_until') || !waf_table_has_column('erp_accounts', 'overdue_notify_customer'))) {
+        unset($types['erp_account']['actions'][2], $types['erp_account']['remind']);
+    }
+
     // Task notes and workspace notes where their tables were made.
     if (!function_exists('ws_task_work_ready') || !ws_task_work_ready()) {
         unset($types['task_note']);
@@ -1187,7 +1207,7 @@ function ws_change_fields_for($type, $action)
 
     // A sales quote turned into an invoice draft takes no field, nor does an
     // order's document but the address of a delivery note or a label.
-    if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen'), true)) {
+    if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen', 'remind'), true)) {
         return array();
     }
 
@@ -1201,13 +1221,13 @@ function ws_change_fields_for($type, $action)
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
-    if (in_array($action, array('paid', 'credit'), true)) {
+    if (in_array($action, ws_order_money_actions(), true)) {
         return ws_order_money_fields_of($action);
     }
 
     // An order marked as shipped, a submission answered or tied to a contact
-    // take their own.
-    if (in_array($action, array('ship', 'reply', 'contact'), true)) {
+    // and an invoice's payment take their own.
+    if (in_array($action, array('ship', 'reply', 'contact', 'payment'), true)) {
         return $type[$action] ?? array();
     }
 
@@ -1252,7 +1272,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['money'][$name] ?? ($type['job'][$name] ?? null))))))))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['payment'][$name] ?? ($type['money'][$name] ?? ($type['remind'][$name] ?? ($type['job'][$name] ?? null))))))))))));
 }
 
 /**
@@ -3348,6 +3368,16 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
  */
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
+    if (!ws_message_pressed()) {
+        ws_message_pressed(true);
+
+        try {
+            return ws_change_check($viewer, $type, $action, $record, $values);
+        } finally {
+            ws_message_pressed(false);
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     $refusal = ($action === 'update') ? ws_change_required_refusal($type, $record, (array) $values) : '';
@@ -3358,8 +3388,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 
     switch ($type) {
 
-        // Its contact, its discount and whose prices it uses.
+        // Its reminder, or its contact, its discount and whose prices it uses.
         case 'erp_account':
+            if ($action === 'remind') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+
+                return is_array($record) ? ws_erp_reminder_read((int) $record['id'])['why'] : lang('The account could not be found.');
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_account.php');
 
             return ws_change_ea_refusal($viewer, $action, $record, (array) $values);
@@ -3838,6 +3874,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'note_keep':
         case 'note_copy':
         case 'channel_note':
+        case 'channel_message':
         case 'note_word':
         case 'note_group':
             return function_exists('ws_ai_nk_check') ? ws_ai_nk_check($viewer, $type, $action, $record, (array) $values) : '';
@@ -4407,14 +4444,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             $snapshot = $record;
             unset($snapshot['content']);
-        } elseif (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen'), true)) {
+        } elseif (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen', 'remind'), true)) {
             // A sales quote turned into an invoice draft, or an order's
             // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
             // no tracking number, today. So may its delivery note, its label
             // and its money.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit'), true)) {
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4654,13 +4691,31 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // An invoice draft is laid out as its save will read it; what is
         // issued, or mailed to whom, is kept with the others.
         if ($type === 'erp_invoice') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $refused = ws_erp_payment_refused($asker, $type, $action);
+
+            if ($refused !== '') {
+                return $refuse($refused);
+            }
+
             $list = ws_erp_invoice_fill($action, $record, $list);
+        } elseif (($type === 'erp_account') && ($action === 'remind')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+            $list = ws_erp_reminder_fill($record, $list);
         }
 
         // So is the address of a delivery note, where there are several, and
         // of a label, where there is one, and an amount of the order's money.
-        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit'), true)) {
-            $list = ws_order_documents_fill($action, $record, $list);
+        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit', 'refund'), true)) {
+            $list = ws_order_documents_fill($action, $record, $list, $asker);
+        }
+
+        // What the customer gets of a refund as store credit, and what a
+        // return invoice was proposed on.
+        if ($type === 'return') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $list = ws_return_credit_fill($action, $record, $list);
+            $snapshot = ($action === 'return_inv') ? ws_return_invoice_kept($asker, $record_id) : $snapshot;
         }
 
         // The booking a cancelled order is the deposit of is on the card, and
@@ -4708,7 +4763,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
         if ($check !== '') {
-            return $refuse($check) + array('held' => true, 'same' => ($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already'));
+            return $refuse($check) + array('held' => true, 'same' => (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already'))
+                || (($type === 'erp_account') && ($action === 'remind') && (ws_erp_reminder_read($record_id)['key'] === 'already')));
         }
 
         if (($type === 'order') && ($action === 'update')) {
@@ -4971,6 +5027,8 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
     // A proposal of an assistant's job is marked with it (assist_jobs.php).
     $job_id = (int) ($request['assist_job_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
     $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
@@ -5046,6 +5104,10 @@ function ws_change_enum_label($type, $value)
     }
 
     // How a refund goes back, as the return's screen names it.
+    if (($type === 'return') && ($value === 'credit')) {
+        return lang('As store credit on the customer\'s account');
+    }
+
     if (($type === 'return') && in_array($value, array('driver', 'manual'), true)) {
         return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
     }
@@ -5712,6 +5774,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // (a role only an administrator, a page only in a folder they edit).
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
         $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
+
+        // Money received is shown to, and recorded by, who holds the cash right.
+        if (($type === 'erp_invoice') && ((string) $row['action'] === 'payment')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $sees = $sees && (ws_erp_payment_refused($viewer, $type, 'payment') === '');
+            $may = $may && $sees;
+        }
+
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
         $items = array();
@@ -5877,6 +5947,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         if ($sees && ($type === 'erp_account')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_account.php');
             $items = array_merge($items, ws_change_ea_card_rows($viewer, $fields));
+
+            if ($action === 'remind') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+                $items = ws_erp_reminder_rows($fields);
+            }
         }
 
         // What the press of a design change does, the pages of a bundle; what
@@ -5905,6 +5980,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // An invoice's amounts, or who is e-mailed and what.
         if ($sees && ($type === 'erp_invoice')) {
             $items = ws_erp_invoice_rows($row, $fields, $items);
+        }
+
+        if ($sees && ($row['status'] === 'pending') && ($type . ':' . $action === 'return:return_inv')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $items = ws_return_invoice_rows($viewer, ws_change_record('return', (int) $row['record_id']));
         }
 
         // For a new record that is not made yet, or a deleted one, the name
@@ -5972,6 +6052,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
             $warning = ($action === 'create') ? ws_return_open_warning($values, (int) $row['requested_by']) : ws_return_label_warning(ws_change_record('return', (int) $row['record_id']));
+        } elseif ($sees && $pending && ($type . ':' . $action === 'return:return_inv')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $warning = ws_return_invoice_warning($viewer, (array) ws_change_record('return', (int) $row['record_id']));
+        } elseif ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['method'] ?? '') === 'credit')) {
+            $warning = lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.');
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
@@ -5990,8 +6075,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
+        } elseif ($sees && $pending && (ws_ai_nk_message_warning($type, $values) !== '')) {
+            $warning = ws_ai_nk_message_warning($type, $values);
         } elseif ($sees && $pending && ($type === 'erp_account')) {
-            $warning = ws_change_ea_warning($viewer, $action, (int) $row['record_id'], $fields);
+            $warning = ($action === 'remind') ? ws_erp_reminder_warning() : ws_change_ea_warning($viewer, $action, (int) $row['record_id'], $fields);
         } elseif ($sees && ($board['warning'] !== '')) {
             $warning = $board['warning'];
         } elseif ($sees && ($action === 'delete')) {
@@ -6090,6 +6177,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'reply'   => lang('Reply'),
             'contact' => lang('Tie to a contact'),
             'label'   => lang('Create Return Label'),
+            'return_inv' => lang('Issue the return invoice'),
         );
 
         if (ws_order_document_is($type, $action)) {
@@ -6098,6 +6186,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $action_labels = array_map('current', ws_quote_words());
         } elseif ($type === 'erp_invoice') {
             $action_labels = array_map('current', ws_erp_invoice_words());
+        } elseif (($type === 'erp_account') && ($action === 'remind')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+            $action_labels = array_map('current', ws_erp_reminder_words());
         }
 
         $out[(int) $row[$by]][] = array(
@@ -6461,6 +6552,18 @@ function ws_change_apply_record_check($viewer, $change)
         }
 
         $record['seen'] = array_column($fields, 'seen', 'name');
+    } elseif (($type === 'erp_account') && ($action === 'remind')) {
+        // Compared at the send, under its lock (ws_erp_reminder_send()).
+        $record['seen'] = array_column($fields, 'seen', 'name');
+    }
+
+    if (($type === 'return') && ($action === 'return_inv')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+        $moved = ws_return_invoice_moved($change, $viewer, $record);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
     }
 
     // An Undo of a translation writes its texts back with their engines.
@@ -6594,6 +6697,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
+    // Nor what visitors read, written after private material was read.
+    if ($by_kind !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+        if (ws_content_rules_marked($change)) {
+            return $fail(lang('Private material may have been read for this change, so a person applies it, with the button on its card.'));
+        }
     }
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind
@@ -6919,7 +7031,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . lang('It may be undone on its card for 7 days.');
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {
@@ -7219,10 +7331,14 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         // Its money makes none, and its amount is not for the channel.
         $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
         $sentence = ws_order_document_sentence($action);
+    } elseif (($type === 'return') && ($action === 'return_inv')) {
+        $lines = array('<#invoice:' . (int) ($done['made']['id'] ?? 0) . '>');
+        $sentence = ws_order_document_sentence($action);
     } elseif (ws_change_document_is($type, $action)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
         $lines = array();
-        $sentence = ws_erp_invoice_words()[$action][2];
+        $sentence = (ws_erp_reminder_is($type, $action) ? ws_erp_reminder_words() : ws_erp_invoice_words())[$action][2];
     }
 
     // Neither whom a quote went to nor what was written to them.
@@ -7318,6 +7434,11 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         }
     }
 
+    // pg_order_refund_follow() writes the line of a refund it follows.
+    if (($type === 'order') && ($action === 'refund')) {
+        return array();
+    }
+
     return array('table' => $tables[$type], 'action' => (($type === 'order') && ($action === 'credit')) ? 'refund' : 'update');
 }
 
@@ -7356,6 +7477,16 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
  */
 function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false, $choices = array())
 {
+    if (!ws_message_pressed()) {
+        ws_message_pressed(true);
+
+        try {
+            return ws_change_write($viewer, $type, $action, $record, $values, $as_job, $choices);
+        } finally {
+            ws_message_pressed(false);
+        }
+    }
+
     $type = (string) $type;
     $action = (string) $action;
 
@@ -8473,6 +8604,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
  */
 function ws_change_write_erp_account($viewer, $action, $record, $values)
 {
+    if ($action === 'remind') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+
+        return ws_erp_reminder_send((int) ($record['id'] ?? 0), (array) ($record['seen']['reminder'] ?? array()));
+    }
+
     if (!function_exists('erp_account_save')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     }

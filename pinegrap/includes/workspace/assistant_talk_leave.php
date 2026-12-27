@@ -125,6 +125,7 @@ function ws_talk_leave_kinds()
         'note_group'     => 'may',
         'channel_note'   => 'asks',
         'note_word'      => 'asks',
+        'channel_message' => 'asks',
         // The person's own status, quiet hours and plan, set again as easily
         // (ai_plan_kinds.php).
         'own_status'      => 'may',
@@ -250,6 +251,12 @@ function ws_talk_leave_row_may($row, $types = null)
 {
     // A chain always asks the person, step by step.
     if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    if (ws_content_rules_marked($row)) {
         return false;
     }
 

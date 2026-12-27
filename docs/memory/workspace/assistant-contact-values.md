@@ -18,6 +18,10 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 - There a contact field reads `{"name": "email", "change": "changed"}`, or filled or emptied. The second assistant judges it by the instruction; the follow-up never replaces such a proposal without the value, as it would be lost.
 - `read_card` in a channel, and Claude's card endpoint: `ws_ai_card_told()`, the same way.
 
+## What does a refusal say there?
+- `ws_contact_values_refusal()`: an ellipsis for a value by its look, unless the refused call wrote it itself. Asked for every `propose_*` tool, the settling and writing of an answer, Claude's answer and a job's changes.
+- A value with no look of its own (a city, an address that is none) is left out where the sentence is made.
+
 ## What does a guest's reading leave out?
 - `ws_contact_values_read()` is asked at the one entrance of a model's tools (`ws_ai_permission_tool_run()`), in a job's brief and on Claude's record endpoint.
 - `read_record`, `search_records`: the listed fields and what stands in a text (`ws_contact_values_out()`).

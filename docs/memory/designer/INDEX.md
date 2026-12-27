@@ -915,6 +915,7 @@
 - designer-dialog-opener.md: A Modal or Offcanvas from the Components tab comes with the button that opens it (_sdPlaceDialogOpener); copy, paste and delete of the pair; issue #15350 [decision: here]
 - designer-document-to-page-drawing.md: The drawing of the "From a document" start (`document-to-page.md`): boards F1 what opens it, F2 the form, F3 the sections as rows
 - designer-document-to-page-rows-drawing.md: The "From a document" drawing, boards F4 to F6: a row's kind list, opened words, left out, moved; "Sort it for me" proposals (FD4); busy, refusals, cut short, 390 px
+- designer-empty-page-main.md: A Studio page with the design's header and footer around an empty main - when it counts as empty (the "This page is empty" box), a system widget as content, where a drop beside the main goes
 - designer-files-speed-census.md: Speed census of the visual designer and Files (2026-12-25): queries, CPU, time and bytes of each screen with 1 row and with 40 or more, what grows with the rows and the cut for each
 - designer-find-node-for-el.md: Resolve a canvas element to a node with _sdFindNodeForEl(id, el) and _sdAnyParent(node), not findNodeById, because shared component trees are separate.
 - designer-find-replace-scopes.md: The designer's Find and Replace window (DO25): This page, All pages and Code files, the list per page before Replace All, one undo step a page, pages left out and named, the matcher PGFindReplace
@@ -1086,6 +1087,7 @@
 - designer-preview-overview.md: Start file for the designer-preview-* files: what the designer's Preview is, which file holds the menu, links, page scripts and each part of "Preview as"
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
+- designer-preview-root-and-path.md: The Studio's Preview draws a shared component whose tree starts with a root node, and fills {path} and {software_directory} where the page does; who else reads that markup
 - designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
 - designer-preview-theme-file.md: The theme file (Settings → Theme file) in the Studio's Preview window and in what is drawn from the same document: where _sdPreviewDocHtml() writes it, and which callers carry it
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
@@ -1555,6 +1557,7 @@
 - prototype-page-whole.md: The Prototype view's selected page opened whole (PL3): the foot as a button, Show the whole page and Show less, the 6400 px limit, pinned viewport heights, the frames below moved, one open at a time [decision: decisions-made-product-78.md]
 - prototype-picture-check-numbers.md: The prototype canvas page picture check's measurements (PV7): both ways on a 41-page design, how and where each number was taken
 - prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures [decision: here]
+- prototype-picture-key.md: The key of a Prototype view page picture (_sdProtoPicInput(), _sdProtoPicLook()): the page's markup and its look, so a palette, look, font or stylesheet change draws it again
 - prototype-picture-opening.md: The Prototype view opening a large design (#15660): the pictures' markup built in idle slices, their widgets asked for in batches of twelve, what is kept while the design is open
 - prototype-pictures-alive.md: How many page pictures the Prototype view keeps alive: a cap that follows the zoom (fewer when each is large, none below 15 %, at most 48), applied when a move ends; #15688's figures
 - prototype-places.md: Where the Prototype view keeps a moved frame or chip: frames shared on the design in the tab layout's proto (#6232), the rest per browser; the twin normalisers; what Tidy up clears

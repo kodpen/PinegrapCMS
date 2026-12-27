@@ -84,7 +84,7 @@ function ws_ai_parity()
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
-            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work', 'workspace.claude.requests.questions'),
+            'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work', 'workspace.claude.requests.questions', 'workspace.claude.requests.added'),
             'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person', 'ask_to_watch_screen'),
         ),
         'pins' => array(
@@ -244,7 +244,7 @@ function ws_ai_parity()
         'staff' => array(
             'label'   => 'Users, sign-in and the site\'s security',
             'area'    => 'not_given',
-            'routes'  => array('users.*', 'auth.*', 'key_codes.*', 'privacy.*', 'site_log.*', 'audit_log.*', 'security_scan.*', 'system.*', 'launch.*'),
+            'routes'  => array('users.*', 'auth.*', 'key_codes.*', 'privacy.*', 'site_log.*', 'audit_log.*', 'security_scan.*', 'system.*', 'launch.*', 'workspace.site_keeper.*'),
             'tools'   => array(),
             'not_for' => 'security',
         ),

@@ -303,7 +303,7 @@ function test_page_cache_forms_address_refuses_what_is_not_the_page()
 
 function test_page_cache_forms_address_is_closed_while_the_setting_is_off()
 {
-	foreach (array('off' => array('setting' => ''), 'another value' => array('setting' => '2'), 'the page cache off' => array('ttl' => 0)) as $label => $change) {
+	foreach (array('off' => array('setting' => '0'), 'the page cache off' => array('ttl' => 0)) as $label => $change) {
 		$answer = page_cache_forms_run(page_cache_forms_request(array(), $change));
 		pg_assert_same(404, $answer['status'], $label);
 		pg_assert_same(false, strpos($answer['body'], 'token'), $label);
@@ -602,7 +602,7 @@ function test_page_cache_forms_question_that_stays()
 	pg_assert_same(array('captcha'), $mixed['reasons'], 'one of two forms is not marked');
 	pg_assert_same(array('captcha'), page_cache_forms_question_page(array('loose' => true))['reasons'], 'one that get_captcha_fields() did not draw');
 
-	$off = page_cache_forms_question_page(array('setting' => ''));
+	$off = page_cache_forms_question_page(array('setting' => '0'));
 	pg_assert_same(array(array('captcha'), $off['drawn']), array($off['reasons'], $off['taken']), 'the setting off');
 
 	pg_assert_true(pg_captcha_questions_gone('<p>x</p>', array('ab' => array('html' => 'x'))));
@@ -803,4 +803,29 @@ function test_page_cache_forms_drawn_form_leaves_no_trace()
 		$answer = page_cache_forms_run(array('door' => 'drawn', 'server' => array('REQUEST_METHOD' => $case[0]), 'session' => array('software' => array('token' => 't') + $case[1])));
 		pg_assert_same($case[2], $answer['forms'], $label);
 	}
+}
+
+// ── The setting ────────────────────────────────────────────────────────────
+
+// On wherever the page cache is: a site that never chose has no row. Turned
+// off by hand it stays off, which needs a row of its own.
+function test_page_cache_forms_is_on_until_it_is_turned_off()
+{
+	foreach (array('' => 200, '1' => 200, '0' => 404) as $row => $status) {
+		pg_assert_same($status, page_cache_forms_run(page_cache_forms_request(array(), array('setting' => (string) $row)))['status'], 'the row "' . $row . '"');
+	}
+
+	pg_assert_same(404, page_cache_forms_run(page_cache_forms_request(array(), array('setting' => '', 'ttl' => 0)))['status'], 'without the page cache');
+	pg_assert_contains("pg_config_text_save('page_cache_forms', \$on ? '1' : '0')", pg_test_function_source('pg_page_cache_forms_save'));
+}
+
+function test_page_cache_forms_speed_card()
+{
+	$card = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.php');
+	$save = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/settings/features.save.php');
+
+	pg_assert_contains('id="page_cache_forms" name="page_cache_forms" aria-describedby="page_cache_forms_help"', $card);
+	pg_assert_contains("(pg_page_cache_forms_chosen() ? ' checked=\"checked\"' : '')", $card);
+	pg_assert_same(false, strpos($card, 'Pages with a form, a cart'), 'the help no longer says that a form keeps a page out');
+	pg_assert_contains('if ($page_cache_forms_new !== pg_page_cache_forms_chosen()) {', $save, 'a save that turns nothing writes no row');
 }

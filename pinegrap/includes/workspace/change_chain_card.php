@@ -166,6 +166,8 @@ function ws_change_chain_marks($row, $types)
         if (ws_erp_invoice_mails_itself($row) !== '') {
             $keys[] = 'mail';
         }
+    } elseif (($type === 'erp_account') && ($action === 'remind')) {
+        $keys[] = 'mail';
     } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
@@ -212,10 +214,10 @@ function ws_change_chain_money($row)
         );
     }
 
-    if (((string) $row['record_type'] === 'order') && ((string) $row['action'] === 'credit')) {
+    if (((string) $row['record_type'] === 'order') && in_array((string) $row['action'], array('credit', 'refund'), true)) {
         return array(
             'amount' => ws_change_show('order', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
-            'where'  => lang('As store credit on the customer\'s account'),
+            'where'  => ((string) $row['action'] === 'credit') ? lang('As store credit on the customer\'s account') : lang('Back the way it was paid, through the payment service.'),
         );
     }
 
@@ -479,6 +481,7 @@ function ws_change_chain_does($step)
         'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
         'label'   => lang('the return label was created'),
+        'return_inv' => lang('issued'),
     );
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
@@ -490,6 +493,9 @@ function ws_change_chain_does($step)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
         $words = array_column(array_map('array_values', ws_erp_invoice_words()), 1);
         $words = array_combine(array_keys(ws_erp_invoice_words()), $words);
+    } elseif ((string) $step['action'] === 'remind') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+        $words['remind'] = ws_erp_reminder_words()['remind'][1];
     }
 
     // Several moves of one return would all read "changed".

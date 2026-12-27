@@ -616,6 +616,7 @@
     "Visitors are sent to a host the site does not otherwise use.": "Ziyaretçiler, sitenin başka hiçbir yerde kullanmadığı bir sunucuya yönlendiriliyor.",
     "Visitors book a time on this page.": "Ziyaretçiler bu sayfada randevu alır.",
     "Visitors by country": "Ülkeye göre ziyaretçiler",
+    "Visitors by kind": "Türe göre ziyaretçiler",
     "Visitors by landing page": "Giriş sayfasına göre ziyaretçiler",
     "Visitors by source": "Kaynağa göre ziyaretçiler",
     "Visitors by {var:1}": "{var:1} bazında ziyaretçi",

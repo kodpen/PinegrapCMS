@@ -97,7 +97,7 @@ function ws_change_named_kinds()
         'ad_region'         => array('scope' => 'design:read', 'label' => lang('Ad Region')),
         'calendar'          => array('scope' => 'calendars:read', 'label' => lang('Calendar')),
         'booking_staff'     => array('scope' => 'bookings:read', 'label' => lang('Staff member')),
-        'booking_service'   => array('scope' => 'bookings:read', 'label' => lang('Service')),
+        'booking_service'   => array('scope' => 'bookings:read', 'label' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         'booking_room'      => array('scope' => 'bookings:read', 'label' => lang('Room or device')),
         'contact_group'     => array('scope' => 'contact_groups:read', 'label' => lang('Contact Group')),
         // The shop.
@@ -169,6 +169,7 @@ function ws_change_named_fields()
         'mail_reply'           => array('conversation_id' => 'mail_conversation'),
         'mail_state'           => array('holder' => 'person'),
         'channel_file'         => array('parent_id' => 'message'),
+        'channel_message'      => array('message_id' => 'message'),
         'board_column'         => array('heir' => 'board_column'),
         'board_import'         => array('message_id' => 'message', 'members' => 'person'),
     );

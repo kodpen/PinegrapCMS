@@ -32,7 +32,7 @@ The plan's holder marks lines `free`; a line without the word waits. What each b
 - FJ5 (M) after FJ2 and AW3b: the area "Page design"; a page's content and design, a live page.
 - FJ6 (S) after FJ3: a document, a drafted post, a task, a scheduled action, one change for many records.
 - FJ7 (M) after FJ5: Claude as the job's assistant does the same.
-- FJ8 (S) after FJ6: the ready flows that write a post or add a product use it; Pinegrap AI's catalogue says what a job can make.
+- FJ8 (S) after FJ6: the ready flows that write a post use it; Pinegrap AI's catalogue says what a job can make.
 - FJ9 (S) after all, by the architect: topic files written, this plan deleted.
 
 Related: docs/memory/plans/assistant-windows-same-tools.md, docs/memory/plans/canvas-3d-drawings.md

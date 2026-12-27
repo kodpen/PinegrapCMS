@@ -24,8 +24,7 @@ module: design_frame
 - The other doors that make a page: `designer-page-doors-frame.md`.
 
 ## How do the empty page's starts work with a frame?
-- A page of shared components around an empty `main` counts as empty. The question and the three cards show, and "Add a section" and "From a document" fill the `main`. A page built from "Sketch it" takes the frame of the page it was started from, so a drawn header is not built a second time.
-- The cards' layer is 22: the link marks (20) and spacing handles (21) of the frame would draw over them.
+- `designer-empty-page-main.md`: when such a page counts as empty, where the first element goes.
 
 ## What does the Blocks list show?
 - "Page Header" and "Page Footer" list the design's own shared components first, the generic blocks after; which list a component goes to follows where the design's pages carry it.

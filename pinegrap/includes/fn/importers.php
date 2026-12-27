@@ -328,25 +328,86 @@ function pg_import_writer_load($kind)
 }
 
 /**
- * Why the writer of $kind would skip an item, '' when it would write it or
- * has no check of its own (pg_import_precheck_<kind>($item, $import) in its file):
- * the dry run and the run both ask it, so an item the run will refuse (an e-mail address or
- * a SKU the site holds already) is not counted as new.
+ * What the writer of $kind answers for an item it will not write, null when
+ * it would write it or has no check of its own
+ * (pg_import_precheck_<kind>($item, $import) in its file). The dry run and
+ * the run both ask it, so an item the run will refuse (an e-mail address or
+ * a SKU the site holds already) is not counted as new. A check gives the
+ * reason, which the run counts as skipped, or a writer's answer when the run
+ * counts it as failed.
  *
  * @param string $kind
  * @param array  $item
- * @param array  $import pg_import_get()
- * @return string
+ * @param array  $import pg_import_get(); in the dry run with 'check'
+ *                       (pg_import_check_state())
+ * @return array{result:string,id:int,reason:string}|null
  */
-function pg_import_precheck($kind, $item, $import = array())
+function pg_import_refusal($kind, $item, $import = array())
 {
     $check = 'pg_import_precheck_' . $kind;
 
     if (!pg_import_writer_load($kind) || !function_exists($check)) {
-        return '';
+        return null;
     }
 
-    return trim((string) call_user_func($check, $item, $import));
+    $refusal = call_user_func($check, $item, $import);
+    $refusal = is_array($refusal) ? $refusal : array('result' => 'skipped', 'reason' => $refusal);
+    $reason = trim((string) $refusal['reason']);
+
+    return ($reason === '') ? null : array('result' => $refusal['result'], 'id' => 0, 'reason' => $reason);
+}
+
+/**
+ * The reason of pg_import_refusal(), '' when the item would be written.
+ *
+ * @param string $kind
+ * @param array  $item
+ * @param array  $import
+ * @return string
+ */
+function pg_import_precheck($kind, $item, $import = array())
+{
+    $refusal = pg_import_refusal($kind, $item, $import);
+
+    return ($refusal === null) ? '' : $refusal['reason'];
+}
+
+/**
+ * What the dry run knows of the file so far, handed to the checks as the
+ * import's 'check': the posts the run will have made by now (posts, by
+ * pg_import_check_post()) and, from the first comment on, whether any form
+ * has a page that shows its records (item_page).
+ *
+ * @param array  $state the state before the item, empty at the start
+ * @param array  $item
+ * @param string $moment before the item is checked, or made: it will be written
+ * @return array{posts:array<string,bool>,item_page?:bool}
+ */
+function pg_import_check_state($state, $item = array(), $moment = 'before')
+{
+    $state += array('posts' => array());
+    $kind = (string) ($item['kind'] ?? '');
+
+    if (($moment === 'made') && in_array($kind, array('record', 'page'), true)) {
+        $state['posts'][pg_import_check_post($kind, (string) ($item['source_key'] ?? ''))] = true;
+    } elseif (($kind === 'comment') && !isset($state['item_page']) && pg_import_writer_load('comment')) {
+        $state['item_page'] = pg_import_comment_any_item_page();
+    }
+
+    return $state;
+}
+
+/**
+ * A post's name in the dry run's list, its key cut as import_items keeps it.
+ * Pure.
+ *
+ * @param string $kind record or page
+ * @param string $key  the source key
+ * @return string
+ */
+function pg_import_check_post($kind, $key)
+{
+    return $kind . ' ' . mb_substr(trim($key), 0, 191);
 }
 
 /**
@@ -1137,8 +1198,8 @@ function pg_import_write($import, $related, $item)
     try {
         if ($seen !== null) {
             $answer = array('result' => 'skipped', 'id' => 0, 'reason' => pg_import_seen_reason($seen), 'seen' => true);
-        } elseif (($refusal = pg_import_precheck($kind, $item, $import)) !== '') {
-            $answer = array('result' => 'skipped', 'id' => 0, 'reason' => $refusal);
+        } elseif (($refusal = pg_import_refusal($kind, $item, $import)) !== null) {
+            $answer = $refusal;
         } else {
             $answer = pg_import_writer_answer(call_user_func('pg_import_write_' . $kind, $item, $import));
         }
@@ -1365,6 +1426,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
     $stop = microtime(true) + max(1, (int) $budget);
     $marks = pg_import_marks_read(array_map('pg_import_mark_path', $related));
     $of = array();
+    $import['check'] = pg_import_check_state(array());
 
     while (microtime(true) < $stop) {
 
@@ -1381,7 +1443,12 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $item = $erased ? pg_import_erased_item((array) $item) : $item;
         $before = $erased ? null : pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
+        $import['check'] = pg_import_check_state($import['check'], $item);
         $refusal = $erased ? pg_import_erased_reason() : ($seen ? '' : pg_import_precheck($item_kind, $item, $import));
+
+        if (!$seen && ($refusal === '')) {
+            $import['check'] = pg_import_check_state($import['check'], $item, 'made');
+        }
 
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").

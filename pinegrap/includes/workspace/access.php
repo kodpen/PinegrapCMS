@@ -756,6 +756,20 @@ function ws_viewer_answers_others($rights)
 }
 
 /**
+ * A reader held to what a second person reads as well: an assistant's job
+ * for one person, done by the application of another (api_assist_jobs.php).
+ *
+ * @param array $both   owner (api_load_owner()), channel (read without the
+ *                      second one: the job's own, 0 for none)
+ * @param array $viewer ws_viewer() of the first
+ * @return array
+ */
+function ws_viewer_with($both, $viewer)
+{
+    return array('both' => array('viewer' => ws_viewer((array) $both['owner']), 'channel' => (int) $both['channel'])) + $viewer;
+}
+
+/**
  * May this person read the channel? For the reader of a request
  * (ws_ai_asker()): and may the answer draw on it.
  *
@@ -766,6 +780,10 @@ function ws_viewer_answers_others($rights)
 function ws_can_read_channel($rights, $channel)
 {
     if (!$rights['member'] || !is_array($channel)) {
+        return false;
+    }
+
+    if (isset($rights['both']) && ((int) $channel['id'] !== $rights['both']['channel']) && !ws_can_read_channel($rights['both']['viewer'], $channel)) {
         return false;
     }
 
@@ -991,6 +1009,11 @@ function ws_task_assignee_ids($task_id)
 function ws_can_see_task($rights, $task, $assignees = null)
 {
     if (!$rights['member'] || !is_array($task)) {
+        return false;
+    }
+
+    if (isset($rights['both']) && (((int) $task['channel_id'] <= 0) || ((int) $task['channel_id'] !== $rights['both']['channel']))
+        && !ws_can_see_task($rights['both']['viewer'], $task, $assignees)) {
         return false;
     }
 
