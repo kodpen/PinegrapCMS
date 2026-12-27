@@ -129,6 +129,7 @@ function ws_assist_reading_argument($tool)
 function ws_assist_reading_groups()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
 
     return array(
         'module' => array(
@@ -151,7 +152,7 @@ function ws_assist_reading_groups()
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
             'about' => 'e-mails',
-            'words' => array('gelen kutu', 'inbox', 'posta kutu', 'mailbox', 'e-postalar', 'e-mails', 'emails', 'yazışma', 'correspondence'),
+            'words' => ws_ai_mail_words(true),
         ),
         'messages' => array(
             'tools' => array('search_messages'),

@@ -193,6 +193,9 @@ function ws_change_types()
             'names'    => array('short_description', 'name'),
             // Asked of a person every time (ws_change_asks_always()).
             'asks'     => array('enabled'),
+            // The columns of the sale settings, which few requests are about:
+            // they and the guide are told when a call names one (ws_ai_change_later()).
+            'later'    => '__sale_',
             // Limits are the columns' own.
             'fields'   => array(
                 // Named as the product screen names them: the merchant's code, and

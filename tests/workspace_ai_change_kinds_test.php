@@ -157,6 +157,22 @@ function test_ws_ai_change_kinds_first_call_gets_the_rules()
 	pg_assert_same(null, ws_ai_change_kinds_test_gate(array('id' => 1, 'ai_steps' => 0), $none, array('product')), 'a flow\'s job and a request begun before were given every rule');
 }
 
+// A product starts without its long fields: the first call that names one is
+// given them, and only that once.
+function test_ws_ai_change_kinds_later_fields_are_told_by_the_call()
+{
+	$types = ws_change_types();
+	$later = ws_ai_change_later($types['product']);
+
+	pg_assert_true((count($later) > 0) && (count($later) < count($types['product']['fields'])), 'some of its fields');
+	pg_assert_same(array(), ws_ai_change_later($types['stock']), 'a kind that says none');
+
+	$state = array('change_kinds' => array('product'));
+	pg_assert_same(null, ws_ai_change_kinds_test_gate(array('ai_steps' => 0), $state, array('product'), array('price' => 50)), 'a field told at the start');
+	pg_assert_same('RULES OF product', ws_ai_change_kinds_test_gate(array('ai_steps' => 0), $state, array('product'), array($later[0] => 1))['rules'] ?? '', $later[0]);
+	pg_assert_same(null, ws_ai_change_kinds_test_gate(array('ai_steps' => 1), $state, array('product'), array($later[0] => 1)), 'the call after them');
+}
+
 function test_ws_ai_change_kinds_a_chain_and_a_bulk_change()
 {
 	$state = array('change_kinds' => array('product', 'task'));
