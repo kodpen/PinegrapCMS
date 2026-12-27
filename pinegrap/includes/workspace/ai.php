@@ -2957,7 +2957,7 @@ function ws_ai_proposed_line($state)
  */
 function ws_ai_asks_for_task($state)
 {
-    $request = (string) ($state['request'] ?? '');
+    $request = ws_talk_person_words($state['request'] ?? '');
 
     return (bool) preg_match('/\b(görev|gorev|task|to-?do|yapılacak|aufgabe|tâche|tarea)/iu', $request);
 }
@@ -5916,8 +5916,9 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         }
 
         // The notes pinned on the canvas ask too: the answer's language and
-        // the tools are chosen by their words as well.
-        $request_text = ws_talk_canvas_notes_beside($row, $request_text);
+        // the tools are chosen by their words as well. From here on the text
+        // is only judged, so the screen's line behind it is left out.
+        $request_text = ws_talk_canvas_notes_beside($row, ws_talk_person_words($request_text, $message['asked_place'] ?? ''));
         $asked = array_merge($asked, ws_talk_canvas_no_drawing($row, $request_text));
 
         // Claude in a channel draws in 3D with its request's routes.
@@ -6133,7 +6134,8 @@ function ws_ai_start($row)
 
     // A line that goes on with an earlier one (ai_request_asks.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
-    $state['groups_kept'] = ws_ai_groups_kept_of($row, $asker, $request_text);
+    // The lines before it and the screen it was asked on call for tools too.
+    $state['groups_kept'] = array_merge(ws_ai_groups_kept_of($row, $asker, $request_text), ws_talk_screen_groups(is_array($message) ? (string) ($message['asked_place'] ?? '') : ''));
 
     // The pictures of the asking message, the one it answers and those it
     // names go with the first turn (ai_images.php).
@@ -6763,6 +6765,7 @@ function ws_ai_tool_groups()
 function ws_ai_tool_groups_called($words, $task, $loaded, $groups = null)
 {
     $groups = ($groups === null) ? ws_ai_tool_groups() : $groups;
+    $words = ws_talk_person_words($words);
     $text = mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8');
     $called = $task ? array('change', 'task') : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');

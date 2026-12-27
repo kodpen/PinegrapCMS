@@ -1984,7 +1984,7 @@ function ws_voice_message_place_text($place)
  */
 function ws_voice_message_told($row, $channel, $words, $route = '')
 {
-    if (!preg_match('/sesli|ses (?:kay|mesaj|not)|voice|audio|sprach|vocal|vocaux|de voz/iu', (string) $words)) {
+    if (!preg_match('/sesli|ses (?:kay|mesaj|not)|voice|audio|sprach|vocal|vocaux|de voz/iu', ws_talk_person_words($words))) {
         return array();
     }
 

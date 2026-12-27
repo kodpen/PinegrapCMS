@@ -49,9 +49,10 @@ function ws_talk_context_sent($talk, $viewer, $turns)
         + (is_array($row) ? $row : array('id' => 0, 'message_id' => (int) $newest['id']));
     // While the request runs its state names the groups load_tools brought.
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
-    $state = array('request' => (string) $newest['words'], 'tools_loaded' => (array) ($state['tools_loaded'] ?? array()));
+    $state = array('request' => ws_talk_person_words($newest['words'], $newest['asked_on'] ?? ''), 'tools_loaded' => (array) ($state['tools_loaded'] ?? array()));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
-    $state['groups_kept'] = ws_ai_groups_kept($state['request'], array_reverse(array_column(array_slice($turns, 0, -1), 'words')));
+    $state['groups_kept'] = ws_ai_groups_kept($state['request'], array_reverse(ws_talk_rows_words(array_slice($turns, 0, -1), 'words')));
+    $state['groups_kept'] = array_merge($state['groups_kept'], ws_talk_screen_groups((string) ($newest['asked_on'] ?? '')));
 
     $count = function () use ($row, $state) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');

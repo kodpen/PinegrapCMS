@@ -12,6 +12,7 @@ description: Pinegrap AI is given propose_change whatever verb a request uses; h
 - Every sentence is one: a question mark, a question word, mi/mı, "list", "summarise", "show me", a greeting. A question no longer carries the group because it says fiyat, stok or price.
 - Doubtful takes the group: "Son siparişler", "Show the latest orders", and so do polite requests ("alabilir misin", "can you move").
 - Only Turkish and English are told apart. In another language a question mark says so, anything else takes the group; the text of a voice message is read by the same rule.
+- The screen's line behind the words is not read (`assistant-request-person-words.md`).
 
 ## What of the other groups that write?
 - Task, schedule, flow, design, live page, canvas, picture, post, document and voice are still called by their nouns: all of them would be nearly the whole tool list. `propose_change` covers forms, calendar events and orders.
