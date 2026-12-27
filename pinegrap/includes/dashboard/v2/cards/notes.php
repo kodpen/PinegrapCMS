@@ -65,6 +65,7 @@ function pg_dashboard_v2_card_notes($user, $period, $compare)
         return array('status' => 'error', 'message' => lang('Access denied'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $viewer = ws_viewer($user);
 
     pg_dashboard_v2_notes_move_stored($user, $viewer);

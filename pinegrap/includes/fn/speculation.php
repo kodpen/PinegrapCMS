@@ -448,6 +448,7 @@ function pg_speculation_localize(array $paths, $prefix, $prefix_path)
         return $paths;
     }
 
+    pg_tr_load();
     $out = array();
 
     foreach ($paths as $path) {

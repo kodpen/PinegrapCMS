@@ -722,6 +722,8 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			$owner = pg_load_user_row(api_webhook_hook_app($hook)['owner_user_id']);
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
 			return is_array($owner) ? ws_viewer($owner) : null;
 
 		});

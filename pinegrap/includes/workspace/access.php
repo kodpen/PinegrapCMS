@@ -703,6 +703,8 @@ function ws_answer_draws_on($place, $channel)
         return ($id > 0) && ($id === (int) $place['told']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
     $read = (($channel['kind'] ?? '') === 'thread') ? ws_thread_parent_channel($channel) : $channel;
 
     return is_array($read) && ((($read['kind'] ?? '') === 'public')

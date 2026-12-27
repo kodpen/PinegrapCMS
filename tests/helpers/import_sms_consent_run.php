@@ -139,7 +139,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/wix.php');
 // the framework's own loading of it is left out.
 eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
 foreach (array('privacy_imports', 'importers') as $module) {
-	eval('?>' . preg_replace('/^\s*require_once\((?:\$file|PG_FUNCTIONS_DIR \. \'\/includes\/fn\/(?:importers|privacy_imports)\.php\')\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
+	eval('?>' . preg_replace('/^\s*require_once\((?:\$file|PG_FUNCTIONS_DIR \. \'\/includes\/(?:fn\/(?:importers|privacy_imports)|import\/write_contact)\.php\')\);$/m', '', str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'))));
 }
 
 pg_sms_site_country((string) $argv[1]);

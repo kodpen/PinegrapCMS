@@ -333,6 +333,8 @@ function pg_design_ai_tab_records($row, $viewer_id, $line = null)
         $viewer = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
         $talk = $viewer ? ws_channel((int) $row['channel_id']) : null;
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
         if (!ws_channel_is_assistant_talk($talk) || !ws_can_read_channel($viewer, $talk)) {
             return null;
         }

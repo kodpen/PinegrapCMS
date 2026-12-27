@@ -1788,7 +1788,14 @@ function ws_ai_test_site($row = array(), $set = null)
         $on = (bool) $set;
     }
 
-    return $on && ((int) ($row['id'] ?? 0) === 0);
+    if (!$on || ((int) ($row['id'] ?? 0) !== 0)) {
+        return false;
+    }
+
+    // Every line that asks goes on in the test's own file.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+
+    return true;
 }
 
 /**
