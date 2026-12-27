@@ -229,6 +229,16 @@ function ws_keeper_plan_cut_new($allowed, $plan, $holder)
             }
         }
 
+        // What this person turned on reaches no further than their own rights.
+        if ($duty['outside_texts'] && (!$was || !$was['outside_texts'])) {
+            $own = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holder)['duties'][0];
+
+            if (array_keys($own['areas'], 'apply', true) !== array_keys($duty['areas'], 'apply', true)) {
+                $duty['outside_texts'] = false;
+                $duty['notes'][] = array('code' => 'right', 'about' => 'outside_texts');
+            }
+        }
+
         $one = ws_keeper_plan_cut(ws_keeper_plan(array('duties' => array($duty)) + $plan), $holds);
         $plan['duties'][$at] = $one['duties'][0];
     }

@@ -6709,6 +6709,25 @@ function ws_change_job_pictures($change)
 }
 
 /**
+ * Is this one of the changes asked of a person every time that the Site
+ * keeper writes itself, because its permission names it (ws_keeper_writes())?
+ *
+ * @param array  $change  ws_ai_changes row
+ * @param string $by_kind ws_change_apply()'s
+ * @return bool
+ */
+function ws_change_keeper_writes($change, $by_kind)
+{
+    if ($by_kind !== 'assist') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_writes($change);
+}
+
+/**
  * Applies a proposed change, in the name of the person who asked for it.
  *
  * @param array $viewer
@@ -6764,7 +6783,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // permission somebody gave for good, which its decision names.
     $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
 
-    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
+    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -6802,7 +6821,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if (($by_kind !== '') && ($type === 'form')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
-        if (ws_change_form_row_finishes($change)) {
+        if (ws_change_form_row_finishes($change) && !ws_change_keeper_writes($change, $by_kind)) {
             return $fail(lang('Only a person applies this change, with the button on its card.'));
         }
     }
