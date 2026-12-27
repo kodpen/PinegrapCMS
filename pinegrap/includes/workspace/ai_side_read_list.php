@@ -35,7 +35,7 @@ define('WS_SIDE_READ_NOTE', 200);
 /** What the reader is told of its notes once the records are out of sight. */
 define('WS_SIDE_READ_STANDS', 'They stand: do not take them back.');
 
-/** The fields one list may be read with. */
+/** The fields one pass of a list reads; the others asked for are named. */
 define('WS_SIDE_READ_FIELDS', 12);
 
 /**
@@ -270,7 +270,7 @@ function ws_side_read_fields_asked($given)
         }
     }
 
-    return array_slice(array_values(array_unique(array_filter($names, 'strlen'))), 0, WS_SIDE_READ_FIELDS);
+    return array_values(array_unique(array_filter($names, 'strlen')));
 }
 
 /**
@@ -396,6 +396,26 @@ function ws_side_read_list_open($read, &$aside, $before, $name, $args, $until)
         return is_scalar($value) ? (string) $value : '';
     }, $page['rows'][0]), true);
     $columns = array_map('strval', array_keys($paths));
+    $over = array();
+
+    // Too many for one pass: those not read yet come first, and the rest is told.
+    if ((count($asked) > WS_SIDE_READ_FIELDS) && !$found['unknown']) {
+        $gone = array_reduce((array) $before, function ($lists, $done) {
+            return array_merge($lists, (array) ($done['lists'] ?? array()));
+        }, (array) ($aside['lists'] ?? array()));
+        $gone = ws_side_read_passes($gone, $key, $skip);
+        $unread = array_values(array_filter($asked, function ($name) use ($paths, $record, $label, $gone) {
+            $of = ws_side_read_fields_found(array($name), array_keys($paths), $record);
+
+            return (bool) ws_side_read_unread(array_diff(array_merge($of['list'], $of['record']), array('id', (string) $label)), $gone);
+        }));
+
+        if ($unread) {
+            $over = array_slice($unread, WS_SIDE_READ_FIELDS);
+            $found = ws_side_read_fields_found(array_slice($unread, 0, WS_SIDE_READ_FIELDS), array_keys($paths), $record);
+        }
+    }
+
     $new = array_values(array_diff($asked ? array_merge($found['list'], $found['record']) : $columns, array('id', (string) $label)));
     $passes = $found['unknown'] ? array() : ws_side_read_passes($aside['lists'] ?? array(), $key, $skip);
 
@@ -433,7 +453,7 @@ function ws_side_read_list_open($read, &$aside, $before, $name, $args, $until)
     }
 
     $list = array('key' => $key, 'name' => $name, 'kind' => $kind, 'args' => $args, 'type' => $type, 'fields' => $found['list'], 'record' => $found['record'],
-        'cursor' => '', 'offset' => 0, 'pass' => $skip, 'from' => $skip, 'want' => $want, 'total' => $page['total'], 'looked' => 0, 'ids' => array(), 'end' => '');
+        'cursor' => '', 'offset' => 0, 'pass' => $skip, 'from' => $skip, 'want' => $want, 'total' => $page['total'], 'looked' => 0, 'ids' => array(), 'end' => '', 'over' => $over);
 
     if (!$asked) {
         $rows = array_map('ws_side_read_lean', array_slice($page['rows'], $skip, ($want > 0) ? $want : null));
@@ -464,7 +484,10 @@ function ws_side_read_list_open($read, &$aside, $before, $name, $args, $until)
 
     $aside['list'] = $list;
 
-    return array_filter(array('note' => $page['note'])) + ws_side_read_hand($read, $aside, $until, true);
+    return array_filter(array(
+        'note'            => $page['note'],
+        'left_out_fields' => $over ? implode(', ', $over) . ': only ' . WS_SIDE_READ_FIELDS . ' fields at a time. Go through this list first, then call it again with these where the question needs them.' : '',
+    )) + ws_side_read_hand($read, $aside, $until, true);
 }
 
 /**
@@ -608,7 +631,7 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
         return ws_side_read_list_done($aside);
     }
 
-    return array_filter(array('list' => $list['kind'], 'looked_at_before_these' => $list['looked'], 'in_all' => $list['total']), 'strlen') + array(
+    return array('list' => $list['kind'], 'looked_at_before_these' => $list['looked']) + (($list['total'] !== null) ? array('in_all' => $list['total']) : array()) + array(
         'rows' => $rows,
         'now'  => 'Call note_found with every one of these ' . count($rows) . ' rows that matters to the question; ' . (($list['end'] === '') ? 'the next rows come as its answer' : 'they are the last') . '.'
             . ($first ? ' Judge each row by itself. Keep the notes short: they are what is left of the rows.' : ''),
@@ -723,6 +746,7 @@ function ws_side_read_list_done(&$aside)
     ws_side_read_list_close($aside, $list);
 
     return array('done' => ws_side_read_looked(end($aside['lists'])), 'noted' => count((array) ($aside['found'] ?? array())))
+        + (!empty($list['over']) ? array('not_read_yet' => implode(', ', $list['over'])) : array())
         + array('now' => 'You wrote your notes while the rows lay before you: they stand as they are, neither to be taken back nor read again. Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them. The assistant gets your notes one by one beside it: do not repeat them, say what they come to.');
 }
 

@@ -426,3 +426,44 @@ function test_the_notes_stand_when_the_rows_are_put_away()
 	$folded = ws_side_read_folded(array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'found' => array('products:1' => array('id' => '1', 'is' => '', 'note' => 'odd'))));
 	pg_assert_contains('They stand', $folded['messages'][2]['content']);
 }
+
+// Twelve at once: the others are named with the rows, and stand first in the next pass.
+function test_fields_after_the_twelfth_are_told_and_read_in_a_second_pass()
+{
+	$first = array('name', 'price', 'short_description', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'a10', 'refund_status', 'notes');
+	$read = function ($name, $args) use ($first) {
+		return array('read' => array('data' => array(array('id' => 1) + array_fill_keys($first, 'x')), 'next_cursor' => ''));
+	};
+	$aside = array('messages' => array());
+	$open = function () use ($read, &$aside, $first) {
+		return ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => $first), time() + 60);
+	};
+
+	// A list that tells no total writes no warning.
+	$warned = array();
+	set_error_handler(function ($level, $text) use (&$warned) {
+		$warned[] = $text;
+
+		return true;
+	});
+	$told = $open();
+	restore_error_handler();
+	pg_assert_same(array(), $warned);
+	pg_assert_true(!array_key_exists('in_all', $told));
+
+	pg_assert_same('a10', array_slice(array_keys($told['rows'][0]), -1)[0]);
+	pg_assert_contains('refund_status, notes', $told['left_out_fields'], 'the name is not counted: each row brings it');
+	pg_assert_contains('12 fields at a time', $told['left_out_fields']);
+
+	// The rows are put away, so the end of the pass says it again.
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_same('refund_status, notes', $done['not_read_yet']);
+
+	// The same call again reads what was left out, first.
+	$told = $open();
+	pg_assert_same(array('id', 'is', 'refund_status', 'notes'), array_keys($told['rows'][0]), 'and not the twelve again');
+	pg_assert_true(!isset($told['left_out_fields']));
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_true(!isset($done['not_read_yet']));
+	pg_assert_contains('You went through this list already', $open()['error']);
+}
