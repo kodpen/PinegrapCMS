@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Whether Claude's key works for its requests alone.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+
 // An application's agent that works only on what it is asked.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
 
@@ -805,6 +808,8 @@ function ws_api_claude_asker_stop($route, $params)
         return;
     }
 
+    ws_api_claude_proposal_stop($route);
+
     if (!in_array('request', array_column((array) $route['params'], 'name'), true) || (ws_api_asked_key() === '')) {
         return;
     }
@@ -812,7 +817,7 @@ function ws_api_claude_asker_stop($route, $params)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_wider.php');
 
     if ($named <= 0) {
-        if (ws_api_claude_general_memory($route, $params)) {
+        if ((ws_api_claude_unnamed_place() !== null) && ws_api_claude_general_memory($route, $params)) {
             api_fail(404, 'not_found', ws_api_claude_request_text());
         }
 
@@ -889,6 +894,10 @@ function ws_api_claude_asker_reads($route, $named)
     $job = ws_assist_api_job();
 
     if (($named <= 0) && !$job) {
+        if (!ws_api_claude_site_work($route) && (ws_api_claude_unnamed_place() !== null)) {
+            api_fail(404, 'not_found', ws_api_claude_request_text());
+        }
+
         return;
     }
 
@@ -920,6 +929,37 @@ function ws_api_claude_asker_reads($route, $named)
 
     api_current_app(array('owner' => $asker) + $app);
     api_current_scopes($scopes);
+}
+
+/**
+ * Whether a route is no reach into the site's records but the work the site
+ * hands Claude outside a request - the translations queue, a page's proposal
+ * and a drawing for one - or what a key reads about itself and the site's
+ * set-up. The Workspace has its own rule. Pure.
+ *
+ * @param array $route
+ * @return bool
+ */
+function ws_api_claude_site_work($route)
+{
+    return ((string) $route['scope'] === '')
+        || (bool) preg_match('#^/(workspace/|meta$|translations/jobs(/|$)|design/pages/\{id\}/proposals$|files/drawings(/|$))#', (string) $route['path']);
+}
+
+/**
+ * Claude's key writes no record of the site itself: a change is proposed in
+ * the answer and pressed by the person who asked, who needs the right for
+ * that record. A key as before the update still writes them.
+ *
+ * @param array $route
+ */
+function ws_api_claude_proposal_stop($route)
+{
+    if (ws_api_claude_site_work($route) || !ws_api_is_claude() || !ws_api_claude_key_narrow()) {
+        return;
+    }
+
+    api_fail(403, 'proposal_only', lang('Claude changes a record of the site only by proposing it: send it in changes of POST /workspace/claude/requests/{id}/answer, and the person who asked applies it.'));
 }
 
 /**
@@ -1007,11 +1047,26 @@ function ws_api_claude_rehearsed($route, $params, $person)
 /**
  * What a general call of Claude's key reaches when it names no request: the
  * public channels alone. The one place this rule stands in; null leaves
- * such a call the whole reach of the application's owner.
+ * such a call the whole reach of the application's owner, as on a site whose
+ * key is as before the update (claude_key_reach.php).
  *
  * @return array|null as ws_ai_answer_place(), with request and claude
  */
 function ws_api_claude_unnamed_place()
+{
+    if ((ws_api_asked_key() === 'claude') && !ws_api_claude_key_narrow()) {
+        return null;
+    }
+
+    return ws_api_claude_open_place();
+}
+
+/**
+ * The place of what everybody in the team reads.
+ *
+ * @return array as ws_ai_answer_place(), with request and claude
+ */
+function ws_api_claude_open_place()
 {
     $agent = (ws_api_asked_key() === 'claude') ? null : ws_api_asked_agent();
 

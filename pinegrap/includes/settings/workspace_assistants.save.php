@@ -14,7 +14,7 @@
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
  * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
- * ws_ai_design_give), an agent's (ws_agent_delete),
+ * ws_ai_design_give), an agent's (ws_agent_delete, ws_agent_asked_on),
  * a request row's (ws_agent_request_cancel, _retry,
  * _knock, value the request's id) or the MCP servers card's (ws_mcp_save,
  * ws_mcp_tools, ws_mcp_refresh, ... read by ws_mcp_settings_pressed()).
@@ -295,12 +295,14 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
 }
 
 // An agent's Delete, and a request row's buttons.
-$ws_value = post_value('ws_agent_delete');
+foreach (array('agent_delete', 'agent_asked_on') as $ws_action) {
+    $ws_value = post_value('ws_' . $ws_action);
 
-if (($ws_value !== null) && is_scalar($ws_value)) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+    if (($ws_value !== null) && is_scalar($ws_value)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 
-    ws_agents_settings_act($ws_viewer, 'agent_delete', (int) $ws_value, $liveform, $ws_warn);
+        ws_agents_settings_act($ws_viewer, $ws_action, (int) $ws_value, $liveform, $ws_warn);
+    }
 }
 
 foreach (array('agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $ws_action) {
@@ -333,7 +335,7 @@ foreach (array('claude', 'ai') as $ws_agent) {
 
 // The Claude card's button that asked for this save: the rest of the pane is
 // saved by now, so a refusal is a warning.
-foreach (array('claude_test', 'claude_key_create', 'claude_key_reset') as $ws_action) {
+foreach (array('claude_test', 'claude_key_create', 'claude_key_reset', 'claude_key_narrow') as $ws_action) {
     if (post_value('ws_' . $ws_action) !== null) {
         ws_claude_settings_post($ws_viewer, $ws_action, $liveform, $user, true);
         break;

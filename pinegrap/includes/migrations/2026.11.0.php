@@ -431,6 +431,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
 	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
+	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 
 }
 
@@ -16026,5 +16027,46 @@ function upgrade_2026_11_0_talks_of_gone_accounts() {
 	if ($count > 0) {
 		install_note(lang(array('string' => 'Workspace: the conversations with assistants of deleted accounts are deleted for good by the scheduled job. Conversation spaces found: {var:1}.', 'vars' => $count)));
 	}
+
+}
+
+// 11.0.446 - Claude's key works for Claude's requests alone from the moment
+// an application is chosen (includes/workspace/claude_key_reach.php). A site
+// that has one chosen keeps its key as it was: its application's id goes into
+// the config_text row, once. A site without a choice gets no row, and one
+// that is there, a later choice or the administrator's button, stays.
+function upgrade_2026_11_0_ws_claude_key_before() {
+
+	if (!install_table_exists('config_text') || !install_column_exists('config', 'ws_claude_app_id')) {
+
+		install_skipped('config_text does not exist, skipped');
+
+		return;
+
+	}
+
+	$app_id = (int) db_value("SELECT ws_claude_app_id FROM config LIMIT 1");
+
+	if ($app_id <= 0) {
+
+		install_skipped('no application is chosen for Claude, skipped');
+
+		return;
+
+	}
+
+	if (db_value("SELECT name FROM config_text WHERE name = 'ws_claude_key_before'")) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ws_claude_key_before')));
+
+		return;
+
+	}
+
+	db("INSERT INTO config_text (name, value) VALUES ('ws_claude_key_before', '" . $app_id . "')");
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'config_text ws_claude_key_before')));
+
+	install_note(lang('Claude\'s key reaches what it did before. System Status says how to set it to work for Claude\'s requests alone.'));
 
 }

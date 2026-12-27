@@ -2757,7 +2757,7 @@ function ws_claude_js_strings()
  * a new secret.
  *
  * @param array    $viewer
- * @param string   $action claude | claude_test | claude_key_create | claude_key_reset
+ * @param string   $action claude | claude_test | claude_key_create | claude_key_reset | claude_key_narrow
  * @param liveform $liveform
  * @param array    $user   validate_user(): whose rights cap a key made here
  * @param bool     $after_save the Site Settings dialog ran a button after its
@@ -2789,6 +2789,12 @@ function ws_claude_settings_post($viewer, $action, $liveform, $user, $after_save
 
     if (($action === 'claude_key_create') || ($action === 'claude_key_reset')) {
         ws_claude_key_post($action, $liveform, $user, $username, $refuse);
+        return;
+    }
+
+    if ($action === 'claude_key_narrow') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+        ws_claude_key_narrow_post($liveform, $username, $refuse);
         return;
     }
 
@@ -2919,6 +2925,15 @@ function ws_claude_settings_save($input)
         return array('refused' => $refused);
     }
 
+    // A newly chosen application's key works for Claude's requests alone.
+    if ((int) $input['app_id'] !== (int) ws_claude_config(true)['app_id']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+
+        if (!ws_claude_key_narrow_write()) {
+            return array('refused' => array('app_id' => lang('The setting could not be saved. Please try again.')));
+        }
+    }
+
     $sets = array(
         "ws_claude_enabled = '" . ($input['enabled'] ? 1 : 0) . "'",
         "ws_claude_app_id = '" . (int) $input['app_id'] . "'",
@@ -3007,6 +3022,14 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
 
         if (empty($scopes)) {
             $refuse(lang('Claude\'s key needs writing in the Workspace and the Tasks, which your account cannot hand on.'));
+            return;
+        }
+
+        // A new key works for Claude's requests alone.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+
+        if (!ws_claude_key_narrow_write()) {
+            $refuse(lang('The setting could not be saved. Please try again.'));
             return;
         }
 
@@ -3147,6 +3170,13 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
 
     if ($config['hold_until'] > time()) {
         $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => pg_short_time_text($config['hold_until']))), 'prompt' => false);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+    $reach = ws_claude_key_notice();
+
+    if ($reach !== null) {
+        $notices[] = $reach;
     }
 
     // The grey line beside the buttons: the newest request and how it stands.
@@ -3299,11 +3329,15 @@ function ws_claude_row_html($v)
 
     $notices = '';
 
+    $tones = array('danger' => 'danger', 'info' => 'primary');
+
     foreach ((array) $v['notices'] as $notice) {
+        $press = $admin ? ($notice['press'] ?? null) : null;
         $notices .= '
-                <div class="alert theme-' . (($notice['tone'] === 'danger') ? 'danger' : 'warning') . ' small py-3 d-flex flex-wrap align-items-center gap-3">
+                <div class="alert theme-' . ($tones[$notice['tone']] ?? 'warning') . ' small py-3 d-flex flex-wrap align-items-center gap-3">
                     <span class="ws-grow">' . h($notice['text']) . '</span>'
-                    . (!empty($notice['prompt']) ? $drawer('pgset-ws-claude-setup', 'bi-arrow-repeat', lang('Show the new prompt')) : '') . '
+                    . (!empty($notice['prompt']) ? $drawer('pgset-ws-claude-setup', 'bi-arrow-repeat', lang('Show the new prompt')) : '')
+                    . ($press ? $button($press['action'], 'pg-button pg-button-quiet pg-button-sm', h($press['label']), $press['confirm']) : '') . '
                 </div>';
     }
 
@@ -3329,7 +3363,7 @@ function ws_claude_row_html($v)
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
                             ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
-                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
+                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('A new choice works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
                             }, $form !== null) . '

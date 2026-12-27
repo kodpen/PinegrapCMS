@@ -278,7 +278,7 @@ function ws_api_requests_refs($viewer, $texts, $read, $people = array())
     // Such a key's queue holds requests of several places: a tag is named as
     // everybody may read it; the brief names the place's own.
     if (ws_api_asked_key() !== '') {
-        $viewer = array('answers_in' => ws_api_claude_unnamed_place()) + $viewer;
+        $viewer = array('answers_in' => ws_api_claude_open_place()) + $viewer;
     }
 
     // Read once for all the requests, by the same reader.
