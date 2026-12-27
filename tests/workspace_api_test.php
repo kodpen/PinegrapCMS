@@ -36,9 +36,10 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+// The handlers of the module's own routes that a call loads by their route.
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/agent_request_records.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
@@ -50,10 +51,6 @@ function test_ws_api_routes_reach_a_handler()
 	foreach (ws_api_routes() as $route) {
 		pg_assert_false(isset($ids[$route['id']]), $route['id'] . ' is declared once');
 		$ids[$route['id']] = true;
-
-		if (api_route_file($route['id']) !== '') {
-			api_route_load($route);
-		}
 
 		pg_assert_true(function_exists($route['handler']), $route['id'] . ': ' . $route['handler'] . '() exists');
 		pg_assert_true(in_array($route['scope'], array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'memory:read', 'memory:write', 'workspace:screen'), true), $route['id'] . ' asks for one of the module\'s scopes');
