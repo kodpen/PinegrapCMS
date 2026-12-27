@@ -1396,6 +1396,7 @@
 - tax-named-parts.md: The named taxes of a tax zone (GST + QST, CGST + SGST) and the amount of each on an order: the two tables, the one module that reads and writes them, how a tax and a refund are split
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]
 - tax-rate-changed-hunt.md: Bug hunt of a shop whose tax rate goes from 18 to 20 mid-month (PR #18554, 2026-12-23): marketplaces told of the new tax, the counter sale asks before a moved total; what read clean, what was left
+- tax-report-exchanges.md: How the Tax Report takes back the tax of goods exchanged for others: as a return of the first order, line by line, on the day the exchange order was made; a cancelled exchange counts nothing
 - tax-report-orders.md: The Tax Report (Commerce, tax_report.php): tax charged and given back over the orders by country, tax name and rate, for GST and QST returns; which orders, which day a refund stands on, CSV, speed
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
 - tax-zones-hunt.md: Bug hunt of the tax zone screens, the EU rates, the One-Stop Shop Report, the cart's tax estimate and a product's tax class and rate (2026-12-11): four faults fixed, what read clean

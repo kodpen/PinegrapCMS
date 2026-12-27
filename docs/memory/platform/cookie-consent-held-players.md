@@ -21,7 +21,7 @@ module: consent_players, consent
 - `pg_consent_walk()` reads the tags: nothing in a comment, a script's text, `<template>`, `<noscript>`, `<textarea>`, `<title>` or `<style>` is touched; holding twice changes nothing.
 
 ## What about the full-page cache?
-- A page is stored and served only without a `pg_consent` cookie, so a stored page is always the held one. One that still reaches a visitor who allowed the category starts its players from the stored answer.
+- While the page cache is on every page holds its players, whatever the visitor answered; the browser starts the allowed ones (`page-cache-consent-answer.md`). With it off a page drawn for a yes holds none.
 
 ## What is not covered?
 - A page that returns early from `get_page_content()` (line 816, before the notice) has no notice.

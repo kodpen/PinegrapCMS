@@ -530,6 +530,8 @@
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
+- page-cache-cart-forms.md: Add to Cart, back-in-stock and currency forms on a page of the page cache (PR #21797): which forms are marked, the small page "One more step" without scripts, form.submit() of the currency list
+- page-cache-consent-answer.md: A visitor who answered the cookie notice gets the kept page: one copy, drawn as unanswered; the head's line and pg_consent.js read the answer's cookie
 - page-cache-customer-posts.md: Which POST of a signed-in customer empties the page cache and which does not: the list of cart and checkout scripts, what a sale, a cancellation or a comment marks itself, the test a new script fails
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
 - page-cache-feeds.md: Page cache and RSS feeds (?rss=true): a public feed is kept like a page and answers 200 and 304 without being built; which feed, for how long, what is never kept, why get_page.php reads it
@@ -721,6 +723,7 @@
 - theme-activation-page-styles.md: What turning a theme file on or off does to the pages' styles: preview_styles rows per theme and device type, written when it goes off (replaced or turned off alone), applied when it comes on
 - three-branches-hunt.md: Bug hunt of a business with three branches (#19083): map cards, "Near me" and bookings past midnight fixed; what read clean; four issues that need a decision
 - town-hall-week-hunt.md: Bug hunt of a small town hall's week (2026-12-23, #19309): a notice that ends by itself, a replaced tender document, a request between departments, minutes in the search; fixed, clean, left
+- translation-run-session-release.md: Translations screen: a running translation, a scan, a browser engine's batches and a CSV import let go of the session first, so the panel does not wait up to 20 seconds (#21792)
 - turn-of-the-year-hunt.md: Bug hunt of the turn of the year (2026-12-22): days of another year shown without their year, the expense years; how the clock was moved, what read clean, what was left
 - two-sites-become-one-hunt.md: Bug hunt along one story (2026-12-23): a company buys another and takes its site into its own; imports, redirects, merging and taking an import back, and what falls between them
 - unsplash-access-key.md: The Unsplash access key: kept as the client_id of the connect_apps row "unsplash", typed on its page of Connections, read by pg_unsplash_key(); the constant UNSPLASH_ACCESS_KEY is no longer read [decision: here]

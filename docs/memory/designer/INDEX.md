@@ -344,6 +344,7 @@
 - design-leftovers-hunt.md: Bug hunt of what a deleted design takes to the Recycle Bin besides its pages (2026-12-06): a pop-up's component, the designs home reading every tree per design; what read clean
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address [decision: decisions-made-product-198.md, decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
+- design-preview-forms.md: The forms of a template's preview and tour: Send, or Enter in a field, says that nothing is sent; office use only fields are left out as on the site; what is still drawn otherwise
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
 - design-template-account-bookings.md: My Account of every shipped template with the booking widget lists the visitor's online bookings (section `bookings`), apart from the template's own requests; the test that asks it of a new template
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
@@ -849,6 +850,7 @@
 - designer-canvas-overview.md: Start file for the designer-canvas-* files: the canvas, its width buttons, Dark, Animations, context bar and element toolbar, the rules that bind it, which file holds what
 - designer-canvas-page-parity.md: Canvas vs published page of a Bootstrap design: width buttons give the canvas their width, Bootstrap rules rebuilt across wrappers, sd-fx-fit, what still differs on purpose.
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
+- designer-canvas-script-start.md: How the designer canvas starts a design's own scripts as the published page does: linked, then inline, then modules; readyState, DOMContentLoaded and load held until all have run; what is left out
 - designer-canvas-selector-bridge.md: Canvas selector bridge for designs on their own framework: rules rewritten across .sd-wrap, only rules whose classes are on the page, flat selector lists instead of :is(), one place that rewrites.
 - designer-canvas-style-designer.md: style_designer.js canvas rules: widget tree root, lockstep cfg, table loop areas, the two wrapper models (IFRAME_CSS, measuring, chrome, column padding, margins), express order frame, cycle guard.
 - designer-canvas-theme-order.md: Where the canvas puts the design's theme file (#sd-custom-theme) among the stylesheets, as the live page does, and what keeps it there when the design opens or its assets change
@@ -1744,6 +1746,7 @@
 - studio-assistant-drawing.md: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b0856fee): which board belongs to which step SA1 to SA13, what it fixes for the tab, the writing box, proposals, checks, the Console [decision: decisions-made-product-204.md]
 - studio-assistant-looks-back.md: An assistant reads the page with its own changes (read_page), runs check_design and mends what is found within two rounds; the list's lines; Claude's look and replaces (PR #21578)
 - studio-assistant-overview.md: Start file of the studio-assistant-* cluster: which file holds which part of the Studio Assistant's proposals, checks and permission; the whole Assistant is designer-assistant-overview.md
+- studio-assistant-page-css-cascade.md: Where css_add writes a changed value of a page's own CSS: unchanged values left out, when a later rule outweighs it, never past the selector's own @media rule, the card's line (#21790)
 - studio-assistant-page-css.md: An assistant's change of a page's own CSS: css_add adds rules, css replaces all only with the css_hash of what stands, what counts as read, the card's lost rules, Apply after a change (PR #21686)
 - studio-assistant-permission.md: An assistant whose application lacks Page design: the picker's line and "Give the permission", the settings rows' warning, who may give it, the Site Log line (SA7b) [decision: decisions-made-product-207.md]
 - studio-assistant-replace-place.md: Find and replace and "Place a component" as Assistant operations (SA6): replace_text_many and its hits, place_component (block, shared component, My library entry), find_components
@@ -1788,6 +1791,7 @@
 - token-dictionary.md: System widget token namespaces (bare vs __ prefix), shared cart vocabulary, where token names may appear, old names kept as aliases, raw-HTML key escaping, row id uniquify, check_bindings.php.
 - town-hall-winter-hunt.md: Bug hunt of a small town hall's winter on the City Hall template in Spanish and Catalan (2026-12-25, #20476): reports, permits with a fee, dated notices, the year's figures; fixed, clean, left
 - town-library-hunt.md: A town library's autumn walked step by step (catalogue, search, reservations, loans in a Data table, reminders, a withdrawn title): what was fixed, read clean, not walked
+- translate-section-without-codes.md: The Translate section of Options for a content editor: source and translation as people read them, typed words stored as text, formatting kept (_sdTrWords() over _sdWordsOpen(), #21711)
 - tree-list-records-found.md: Records only a tree list ("Records that point at the record") leads to: how sitemap.xml and the site search find them, what is left out, the quick index update, what it costs (#18970)
 - tree-search-find-replace.md: Find & Replace over designer trees: the Designer Pages, Visual Designs and Shared Components scopes, how each writer saves a tree, pages held in the designer
 - tree-search-text-pieces.md: How Find & Replace and site search read one designer text in pieces: inline words and worded attributes, entities as shown, a sentence around its places (PR #16221)

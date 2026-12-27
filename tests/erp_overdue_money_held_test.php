@@ -94,7 +94,7 @@ function test_erp_overdue_customer_reads_what_is_held_and_what_is_left()
 {
 	$sorted = erp_overdue_notify_sort(array(erp_overdue_money_doc(1, 20000), erp_overdue_money_doc(2, 10000)), erp_overdue_money_held_of(array('GBP' => 15000, 'EUR' => 900)));
 
-	pg_assert_same(array(array('currency' => 'GBP', 'held' => 15000, 'left' => 15000)), erp_overdue_money_lines($sorted['new']));
+	pg_assert_same(array(array('currency' => 'GBP', 'held' => 15000, 'own' => 0, 'left' => 15000)), erp_overdue_money_lines($sorted['new']));
 	pg_assert_same(array(), erp_overdue_money_lines(erp_overdue_notify_sort(array(erp_overdue_money_doc(1, 20000)), array())['new']), 'nothing held, nothing said');
 }
 
@@ -109,7 +109,7 @@ function test_erp_overdue_money_is_set_against_the_oldest_first()
 
 	// The older one was announced before, so only the later one is listed.
 	$sorted = erp_overdue_notify_sort(array(erp_overdue_money_doc(1, 10000, 'known'), erp_overdue_money_doc(2, 10000)), $held);
-	pg_assert_same(array(array('currency' => 'GBP', 'held' => 15000, 'left' => 5000)), erp_overdue_money_lines($sorted['new']));
+	pg_assert_same(array(array('currency' => 'GBP', 'held' => 15000, 'own' => 0, 'left' => 5000)), erp_overdue_money_lines($sorted['new']));
 
 	// Only the older one would be listed, and the money pays it.
 	$sorted = erp_overdue_money_ids(array(erp_overdue_money_doc(1, 10000), erp_overdue_money_doc(2, 10000, 'known')), $held);

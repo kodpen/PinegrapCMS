@@ -12,7 +12,7 @@ description: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudf
 
 ## Cloudflare?
 - Cache Rule: when method is GET or HEAD, URI path does not start with `/<SOFTWARE_DIRECTORY>/`, and the Cookie header contains neither `pg_nc=` nor `software[auth` / `software%5Bauth` (no closing bracket): Eligible for cache; Edge TTL "Use cache-control header if present"; Browser TTL "Respect origin".
-- HTML is not cached by default, so the rule is needed. Cloudflare ignores `Vary` on HTML; that is why the gate refuses mobile and consent variants rather than varying.
+- HTML is not cached by default, so the rule is needed. Cloudflare ignores `Vary` on HTML; that is why the gate refuses the mobile variant rather than varying.
 - A hit skips the Pinegrap WAF, bans and country rule: repeat them in Cloudflare's WAF if needed.
 
 ## nginx?

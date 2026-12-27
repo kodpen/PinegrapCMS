@@ -18,7 +18,7 @@ module: site_banner, designer_ai_photo
 - `draw_canvas` as sent to the model: 8,430 characters before, 11,029 after (about 2,100 and 2,750 tokens at four characters a token). `draw_illustration`: 1,072 and 3,469 (270 and 870).
 
 ## Has a reply room for the SVG?
-- A scene takes 9 to 15 KB, more than 3,000 tokens: a step that is offered `draw_canvas` may answer with 8,000 (`ws_ai_step_room()` in `ai.php`), as a Studio request does; the banner's call too. Other steps keep 3,000. A reply cut at its room is a broken tool call, not a small drawing.
+- A scene takes 9 to 15 KB, more than 3,000 tokens: a step that is offered `draw_canvas` or `change_canvas` may answer with 8,000 (`ws_ai_step_room()` in `ai.php`), as a Studio request does; the banner's call too. Other steps keep 3,000. A reply cut at its room is a broken tool call, not a small drawing.
 
 ## How was it tried?
 - On a sandbox by real requests: an 8.8 KB scene of 65 elements written by the part, `layers: "words"`: 6 of 6 texts became layers, and `pg_image_draw_svg_plain()` takes its art. Then an `add` with gradient, shadow and texture; a browser drew the picture. No model was asked.

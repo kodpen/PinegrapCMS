@@ -394,6 +394,9 @@ function ws_ai_reads_rows_held($body)
  */
 function ws_ai_reads_rows_fit($body)
 {
+    // Written before the rows are measured.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+    $body = ws_ai_times_tell($body);
     $count = count($body['data']);
     $held = ws_ai_reads_rows_held($body);
 
@@ -596,7 +599,7 @@ function ws_ai_reads_read($row, $asker, $args)
         return $done;
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
-    $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
+    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
 
     if ($done['status'] === 404) {
         return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
@@ -624,6 +627,7 @@ function ws_ai_reads_read($row, $asker, $args)
     $left_out = trim($left_out . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
+        + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 

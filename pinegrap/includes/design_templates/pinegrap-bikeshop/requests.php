@@ -685,7 +685,7 @@ $request_widgets = array(
             $contact_fields('bikeshop-sr'),
             $radios('bikeshop-sr-reply', 'reply_by', lang('Reply by'), $contact_choices, $contact_choices[0][0]),
             $field('bikeshop-sr-status', lang('Status'), $select('bikeshop-sr-status', 'status', '', $service_statuses, false, $service_statuses[0], array('office_use_only' => true))),
-            $field('bikeshop-sr-quote', lang('Quote'), $textarea('bikeshop-sr-quote', 'quote', 2, false, array('office_use_only' => true))),
+            $field('bikeshop-sr-quote', lang('Price quote'), $textarea('bikeshop-sr-quote', 'quote', 2, false, array('office_use_only' => true))),
             $agree('bikeshop-sr-consent', 'consent', lang('I agree that the shop keeps these details to look after my bike and contact me about it.'), true),
             $captcha(),
             $send_area(lang('Send the Request'), lang('A mechanic writes to you within a working day.')),
@@ -700,7 +700,7 @@ $request_widgets = array(
             lang('Thank you, your request has reached the workshop. A mechanic writes to you here within a working day; this page shows the status, and you can write to us below.'),
             $request_facts('service'),
             array(
-                $el('div', 'pg-hide-if-empty p-4 border border-2 border-primary mb-4', lang('Quote'), array(
+                $el('div', 'pg-hide-if-empty p-4 border border-2 border-primary mb-4', lang('Price quote'), array(
                     $el('p', 'd-flex align-items-center gap-2 small fw-semibold text-uppercase mb-2', lang('Title'), array(
                         $icon('bi-receipt', 'text-primary'),
                         $span(lang('The workshop\'s quote'), '', lang('Text')),
