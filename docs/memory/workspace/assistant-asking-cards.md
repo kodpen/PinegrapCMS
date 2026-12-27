@@ -15,7 +15,7 @@ module: assistant_panel
 - The sentence comes from the server: `ws_talk_change_does()` for a change, a literal in the other shapers. A yes that cannot be undone says so there.
 
 ## What is left of a decided card?
-- One quiet line, "Applied by Zehra · 15:24" (`ws_talk_decided_line()`: what, by whom, when, as far as known), its later ways (Undo, Open the flow), and an arrow that opens the title, the sentence and the facts to read. No yes and no no comes back.
+- One quiet line, "Applied by Zehra · 15:24" (`ws_talk_decided_line()`: what, by whom, when, as far as known), its later ways (the document it made, Undo, Open the flow; `assistant-card-made-document.md`), and an arrow that opens the title, the sentence and the facts to read. No yes and no no comes back.
 - A card opened stays open while the talk is drawn anew (kept in the page, by kind and id).
 
 ## Can a decided card be answered twice?
