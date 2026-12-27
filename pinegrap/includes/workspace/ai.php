@@ -2980,6 +2980,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
+        $state['fields_refused'] = array_fill_keys(array_column($settled['left'], 'key'), 1) + (array) ($state['fields_refused'] ?? array());
     } else {
         // A job may apply its changes itself: its words are put right once
         // that is known (ws_assist_answer_words()).
@@ -4459,7 +4460,8 @@ function ws_ai_propose_change($row, &$state, $args)
             $refused = ws_change_measures_unsaid($types[$type], array($name => $value));
 
             // One value alone is refused by the check of the whole below.
-            if (($refused === '') && ($sent > 1)) {
+            // A new record's is not: that one waits for its other fields.
+            if (($refused === '') && (($sent > 1) || ($action === 'create'))) {
                 $refused = ws_ai_field_value_refusal($kind, $name, $value);
             }
 
@@ -4512,8 +4514,11 @@ function ws_ai_propose_change($row, &$state, $args)
     // Checked the way the answer will be; a create is complete only once
     // every field it needs is there, so its missing fields are not held
     // against it yet.
-    $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0), false, false,
-        ws_ai_new_names((array) ($state['proposals'] ?? array()), $key));
+    $check = function ($change) use ($row, $state, $key) {
+        return ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0), false, false,
+            ws_ai_new_names((array) ($state['proposals'] ?? array()), $key));
+    };
+    $checked = $check($change);
 
     // Nor is the second field of a pair held against its first
     // (change_moves.php).
@@ -4524,6 +4529,19 @@ function ws_ai_propose_change($row, &$state, $args)
         $waits[] = $half;
     }
 
+    // A field of an earlier call that was refused and is not given again
+    // leaves; a change that stood before this call stays as it was.
+    $before = $checked['ok'] ? null : ($state['proposals']['changes'][$key] ?? null);
+    $gone = $before ? ws_ai_fields_let_go(!empty($state['fields_refused'][$key]), $change, array_keys($values), $check) : array();
+    $gone_told = ws_ai_fields_let_go_told($type, $gone, $checked['error']);
+
+    if ($gone) {
+        $change['fields'] = array_diff_key($change['fields'], array_flip($gone));
+        $checked = $check($change);
+        $waits = array();
+    }
+
+    $stood = !$checked['ok'] && $before && $check($before)['ok'];
     $kept = $asks ? ws_change_asked_keep($state, $key, $change, $checked) : '';
 
     // All a new record still needs, not the first of it alone.
@@ -4531,8 +4549,16 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // A task given whole is held to it at once, and so is a new record given
     // in one call that lacks nothing.
-    if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole']) || (($sent > 1) && !$missing)) && empty($waits)) {
-        return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']) . $kept);
+    if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole']) || $stood || (($sent > 1) && !$missing)) && empty($waits)) {
+        if ($before && !$stood) {
+            $state['fields_refused'][$key] = 1;
+        }
+
+        return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']) . $kept . ($stood ? ' What you proposed for it before stands as it was, without this call.' : ''));
+    }
+
+    if ($checked['ok']) {
+        unset($state['fields_refused'][$key]);
     }
 
     $state['proposals']['changes'][$key] = $change;
@@ -4561,11 +4587,11 @@ function ws_ai_propose_change($row, &$state, $args)
 
     return array(
         'ok'   => true,
-    ) + (empty($card) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
+    ) + ((empty($card) || $waits) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
         // One thing to do while a field is missing: the call that gives it.
-        'note' => !empty($waits) ? 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
-            . $rest
-            . 'Then call answer, saying that you propose it.'
+        'note' => !empty($waits) ? ($checked['ok'] ? '' : 'Not proposed yet: no card stands for it. ') . 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ($checked['ok'] ? 'Proposed, not done: it is shown under your answer and the person who asked applies it. ' : 'Kept, not proposed yet: no card stands for it until the rest is given. ')
+            . $gone_told . $rest
+            . ($checked['ok'] ? 'Then call answer, saying that you propose it.' : '')
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')

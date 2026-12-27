@@ -145,6 +145,14 @@ function test_ai_new_records_told_and_line()
 	$long = ws_ai_new_worded(str_repeat('語', 5000), 'The line.');
 	pg_assert_true((mb_strlen($long) <= 3700) && (mb_substr($long, -9) === 'The line.'), 'a long answer never cuts the line off');
 
+	// Words that count a proposal where none stands.
+	pg_assert_same('The line.', ws_ai_new_none_first('I put it before you.', 'The line.', true), 'a short answer is the line');
+	$long = ws_ai_new_none_first(str_repeat('語', 5000), 'The line.', true);
+	pg_assert_true((mb_strlen($long) <= 3700) && (mb_substr($long, 0, 9) === 'The line.'), 'a long one opens with it');
+	pg_assert_same("Words.\n\nThe line.", ws_ai_new_none_first('Words.', 'The line.', false));
+	pg_assert_same('Words.', ws_ai_new_none_first('Words.', '', true));
+	pg_assert_contains("(int) \$settled['cards'] === 0) && ((int) \$said > 0)", pg_test_function_source('ws_ai_new_agreed'));
+
 	pg_assert_same('', ws_ai_new_final_told($settled(0), false));
 	pg_assert_contains('none is shown', ws_ai_new_final_told($settled(0), true));
 	pg_assert_contains('none is shown', ws_ai_new_final_told($settled(0, $left), false));

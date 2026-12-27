@@ -4627,6 +4627,7 @@
     "The customer has not confirmed this payment at their bank yet.": "Müşteri bu ödemeyi bankasında henüz onaylamadı.",
     "The customer is added to the \"{var:1}\" contact group.": "Müşteri \"{var:1}\" iletişim grubuna eklenir.",
     "The customer is already linked to the account {var:1}.": "Müşteri zaten {var:1} hesabına bağlı.",
+    "The customer is always told of a cancellation, so “Tell the customer” (notify) is not chosen for it. Leave it out.": "Müşteriye iptal her zaman haber verilir, bu yüzden “Müşteriye haber ver” (notify) iptalde seçilmez. Onu çıkarın.",
     "The customer is asked who the card is for and when to send it.": "Müşteriye kartın kime ve ne zaman gönderileceği sorulur.",
     "The customer is in the contact group": "Müşteri rehber grubunda",
     "The customer is new": "Müşteri yeniyse",
