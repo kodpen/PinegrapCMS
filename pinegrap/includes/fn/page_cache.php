@@ -135,6 +135,17 @@ function pg_page_cache_personal($reason = null)
 }
 
 /**
+ * Takes one reason back: what it named was taken out of the page.
+ *
+ * @param string $reason
+ */
+function pg_page_cache_personal_forget($reason)
+{
+    $reasons = &pg_page_cache_personal_reasons();
+    $reasons = array_values(array_diff($reasons, array($reason)));
+}
+
+/**
  * Every reason this answer was marked with, in the order they came: a value
  * that is taken out of the copy ends its own reason, never another one.
  *
