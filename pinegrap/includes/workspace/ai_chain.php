@@ -8,7 +8,11 @@
  * application's permissions, records that were read), then the chain is
  * checked as it will be stored (change_chain_steps.php).
  *
- * Loaded with require_once when propose_change is given a chain.
+ * Here as well is what the answer of a change or a task proposed on its own
+ * says of a chain: changes asked for together go as one, in the order they
+ * were asked for, and its card takes the place of the single ones.
+ *
+ * Loaded with require_once when propose_change or propose_task is called.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -73,8 +77,233 @@ function ws_ai_chain_steps($chain)
 }
 
 /**
+ * A name as two proposals of one record are compared by it. Pure.
+ *
+ * @param mixed $name
+ * @return string
+ */
+function ws_ai_chain_fold($name)
+{
+    return is_scalar($name) ? mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $name))) : '';
+}
+
+/**
+ * What names a new record: its fields that hold the name, by their column.
+ * Pure but for the catalogue.
+ *
+ * @param string $type
+ * @param array  $fields field => value
+ * @return array column => name, without the empty ones
+ */
+function ws_ai_chain_names($type, $fields)
+{
+    $kind = ws_change_types()[(string) $type] ?? array();
+    $out = array();
+
+    foreach ($kind ? (array) $fields : array() as $name => $value) {
+        $column = (string) (ws_change_field($kind, (string) $name)[3] ?? '');
+
+        if (in_array($column, (array) ($kind['names'] ?? array()), true) && (ws_ai_chain_fold($value) !== '')) {
+            $out[$column] = ws_ai_chain_fold($value);
+        }
+    }
+
+    ksort($out);
+
+    return $out;
+}
+
+/**
+ * Does a step do all that a change proposed on its own does? For a stored
+ * record the same action with every field it sets, whatever the values: the
+ * later call is the one that counts. For a new one the name it was given in
+ * the answer, or what it is called. Pure but for the catalogue.
+ *
+ * @param array $step   ws_ai_chain_steps()
+ * @param array $change type, action, id, fields, product_ids, new
+ * @return bool
+ */
+function ws_ai_chain_step_does($step, $change)
+{
+    if (((string) $step['type'] !== (string) $change['type']) || ((string) $step['action'] !== (string) $change['action'])) {
+        return false;
+    }
+
+    $fields = (array) ($step['fields'] ?? array());
+    $own = (array) ($change['fields'] ?? array());
+
+    if ((string) $change['action'] === 'create') {
+        $new = ws_change_new_name($step['new'] ?? '');
+        $names = ws_ai_chain_names($change['type'], $own);
+
+        return (($new !== '') && ($new === (string) ($change['new'] ?? ''))) || ($names && ($names === ws_ai_chain_names($step['type'], $fields)));
+    }
+
+    if ((int) ($step['id'] ?? 0) !== (int) ($change['id'] ?? 0)) {
+        return false;
+    }
+
+    $ids = $fields['product_ids'] ?? array();
+    $ids = is_array($ids) ? $ids : preg_split('/[\s,;]+/', (string) $ids, -1, PREG_SPLIT_NO_EMPTY);
+
+    return !array_diff_key($own, $fields) && !array_diff(array_map('strval', (array) ($change['product_ids'] ?? array())), array_map('strval', $ids));
+}
+
+/**
+ * The proposals of an answer that stay on cards of their own beside a chain:
+ * without the chain before it and without the changes and tasks a step does.
+ * One that another of them names stays, as that one could not be made
+ * without it.
+ *
+ * @param array   $proposals tasks, changes...
+ * @param array[] $steps     ws_ai_chain_steps()
+ * @return array proposals
+ */
+function ws_ai_chain_beside($proposals, $steps)
+{
+    unset($proposals['changes']['chain']);
+    $does = function ($change) use ($steps) {
+        foreach ($steps as $step) {
+            if (ws_ai_chain_step_does($step, $change)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+    $stay = $proposals;
+
+    foreach ((array) ($proposals['changes'] ?? array()) as $key => $change) {
+        if ($does($change)) {
+            unset($stay['changes'][$key]);
+        }
+    }
+
+    foreach ((array) ($proposals['tasks'] ?? array()) as $key => $task) {
+        if ($does(array('type' => 'task', 'action' => 'create', 'fields' => array('title' => $task['title'] ?? ''), 'new' => $task['new'] ?? ''))) {
+            unset($stay['tasks'][$key]);
+        }
+    }
+
+    // What stays may name a new record that went: that one stays too, and
+    // with it what it names itself.
+    do {
+        $back = false;
+        $words = (string) json_encode(array($stay['tasks'] ?? array(), array_map(function ($change) {
+            return array($change['fields'] ?? array(), $change['product_ids'] ?? array());
+        }, (array) ($stay['changes'] ?? array()))), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        foreach (array('changes', 'tasks') as $list) {
+            foreach (array_diff_key((array) ($proposals[$list] ?? array()), (array) ($stay[$list] ?? array())) as $key => $one) {
+                if (((string) ($one['new'] ?? '') !== '') && preg_match('/\bnew:' . preg_quote((string) $one['new'], '/') . '(?![\w-])/i', $words)) {
+                    $stay[$list][$key] = $one;
+                    $back = true;
+                }
+            }
+        }
+    } while ($back);
+
+    foreach (array('changes', 'tasks') as $list) {
+        if (isset($stay[$list])) {
+            // In the order they were proposed.
+            $stay[$list] = array_intersect_key((array) $proposals[$list], (array) $stay[$list]);
+        }
+    }
+
+    if (isset($stay['tasks'])) {
+        $stay['tasks'] = array_values($stay['tasks']);
+    }
+
+    return $stay;
+}
+
+/**
+ * What the model is told of the cards that stand beside its chain, '' when
+ * there is none.
+ *
+ * @param array $proposals ws_ai_chain_beside()
+ * @return string
+ */
+function ws_ai_chain_beside_told($proposals)
+{
+    $cards = array();
+
+    foreach ((array) ($proposals['changes'] ?? array()) as $change) {
+        $cards[] = $change['type'] . ' ' . $change['action'] . (((int) ($change['id'] ?? 0) > 0) ? ' ' . (int) $change['id'] : '') . (((string) ($change['new'] ?? '') !== '') ? ' new:' . $change['new'] : '');
+    }
+
+    foreach ((array) ($proposals['tasks'] ?? array()) as $task) {
+        $cards[] = 'task create new:' . ($task['new'] ?? '') . ' "' . mb_substr((string) ($task['title'] ?? ''), 0, 60) . '"';
+    }
+
+    return $cards ? ' On cards of their own beside it still stand: ' . implode(', ', $cards) . '. One that belongs to the chain: send the whole chain again with it as a step, and its own card goes. A new record a step makes already: propose_change with its type, action delete and its name in new takes the card out.' : '';
+}
+
+/**
+ * What a change or a task proposed on its own is told of a chain: the rest
+ * of what was asked for together joins it in one, in the order it was asked
+ * for. '' where a chain cannot be proposed, for a job, which proposes for
+ * the record it has in hand, and for a kind that is never a step.
+ *
+ * @param array  $row    the request
+ * @param array  $state  the conversation: proposals
+ * @param string $type
+ * @param string $action
+ * @param array  $fields field => value
+ * @param int    $id     the record, 0 for a new one
+ * @return string
+ */
+function ws_ai_chain_told($row, $state, $type, $action, $fields, $id = 0)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) || !pg_schema_has('ws_ai_changes', 'chain_id')) {
+        return '';
+    }
+
+    $types = ws_change_types();
+
+    if (ws_change_chain_kept_out($type, $action, $fields, $types) !== '') {
+        return '';
+    }
+
+    if (!empty($state['proposals']['changes']['chain'])) {
+        return 'A chain of this answer is kept already: when this was asked for together with it, send the whole chain again with this as a step in its place, and this card goes. ';
+    }
+
+    $tag = (string) ($types[$type]['tag'] ?? '');
+    $tag = (($tag !== '') && ((int) $id > 0)) ? ', <#' . $tag . ':' . (int) $id . '>,' : '';
+
+    if ((string) $type === 'task') {
+        return 'When the request also asks to change the record this task is about, they are one chain and not two cards: call propose_change with action chain, every change in the order asked for, this task among them as type task, action create, with the record\'s tag in its description. Its card takes the place of this one. ';
+    }
+
+    return 'Before you answer: does the request ask for more, on this record or on what hangs on it? Then it is one chain and not cards of their own: call propose_change now with action chain, every change in the order asked for, this one among them. Its card takes the place of this one. '
+        . 'A task about the record is a step of it: type task, action create, the record\'s tag' . $tag . ' in its description. Only a task about something else goes with propose_task; a task only written in the answer cannot be opened. ';
+}
+
+/**
+ * The answer of propose_task with the word of the chain, once.
+ *
+ * @param array $row
+ * @param array $state
+ * @param array $result ws_ai_propose_task()
+ * @return array
+ */
+function ws_ai_chain_task_told($row, $state, $result)
+{
+    if (empty($result['ok']) || !isset($result['note']) || (strpos($result['note'], 'chain') !== false)) {
+        return $result;
+    }
+
+    $told = ws_ai_chain_told($row, $state, 'task', 'create', array());
+    $result['note'] .= ($told !== '') ? ' ' . trim($told) : '';
+
+    return $result;
+}
+
+/**
  * Keeps a chain for the answer being put together. An answer holds one:
- * another call puts its steps in place of the ones before.
+ * another call puts its steps in place of the ones before, and a change or a
+ * task proposed on its own that a step does goes with its card.
  *
  * @param array $row
  * @param array $state by reference: proposals, seen
@@ -129,8 +358,8 @@ function ws_ai_propose_chain($row, &$state, $args)
         }
     }
 
-    $others = (array) ($state['proposals']['changes'] ?? array());
-    unset($others['chain']);
+    $alone = ws_ai_chain_beside((array) ($state['proposals'] ?? array()), $steps);
+    $others = (array) ($alone['changes'] ?? array());
     $most = (int) ($state['changes_max'] ?? WS_CHANGES_PER_ANSWER);
 
     if (ws_ai_changes_count($others) + count($steps) > $most) {
@@ -153,6 +382,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         return array('error' => $checked['error'] . ' ' . $fixed);
     }
 
+    $state['proposals'] = $alone;
     $state['proposals']['changes']['chain'] = $change;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 
@@ -161,7 +391,7 @@ function ws_ai_propose_chain($row, &$state, $args)
         // What the card of each step writes, for the words of the answer.
         'card' => ws_change_cards_fields_told($checked['rows']),
         'words' => ws_change_card_told_note(),
-        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another. Then call answer, saying that you propose them.',
+        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.',
     ) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
 }
 
