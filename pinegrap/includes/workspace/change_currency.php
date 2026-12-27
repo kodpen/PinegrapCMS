@@ -186,8 +186,9 @@ function ws_change_currency_walk($type, $name, $field, $value, $each)
         return $value;
     }
 
+    // One with a decimal mark is no hundredths: left for the check to refuse.
     $one = function ($amount, $key = '') use ($each) {
-        return (is_numeric($amount) && ((float) $amount == round((float) $amount))) ? $each((int) round((float) $amount), (string) $key) : $amount;
+        return (is_numeric($amount) && !ws_change_money_decimal($amount) && ((float) $amount == round((float) $amount))) ? $each((int) round((float) $amount), (string) $key) : $amount;
     };
     $sort = (string) $field[0];
 

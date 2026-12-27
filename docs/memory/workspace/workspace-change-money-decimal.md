@@ -14,6 +14,7 @@ module: order_currency
 
 ## Which doors does it hold for?
 - Every one that reads a value through `ws_change_value()`: an assistant's and an application's proposal, a job, a chain, the Change a record box, a scheduled action, a bulk change (set, values, rows).
+- A price by market (`ws_pr_prices_value()`); "0.00" there still takes the price off.
 - A bulk change's "add" on a money field, which has a reader of its own (`ws_bulk_input()`); its percentage may have decimals.
 - An amount named in another currency: `ws_change_currency_walk()` leaves such a value unconverted, else "100.00" lira reached the check as a whole number.
 
@@ -22,6 +23,7 @@ module: order_currency
 - A flow or a client that sent "3100.00" for 3100 is refused now, in words: the box fails as it runs, the API answers 422. It was never the documented form, and nothing tells it from 3100 dollars.
 
 ## What is not caught?
+- An amount inside an offer's conditions, a table or board cell or an ERP line sent as a JSON number 31.0: their readers, shared with the Site API, refuse the text "31.00" but take a whole float.
 - A plain "31" for 31 dollars: it is 31 hundredths by its form. Only holding the amount against the person's sentence finds it (#22318, `change_currency.php`).
 
 Tests: `tests/workspace_change_money_decimal_test.php`. Related: docs/memory/workspace/assistant-money-told.md, docs/memory/workspace/assistant-card-currency.md
