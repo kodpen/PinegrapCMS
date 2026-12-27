@@ -1266,7 +1266,7 @@
 - workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row [decision: decisions-made-workspace-30.md, decisions-made-workspace-43.md]
 - workspace-exports-hunt.md: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdown and print page, a note's Markdown, Word and print page, the notes zip vault; what was fixed, what read clean, what was left
 - workspace-field-names.md: How Workspace drawer and dialog fields get their screen-reader names: formRow(), saLabelled(), ask(), labelTarget()/hasName(), the pickers
-- workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
+- workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right [decision: here]
 - workspace-file-ai-writes.md: Pinegrap AI proposes a file posted in a channel and a message's file edited, replaced or copied (PP5e); permissions; Claude's routes
 - workspace-file-by-number.md: A file is read and changed over the assistant and the API by whoever may open it on the site: which functions ask pg_file_open(), an answer others read, what a refusal says
 - workspace-file-card-preview.md: A channel file's name opens it on the screen (message file card, Files tab), Preview and Download in words, Save as data for a sheet into a Data table of the channel (#11028)
