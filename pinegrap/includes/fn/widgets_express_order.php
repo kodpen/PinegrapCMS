@@ -690,7 +690,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
     $has_form = !empty($item['form']);
     $form_qt  = isset($item['form_quantity_type']) ? (string)$item['form_quantity_type'] : 'One Form per Product';
     $form_html = '';
-    if ($has_form && function_exists('_pg_render_cart_item_form_data') && $qty > 0) {
+    if ($has_form && $qty > 0) {
+        pg_widget_load('catalog');
         // form_name becomes the fieldset legend inside the renderer — no
         // separate heading row, no icon (see the cart widget's twin call).
         $form_html = _pg_render_cart_item_form_data(
@@ -3194,7 +3195,8 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
         // so express_order.php's hardcoded validation still passes without
         // forcing a duplicate "Recipient Email" field on top of the form.
         $form_html = '';
-        if ($has_form && function_exists('_pg_render_cart_item_form_data')) {
+        if ($has_form) {
+            pg_widget_load('catalog');
             $form_html = _pg_render_cart_item_form_data(
                 $iid, (int)$it['product_id'], $qty,
                 (string)(!empty($it['short_description']) ? $it['short_description'] : $it['product_name']),

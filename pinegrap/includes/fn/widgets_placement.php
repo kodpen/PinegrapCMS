@@ -252,6 +252,9 @@ function pg_sw_placement_group_within($group_id, $ancestor_id)
 {
     static $paths = array();
     $ancestor_id = (int)$ancestor_id;
-    if (!isset($paths[$ancestor_id])) $paths[$ancestor_id] = _pg_catalog_group_paths($ancestor_id);
+    if (!isset($paths[$ancestor_id])) {
+        pg_widget_load('catalog');
+        $paths[$ancestor_id] = _pg_catalog_group_paths($ancestor_id);
+    }
     return isset($paths[$ancestor_id][(int)$group_id]);
 }

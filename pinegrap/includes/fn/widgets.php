@@ -6543,6 +6543,7 @@ function pg_sw_page_list_feeds($page_id)
             ));
         } else {
             $group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+            pg_widget_load('catalog');
             $active   = _pg_catalog_listing_resolve_active_group($group_id, isset($_GET['page']) ? (string)$_GET['page'] : '');
             $channel  = _pg_catalog_group_channel($active, '');
             $out[] = array('id' => $list['id'], 'kind' => 'catalog', 'name' => $channel['title'], 'feed' => array(
@@ -7767,15 +7768,13 @@ function _pg_sw_render_message_only($tree, $form_name, $message_html, $kind = 'n
     if (!is_array($tree)) return '';
     _pg_inject_messages_node($tree, $form_name);
     _pg_sw_prune_to_messages($tree);
-    if ($extra_html !== '' && function_exists('_pg_inject_html_after_messages')) {
+    if ($extra_html !== '') {
         _pg_inject_html_after_messages($tree, $extra_html);
     }
     if ($message_html !== '') {
         if (pg_sw_messages_held_back()) {
             // Inserted right after the Messages node, so above $extra_html.
-            if (function_exists('_pg_inject_html_after_messages')) {
-                _pg_inject_html_after_messages($tree, pg_sw_message_alert_html($message_html, $kind));
-            }
+            _pg_inject_html_after_messages($tree, pg_sw_message_alert_html($message_html, $kind));
         } elseif (class_exists('liveform')) {
             $lf = new liveform($form_name);
             if ($kind === 'warning') $lf->add_warning($message_html);

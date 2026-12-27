@@ -959,7 +959,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     $cart_action_url,
                     function_exists('get_request_uri') ? get_request_uri() : (isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '/'))
                 : '';
-            $_pg_cart_shop_url = function_exists('pg_wishlist_widget_shop_url') ? (string)pg_wishlist_widget_shop_url(0) : '';
+            $_pg_cart_shop_url = pg_wishlist_widget_shop_url(0);
             return _pg_sw_render_message_only($tree_decoded, 'shopping_cart', '', 'notice',
                 $_pg_cart_received . pg_cart_empty_state_html($_pg_cart_empty_msg, $_pg_cart_shop_url)
                 . ($_pg_cart_qa_html !== '' ? '<div class="pg-cart-quick-add-auto mb-3">' . $_pg_cart_qa_html . '</div>' : ''));
@@ -981,9 +981,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     // Per-widget messages safety net — same pattern as the other system widgets.
-    if (function_exists('_pg_inject_messages_node')) {
-        _pg_inject_messages_node($tree_decoded, 'shopping_cart');
-    }
+    _pg_inject_messages_node($tree_decoded, 'shopping_cart');
 
     // Inject upsell offers as a custom_html content node right after the
     // messages node so the alert renders INSIDE the cart widget\'s message
@@ -1522,7 +1520,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         foreach (pg_bundle_order_part_forms($order_id) as $_part_line => $_part_forms) {
             foreach (array_keys(array_column((array)$rows, 'item_id'), $_part_line) as $_ri) $rows[$_ri]['part_forms'] = $_part_forms;
         }
-        if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
+        // The boxes of a product form are drawn by the catalog's file.
+        if (is_array($rows) && $rows) {
+            pg_widget_load('catalog');
+            _pg_cart_item_forms_keep($rows, 'product_has_form');
+        }
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -3964,6 +3966,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
 
     // ── Section: Cart summary ────────────────────────────────────────────────
     // Read ahead here, after the store credit, which drops what is kept.
+    pg_widget_load('catalog');
     if (is_array($items)) _pg_cart_item_forms_keep($items);
     $cart_html = _eo_render_cart_summary($items, $widget_id, $form_id, $_eo_fmt, $_eo_lf, $gift_card_data);
 
@@ -4282,9 +4285,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if ($tree_has_bindings && $eo_has_messages_node) {
         // Only this widget's messages: an unstamped node prints the pending
         // messages of every form on the page.
-        if (function_exists('_pg_inject_messages_node')) {
-            _pg_inject_messages_node($tree_decoded_for_eo, 'express_order');
-        }
+        _pg_inject_messages_node($tree_decoded_for_eo, 'express_order');
     } else {
         $_eo_consume_messages();
     }

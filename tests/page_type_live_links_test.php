@@ -30,7 +30,7 @@ function page_type_live_links_test_body($file, $name)
 // live catalog page.
 function test_wishlist_shop_link_skips_the_bin()
 {
-	$body = page_type_live_links_test_body('includes/fn/widgets_wishlist.php', 'pg_wishlist_widget_shop_url');
+	$body = page_type_live_links_test_body('includes/fn/widget_helpers.php', 'pg_wishlist_widget_shop_url');
 	pg_assert_true($body !== '', 'the function is found');
 	pg_assert_false(strpos($body, 'FROM page WHERE page_type') !== false, 'no lookup by type alone');
 	pg_assert_true(strpos($body, 'pg_page_type_live_row(') !== false, 'the live lookup');

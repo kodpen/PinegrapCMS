@@ -76,7 +76,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 pg_office_load();
 pg_picture_load();
 
-foreach (array('accessibility', 'account', 'ad_region', 'affiliate_sign_up', 'billing_information', 'booking', 'calendar', 'cart', 'cart_link', 'comments', 'data_view', 'error', 'express_order', 'folder_view', 'google_reviews', 'language', 'menu', 'order_form', 'order_preview', 'photo_gallery', 'shipping_address', 'shipping_method', 'tag_cloud') as $family) {
+foreach (array('accessibility', 'account', 'ad_region', 'affiliate_sign_up', 'billing_information', 'booking', 'calendar', 'cart', 'cart_link', 'catalog', 'comments', 'data_view', 'error', 'express_order', 'folder_view', 'google_reviews', 'language', 'menu', 'order_form', 'order_preview', 'photo_gallery', 'shipping_address', 'shipping_method', 'tag_cloud', 'wishlist') as $family) {
 	pg_widget_load($family);
 }
 

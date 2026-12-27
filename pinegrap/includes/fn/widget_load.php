@@ -44,6 +44,7 @@ function pg_widget_load($family)
         'calendar' => array('/includes/fn/widgets_calendar.php'),
         'cart' => array('/includes/fn/widgets_cart.php'),
         'cart_link' => array('/includes/fn/widgets_cart_link.php'),
+        'catalog' => array('/includes/fn/widgets_catalog.php'),
         'comments' => array(
             '/includes/fn/widgets_comments.php',
             '/includes/fn/widgets_comments_recent.php',
@@ -61,6 +62,7 @@ function pg_widget_load($family)
         'shipping_address' => array('/includes/fn/widgets_shipping_address.php'),
         'shipping_method' => array('/includes/fn/widgets_shipping_method.php'),
         'tag_cloud' => array('/includes/fn/widgets_tag_cloud.php'),
+        'wishlist' => array('/includes/fn/widgets_wishlist.php'),
         // What the design templates name while their pages are put together
         // (_pg_tpl_include()): the starters and the default layouts.
         'template' => array(
