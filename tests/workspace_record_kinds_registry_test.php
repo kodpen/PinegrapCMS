@@ -250,7 +250,7 @@ function test_workspace_record_kinds_registry_gives_the_record_and_customer_list
 	pg_assert_same(array(
 		'order', 'product', 'product_group', 'offer', 'cart_quote',
 		'contact', 'user_account',
-		'erp_account', 'invoice', 'waybill', 'receipt', 'edoc', 'erp_quote',
+		'erp_account', 'invoice', 'waybill', 'label', 'receipt', 'edoc', 'erp_quote',
 		'form', 'calendar_event', 'booking',
 		'file', 'page',
 	), ws_record_type_keys(), 'ws_record_type_keys()');

@@ -8,12 +8,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: The express order widget (_eo_*) and the order view widget helpers.
+// The express order widget (_eo_*) and the order view widget helpers.
 //
-// Loaded by functions.php through require_once, never on its own. The
-// functions were moved here from functions.php as they were; PG_FUNCTIONS_DIR
-// is the software directory (what dirname(__FILE__) was in functions.php),
-// see the note at the top of functions.php.
+// Loaded by pg_widget_load('express_order') (includes/fn/widget_load.php).
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -669,6 +666,7 @@ function _eo_currency_disclaimer()
 
 function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_data, $base, $sw_dir, $csrf_token, $back_url)
 {
+    pg_widget_load('cart');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $iid     = (int)$item['item_id'];
     $qty     = (int)$item['quantity'];
@@ -758,10 +756,9 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
     // cart row (field names are the legacy ones express_order.php checks —
     // the handler requires them, so without these a recurring donation
     // could never be ordered from this page).
-    if ((int)($item['recurring'] ?? 0) === 1 && (int)($item['recurring_schedule_editable_by_customer'] ?? 0) === 1
-        && function_exists('_pg_render_cart_item_recurring_schedule')) {
+    if ((int)($item['recurring'] ?? 0) === 1 && (int)($item['recurring_schedule_editable_by_customer'] ?? 0) === 1) {
         $rec_row = $item;
-        if ((string)($rec_row['recurring_payment_period'] ?? '') === '' && function_exists('_pg_cart_recurring_defaults')) {
+        if ((string)($rec_row['recurring_payment_period'] ?? '') === '') {
             $def = _pg_cart_recurring_defaults($rec_row);
             $rec_row['recurring_payment_period']     = $def['period'];
             $rec_row['recurring_number_of_payments'] = $def['payments'];
@@ -875,6 +872,7 @@ function pg_eo_item_layout_values($item, $event = array())
  */
 function pg_eo_layout_flags($items, $totals)
 {
+    pg_widget_load('cart');
     $cents = function ($key) use ($totals) { return (int)($totals[$key] ?? 0); };
     $paid_again = false;
     foreach ((array)$items as $item) {
@@ -1254,41 +1252,6 @@ function _eo_hide_icons(&$node)
 // backdrop manager works as expected. See _pg_eo_modal_relocate_inline_js
 // for the relocation script and the default tree for the modal markup.
 
-// ── Designer bindings: `_bindings.eo_visible_if='X'` on any container
-// ─────────────────────────────────────────────────────────────────────────
-// Walk tree; for each node with this binding, evaluate the condition X
-// against the runtime $context (cart state, payment settings, etc.) and
-// REMOVE the node from the tree if the condition is false. Used to
-// conditionally hide entire cards — e.g. the Teslimat card disappears
-// when the cart has no shippable items.
-//
-// Supported conditions:
-//   has_shipping  → cart contains at least one shippable order item
-//   has_offers    → at least one offer is applied
-//   has_upsell    → at least one upsell offer is available
-//   has_terms     → terms modal is configured to render
-// A flag inside a list's row that names a value of the row ($row: the flag
-// names of the lists around it, pg_sw_list_row_flags()) is the row's to
-// decide and is left for the render (pg_sw_list_flag_alias()).
-function _eo_apply_visibility_bindings(&$tree, $context, $row = array())
-{
-    if (!is_array($tree) || empty($tree['children'])) return;
-    if (pg_sw_list_is_sourced($tree)) $row += pg_sw_list_row_flags($tree['props']['source']);
-    $kept = array();
-    foreach ($tree['children'] as $child) {
-        if (is_array($child) && !empty($child['props']['_bindings']['eo_visible_if'])) {
-            $cond = (string)$child['props']['_bindings']['eo_visible_if'];
-            if (empty($context[$cond]) && !isset($row[$cond])) {
-                // Condition false → drop this node entirely.
-                continue;
-            }
-        }
-        if (is_array($child)) _eo_apply_visibility_bindings($child, $context, $row);
-        $kept[] = $child;
-    }
-    $tree['children'] = $kept;
-}
-
 // The optional district box of a recipient (ship_tos.district): dropped
 // while the column is missing; once it exists, a tree designed before the
 // box gets one right after City, and the box is marked for the script that
@@ -1393,6 +1356,7 @@ function _eo_default_country()
  */
 function _eo_fit_state_list(&$tree, $name, $value, $country_states)
 {
+    pg_widget_load('shipping_address');
     if (!is_array($tree) || (string)$name === '') return false;
     $found = false;
     $scan = function ($node) use (&$scan, $name, &$found) {
@@ -1426,6 +1390,7 @@ function _eo_fit_state_list(&$tree, $name, $value, $country_states)
  */
 function _eo_fit_state_lists(&$tree, $lf, $ship_rid = 0)
 {
+    pg_widget_load('shipping_address');
     if (!is_array($tree) || !$lf) return;
     $prefixes = array(($ship_rid > 0) ? 'shipping_' . (int)$ship_rid . '_' : 'shipping_', 'billing_');
     foreach ($prefixes as $prefix) {
@@ -1503,6 +1468,7 @@ function _eo_zip_star_html($prefix, $asked)
  */
 function _eo_state_row_html($prefix, $value, array $states, array $label)
 {
+    pg_widget_load('shipping_address');
     $name = (string)$prefix . 'state';
     $chosen = pg_sa_state_pick((string)$value, $states);
     $options = '<option value=""></option>';
@@ -1535,6 +1501,7 @@ function _eo_state_list_script_addresses($html)
 // country control.
 function _eo_state_list_scripts($form_id, $html = '')
 {
+    pg_widget_load('shipping_address');
     $addresses = _eo_state_list_script_addresses($html);
     if (!$addresses) return '';
     $place = _eo_state_list_place();
@@ -1788,6 +1755,7 @@ function _eo_quantity_box_keep_room(&$props)
 // number, so the red frame marks it alone.
 function _eo_refused_qty_box($html, $name, $lf)
 {
+    pg_widget_load('cart');
     if (!$lf->check_field_error($name)) return $html;
     $re = '~<input\b[^>]*\bname="' . preg_quote($name, '~') . '"[^>]*>~';
     return preg_replace_callback($re, function ($m) {

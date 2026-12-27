@@ -48,7 +48,7 @@ function test_cart_rows_use_reference_cents()
 // currency until a cart page was opened.
 function test_cart_link_follows_the_market_before_its_subtotal()
 {
-	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart_link.php');
 	$link = substr($src, (int) strpos($src, 'function _render_system_widget_cart_link('));
 	$sync = strpos($link, 'pg_market_cart_sync();');
 	pg_assert_true(($sync !== false) && ($sync < strpos($link, 'pg_order_display_begin($order_id)')), 'synced before it is drawn');

@@ -154,7 +154,23 @@ function test_workspace_ai_report_lists_products_tie()
 	pg_assert_contains('read the report again with order revenue', $told);
 	pg_assert_contains('Products not listed have as much', $told);
 	pg_assert_contains('orders completed or exported, by order date', $told);
-	pg_assert_contains('refunds and returns are not taken off', $told);
+	pg_assert_contains('other refunds and returns are not taken off', $told);
+}
+
+function test_workspace_ai_report_lists_products_less_exchanges()
+{
+	$row = function ($id, $units, $revenue) {
+		return array('id' => (string) $id, 'name' => 'P' . $id, 'units' => (string) $units, 'revenue' => (string) $revenue);
+	};
+	$rows = array($row(1, 9, 900), $row(2, 8, 1600), $row(3, 7, 700), $row(4, 2, 200));
+
+	pg_assert_same($rows, ws_report_ai_products_less_back($rows, array(), array(), 'units'), 'nothing came back');
+
+	$left = ws_report_ai_products_less_back($rows, array(1 => 3, 4 => 2, 99 => 1), array(1 => 300, 4 => 200, 99 => 50), 'units');
+	pg_assert_same(array('2', '3', '1'), array_column($left, 'id'), 'ranked again, and one that all came back is gone');
+	pg_assert_same(array(8, 7, 6), array_map('intval', array_column($left, 'units')));
+	pg_assert_same(600, (int) $left[2]['revenue']);
+	pg_assert_same(array('2', '1', '3', '4'), array_column(ws_report_ai_products_less_back($rows, array(1 => 1), array(1 => 100), 'revenue'), 'id'));
 }
 
 function test_workspace_ai_report_lists_cut_is_told()

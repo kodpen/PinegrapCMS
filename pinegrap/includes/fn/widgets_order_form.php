@@ -703,6 +703,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // order_list (the box of pg_pasted_site_box() under the widget).
 function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('cart');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -803,7 +804,7 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     _pg_member_edit_control($tree, 'submit_skip', function (&$node) use ($skip_label) {
         _pg_member_set_attr($node, 'value', $skip_label);
     });
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__cart_url' => $cart_url));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'order_form');

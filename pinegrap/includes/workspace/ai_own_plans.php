@@ -25,7 +25,8 @@
  * New conversation, no request of the talk may propose something a channel's
  * members get (each is told the answers before it), and a channel request
  * reading the asker's talk ("Remember") gets no answer given after the line
- * that had a plan read. Files only: no table or column.
+ * that had a plan read (assistant_talk_kept.php; a record of the person's
+ * memory is marked the same way). Files only: no table or column.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -123,9 +124,20 @@ function ws_ai_own_plans_view($assistant)
 }
 
 /**
+ * What a request's work file says of the person's own it knows: a plan, a
+ * record of their memory. Pure.
+ *
+ * @return string[]
+ */
+function ws_ai_own_marks()
+{
+    return array('own_plans_read', 'own_memory_read');
+}
+
+/**
  * Marks the requests a line just made: own_plans while the switch is on,
- * and own_plans_read, switch or not, where a plan was read earlier in the
- * talk's conversation, whose answers they are told.
+ * and each of ws_ai_own_marks(), switch or not, where that was read earlier
+ * in the talk's conversation, whose answers they are told.
  *
  * @param int $message_id
  * @param int $user_id
@@ -141,17 +153,18 @@ function ws_ai_own_plans_keep($message_id, $user_id, $continues = 0)
     }
 
     $since = array();
-    $carried = ws_ai_own_plans_told($continues);
 
     foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
         $talk = (int) $request['channel_id'];
 
-        if (!isset($since[$talk])) {
-            $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
-        }
+        foreach (ws_ai_own_marks() as $mark) {
+            if (!isset($since[$talk][$mark])) {
+                $since[$talk][$mark] = ws_ai_own_plans_told($continues, $mark) ? 1 : ws_ai_own_plans_since(array('id' => $talk), array($mark));
+            }
 
-        if ($carried || ($since[$talk] > 0)) {
-            ws_ai_own_plans_mark_read((int) $request['id']);
+            if ($since[$talk][$mark] > 0) {
+                ws_ai_own_plans_mark_read((int) $request['id'], $mark);
+            }
         }
 
         if (ws_ai_own_plans_on() && ((string) $request['status'] === 'queued')) {
@@ -168,31 +181,52 @@ function ws_ai_own_plans_keep($message_id, $user_id, $continues = 0)
  * Marks a request as one that knows what a plan says: it read one, or is
  * told the answers of one that did.
  *
- * @param int $request_id
+ * @param int    $request_id
+ * @param string $mark       one of ws_ai_own_marks()
  * @return void
  */
-function ws_ai_own_plans_mark_read($request_id)
+function ws_ai_own_plans_mark_read($request_id, $mark = 'own_plans_read')
 {
-    ws_talk_work_file_change((int) $request_id, function ($file) {
-        $file['own_plans_read'] = 1;
+    ws_talk_work_file_change((int) $request_id, function ($file) use ($mark) {
+        $file[$mark] = 1;
 
         return $file;
     });
 }
 
 /**
+ * Marks the request that just read something of the person's own, and those
+ * of theirs waiting in the talk after it, which are told its answer.
+ *
+ * @param int    $request_id
+ * @param int    $talk_id
+ * @param int    $user_id
+ * @param string $mark       one of ws_ai_own_marks()
+ * @return void
+ */
+function ws_ai_own_plans_mark_run($request_id, $talk_id, $user_id, $mark = 'own_plans_read')
+{
+    ws_ai_own_plans_mark_read((int) $request_id, $mark);
+
+    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $talk_id . "' AND requested_by = '" . (int) $user_id . "' AND id > '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
+        ws_ai_own_plans_mark_read((int) $waiting, $mark);
+    }
+}
+
+/**
  * Does a request know what a plan says (ws_ai_own_plans_mark_read())?
  *
- * @param int $request_id
+ * @param int    $request_id
+ * @param string $mark       one of ws_ai_own_marks()
  * @return bool
  */
-function ws_ai_own_plans_told($request_id)
+function ws_ai_own_plans_told($request_id, $mark = 'own_plans_read')
 {
     if ((int) $request_id <= 0) {
         return false;
     }
 
-    return !empty(ws_talk_work_file((int) $request_id)['own_plans_read']);
+    return !empty(ws_talk_work_file((int) $request_id)[$mark]);
 }
 
 /**
@@ -469,12 +503,7 @@ function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
         return array('days' => $told['days'], 'plans' => 'None on these days.');
     }
 
-    // The lines waiting after this one are told its answer.
-    ws_ai_own_plans_mark_read((int) $row['id']);
-
-    foreach (db_values("SELECT id FROM ws_ai_requests WHERE channel_id = '" . (int) $row['channel_id'] . "' AND requested_by = '" . $me . "' AND id > '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')") as $waiting) {
-        ws_ai_own_plans_mark_read((int) $waiting);
-    }
+    ws_ai_own_plans_mark_run((int) $row['id'], (int) $row['channel_id'], $me);
 
     // A change may name only a plan read here.
     if (is_array($state)) {
@@ -526,13 +555,14 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
  * The line of a talk's current conversation whose request read a plan
  * first, answered or not; 0 when none did.
  *
- * @param array $talk id
+ * @param array    $talk  id
+ * @param string[] $marks some of ws_ai_own_marks(): what counts as read
  * @return int message id
  */
-function ws_ai_own_plans_since($talk)
+function ws_ai_own_plans_since($talk, $marks = array('own_plans_read'))
 {
     return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file');
+        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file', $marks);
 }
 
 /**
@@ -541,35 +571,16 @@ function ws_ai_own_plans_since($talk)
  *
  * @param array[]  $requests id, message_id
  * @param callable $file_of  request id => its work file
+ * @param string[] $marks    as ws_ai_own_plans_since()
  * @return int its line's message id, 0 for none
  */
-function ws_ai_own_plans_first($requests, $file_of)
+function ws_ai_own_plans_first($requests, $file_of, $marks = array('own_plans_read'))
 {
     foreach ((array) $requests as $request) {
-        if (!empty($file_of((int) $request['id'])['own_plans_read'])) {
+        if (array_filter(array_intersect_key((array) $file_of((int) $request['id']), array_flip((array) $marks)))) {
             return (int) $request['message_id'];
         }
     }
 
     return 0;
-}
-
-/**
- * A read of the asker's talk for a channel request, without the answers
- * from $since on: any of them may carry a plan's words. The person's own
- * lines stay. Pure.
- *
- * @param array $read  ws_talk_read_lines()
- * @param int   $since ws_ai_own_plans_since()
- * @return array the same read
- */
-function ws_ai_own_plans_left_out($read, $since)
-{
-    if ((int) $since > 0) {
-        $read['lines'] = array_values(array_filter((array) ($read['lines'] ?? array()), function ($line) use ($since) {
-            return ($line['from'] === 'person') || ((int) $line['id'] < (int) $since);
-        }));
-    }
-
-    return $read;
 }

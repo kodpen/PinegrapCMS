@@ -201,7 +201,7 @@ function ws_report_ai_told($key, $figures, $more, $order, $query, $orders)
                     $out[] = 'Products not listed have as much as the last one listed.';
                 }
 
-                $out[] = 'Counted from the orders completed or exported, by order date, revenue without tax, invoiced or not; refunds and returns are not taken off, and gift cards, exchanges and goods sent again are not counted. Say this in one short sentence.';
+                $out[] = 'Counted from the orders completed or exported, by order date, revenue without tax, invoiced or not; goods taken back for an exchange are off and the goods given for them count; other refunds and returns are not taken off, and gift cards and goods sent again are not counted. Say this in one short sentence.';
                 break;
             }
 

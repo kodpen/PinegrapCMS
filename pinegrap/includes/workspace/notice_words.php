@@ -53,8 +53,7 @@ function ws_notice_whole($text)
  */
 function ws_notice_reader($viewer)
 {
-    $viewer = (array) $viewer + array('id' => 0, 'role' => 3, 'member' => false, 'ecommerce' => false, 'contacts' => false,
-        'erp' => false, 'erp_cash' => false, 'forms' => false, 'calendars' => false, 'users' => false);
+    $viewer = ws_viewer_filled($viewer);
 
     return isset($viewer['record_scopes']) ? $viewer : ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
@@ -118,8 +117,8 @@ function ws_notice_words($viewer, $text)
 }
 
 /**
- * Reads what the sentences of these lines about a run say to an application
- * that lacks a scope (flow_scopes.php); nothing for any other reader.
+ * Reads what the sentences of these lines about a run say to this reader
+ * (flow_scopes.php).
  *
  * @param array $viewer    whose lines they are
  * @param int[] $inbox_ids flow_finished lines
@@ -127,23 +126,29 @@ function ws_notice_words($viewer, $text)
  */
 function ws_notice_runs_ahead($viewer, $inbox_ids)
 {
-    $scopes = ws_notice_reader($viewer)['record_scopes'] ?? null;
-
-    if (($scopes === null) || !$inbox_ids) {
+    if (!$inbox_ids) {
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
-    $said = ws_flow_notices_scoped($inbox_ids, $scopes);
-    ws_rows_ahead_keep('run_notice', $inbox_ids, $said);
+    $reader = ws_notice_reader($viewer);
+    $said = ws_flow_notices_scoped($reader, $inbox_ids, $reader['record_scopes'] ?? null);
+    $rows = array();
+
+    foreach ($inbox_ids as $inbox_id) {
+        $rows[(int) $inbox_id] = array('reader' => $reader, 'said' => $said[(int) $inbox_id] ?? null);
+    }
+
+    ws_rows_ahead_keep('run_notice', $inbox_ids, $rows);
 
     return $said;
 }
 
 /**
- * The sentence of a run that ended. The software writes it, so it stays as
- * it is written unless a value a box was given brought a tag into it, or an
- * application reads it that lacks the scope of a record it may name.
+ * The sentence of a run that ended. The software writes it; what it says of
+ * a record, or of a tag a value a box was given brought into it, is read as
+ * the run's own boxes are.
  *
  * @param array  $viewer
  * @param string $text
@@ -152,14 +157,12 @@ function ws_notice_runs_ahead($viewer, $inbox_ids)
  */
 function ws_notice_run_words($viewer, $text, $inbox_id)
 {
-    if (isset(ws_notice_reader($viewer)['record_scopes'])) {
-        $said = ws_row_ahead('run_notice', $inbox_id);
-        $said = ($said === false) ? (ws_notice_runs_ahead($viewer, array((int) $inbox_id))[(int) $inbox_id] ?? null) : $said;
-        // A line about a start that did not happen names no record.
-        $text = $said ?? (ws_inbox_flow_missed($inbox_id) ? $text : '');
-    }
-
-    $text = ws_notice_whole($text);
+    $kept = ws_row_ahead('run_notice', $inbox_id);
+    // What was read ahead answers only for the very same rights.
+    $said = (is_array($kept) && ($kept['reader'] == ws_notice_reader($viewer))) ? $kept['said']
+        : (ws_notice_runs_ahead($viewer, array((int) $inbox_id))[(int) $inbox_id] ?? null);
+    // A line about a start that did not happen names no record.
+    $text = ws_notice_whole($said ?? (ws_inbox_flow_missed($inbox_id) ? $text : ''));
 
     return ws_tokens($text) ? ws_notice_words($viewer, $text) : $text;
 }

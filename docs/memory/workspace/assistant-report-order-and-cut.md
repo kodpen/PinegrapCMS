@@ -5,7 +5,7 @@ description: read_report's products_sold (best sellers by units or revenue, from
 
 ## Which report answers "best selling products"?
 - `products_sold` of `read_report`: the orders completed or exported in the period, by order date, by units (default) or by revenue without tax. It needs no ERP, opens with `orders:read` and carries no cost and no profit.
-- Own sales only: gift cards, exchanges and goods sent again are out, as in the dashboard's best sellers (`pg_dashboard_best_sellers()`); refunds and returns are not taken off. A tie is broken by revenue, then by product id, so the dashboard may show other products of the same units.
+- It counts as the dashboard's best sellers do (`pg_dashboard_best_sellers()`): no gift cards, no goods sent again, and what an exchange took back is off on the exchange's day (`commerce/order-exchange-revenue.md`); other refunds and returns are not taken off. A tie is broken by revenue, then by product id, so the dashboard may show other products of the same units.
 - `profit` counts sales invoices less returns: its products are what was invoiced, not what was sold. Its about and its note say so.
 - Before (#21925): only `profit` listed products, 20 of them by profit, so a question about units was answered from the wrong 20 and from invoiced orders alone.
 
@@ -20,7 +20,7 @@ description: read_report's products_sold (best sellers by units or revenue, from
 - profit and vat: uninvoiced orders are a sentence with their number and money (`ws_report_ai_uninvoiced_told()`), not only `included: false`.
 
 ## What does products_sold cost?
-- 50,000 orders, 150,000 lines, 5,000 products (sandbox, MariaDB 10.11, #21925): a month 0.10 s, a year 1.1 s, two queries, by units and by revenue alike; the answer is about 2,300 characters. The month is found by the index on `order_date`.
+- 50,000 orders, 150,000 lines, 5,000 products (sandbox, MariaDB 10.11, #21925): a month 0.10 s, a year 1.1 s, two queries (two more where exchanges took goods back), by units and by revenue alike; the answer is about 2,300 characters. The month is found by the index on `order_date`.
 
 Tests: `tests/workspace_ai_report_lists_test.php`.
 

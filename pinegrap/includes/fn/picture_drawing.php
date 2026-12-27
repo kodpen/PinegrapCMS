@@ -109,6 +109,7 @@ function pg_picture_drawing_write($user_id, $doc, $options)
 
     if ((string) ($options['description'] ?? '') !== '') {
         db_q("UPDATE files SET description = ? WHERE id = ?", array((string) $options['description'], $file_id));
+        pg_tr_owner_auto_saved('gallery_photo', $file_id, (int) $user_id);
     }
 
     pg_audit_record('create', 'files', $file_id);

@@ -267,7 +267,9 @@ function _pg_cf_drop_step_breaks(&$node)
 }
 
 // The progress line: the step titles as a list with aria-current on the
-// shown one, and "Step 1 of 4" read out on every change.
+// shown one, and "Step 1 of 4" read out on every change. The filled part
+// has a least height of its own: a theme that sets the bar's height to auto
+// would otherwise draw a bar without text 0 px high.
 function _pg_cf_steps_progress_html($steps, $draft_key = '')
 {
     $total = count($steps);
@@ -277,7 +279,7 @@ function _pg_cf_steps_progress_html($steps, $draft_key = '')
            . '<p class="small text-body-secondary mb-1" data-pg-step-count data-pg-step-text="' . h($count) . '" aria-live="polite">'
            . h(str_replace(array('%1', '%2'), array('1', (string)$total), $count)) . '</p>'
            . '<div class="progress mb-2" role="presentation"><div class="progress-bar" data-pg-step-bar style="width: '
-           . round(100 / $total, 2) . '%"></div></div>'
+           . round(100 / $total, 2) . '%; min-height: var(--bs-progress-height)"></div></div>'
            . '<ol class="list-inline small mb-0">';
     foreach ($steps as $i => $s) {
         $title = ($s['title'] !== '') ? $s['title'] : str_replace(array('%1', '%2'), array((string)($i + 1), (string)$total), $count);

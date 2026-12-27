@@ -4970,7 +4970,7 @@
     "Counted among the members of the channel: seen means the conversation was open on their screen as far as this message.": "Unter den Mitgliedern des Kanals gezählt: gesehen bedeutet, dass die Unterhaltung bis zu dieser Nachricht auf ihrem Bildschirm offen war.",
     "Counted amount": "Gezählter Betrag",
     "Counted at a short pick": "Bei einer Fehlmenge gezählt",
-    "Counted at a short pick: {var:1} on the shelf, {var:2} held by orders waiting to be sent": "Bei einer Fehlmenge gezählt: {var:1} im Regal, {var:2} durch versandbereite Bestellungen reserviert",
+    "Counted at a short pick: {var:1} on the shelf, {var:2} held by orders not yet sent": "Bei einer Fehlmenge gezählt: {var:1} im Regal, {var:2} durch noch nicht versendete Bestellungen reserviert",
     "Counted at the stock location {var:1}.": "Gezählt am Lagerort {var:1}.",
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Gezählt, bevor der Bestand beim Scan erfasst wurde: Das Anwenden setzt den gezählten Wert.",
     "Counted by top-level comments; each keeps its replies.": "Gezählt nach Kommentaren der obersten Ebene; jeder behält seine Antworten.",

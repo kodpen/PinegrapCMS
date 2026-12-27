@@ -5,8 +5,9 @@
  * Workspace - the products sold in a period, by units or by revenue, for
  * read_report (report_ai.php). It counts what the dashboard's best sellers
  * count (pg_dashboard_best_sellers_sql()): the lines of the orders completed
- * or exported, by order date, gift cards, exchanges and goods sent again
- * left out. The database ranks every product and hands back the first ones.
+ * or exported, by order date, less what exchanges took back, gift cards and
+ * goods sent again left out. The database ranks every product and hands back
+ * the first ones.
  *
  * No cost and no profit is read: the report opens with the right to the
  * orders alone, without the accounting.
@@ -30,7 +31,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int    $from  first second
  * @param int    $to    last second
  * @param int[]  $cards the gift card products
- * @param string $own   pg_order_own_sale_sql('o')
+ * @param string $own   pg_order_gave_sql('o')
  * @return string
  */
 function ws_report_ai_products_lines_sql($from, $to, $cards, $own)
@@ -67,6 +68,43 @@ function ws_report_ai_products_sql($lines, $line_base, $sort, $limit)
         ) AS ranked
         JOIN products AS named ON named.id = ranked.id
         ORDER BY " . $rank;
+}
+
+/**
+ * The ranked rows with what exchanges took back off them, ranked again. The
+ * rows are read with as many places more as products came back, so the ones
+ * that move up are among them; a product all of whose units came back is no
+ * seller. Pure.
+ *
+ * @param array  $rows ws_report_ai_products_sql() rows
+ * @param int[]  $units  product id => units taken back
+ * @param int[]  $amounts product id => their amount, base minor units
+ * @param string $sort units or revenue
+ * @return array
+ */
+function ws_report_ai_products_less_back($rows, $units, $amounts, $sort)
+{
+    if (!$units) {
+        return $rows;
+    }
+
+    foreach ($rows as $key => $row) {
+        $id = (int) $row['id'];
+        $rows[$key]['units'] = $row['units'] - ($units[$id] ?? 0);
+        $rows[$key]['revenue'] = $row['revenue'] - ($amounts[$id] ?? 0);
+
+        if ($rows[$key]['units'] <= 0) {
+            unset($rows[$key]);
+        }
+    }
+
+    $then = ($sort === 'revenue') ? 'units' : 'revenue';
+
+    usort($rows, function ($a, $b) use ($sort, $then) {
+        return ($b[$sort] <=> $a[$sort]) ?: (($b[$then] <=> $a[$then]) ?: ((int) $a['id'] - (int) $b['id']));
+    });
+
+    return $rows;
 }
 
 /**
@@ -113,20 +151,40 @@ function ws_report_ai_products($query)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
 
     $from = (int) strtotime($query['from'] . ' 00:00:00');
     $to = (int) strtotime($query['to'] . ' 23:59:59');
     $sort = (($query['sort'] ?? '') === 'revenue') ? 'revenue' : 'units';
     $limit = (int) $query['limit'];
-    $lines = ws_report_ai_products_lines_sql($from, $to, pg_gift_card_sale_products(), pg_order_own_sale_sql('o'));
+    $cards = pg_gift_card_sale_products();
+    $lines = ws_report_ai_products_lines_sql($from, $to, $cards, pg_order_gave_sql('o'));
     $line_base = pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $from, 'oi', 'o'), 'o');
 
-    $rows = db_items(ws_report_ai_products_sql($lines, $line_base, $sort, $limit + 1));
+    $back = array_filter(pg_order_exchange_lines('orders.order_date BETWEEN ' . $from . ' AND ' . $to), function ($line) use ($cards) {
+        return !in_array($line['product_id'], array_map('intval', $cards), true);
+    });
+    $units = pg_order_exchange_lines_sum($back, 'product_id', 'units');
+    $amounts = pg_order_exchange_lines_sum($back, 'product_id', 'line');
+
+    $rows = db_items(ws_report_ai_products_sql($lines, $line_base, $sort, $limit + 1 + count($units)));
     $totals = db_item('SELECT COUNT(DISTINCT p.id) AS products, COALESCE(SUM(oi.quantity), 0) AS units, COALESCE(SUM(' . $line_base . '), 0) AS revenue ' . $lines);
 
     // A failed read is told as one, never as a period without a sale.
     if (!is_array($totals) || !isset($totals['products']) || (!$rows && ((int) $totals['products'] > 0))) {
         return array('status' => 500, 'body' => array('error' => array('message' => 'The report could not be read.')));
+    }
+
+    if ($units) {
+        $sold = db_items('SELECT p.id AS id, SUM(oi.quantity) AS units ' . $lines . ' AND p.id IN (' . implode(',', array_keys($units)) . ') GROUP BY p.id');
+
+        foreach ((array) $sold as $row) {
+            $totals['products'] -= ($row['units'] <= $units[(int) $row['id']]) ? 1 : 0;
+        }
+
+        $totals['units'] -= array_sum($units);
+        $totals['revenue'] -= array_sum($amounts);
+        $rows = ws_report_ai_products_less_back($rows, $units, $amounts, $sort);
     }
 
     return array('status' => 200, 'body' => ws_report_ai_products_present($rows, $totals, $sort, $limit));

@@ -116,7 +116,7 @@ function test_ws_booking_move_refusal_text()
 	$say = function ($booking, $service, $scope, $staff_id, $start_at, $starts) use ($staff, $now) {
 		$choice = array('staff_id' => $staff_id, 'start_at' => $start_at, 'day' => '2027-03-02');
 
-		return ws_booking_move_refusal_text($booking, $service, pg_booking_move_targets($staff, $booking, $scope), $choice, $starts, $now);
+		return ws_booking_move_refusal_text($booking, $service, pg_booking_move_targets($staff, $booking, $scope, $service), $choice, $starts, $now);
 	};
 
 	pg_assert_same('', $say($booking, $service, null, 4, $start, array($start)), 'handed over');

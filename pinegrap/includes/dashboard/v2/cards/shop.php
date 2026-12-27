@@ -21,6 +21,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 
 // pg_dashboard_days_back() and pg_dashboard_year_back().
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
 /**
  * The time windows one query sums: the period ("now"), the window its
@@ -110,7 +111,7 @@ function pg_dashboard_v2_shop_columns($windows)
     foreach ($windows as $name => $window) {
         $in = "orders.order_date >= " . (int) $window[0] . " AND orders.order_date < " . (int) $window[1];
         $columns[] = "COALESCE(SUM(CASE WHEN " . $in . " THEN 1 ELSE 0 END), 0) AS " . $name . "_count";
-        $columns[] = "COALESCE(SUM(CASE WHEN " . $in . " THEN " . pg_order_base_sql('orders.total') . " ELSE 0 END), 0) AS " . $name . "_total";
+        $columns[] = "COALESCE(SUM(CASE WHEN " . $in . " THEN " . pg_order_revenue_base_sql() . " ELSE 0 END), 0) AS " . $name . "_total";
     }
 
     return implode(",\n            ", $columns);

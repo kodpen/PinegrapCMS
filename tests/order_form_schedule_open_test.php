@@ -67,6 +67,7 @@ define('ECOMMERCE_PAYMENT_GATEWAY', $shop['gateway']);
 define('PATH', '/');
 date_default_timezone_set('UTC');
 require $pg_dir . '/functions.php';
+pg_widget_load('order_form');
 
 class of_schedule_test_form
 {
