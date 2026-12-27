@@ -749,6 +749,28 @@
                 el.agentBtn.focus();
             }
         });
+        // A press on a box's plain text leaves the focus on the page's body,
+        // and the key would close the panel under the open box instead.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || document.activeElement !== document.body || document.querySelector('dialog[open]')) {
+                return;
+            }
+
+            if (!el.agentMenu.hidden) {
+                agentMenu(false);
+                el.agentBtn.focus();
+            } else if (el.plusMenu && !el.plusMenu.hidden) {
+                plusMenu(false);
+                el.plus.focus();
+            } else if (state.ringOpen) {
+                state.ringOpen = false;
+                drawContext();
+                el.ring.focus();
+            } else {
+                return;
+            }
+            e.preventDefault();
+        }, true);
         document.addEventListener('mousedown', function (e) {
             if (!el.agentMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-agent-wrap'))) {
                 agentMenu(false);

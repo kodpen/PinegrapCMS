@@ -53,10 +53,12 @@
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
- * covers it (below 1200 px), never where it is docked. Where it covers the
- * screen (below 768 px) the top bar, the menu and the screen behind it are
- * inert while it is open, so Tab stays in the column; dialogs, drawers and
- * menus opened from it sit outside them and still take the keys.
+ * covers it (below 1200 px), never where it is docked, and only when no
+ * window, drawer, menu or box stands over it: that one goes first. Where
+ * it covers the screen (below 768 px) the top bar, the menu and the screen
+ * behind it are inert while it is open, so Tab stays in the column;
+ * dialogs, drawers and menus opened from it sit outside them and still
+ * take the keys.
  *
  * While a modal window is open (Site Settings, any panel dialog) the column
  * lives in it, above its backdrop and inside its focus loop; Escape there
@@ -985,12 +987,25 @@
             open(account || item);
         });
 
+        // A window or drawer that stands over the column: one it does not
+        // live in.
+        function windowAbove() {
+            return Array.prototype.some.call(document.querySelectorAll("dialog[open]"), function (node) {
+                return !node.contains(column);
+            });
+        }
+
         // Escape shuts the column where it lies over the page or covers it;
         // a dialog or menu open in it takes the key first. Inside a window the
         // key is the window's: it closes the window, not the column; the
         // flow layer leaves the column its own.
         document.addEventListener("keydown", function (event) {
             if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || (host() && (host().tagName === "DIALOG")) || !over()) {
+                return;
+            }
+            // The key goes to the topmost thing only: a window is closed after
+            // this, by pg_ui.js; a menu or box takes it here.
+            if (windowAbove() || pgAssistantTalk.escapeOpen(document, column)) {
                 return;
             }
             if (column.contains(document.activeElement) || (document.activeElement === document.body)) {

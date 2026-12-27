@@ -1150,6 +1150,12 @@
         return closed.apply(this, arguments);
     };
 
+    // A menu or box of the talk goes before anything of the canvas, also when
+    // the focus is no longer in it.
+    Editor.escapes.unshift(function () {
+        return !!this.assistTalk && window.pgAssistantTalk.escapeOpen(this.dialog);
+    });
+
     Editor.inits.push(function () {
         // The tab shown, the scope the person picked, the talk's state
         // (null before the first reading, then loading, drawn or failed),
