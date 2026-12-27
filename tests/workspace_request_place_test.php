@@ -275,6 +275,7 @@ function ws_ai_task_words($asker, $task, $refs = null) { return $task + array('n
 function ws_delegation_ready() { return false; }
 function ws_api_is_claude() { return false; }
 function ws_api_message_forwards_map($viewer, $ids) { return array(); }
+function ws_api_message_forwards($row, $forwards) { return array(); }
 function ws_agents_ready() { return false; }
 $pdo->exec("CREATE TABLE user (id INT, role INT, member INT, off INT DEFAULT 0);
 INSERT INTO user VALUES (1, 3, 1, 0), (2, 3, 1, 0), (3, 0, 1, 0), (4, 1, 1, 0), (8, 3, 0, 0), (9, 3, 1, 1);
