@@ -3,7 +3,8 @@
 # (window.PGWsFlowAssistPerm) and Limits and approval tab
 # (window.PGWsFlowAssistLimits), its Job tab's outside sources
 # (window.PGWsFlowAssistOutside), ready instructions (window.PGWsFlowAssistReady)
-# and second assistant (window.PGWsFlowAssistSecond), its Try tab
+# and second assistant (window.PGWsFlowAssistSecond), the notes kept with it
+# (window.PGWsFlowAssistNotes), its Try tab
 # (window.PGWsFlowAssistTrial), then the quick setup's dialog (window.PGWsFlowQuick);
 # the variable chips first, for the WhatsApp box's variables.
 
@@ -14,5 +15,6 @@ assets/js/workspace_flow_assist_limits.js
 assets/js/workspace_flow_assist_outside.js
 assets/js/workspace_flow_assist_second.js
 assets/js/workspace_flow_assist_ready.js
+assets/js/workspace_flow_assist_notes.js
 assets/js/workspace_flow_assist_trial.js
 assets/js/workspace_flow_quick.js

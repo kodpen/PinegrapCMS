@@ -229,7 +229,7 @@ function test_workspace_quick_create_writes_through_changes_php()
 	pg_assert_contains("VALUES ('0', '", $save, 'no request behind it');
 	pg_assert_contains("'create', '\" . \$id . \"'", $save, 'a create of the new record');
 	pg_assert_contains("'applied'", $save, 'kept as applied');
-	pg_assert_contains("array('kind' => 'decision')", $save, 'the decision in the channel');
+	pg_assert_contains("array('kind' => 'decision', 'unattended' => true)", $save, 'the decision in the channel');
 	pg_assert_contains('UPDATE ws_messages SET locked = 1', $save, 'locked, as every decision about a record');
 	pg_assert_false(strpos($save, 'decision_message_id') !== false, 'no decision_message_id: the timeline would call it an assistant\'s');
 

@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_merge.php');
 require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
@@ -36,7 +38,7 @@ function test_latam_gulf_checkout_tax_number_is_kept_as_written()
 function test_latam_gulf_checkouts_pass_the_country()
 {
 	foreach (array('express_order.php', 'submit_order.php', 'billing_information.php') as $file) {
-		pg_assert_contains("(string) \$liveform->get_field_value('tax_office'), (string) \$liveform->get_field_value('billing_country'), (int) \$user_id", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+		pg_assert_contains("(string) \$liveform->get_field_value('tax_office'), (string) \$liveform->get_field_value('billing_country'), (int) \$user_id", pg_test_checkout_source($file), $file);
 	}
 
 	pg_assert_contains("pg_checkout_tax_number((string) \$liveform->get_field_value('tax_number'), (string) \$liveform->get_field_value('billing_country'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php'), 'the one-page checkout');

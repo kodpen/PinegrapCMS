@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_fewer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 
 function event_ticket_fewer_test_run()
 {
@@ -176,6 +177,11 @@ function test_event_ticket_fewer_a_dropped_ticket_never_comes_back()
 	pg_assert_same(1, $run['line read'], 'a return finds only what the line still has');
 }
 
+function test_event_ticket_fewer_only_tried_keeps_nothing()
+{
+	pg_assert_same(array('', 3500, 5300, 8, array('1 valid', '2 valid', '3 void', '4 void', '5 void'), 'count'), event_ticket_fewer_test_run()['tried']);
+}
+
 function test_event_ticket_fewer_twice_and_wrong_numbers()
 {
 	$run = event_ticket_fewer_test_run();
@@ -247,4 +253,64 @@ function test_event_ticket_fewer_button_and_page()
 	}
 
 	pg_assert_contains('name="tell" value="1" checked', $page, 'the buyer is told unless it is switched off');
+}
+
+// "ticket 1 of 3", as the door's list, its file and a scan write it.
+function event_ticket_fewer_test_of($unit, $count)
+{
+	return lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array($unit, $count)));
+}
+
+function test_event_ticket_fewer_the_door_counts_the_tickets_the_line_holds()
+{
+	$run = event_ticket_fewer_test_run();
+	$read = $run['tickets'];
+
+	pg_assert_same(array('1 1', '2 1', '2 3'), array_map(function ($row) { return $row['order_item_id'] . ' ' . $row['unit']; }, $read['list']), 'the guests of the date');
+
+	$expected = array(event_ticket_fewer_test_of(1, 1), event_ticket_fewer_test_of(1, 3), event_ticket_fewer_test_of(3, 3));
+	$cells = array(array('1', '1'), array('1', '3'), array('3', '3'));
+
+	foreach ($read['list'] as $i => $row) {
+		pg_assert_contains($expected[$i], pg_check_in_row_out($row)['of'], 'on the list');
+		pg_assert_same($cells[$i], array_slice(pg_check_in_export_row($row), 3, 2), 'in the file');
+		pg_assert_contains($expected[$i], pg_check_in_answer_text('valid', $row)['detail'], 'on a scan');
+	}
+
+	// The search finds the void ones too, each with its own reason.
+	$dropped = pg_check_in_row_out($read['search 1'][2]);
+	pg_assert_same(lang('Its reservation was made smaller.'), $dropped['note'], 'a dropped ticket');
+	pg_assert_contains(lang(array('string' => 'Ticket {var:1}', 'vars' => array(3))), $dropped['of']);
+	pg_assert_true(strpos($dropped['of'], event_ticket_fewer_test_of(3, 3)) === false, 'is one of no number');
+	pg_assert_same(array('3', '1'), array_slice(pg_check_in_export_row($read['search 1'][2]), 3, 2));
+
+	$returned = pg_check_in_row_out($read['search 2'][1]);
+	pg_assert_same(lang('It was returned.'), $returned['note'], 'a returned ticket');
+	pg_assert_contains(event_ticket_fewer_test_of(2, 3), $returned['of'], 'is still one of the three');
+}
+
+function test_event_ticket_fewer_a_dropped_ticket_is_refused_with_its_reason()
+{
+	$run = event_ticket_fewer_test_run();
+	$pick = pg_check_in_pick_parse('e-1-3');
+
+	foreach (array('tickets' => 'Its reservation was made smaller.', 'tickets cancelled' => 'Its order was cancelled.', 'tickets restored' => 'Its reservation was made smaller.') as $story => $reason) {
+		$ticket = $run[$story]['scan'];
+		pg_assert_same('void', pg_check_in_answer($ticket, $pick, true), $story);
+		pg_assert_contains(lang($reason), implode(' ', array_map('strval', pg_check_in_answer_text('void', $ticket))), $story);
+	}
+}
+
+function test_event_ticket_fewer_the_buyers_page_lists_the_tickets_the_line_holds()
+{
+	$run = event_ticket_fewer_test_run();
+	$units = function ($rows) {
+		return array_map(function ($row) { return $row['unit'] . ' ' . $row['state']; }, $rows);
+	};
+
+	pg_assert_same(array('1 valid'), $units($run['tickets']['page 1']), 'the dropped ones are not listed');
+	pg_assert_same(array('1 valid', '2 void', '3 valid'), $units($run['tickets']['page 2']), 'the returned one is');
+	pg_assert_same(array('1 void'), $units($run['tickets cancelled']['page 1']), 'a cancelled order');
+	pg_assert_same(array('1 valid'), $units($run['tickets restored']['page 1']), 'and restored');
+	pg_assert_contains(event_ticket_fewer_test_of(1, 1), pg_check_in_row_out($run['tickets restored']['list'][0])['of'], 'at the door too');
 }

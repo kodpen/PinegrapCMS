@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 function test_gift_card_line_quantity_limit_matches_issued_cards()
 {
 	pg_assert_true(function_exists('pg_gift_card_line_quantity_allowed'), 'the limit has a helper');
@@ -59,7 +61,7 @@ function test_gift_card_line_limit_is_checked_at_every_door()
 	);
 
 	foreach ($doors as $file => $call) {
-		pg_assert_true(strpos((string) file_get_contents($root . $file), $call) !== false, $file . ' checks the gift card line limit');
+		pg_assert_true(strpos(pg_test_checkout_source($file), $call) !== false, $file . ' checks the gift card line limit');
 	}
 
 	foreach (array('shopping_cart.php', 'express_order.php', 'cart_action.php', 'add_to_cart.php', 'catalog_detail.php', 'order_form.php') as $file) {

@@ -33,7 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_order_document_actions()
 {
-    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit');
+    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit', 'refund');
 }
 
 /**
@@ -43,7 +43,7 @@ function ws_order_document_actions()
  */
 function ws_order_money_actions()
 {
-    return array('paid', 'credit');
+    return array('paid', 'credit', 'refund');
 }
 
 /**
@@ -59,6 +59,10 @@ function ws_order_money_fields()
         // The payment that is recorded: an order may wait for two.
         'part'   => array('enum', array('payment', 'gift_card_short'), lang('Payment'), ''),
         'credit' => array('money', 0, lang('Store credit given'), ''),
+        // What could be refunded when the change was made.
+        'left'   => array('money', 0, lang('Refundable'), ''),
+        // Whether the booking whose deposit the order is goes with it.
+        'cancel_booking' => array('bool', 0, lang('Also cancel the booking'), ''),
     );
 }
 
@@ -70,7 +74,9 @@ function ws_order_money_fields()
  */
 function ws_order_money_fields_of($action)
 {
-    return array_intersect_key(ws_order_money_fields(), ((string) $action === 'paid') ? array('amount' => 1, 'part' => 1) : array('amount' => 1, 'credit' => 1));
+    $fields = array('paid' => array('amount', 'part'), 'credit' => array('amount', 'credit'), 'refund' => array('amount', 'left', 'cancel_booking'));
+
+    return array_intersect_key(ws_order_money_fields(), array_flip($fields[(string) $action]));
 }
 
 /**
@@ -87,8 +93,9 @@ function ws_order_document_is($type, $action)
 
 /**
  * Whether a change writes, sends or e-mails a document that has no way back,
- * or money: an order's document, or an invoice issued, sent, e-mailed or paid
- * (change_erp_invoice.php). Only a person's press applies one, and no other
+ * or money: an order's document, a return's return invoice, an invoice
+ * issued, sent, e-mailed or paid (change_erp_invoice.php), or an account's
+ * payment reminder (change_erp_reminder.php). Only a person's press applies one, and no other
  * change of its card is applied with it. Pure.
  *
  * @param string $type   a kind of ws_change_types()
@@ -97,7 +104,9 @@ function ws_order_document_is($type, $action)
  */
 function ws_change_document_is($type, $action)
 {
-    return ws_order_document_is($type, $action) || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true));
+    return ws_order_document_is($type, $action) || (((string) $type === 'return') && ((string) $action === 'return_inv'))
+        || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true))
+        || (((string) $type === 'erp_account') && ((string) $action === 'remind'));
 }
 
 /**
@@ -169,7 +178,7 @@ function ws_order_documents_refused($viewer, $type, $action)
         return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : '';
     }
 
-    return ws_order_document_is($type, $action)
+    return (ws_order_document_is($type, $action) || (((string) $type === 'return') && ((string) $action === 'return_inv')))
         ? ws_order_documents_right_refusal($viewer, defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id'))
         : '';
 }
@@ -413,7 +422,7 @@ function ws_order_document_read($viewer, $action, $order_id, $values)
     if ($road === 'money') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
 
-        return ws_order_money_read($action, (int) $order_id, $values);
+        return ws_order_money_read($action, (int) $order_id, $values, $viewer);
     }
 
     if ($road === 'parasut') {
@@ -489,16 +498,17 @@ function ws_order_documents_already($viewer, $action, $order_id, $values)
  * @param string  $action
  * @param array   $record
  * @param array[] $list field rows: name, from, to
+ * @param array   $viewer who it is for, asked for a refund alone
  * @return array[]
  */
-function ws_order_documents_fill($action, $record, $list)
+function ws_order_documents_fill($action, $record, $list, $viewer = array())
 {
     $road = ws_order_document_road($action);
 
     if ($road === 'money') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
 
-        return ws_order_money_fill($action, $record, $list);
+        return ws_order_money_fill($action, $record, $list, $viewer);
     }
 
     if ($road !== 'erp') {
@@ -553,7 +563,7 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
     if ($road === 'money') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
 
-        return ws_order_money_warning($action, $read);
+        return ws_order_money_warning($action, $read, $viewer);
     }
 
     if ($road === 'parasut') {
@@ -613,6 +623,7 @@ function ws_order_document_way_back($action)
         'label'      => lang('The label is not undone from this card.'),
         'paid'       => lang('This records the payment and moves no money. It is not undone from this card: the order\'s own screen can take it back.'),
         'credit'     => lang('There is no way back from here.'),
+        'refund'     => lang('There is no way back: money that was sent is not called back.'),
     );
 
     return $words[$action] ?? '';
@@ -698,6 +709,7 @@ function ws_order_document_labels()
         'label'      => lang('Create the shipping label'),
         'paid'       => lang('Mark as paid'),
         'credit'     => lang('Refund as store credit'),
+        'refund'     => lang('Refund'),
     );
 }
 
@@ -717,6 +729,7 @@ function ws_order_document_done_words()
         'label'      => lang('label created'),
         'paid'       => lang('marked as paid'),
         'credit'     => lang('refunded as store credit'),
+        'refund'     => lang('refunded'),
     );
 }
 
@@ -738,6 +751,7 @@ function ws_order_document_sentence($action)
         'label'      => 'A shipping label was created for {var:1} on Claude\'s proposal: {var:2}',
         'paid'       => '{var:1} was marked as paid on Claude\'s proposal.',
         'credit'     => 'The refund of {var:1} was given as store credit on Claude\'s proposal.',
+        'refund'     => 'Money of {var:1} was refunded on Claude\'s proposal.',
     );
 
     // Paraşüt's record is no record here, so nothing but the order is named.

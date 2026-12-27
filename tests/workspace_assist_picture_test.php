@@ -34,7 +34,7 @@ function workspace_assist_picture_load()
 	}
 
 	$copied = array('ws_assist_picture_list', 'ws_assist_picture_known', 'ws_assist_picture_within', 'ws_assist_picture_fields', 'ws_assist_picture_choose', 'ws_assist_picture_args', 'ws_assist_pictures_lay', 'ws_assist_pictures_wait',
-		'ws_assist_picture_put', 'ws_assist_picture_fetched', 'ws_assist_picture_made', 'ws_assist_picture_put_before', 'ws_assist_picture_keep', 'ws_assist_picture_worded');
+		'ws_assist_picture_put', 'ws_assist_picture_laid', 'ws_assist_picture_photo', 'ws_assist_picture_fetched', 'ws_assist_picture_made', 'ws_assist_picture_put_before', 'ws_assist_picture_keep', 'ws_assist_picture_worded');
 	$answers = array(
 		'ws_assist_config_change'  => '$GLOBALS["wapt"]["config"] = call_user_func(func_get_arg(1), $GLOBALS["wapt"]["config"]); return true;',
 		'ws_ai_viewer'             => 'return array("id" => 3, "role" => 3);',
@@ -54,13 +54,16 @@ function workspace_assist_picture_load()
 		'ws_canvas_ai_photo_as'    => 'return call_user_func(func_get_arg(1));',
 		'pg_site_photos_file'      => '$GLOBALS["wapt"]["fetched"]++; return $GLOBALS["wapt"]["keeps"] ? array("id" => 50) : null;',
 		'db_q'                     => '$GLOBALS["wapt"]["written"][] = func_get_arg(1); return true;',
+		'pg_design_ai_attach_top_folder' => 'return $GLOBALS["wapt"]["target"];',
+		'ws_change_check'          => '$GLOBALS["wapt"]["checked"][] = func_get_arg(4); return $GLOBALS["wapt"]["refusal"];',
+		'ws_cp_value'              => 'return array("tags" => array("og"), "file" => func_get_arg(1), "name" => "cover[1].png");',
 		'ws_change_log'            => '',
 		'ws_message_touch'         => '',
 		'ws_assist_applying'       => 'return $GLOBALS["wapt"]["applying"];',
 		'ws_assist_deciding'       => 'return $GLOBALS["wapt"]["deciding"];',
 		'ws_assist_log'            => '$GLOBALS["wapt"]["log"][] = array(func_get_arg(1), func_get_arg(2));',
 		'db_item'                  => 'return $GLOBALS["wapt"]["file"];',
-		'db_value'                 => 'return (strpos(func_get_arg(0), "SELECT config") !== false) ? json_encode($GLOBALS["wapt"]["config"]) : "cover[1].png";',
+		'db_value'                 => 'return (strpos(func_get_arg(0), "SELECT config") !== false) ? json_encode($GLOBALS["wapt"]["config"]) : ((strpos(func_get_arg(0), "SELECT id") !== false) ? "50" : "cover[1].png");',
 	);
 	$code = '';
 
@@ -90,7 +93,7 @@ function workspace_assist_picture_site($with = array())
 		});
 	}
 
-	$GLOBALS['wapt'] = $with + array('closed' => array(), 'path' => $path, 'copied' => 0, 'thrown' => array(), 'log' => array(), 'asked' => 0, 'fetched' => 0, 'keeps' => true, 'written' => array(), 'applying' => false, 'deciding' => false,
+	$GLOBALS['wapt'] = $with + array('closed' => array(), 'path' => $path, 'copied' => 0, 'thrown' => array(), 'log' => array(), 'asked' => 0, 'fetched' => 0, 'keeps' => true, 'checked' => array(), 'refusal' => '', 'written' => array(), 'applying' => false, 'deciding' => false,
 		'target' => array('ok' => true, 'folder' => 40), 'sums' => array(50 => 'same', 51 => 'same'), 'file' => array('id' => 10, 'name' => 'cover.png', 'folder' => 7),
 		'photo' => array('error' => '', 'record' => array('title' => 'Bakery oven', 'creator' => 'Maria', 'license' => 'cc0', 'thumb' => 'https://api.openverse.org/t', 'creditRequired' => false)),
 		'config' => array('photos' => array(

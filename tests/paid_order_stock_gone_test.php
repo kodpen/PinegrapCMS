@@ -17,10 +17,11 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 function test_paid_order_return_checks_neither_stock_nor_places()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 
 	pg_assert_same(1, preg_match('/if \(!\$payment_returned\) \{\s*check_inventory\(\$liveform\);[^{}]*check_reservations\(\$liveform\);\s*\}/', $source),
 		'both checks run on a submit and neither on a payment\'s return');

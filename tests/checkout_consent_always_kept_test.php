@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 // Contact 3 is the buyer's (ada@example.com), user 5. Null without SQLite.
 function _checkout_kept_run(array $contacts, array $calls, $proven = false)
@@ -192,10 +193,10 @@ function test_checkout_kept_in_every_handler()
 {
 	$sms = "pg_consent_checkout_sms_answers(\$liveform->get_field_value('opt_in_sms_shown'), \$ghost, \$liveform->get_field_value('billing_phone_number'), \$liveform->get_field_value('opt_in_sms'), \$liveform->get_field_value('billing_country'))";
 
-	foreach (array('billing_information.php' => '!empty($new_contact_id)', 'express_order.php' => '!empty($new_contact_id)', 'submit_order.php' => '$contact_made_here') as $file => $new) {
-		$source = (string) preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+	foreach (array('billing_information.php' => '!empty($new_contact_id)', 'express_order.php' => "\$contact_taken['made']", 'submit_order.php' => '$contact_made_here') as $file => $new) {
+		$source = (string) preg_replace('/\s+/', ' ', pg_test_checkout_source($file));
 		$else = strpos($source, "} else { if (\$liveform->field_in_session('tax_number'))");
-		$call = 'pg_checkout_opt_in_alone($liveform, (int) $contact_id, ' . $new . ', (int) $user_id' . (($file === 'submit_order.php') ? ');' : ', empty($new_contact_id));');
+		$call = 'pg_checkout_opt_in_alone($liveform, (int) $contact_id, ' . $new . ', (int) $user_id' . array('billing_information.php' => ', empty($new_contact_id));', 'express_order.php' => ", !\$contact_taken['made']);", 'submit_order.php' => ', true);')[$file];
 
 		pg_assert_true($else !== false, $file . ': the branch');
 		pg_assert_true(strpos($source, $call, (int) $else) !== false, $file . ': the answers there');

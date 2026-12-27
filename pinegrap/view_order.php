@@ -1271,7 +1271,7 @@ if (!$_POST) {
                                 ' . (($shipment_label_pickup_badge !== '') ? '<span class="badge theme-success text-wrap"><span>' . $shipment_label_pickup_badge . '</span></span>' : '') . '
                                 <span class="ms-auto pg-print-none">
                                     <a class="btn btn-link pg-link-secondary py-0" href="shipment_label.php?id=' . (int) $shipment_label['id'] . '" target="_blank" rel="noopener"><i class="bi bi-printer me-1" aria-hidden="true"></i>' . lang('Print Label') . '</a>
-                                    ' . (($shipment_label_cancelled || !pg_label_can($shipment_label['driver'], 'cancel')) ? '' : '<button type="submit" form="shipment-label-form" name="label_request" value="cancel-' . (int) $shipment_label['id'] . '" class="btn btn-link pg-link-danger py-0" data-confirm-content="' . h(lang('The label is cancelled at the carrier label service and its tracking number is removed from this address. Continue?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel Label') . '</button>') . '
+                                    ' . (($shipment_label_cancelled || !pg_label_can($shipment_label['driver'], 'cancel')) ? '' : '<button type="submit" form="shipment-label-form" name="label_request" value="cancel-' . (int) $shipment_label['id'] . '" class="btn btn-link pg-link-danger py-0" data-confirm-cancels data-confirm-content="' . h(lang('The label is cancelled at the carrier label service and its tracking number is removed from this address. Continue?')) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel Label') . '</button>') . '
                                 </span>
                             </li>';
                     }
@@ -2554,22 +2554,12 @@ if (!$_POST) {
         // A customer's order may get what it owes as store credit instead
         // (pg_credit_refund_cancelled_order()), the site's bonus on top of
         // the payment part.
-        $output_refund_credit_choice = '';
+        $refund_credit_text = '';
         // The card is kept in the base currency at the order's own rate; an
         // order in another currency without a known rate is not offered it.
         $refund_credit_cents = pg_credit_refund_card_base((int) $refund_owed['total'], (int) $refund_owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for((int) $id), pg_order_money_step((int) $id));
         if (($status == 'cancelled') && ($refund_owed['total'] > 0) && ($refund_credit_cents !== null) && pg_credit_refund_possible($order_customer_id)) {
-            $output_refund_credit_choice = '
-                                <div class="mb-3">
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="refund_as" id="refund_as_recorded" value="recorded" checked>
-                                        <label class="" for="refund_as_recorded">' . lang('I refunded it another way') . '</label>
-                                    </div>
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="refund_as" id="refund_as_credit" value="credit">
-                                        <label class="" for="refund_as_credit">' . h(lang(array('string' => 'Give it as store credit: the customer\'s account gets {var:1}', 'vars' => array(pg_order_log_money($refund_credit_cents))))) . '</label>
-                                    </div>
-                                </div>';
+            $refund_credit_text = pg_order_log_money($refund_credit_cents);
         }
 
         $output_refund_banner =
@@ -2584,30 +2574,13 @@ if (!$_POST) {
                 </button>
             </div>';
 
-        $output_refund_modal =
-            '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label">
-                    <form class="d-contents" method="post">
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+        $output_refund_modal = pg_order_refund_dialog_html('
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . h($id) . '">
                         <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
-                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">
-                            <div class="dialog-header">
-                                <h5 class="dialog-title" id="order-refund-modal-label">' . lang('Mark refund as processed') . '</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
-                            </div>
-                            <div class="dialog-body">
-                                <p>' . lang('This only records that you processed the refund; it does not move any money.') . '</p>
-                                <p class="fw-semibold mb-3">' . $refund_amount_text . '</p>
-                                ' . $output_refund_credit_choice . '
-                                <label class="form-label fw-semibold mt-3" for="refund_reference">' . lang('Refund reference') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
-                                <input type="text" class="form-control" id="refund_reference" name="refund_reference" maxlength="255">
-                            </div>
-                            <div class="dialog-footer">
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_mark_refunded" value="refunded" class="btn btn-solid theme-success">' . lang('Mark refund as processed') . '</button>
-                            </div>
-                    </form>
-            </dialog>';
+                        <input type="hidden" name="refund_owed_was" value="' . (int) $refund_owed['total'] . '" autocomplete="off">',
+            $refund_amount_text, $refund_credit_text, pg_credit_refund_cancel_mail_to((int) $id) !== '');
 
     } elseif ($refund_state === 'refunded') {
 
@@ -3858,10 +3831,11 @@ if (!$_POST) {
         // Part of the money pays another invoice by now: nothing was given or
         // recorded, and the screen asks once more.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
-        $refund_ask = function ($refused) use ($liveform, $order_id) {
+        $refund_by_credit = ($liveform->get_field_value('refund_as') == 'credit');
+        $refund_ask = function ($refused) use ($liveform, $order_id, $refund_by_credit) {
             pg_refund_elsewhere_keep('view_order.php', $order_id, $_POST, $refused['elsewhere'], array(
-                'title'  => lang('Record the refund all the same?'),
-                'button' => lang('Record the refund'),
+                'title'  => $refund_by_credit ? lang('Refund as store credit all the same?') : lang('Record the refund all the same?'),
+                'button' => $refund_by_credit ? lang('Refund as store credit') : lang('Record the refund'),
             ));
             $liveform->add_warning(h($refused['error']) . ' ' . h(lang('Nothing has been recorded yet.')));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3869,7 +3843,17 @@ if (!$_POST) {
 
         // What the order owes given as store credit: the card, the refund
         // record and the customer's mail (pg_credit_refund_cancelled_order()).
-        if ($liveform->get_field_value('refund_as') == 'credit') {
+        // The dialog sends no reference with it; one that comes all the same
+        // is refused before anything is given.
+        if ($refund_by_credit) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+            $refund_reference_refusal = pg_order_refund_credit_reference_refusal($liveform->get_field_value('refund_reference'));
+
+            if ($refund_reference_refusal !== '') {
+                $liveform->mark_error('_error', h($refund_reference_refusal));
+                go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+            }
+
             $refund_credit = pg_credit_refund_cancelled_order($order_id, (int) (isset($user['id']) ? $user['id'] : 0), $refund_shown, pg_refund_elsewhere_posted($_POST));
 
             if (($refund_credit['code'] ?? '') === 'money_elsewhere') {

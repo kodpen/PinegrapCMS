@@ -56,7 +56,7 @@ function _test_studio_focus_run($script)
 function _test_studio_focus_preview($folder, $body)
 {
 	return _test_studio_focus_run(
-		_test_studio_focus_function('_sdPreviewDocHtml')
+		_test_studio_focus_function('_sdPreviewDocHtml') . _test_studio_focus_function('_sdPathFill') . _test_studio_focus_function('_sdSitePath')
 		. 'var canvasDarkTheme = false, location = { protocol: "https:", host: "example.test" }, window = { OUTPUT_PATH: ' . json_encode($folder) . ' };'
 		. 'function esc(s) { return String(s); } function _sdT(s) { return s; }'
 		. 'function _sdSetLookAttr(h) { return h; } function _sdThemeWornLook() { return ""; }'

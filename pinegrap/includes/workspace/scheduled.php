@@ -6538,6 +6538,7 @@ function ws_scheduled_js_strings()
         'sa_resume'         => lang('Resume'),
         'sa_cancel'         => lang('Cancel it'),
         'sa_cancel_confirm' => lang('Cancel this scheduled action? It will not run again.'),
+        'sa_cancel_no'      => lang('Do Not Cancel'),
         'sa_run_now'        => lang('Run now'),
         'sa_run_now_confirm' => lang('Run this scheduled action now? Its rules are checked first, as on its time.'),
         'sa_history'        => lang('History'),

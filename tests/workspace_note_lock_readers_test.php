@@ -39,6 +39,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/api_channel_notes.php'  => 'ws_api_note_locked_stop(',
 		'includes/workspace/ai_drawn_page.php'      => 'none: asks who reads the note a request was asked in, no text',
 		'includes/workspace/answer_readers.php'     => 'none: asks who reads the note a request was asked in, no text',
+		'includes/workspace/assistant_conversation_delete.php' => 'none: asks whether a note, a locked one too, names a file before it is deleted, and lets go of the deleted line a note came from; shows nothing of a note',
 		'includes/workspace/assistant_conversations_note.php' => 'none: compares the owner\'s own notes with the words being saved, a locked one too so that no open copy is made beside it; answers with its address, which opens through the lock',
 		'includes/workspace/assistant_task_note.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_note_cards.php' => 'ws_note_locked_by_owner(',

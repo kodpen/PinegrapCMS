@@ -492,7 +492,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
 	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
-	pg_assert_same(3, substr_count($talk, 'clearSent(text);'), 'after a line, a command and /history');
+	pg_assert_same(4, substr_count($talk, 'clearSent(text);'), 'after a line, a command, /history and /delete');
 }
 
 function test_assistant_panel_try_again_takes_up_go_on()
@@ -678,9 +678,9 @@ function test_assistant_panel_box_stays_open_while_it_works()
 	pg_assert_same('The assistant is working. What you write is taken into the work.', $words['hint_working']);
 	pg_assert_same('Waiting for the next step', $words['added_waiting']);
 	pg_assert_same('Taken into the work', $words['added_taken']);
-	pg_assert_contains('var takes = assistant.key !== "claude";', $talk, 'Claude takes no line into its work');
+	pg_assert_contains('var joins = busy();', $talk, 'every assistant takes a line into its work, Claude too');
 	pg_assert_contains('halt.hidden = !joins;', $talk, 'Stop beside Send');
-	pg_assert_contains('if (busy() && !takes) {', $talk, 'Send is Stop in Claude\'s talk alone');
+	pg_assert_false(strpos($talk, 'assistant.key !== "claude"'), 'Send is Stop in no talk');
 	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
 	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }

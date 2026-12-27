@@ -1836,7 +1836,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     }
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
         $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
         if ($decision_id > 0) {

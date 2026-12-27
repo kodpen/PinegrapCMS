@@ -49,6 +49,8 @@ foreach (array(
     'short_links (id INTEGER PRIMARY KEY, name)',
     'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)',
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
+    'custom_form_pages (page_id INTEGER)',
+    'form_item_view_pages (page_id INTEGER, custom_form_page_id INTEGER, collection)',
 ) as $table) {
     $pdo->exec('CREATE TABLE ' . $table);
 }

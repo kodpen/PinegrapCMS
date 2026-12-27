@@ -155,7 +155,7 @@ function shop()
 // A placed order's line with its tickets and places.
 function line($id, $product, $quantity, $event, $date, $status = 'complete')
 {
-	db_q('INSERT INTO orders VALUES (?, ?, ?, 0)', array($id, 1000 + $id, $status));
+	db_q('INSERT INTO orders (id, order_number, status, contact_id) VALUES (?, ?, ?, 0)', array($id, 1000 + $id, $status));
 	db_q("INSERT INTO order_items (id, order_id, product_id, product_name, quantity, price, tax_total, calendar_event_id, recurrence_number) VALUES (?, ?, ?, 'P', ?, 1500, 101, ?, ?)", array($id, $id, $product, $quantity, $event, $date));
 	$initial = (int) db_value('SELECT number_of_initial_spots FROM calendar_events WHERE id = ' . (int) $event);
 	pg_reservation_spots_write($event, $date, 'take', $quantity * pg_event_ticket_piece_places($event, $product), $initial, $had, $id);

@@ -21,6 +21,8 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
+define('PG_CHECK_IN_LIST_PAGE', 50);
+
 require __DIR__ . '/event_places_shop.php';
 
 class orders
@@ -57,6 +59,11 @@ function pg_order_card_uncharged($order) { return false; }
 function pg_transfer_payment_unknown($order) { return false; }
 function pg_order_money_step($id) { return 1; }
 function pg_order_made_forms_count($id) { return 0; }
+function pg_order_line_title_sql() { return "''"; }
+function pg_check_in_payment_columns_sql() { return '0 AS awaits'; }
+function pg_check_in_search_where($text) { return array('sql' => '(orders.order_number = ?)', 'params' => array((int) $text)); }
+function pg_check_in_series_overlay(array $tickets, $pick) { return $tickets; }
+function pg_check_in_with_names(array $tickets) { return $tickets; }
 
 foreach (array(
 	'tax_inside'        => array(),
@@ -68,9 +75,16 @@ foreach (array(
 	'tax_parts'         => array('pg_order_tax_parts', 'pg_orders_tax_parts', 'pg_tax_parts_split', 'pg_tax_parts_spread', 'pg_tax_parts_units', 'pg_tax_parts_rate_text'),
 	'event_tickets'     => array('pg_event_ticket_unit_stands_sql', 'pg_event_tickets_order_restored', 'pg_event_tickets_line_read'),
 	'event_ticket_fewer' => array(),
+	'event_tickets_page' => array('pg_event_tickets_page_rows'),
+	'event_check_in'    => array('pg_check_in_pick_where', 'pg_check_in_ticket_find'),
+	'event_check_in_list' => array('pg_check_in_list_show', 'pg_check_in_list_sql'),
 ) as $file => $names) {
 	take($file, $names);
 }
+
+// The columns the door reads a ticket with, as its file defines them.
+preg_match("/^define\\('PG_CHECK_IN_TICKET_COLUMNS'.*?\\);$/ms", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php'), $columns);
+eval('namespace PgTicketMove; ' . $columns[0]);
 
 // Named as a callback, which is looked up outside the namespace.
 eval('function pg_tax_parts_units($rate) { return PgTicketMove\\pg_tax_parts_units($rate); }');
@@ -187,6 +201,9 @@ db::$con->exec("INSERT INTO order_tax_parts (order_id, order_item_id, name, rate
 $out['smaller'] = array(fewer(1, 5, 2), amounts(1), array_map('intval', array_values(db_item('SELECT quantity, places_taken FROM order_items WHERE id = 1'))), left(1, 3),
 	db_values("SELECT unit || ' ' || state FROM event_tickets ORDER BY unit"), orders::$held, array_sum(db::$locks),
 	array_map('intval', db_values('SELECT amount FROM order_tax_parts ORDER BY id')));
+// Only tried: judged as the real one, nothing kept.
+$tried = pg_event_ticket_fewer_write(1, 2, 5300, 1, true);
+$out['tried'] = array($tried['refusal'], $tried['amounts']['total'], amounts(1)[2], left(1, 3), db_values("SELECT unit || ' ' || state FROM event_tickets ORDER BY unit"), pg_event_ticket_fewer_write(1, 2, 5300, 2, true)['refusal']);
 // A press sent twice: the second person saw five tickets.
 $out['twice'] = array(fewer(1, 5, 2), left(1, 3), amounts(1)[2]);
 $out['again'] = array(fewer(1, 2, 1), left(1, 3), pg_reservation_spots_recount(1, 3, 10));
@@ -236,5 +253,43 @@ foreach (array('received' => array('received' => 100), 'invoiced' => array('docu
 	db::$on_lock = $on;
 	$out['meanwhile'][$name] = array(fewer(1, 5, 3)[0], amounts(1)[2], left(1, 3));
 }
+
+// Two lines of three tickets on one date: one made smaller to a single ticket,
+// one whose second ticket a refunded return took. What the door's list and its
+// search, a scan and the buyer's page read of them.
+function tickets_read()
+{
+	$pick = array('kind' => 'event', 'event_id' => 1, 'recurrence_number' => 3, 'product_id' => 0);
+	$read = array();
+
+	foreach (array('list' => '', 'search 1' => '1001', 'search 2' => '1002') as $name => $q) {
+		$list = pg_check_in_list_sql($pick, array('q' => $q));
+		$read[$name] = pg_check_in_rows($list['sql'], $list['params']);
+	}
+
+	return $read + array('scan' => pg_check_in_ticket_find('code_hash', '1:3'), 'page 1' => pg_event_tickets_page_rows(1), 'page 2' => pg_event_tickets_page_rows(2));
+}
+
+shop();
+place(1, array(array(1500, 3, '20.000')));
+place(2, array(array(1500, 3, '20.000')));
+
+foreach (array('billing_first_name', 'billing_last_name', 'billing_country') as $column) {
+	db::$con->exec('ALTER TABLE orders ADD COLUMN ' . $column . " TEXT DEFAULT 'A'");
+}
+
+db::$con->exec("ALTER TABLE event_tickets ADD COLUMN code_salt TEXT DEFAULT 'S'");
+db::$con->exec('ALTER TABLE event_tickets ADD COLUMN product_id INT DEFAULT 1');
+db::$con->exec('ALTER TABLE event_tickets ADD COLUMN used_by INT DEFAULT 0');
+db::$con->exec('CREATE TABLE user (user_id INT, user_username TEXT)');
+fewer(1, 3, 1);
+db::$con->exec("UPDATE event_tickets SET state = 'void' WHERE (order_item_id = 2) AND (unit = 2)");
+$out['tickets'] = tickets_read();
+db::$con->exec("UPDATE orders SET status = 'cancelled' WHERE id = 1");
+db::$con->exec("UPDATE event_tickets SET state = 'void' WHERE order_id = 1");
+$out['tickets cancelled'] = tickets_read();
+db::$con->exec("UPDATE orders SET status = 'complete' WHERE id = 1");
+pg_event_tickets_order_restored(1, function ($sql, $params) { return db_q($sql, $params)->rowCount(); });
+$out['tickets restored'] = tickets_read();
 
 echo '@@RESULT@@' . json_encode($out);

@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
 require_once(__DIR__ . '/payment_paypal_test.php');
@@ -241,7 +243,7 @@ function test_payment_current_two_requests_leave_one_payment()
 function test_payment_current_the_lock_comes_before_the_look()
 {
 	$read = function ($file, $from) {
-		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$code = pg_test_checkout_source($file);
 
 		return substr($code, (int) strpos($code, $from));
 	};

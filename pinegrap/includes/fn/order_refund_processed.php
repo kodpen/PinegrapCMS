@@ -4,7 +4,8 @@
  *
  * "Mark refund as processed": the store's word that what a cancelled order
  * owed went back outside the software. View Order's dialog and the Site API's
- * POST /orders/{id}/refund both write it here.
+ * POST /orders/{id}/refund both write it here. The dialog itself, which also
+ * offers the refund as store credit, is drawn here too.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -46,6 +47,106 @@ function pg_order_refund_shown_refusal(array $order, $owed, $shown)
     }
 
     return lang(array('string' => 'What this order owes is {var:1} now, not the amount shown before, so nothing was recorded. Check it and record the refund again.', 'vars' => array(pg_order_money($order, (int) $owed))));
+}
+
+/**
+ * Why a refund is not given as store credit when a reference came with it, or
+ * '' to go on: orders.refund_reference names the card then, so a typed one
+ * has no place to be kept. Pure.
+ *
+ * @param mixed $reference the reference as posted
+ * @return string plain text the caller escapes
+ */
+function pg_order_refund_credit_reference_refusal($reference)
+{
+    return (is_scalar($reference) && (trim((string) $reference) !== ''))
+        ? lang('A reference belongs to a refund made another way. Store credit has its card as the reference.')
+        : '';
+}
+
+/**
+ * View Order's "Mark refund as processed" dialog.
+ * Where store credit is offered, the sentence, the button and the reference
+ * follow the choice: a part marked data-refund-as is shown for that choice
+ * alone, and a hidden reference is not sent. Pure.
+ *
+ * @param string $fields_html the form's token and hidden fields
+ * @param string $amount_html what the order owes, as HTML
+ * @param string $credit      what the customer's account would get, plain
+ *                            text; '' when store credit is not offered
+ * @param bool   $mailed      whether giving it sends the customer an e-mail
+ * @param string $picked      the choice drawn first, 'recorded' or 'credit'
+ * @return string HTML
+ */
+function pg_order_refund_dialog_html($fields_html, $amount_html, $credit = '', $mailed = false, $picked = 'recorded')
+{
+    $offered = ((string) $credit !== '');
+    $by_credit = $offered && ($picked === 'credit');
+    $part = function ($choice) use ($offered, $by_credit) {
+        return $offered ? ' data-refund-as="' . $choice . '"' . ((($choice === 'credit') !== $by_credit) ? ' hidden' : '') : '';
+    };
+
+    $says = '<p' . $part('recorded') . '>' . h(lang('This only records that you processed the refund; it does not move any money.')) . '</p>';
+    $button = '<span' . $part('recorded') . '>' . h(lang('Mark refund as processed')) . '</span>';
+    $choice = '';
+    $script = '';
+
+    if ($offered) {
+        $says .= '
+                                <p' . $part('credit') . '>' . h($mailed
+            ? lang('The store credit is given now, and the customer can spend it at once. The customer is told by e-mail.')
+            : lang('The store credit is given now, and the customer can spend it at once. No e-mail is sent to the customer.')) . '</p>';
+        $button .= '<span' . $part('credit') . '>' . h(lang('Refund as store credit')) . '</span>';
+
+        // autocomplete="off": a page loaded again starts from the choice
+        // drawn here, not from the one the browser remembers.
+        $choice = '
+                                <div class="mb-3">
+                                    <div class="form-field">
+                                        <input class="radio" type="radio" name="refund_as" id="refund_as_recorded" value="recorded" autocomplete="off"' . ($by_credit ? '' : ' checked') . '>
+                                        <label class="" for="refund_as_recorded">' . h(lang('I refunded it another way')) . '</label>
+                                    </div>
+                                    <div class="form-field">
+                                        <input class="radio" type="radio" name="refund_as" id="refund_as_credit" value="credit" autocomplete="off"' . ($by_credit ? ' checked' : '') . '>
+                                        <label class="" for="refund_as_credit">' . h(lang(array('string' => 'Give it as store credit: the customer\'s account gets {var:1}', 'vars' => array((string) $credit)))) . '</label>
+                                    </div>
+                                </div>';
+        $script = '
+                            <script>
+                            (function () {
+                                var dialog = document.getElementById("order-refund-modal");
+                                dialog.addEventListener("change", function (event) {
+                                    if (event.target.name !== "refund_as") { return; }
+                                    dialog.querySelectorAll("[data-refund-as]").forEach(function (part) {
+                                        part.hidden = (part.getAttribute("data-refund-as") !== event.target.value);
+                                    });
+                                    document.getElementById("refund_reference").disabled = (event.target.value === "credit");
+                                });
+                            })();
+                            </script>';
+    }
+
+    return '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label">
+                    <form class="d-contents" method="post">' . $fields_html . '
+                            <div class="dialog-header">
+                                <h5 class="dialog-title" id="order-refund-modal-label">' . h(lang('Mark refund as processed')) . '</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+                            </div>
+                            <div class="dialog-body">
+                                <div aria-live="polite">' . $says . '</div>
+                                <p class="fw-semibold mb-3">' . $amount_html . '</p>
+                                ' . $choice . '
+                                <div' . $part('recorded') . '>
+                                    <label class="form-label fw-semibold mt-3" for="refund_reference">' . h(lang('Refund reference')) . ' <span class="fg-secondary fw-normal">(' . h(lang('optional')) . ')</span></label>
+                                    <input type="text" class="form-control" id="refund_reference" name="refund_reference" maxlength="255"' . ($by_credit ? ' disabled' : '') . '>
+                                </div>
+                            </div>
+                            <div class="dialog-footer">
+                                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Close')) . '</button>
+                                <button type="submit" name="submit_mark_refunded" value="refunded" class="pg-button pg-button-fill">' . $button . '</button>
+                            </div>' . $script . '
+                    </form>
+            </dialog>';
 }
 
 /**

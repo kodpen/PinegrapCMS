@@ -1138,7 +1138,8 @@ function test_ws_flow_card_embed_names_channels()
 	pg_assert_same(1, substr_count($js, 'window.PGWsFlow.embed('), 'one embedded drawing, the draft card');
 	pg_assert_same(1, substr_count($js, "channels: (BOOT && BOOT.channels) || [],\n"), 'it passes the channels');
 	pg_assert_same(1, substr_count($js, "departments: (BOOT && BOOT.departments) || [],\n"), 'and the departments');
-	pg_assert_contains("var channel = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];", $flow, 'the post box reads the list given');
+	pg_assert_contains("return channelMeta(config, t('fl_post_no_channel'));", $flow, 'the post box names its channel');
+	pg_assert_contains("var channel = (BOOT.channels || []).filter(function (item) { return (item.id === config.channel_id) && !item.archived; })[0];", $flow, 'from the list given');
 }
 
 // No new box is made of a kind ws_flow_kinds_not_offered() lists: the

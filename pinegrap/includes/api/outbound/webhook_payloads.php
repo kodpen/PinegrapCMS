@@ -982,6 +982,49 @@ function api_webhook_event_payloads_site() {
 			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
 		),
 
+		'calendar_event.reservation_moved' => array(
+			'fields' => array(
+				'id'                => array('integer', 'The calendar event the reservation is on now.'),
+				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
+				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'order_item_id'     => array('integer', 'The order line.'),
+				'order_id'          => array('integer', 'The order.'),
+				'order_number'      => array('string', 'The order\'s number.'),
+				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
+				'start_at'          => array('string?', 'The date\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC), null when not known.'),
+				'from_id'                => array('integer', 'The calendar event it was on.'),
+				'from_recurrence_number' => array('integer', 'The date\'s number it was on.')
+			),
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'from_id' => 77, 'from_recurrence_number' => 1)
+		),
+
+		'calendar_event.reservation_reduced' => array(
+			'fields' => array(
+				'id'                => array('integer', 'The calendar event.'),
+				'recurrence_number' => array('integer', 'The date\'s number, 0 for the event\'s own date or a whole series.'),
+				'quantity'          => array('integer', 'How many tickets the line has now, refunded ones left out.'),
+				'order_item_id'     => array('integer', 'The order line.'),
+				'order_id'          => array('integer', 'The order.'),
+				'order_number'      => array('string', 'The order\'s number.'),
+				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
+				'start_at'          => array('string?', 'The date\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC), null when not known.'),
+				'quantity_was'      => array('integer', 'How many tickets it had.'),
+				'total'             => array('integer', 'The order\'s total now, in hundredths of its currency.'),
+				'total_was'         => array('integer', 'Its total before.')
+			),
+			'sample' => array('id' => 77, 'recurrence_number' => 3, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => '100318', 'contact_id' => 884, 'start_at' => '2026-11-22T10:00:00Z', 'end_at' => '2026-11-22T10:30:00Z', 'quantity_was' => 5, 'total' => 4100, 'total_was' => 9500)
+		),
+
+		'calendar_day.closed' => array(
+			'fields' => array(
+				'day'   => array('string', 'The day, YYYY-MM-DD in the site\'s time zone.'),
+				'dates' => array('object[]', 'The dates taken off the calendar: event_id and recurrence_number (skipped_occurrences of GET /calendars/events/{id} lists them too).')
+			),
+			'sample' => array('day' => '2026-11-22', 'dates' => array(array('event_id' => 77, 'recurrence_number' => 3), array('event_id' => 78, 'recurrence_number' => 3)))
+		),
+
 		'ticket.checked_in' => array(
 			'fields' => array(
 				'id'                => array('integer', 'The ticket (GET /calendars/events/{id}/tickets lists an event\'s).'),

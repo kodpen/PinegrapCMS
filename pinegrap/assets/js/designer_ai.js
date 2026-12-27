@@ -699,7 +699,7 @@
 
             var req = !state.sending && running();
 
-            if (req && !takesLines(req)) {
+            if (req && !takesLines()) {
                 cancel(req);
             } else {
                 send();
@@ -1398,6 +1398,16 @@
             holder: el.panel, button: el.past, title: t('conversations'), blank: true, field: el.input,
             post: window.pgAssistantCards.post,
             closed: function () { state.toEnd = true; draw(); },
+            gone: function (began) {
+                began.forEach(function (agent) {
+                    if (tabs) {
+                        tabs.postMessage({ began: agent });
+                    }
+                });
+                if (began.indexOf(state.agent) !== -1) {
+                    load();
+                }
+            },
             went: function (agent) {
                 if (tabs) {
                     tabs.postMessage({ began: agent });
@@ -2883,10 +2893,10 @@
         return list.length ? list[0] : null;
     }
 
-    // Whether words sent while the request runs go into its work; for
-    // Claude Send is Stop meanwhile.
-    function takesLines(req) {
-        return req.agent !== 'claude';
+    // Whether words sent while a request runs go into its work; those for
+    // the whole design ask on their own, and Send is Stop meanwhile.
+    function takesLines() {
+        return state.scope !== 'site';
     }
 
     function drawSending() {
@@ -2895,7 +2905,7 @@
         }
 
         var runs = running();
-        var joins = !!runs && takesLines(runs);
+        var joins = !!runs && takesLines();
         var stop = !state.sending && runs && !joins;
 
         // The focus stays in the box when its button goes.
@@ -4097,6 +4107,7 @@
 
         drawScope();
         drawTarget();
+        drawSending();
     }
 
     function onScopeClick(e) {

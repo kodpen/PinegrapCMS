@@ -1027,6 +1027,8 @@
     "Refund Amount": "Erstattungsbetrag",
     "Refund Pending": "Erstattung ausstehend",
     "Refund amount": "Erstattungsbetrag",
+    "Refund as store credit": "Als Shop-Guthaben erstatten",
+    "Refund as store credit all the same?": "Trotzdem als Shop-Guthaben erstatten?",
     "Refund date": "Erstattungsdatum",
     "Refund due #{var:1}": "Erstattung fällig #{var:1}",
     "Refund due by": "Erstattung fällig bis",

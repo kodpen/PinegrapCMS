@@ -688,13 +688,15 @@ function pg_event_tickets_order_cancelled($order_id, $query = null)
 /**
  * The condition that a ticket's unit is still on its order line. A line made
  * smaller (event_ticket_fewer.php) leaves the void tickets of the units it
- * lost, which no restore and no return may give back.
+ * lost, which no restore and no return may give back and no count of the
+ * line's tickets holds. A unit a refunded return took is still on its line.
  *
+ * @param string $tickets the name event_tickets has in the statement
  * @return string SQL over event_tickets
  */
-function pg_event_ticket_unit_stands_sql()
+function pg_event_ticket_unit_stands_sql($tickets = 'event_tickets')
 {
-    return '(event_tickets.unit <= COALESCE((SELECT order_items.quantity FROM order_items WHERE order_items.id = event_tickets.order_item_id), event_tickets.unit))';
+    return '(' . $tickets . '.unit <= COALESCE((SELECT order_items.quantity FROM order_items WHERE order_items.id = ' . $tickets . '.order_item_id), ' . $tickets . '.unit))';
 }
 
 /**

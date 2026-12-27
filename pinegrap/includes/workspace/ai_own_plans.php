@@ -524,7 +524,7 @@ function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
  */
 function ws_ai_own_plans_channel_kinds()
 {
-    return array('channel', 'channel_file', 'channel_note', 'memory', 'message_file', 'note_word');
+    return array('channel', 'channel_file', 'channel_note', 'channel_message', 'memory', 'message_file', 'note_word');
 }
 
 /**

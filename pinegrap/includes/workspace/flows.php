@@ -4336,7 +4336,7 @@ function ws_flow_js_strings()
         'fl_assist_resume'    => lang('Continue where it left off'),
         'fl_assist_skip'      => lang('Skip a record that has not changed'),
         'fl_assist_report'    => lang('Report to'),
-        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_report_help' => lang('The channel the work card goes to. What the assistant writes is shown there only to those who may read all it read; to tell the whole channel, put the summary into a message box after this one.'),
         'fl_assist_outputs_head' => lang('What the next boxes can read'),
         'fl_assist_arrows'    => lang('Arrows'),
         'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
@@ -5238,6 +5238,10 @@ function ws_flow_js_strings()
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
         // "Keep working notes" under Memory (assist_notes.php).
         'fl_assist_notes'             => lang('Keep working notes'),
+        'fl_assist_notes_kept'        => lang('Notes kept with this box'),
+        'fl_assist_notes_kept_help'   => lang('They come from records not every member of the report channel may read, so only the next jobs of this box read them.'),
+        'fl_assist_notes_kept_delete' => lang('Delete the note'),
+        'fl_assist_notes_kept_ask'    => lang('Delete this note? The next jobs of this box will not read it.'),
         // "Ready instructions" over the instruction (flow_templates_assist.php,
         // assets/js/workspace_flow_assist_ready.js).
         'fl_assist_ready'             => lang('Ready instructions'),

@@ -9,8 +9,8 @@
  * a token: the page is then drawn afresh with what was typed, or the form's
  * script answers in its own way.
  *
- * The setting is the config_text row page_cache_forms, 1 for on. While it is
- * off no form is marked and a page with a form is never kept.
+ * The setting is the config_text row page_cache_forms: on unless it was
+ * turned off, which writes 0. While it is off no form is marked and a page with a form is never kept.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,6 +29,16 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 define('PG_FORM_VALUES_MAX', 10);
 
 /**
+ * Whether the setting is on: a site that never chose has it on.
+ *
+ * @return bool
+ */
+function pg_page_cache_forms_chosen()
+{
+    return pg_config_text('page_cache_forms') !== '0';
+}
+
+/**
  * Whether the forms of a page may be kept without their values: the page
  * cache runs and the setting is on.
  *
@@ -36,7 +46,7 @@ define('PG_FORM_VALUES_MAX', 10);
  */
 function pg_page_cache_forms_on()
 {
-    return (pg_page_cache_ttl() > 0) && (pg_config_text('page_cache_forms') === '1');
+    return (pg_page_cache_ttl() > 0) && pg_page_cache_forms_chosen();
 }
 
 /**
@@ -48,7 +58,7 @@ function pg_page_cache_forms_on()
  */
 function pg_page_cache_forms_save($on)
 {
-    return pg_config_text_save('page_cache_forms', $on ? '1' : '') && pg_page_cache_bump();
+    return pg_config_text_save('page_cache_forms', $on ? '1' : '0') && pg_page_cache_bump();
 }
 
 /**

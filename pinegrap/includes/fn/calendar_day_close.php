@@ -715,7 +715,27 @@ function pg_calendar_day_close_step_people($day, array $state, array $off, $unti
     pg_calendar_day_close_save($day, $state);
     pg_calendar_day_close_log($day, $state, $log_user);
 
+    if ($state['off']) {
+        pg_announce('calendar_day.closed', pg_calendar_day_close_event($day, $state));
+    }
+
     return array('view' => 'result', 'state' => $state);
+}
+
+/**
+ * What calendar_day.closed carries: the dates this closing took off. Pure.
+ *
+ * @param string $day
+ * @param array  $state
+ * @return array day, dates
+ */
+function pg_calendar_day_close_event($day, array $state)
+{
+    return array('day' => (string) $day, 'dates' => array_map(function ($key) {
+        list($event_id, $number) = array_map('intval', explode(':', $key));
+
+        return array('event_id' => $event_id, 'recurrence_number' => $number);
+    }, array_values($state['off'])));
 }
 
 /**

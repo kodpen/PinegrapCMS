@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 
 function test_checkout_contact_phone_fills_an_empty_card()
@@ -61,7 +63,7 @@ function test_checkout_update_contact_marker_follows_the_layout()
 function test_checkout_forms_and_handlers_carry_the_mark()
 {
 	foreach (array('get_billing_information.php' => '$output', 'get_express_order.php' => '$content') as $file => $name) {
-		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains('<input type="hidden" name="update_contact_displayed" value="true">', $source, $file);
 		pg_assert_true(strpos($source, $name . ' = pg_checkout_update_contact_marker(' . $name . ');') > strpos($source, '$form->prepare(' . $name . ')'), $file . ': after the form filled its values in');
 	}
@@ -73,7 +75,7 @@ function test_checkout_forms_and_handlers_carry_the_mark()
 	}
 
 	foreach (array('express_order.php', 'billing_information.php', 'submit_order.php') as $file) {
-		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains("pg_checkout_fill_contact_phone((int) \$contact_id, (string) \$liveform->get_field_value('billing_phone_number'), \$liveform->get_field_value('update_contact_displayed'), (int) \$user_id", $source, $file);
 	}
 }

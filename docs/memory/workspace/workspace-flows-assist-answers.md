@@ -16,7 +16,7 @@ description: An assistant job's question answered on its card, and a decider's r
 ## How is a reply under the card read?
 - `ws_message_ask_assistants()` calls `ws_assist_reply_after_send()` for a person's message whose `parent_id` is a job's card. While the job waits and the writer is a decider, it becomes a further request (`message_id` the reply) with the pending proposals and the reply (`ws_assist_reply_brief()`); log line `reply`.
 - A reply to a card is never also an ordinary Pinegrap AI request unless it names the assistant.
-- The assistant's answer is written under the card as a reply to that message, by the card's writer (`ws_assist_card_writer()`); its failure too ("The assistant could not answer: …").
+- The assistant's answer is written under the card as a reply to that message, by the card's writer (`ws_assist_card_writer()`); its failure too ("The assistant could not answer: …"). Its words only when the whole channel is told them (`workspace-flows-assist-told.md`).
 - A new proposal for a record replaces the pending one (`ws_assist_replace_older()`): dismissed with the note "Replaced", log `decided` status `replaced`. A chain is replaced whole or not at all: `assistant-chain-rows.md`.
 
 ## Who is read, and how often?

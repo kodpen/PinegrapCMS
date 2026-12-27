@@ -113,7 +113,7 @@ function take($file, array $names)
 take('/includes/fn/submitted_form_list_edit.php', array('pg_submitted_form_quick_missing', 'pg_submitted_form_complete_missing', 'pg_submitted_form_complete'));
 take('/includes/workspace/changes.php', array('ws_change_write_form', 'ws_change_value'));
 take('/includes/workspace/change_form_complete.php', array('ws_change_form_finishes', 'ws_change_form_completes', 'ws_change_form_given', 'ws_change_form_complete_refusal', 'ws_change_form_complete_warning'));
-take('/includes/workspace/change_picture.php', array('ws_cp_form_given'));
+take('/includes/workspace/change_picture.php', array('ws_cp_job_picture', 'ws_cp_form_given'));
 
 function record($complete = 0)
 {

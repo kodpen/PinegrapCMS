@@ -561,7 +561,7 @@ function ws_assist_followup_answered($row, $job, $text)
     if ($kind === 'answer') {
         ws_assist_item_done(ws_assist_request_item($row), 'nothing', ws_assist_two_sentences($text));
     } else {
-        $posted = ws_assist_reply_post($job, (int) $row['message_id'], ($text !== '') ? $text : lang('The assistant read the reply.'));
+        $posted = ws_assist_reply_words($job, (int) $row['message_id'], ($text !== '') ? $text : lang('The assistant read the reply.'));
 
         if ($posted > 0) {
             db("UPDATE ws_ai_requests SET reply_message_id = '" . $posted . "' WHERE id = '" . (int) $row['id'] . "'");
@@ -599,13 +599,37 @@ function ws_assist_followup_failed($row, $job, $reason)
     if ($item) {
         db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(ws_fail_short($reason, 500), time(), (int) $item['id']));
     } else {
-        ws_assist_reply_post($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
+        ws_assist_reply_words($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
     }
 
     ws_assist_card_touch((int) $job['id']);
     ws_assist_job_settle((int) $job['id']);
 
     return true;
+}
+
+/**
+ * An answer in the assistant's words under the card: a message where
+ * everybody who reads the channel may be told it (assist_told.php), else a
+ * sentence of the site's own, and the words stay with the job, whose card
+ * shows them to whoever is.
+ *
+ * @param array  $job
+ * @param int    $parent_id
+ * @param string $text
+ * @return int the message's id, 0 when none was written
+ */
+function ws_assist_reply_words($job, $parent_id, $text)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $job = ws_assist_job((int) $job['id']) ?: $job;
+    $told = ws_assist_told_channel($job);
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($told, $text) {
+        return $told ? array_diff_key($config, array('reply_held' => 1)) : array('reply_held' => mb_substr((string) $text, 0, WS_ASSIST_REPLY_CHARS)) + $config;
+    });
+
+    return ws_assist_reply_post($job, $parent_id, $told ? $text : lang('The assistant answered. It read records not everyone here may open, so its answer is on the work card for those who may.'));
 }
 
 /**

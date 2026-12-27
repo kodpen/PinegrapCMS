@@ -9,7 +9,8 @@
  *
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
- * row) and returns {open(from, assistant, words), close(), above(continued,
+ * row) and returns {open(from, assistant, words), close(), remove(what)
+ * (asks, then deletes: {key, assistant} or {all}), above(continued,
  * scroller)}, the last a node for the top of a talk that goes on from one of
  * them: its lines to read and the row "Continued" under them. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
@@ -17,7 +18,8 @@
  * that is refused with the server's sentence, closed() (the talk stands
  * again: draw it at its newest line), field (takes the focus when the list
  * was opened by a command), went(assistant) (a conversation goes on in the
- * talk with this assistant: draw that talk), blank (every link opens a tab of its own: the
+ * talk with this assistant: draw that talk), gone(assistants) (their
+ * conversations of now were deleted), blank (every link opens a tab of its own: the
  * Studio). detach(holder) takes everything of a talk drawn before away.
  *
  * The rows, their headings and every word come from the server
@@ -29,8 +31,8 @@
  * (assistant_conversation): its lines as they were, its cards with their
  * state and nothing to press, "Back to now" in the writing box's place. The
  * row of the talk behind the list goes back to it. Its "…" goes on with it,
- * with the same assistant or another one, renames, pins and
- * saves it as a note. Escape and the arrow go one step back: from the lines
+ * with the same assistant or another one, renames, pins,
+ * saves it as a note and deletes it for good; the head's deletes all. Escape and the arrow go one step back: from the lines
  * to the list, from the list to the talk; Escape in the search field empties
  * it first.
  *
@@ -242,6 +244,8 @@
             text.appendChild(part.meta);
             head.appendChild(part.back);
             head.appendChild(text);
+            part.all = el("span", "");
+            head.appendChild(part.all);
 
             part.find = el("label", "pg-input pg-input-sm pg-assistant-past-find");
             part.words = el("input", "");
@@ -326,6 +330,7 @@
             part.find.hidden = !!row;
             part.told.hidden = !!row;
             part.list.hidden = !!row;
+            part.all.hidden = !!row;
             part.lines.hidden = !row;
             part.foot.hidden = !row;
             part.title.textContent = row ? row.title : (words.title || opts.title);
@@ -414,6 +419,12 @@
                 part.back.title = words.back;
                 part.back.setAttribute("aria-label", words.back);
                 name();
+                if (!before && !query) {
+                    part.all.hidden = !data.rows.length;
+                }
+                if (!part.all.firstChild && data.rows.length && words.delete_all) {
+                    part.all.appendChild(menuOf({title: opts.title}, [[words.delete_all, function () { remove({all: 1}); }, "fg-emphasis-danger"]]));
+                }
 
                 var first = null;
 
@@ -522,7 +533,8 @@
             }), [
                 [!row.now && words.rename, function () { rename(row, node, open); }],
                 [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }],
-                [words.note, function () { keep(row, node); }]
+                [words.note, function () { keep(row, node); }],
+                [words["delete"], function () { remove({key: row.key}, node); }, "fg-emphasis-danger"]
             ]).filter(function (item) { return item[0]; });
 
             if (entries.length) {
@@ -568,7 +580,7 @@
                 menu = el("div", "menu show");
                 menu.setAttribute("role", "menu");
                 entries.forEach(function (item) {
-                    var entry = el("button", "menu-item", item[0]);
+                    var entry = el("button", "menu-item" + (item[2] ? " " + item[2] : ""), item[0]);
                     entry.type = "button";
                     entry.setAttribute("role", "menuitem");
                     entry.addEventListener("click", function () {
@@ -631,6 +643,56 @@
                 row.keeping = false;
                 tell(message || words.failed);
             });
+        }
+
+        // Deletes for good what the server's question names, after a yes. node:
+        // the row whose neighbour takes the focus.
+        function remove(what, node) {
+            var request = {action: "assistant_conversation_delete"};
+            var beside = node && (node.nextElementSibling || node.previousElementSibling);
+            var next = beside && beside.getAttribute("data-key");
+
+            function back() {
+                var from = node ? node.querySelector(".pg-assistant-past-menu > button") : (view && part.all.querySelector("button"));
+                (from || opts.field).focus();
+            }
+
+            Object.keys(what).forEach(function (key) {
+                request[key] = what[key];
+            });
+
+            function failed(message) {
+                if (view) {
+                    tell(message || words.failed);
+                } else if (window.pgToast) {
+                    window.pgToast({message: message || opts.title, variant: "danger"});
+                }
+            }
+
+            opts.post(request).then(function (data) {
+                return window.pgConfirm ? window.pgConfirm({
+                    title: data.ask.question, message: data.ask.line, confirmText: data.ask.go, variant: "danger", look: "a", afterClose: true
+                }) : window.confirm(data.ask.question + "\n" + data.ask.line);
+            }).then(function (yes) {
+                if (!yes) {
+                    back();
+                    return;
+                }
+                request.yes = 1;
+                return opts.post(request).then(function (data) {
+                    aboveOf = {key: "", node: null};
+                    if (window.pgToast) {
+                        window.pgToast({message: data.text, variant: "success"});
+                    }
+                    if (view) {
+                        tell(window.pgToast ? "" : data.text);
+                        list("", "", next || "none");
+                    } else {
+                        back();
+                    }
+                    opts.gone(data.began);
+                });
+            }).then(null, failed);
         }
 
         // The assistant with this key, when a conversation may go on with it.
@@ -985,6 +1047,7 @@
         return {
             open: open,
             above: above,
+            remove: remove,
             // The talk is wanted: the list goes, wherever it stands.
             close: function () {
                 if (view) {

@@ -86,6 +86,7 @@ function api_route_files() {
 		'orders.labels.cancel'               => 'order_label_cancel',
 		'orders.packs'                       => 'pick_waves',
 		'orders.payment.'                    => 'order_payment_refund',
+		'orders.reservations.'               => 'order_reservations',
 		'orders.proofs'                      => 'order_proofs',
 		'orders.proofs.'                     => 'order_proofs',
 		'orders.refund.'                     => 'order_payment_refund',

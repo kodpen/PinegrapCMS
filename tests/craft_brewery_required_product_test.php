@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
 
 // The designed checkout said "IPA-330 requires DEP-BOTTLE": item codes.
@@ -38,7 +40,7 @@ function test_craft_brewery_required_product_notice_names()
 function test_craft_brewery_required_product_notice_callers()
 {
 	foreach (array('submit_order.php', 'shopping_cart.php') as $file) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains('$liveform->add_notice(pg_required_product_notice(', $source, $file . ' writes the one notice');
 	}
 }
@@ -48,7 +50,7 @@ function test_craft_brewery_required_product_notice_callers()
 function test_craft_brewery_required_product_goes_with_its_line()
 {
 	foreach (array('submit_order.php' => "\$product['order_item_id']", 'shopping_cart.php' => "\$order_item['id']") as $file => $line) {
-		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains("['required_product'], " . $line . ')', $source, $file . ' names the line that requires it');
 	}
 
