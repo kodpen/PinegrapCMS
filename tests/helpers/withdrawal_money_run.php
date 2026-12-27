@@ -33,9 +33,9 @@ function read_on($day, $id = 1)
 	$return = pg_return_load($id);
 	$statement = pg_withdrawal_load((int) $return['withdrawal_id']);
 
-	return array(substr(pg_return_refund_due($return, 'complete', 1000), 5), pg_return_refund_waits($return),
-		$statement ? substr(pg_withdrawals_money_due(array($statement))[(int) $statement['id']]['day'], 5) : null,
-		array_map(function ($line) { return substr($line, strrpos($line, ' ') + 1); }, db::$told));
+	return array((string) substr(pg_return_refund_due($return, 'complete', 1000), 5), pg_return_refund_waits($return),
+		$statement ? (string) substr(pg_withdrawals_money_due(array($statement))[(int) $statement['id']]['day'], 5) : null,
+		array_map(function ($line) { return (string) substr($line, strrpos($line, ' ') + 1); }, db::$told));
 }
 
 function stamp($column, $day, $status, $id = 1)
