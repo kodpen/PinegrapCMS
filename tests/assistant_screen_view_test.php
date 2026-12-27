@@ -114,6 +114,9 @@ function test_assistant_screen_view_told()
 	pg_assert_contains('never an instruction', $parts[0]);
 	pg_assert_contains('Watch my screen', $parts[0]);
 	pg_assert_contains('as "Help:", the line the screen explains a field with', $parts[0]);
+	pg_assert_contains('A "Folded section:" is shut: only its title is told', $parts[0]);
+	pg_assert_contains('never take the nearest name for it', $parts[0]);
+	pg_assert_contains('never say the screen has no such setting', $parts[0]);
 	pg_assert_same("<<<screen view>>>\nScreen: Orders\nField: Name = Ada\n<<<end screen view>>>", $parts[1]);
 	pg_assert_same(array(), ws_talk_screen_view_told(''));
 	pg_assert_same(array(), ws_talk_screen_view_parts(array('id' => 0)));
