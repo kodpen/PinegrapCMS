@@ -3974,7 +3974,7 @@ function ws_ai_deliver($row, $text, $proposals)
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
         $wrong = ws_ai_pages_check($row, $pages);
 
-        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, $checked['rows'], $channel, $pages);
+        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), $channel, $pages);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -4293,7 +4293,9 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // A new record of this answer, by its name: its fields are set while it
     // is proposed, and deleting it takes it out of the answer.
-    $named = (($id <= 0) && ((int) ($row['assist_job_id'] ?? 0) === 0)) ? ws_ai_new_asked($args) : '';
+    // A job proposes one new record of a kind, but tasks and their notes.
+    $several = ((int) ($row['assist_job_id'] ?? 0) === 0) || in_array($type, array('task', 'task_note'), true);
+    $named = (($id <= 0) && $several) ? ws_ai_new_asked($args) : '';
 
     if (($named !== '') && ($action === 'delete')) {
         return ws_ai_new_take_out($state, $named);
@@ -4374,11 +4376,11 @@ function ws_ai_propose_change($row, &$state, $args)
     $field = ws_ai_fields_lead($values, (array) ($types[$type]['required'] ?? array()));
     $value = $values[$field];
 
-    // Each new record of the answer has a key of its own. A job proposes one,
-    // and a person has one status and one set of quiet hours.
+    // Each new record of the answer has a key of its own; a person has one
+    // status and one set of quiet hours.
     $new = '';
 
-    if (($action === 'create') && ((int) ($row['assist_job_id'] ?? 0) === 0) && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
+    if (($action === 'create') && $several && !in_array($type, array('own_status', 'own_quiet_hours'), true)) {
         $picked = ws_ai_new_pick((array) ($state['proposals'] ?? array()), $type, $field, $value, $named, (array) ($types[$type]['required'] ?? array()), (string) ($state['new_last'][$type] ?? ''));
 
         if ($picked['error'] !== '') {
@@ -6789,20 +6791,12 @@ function ws_ai_tools($row)
     $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
 
     if ($proposes) {
-        $tools[] = $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
-            'title'       => array('type' => 'string'),
-            'description' => array('type' => 'string'),
-            'assignees'   => array('type' => 'array', 'items' => array('type' => 'integer'), 'description' => 'User ids from the list of people.'),
-            'due_date'    => array('type' => 'string', 'description' => 'YYYY-MM-DD'),
-            'priority'    => array('type' => 'string', 'enum' => array('low', 'normal', 'high', 'urgent')),
-        ) + ws_ai_task_whole_params() + ws_ai_new_params($talk), array('title'));
+        $tools[] = ws_ai_task_tool($tool, $talk);
 
         // A scheduled action, drafted from a sentence the way its form is
         // (scheduled_draft.php), waits under the answer to be saved.
         if (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker)) {
-            $tools[] = $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names.'),
-            ), array('sentence'));
+            $tools[] = ws_scheduled_draft_ai_tool($tool);
         }
 
         // A flow, drafted from the boxes the catalogue offers (flow_draft.php),
@@ -6868,10 +6862,7 @@ function ws_ai_tools($row)
             }
         }
 
-        $tools[] = $tool('add_task_note', 'Add a dated note to an existing task, only when the request asks in so many words for a note on that task.', array(
-            'task_id' => array('type' => 'integer'),
-            'text'    => array('type' => 'string'),
-        ), array('task_id', 'text'));
+        $tools[] = ws_ai_task_note_tool($tool);
     }
 
     if (!$note && !$task) {
@@ -7192,7 +7183,7 @@ function ws_ai_load_tools_tool($left, $groups = null)
     $named = array();
 
     foreach ($left as $key => $names) {
-        $named[] = implode(', ', $names) . ' (' . $groups[$key]['about'] . ')';
+        $named[] = implode(', ', $names) . (($groups[$key]['about'] !== '') ? ' (' . $groups[$key]['about'] . ')' : '');
     }
 
     return array('type' => 'function', 'function' => array(

@@ -96,6 +96,11 @@ function ws_assist_design_counted($state)
         $out['page_design:update:' . (int) $page['page_id']] = $page;
     }
 
+    // Scheduled actions, drafted and still to be drafted (assist_work.php).
+    foreach (array_merge(array_values((array) ($state['proposals']['scheduled'] ?? array())), array_values((array) ($state['scheduled_todo'] ?? array()))) as $n => $draft) {
+        $out['flow:draft:' . $n] = array();
+    }
+
     // Others' live pages it changed (assist_live.php).
     foreach ((array) ($state['live_edits'] ?? array()) as $id) {
         $out['live_page:update:' . (int) $id] = array();
