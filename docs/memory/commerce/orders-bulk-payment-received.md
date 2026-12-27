@@ -9,7 +9,7 @@ module: order_payments_bulk
 - The dialog first asks the server what the selection holds and writes nothing: how many orders wait, their sum by currency (never one sum over two currencies), and which orders are left alone, by reason and number.
 - Left alone too: an order waiting for PayPal, Stripe or a card nobody charged (`service`). That money comes from no carrier or bank; its own screen words and records it.
 - At most 500 orders a run (`pg_order_payments_max()`).
-- The confirm sends the orders with the amounts that were shown. An order that was paid, cancelled or changed in amount meanwhile is left alone and named.
+- The confirm sends the orders with the amounts that were shown. An order that was paid, cancelled or changed in amount meanwhile is left alone and named; without an invoice its total is compared again under its lock, as the payment is written.
 
 ## What is recorded on each order?
 - What its own Payment Received records, through the same function (`pg_order_record_payment()`): the paid date, the Site Log line, the invoice issued on payment, the buyer's e-mail, the audit line. There is no second rule.
@@ -31,7 +31,7 @@ module: order_payments_bulk
 - A fee the carrier kept: `orders-bulk-payment-fee.md`.
 
 ## Can an application do this?
-- No route records Payment Received, for one order or many. With the ERP on, `POST /erp/receipts` closes one invoice at a time, and an Offline Payment order is marked paid by it.
+- One order at a time: `POST /orders/{id}/payment` (`amount` is optional; another one than the order waits for is 409 `amount_mismatch`, compared under the order's cancel lock). No route takes many. With the ERP on, `POST /erp/receipts` closes one invoice at a time, and an Offline Payment order is marked paid by it.
 
 Tests: `tests/order_payments_bulk_test.php`.
 

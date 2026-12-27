@@ -1847,6 +1847,7 @@
     "{var:1} incoming links": "{var:1} gelen bağlantı",
     "{var:1} inside the table file is free space, left by removed records. New visits reuse it.": "Tablo dosyasının içindeki {var:1} silinen kayıtlardan kalan boş alan. Yeni ziyaretler bu alanı kullanır.",
     "{var:1} installments": "{var:1} Taksit",
+    "{var:1} instead of {var:2}": "{var:2} yerine {var:1}",
     "{var:1} internal link{suffix:1} point nowhere": "{var:1} iç bağlantı hiçbir yere gitmiyor",
     "{var:1} invoice(s) written so far.": "Şimdiye kadar {var:1} fatura yazıldı.",
     "{var:1} invoices did not reach their customers. Each one is sent again from its own page.": "{var:1} fatura müşterilerine ulaşmadı. Her biri kendi sayfasından yeniden gönderilir.",

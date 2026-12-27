@@ -47,6 +47,28 @@ function pg_event_ticket_move_button($order_item_id, $event_id, $status, array $
 }
 
 /**
+ * "Fewer pieces" beside it, on a line of an order that awaits its payment. A
+ * line that cannot take fewer for another reason keeps it: the page it opens
+ * says why (event_ticket_fewer.php).
+ *
+ * @param int    $order_item_id
+ * @param mixed  $event_id the line's
+ * @param mixed  $quantity the line's
+ * @param bool   $awaiting pg_order_awaiting_payment()
+ * @param string $name     the line's product, plain text
+ * @return string HTML, '' for a line without it
+ */
+function pg_event_ticket_fewer_button($order_item_id, $event_id, $quantity, $awaiting, $name)
+{
+    if (!defined('CALENDARS') || !CALENDARS || ((int) $event_id <= 0) || ((int) $quantity < 2) || !$awaiting) {
+        return '';
+    }
+
+    return '<a class="pg-button pg-button-quiet pg-button-sm pg-print-none mt-4 me-2" href="fewer_event_tickets.php?order_item_id=' . (int) $order_item_id . '&amp;send_to=' . urlencode(pg_send_to_url('')) . '"'
+        . ' aria-label="' . h(lang('Fewer pieces') . ': ' . $name) . '"><i class="bi bi-dash-circle" aria-hidden="true"></i>' . h(lang('Fewer pieces')) . '</a>';
+}
+
+/**
  * The window's frame and its script, once on a screen that has the button.
  *
  * @return string HTML

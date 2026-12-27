@@ -64,7 +64,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
 // "Edit the answers" of a line's product form.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 
-// "Move to another date" of a reservation line.
+// "Move to another date" and "Fewer pieces" of a reservation line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move_html.php');
 
 // The block "Proof" of each line.
@@ -1845,7 +1845,7 @@ if (!$_POST) {
                     'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                     'shipped_html' => pg_order_view_line_shipped($output_shipped_quantity_field, $quantity),
                     'total_html' => $order_amount($product_total),
-                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                    'parts_html' => (($units_added_text !== '') ? '<p class="form-text fg-secondary mb-2 pg-print-none" data-pg-units-added><i class="bi bi-truck me-1" aria-hidden="true"></i>' . h($units_added_text) . '</p>' : '') . $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
                 ));
 
                 if ((int) $ship_tos[$key]['ship_to_id'] > 0) {
@@ -2144,7 +2144,7 @@ if (!$_POST) {
                 )),
                 'amount_html' => (int) $quantity . ' × ' . $order_amount($product_price),
                 'total_html' => $order_amount($product_total),
-                'parts_html' => $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
+                'parts_html' => $output_gift_cards . $output_forms . pg_event_ticket_move_button($order_item_id, $calendar_event_id, $status, $user, pg_order_proof_line_name($order_item)) . pg_event_ticket_fewer_button($order_item_id, $calendar_event_id, $quantity, $order_awaiting_payment, pg_order_proof_line_name($order_item)) . pg_order_proof_block($id, $order_item_id, pg_order_proof_line_name($order_item)),
             ));
         }
     }
@@ -2465,6 +2465,7 @@ if (!$_POST) {
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
+                <input type="hidden" name="payment_total" value="' . (int) $head_order['total'] . '" autocomplete="off">
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
@@ -3727,7 +3728,13 @@ if (!$_POST) {
         // The helper clears the part the gift cards left unpaid, writes
         // paid_at and the activity log entries; it is a no-op when another
         // path recorded the payment in the meantime.
-        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row))) {
+        $paid_total = (string) $liveform->get_field_value('payment_total');
+
+        if (($paid_refusal === '') && ($paid_total !== '') && ((int) $paid_total !== (int) $paid_row['total'])) {
+            $paid_refusal = lang('The total of this order changed since the page was opened, so nothing was recorded. Compare it with what arrived, then record the payment again.');
+        }
+
+        if (($paid_refusal === '') && pg_order_record_payment($order_id, (int) (isset($user['id']) ? $user['id'] : 0), pg_order_record_payment_plan($paid_row), ($paid_total === '') ? null : (int) $paid_total)) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
         } elseif ($paid_refusal === '') {
             // Somebody recorded it since the read above; the order may wait

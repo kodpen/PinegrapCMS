@@ -1967,6 +1967,7 @@
     "No e-document provider sends e-Delivery Notes yet.": "Henüz hiçbir e-Belge sağlayıcısı e-İrsaliye göndermiyor.",
     "No e-mail address, please tell them yourself: {var:1}.": "E-posta adresi yok, lütfen siz haber verin: {var:1}.",
     "No e-mail campaign profile was turned into a flow": "Hiçbir e-posta kampanya profili akışa dönüştürülmedi",
+    "No e-mail can go to the buyer. Tell them the new amount yourself, or they pay the old one.": "Alıcıya e-posta gönderilemiyor. Yeni tutarı siz bildirin, yoksa eskisini öder.",
     "No e-mail conversation matches.": "Eşleşen e-posta konuşması yok.",
     "No e-mail could be sent. The run says why.": "E-posta gönderilemedi. Nedeni çalışmada yazıyor.",
     "No e-mail could go in its place either.": "Yerine e-posta da gönderilemedi.",
