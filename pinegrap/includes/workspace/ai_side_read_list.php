@@ -32,6 +32,9 @@ define('WS_SIDE_READ_TEXT', 400);
 /** Characters of the note on one record. */
 define('WS_SIDE_READ_NOTE', 200);
 
+/** What the reader is told of its notes once the records are out of sight. */
+define('WS_SIDE_READ_STANDS', 'They stand: do not take them back.');
+
 /** The fields one list may be read with. */
 define('WS_SIDE_READ_FIELDS', 12);
 
@@ -399,7 +402,7 @@ function ws_side_read_list_open($read, &$aside, $before, $name, $args, $until)
     if ($passes && (!$asked || !ws_side_read_unread($new, $passes))) {
         $left = $asked ? array() : ws_side_read_unread(array_merge($new, $record), $passes);
 
-        return array('error' => 'You went through this list already: ' . implode(' ', array_map('ws_side_read_looked', $passes)) . ' Your notes are kept. Where the question needs a field not read yet, go through it again with that in fields; else write the summary.')
+        return array('error' => 'You went through this list already: ' . implode(' ', array_map('ws_side_read_looked', $passes)) . ' Your notes were written from its rows and stand: do not read the records one by one to check them. Where the question needs a field not read yet, go through it again with that in fields; else write the summary.')
             + ($left ? array('not_read_yet' => implode(', ', $left)) : array());
     }
 
@@ -682,7 +685,11 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
     $list['looked'] += $list['table']['rows'];
 
     if (isset($list['at'], $aside['messages'][$list['at']])) {
-        $aside['messages'][$list['at']]['content'] = 'Put away: ' . $list['table']['rows'] . ' rows. Your notes on them are kept.';
+        // A bare "put away" reads as if no row had come: a reader then takes
+        // its own notes for made up.
+        $fields = array_merge($list['fields'], $list['record']);
+        $aside['messages'][$list['at']]['content'] = 'The next ' . $list['table']['rows'] . ' rows of the list were shown to you here, each with ' . ($fields ? implode(', ', $fields) : 'its name')
+            . '. You wrote the notes that follow from them; the rows were taken out afterwards to make room. ' . WS_SIDE_READ_STANDS;
     }
 
     unset($list['at']);
@@ -716,7 +723,7 @@ function ws_side_read_list_done(&$aside)
     ws_side_read_list_close($aside, $list);
 
     return array('done' => ws_side_read_looked(end($aside['lists'])), 'noted' => count((array) ($aside['found'] ?? array())))
-        + array('now' => 'Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them. The assistant gets your notes one by one beside it: do not repeat them, say what they come to.');
+        + array('now' => 'You wrote your notes while the rows lay before you: they stand as they are, neither to be taken back nor read again. Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them. The assistant gets your notes one by one beside it: do not repeat them, say what they come to.');
 }
 
 /**

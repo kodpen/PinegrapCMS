@@ -96,7 +96,7 @@ function test_every_row_is_handed_out_once_and_counted()
 		pg_assert_same('All 123 products were looked at. Read of each: stock.quantity, nothing else.', $told['done']);
 		pg_assert_same(2, count($aside['found']));
 		pg_assert_same(123, count($aside['read']['products']));
-		pg_assert_same('Put away: 75 rows. Your notes on them are kept.', $aside['messages'][2]['content']);
+		pg_assert_contains('The next 75 rows of the list were shown to you here, each with stock.quantity.', $aside['messages'][2]['content']);
 	}
 }
 
@@ -261,14 +261,14 @@ function test_the_reader_has_no_cursor_and_its_own_note_tool()
  *
  * @return array|null null when PHP cannot be started again
  */
-function side_read_scripted($question, $turns, $asides = 1, $count = 121)
+function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
 	}
 
 	$lines = array();
-	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count)));
+	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total)));
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg(__DIR__ . '/helpers/side_read_run.php') . ' ' . $run . ' 2>&1', $lines);
 	$got = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($got), 'the script ran: ' . (is_array($got) ? '' : implode("\n", array_slice($lines, 0, 8))));
@@ -383,4 +383,46 @@ function test_fields_and_passes_are_told_apart()
 
 	pg_assert_same('details, price', ws_side_read_named('Give id, name, price and details.', array('id', 'name', 'price', 'stock.quantity'), array('details', 'tail')));
 	pg_assert_same('', ws_side_read_named('Give the price.', array('price'), array('details')), 'nothing that would be overlooked');
+}
+
+// A reader that no longer sees the rows took its own right notes back.
+function test_the_notes_stand_when_the_rows_are_put_away()
+{
+	$notes = array();
+
+	for ($id = 1; $id <= 22; $id++) {
+		$notes[] = array('id' => (string) $id, 'note' => '$1.50, NL');
+	}
+
+	$list = array(array('read_site', array('kind' => 'products', 'limit' => 22, 'fields' => array('price', 'details'))));
+	$got = side_read_scripted('Which of the last 22 are over 500 dollars?', array(
+		$list,
+		array(array('note_found', array('found' => $notes))),
+		$list,
+		'The list would not return its rows to me. Please discard the notes.',
+	));
+
+	if (!$got) { return; }
+
+	// What stands in the rows' place, and in the answers after it.
+	$place = $got['seen'][3];
+	pg_assert_contains('The next 22 rows of the list were shown to you here, each with price, details.', $place);
+	pg_assert_contains('You wrote the notes that follow from them', $place);
+	pg_assert_contains('They stand', $place);
+	pg_assert_same(false, strpos($place, '$1.50'), 'the rows themselves are gone');
+	pg_assert_contains('stand as they are', $got['told'][1]['now']);
+	pg_assert_contains('do not read the records one by one', $got['told'][2]['error']);
+	pg_assert_contains('no reason to doubt', $got['seen'][0], 'the reader knows it beforehand');
+	pg_assert_same(22 + 2, $got['reads']['read_record'], 'each record once, and one a call for the fields there are');
+
+	// The site's word stands before the reader's.
+	$end = $got['messages'][0];
+	$word = strpos($end, 'The notes were written while the records lay before the reader');
+	pg_assert_true(($word !== false) && ($word < strpos($end, 'would not return its rows')));
+	pg_assert_contains('- 22 (CGB-57): $1.50, NL', $end);
+	pg_assert_same(false, strpos(ws_side_read_told('x', '', array()), 'The notes were written'), 'without notes there is no word on them');
+
+	// The same where records were read one by one and folded.
+	$folded = ws_side_read_folded(array('messages' => array(array('content' => 's'), array('content' => 'q'), array('content' => 'rows')), 'found' => array('products:1' => array('id' => '1', 'is' => '', 'note' => 'odd'))));
+	pg_assert_contains('They stand', $folded['messages'][2]['content']);
 }
