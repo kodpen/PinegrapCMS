@@ -1358,6 +1358,7 @@ function api_openapi_objects()
         'CalendarReservationCustomer' => 'api_calendar_reservation_customer_schema',
         'EventTicket'        => 'api_event_ticket_schema',
         'EventTicketCounts'  => 'api_event_ticket_counts_schema',
+        'EventVisitors'      => 'api_event_visitors_schema',
         'SmsCampaign'        => 'api_sms_campaign_schema',
         'SmsCampaignOutbox'  => 'api_sms_campaign_outbox_schema',
         'DesignAd'           => 'api_design_ad_schema',

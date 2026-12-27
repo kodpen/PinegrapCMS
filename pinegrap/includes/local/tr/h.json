@@ -1436,6 +1436,7 @@
     "How many pieces?": "Kaç adet?",
     "How many rooms to hold for your guests, if any stay the night.": "Geceyi burada geçirecek misafirleriniz için kaç oda ayrılsın.",
     "How many sign-in, form or checkout requests one address may have running at the same time. Catches a request that waits on e-mail or a payment gateway while holding a database connection, which the per-minute limits above cannot see. 0 turns it off.": "Bir adresin aynı anda kaç giriş, form ya da ödeme isteğini çalışır durumda tutabileceği. E-posta ya da ödeme kuruluşunu beklerken veritabanı bağlantısı tutan isteği yakalar; yukarıdaki dakikalık sınırlar bunu göremez. 0 kapatır.",
+    "How many tickets of each kind were sold for a month's visits, and how many people came.": "Bir ayın ziyaretleri için her türden kaç bilet satıldı, kaç kişi geldi.",
     "How many to return: {var:1}": "İade edilecek adet: {var:1}",
     "How many units can be sold again, and where they go. Leave a box empty to change no stock. The others can be kept at a location closed to sale.": "Kaç adet yeniden satılabilir ve nereye girer. Stok değişmesin istiyorsanız kutuyu boş bırakın. Kalanları satışa kapalı bir konumda tutabilirsiniz.",
     "How many units can be sold again: they are added to the stock. Leave a box empty to change no stock.": "Kaç adet yeniden satılabilir: bunlar stoka eklenir. Stok değişmesin istiyorsanız kutuyu boş bırakın.",

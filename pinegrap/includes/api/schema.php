@@ -4383,6 +4383,22 @@ function api_schema() {
 			)
 		),
 
+		array(
+			'id'      => 'calendars.visitors',
+			'method'  => 'GET',
+			'path'    => '/calendars/visitors',
+			'scope'   => 'orders:read',
+			'handler' => 'api_calendar_visitors',
+			'returns' => 'EventVisitors',
+			'summary' => 'Visitors by kind of ticket, for a month of visits',
+			'description' => 'For the events\' dates in a month: how many tickets of each kind were sold, how many of those were refunded, and how many people were checked in, as Calendars › Visitors by kind shows. The month is the one of the visit, not of the order. kinds adds up all events, events gives the same by event and kind. Only events of the calendars the owner may open are counted.',
+			'details' => 'refunded is among sold; the units refunded returns and refunds by lines took. Lines of cancelled orders are not counted. people is the tickets checked in times the people one admits: the places a piece of its kind takes now, one for a kind that takes none. An event sold as a whole series counts its tickets in the month of its first date, and its people in the month they came. name is \'\' for a product that was deleted.',
+			'params'  => array(
+				array('name' => 'month',    'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month of the visits as YYYY-MM. Defaults to the current month in the site\'s time zone.'),
+				array('name' => 'event_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this event. 404 for an event on none of the calendars the owner may open.')
+			)
+		),
+
 		/* ----- Webhooks ----------------------------------------------------- */
 
 		array(
