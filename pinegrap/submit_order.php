@@ -1621,14 +1621,14 @@ function submit_order($type) {
             $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
         }
 
-        // A set whose part was never given a required answer: a cart filled before its forms were
-        // asked, or a part put into the set since the cart's Checkout. The answers of a part taken out
-        // of the set go first.
+        // A line, or a part of its set, without a required answer of its product form: one put into
+        // the cart since the cart's Checkout asked, a cart that came back, a field made required or a
+        // part put into the set since. The answers of a part taken out of the set go first.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
         pg_bundle_part_answers_gone_drop($_SESSION['ecommerce']['order_id'] ?? 0);
-        foreach (pg_bundle_order_parts_missing_told($_SESSION['ecommerce']['order_id'] ?? 0) as $part_field_name => $part_field_error) {
-            if (!$liveform->check_field_error($part_field_name)) {
-                $liveform->mark_error($part_field_name, $part_field_error);
+        foreach (pg_product_form_missing_told($_SESSION['ecommerce']['order_id'] ?? 0) as $form_field_name => $form_field_error) {
+            if (!$liveform->check_field_error($form_field_name)) {
+                $liveform->mark_error($form_field_name, $form_field_error);
             }
         }
     }
