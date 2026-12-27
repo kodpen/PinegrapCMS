@@ -270,6 +270,10 @@
             if (step.made_html && step.made_html !== chain.head.html) {
                 body.appendChild(fieldRow({html: step.made_html}));
             }
+            // Money a cancelled order still owes is said while later steps wait.
+            if (step.found && step.found.owed && drawn.given.found) {
+                body.appendChild(drawn.given.found(step.found));
+            }
         }
 
         return line.node;
@@ -351,7 +355,10 @@
         if (over && chain.applied + chain.steps.filter(function (step) { return step.state === "undone" || step.error; }).length > 0) {
             notes.push(results(one, drawn.given));
         }
-        one.warnings.forEach(function (text) {
+        one.warnings.filter(function (text) {
+            // Said on its step already.
+            return !chain.steps.some(function (step) { return step.found && step.found.lines.indexOf(text) >= 0; });
+        }).forEach(function (text) {
             notes.push(el("p", "ws-change-warning", text));
         });
 

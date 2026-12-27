@@ -6013,6 +6013,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
     $out = ws_after_look_told((int) $viewer['id'], $rows, $out);
 
+    // The money a cancelled order still owes.
+    if (in_array('order', array_column($rows, 'record_type'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+        $out = ws_order_money_told($rows, $out);
+    }
+
     // The steps of a chain: no card of one change decides about them.
     if (array_filter(array_column($rows, 'chain_id'))) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
@@ -8018,6 +8024,11 @@ function ws_change_write_order($viewer, $action, $record, $values)
         foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
             $notice = trim($notice . ' ' . $booking_notice['text']);
         }
+
+        // The order is cancelled whether or not its payment went back.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+        $left = ws_order_money_notice((int) $record['id'], ($outcome['status'] === 'success') ? $outcome : null);
+        $notice = trim(implode("\n", $left['lines'] ?? array()) . "\n" . $notice);
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
             // False when another request took the order out of cancelled

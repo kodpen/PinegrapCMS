@@ -24329,7 +24329,8 @@
                             done: function () { self.sync(); },
                             found: function (found) {
                                 var place = el('div');
-                                self.foundNode(place, place, found);
+                                // The chain's own line has the money's words already.
+                                self.foundNode(place, found.owed ? null : place, found);
 
                                 return place;
                             }
@@ -24767,7 +24768,9 @@
                 return;
             }
 
-            line.appendChild(el('span', '', ' · ' + found.line));
+            if (line) {
+                line.appendChild(el('span', '', ' · ' + found.line));
+            }
 
             var list = el('ul', 'pg-text-meta mt-1 mb-0');
 
@@ -24775,6 +24778,13 @@
                 list.appendChild(el('li', '', one));
             });
             card.appendChild(list);
+
+            // The order whose money is still to be given back.
+            if (found.link) {
+                var link = el('a', '', found.link.text);
+                link.href = found.link.url;
+                card.appendChild(link);
+            }
 
             if (!found.fix) {
                 return;

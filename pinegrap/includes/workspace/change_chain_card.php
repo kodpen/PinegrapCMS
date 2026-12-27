@@ -432,6 +432,16 @@ function ws_change_chain_result_text($viewer, $steps, $channel)
         }
 
         $lines[] = (int) $step['chain_position'] . '. ' . $name . ' – ' . $end;
+
+        if (($type === 'order') && ($step['status'] === 'applied')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+            $left = ws_order_money_of_change($step);
+
+            if ($left && $left['lines'] && ws_change_decision_named($viewer, $type, ws_change_record($type, (int) $step['record_id']), $channel,
+                array('action' => (string) $step['action'], 'id' => (int) $step['record_id'], 'values' => array('status' => 'cancelled')))) {
+                $lines[] = implode(' ', $left['lines']);
+            }
+        }
     }
 
     return implode("\n", $lines);
