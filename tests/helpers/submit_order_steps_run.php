@@ -74,6 +74,7 @@ function mysqli_num_rows($result) { return count($result->rows); }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function db($sql) { $row = run($sql)->rows[0] ?? array(''); return reset($row); }
 function db_value($sql) { return db($sql); }
+function db_item($sql) { return run($sql)->rows[0] ?? array(); }
 function db_values($sql) { return db::$says['lines'] ?? array(1, 2); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
@@ -159,9 +160,14 @@ function fresh()
 
 // One checkout: the contact taken and written, as submit_order() ('submit')
 // or express_order.php ('express') does it.
-function checkout($door, $user_id, $contact_id, $order_contact, array $form)
+function checkout($door, $user_id, $contact_id, $order_contact, array $form, $sql = '')
 {
 	fresh();
+
+	if ($sql !== '') {
+		db::$con->exec($sql);
+	}
+
 	db::$con->exec('UPDATE orders SET contact_id = ' . (int) $order_contact);
 	$form = new liveform($form + array('billing_first_name' => 'Ann', 'billing_last_name' => "O'Neil", 'billing_city' => 'Austin', 'billing_phone_number' => '555', 'billing_email_address' => 'ann@example.com'));
 	$taken = pg_checkout_contact_take(7, $user_id, $contact_id, $door === 'express');
@@ -179,6 +185,7 @@ function checkout($door, $user_id, $contact_id, $order_contact, array $form)
 }
 
 $box = array('opt_in_displayed' => 'true');
+$undrawn = array('update_contact_displayed' => 'false');
 $out = array('checkouts' => array());
 
 foreach (array('submit', 'express') as $door) {
@@ -186,7 +193,11 @@ foreach (array('submit', 'express') as $door) {
 		? array(
 			'own, box ticked'     => checkout($door, 5, 2, 0, $box + array('update_contact' => '1', 'tax_number' => 'N9', 'billing_fax_number' => '99')),
 			'own, not updated'    => checkout($door, 5, 2, 0, $box + array('tax_number' => 'N9')),
-			'none yet'            => checkout($door, 6, '', 0, $box),
+			'none yet'            => checkout($door, 6, '', 0, $box + $undrawn + array('tax_number' => 'N9')),
+			'none yet, unticked'  => checkout($door, 6, '', 0, $box + array('update_contact_displayed' => 'true')),
+			'made by a refused one' => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', '', '', '', '', '111', 'T3', 0)"),
+			'own, not drawn'      => checkout($door, 5, 2, 0, $undrawn),
+			'own, company alone'  => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', 'Shop', '', '', '', '111', 'T3', 0)"),
 		)
 		: array(
 			'new'                 => checkout($door, '', '', 0, $box),

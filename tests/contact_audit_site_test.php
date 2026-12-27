@@ -120,6 +120,6 @@ function test_contact_audit_checkout_tax_fill_records_once()
 	// A contact the checkout made gets its create line after the fill, so the
 	// fill writes none for it.
 	pg_assert_true(strpos(contact_audit_site_test_source('billing_information.php'), "(int) \$user_id, empty(\$new_contact_id));") !== false, 'the billing step leaves a new contact to its create line');
-	pg_assert_same(3, substr_count(contact_audit_site_test_source('includes/fn/checkout_contact.php'), '(int) $user_id, $traced);'), 'the fills and the consents ask the caller');
+	pg_assert_same(4, substr_count(contact_audit_site_test_source('includes/fn/checkout_contact.php'), '(int) $user_id, $traced);'), 'the fills and the consents ask the caller');
 	pg_assert_true(strpos(contact_audit_site_test_source('express_order.php'), "\$liveform, !\$contact_taken['made']);") !== false, 'the express order leaves a new contact to its create line');
 }

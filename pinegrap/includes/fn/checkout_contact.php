@@ -100,9 +100,30 @@ function pg_checkout_contact_take($order_id, $user_id, $contact_id, $billing_who
 }
 
 /**
+ * Whether a contact card names nobody yet: no name, company, e-mail address or
+ * place. A phone, a tax number or a consent alone, which a refused submit may
+ * have left, names nobody. Pure.
+ *
+ * @param array $card  the contacts row
+ * @return bool
+ */
+function pg_checkout_card_names_nobody(array $card)
+{
+    foreach (array('first_name', 'last_name', 'company', 'email_address', 'business_address_1', 'business_address_2', 'business_city', 'business_state', 'business_zip_code', 'business_country') as $column) {
+        if (trim((string) ($card[$column] ?? '')) !== '') {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * Writes the billing block of the checkout's form on the contact, or only what
  * an empty card takes when the buyer does not want it updated; the marketing
- * answers either way.
+ * answers either way. A signed-in buyer's card that names nobody takes the
+ * block too when the form had no box to ask it, but keeps the phone, the fax,
+ * the tax number and the lead source it has.
  *
  * @param int        $order_id
  * @param int|string $contact_id
@@ -130,15 +151,23 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
     pg_order_tax_save_typed((int) $order_id, $liveform);
 
+    $card = array();
+
+    if (USER_LOGGED_IN && !$ghost && ((string) $liveform->get_field_value('update_contact_displayed') === 'false')) {
+        $card = (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'");
+    }
+
+    $names_nobody = $card && pg_checkout_card_names_nobody($card);
+
     // If the user is not logged in or is ghosting or if the user is logged in and wants
     // his/her contact info updated with billing info, then update contact.
-    if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false)) {
+    if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false) or $names_nobody) {
 
         $sql_fax = '';
 
         // If a fax field appeared on the form, then update fax number for contact.
         // We don't want to clear the contact's fax number if there was no fax field.
-        if ($liveform->field_in_session('billing_fax_number')) {
+        if ($liveform->field_in_session('billing_fax_number') && !($names_nobody && (trim((string) $card['business_fax']) !== ''))) {
             $sql_fax = "business_fax = '" . e($liveform->get('billing_fax_number')) . "',";
         }
 
@@ -146,9 +175,17 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
         // when the form had them: a layout without them must not
         // clear what the contact already carries.
         $sql_tax = '';
-        if ($liveform->field_in_session('tax_number') || $liveform->field_in_session('tax_office')) {
+        if (!$names_nobody && ($liveform->field_in_session('tax_number') || $liveform->field_in_session('tax_office'))) {
             $sql_tax = "tax_number = '" . e(trim((string) $liveform->get_field_value('tax_number'))) . "', "
                      . "tax_office = '" . e(trim((string) $liveform->get_field_value('tax_office'))) . "',";
+        }
+
+        $phone = $liveform->get_field_value('billing_phone_number');
+        $lead_source = $liveform->get_field_value('referral_source');
+
+        if ($names_nobody) {
+            $phone = (trim((string) $card['business_phone']) !== '') ? $card['business_phone'] : $phone;
+            $lead_source = (trim((string) $card['lead_source']) !== '') ? $card['lead_source'] : $lead_source;
         }
 
         // The box's answer where the screen drew it; without the box a
@@ -174,11 +211,11 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
                 business_state = '" . escape($liveform->get_field_value('billing_state')) . "',
                 business_zip_code = '" . escape($liveform->get_field_value('billing_zip_code')) . "',
                 business_country = '" . escape($liveform->get_field_value('billing_country')) . "',
-                business_phone = '" . escape($liveform->get_field_value('billing_phone_number')) . "',
+                business_phone = '" . escape($phone) . "',
                 $sql_fax
                 $sql_tax
                 email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "',
-                lead_source = '" . escape($liveform->get_field_value('referral_source')) . "',
+                lead_source = '" . escape($lead_source) . "',
                 $sql_opt_in
                 user = '$user_id',
                 timestamp = UNIX_TIMESTAMP()
@@ -212,6 +249,10 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
         pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
             pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
                 (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
+
+        if ($names_nobody && $liveform->field_in_session('tax_number')) {
+            pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, $traced);
+        }
 
         return $opt_in_written;
     } else {
