@@ -135,8 +135,8 @@ function ws_keeper_setup_assistants()
             'passed'  => $model && ws_model_test_passed((string) $key),
             'refused' => $lacks ? ws_model_agent_missing($model) : ws_site_keeper_assistant_refusal($key),
             'test'    => ($model && !$lacks) ? $model : null,
-            // What it lacks is set there, on its own row.
-            'settings' => $lacks ? pg_settings_return_url('workspace_assistants', 'pgset-ws-agent-row-' . (int) $model['id']) : '',
+            // What it lacks is set there, among the agents.
+            'settings' => $lacks ? pg_settings_return_url('workspace_assistants', 'pgset-ws-agents') : '',
         );
 
         if ($one['refused'] === '') {
@@ -203,7 +203,7 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
             . '<div class="pg-text-meta">' . h($one['refused']) . '</div></div>'
             . (($id > 0) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-ws-keeper-test="' . $id . '" aria-expanded="false" aria-controls="ws-keeper-test-' . $id . '" aria-label="' . h($one['name'] . ': ' . lang('Run the test')) . '">' . h(lang('Run the test')) . '</button>' : '')
             . (($one['settings'] !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" href="' . h($one['settings']) . '" aria-label="' . h($one['name'] . ': ' . lang('Settings')) . '">' . h(lang('Settings')) . '</a>' : '')
-            . '</div>' . (($id > 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agent-row-' . $id)) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');
+            . '</div>' . (($id > 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');
     }
 
     return (($cards !== '') ? '<fieldset><legend class="visually-hidden">' . h(lang('Which assistant does the work?')) . '</legend><div class="pg-start pg-start-choice">' . $cards . '</div></fieldset>'

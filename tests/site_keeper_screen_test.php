@@ -77,9 +77,11 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 		pg_assert_same(1, preg_match('/^(Every|When) /', $one['text']), $key . ' says first when it wakes');
 	}
 
-	foreach (array('watch_site', 'watch_security', 'orders', 'forms') as $key) {
+	foreach (array('watch_site', 'watch_security', 'forms') as $key) {
 		pg_assert_contains('Change nothing.', $ready[$key]['text'], $key . ' only looks');
 	}
+
+	pg_assert_contains('Change no order.', $ready['orders']['text']);
 }
 
 function site_keeper_screen_test_assistants()

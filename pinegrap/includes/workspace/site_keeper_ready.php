@@ -38,7 +38,7 @@ function ws_keeper_ready_duties()
         'orders' => array(
             'icon'  => 'bi-bag-check',
             'label' => lang('Follow the orders'),
-            'text'  => lang('When a new order comes and every day at 09:00, look at the orders. Tell me about orders unpaid for more than a day, orders not shipped in time and products running out. Change nothing.'),
+            'text'  => lang('When a new order comes and every day at 09:00, look at the orders. Tell me by e-mail about orders unpaid for more than a day, orders not shipped in time and products running out. Hand over to a person, as a task, what needs one. Change no order.'),
         ),
         'comments' => array(
             'icon'  => 'bi-chat-left-text',
