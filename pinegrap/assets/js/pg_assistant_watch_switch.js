@@ -28,6 +28,11 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it: one is enough.
+    if (window.pgAssistantWatchSwitch) {
+        return;
+    }
+
     // How long an answer waits for the first frame, while the covers of the
     // secret parts come to stand still, milliseconds.
     var FRAME = 3000;
