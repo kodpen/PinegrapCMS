@@ -8,6 +8,7 @@ description: Working notes of the assistant job box: the report channel's entry,
 - Switch "Keep working notes" at the end of Memory on the Job tab (`assistMemoryField()` in workspace_flow.js, string `fl_assist_notes`); key `notes`, on by default (`ws_step_assist_normalize()`).
 
 ## What is the entry?
+- Only of what the channel is told: a note of any other job stays with the box (`workspace-flows-assist-told.md`).
 - One memory entry of the report channel a box: title "Working notes · <box name>" (`ws_assist_notes_title()`), tags `working-notes` and `notes-<12 hex of md5(flow:node)>` (`ws_assist_notes_key()`, found by `ws_assist_notes_entry()`). Made at the first note; a renamed box keeps its entry, a moved report channel starts a new one.
 - Text: one note a line, `- ` first; a person may edit it on the Memory tab (a line without a dash still counts).
 
@@ -22,7 +23,8 @@ description: Working notes of the assistant job box: the report channel's entry,
 ## What is the dismissal offered as a rule?
 - At a job's end (`ws_assist_job_settle()`, after `ended`) with a proposal a person dismissed (`status` dismissed, `decided_by` > 0) and `notes` on, `ws_assist_notes_ask_later()` asks the assistant once, after the response has gone, for one rule in a sentence (`pg_ai_chat()`, a model assistant through `ws_model_running()`). Claude is not asked: it has no one-call route.
 - An answer (not NONE) is kept as log kind `rule_offered` {rule}: "Rule offered". Nothing goes to the notes yet.
-- The done card draws "Make your dismissal a rule?", the rule and "Add to memory" (`ws_assist_notes_card_html()`, `.ws-assist-rule`, amber, before the figures). Only a decider of one of the dismissed proposals sees the button (`ws_assist_notes_rule_may()` over `ws_assist_decider_is()` with dismiss); the press (`ws_assist_rule_add`, `ws_assist_notes_rule_add()`) writes it as that person and logs `rule_added` {by}; then the pill "Added to memory".
+- The done card draws "Make your dismissal a rule?", the rule and "Add to memory" (`ws_assist_notes_card_html()`, `.ws-assist-rule`, amber, before the figures).
+- The rule is shown only to who is told the job's words; only a decider of one of the dismissed proposals sees the button (`ws_assist_notes_rule_may()` over `ws_assist_decider_is()` with dismiss); the press (`ws_assist_rule_add`, `ws_assist_notes_rule_add()`) writes it as that person and logs `rule_added` {by}; then the pill "Added to memory".
 
 ## What is left out?
 - Claude writes no notes (its jobs work over the API, no route for the tool) and is not asked for a rule; app and MCP agents (AB23) neither.

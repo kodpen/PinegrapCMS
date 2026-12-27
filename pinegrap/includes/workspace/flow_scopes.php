@@ -720,9 +720,10 @@ function ws_flow_event_as_read($payload, $scopes, $viewer, $run = null, $graph =
  * @param array|null $graph  the version it follows
  * @param array|null $failed the ws_flow_run_steps row it failed at
  * @param array[]    $reader ws_flow_reader()
+ * @param bool       $untold the box is an assistant's whose words the reader is not told (assist_told.php)
  * @return string
  */
-function ws_flow_notice_scoped($text, $run, $graph, $failed, $reader)
+function ws_flow_notice_scoped($text, $run, $graph, $failed, $reader, $untold = false)
 {
     $text = (string) $text;
 
@@ -750,6 +751,11 @@ function ws_flow_notice_scoped($text, $run, $graph, $failed, $reader)
         if ((($n > 0) || ws_flow_assist_records($id, $steps)) && ws_flow_assist_unread($id, $steps, $rule['scopes'], $rule['open'])) {
             $unread[$id] = $kind;
         }
+    }
+
+    // Nor are its words told to somebody who may not read all it was given.
+    if ($untold && ($kind === 'assist')) {
+        $unread[$id] = $kind;
     }
 
     // So does one whose own channel has another name now.
@@ -855,10 +861,23 @@ function ws_flow_notices_scoped($viewer, $inbox_ids, $scopes)
         }
 
         // The box a run failed at first, as ws_flow_run_failure() finds it.
-        foreach ((array) db_items("SELECT run_id, node_id, status, outcome, result FROM ws_flow_run_steps
+        foreach ((array) db_items("SELECT id, run_id, node_id, status, outcome, result FROM ws_flow_run_steps
             WHERE run_id IN (" . implode(',', array_keys($items)) . ") AND status = 'failed'
             ORDER BY effect = '" . WS_FLOW_STOPPED . "' DESC, finished_at, id") as $step) {
             $failed += array((int) $step['run_id'] => $step);
+        }
+    }
+
+    // Whether each failed box's job tells the reader its words now
+    // (assist_told.php): the line may be older than what they may read.
+    $untold = array();
+    $of_step = array_column($failed, 'run_id', 'id');
+
+    if ($of_step && function_exists('ws_assist_ready') && ws_assist_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
+        foreach ((array) db_items("SELECT * FROM ws_assist_jobs WHERE step_id IN (" . implode(',', array_map('intval', array_keys($of_step))) . ") ORDER BY id") as $job) {
+            $untold[(int) $of_step[(int) $job['step_id']]] = !ws_assist_told($viewer, $job);
         }
     }
 
@@ -870,7 +889,7 @@ function ws_flow_notices_scoped($viewer, $inbox_ids, $scopes)
 
     foreach ($lines as $line) {
         $run_id = (int) $line['action_id'];
-        $text = ws_flow_notice_scoped($line['text'], $runs[$run_id] ?? null, $items[$run_id]['graph'] ?? null, $failed[$run_id] ?? null, $reader);
+        $text = ws_flow_notice_scoped($line['text'], $runs[$run_id] ?? null, $items[$run_id]['graph'] ?? null, $failed[$run_id] ?? null, $reader, !empty($untold[$run_id]));
         $said[(int) $line['inbox_id']] = isset($items[$run_id]) ? ws_channel_names_read($text, $reader[0]['channels']) : $text;
     }
 

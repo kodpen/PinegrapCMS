@@ -3595,6 +3595,7 @@
     "A record of the band: the track listing, the credits, where to listen and what the fans say.": "Grubun bir kaydı: parça listesi, emeği geçenler, nereden dinleneceği ve hayranların söyledikleri.",
     "A record of the list is read but never changed at any level.": "Listedeki kayıt okunur ama hiçbir kademede değiştirilmez.",
     "A record opens at the address of the page that shows it followed by its title (/blog-post/my-first-post), not by a reference code (?r=…). The name is made from the field with the Title role; turning this on names the records already submitted, and old links keep working.": "Kayıt, referans koduyla (?r=…) değil, onu gösteren sayfanın adresinin ardından başlığıyla açılır (/blog-yazisi/ilk-yazim). Ad, Başlık rolündeki alandan üretilir; bunu açmak önceden gönderilmiş kayıtlara da ad verir ve eski linkler çalışmaya devam eder.",
+    "A record or a permission the job needs is not open to it.": "İşin gereksindiği bir kayıt ya da izin ona açık değil.",
     "A record was changed.": "Bir kayıt değiştirildi.",
     "A record was read.": "Bir kayıt okundu.",
     "A record with this value was added after the preview was made.": "Önizlemeden sonra bu değerle bir kayıt eklendi.",

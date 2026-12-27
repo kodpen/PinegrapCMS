@@ -61,6 +61,7 @@ function _site_keeper_proofs_job()
 		function ws_assist_job($id) { return array("id" => 1, "actor_id" => 1); }
 		function ws_assist_gate() { return "apply"; }
 		function ws_assist_log() {}
+		function ws_assist_told_keep() {}
 		function ws_assist_item() { return 1; }
 		function ws_assist_tr_read($present) { return $present; }
 		function ws_ai_money_record($type, $present) { return $present; }
