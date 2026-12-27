@@ -6758,7 +6758,7 @@ function ws_ai_tools($row)
 
     // On a task and in a note as well (assistant_task_note.php).
     if ($proposes) {
-        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
+        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'refund', 'remind', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),

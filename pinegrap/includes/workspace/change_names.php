@@ -1003,7 +1003,7 @@ function ws_change_decision_kinds()
             // People, customers and accounts.
             'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice',
             // Calendars and bookings.
-            'calendar', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
+            'calendar', 'calendar_day', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
             // The site's content, on its own screens.
             'bundle_publish', 'common_region', 'ad', 'ad_region', 'auto_dialog', 'menu_item', 'short_link', 'redirect', 'folder',
             'form', 'record_new', 'record_translation', 'record_review_date', 'glossary_term', 'translation_update',
@@ -1095,8 +1095,9 @@ function ws_change_decision_number_told($type, $record_id, $channel_id, $values 
 }
 
 /**
- * What is said of an answer to an e-mail that was written: that it was
- * drafted, or that it was sent. '' for any other kind. Pure but for lang().
+ * What is said where "was added" would be wrong: of an answer to an e-mail,
+ * that it was drafted or sent; of a day, that it was closed. '' for any
+ * other kind. Pure but for lang().
  *
  * @param string $type
  * @param array  $values field => new value
@@ -1105,6 +1106,10 @@ function ws_change_decision_number_told($type, $record_id, $channel_id, $values 
  */
 function ws_change_decision_answer($type, $values, $lines)
 {
+    if ((string) $type === 'calendar_day') {
+        return trim(lang(array('string' => 'The day was closed on Claude\'s proposal. {var:1}', 'vars' => $lines)));
+    }
+
     if ((string) $type !== 'mail_reply') {
         return '';
     }

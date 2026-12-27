@@ -42,6 +42,8 @@ function ws_ai_agenda_scopes()
         // ai_booking_room_kinds.php.
         'booking_room'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
         'booking_needs' => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        // change_calendar_day.php.
+        'calendar_day'  => array('read' => 'calendars:read', 'write' => 'calendars:write'),
     );
 }
 
@@ -86,6 +88,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
         );
+        $kinds += ws_change_calendar_day_kinds();
     }
 
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
