@@ -20,7 +20,7 @@ description: Bug hunt (2026-12-25) of a small maker of electronics with serial n
 - The Site API: order, orders, returns, product, a note with the numbers, a shipment.
 
 ## What was left?
-- Create Order cannot send a unit for free: decided, an order sent again (plan `order-exchanges`).
+- Create Order cannot send a unit for free: decided, an order sent again (`order-follow.md`).
 - An ERP invoice typed by hand carries no reverse-charge wording of its own; it goes in the notes.
 - The estimated shipping date of a pre-order lies before its day: in hand in #20527.
 - Not walked, left to the earlier hunts: a late batch's buyers written to, a faulty batch's buyers, spare parts for one version, the firmware file and those told of it, the manual in five languages, the forum, the support mailbox, the answered review.

@@ -26,4 +26,4 @@ description: Decisions made, schema part 127 (2026-12-26, owner polls 571, 575, 
 - Architect: `ws_standing_leaves` (id, user_id, channel_id, assistant, kind, given_by, given_at), unique on user, channel, assistant and kind, a key on given_by. A person's row has channel 0, a channel's row user 0, the site's row both 0.
 - Taking back deletes the row; a deleted or erased person's rows go, as owner and as giver.
 
-Related: docs/memory/workflow/decisions-made-product-400.md, docs/memory/plans/order-exchanges-rules.md
+Related: docs/memory/workflow/decisions-made-product-400.md, docs/memory/commerce/order-exchanges-scope.md
