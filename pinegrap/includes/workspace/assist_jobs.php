@@ -1895,16 +1895,20 @@ function ws_assist_start($row, $asker)
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
     $brief = ws_assist_brief(ws_person_name($asker['id']), $instruction, $memory, date('Y-m-d'), ws_ai_language_name());
 
-    // An instruction that names 3D on a site that cannot draw it.
-    if (ws_canvas_ai_drawing_named($instruction)) {
+    // An instruction that asks for a picture or a design on a server that
+    // draws none, or names 3D on a site that cannot draw it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+    $closed = ws_assist_making_closed_line($job, $instruction);
+
+    if (($closed === '') && ws_canvas_ai_drawing_named($instruction)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
         $closed = ws_assist_drawing_closed_line($job, $instruction);
-        $brief .= ($closed !== '') ? "\n\n" . $closed : '';
     }
+
+    $brief .= ($closed !== '') ? "\n\n" . $closed : '';
 
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
     $told = strlen($brief);
 
