@@ -101,6 +101,7 @@ foreach ($country_rows as $row) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_countries',
+    'records' => 'country',
     'columns' => pg_country_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

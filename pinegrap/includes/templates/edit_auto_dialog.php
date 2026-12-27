@@ -26,8 +26,10 @@ if (!defined('PG_INIT_LOADED')) {
                     'secondary' => '<a class="btn btn-sm btn-text theme-secondary" href="' . h($preview_url) . '" target="_blank"><i class="bi bi-link me-1" aria-hidden="true"></i>' . lang('Preview') . '</a>',
                 ))?>
             <?php endif ?>
-            <form method="post">
+            <form method="post"<?php if ($screen == 'edit'): ?><?=$record_form?><?php endif ?>>
                 <?=get_token_field()?>
+                <?php if ($screen == 'edit'): ?><?=$record_opened?><?php endif ?>
+
                 <div class="row">
                     <div class="col-12 lg:col-8 2xl:col-9 order-1">
                         <div class="card mb-7">
@@ -295,7 +297,7 @@ if (!defined('PG_INIT_LOADED')) {
                                         <?php if ($screen == 'edit'): ?>
                                             <div class="d-flex justify-content-between gap-3 py-2">
                                                 <dt class="fw-normal"><?=lang('Last Modified')?></dt>
-                                                <dd class="mb-0 fw-bold text-end text-break"><?php if ((int) $auto_dialog['last_modified_timestamp'] > 0): ?><?=get_relative_time(array('timestamp' => (int) $auto_dialog['last_modified_timestamp']))?><?php if ((string) $auto_dialog['user_username'] !== ''): ?> <?=h($auto_dialog['user_username'])?><?php endif ?><?php else: ?>-<?php endif ?></dd>
+                                                <dd class="mb-0 fw-bold text-end text-break"><?=$record_saved?></dd>
                                             </div>
                                         <?php endif ?>
                                     </dl>

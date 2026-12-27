@@ -431,6 +431,7 @@
 - decisions-made-product-406.md: Decisions made, product part 406 (2026-12-26, owner; architect): agents vote in an agent channel, an answer others read, the letter's two sums, a number box's total, an exchange's revenue
 - decisions-made-product-407.md: Decisions made, product part 407 (2026-12-26): pages with forms cached before the release, the product code field is legacy, classic sites' move is the next focus, real answers of assistants
 - decisions-made-product-408.md: Decisions made, product part 408 (2026-12-26): an agent sets its own door after the security test; no person in a dump; share links stopped all at once, an application's lasts a day
+- decisions-made-product-409.md: Decisions made, product part 409 (2026-12-27): the Site keeper (one a site, one permission, the site's allowance, its wakes, what it must have); an answer waits for the request's files
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
@@ -704,7 +705,7 @@
 - decisions-made-workspace-74.md: Decisions made, workspace part 74 (2026-12-16): a call's card shows on every screen and the call is notified to the person's devices; a group's call notifies without ringing
 - decisions-made-workspace-75.md: Decisions made, workspace part 75 (2026-12-16): the eleven things a reading of calls found missing are all built (busy, ringback, Call back, quiet hours, In a call, marks, devices)
 - decisions-made-workspace-76.md: Decisions made, workspace part 76 (2026-12-17): Data tables move out of the Workspace the way automation flows did: on behind the right, no switch of their own, the ws_ names kept
-- decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's first answer is refused while the files its request carries are unread (409 files_unread); the second passes
+- decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's answer is refused while its request's files are unread (409 files_unread); the passing second answer was replaced 2026-12-27
 - decisions-made-workspace-78.md: Decisions made, workspace part 78 (2026-12-18): a call whose background effect cannot run sends no picture and tells the person; the camera's own picture never goes while an effect is chosen
 - decisions-made-workspace-79.md: Decisions made, workspace part 79 (2026-12-18): the block windows take the document head, the table window the Excel editor's parts with Undo, moving and pasting; a changed window asks first
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
@@ -841,10 +842,12 @@
 - test-sqlite-connection.md: How a test opens an SQLite database with functions of its own (IF, CONCAT, UNIX_TIMESTAMP) so that it runs on every PHP version: tests/helpers/sqlite.php; why a local run hid the fault
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
+- unit-test-copied-functions.md: A test runs product functions beside stand-ins: tests/helpers/function_text.php follows their calls, so no list of copied names breaks in a merge train; which kind a new test uses
 - unit-test-crlf-checkout.md: Unit tests on a checkout with CRLF line endings (core.autocrlf on Windows): reading a source with pg_test_read_source(), which tests still fail there and why, how to try the suite on one
 - unit-test-database-exit.md: A unit test that reaches db() ends the whole tools/test.php run, which is then red and names the test; throw with pg_error_throws(true) or keep queries out
 - unit-test-file-of-a-test.md: tools/test.php runs a test under the file that declares it, so a test file another one requires (at its top or inside a test) still runs; before #16948 its tests were skipped in the full run
 - unit-test-filter-speed.md: php tools/test.php <filter> answers in one to six seconds since #20391: it loads files up to the last match and lists the functions only at a match; why the files before a match are still loaded
+- unit-test-invented-numbers.md: Which telephone numbers and server addresses a test, a sample file or a tool may carry: one invented form, 0555 555 55 55 counting up, and addresses of the documentation ranges; the test that keeps it
 - unit-test-module-constants.md: ECOMMERCE, WORKSPACE_ENABLED, ERP_ENABLED in tools/test.php and static caches; a test green in the full run, red with a filter (#16864); what a test brings itself to run alone
 - unit-test-runner.md: tools/test.php: what it loads, which errors fail a test, other PHP versions, code behind a database probe, PHP in its own process (Windows quoting, peak memory), JavaScript under Node
 - unit-test-time-limit.md: Time in unit tests: each test gets the run's time limit back (Windows counts it in wall-clock time); a speed assertion measures CPU time; a comparison stays free of the clock

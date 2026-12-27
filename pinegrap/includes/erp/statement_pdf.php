@@ -26,6 +26,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_fold.php');
+
 if (!defined('ERP_STATEMENT_PDF_MAX_ROWS')) {
     // More movements than this and the earliest ones are folded into the
     // opening balance, and the sheet says how many. The renderer's time and
@@ -198,52 +200,6 @@ function erp_statement_pdf_own_rows(array $rows, $opening, $currency, $held = 0)
 }
 
 /**
- * The movements a sheet has room for. The earliest ones are left out: those
- * before the total owed are in the opening balance, and those of the deposits
- * in a line under it, so that neither the total nor the deposits are lost. The
- * deposits take at most half of the room while the others need it. Pure but
- * for lang().
- *
- * @param array  $rows   the statement's, with or without headings
- * @param int    $max    how many movements are listed
- * @param string $key    the running balance's: 'running' or 'running_balance'
- * @return array  rows; folded and folded_deposits, how many were left out of
- *                each part; opening, the balance the list begins with, null
- *                when nothing was left out before the total owed
- */
-function erp_statement_pdf_fold(array $rows, $max, $key)
-{
-    $before = array();
-    $headings = array();
-    $deposits = array();
-
-    foreach ($rows as $row) {
-        if (!empty($row['heading'])) {
-            $headings[] = $row;
-        } elseif ($headings) {
-            $deposits[] = $row;
-        } else {
-            $before[] = $row;
-        }
-    }
-
-    $room = min(count($deposits), max(intdiv((int) $max, 2), (int) $max - count($before)));
-    $folded = max(0, count($before) - ((int) $max - $room));
-    $folded_deposits = count($deposits) - $room;
-
-    if ($folded_deposits > 0) {
-        $headings = array($headings[0], erp_statement_pdf_heading(lang('Deposits held before the movements below'), $deposits[$folded_deposits - 1][$key]));
-    }
-
-    return array(
-        'rows' => array_merge(array_slice($before, $folded), $headings, array_slice($deposits, $folded_deposits)),
-        'folded' => $folded,
-        'folded_deposits' => $folded_deposits,
-        'opening' => ($folded > 0) ? (int) $before[$folded - 1][$key] : null,
-    );
-}
-
-/**
  * Who owes whom, in the reconciliation letter's own sentences.
  *
  * @param int    $balance  signed; positive is owed to the store
@@ -361,18 +317,9 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
         }
     }
 
-    $fold = erp_statement_pdf_fold($rows, (int) ERP_STATEMENT_PDF_MAX_ROWS, $balance);
+    $fold = erp_statement_fold($rows, (int) ERP_STATEMENT_PDF_MAX_ROWS, $balance);
     $rows = $fold['rows'];
     $opening = $fold['opening'] ?? $opening;
-    $folded_sentences = array();
-
-    if ($fold['folded'] > 0) {
-        $folded_sentences[] = lang(array('string' => 'The opening balance includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded']));
-    }
-
-    if ($fold['folded_deposits'] > 0) {
-        $folded_sentences[] = lang(array('string' => 'The line of the deposits includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded_deposits']));
-    }
 
     // The sheet leaves the store: a reason staff typed stays in the books.
     $movements = array();
@@ -472,7 +419,7 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
             'closing_balance' => erp_money_out_currency($closing, $currency),
             'sentence' => $sentence,
             'has_movements' => $listed,
-            'folded_sentence' => implode(' ', $folded_sentences),
+            'folded_sentence' => erp_statement_fold_sentence($fold),
             'others_sentence' => $others ? lang('A figure in brackets is in another currency than your account\'s and is not added to this balance.') : '',
         ),
         'movements' => $movements,

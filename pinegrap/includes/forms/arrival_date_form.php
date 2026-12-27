@@ -479,6 +479,61 @@ function pg_arrival_date_form_values($post, $user_id)
 }
 
 /**
+ * A stored arrival date as Edit Arrival Date posts it, field => value; the
+ * rows of its cut-off table are one field, shipping_cutoffs, each row its
+ * method's id and its time in one text. Pure but for the date order.
+ *
+ * @param array $row     its arrival_dates row
+ * @param array $cutoffs rows with shipping_method_id and date_and_time
+ * @return array
+ */
+function pg_arrival_date_form_now(array $row, array $cutoffs)
+{
+    $now = array('name' => (string) $row['name'], 'description' => (string) $row['description'], 'code' => (string) $row['code'], 'sort_order' => (int) $row['sort_order'],
+        'status' => ($row['status'] === 'enabled'), 'default_selected' => ((int) $row['default_selected'] === 1), 'custom' => ((int) $row['custom'] === 1));
+
+    foreach (array('arrival_date', 'start_date', 'end_date', 'custom_maximum_arrival_date') as $field) {
+        $now[$field] = pg_arrival_date_form_date_text($row[$field]);
+    }
+
+    $now['shipping_cutoffs'] = array_map(function ($cutoff) {
+        return (int) $cutoff['shipping_method_id'] . '|' . prepare_form_data_for_output($cutoff['date_and_time'], 'date and time');
+    }, $cutoffs);
+
+    return $now;
+}
+
+/** The posted form with its cut-off table as that one field. Pure. */
+function pg_arrival_date_form_cutoffs_read(array $post)
+{
+    $post['shipping_cutoffs'] = array_map(function ($i) use ($post) {
+        $text = function ($field) use ($post, $i) {
+            $value = $post['shipping_cutoff_' . $i . '_' . $field] ?? '';
+
+            return is_scalar($value) ? trim((string) $value) : '';
+        };
+
+        return $text('shipping_method_id') . '|' . $text('date_and_time');
+    }, pg_arrival_date_form_cutoff_numbers($post));
+
+    return $post;
+}
+
+/** The same field back as the table's own numbered fields. Pure. */
+function pg_arrival_date_form_cutoffs_posted(array $post)
+{
+    foreach (pg_arrival_date_form_cutoff_numbers($post) as $i) {
+        unset($post['shipping_cutoff_' . $i . '_shipping_method_id'], $post['shipping_cutoff_' . $i . '_date_and_time']);
+    }
+
+    foreach (array_values($post['shipping_cutoffs']) as $index => $cutoff) {
+        list($post['shipping_cutoff_' . ($index + 1) . '_shipping_method_id'], $post['shipping_cutoff_' . ($index + 1) . '_date_and_time']) = explode('|', $cutoff, 2);
+    }
+
+    return $post;
+}
+
+/**
  * One shipping cut-off as it is stored: array(shipping method id,
  * 'Y-m-d H:i:s'), or null when it cannot be kept. A cut-off needs a
  * shipping method not in $taken and a valid date and time between the

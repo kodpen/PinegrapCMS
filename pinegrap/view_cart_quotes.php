@@ -149,7 +149,7 @@ foreach ($columns as $key => $spec) {
 }
 
 $list_state = pg_list_state('view_cart_quotes', $sort_columns, array('sort' => 'created', 'order' => 'desc'));
-$list = pg_list_table_printed(array('list' => 'view_cart_quotes', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows));
+$list = pg_list_table_printed(array('list' => 'view_cart_quotes', 'records' => 'cart_quote', 'columns' => $columns, 'levels' => $list_state['sorts'], 'rows' => $list_rows));
 
 $output_not_ready = $ready ? '' : '
                 <div class="alert theme-warning" role="status">' . h(lang('Cart quotes are not installed yet: the database has to be updated first.')) . '</div>';

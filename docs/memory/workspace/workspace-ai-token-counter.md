@@ -22,6 +22,7 @@ module: ai_quota
 ## When is it asked again?
 - At every licence check (`ws_ai_license_check()`, every 6 hours or forced from the settings).
 - After a chat call to the gateway answered 200 or 429: `ws_ai_quota_refresh()` asks `/license` (5 s timeout) when the kept figure is older than `PG_AI_QUOTA_TTL` (60 s) or from a day that has ended, at most once a minute in one request. A model assistant's own API is never asked.
+- While the day's allowance is spent and a question waits: every five minutes at most (`workspace-ai-allowance-asked-again.md`).
 - The licence card never calls out: a panel page shows the kept figure.
 
 ## What happens when the day ends?

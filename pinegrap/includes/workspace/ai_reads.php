@@ -498,6 +498,25 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
 }
 
 /**
+ * The long texts a read of the kind does not carry, said so that a text that
+ * is not there is not told as an empty one. Pure.
+ *
+ * @param string $key a key of ws_ai_reads_catalogue()
+ * @param bool   $one one record, not the list
+ * @return string '' when none
+ */
+function ws_ai_reads_texts_left_out($key, $one)
+{
+    $texts = array(
+        'products'       => 'full_description, details, meta_description, meta_keywords and keywords',
+        'product_groups' => $one ? '' : 'description, meta_description, meta_keywords and keywords',
+    );
+    $left = (string) ($texts[$key] ?? '');
+
+    return ($left === '') ? '' : 'Not in this answer, which does not mean empty: ' . $left . '. Read them with ' . (($key === 'products') ? 'read_record (type product)' : 'this tool and the id') . '.';
+}
+
+/**
  * read_site: a list or one record for the person who asked.
  *
  * @param array $row   ws_ai_requests row
@@ -568,8 +587,13 @@ function ws_ai_reads_read($row, $asker, $args)
 
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $granted, $owner, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $granted, $owner, $key, $readable) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        return $done;
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
@@ -596,6 +620,8 @@ function ws_ai_reads_read($row, $asker, $args)
             $left_out = ws_ai_reads_left_out_note((array) $left['body']);
         }
     }
+
+    $left_out = trim($left_out . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));

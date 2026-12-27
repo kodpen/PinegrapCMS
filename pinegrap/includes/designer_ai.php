@@ -4300,6 +4300,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         'agent'        => (string) $row['agent'],
         'status'       => $status,
         'waiting'      => in_array($status, array('queued', 'sent', 'running'), true),
+        // Why it is not worked on yet, '' while nothing holds it.
+        'waits'        => function_exists('ws_request_waits_line') ? ws_request_waits_line(array('id' => (int) $viewer_id), $row) : '',
         'prompt'       => (string) $row['note_text'],
         'scope'        => pg_design_ai_is_site_request($row) ? 'site' : 'page',
         'node_id'      => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
@@ -6759,9 +6761,12 @@ function pg_design_ai_start($row, $asker)
     $asked_by = function_exists('ws_person_name') ? ws_person_name($asker['id']) : '';
     $drawing = pg_design_ai_photo_start_line($asker);
     $drawing = ($drawing !== '') ? "\n" . $drawing : '';
-    // What the page's last requests did, and what was found on applied cards.
+    // The memory first: it stands from one request to the next, the page does
+    // not. Then what the page's last requests did, and what was found on
+    // applied cards.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
-    $before = array_merge(pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
+    $before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
@@ -6776,6 +6781,7 @@ function pg_design_ai_start($row, $asker)
             'proposals'  => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
             'seen'       => array(),
             'request'    => (string) $row['note_text'],
+            'language'   => $language,
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
@@ -6797,6 +6803,7 @@ function pg_design_ai_start($row, $asker)
         'proposals' => array('tasks' => array(), 'changes' => array(), 'pages' => array()),
         'seen'      => array(),
         'request'   => (string) $row['note_text'],
+        'language'  => $language,
         'design'    => 1,
         // The first message carries the page: it counts as read.
         'pages_read' => array((int) $page['page_id'] => 1),

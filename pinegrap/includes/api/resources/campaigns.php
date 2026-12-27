@@ -38,11 +38,12 @@ function api_campaign_owner_filter($owner) {
 function api_campaign_select() {
 
 	return "SELECT email_campaigns.*, page.page_name, email_campaign_profiles.name AS profile_name,
-			created_user.user_username AS created_username
+			created_user.user_username AS created_username, modified_user.user_username AS modified_username
 		FROM email_campaigns
 		LEFT JOIN page ON page.page_id = email_campaigns.page_id
 		LEFT JOIN email_campaign_profiles ON email_campaign_profiles.id = email_campaigns.email_campaign_profile_id
-		LEFT JOIN user AS created_user ON created_user.user_id = email_campaigns.created_user_id";
+		LEFT JOIN user AS created_user ON created_user.user_id = email_campaigns.created_user_id
+		LEFT JOIN user AS modified_user ON modified_user.user_id = email_campaigns.last_modified_user_id";
 
 }
 

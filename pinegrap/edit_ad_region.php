@@ -44,6 +44,8 @@ if (($user['role'] == 3) && (in_array($_REQUEST['id'], get_items_user_can_edit('
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_region_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_ad_region');
 
 // an ad region that still has ads is not deleted
@@ -76,35 +78,15 @@ if (!$_POST) {
     
     $name = $row['name'];
 
-    // A region stored before the column was written has no time: show a dash.
-    $last_modified = ((int) $row['last_modified_timestamp'] > 0)
-        ? get_relative_time(array('timestamp' => (int) $row['last_modified_timestamp'])) . ((string) $row['user_username'] !== '' ? ' ' . h($row['user_username']) : '')
-        : '&mdash;';
-    
-    // if the form has not been submitted yet, pre-populate fields with data
-    if ($liveform->field_in_session('id') == false) {
-        $display_type = $row['display_type'];
-        $transition_type = $row['transition_type'];
-        $transition_duration = $row['transition_duration'];
-        $slideshow = $row['slideshow'];
-        $slideshow_interval = $row['slideshow_interval'];
-        $slideshow_continuous = $row['slideshow_continuous'];
-        
-        // if the transition duration is 0, then set it to empty string
-        if ($transition_duration == 0) {
-            $transition_duration = '';
+    // A refused save left what was typed; else the stored region is drawn.
+    $typed = $liveform->field_in_session('id');
+
+    if (!$typed) {
+        foreach (pg_ad_region_form_stored($row, $user['role'] <= 1) as $field => $value) {
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
         }
-        
-        // set field values
-        $liveform->assign_field_value('name', $name);
-        $liveform->assign_field_value('display_type', $display_type);
-        $liveform->assign_field_value('transition_type', $transition_type);
-        $liveform->assign_field_value('transition_duration', $transition_duration);
-        $liveform->assign_field_value('slideshow', $slideshow);
-        $liveform->assign_field_value('slideshow_interval', $slideshow_interval);
-        $liveform->assign_field_value('slideshow_continuous', $slideshow_continuous);
     }
-    
+
     $output_name = h($name);
     
     // A designer renames the region; the body tag a page style uses is in
@@ -115,7 +97,7 @@ if (!$_POST) {
     // else the user is a manager, so prepare to just display name value,
     // because we don't want a manager to have access to update the name
     } else {
-        $output_name_field_or_value = '<div class="input-group-text">' . $output_name . '</div>';
+        $output_name_field_or_value = '<div class="input-group-text" data-pg-records-part="name">' . $output_name . '</div>';
 
         // A manager's save posts no name: the Summary's body tag reads the
         // stored one, also after a refused save.
@@ -155,15 +137,16 @@ if (!$_POST) {
             <div class="col-12">
                 ' . $liveform->output_errors() . '
                 ' . $liveform->output_notices() . '
-                <form name="form" action="edit_ad_region.php" method="post">
+                <form name="form" action="edit_ad_region.php" method="post"' . pg_record_form_attributes('ad_region', $id, $typed) . '>
                     ' . get_token_field() . '
+                    ' . pg_form_opened_fields(pg_ad_region_form_stored($row, $user['role'] <= 1), array(), $liveform->get_field_value('opened_values')) . '
                     <input type="hidden" name="id" value="' . $id . '" />
                     <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                     ' . pg_ad_region_form_layout(
                         pg_ad_region_form_card($liveform, $output_name_field_or_value)
                         . pg_ad_region_form_status($liveform, false,
                             pg_ad_region_form_status_row(lang('Ads'), h(number_format((int) $row['ad_count'])), false)
-                            . pg_ad_region_form_status_row(lang('Last Modified'), $last_modified)),
+                            . pg_ad_region_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']))),
                         '
                                 <button type="submit" id="submit_save" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>
                                 ' . $output_delete_button
@@ -184,7 +167,12 @@ if (!$_POST) {
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_ad_region.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
-    
+
+    // What moved while the form stood open, and nobody changed on it, goes in
+    // as it is stored now, before the checks.
+    $stored = pg_ad_region_form_stored((array) db_item("SELECT * FROM ad_regions WHERE id = '" . $id . "'"), $user['role'] <= 1);
+    $_REQUEST = pg_form_opened_post($_POST, $stored, array(), array(array('slideshow', 'slideshow_interval'))) + array_diff_key($_REQUEST, $_POST);
+
     $liveform->add_fields_to_session();
     
     // if the user selected to delete the ad region

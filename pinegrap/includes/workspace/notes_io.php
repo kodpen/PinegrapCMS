@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
 /**
  * The longest file name a note gets in a zip, in characters.
  */
@@ -685,7 +687,7 @@ function ws_note_import_inline($line)
 
     // ![alt](file) is a link to the file; a picture without words is called
     // by its file name.
-    $line = preg_replace_callback('/!\[([^\]\n]*)\]\(\s*(<[^<>\n]{1,1000}>|(?:[^\s()<>]|\([^\s()<>]*\))+)(?:\s+"[^"\n]*")?\s*\)/u', function ($match) {
+    $line = preg_replace_callback('/!\[([^\]\n]*|' . pg_markdown_words_nested() . ')\]\(\s*(<[^<>\n]{1,1000}>|(?:[^\s()<>]|\([^\s()<>]*\))+)(?:\s+"[^"\n]*")?\s*\)/u', function ($match) {
         $label = trim($match[1]);
 
         if ($label === '') {
@@ -696,7 +698,7 @@ function ws_note_import_inline($line)
     }, $line);
 
     // [words](address "title") and [words](<address with spaces>).
-    $line = preg_replace_callback('/\[([^\[\]\n]{1,300})\]\(\s*(<[^<>\n]{1,1000}>|(?:[^\s()<>]|\([^\s()<>]*\))+)\s+"[^"\n]*"\s*\)/u', function ($match) {
+    $line = preg_replace_callback('/\[([^\[\]\n]{1,300}|' . pg_markdown_words_nested() . ')\]\(\s*(<[^<>\n]{1,1000}>|(?:[^\s()<>]|\([^\s()<>]*\))+)\s+"[^"\n]*"\s*\)/u', function ($match) {
         return '[' . $match[1] . '](' . $match[2] . ')';
     }, $line);
 
@@ -1039,7 +1041,7 @@ function ws_note_import_relink($body, $resolve)
             return "\x01" . (count($kept) - 1) . "\x01";
         }, $line);
 
-        $line = preg_replace_callback('/(!?)\[\[([^\[\]\n]{1,300}?)\]\]|\[([^\[\]\n]{0,300})\]\(\s*((?:[^\s()<>]|\([^\s()<>]*\))+)\s*\)/u', function ($match) use ($resolve) {
+        $line = preg_replace_callback('/(!?)\[\[([^\[\]\n]{1,300}?)\]\]|\[([^\[\]\n]{0,300}|' . pg_markdown_words_nested() . ')\]\(\s*((?:[^\s()<>]|\([^\s()<>]*\))+)\s*\)/u', function ($match) use ($resolve) {
             if (($match[2] ?? '') !== '') {
                 $parts = explode('|', $match[2], 2);
                 $name = trim(preg_split('/[#^]/', $parts[0], 2)[0]);

@@ -110,15 +110,27 @@ function ws_talk_ask_refusal($assistant, $waiting, $spent, $name = '')
 
 /**
  * Has Pinegrap AI used the licence's tokens for today, as the site last
- * learned it (pg_ai_quota_view())?
+ * learned it (pg_ai_quota_view())? A count at its limit is read again
+ * first, once in a few minutes (ws_ai_allowance_ask()): the allowance may
+ * have been raised.
  *
  * @return bool
  */
 function ws_talk_ai_spent()
 {
-    $view = function_exists('pg_ai_quota') ? pg_ai_quota_view(pg_ai_quota(), time()) : null;
+    if (!function_exists('pg_ai_quota')) {
+        return false;
+    }
 
-    return is_array($view) && ((int) $view['limit'] > 0) && ((int) $view['used'] >= (int) $view['limit']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+    if (ws_ai_allowance_room(pg_ai_quota(), time()) !== 0) {
+        return false;
+    }
+
+    ws_ai_allowance_ask();
+
+    return ws_ai_allowance_room(pg_ai_quota(), time()) === 0;
 }
 
 /**
