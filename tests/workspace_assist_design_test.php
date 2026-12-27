@@ -75,6 +75,9 @@ function test_workspace_assist_design_counted()
 	pg_assert_same('', ws_assist_change_refusal(ws_assist_design_counted($state), 'page_design:update:9', 3), 'a page in hand goes on');
 	pg_assert_true(ws_assist_change_refusal(ws_assist_design_counted($state), 'page_design:update:5', 3) !== '', 'a further page is one too many');
 	pg_assert_same(array(), ws_assist_design_counted(array()));
+
+	// A page written out whole does not fit in the room of an answer.
+	pg_assert_same(array(8000, 3000), array(ws_ai_step_room(array(), array(array('function' => array('name' => 'page_rewrite')))), ws_ai_step_room(array(), array(array('function' => array('name' => 'read_page'))))));
 }
 
 // The guide of the page tools names none a job lacks.
