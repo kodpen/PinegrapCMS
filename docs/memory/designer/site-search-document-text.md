@@ -12,6 +12,7 @@ module: document_text, site_search
 ## How does a document's row follow its file?
 - A document's row in the site search follows the file's present name and folder (`pg_search_items_live_sql()`); a file in an archived or binned folder is not found.
 - The hourly run reads again the documents moved or changed since their row was written, and writes the row whole (`pg_search_index_changed_files_sql()`): another file may have taken the name. One it cannot read loses a row written for another folder (`pg_search_index_keep_file()`).
+- A folder below a channel's or note's folder: made private, or moved in without being public itself, its files leave the index at the next hourly run (`pg_search_index_drop_beyond()`); made public, or moved out, they come in at the next full pass (tried 2026-12-27).
 - A renamed document is found under its new name after the next full pass, if a page links to or lists that name.
 
 ## How is a document's text read?
