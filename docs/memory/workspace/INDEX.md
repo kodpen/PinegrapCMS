@@ -111,6 +111,7 @@
 - agent-wakes-trial.md: The live trial of an app agent's scheduled wakes on dev (2026-11-10): /wake, the general job's wake requests, what was not tried
 - agent-wakes.md: An app agent's scheduled wakes (every N minutes, once at a time) made by the general job, /wake in a channel, the agent-wake API routes, and the brief an app agent reads (A4b1, #8246) [decision: decisions-made-workspace-10.md]
 - agent-words-wake.md: An application's API message and an agent's answer wake the agents they name or answer: only a mention or a reply counts, the asking application named, the braked line once an hour [decision: decisions-made-workspace-23.md]
+- ai-answer-language.md: The language an assistant answers in: the person's last request, read by ai_request_language.php and named last to the model; the panel's language only for a job with no person's words
 - ai-features-pinegrap-ai.md: The AI features that answer inside a click run only with Pinegrap AI (owner 2026-11-29, poll 277): the thirteen calls, why a site chooses no other assistant, where a person does pick one [decision: decisions-made-product-127.md]
 - ai-read-file.md: Pinegrap AI reads a message's file with read_file (text, Office, PDF as a file part), within the asker's rights and size limits; its answer is sent back once when the request's files were never read
 - ai-reads-hunt.md: Bug hunt of what Pinegrap AI reads (read_site, read_module, read_file, pictures, channel tools), 2026-12-22 (#17553): eight faults fixed, what read clean, what was left
@@ -185,6 +186,7 @@
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
+- assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
@@ -199,6 +201,7 @@
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-one-job-one-card.md: One job, one card (AT4): which proposals are the same, the newer in the older one's place, "Done by another card", a bulk card losing a row, a bulk change of one record refused
+- assistant-open-canvas-drawing.md: A drawing asked from an open Artifact Canvas goes to that canvas; a file of its own only when asked for one, and the answer says when nothing went to the canvas (#21779)
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
 - assistant-page-proposal-place.md: A page change asked for on a task or in a note: the page tools run there, the proposal stands in the asker's own talk, one link line leads to it; whose right, what ends it
@@ -221,7 +224,9 @@
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-reads-drafts.md: Which drafts, scheduled and waiting records an assistant reads (#21421): the word "drafts", a waiting content change, a Studio proposal by its handle; the asker's right at each read
 - assistant-reads-drawn-page.md: How an assistant reads a page as a signed-out visitor meets it (ALB8, #21598): whose right opens it, the signed second request that draws it, what the text holds, what the drawing leaves untouched
+- assistant-record-figures-not-read.md: read_record names an order's subtotal, discount, shipping, tax and fees beside its total, and every record's answer says that it is not all the record keeps and which tool reads the rest
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
+- assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
@@ -243,6 +248,7 @@
 - assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
+- assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once: chosen fields, rows handed out by the site, notes kept outside the model's memory
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
 - assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo
@@ -283,6 +289,7 @@
 - assistant-task-note-proposals.md: What an assistant proposes when asked on a task or in a note: tasks, bulk changes, scheduled actions, flows; where the cards stand, who may press, the line in the note, the card "Permission needed"
 - assistant-task-rest-writes.md: Pinegrap AI proposes the rest of a task (PP5f): note changed or deleted, task restored or copied, checklist item made a task, repeat, hand-over, time and timer; who presses, late cards
 - assistant-that-answers.md: What follows the assistant that answers, a model assistant too: whose permission is asked again, "Think deeply", its duty text, the database after a long answer, the model beside its name
+- assistant-times-told.md: How a time reaches Pinegrap AI and the model assistants: the site's day and hour with its distance from UTC (ai_times.php), why, what applications keep, and what a time given back to a tool means
 - assistant-tool-answer-size.md: How long the answers of the reading tools of Pinegrap AI and model assistants are on a full site, and how one over 12,000 characters is cut by its shape, with rest for what was left out
 - assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only [decision: decisions-made-schema-73.md]
 - assistant-use-hunt.md: Bug hunt of "Use by person" in Site Settings › Assistants and agents (2026-12-19): what was read, the four faults fixed, what was found sound, what was left for others
@@ -902,6 +909,7 @@
 - workspace-agent-replies.md: Replies over the API (parent_id on workspace.messages.create, parent_id on the message object) and "no answer needed" on Claude's answer route (no_answer): what each takes and refuses
 - workspace-agent-settings-hunt.md: First bug hunt of the Agents card: revoked application kept on its agent, Delete closes open requests, model summary bytes; what read clean
 - workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write [decision: decisions-made-panel-9.md]
+- workspace-ai-allowance-asked-again.md: The hold of a spent daily Pinegrap AI allowance is asked again before midnight: who asks, the floor of five minutes, when it is lifted, and which screens say why a question waits (#21783)
 - workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock [decision: here]
 - workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
 - workspace-ai-answer-mention.md: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)

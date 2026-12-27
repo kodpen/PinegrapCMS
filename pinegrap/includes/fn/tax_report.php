@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_state.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_report_exchanges.php');
 
 /**
  * The period the report covers: pg_oss_period()'s quarter or month, or a year
@@ -89,7 +90,8 @@ function pg_tax_report_country($stored, $ship_to_id, $ship_country, $billing_cou
  * The orders a report holds, as a condition on the orders table: the completed
  * and exported ones, and a cancelled one whose money went back. Such an order
  * stays in the period of its own day, so a return filed for it stands; the
- * money is taken off in the period it went back.
+ * money is taken off in the period it went back. A cancelled order whose goods
+ * were exchanged for others stays too, a cancelled exchange order does not.
  *
  * @return string SQL
  */
@@ -97,10 +99,11 @@ function pg_tax_report_orders_sql()
 {
     $gone = array_merge(
         pg_schema_has('order_refunds', 'refund_type') ? array("EXISTS (SELECT 1 FROM order_refunds WHERE order_refunds.order_id = orders.id AND order_refunds.amount_cents > 0)") : array(),
-        pg_schema_has('orders', 'refunded_at') ? array("orders.refund_status = 'refunded'") : array()
+        pg_schema_has('orders', 'refunded_at') ? array("orders.refund_status = 'refunded'") : array(),
+        pg_order_return_paid_ready() ? array(pg_order_exchanged_away_sql() . ' > 0') : array()
     );
 
-    return "(orders.status IN ('complete', 'exported')" . ($gone ? " OR (orders.status = 'cancelled' AND (" . implode(' OR ', $gone) . "))" : '') . ")";
+    return "(orders.status IN ('complete', 'exported')" . ($gone ? " OR (orders.status = 'cancelled' AND (" . implode(' OR ', $gone) . ")" . pg_tax_report_exchange_kept_sql() . ")" : '') . ")";
 }
 
 /**
@@ -519,6 +522,7 @@ function pg_tax_report_read($from, $to)
                     OR (COALESCE(refunded_at, 0) = 0 AND " . $period . "))")));
     }
 
+    $refunded += array_flip(pg_tax_report_exchanged_ids($from, $to));
     $sold = array_map('intval', (array) db_values("SELECT id FROM orders WHERE " . $period . " AND " . pg_tax_report_orders_sql() . " ORDER BY id"));
 
     foreach (array(array($sold, true), array(array_keys(array_diff_key($refunded, array_flip($sold))), false)) as $side) {
@@ -673,7 +677,8 @@ function pg_tax_report_orders(array $ids)
 }
 
 /**
- * The refunds of these orders, oldest first, with the lines they name, and
+ * The refunds of these orders and what their goods paid of exchange orders
+ * (tax_report_exchanges.php), oldest first, with the lines they name, and
  * the part of each order its cards paid.
  *
  * @param int[] $ids
@@ -723,5 +728,5 @@ function pg_tax_report_refunds(array $ids)
         }
     }
 
-    return $refunds;
+    return pg_tax_report_exchanges_add($refunds);
 }

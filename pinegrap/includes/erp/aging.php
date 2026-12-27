@@ -29,6 +29,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(__DIR__ . '/own_debt.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 
 /**
@@ -540,7 +542,8 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
     }
 
     $folded = erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of),
-        erp_held_deposit_sums(erp_held_deposit_rows(array_column($rows, 'account_id'), $direction, erp_aging_as_of($as_of))));
+        erp_held_deposit_sums(erp_held_deposit_rows(array_column($rows, 'account_id'), $direction, erp_aging_as_of($as_of))),
+        ((string) $direction === 'sales') ? erp_own_debt($all, $as_of) : array());
     $folded['accounts'] = erp_aging_labelled($folded['accounts']);
 
     return $folded;
@@ -592,18 +595,21 @@ function erp_aging_labelled($accounts)
  * @param array $unallocated  From erp_aging_unallocated()
  * @param array $deposits     From erp_held_deposit_sums(): money to be given
  *                            back, which covers nothing
+ * @param array $own          From erp_own_debt(): what the firm owes them on due
+ *                            invoices
  * @return array  ['accounts' => [account_id => [id, title, count, oldest_days,
  *                buckets => [key => kurus], total, unallocated (base currency),
  *                unallocated_in (currency => kurus), held_deposit (base
- *                currency), held_deposit_in (currency => kurus)]],
- *                'totals' => [buckets, total, count, unallocated, held_deposit, on_road (how many are
+ *                currency), held_deposit_in (currency => kurus), own_debt (base
+ *                currency), own_debt_in (currency => erp_own_debt()'s)]],
+ *                'totals' => [buckets, total, count, unallocated, held_deposit, own_debt, on_road (how many are
  *                kept from overdue)]]
  */
-function erp_aging_by_account($rows, $unallocated = array(), $deposits = array())
+function erp_aging_by_account($rows, $unallocated = array(), $deposits = array(), $own = array())
 {
     $empty = array_fill_keys(array_keys(erp_aging_buckets()), 0);
     $accounts = array();
-    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'held_deposit' => 0, 'on_road' => 0);
+    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'held_deposit' => 0, 'own_debt' => 0, 'on_road' => 0);
 
     foreach ($rows as $row) {
         $account_id = (int) $row['account_id'];
@@ -620,7 +626,14 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
                 'unallocated_in' => array(),
                 'held_deposit' => 0,
                 'held_deposit_in' => array(),
+                'own_debt' => 0,
+                'own_debt_in' => $own[$account_id] ?? array(),
             );
+
+            foreach (($own[$account_id] ?? array()) as $debt) {
+                $accounts[$account_id]['own_debt'] += (int) $debt['amount_base'];
+                $totals['own_debt'] += (int) $debt['amount_base'];
+            }
 
             foreach (($unallocated[$account_id] ?? array()) as $code => $money) {
                 $accounts[$account_id]['unallocated'] += (int) $money['amount_base'];
@@ -685,7 +698,8 @@ function erp_aging_summary($direction, $as_of, $top = 5, $all = null)
     }), 'account_id');
 
     return erp_aging_summary_fold($all, erp_aging_unallocated($all, $direction, $as_of), $direction, $top,
-        erp_held_deposit_sums(erp_held_deposit_rows($account_ids, $direction, $as_of)));
+        erp_held_deposit_sums(erp_held_deposit_rows($account_ids, $direction, $as_of)),
+        ((string) $direction === 'sales') ? erp_own_debt($all, $as_of) : array());
 }
 
 /**
@@ -701,10 +715,11 @@ function erp_aging_summary($direction, $as_of, $top = 5, $all = null)
  * @param string $direction    'sales' or 'purchase'
  * @param int    $top          How many overdue accounts to list
  * @param array  $deposits     From erp_held_deposit_sums()
+ * @param array  $own          From erp_own_debt()
  * @return array  total_base, count, overdue_count, overdue_base, due_soon_count,
  *                due_soon_base, on_road_count (kept from overdue), buckets (key => kurus), top (account lines)
  */
-function erp_aging_summary_fold($all, $unallocated, $direction, $top, $deposits = array())
+function erp_aging_summary_fold($all, $unallocated, $direction, $top, $deposits = array(), $own = array())
 {
     $rows = array();
 
@@ -743,7 +758,7 @@ function erp_aging_summary_fold($all, $unallocated, $direction, $top, $deposits 
         }
     }
 
-    $summary['top'] = array_slice(erp_aging_by_account($overdue, $unallocated, $deposits)['accounts'], 0, (int) $top, true);
+    $summary['top'] = array_slice(erp_aging_by_account($overdue, $unallocated, $deposits, $own)['accounts'], 0, (int) $top, true);
 
     return $summary;
 }
@@ -828,7 +843,7 @@ function erp_aging_csv($folded)
     $profile = erp_export_profile('csv_invoices');
     $buckets = erp_aging_buckets();
 
-    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated'), lang('Deposits held')));
+    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated'), lang('Deposits held'), lang('We owe, due')));
     $rows = array();
 
     foreach ($folded['accounts'] as $account) {
@@ -841,6 +856,7 @@ function erp_aging_csv($folded)
         $row[] = erp_export_amount($account['total'], $profile);
         $row[] = erp_export_amount($account['unallocated'], $profile);
         $row[] = erp_export_amount($account['held_deposit'], $profile);
+        $row[] = erp_export_amount($account['own_debt'], $profile);
         $rows[] = $row;
     }
 
@@ -851,6 +867,7 @@ function erp_aging_csv($folded)
     $row[] = erp_export_amount($folded['totals']['total'], $profile);
     $row[] = erp_export_amount($folded['totals']['unallocated'], $profile);
     $row[] = erp_export_amount($folded['totals']['held_deposit'], $profile);
+    $row[] = erp_export_amount($folded['totals']['own_debt'], $profile);
     $rows[] = $row;
 
     return array('columns' => $columns, 'rows' => $rows);

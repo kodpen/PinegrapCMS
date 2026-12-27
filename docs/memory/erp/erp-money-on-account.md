@@ -5,6 +5,7 @@ description: Money an ERP account holds that no document has taken: how it is me
 
 ## When does money on an account stop a payment reminder?
 - Architect (2026-12-24): no reminder goes out while the account's unallocated money covers what is open, and Aging shows the unallocated amount beside the open one. Nothing is allocated by itself; the figures say what is there.
+- After it the firm's own due debt to the account covers the same way: `erp-own-debt-covers.md`.
 - Weighed against the account's documents past the reminder threshold, put-off and announced ones included, as money covers what fell due first. Documents not due yet or under the threshold do not count: 300 held, 300 overdue and 500 due next month, no reminder.
 - The money is set against the oldest of them first (architect, 2026-12-24), so the list and the sum left to pay agree. Part cover (150 held, two of 100 overdue): the reminder lists both and says 50 is left.
 - When the money pays every document a mail would list, no mail goes (`erp_overdue_money_owed()`), also after a paid order's document has dropped out of the list.

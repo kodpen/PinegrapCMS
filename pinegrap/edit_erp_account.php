@@ -264,8 +264,7 @@ if (!$_POST) {
     }
 
     if ($output_statement_rows === '') {
-        $output_statement_rows = '
-            <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . lang('There are no movements on this account yet.') . '</td></tr>';
+        $output_statement_rows = pg_table_empty_row(5, lang('There are no movements on this account yet.'));
     }
 
     // The head of the printed statement: the form above it is not printed.

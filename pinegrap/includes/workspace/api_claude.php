@@ -402,6 +402,7 @@ function ws_claude_api_routes()
                 array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 120, 'description' => 'draw: the design\'s name.'),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'description' => 'draw: words beside the canvas, optional.'),
                 array('name' => 'drawing', 'in' => 'body', 'type' => 'string', 'max_length' => 80, 'description' => 'draw: the name of a 3D draft of this answer (d1) as the ground; the canvas takes its shape (the draft\'s board). The svg then has no ground of its own and may be left out; layers is words when left out.'),
+                array('name' => 'new_file', 'in' => 'body', 'type' => 'bool', 'description' => 'draw, on a request asked from an open canvas: true only when the person asks for a new file or picture beside it; otherwise the drawing goes on that canvas with POST /workspace/claude/requests/{id}/canvas-steps.'),
                 array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'read and edit: the message the canvas is in, as draw or the task\'s files gave it.'),
                 array('name' => 'version', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'edit: the newest version, as read gave it.'),
                 array('name' => 'operations', 'in' => 'body', 'type' => 'list', 'more_fields' => true, 'of' => array('op' => 'string', 'layer' => 'string', 'type' => 'string', 'svg' => 'string', 'text' => 'string', 'color' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'rot' => 'number', 'name' => 'string', 'source' => 'string', 'id' => 'string', 'drawing' => 'string', 'cover' => 'boolean', 'on' => 'object'), 'max_items' => 20, 'description' => 'draw with drawing: operations made on the new canvas at once, such as a price on a thing. edit: objects of {op, ...} applied in order, all or none, as POST /workspace/messages/{id}/canvas/edit lists them; add also takes type photo with source and id, a photo of GET /workspace/claude/requests/{id}/canvas-photos; type drawing3d with drawing, a 3D draft\'s name, and cover true or x, y, w; a text or a picture takes on {drawing or layer, item, n} in place of x and y, to stand on a thing of a 3D drawing; redraw (layer, drawing) puts a draft made with from that layer in its place.'),
@@ -2309,7 +2310,8 @@ function ws_api_claude_canvas($params)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 
-    $state = array();
+    // Asked for as a file of its own, as load_tools marks it (canvas_own_file.php).
+    $state = empty($params['new_file']) ? array() : array('tools_loaded' => array('own_file'));
     $asker = $talk['asker'];
     $run = function () use ($row, &$state, $call, $asker) {
         return ws_ai_note_made_run($row, $asker, $call['name'], $call['args'], function ($asked) use (&$state, $call, $asker) {
@@ -2375,6 +2377,12 @@ function ws_api_claude_canvas_look_text($look)
 function ws_api_claude_canvas_error_text($error, $request_id)
 {
     $error = str_replace('Read it again with read_canvas.', 'Read it again with POST /workspace/claude/requests/' . (int) $request_id . '/canvas (action read, message_id) and send the edit with the version it gives.', (string) $error);
+
+    if (strpos($error, 'load draw_canvas with load_tools') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+
+        return ws_canvas_own_refusal(array(), (int) $request_id);
+    }
 
     if (strpos($error, 'draw_3d') === false) {
         return $error;
@@ -2870,6 +2878,12 @@ function ws_api_claude_answer($params)
 
     if (!$summary && !$talk && (strpos($text, $mention) === false)) {
         $text = $mention . ' ' . $text;
+    }
+
+    // A drawing left in a file while the open canvas stayed as it was.
+    if (ws_talk_canvas_asked((int) $row['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+        $text = ws_canvas_own_worded((int) $row['id'], $text);
     }
 
     $text = ws_api_claude_text_with_left_out($text, $drafts);

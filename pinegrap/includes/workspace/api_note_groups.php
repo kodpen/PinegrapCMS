@@ -118,10 +118,10 @@ function ws_note_group_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_note_groups_delete',
             'dry_run'     => true,
-            'mcp'         => false,
-            'returns'     => array('id' => 'integer', 'deleted' => 'boolean'),
+            'returns'     => 'WorkspaceNoteGroupRemoval',
             'summary'     => 'Delete a note group',
-            'description' => 'Deletes a group of the owner of the application, as the group menu does: its notes go back to no group and none is deleted, and its shares are taken back, so the notes it brought to colleagues and channels leave them. Only the owner deletes a group; any other is 404. A locked group, once the owner set a PIN, is 423 note_locked: deleting it lets its notes out from behind the lock, which only the PIN does on the notes screen. It cannot be undone, so it is not offered to assistants as a tool. POST /workspace/note-groups/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a group of the owner of the application, as the group menu does: its notes go back to no group and none is deleted (notes_kept says how many), and its shares are taken back, so the notes it brought to colleagues and channels leave them. It cannot be undone: name the group and wait for the person\'s yes. Only the owner deletes a group; any other is 404. A locked group, once the owner set a PIN, is 423 note_locked: only the PIN on the notes screen deletes it.',
+            'details'     => 'Deleting a locked group lets its notes out from behind the lock, which the API never does. notes_kept counts the notes as note_count of the group does; a dry run answers it in detail. POST /workspace/note-groups/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array($id),
         ),
 
@@ -133,7 +133,7 @@ function ws_note_group_api_routes()
             'handler'     => 'ws_api_note_groups_delete',
             'dry_run'     => true,
             'mcp'         => false,
-            'returns'     => array('id' => 'integer', 'deleted' => 'boolean'),
+            'returns'     => 'WorkspaceNoteGroupRemoval',
             'summary'     => 'Delete a note group (POST)',
             'description' => 'The same as DELETE /workspace/note-groups/{id}, for servers and clients that refuse DELETE.',
             'params'      => array($id),
@@ -622,6 +622,12 @@ function ws_api_note_groups_order($params)
     api_ok_list($out, max(count($out), 1), null, count($out));
 }
 
+// What the delete of a group returns.
+function ws_api_note_group_removal_schema()
+{
+    return array('id' => 'integer', 'deleted' => 'boolean', 'notes_kept' => 'integer');
+}
+
 function ws_api_note_groups_delete($params)
 {
     $viewer = ws_api_viewer();
@@ -633,7 +639,10 @@ function ws_api_note_groups_delete($params)
         api_fail(423, 'note_locked', lang('This group is locked. Delete it on the notes screen with your PIN.'));
     }
 
-    api_dry_run_stop('deleted', 'workspace_note_group', array('id' => (int) $group['id']));
+    // The notes stay, in no group.
+    $kept = ws_api_note_group_or_404($viewer, (int) $group['id'])['note_count'];
+
+    api_dry_run_stop('deleted', 'workspace_note_group', array('id' => (int) $group['id'], 'notes_kept' => $kept));
 
     $result = ws_note_group_delete($viewer, $group);
 
@@ -641,7 +650,7 @@ function ws_api_note_groups_delete($params)
         api_fail_not_found(lang('Group'));
     }
 
-    api_ok(array('id' => (int) $group['id'], 'deleted' => true));
+    api_ok(array('id' => (int) $group['id'], 'deleted' => true, 'notes_kept' => $kept));
 }
 
 function ws_api_notes_place($params)
