@@ -5440,7 +5440,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         // Its payment reminder: which invoices and how much, the site reads.
         if (($key === 'erp_account') && in_array('remind', $type['actions'], true)) {
-            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day';
+            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
         }
 
         // A draft, and what is done with it.
@@ -6814,7 +6814,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
-            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
+            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped) or a payment reminder to several ERP accounts or all overdue: a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
                 'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
@@ -6829,7 +6829,7 @@ function ws_ai_tools($row)
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
                 'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
-                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between.'),
+                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between; erp_account: remind.'),
                 'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
