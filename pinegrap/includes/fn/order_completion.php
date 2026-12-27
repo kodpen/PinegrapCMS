@@ -625,7 +625,8 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
         $order = pg_order_payment_completion_transaction($order, $paid);
 
-        if ((string) $order['payment_method'] === '') {
+        // An order nothing is due for is placed without a method ($driver '').
+        if (((string) $order['payment_method'] === '') && !(($driver === '') && ((int) $order['total'] === 0))) {
             return array('status' => 'refused', 'reason' => pg_log_lang(array('string' => 'the order keeps no checkout values (the visitor was sent to pay before they were kept)')));
         }
 
@@ -1061,7 +1062,9 @@ function pg_order_legal_acceptance_read($json, $order_ip, $now, array $served = 
  * Figures are integer minor units. Pure.
  *
  * @param int      $order_id
- * @param array    $started  pg_payment_started_order_values()
+ * @param array    $started  pg_payment_started_order_values(); unpaid (bool)
+ *                           for an order that asks no payment service and so
+ *                           has no payment id
  * @param array    $settled  payment_method, subtotal, discount, tax,
  *                           shipping, gift_card_discount, surcharge,
  *                           checkout_page_id, legal_acceptance (JSON or
@@ -1075,7 +1078,8 @@ function pg_order_payment_started_query($order_id, array $started, array $settle
     $order_id = (int) $order_id;
     $transaction_id = (string) ($started['transaction_id'] ?? '');
 
-    if (($order_id <= 0) || ($transaction_id === '')) {
+    // One that asks no payment service has no payment to name.
+    if (($order_id <= 0) || (($transaction_id === '') && empty($started['unpaid']))) {
         return null;
     }
 

@@ -15,6 +15,8 @@
  *                             Pinegrap-Cart-Token header, or the signed-in
  *                             customer's; its handler asks
  *                             api_storefront_cart_open().
+ *   'orders_cart' => true     the route orders the cart, so its retry comes with
+ *                             the token of a cart that is closed.
  *   'ended_token' => true     the route takes a customer token whose session
  *                             has ended or whose hour is over.
  *   'shopper_address' => true the route counts tries by address, and reads
@@ -621,7 +623,7 @@ function api_storefront_routes() {
 			'returns' => 'StorefrontCheckout',
 			'summary' => 'Read the checkout',
 			'description' => 'The buyer\'s data, the recipients, the arrival dates that can be asked for and missing: what the website\'s checkout would still ask, each with field, the name to send it by. A field with a recipient_id goes to POST /storefront/cart/shipping, field form is a required answer of the product in line_id, which is filled in on the website, the others to POST /storefront/checkout/update; field lines means that nothing is left to buy. totals is what will be charged today, by the website\'s own checkout, once missing is empty, and null until then: total for every way to pay but a card, total_with_card with the shop\'s card surcharge. gift_card is what applied gift cards and the customer\'s store credit pay. cart_totals are the amounts of the cart, not what will be charged: do not show or charge cart_totals.total as the final sum. payment_required false: nothing is due. 404 while no checkout was started.',
-			'details' => 'An empty missing does not say that the order can be placed: the legal documents are read with GET /storefront/checkout/documents, the ways to pay with GET /storefront/checkout/payment-methods. A message of type error stands in the way too: minimum_order, the goods are below what the shop asks of this customer; unsupported_cart names a line this API cannot sell, as a gift card put in on the website; the cart can be ordered there, or here without the line. vat_id is the EU VAT number the exemption stands on, confirmed by the EU\'s service. A customer with a tax exemption certificate valid where the order goes is exempt without being asked.',
+			'details' => 'An empty missing does not say that the order can be placed: the legal documents are read with GET /storefront/checkout/documents, the ways to pay with GET /storefront/checkout/payment-methods. A message of type error stands in the way too: minimum_order, the goods are below what the shop asks of this customer; unsupported_cart names a gift card put in on the website, which this API cannot sell; the cart can be ordered there, or here without the line. vat_id is the EU VAT number the exemption stands on, confirmed by the EU\'s service. A customer with a tax exemption certificate valid where the order goes is exempt without being asked.',
 			'params'  => array(
 				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
 			)
@@ -653,7 +655,7 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => array('list' => 'StorefrontPaymentMethod'),
 			'summary' => 'The ways to pay a checkout',
-			'description' => 'The methods the website offers this order that can be paid over this API. kind: card_fields, the card is typed into the payment service\'s own fields; redirect, the shopper goes on at the service\'s page; offline, as cash on delivery or a bank transfer. No call of this API takes a card number, so a card whose form is the site\'s own is not listed. surcharge and total are for that method, null while the checkout\'s missing is not empty. The list is empty when nothing is due, or when the website offers this order nothing this API can drive. 404 while no checkout was started.',
+			'description' => 'The methods the website offers this order that can be paid over this API. kind: card_fields, the card is typed into the payment service\'s own fields; redirect, the shopper goes on at the service\'s page; offline, as cash on delivery or a bank transfer; website, only the website can take it, and message says why. No call of this API takes a card number, so a card whose form is the site\'s own is not listed. surcharge and total are for that method, null while the checkout\'s missing is not empty. The list is empty when nothing is due, or when the website offers this order nothing this API can drive. 404 while no checkout was started.',
 			'params'  => array(
 				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
 			)
@@ -675,7 +677,32 @@ function api_storefront_routes() {
 				array('name' => 'use_store_credit', 'in' => 'query', 'type' => 'bool', 'default' => true, 'description' => 'false answers the amounts without the customer\'s store credit. It is kept for no later call.')
 			)
 		)
+,
 
+		array(
+			'id'      => 'storefront.checkout.confirm',
+			'method'  => 'POST',
+			'path'    => '/storefront/checkout/confirm',
+			'scope'   => 'storefront:checkout',
+			'handler' => 'api_storefront_checkout_confirm',
+			'cart_token' => true,
+			'orders_cart' => true,
+			'shopper_address' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'StorefrontPlacedOrder',
+			'summary' => 'Place the order',
+			'description' => 'Places the order of a checkout that is paid offline or for which nothing is due, by the checks of the website\'s own checkout. total is the one the shopper was shown: any other total today, a lower one too, is 409 total_changed. 409 checkout_incomplete, field naming the first of missing. 409 order_refused: a line, an offer, the stock or a limit no longer allows it; what had to change is changed. These three carry the checkout\'s totals and messages as they are now: show them and ask the shopper again. 409 payment_method_unavailable: the method is not offered, or goes through a payment service. The code of a checkout page of the site does not run for such an order; order.created tells of it.',
+			'details' => 'Send an Idempotency-Key: a retry with it is given the first answer, also when that one was lost. Without it, a second call answers 410 cart_closed with the order_number. The buyer gets the order\'s e-mail. An account is opened only where a product gives access to a part of the site. payment_status awaiting_payment: the shop waits for the money; nothing_due: there is none to wait for. A gift card put in the cart on the website cannot be ordered here. Putting the order on the customer\'s account, and cash on delivery at a shop that confirms it with a code by SMS, are offered on the website alone; GET /storefront/checkout/payment-methods lists them with kind website.',
+			'params'  => array(
+				array('name' => 'total', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'totals.total of the checkout the shopper saw, in minor units.'),
+				array('name' => 'method', 'in' => 'body', 'type' => 'string', 'max_length' => 50, 'description' => 'method of a payment method whose kind is offline. Not needed when payment_required is false.'),
+				array('name' => 'accepted_documents', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 3, 'description' => 'type of each document of GET /storefront/checkout/documents the shopper accepted. Those that are required must be among them; kvkk is the explicit consent, sent only when it was given.'),
+				array('name' => 'opt_in', 'in' => 'body', 'type' => 'bool', 'description' => 'The shopper\'s answer to the shop\'s marketing e-mails. Left out when nobody was asked: then nothing is written of it.'),
+				array('name' => 'use_store_credit', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false leaves the customer\'s store credit unused, as it did in the call the total was read with.')
+			)
+		)
 	);
 
 }

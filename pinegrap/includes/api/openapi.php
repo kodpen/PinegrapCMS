@@ -329,7 +329,7 @@ function api_openapi_build() {
 					'name'        => 'Pinegrap-Shopper-Address',
 					'in'          => 'header',
 					'required'    => false,
-					'description' => ($route['id'] === 'storefront.cart.create') ? 'The shopper\'s own public IP address, one address. Needed with an Idempotency-Key when no customer token is sent: the key counts for this address, so two shoppers behind one address need a key each.' : 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'description' => ($route['id'] === 'storefront.checkout.confirm') ? 'The shopper\'s own public IP address. The order keeps it with the accepted documents, and an address the shop has blocked orders nothing. Anything else than one public address counts as none.' : (($route['id'] === 'storefront.cart.create') ? 'The shopper\'s own public IP address, one address. Needed with an Idempotency-Key when no customer token is sent: the key counts for this address, so two shoppers behind one address need a key each.' : 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.'),
 					'schema'      => array('type' => 'string', 'maxLength' => 45)
 				);
 
@@ -1344,6 +1344,7 @@ function api_openapi_objects()
         'StorefrontCheckoutTotals' => 'api_storefront_checkout_totals_schema',
         'StorefrontCheckoutDocument' => 'api_storefront_checkout_document_schema',
         'StorefrontPaymentMethod' => 'api_storefront_payment_method_schema',
+        'StorefrontPlacedOrder' => 'api_storefront_placed_order_schema',
         'StorefrontCheckout' => 'api_storefront_checkout_schema',
         'StorefrontShippingMethod' => 'api_storefront_shipping_method_schema',
         'Me'             => 'api_auth_me_schema',
