@@ -14,6 +14,7 @@ description: Rooms and devices over the Site API and MCP: the routes, a room's d
 
 ## Whose rights count?
 - The writes are for an application whose owner may open Site Settings (roles 0 to 2); a staff member with the user role reads and is answered 403 on a write.
+- `test_api_booking_rooms_writes_are_refused_without_the_right()` calls each write on the REST road and the MCP one: `bookings:read` alone is 403 `insufficient_scope`, an owner with the user role 403 `forbidden`, nothing written.
 - In a room's day such a staff member sees of another's booking only when it is: `id`, `status`, `service_name` and `staff_name` are null.
 
 ## Which checks do the writes share?

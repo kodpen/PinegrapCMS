@@ -6,7 +6,8 @@
  * (includes/api/resources/booking_rooms.php) and what a booking answers of
  * them: the objects as declared, a room's day (who sees whose booking, days
  * out of use, clock changes), what a service needs, the routes and that no
- * public route carries a room's name.
+ * public route carries a room's name; who is refused each write, on the REST
+ * road and the MCP one.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -278,4 +279,48 @@ function test_api_booking_rooms_one_set_of_words()
 	pg_assert_contains('pg_booking_resource_refusal_text(', $save);
 	pg_assert_contains('pg_booking_need_refusal_text(', $save);
 	pg_assert_false(strpos($save, "lang('Type a name for the room or device.')"), 'not written a second time');
+}
+
+// The three writes, called by a key that only reads, by one whose owner has
+// the user role, and by a manager's, whose calls write: over a database, so a
+// call that is not refused is seen by its rows
+// (helpers/api_booking_rooms_doors_run.php).
+function test_api_booking_rooms_writes_are_refused_without_the_right()
+{
+	$rows = array_values(array_filter(api_schema(), function ($route) {
+		return in_array($route['id'], array('bookings.resources.create', 'bookings.resources.update', 'bookings.services.needs'), true);
+	}));
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/api_booking_rooms_doors_run.php') . ' ' . escapeshellarg(base64_encode(json_encode($rows))) . ' 2>&1');
+	$marker = strrpos($output, '@@RESULT@@');
+	$out = ($marker === false) ? null : json_decode(substr($output, $marker + 10), true);
+
+	pg_assert_true(is_array($out), 'the calls ran: ' . substr($output, 0, 600));
+
+	if (!is_array($out)) {
+		return;
+	}
+
+	$routes = array('create' => 'bookings.resources.create', 'update' => 'bookings.resources.update', 'patch' => 'bookings.resources.update', 'needs' => 'bookings.services.needs');
+
+	foreach (array('rest', 'mcp') as $road) {
+		foreach ($routes as $call => $route) {
+			if (($road === 'mcp') && ($call === 'patch')) {
+				continue;
+			}
+
+			$of = $road . ' ' . $call;
+
+			$read = $out['read'][$road][$call];
+			pg_assert_same($route, $read['route'], $of);
+			pg_assert_same(array(403, 'insufficient_scope', false), array($read['status'], $read['code'], $read['written']), $of . ': a key with bookings:read alone');
+			pg_assert_false($read['offered'], $of . ': no tool of that key');
+
+			$staff = $out['staff'][$road][$call];
+			pg_assert_true(in_array('bookings:write', $staff['scopes'], true), 'a staff member\'s key holds the permission, for their own bookings');
+			pg_assert_same(array(403, 'forbidden', false), array($staff['status'], $staff['code'], $staff['written']), $of . ': a key whose owner has the user role');
+
+			$full = $out['full'][$road][$call];
+			pg_assert_same(array(($call === 'create') ? 201 : 200, '', true), array($full['status'], $full['code'], $full['written']), $of . ': a manager\'s key writes');
+		}
+	}
 }
