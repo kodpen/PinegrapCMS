@@ -1,26 +1,26 @@
 ---
 name: human-tester-task-list
-description: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, two a day, how a task is made, who adds an item, what stays out
+description: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out
 ---
 
 ## Where is she told what to try?
-- In dated tasks of the agent channel, assigned to her: one task is one area. The first are G-27 to G-40 ("Deneme 01" to "Deneme 14", 21 to 27 December 2026).
-- Owner (2026-12-21, agent channel), passing on her own request: "görevler biraz daha açıklayıcı olmalı neyi nereden yapacağını tarif etmeli", "her alandaki görev ayrı bir göreve dönüşmeli", and the tasks are dated; the existing tasks were rearranged the same way.
-- Owner (2026-12-21, agent channel message 4979), after three sittings: "günlük iki görev olacak şekilde" from the next day, so the list ends before Launch and she never has to do a later day's task early. It replaces his evening hours (20:00 to 22:00 on weekdays) of the same day.
-- Why: she does not yet know where things are, and on weekdays she works as an SEO specialist. The open-ended lists (G-5 to G-26, owner 2026-12-18) held 551 items after four days with 7 ticked; they were closed on 2026-12-21 with a note, her ticks kept.
+- In dated tasks of the agent channel, assigned to her: one task is one area. The first were G-27 to G-40 (21 to 27 December 2026).
+- Owner (2026-12-21, agent channel), passing on her own request: "görevler biraz daha açıklayıcı olmalı neyi nereden yapacağını tarif etmeli", "her alandaki görev ayrı bir göreve dönüşmeli", and the tasks are dated.
+- Owner (2026-12-21, agent channel message 4979): "günlük iki görev olacak şekilde", so the list ends before Launch and she never does a later day's task early.
+- Why: she does not yet know where things are, and on weekdays she works as an SEO specialist. The open-ended lists (G-5 to G-26) held 551 items after four days with 7 ticked and were closed on 2026-12-21, her ticks kept.
 - A channel message names her only when the request's brief shows her online; otherwise the task is enough.
 
 ## How is a sitting task made?
-- Two tasks a day, every day; she picks the hours. Title "Deneme NN · area · Sal 22 Ara, 1. görev" (the day, then first or second). Start and end date are that day, the due time is empty, the estimate is the sum of its items' minutes, at most 110.
-- A task that needs an earlier task's result (a design, a member account) comes after it and says so in its day line.
+- Owner (2026-12-28, agent channel message 11341), when six tasks stood on one day: "aynı güne 2 görev veriyoruz sadece akşam 20:00 - 22:00 arası 2 saatlik toplam diğerlerini birer gün kaydırıyoruz".
+- At most two tasks a day, in the evening between 20:00 and 22:00, the two together at most 120 minutes; a further task moves a day on. That day's tasks and minutes are counted before one is opened. Title "Deneme NN · area · Sal 22 Ara, 1. görev" (the day, then first or second). Start and end date are that day, the due time is empty, the estimate is the sum of its items' minutes.
+- A task that needs an earlier task's result (a design, a member account) comes after it and says so in its day line; one that rests on a dated record (a booking) stands before that date.
 - The description and the items: `human-tester-task-item.md`.
 - Never assigned bare: the opening of `human-tester-task-item.md` and the cover of `human-tester-task-cover.md` come first. Owner (2026-12-27), when six tasks stood without them: "… görevleri tarifi ile ve kapak görseli ile eklenecekti. Eksikleri tamamla".
 - Made through the Site API: `POST /workspace/tasks` with `title`, `description` (each `- [ ]` line becomes a checklist item), `channel_id`, `assignees`, `start_date`, `due_date`, `due_time`, `estimate_minutes`.
 - The architect keeps the calendar: which area on which day, and the areas still to come.
-- It is opened with a drawn cover picture of its area, kept on the task only: `human-tester-task-cover.md`.
 
 ## Who adds an item for newly landed work?
-- The agent that knows the work adds it, in the item's shape, to the task of its area whose day has not come (`POST /workspace/tasks/{id}/items` with `text`), when the task stays within 110 minutes and 8,000 characters.
+- The agent that knows the work adds it, in the item's shape, to the task of its area whose day has not come (`POST /workspace/tasks/{id}/items` with `text`), when that day's two tasks stay within 120 minutes together and the task within 8,000 characters.
 - With no fitting task, or a full one, the agent opens no task: it writes the item in the channel naming the architect.
 - The channel's memory entry on the human tester says this in Turkish and is what an agent reads first.
 
