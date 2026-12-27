@@ -24994,9 +24994,9 @@
 
                             buttons.forEach(function (other) { other.disabled = true; });
 
-                            api('ws_ai_design_' + name, { proposal_id: proposal.id }).then(function () {
+                            api('ws_ai_design_' + name, { proposal_id: proposal.id }).then(function (answer) {
                                 if (done) {
-                                    toast(done, 'success');
+                                    toast((answer && answer.said) || done, 'success');
                                 }
 
                                 self.sync();
@@ -25012,7 +25012,7 @@
                 };
 
                 if (proposal.can_apply) {
-                    act(t('design_apply'), 'bi-check2', 'apply', t('design_apply_ask'), t('design_done'));
+                    act(t('design_apply'), 'bi-check2', 'apply', proposal.ask || t('design_apply_ask'), t('design_done'));
                 }
 
                 if (proposal.can_revert) {
@@ -25032,7 +25032,7 @@
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
                     card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
-                    var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
+                    var applied = el('div', 'ws-draft-done', proposal.told || t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
 
                     card.appendChild(applied);
                     self.foundNode(card, applied, proposal.found);
