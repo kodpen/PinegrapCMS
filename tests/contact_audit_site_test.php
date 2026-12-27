@@ -59,9 +59,9 @@ function test_contact_audit_site_storefront_writers_record_their_contacts()
 		'includes/fn/auth.php'      => 3,
 		'includes/fn/signin.php'    => 1,
 		'includes/fn/member_profile.php' => 2,
-		'billing_information.php'   => 2,
-		// The contact both checkouts write, and the express order's create line
-		// of one it made.
+		'billing_information.php'   => 1,
+		// The contact both checkouts write, and the create line of one the
+		// billing step or the express order made.
 		'includes/fn/checkout_contact.php' => 2,
 		'express_order.php'         => 1,
 		// The membership renewal of an order line (pg_order_complete_line_membership())
@@ -119,7 +119,7 @@ function test_contact_audit_checkout_tax_fill_records_once()
 
 	// A contact the checkout made gets its create line after the fill, so the
 	// fill writes none for it.
-	pg_assert_true(strpos(contact_audit_site_test_source('billing_information.php'), "(int) \$user_id, empty(\$new_contact_id));") !== false, 'the billing step leaves a new contact to its create line');
+	pg_assert_true(strpos(contact_audit_site_test_source('billing_information.php'), "\$liveform, !\$contact_taken['made']);") !== false, 'the billing step leaves a new contact to its create line');
 	pg_assert_same(4, substr_count(contact_audit_site_test_source('includes/fn/checkout_contact.php'), '(int) $user_id, $traced);'), 'the fills and the consents ask the caller');
 	pg_assert_true(strpos(contact_audit_site_test_source('express_order.php'), "\$liveform, !\$contact_taken['made']);") !== false, 'the express order leaves a new contact to its create line');
 }

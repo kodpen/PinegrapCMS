@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The contact a checkout's order goes to, for submit_order.php and
- * express_order.php: which one it is, and what the billing block writes on it.
- * billing_information.php has a copy of its own.
+ * The contact a checkout's order goes to, for submit_order.php,
+ * express_order.php and billing_information.php: which one it is, and what the
+ * billing block writes on it.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -61,10 +61,11 @@ function pg_checkout_contact_take($order_id, $user_id, $contact_id, $billing_who
     // If we could not find a contact, then create one.
     if (!$contact_id) {
         // The contact starts opted out: an answer of the e-mail box is
-        // written below.
+        // written below. description is NOT NULL with no default, so it is named.
         $query =
             "INSERT INTO contacts
             SET
+                description = '',
                 " . pg_contact_opt_in_sql(false, true, 0) . ",
                 user = ?,
                 timestamp = UNIX_TIMESTAMP()";

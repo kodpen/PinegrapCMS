@@ -145,7 +145,7 @@ function fresh()
 	db::$steps = array();
 	db::$says = array();
 	$_SESSION = array();
-	$columns = 'salutation, first_name, last_name, company, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country, business_phone, business_fax, tax_number, tax_office, email_address, lead_source';
+	$columns = 'salutation, first_name, last_name, company, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country, business_phone, business_fax, tax_number, tax_office, email_address, lead_source, description';
 	db::$con->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, ' . $columns . ", opt_in, opt_in_unasked, user, timestamp)");
 	db::$con->exec('CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_contact INT)');
 	db::$con->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INT, contact_id INT DEFAULT 0, billing_complete INT DEFAULT 0)');
