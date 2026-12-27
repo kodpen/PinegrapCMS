@@ -173,6 +173,12 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
         && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
+    // A job that knows words from outside publishes nothing by itself.
+    if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        $facts['person'] = ws_outside_words_read($job);
+    }
+
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
 }
@@ -1336,6 +1342,13 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
     $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
 
+    // Words from outside in what started it, fills it or was read by the try
+    // before (outside_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $graph = ws_flow_run_graph($run);
+    $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
+        || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
     // tries share one token budget.
@@ -1769,6 +1782,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'The job is no longer open.');
     }
 
+    // What it is about to read may be words from outside (outside_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (ws_outside_words_tool($name, (array) $args)) {
+        ws_outside_words_mark($job);
+    }
+
     // A turn of a list works on its record in hand; another is only read.
     // A chain names a record in each step (ws_assist_chain_refusal()).
     $chain = ($name === 'propose_change') && !empty($args['chain']);
@@ -2198,6 +2218,14 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // A job the second pair of eyes did itself waits for a person
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
+
+    $held = ws_assist_pn_held_why($job, $change);
+
+    if ($held !== '') {
+        ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'], 'why' => $held), $item);
+
+        return false;
+    }
 
     if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change)
         || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {

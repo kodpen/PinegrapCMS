@@ -214,6 +214,25 @@ function ws_assist_pn_own_draft($job, $page_id)
 }
 
 /**
+ * Why a publication waits for a person though "May publish" is on, for the
+ * job's journal. '' for another change, or where nothing of this holds it.
+ *
+ * @param array $job    ws_assist_jobs
+ * @param array $change ws_ai_changes, pending
+ * @return string not_own | outside_words | ''
+ */
+function ws_assist_pn_held_why($job, $change)
+{
+    if (!ws_assist_pn_publishes((string) $change['record_type']) || empty(ws_assist_job_settings($job)['publish'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return !ws_assist_pn_own_draft($job, (int) $change['record_id']) ? 'not_own' : (ws_outside_words_read($job) ? 'outside_words' : '');
+}
+
+/**
  * The kinds of this area: a new page, made as a draft from the template,
  * and the draft put on the site. Neither field of a new page is read back
  * from the page (it is edited as any page once made); undo takes a draft
@@ -742,7 +761,7 @@ function ws_assist_pn_offer($viewer)
             'template_none' => lang('Choose a page'),
             'template_help' => lang('The new page is a copy of this page; the assistant writes only its words.'),
             'publish'       => lang('May publish'),
-            'publish_help'  => lang('puts the draft on the site'),
+            'publish_help'  => lang('puts the draft it made on the site; not after reading words from outside, nor for an outside assistant or web search'),
         ),
     );
 }

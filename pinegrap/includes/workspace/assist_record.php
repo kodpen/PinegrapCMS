@@ -317,6 +317,13 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = trim((string) $values['error']);
             }
 
+            // A publication kept for a person (ws_assist_pn_held_why()).
+            $why = array('not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+
+            if (isset($why[(string) ($values['why'] ?? '')])) {
+                $detail[] = $why[(string) $values['why']];
+            }
+
             return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);
 
         case 'undone':

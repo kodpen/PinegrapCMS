@@ -82,6 +82,9 @@ function workspace_assist_never_owner_test_job()
 		function ws_assist_site_settings() { return \\ws_assist_site_normalize(array("tier3" => true, "never" => S::$never)); }
 		function ws_assist_log() {}
 		function ws_assist_pn_own_draft() { return true; }
+		function ws_outside_words_read() { return false; }
+		function ws_outside_words_mark() {}
+		function ws_assist_pn_held_why() { return ""; }
 		function ws_assist_item() { return 1; }
 		function ws_message_touch() {}
 		function ws_assist_changes_cap($max) { return $max; }
@@ -188,6 +191,9 @@ function test_workspace_assist_never_owner_gate()
 		$own = '
 			class S { public static $never = array(); }
 			function ws_assist_pn_own_draft() { return true; }
+			function ws_outside_words_read() { return false; }
+			function ws_outside_words_mark() {}
+			function ws_assist_pn_held_why() { return ""; }
 			function ws_ai_viewer($id) { return array("id" => 1, "role" => 0); }
 			function ws_ai_readable_types($actor) { return array("page" => "Pages"); }
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "Draft"); }
