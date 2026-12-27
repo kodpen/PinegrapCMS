@@ -4043,6 +4043,13 @@ body.workspace #header .pg-searchbar-kbd {
   top: -10px;
   right: -6px;
 }
+/* The same place in the drawer of a phone, where the avatar is 28px too. */
+@media (max-width: 767.98px) {
+  .pg-bar-in-drawer #header .pg-lic-badge {
+    top: -10px;
+    right: -6px;
+  }
+}
 
 /* ══ Breadcrumb bar ═══════════════════════════════════════════════════════
    Part of the chrome rather than of the content column, so it spans the full
@@ -18330,6 +18337,19 @@ html[data-bs-theme="dark"] .ws-group-icon {
 }
 @media (max-width: 359.98px) {
   .ws-channels-toggle-label {
+    display: none;
+  }
+}
+/* On a phone a direct message's way back is the arrow alone, a round as wide
+   as it is high, so the person's name takes the word's room. The button's
+   aria-label and title still say where it leads. */
+@media (max-width: 767.98px) {
+  .ws-head-direct > .ws-channels-toggle {
+    justify-content: center;
+    width: 2rem;
+    padding-inline: 0;
+  }
+  .ws-head-direct > .ws-channels-toggle > .ws-channels-toggle-label {
     display: none;
   }
 }
