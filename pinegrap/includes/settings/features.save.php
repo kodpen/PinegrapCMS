@@ -273,6 +273,23 @@ if (pg_image_settings_ready()) {
         }
     }
 
+    // Whether pages with a form are kept (config_text, on until turned off).
+    if (function_exists('pg_page_cache_ttl') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+        $page_cache_forms_new = (post_value('page_cache_forms') == 1);
+
+        if ($page_cache_forms_new !== pg_page_cache_forms_chosen()) {
+            if (pg_page_cache_forms_save($page_cache_forms_new)) {
+                log_activity($page_cache_forms_new
+                    ? lang('the page cache was set to keep pages with a form')
+                    : lang('the page cache was set to draw pages with a form at every visit'), $_SESSION['sessionusername']);
+            } else {
+                $liveform->add_warning(h(lang('Keep Pages with a Form was not saved. The other settings were saved.')));
+            }
+        }
+    }
+
     // The workspace switch, only once its column exists.
     $sql_workspace_setting = '';
 
