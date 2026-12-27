@@ -140,6 +140,8 @@ function ws_mail_check_line_html($result)
     $html = !$counted ? '' : '<p class="mb-1"><i class="bi bi-' . ((int) $result['stored'] > 0 ? 'envelope-check fg-success' : 'envelope fg-secondary') . ' me-2" aria-hidden="true"></i>'
         . '<strong>' . h(ws_mail_check_text($result['stored'])) . '</strong></p>';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
     foreach ($failed as $box) {
         $html .= '<p class="mb-1 small"><i class="bi bi-exclamation-triangle fg-danger me-2" aria-hidden="true"></i>'
             . h((string) $box['name'] . ': ' . ws_mail_error_text((string) $box['error'], (string) $box['detail'], (string) $box['host'])) . '</p>';

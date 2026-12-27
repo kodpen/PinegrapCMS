@@ -347,6 +347,8 @@ function pg_explorer_handle_create_folder($type, $request, $user)
 
     log_activity(lang(array('string' => 'folder ({var:1}) was created', 'vars' => array($name))), $_SESSION['sessionusername']);
 
+    pg_tr_owner_auto_saved('gallery_album', $new_folder_id, $user['id']);
+
     respond(array(
         'status' => 'success',
         'request' => $type,
@@ -607,6 +609,8 @@ function pg_explorer_handle_rename($type, $request, $user)
                 WHERE folder_id = '" . e($item_id) . "'");
 
             log_activity(lang(array('string' => 'folder ({var:1}) was modified', 'vars' => array($name))), $_SESSION['sessionusername']);
+
+            pg_tr_owner_auto_saved('gallery_album', $item_id, $user['id']);
 
             respond(array('status' => 'success', 'request' => $type, 'name' => $name));
             break;

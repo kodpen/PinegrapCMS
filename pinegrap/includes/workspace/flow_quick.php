@@ -68,7 +68,8 @@ function ws_flow_quick_areas()
             'event:booking.created', 'schedule', 'manual')),
         'orders'        => $area(lang('Orders'), 'bi-bag', 'site', array('event:order.created', 'event:order.status_changed', 'event:order.shipped',
             'event:order.delivered', 'event:order.cancelled', 'event:order.packed', 'event:order.pack_short', 'event:order.return.requested', 'event:order.return.approved', 'event:order.return.received',
-            'event:order.return.refunded', 'event:order.proof.sent', 'event:order.proof.approved', 'event:order.proof.changes_requested', 'event:marketplace.order.imported', 'event:shipment.problem', 'event:shipment.problem_resolved', 'no_order')),
+            'event:order.return.refunded', 'event:order.withdrawal.received', 'event:order.withdrawal.handled', 'event:order.withdrawal.refused',
+            'event:order.proof.sent', 'event:order.proof.approved', 'event:order.proof.changes_requested', 'event:marketplace.order.imported', 'event:shipment.problem', 'event:shipment.problem_resolved', 'no_order')),
         'carts'         => $area(lang('Cart and quotes'), 'bi-cart3', 'site', array('event:cart_quote.created', 'event:cart_quote.ordered',
             'event:erp.quote.accepted', 'event:erp.quote.rejected', 'event:erp.quote.change_requested')),
         'forms'         => $area(lang('Forms'), 'bi-ui-checks', 'site', array('event:form.submitted', 'event:form.paid',
@@ -381,6 +382,8 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
 
     $first_off = null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     foreach ($recipe['fits'] as $fit) {
         $any = ($fit === 'record');
         $event = (strpos($fit, 'event:') === 0) ? substr($fit, 6) : '';
@@ -437,6 +440,8 @@ function ws_flow_quick_unusable_reason($code)
 
     require_once(__DIR__ . '/flow_quick_assist.php');
     $reason = ws_flow_quick_assist_reason($code);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     return ($reason !== '') ? $reason : ws_flow_template_unusable_reason($code);
 }

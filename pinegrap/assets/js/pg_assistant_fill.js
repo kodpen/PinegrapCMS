@@ -1857,7 +1857,9 @@
         if (job.state === "undone") {
             foot.appendChild(el("span", "", words.undone));
         } else if (job.rows.length) {
-            foot.appendChild(el("span", "", words.unsaved));
+            var said = el("span", "", words.unsaved);
+
+            foot.appendChild(said);
             if (!job.old) {
                 var back = el("button", "pg-assistant-card-undo", words.undo);
 
@@ -1874,8 +1876,8 @@
                         report(job);
                     });
                 });
-                foot.appendChild(document.createTextNode(" \u00B7 "));
-                foot.appendChild(back);
+                said.appendChild(document.createTextNode("\u00A0\u00B7 "));
+                said.appendChild(back);
             }
         }
         if (foot.childNodes.length) {

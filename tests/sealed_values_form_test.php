@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
 /**
  * A value in the older shape, as the writers sealed it before the
  * authenticated form: AES-256-CBC with the SHA-256 of the key, no MAC.

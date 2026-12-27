@@ -1588,6 +1588,9 @@ function ws_agent_brief($agent, $row, $scopes)
     $name = trim((string) $agent['name']);
     $name = (($name !== '') ? $name : (string) $agent['handle']) . ' (@' . (string) $agent['handle'] . ')';
     $request = '';
+    // The person's words the answer's language is read from, when they are not
+    // the request as it is told.
+    $said = '';
     $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
     $waited = ws_agent_waited_messages($row, $asker);
@@ -1614,6 +1617,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines[] = '';
         $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id'], in_array('tasks:read', (array) $scopes, true)));
         $request = ws_plain_text($asker, (string) ($row['note_text'] ?? ''));
+        $said = (trim($request) !== '') ? $request : (string) $task['title'] . ' ' . (string) $task['description'];
         $request = (trim($request) !== '') ? $request : 'No instruction: work from the task itself.';
     } else {
         $parent = ($channel && ws_channel_is_thread($channel)) ? ws_thread_parent_channel($channel) : null;
@@ -1636,8 +1640,10 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
         // Typed as the agent's application command (app_commands.php).
-        $command = function_exists('ws_app_command_request_of') ? ws_app_command_request_of($row) : null;
+        $command = ws_app_command_request_of($row);
 
         if ($command) {
             $lines[] = '';
@@ -1684,6 +1690,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines[] = '';
         $lines = array_merge($lines, ws_agent_waited_brief_lines($waited));
         $request = implode("\n", array_column($waited, 'text'));
+        $said = (string) (array_values($waited)[count($waited) - 1]['text'] ?? '');
     } elseif ((trim($request) !== '') || !empty($voice_lines)) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
@@ -1764,7 +1771,11 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines[] = $model_line;
     }
 
-    return ws_ai_briefing_text($lines, ws_ai_request_language($request));
+    if (($said === '') && ($request === '') && !empty($voice_lines)) {
+        $said = ws_ai_heard_text($asker, $asking, 4000);
+    }
+
+    return ws_ai_briefing_text($lines, ws_ai_request_language(($said !== '') ? $said : $request, is_array($asking)));
 }
 
 // Whose wakes the hour counts, and the messages that wait for it (agent_wait.php).

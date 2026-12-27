@@ -796,15 +796,37 @@ function pg_look_examples_talk_pattern($p)
     return array(
         'id'      => 'pattern-assistant-talk',
         'title'   => lang('Assistant talk'),
-        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantAsk.card()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
+        'classes' => array('.pg-look-talk', 'pgAssistantTalk.mount()', 'pgAssistantCards.under()', 'pgAssistantAsk.card()', 'pgAssistantChain.card()', 'pgAssistantCards.steps()', 'pgAssistantCards.picker()', 'pgAssistantContext.attach()', 'pgAssistantPermission.card()'),
         'html'    => '<div class="pg-look-stack">'
             . $host('rest', lang('At rest: the job\'s cards and Send'))
             . $host('running', lang('While a request runs: a piece drawn in the background and Stop'))
             . '</div>'
-            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send, which is Stop while a request runs.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('From the panel\'s Assistant column, also the Studio\'s and the Artifact Canvas\'s Assistant tab and the Workspace\'s talk. Under an answer: its steps folded, the leave card above the first proposal, the pictures, then the design, the video and the document, the proposals with "Apply all" while two or more wait; under a later answer the leave\'s quiet line. Every card that asks for a yes has one frame: the title, what a yes does, the facts, the yes first and the no last; decided, it is one line whose arrow opens it to read. The writing box: "+", the assistant\'s name that picks the other, the context ring and Send. While a request runs Stop stands beside Send, and a line written meanwhile carries its mark: waiting for the next step, then taken into the work.')) . '</p>'
             . '<p class="pg-text-meta">' . h(lang('Drawn live by the talk\'s own script with sample answers: a button answers "A sample: nothing is sent." and reaches no talk.'))
-            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
+            . ' <code>pgAssistantTalk.mount()</code> <code>pgAssistantCards.under()</code> <code>pgAssistantAsk.card()</code> <code>pgAssistantChain.card()</code> <code>pgAssistantCards.steps()</code> <code>pgAssistantCards.picker()</code> <code>pgAssistantContext.attach()</code> <code>pgAssistantPermission.card()</code></p>',
     );
+}
+
+/**
+ * A chain of changes as its card shows it (ws_change_chain_talk_card()),
+ * waiting for the yes; a press answers that it is a sample.
+ *
+ * @return array
+ */
+function pg_look_examples_chain_card()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
+
+    $step = array('type' => '', 'type_label' => '', 'action' => '', 'action_label' => '', 'record_html' => '', 'record_label' => '', 'fields' => array(), 'reason' => '', 'warning' => '', 'hidden' => false,
+        'marks' => array(), 'after' => array(), 'after_text' => '', 'state' => 'waiting', 'error' => '', 'already' => false, 'made_html' => '', 'choices' => array(), 'chosen' => array(), 'can_undo' => false, 'found' => null);
+    $steps = array(
+        array('position' => 1, 'change_id' => 1, 'title' => lang('Issue the Invoice'), 'marks' => array(array('key' => 'provider', 'text' => lang('Sent to the provider')), array('key' => 'lasting', 'text' => lang('Cannot be undone')))) + $step,
+        array('position' => 2, 'change_id' => 2, 'title' => lang('Issue the Delivery Note'), 'after' => array(1), 'after_text' => lang(array('string' => 'after step {var:1}', 'vars' => 1))) + $step,
+        array('position' => 3, 'change_id' => 3, 'title' => lang('Mark as shipped') . ' · ' . lang('Order'), 'fields' => array(array('label' => lang('Tracking number'), 'from' => '', 'to' => '1Z999', 'html' => '')), 'marks' => array(array('key' => 'mail', 'text' => lang('E-mails the customer')))) + $step,
+    );
+
+    return array('sample' => lang('A sample: nothing is sent.')) + ws_change_chain_talk_card(array('id' => 1, 'state' => 'waiting', 'total' => 3, 'applied' => 0, 'next' => 1, 'asker' => '', 'proposer' => '',
+        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
 }
 
 /**
@@ -881,6 +903,7 @@ function pg_look_examples_talk_samples($now)
     $answer['leave'] = array('state' => ws_talk_leave_state(null, count($cards), false, count($cards)), 'request' => 1, 'once' => true);
     $answer['pictures'] = array(ws_talk_picture_card(array('file_id' => 1, 'width' => 1200, 'height' => 1200), 'pinegrap-mascot-still.webp', $base, $images));
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
     $answer['designs'][0]['left'] = ws_look_said('canvas', array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12)), 1);
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
@@ -902,6 +925,15 @@ function pg_look_examples_talk_samples($now)
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
+    // An order's documents: named and linked for who may open them, by their
+    // kind alone for the others.
+    foreach (array(
+        array(10, lang('Issue the Invoice'), array('text' => lang(array('string' => 'Invoice {var:1}', 'vars' => 'SAT2026000000012')), 'url' => '#')),
+        array(11, lang('Issue the Delivery Note'), array('text' => lang('Delivery Note'), 'url' => '')),
+    ) as $made) {
+        $later['cards'][] = $change($made[0], lang(array('string' => 'Order #{var:1}', 'vars' => '1707')), array(), array('type' => 'order', 'type_label' => lang('Order'), 'icon' => 'bi-bag', 'action' => 'invoice', 'action_label' => $made[1], 'status' => 'applied', 'decided' => pg_short_time_text($now - 110, 'time'), 'made' => $made[2]));
+    }
+
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
     // The other kinds of the frame (pg_assistant_ask.js), waiting and one
@@ -917,6 +949,7 @@ function pg_look_examples_talk_samples($now)
         $change(8, lang('Ceramic mug'), array(array('label' => lang('On sale'), 'from' => lang('No'), 'to' => lang('Yes'))), array('alone' => true, 'takes_back' => true, 'words' => ws_change_asks_words(), 'for_good' => array('text' => lang('Allow for good'), 'help' => lang(array('string' => 'Allowed for good, {var:1} puts products on and off sale in your own work without asking.', 'vars' => 'Pinegrap AI'))))),
         $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
         ws_talk_task_card($task) + array('asks' => ''),
+        pg_look_examples_chain_card(),
         pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),
     );
     $asked['bulk'] = null;
@@ -944,13 +977,20 @@ function pg_look_examples_talk_samples($now)
         'context' => $context(17000),
     );
 
+    // Two lines written while the request runs: one the work took in, one
+    // that waits for its next step.
+    $taken = $line(2, true, lang('Use the blue background.'), 40);
+    $taken['added'] = 'taken';
+    $waits = $line(3, true, lang('End it with the logo.'), 5);
+    $waits['added'] = 'waiting';
+
     // A video the server draws and a picture waiting for an open panel tab.
     $pieces = array(
         array('id' => 'a1', 'channel' => 1, 'state' => 'waiting', 'kind' => 'video', 'way' => 'server', 'done' => 124, 'count' => 300, 'made' => $now),
         array('id' => 'b2', 'channel' => 1, 'state' => 'waiting', 'kind' => 'picture', 'way' => 'tab', 'made' => $now),
     );
     $running = $talk + array(
-        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60)),
+        'lines'   => array($line(1, true, lang('Make a ten second video of the winter banner.'), 60), $taken, $waits),
         'running' => true,
         'work'    => array_merge(ws_talk_work_rows(array(array('tool' => 'read_canvas', 'ok' => true), array('tool' => 'make_video', 'ok' => true))), ws_talk_piece_rows($pieces, 1, $now)),
         'context' => $context(78000),

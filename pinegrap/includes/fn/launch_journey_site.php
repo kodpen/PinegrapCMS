@@ -443,9 +443,10 @@ function pg_launch_journey_facts($user, $purpose)
     // widget. Before the booking tables exist nothing can be read.
     $facts['booking_template'] = pg_launch_journey_stored()['booking'];
     if (((pg_launch_journey_purpose($purpose) === 'clinic') || $facts['booking_template']) && pg_booking_ready()) {
-        $facts['booking_setup'] = (bool) db_value("SELECT 1 FROM booking_services LIMIT 1");
+        $services = db_items("SELECT * FROM booking_services");
+        $facts['booking_setup'] = (bool) $services;
         $facts['booking_hours'] = false;
-        foreach (db_values("SELECT hours FROM booking_staff") as $hours) {
+        foreach (array_merge(db_values("SELECT hours FROM booking_staff"), array_column($services, 'own_hours')) as $hours) {
             if (pg_booking_hours_clean($hours)) {
                 $facts['booking_hours'] = true;
                 break;

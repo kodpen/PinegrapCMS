@@ -202,6 +202,19 @@ function pg_collab_release_page($session_key, $page_id)
 }
 
 /**
+ * Has this person the page open for editing in a tab that still beats?
+ *
+ * @param int $page_id
+ * @param int $user_id
+ * @return bool
+ */
+function pg_collab_user_edits($page_id, $user_id)
+{
+    return pg_collab_ready() && ((int) db_value("SELECT COUNT(*) FROM designer_page_lock WHERE page_id = '" . (int) $page_id . "' AND user_id = '" . (int) $user_id . "'
+        AND last_seen >= '" . (time() - PG_COLLAB_STALE) . "'") > 0);
+}
+
+/**
  * May this session write this page?
  *
  * Called from the save path, which is the only answer that counts. A page

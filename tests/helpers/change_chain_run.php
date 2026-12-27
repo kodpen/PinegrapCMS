@@ -41,12 +41,14 @@ $log = array();
 $rights = array();   // kind => false: a right taken away
 $holds = array();    // the rights to modules of whoever asks and presses
 $fails = array();    // kind.action => the writer's refusal
+$kinds = array();    // kinds a scene adds, each with check(record, values) and write(record, values) where it has its own
 $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
 $cards = null;       // what ws_changes_map() answers, a function of its ids
 $work = array();     // request => its work file
 
 $pdo = pg_test_sqlite(array(
+	'IF' => function ($if, $then, $else) { return $if ? $then : $else; },
 	'GET_LOCK'     => function ($name) { if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
 	'RELEASE_LOCK' => function ($name) { unset($GLOBALS['locks'][$name]); return 1; },
 ));
@@ -58,6 +60,9 @@ $pdo->exec("INSERT INTO ws_ai_requests (id, requested_by, reply_message_id) VALU
 $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
+$pdo->exec("CREATE VIEW orders AS SELECT id, status, 'local' AS type FROM records WHERE kind = 'order'");
+$stock = array('here' => 0, 'sent' => 0); // what a cancelled order offers to put back
+function pg_order_cancel_stock_offer($id) { return $GLOBALS['stock']; }
 
 // A step of a chain is no twin of a card (change_twins.php): nothing to close.
 function ws_change_twins_stored($request) {}
@@ -106,14 +111,17 @@ function lang($text)
 
 function h($text) { return htmlspecialchars((string) $text); }
 
+function ws_change_enum_label($type, $value) { return $value; }
+
 function ws_change_types()
 {
-	return array(
+	return $GLOBALS['kinds'] + array(
 		// An order that is cancelled takes no change until it is open again.
 		'order'   => array('label' => 'Order', 'tag' => 'order', 'actions' => array_merge(array('update'), ws_order_document_actions()), 'names' => array('title'), 'fields' => array(
 			'title'  => array('text', 50, 'Title', 'title'),
 			'status' => array('text', 50, 'Status', 'status'),
 			'place'  => array('text', 50, 'Place', 'place'),
+			'address_id' => array('int', 10, 'Shipping address', ''),
 		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
 			'tell' => array('form' => 'switch', 'actions' => array('update'), 'label' => 'Tell them'),
 			'sure' => array('form' => 'tick', 'actions' => array('update'), 'label' => 'I counted it'),
@@ -187,6 +195,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 		return 'No right to ' . $type . '.';
 	}
 
+	if (isset($GLOBALS['kinds'][$type]['check'])) {
+		return $GLOBALS['kinds'][$type]['check']($record, $values);
+	}
+
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_check($viewer, $action, $record, $values);
 	}
@@ -212,6 +224,10 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
 	if (ws_order_document_is($type, $action)) {
 		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
+	}
+
+	if (isset($GLOBALS['kinds'][$type]['write'])) {
+		return $GLOBALS['kinds'][$type]['write']($record, $values, $action);
 	}
 
 	$GLOBALS['did'][] = $at . ' ' . ($record['id'] ?? 'new') . ' ' . json_encode($values) . ($set ? ' +' . implode(',', $set) : '');
@@ -259,6 +275,7 @@ function ws_change_site_before($type, $action, $id) { return array(); }
 function ws_change_site_after($type, $action, $id, $site) { return array(); }
 function ws_change_site_keep($id, $site) { }
 function ws_change_told_job($change) { }
+function ws_assist_trial_refusal($change) { return ''; }
 function ws_change_decision_named($viewer, $type, $record, $channel, $about = array()) { return true; }
 function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ''; }
 function ws_ai_tw_undone() { return array(); }
@@ -330,9 +347,10 @@ function take($file, $names = null, $script = '')
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_dismiss_check', 'ws_change_stood_on'), $argv[1]);
 take('assist_card', array('ws_assist_decide_all_takes'), $argv[1]);
 take('proposals', array('ws_proposal_changes_flat'), $argv[1]);
-// The scene and the tests call these two files themselves.
+// The scene and the tests call these files themselves.
 take('change_after_look', null, $argv[1]);
 take('change_order_documents', null, $argv[1]);
+take('change_order_label', null, $argv[1]);
 take('change_fields', null, $argv[1]);
 
 // The chain files whole.

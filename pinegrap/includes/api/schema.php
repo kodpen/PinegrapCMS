@@ -1373,7 +1373,7 @@ function api_schema() {
 			'returns' => 'OrderRefund',
 			'summary' => 'Refund an order',
 			'description' => 'method service sends an amount of an order that is not cancelled back through its payment service, as Refund on the order screen: money moves. For a cancelled order that still owes money: manual records that you gave it back outside the store and mails nobody; store_credit gives it to the customer\'s account and mails them. service and store_credit are closed to an app connected by sign-in over MCP (403 moves_money_closed). service_refund.unclear true: the service may have sent the money; the person looks there before another call.',
-			'details' => 'service: send amount, or with the ERP on lines (left out, 422 lists each open line_id in errors; amount is then only compared); refunded_was is required, so a call sent twice is refused with 409 refund_changed. held_before and held_after of service_refund are what the order held of its payment. Refunding all that is left cancels the order. unclear true is answered 200 with changed false: nothing was recorded, the service may have sent the money, and an Idempotency-Key keeps that answer; service_refund.attempt_id is the refund attempt that waits, and until it is settled on the order\'s screen every other refund of the order, by any method, is refused with 409 refund_unclear, whose error.id is that attempt. return_invoice_id is the ERP invoice a return is due on, with the same line ids (POST /erp/invoices/{id}/return). 409 order_cancelled, order_incomplete, refund_unavailable (the payment service cannot refund it from here), amount_exceeds_remaining, amount_mismatch, refund_busy (another refund of the order is being sent), gift_card_spent (money was taken from a gift card of these lines, named in message: leave it out), gift_card_busy (an order is using such a card now: ask again), refund_refused (the service\'s own words). lines also take back the folder access, membership days and gift cards they gave; an amount does not. manual and store_credit: owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record, a repeat answers changed false. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. customer_notice: email, cancellation_email (the order was cancelled with the refund and that mail goes), marketplace, failed (the refund stands, tell the customer another way), none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true, which also takes it off that invoice, see the field), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 currency_mismatch. For a return use POST /returns/{id}.',
+			'details' => 'service: send amount, or with the ERP on lines (left out, 422 lists each open line_id in errors; amount is then only compared); refunded_was is required, so a call sent twice is refused with 409 refund_changed. held_before and held_after of service_refund are what the order held of its payment. Refunding all that is left cancels the order. unclear true is answered 200 with changed false: nothing was recorded, the service may have sent the money, and an Idempotency-Key keeps that answer; service_refund.attempt_id is the refund attempt that waits, and until it is settled on the order\'s screen every other refund of the order, by any method, is refused with 409 refund_unclear, whose error.id is that attempt. return_invoice_id is the ERP invoice a return is due on (return_invoice_number the number people see, null unless the key also holds erp:read), with the same line ids (POST /erp/invoices/{id}/return). 409 order_cancelled, order_incomplete, refund_unavailable (the payment service cannot refund it from here), amount_exceeds_remaining, amount_mismatch, refund_busy (another refund of the order is being sent), gift_card_spent (money was taken from a gift card of these lines, named in message: leave it out), gift_card_busy (an order is using such a card now: ask again), refund_refused (the service\'s own words). lines also take back the folder access, membership days and gift cards they gave; an amount does not. manual and store_credit: owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record, a repeat answers changed false. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. customer_notice: email, cancellation_email (the order was cancelled with the refund and that mail goes), marketplace, failed (the refund stands, tell the customer another way), none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true, which also takes it off that invoice, see the field), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 currency_mismatch. For a return use POST /returns/{id}.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit', 'service'), 'required' => true, 'description' => 'service: sent back through the order\'s payment service, order not cancelled. manual: a cancelled order\'s money went back outside the store, recorded. store_credit: a cancelled order\'s money given to the customer\'s account now.'),
@@ -1401,7 +1401,7 @@ function api_schema() {
 			'returns' => 'OrderShipmentLabel',
 			'summary' => 'Create a carrier label',
 			'description' => 'Buys a shipment from the label service of the address\'s carrier, as Create Label on the order screen: the label is kept, its tracking number recorded as a parcel (no POST /orders/{id}/shipment). is_return makes a return label to the store, not a parcel. Each call buys a shipment: read the order before repeating. 409 order_not_completed, no_shipping_address, label_exists, label_busy, no_label_service, pack_not_checked, cod_not_collected or refunded_before_sending (ask, then confirm_*), label_refused, label_unclear (check at the service first).',
-			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it in the panel first), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 proof_not_approved while the buyer has not approved the proof of goods of the address, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 refunded_before_sending while units refunded before they were sent are in the address\'s packed box or nothing is left to send to it: with confirm_refunded true the label is made, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created, and for every later call until a person looked at the shipment there: with confirm_unclear true another label is made, 503 service_unavailable before the software update that keeps labels and when the label\'s record cannot be written (the service was not asked). The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
+			'details' => 'A return label is collected from the recipient and sent to the store; its number is not one of the address\'s parcels. 409 order_not_completed for an incomplete or cancelled order, 409 no_shipping_address for an order without one, 409 label_exists while the address has an active label of the kind (cancel it first: POST /orders/{id}/shipments/labels/{label_id}/cancel), 409 label_busy while another label of the address is being created (read the order again after it), 409 no_label_service when no switched-on service ships with the address\'s carrier, 409 pack_not_checked while the store wants a checked pack before a label and the address\'s pack is not checked yet, 409 proof_not_approved while the buyer has not approved the proof of goods of the address, 409 cod_not_collected for the first outbound label of a cash-on-delivery order whose label service does not collect on delivery (only Geliver collects): the message names the amount the package would be delivered without collecting; with confirm_no_collection true the label is made without collection and the Activity Log says so, 409 refunded_before_sending while units refunded before they were sent are in the address\'s packed box or nothing is left to send to it: with confirm_refunded true the label is made, 409 label_refused when the service refused it (the message gives its reason), 409 label_unclear when the service did not say whether it was created, and for every later call until a person looked at the shipment there: with confirm_unclear true another label is made, 503 service_unavailable before the software update that keeps labels and when the label\'s record cannot be written (the service was not asked). The answer is the label as shipments[].labels of GET /orders/{id} lists it. A dry run makes the same checks and names the service in detail.driver.',
 			'params'  => array(
 				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Which shipping address, from the shipments block of GET /orders/{id}. Optional while the order ships to one address; required when it ships to several.'),
@@ -1410,6 +1410,24 @@ function api_schema() {
 				array('name' => 'confirm_no_collection', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that this cash-on-delivery package goes with a label service that does not collect, after a 409 cod_not_collected. Left out, that label is refused; a dry run refuses it the same way.'),
 				array('name' => 'confirm_refunded', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the label of an address with units refunded before sending, after a 409 refunded_before_sending. Left out, that label is refused; a dry run refuses it the same way.'),
 				array('name' => 'proof_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'After a 409 proof_not_approved, once the person confirmed: why the goods are shipped before the buyer approved their proof. Kept in the activity log; holds for this call alone, and the pack is then not asked for. Not read for a return label.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.labels.cancel',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/shipments/labels/{label_id}/cancel',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_orders_label_cancel',
+			'dry_run' => true,
+			'returns' => 'OrderShipmentLabel',
+			'summary' => 'Cancel a carrier label',
+			'description' => 'Cancels an active label at the service it was bought from, as Cancel Label on the order screen: the label stays with state cancelled, its cost leaves the order and its number the address\'s parcels. It cannot be undone. 404 when the label is not one of this order\'s. 409 label_cancelled (already), no_label_service (its service is switched off or cannot cancel: cancel it there), label_refused (the service\'s reason), label_unclear: the service did not say whether it was created or cancelled, nothing changed here; a person checks the shipment there.',
+			'details' => 'The label\'s id is in shipments[].labels of GET /orders/{id}. A parcel the carrier has already taken is usually refused by the service. What the service gives back of the price is between the store and the service. A dry run makes the same checks and asks no service.',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'label_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
 		),
 
@@ -1492,7 +1510,7 @@ function api_schema() {
 			'handler' => 'api_returns_list',
 			'returns' => array('list' => 'OrderReturn'),
 			'summary' => 'Return requests',
-			'description' => 'Every return request of every order, newest first, as the Returns screen lists them, cursor paged; each is the OrderReturn of GET /orders/{id}/returns with modified_at, its last change. status=open gives the ones still to be dealt with (requested, approved, shipped, received), the panel\'s default. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor.',
+			'description' => 'Every return request of every order, newest first, as the Returns screen lists them, cursor paged; each is the OrderReturn of GET /orders/{id}/returns with modified_at, its last change. order_number is the number people see; order_id is only for calls. status=open gives the ones still to be dealt with (requested, approved, shipped, received), the panel\'s default. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor.',
 			'details' => 'Each return carries the order lines it sends back, its status, when each status was reached, the refund and whether it came in time. A request, every move, a refund, its refusal and a return label move its modified_at, so a client asks what changed since its last read and walks forward. On a site whose database has not been updated to keep modified_at, modified_since answers 503 service_unavailable. A site not yet updated to the version that keeps returns has an empty list.',
 			'params'  => array(
 				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back')),
@@ -1716,6 +1734,86 @@ function api_schema() {
 			)
 		),
 
+		/* ----- Withdrawals -------------------------------------------------- */
+
+		array(
+			'id'      => 'withdrawals.list',
+			'method'  => 'GET',
+			'path'    => '/withdrawals',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_list',
+			'returns' => array('list' => 'OrderWithdrawal'),
+			'summary' => 'Buyers\' statements of withdrawal',
+			'description' => 'The statements by which buyers withdrew from the contract of an order, newest first, cursor paged: the order, the lines named, the buyer\'s name, address and note, the status (received, handled or refused), the day the money is due while it waits, and the returns opened from it. modified_since walks the changes oldest first; a cursor works only under the listing it was made for, else 400 invalid_cursor. period, moves and done are null here: GET /withdrawals/{id} has the first two.',
+			'details' => 'email is null once the buyer\'s personal data was erased. source is link (from a mail), lookup (order number and address), account (My Account), panel or api. On a site whose database has not been updated to keep statements every call here answers 503 service_unavailable, never an empty list. The statements are read whether or not the function is switched on.',
+			'params'  => array(
+				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('received', 'handled', 'refused')),
+				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the statements about this order.'),
+				array('name' => 'modified_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only statements changed at or after this moment (modified_at), oldest change first.'),
+				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.get',
+			'method'  => 'GET',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:read',
+			'handler' => 'api_withdrawals_get',
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'One statement of withdrawal',
+			'description' => 'One statement with period (the last day of the legal period, whether that day is estimated, whether the statement came late) and moves, what can be done with it now: open_return lists the deliveries a return can take back, and cancel_order, when nothing was sent and the whole order is withdrawn from, names the call that cancels the order. That call answers the statement by itself.',
+			'details' => 'waits_for_payment is true when goods sent to no address (event tickets) cannot be returned until the order is paid. cancel_order is null when a cancellation is not the way.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.create',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/withdrawals',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_create',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'status'  => array(201, 200),
+			'summary' => 'Record a statement of withdrawal for a buyer',
+			'description' => 'Records that a buyer withdrew from an order, as the shop\'s page does. The buyer is mailed the receipt the law asks for, staff are told. Send whole: true, or items. Without name and email the order\'s are used. The same statement again within 60 seconds is answered with 200 and the first one; nothing else happens. 409 withdrawals_off (switched off in Site Settings), order_not_withdrawable (the message says why: the period ended, nothing left, a marketplace order, ...), withdrawal_in_progress (retry), withdrawals_too_often.',
+			'details' => 'The receipt goes to the address sent and, when it is another one, to the order\'s address too. Announced as order.withdrawal.received, once a statement. A line that may not be withdrawn from, or more pieces than are left of it, is 422 on items.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'whole', 'in' => 'body', 'type' => 'bool', 'description' => 'true: everything of the order that can still be withdrawn from. Not with items.'),
+				array('name' => 'items', 'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer'), 'max_items' => 200, 'description' => 'Objects of {order_item_id, quantity}: lines of GET /orders/{id}, each once. Not with whole.'),
+				array('name' => 'name',  'in' => 'body', 'type' => 'string', 'max_length' => 150, 'description' => 'Who withdraws; left out, the order\'s billing name.'),
+				array('name' => 'email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where the receipt goes; left out, the order\'s address.'),
+				array('name' => 'note',  'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'What the buyer wrote. No reason is needed.')
+			)
+		),
+
+		array(
+			'id'      => 'withdrawals.update',
+			'method'  => 'POST',
+			'path'    => '/withdrawals/{id}',
+			'scope'   => 'orders:write',
+			'handler' => 'api_withdrawals_update',
+			'dry_run' => true,
+			'returns' => 'OrderWithdrawal',
+			'summary' => 'Answer a statement of withdrawal',
+			'description' => 'The screen\'s moves on a statement that waits: open_return opens the return of one delivery and approves it, mark_handled closes the statement with a note for staff, refuse mails the buyer the reason in note. The answer\'s done says what happened. To cancel the order instead, make the call moves.cancel_order names (POST /orders/{id}). 409 withdrawal_changed (already answered), withdrawal_returned (refuse after a return was opened), nothing_to_return, withdrawal_in_progress (retry), return_refused.',
+			'details' => 'Made by the application\'s owner. No money moves here: POST /returns/{id} refunds the return. open_return without a carrier uses the screen\'s suggestion, a carrier alone its latest code; the statement is handled by itself once returns took everything it names. done.return_approved false: the return stands but was not approved, done.message says why, and POST /returns/{id} approves it. A withdrawal within the legal period needs no reason and may not be refused; that is for staff to judge. A field the action does not read is refused. Announced as order.withdrawal.handled or order.withdrawal.refused.',
+			'params'  => array(
+				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'action',       'in' => 'body', 'type' => 'enum', 'values' => array('open_return', 'mark_handled', 'refuse'), 'required' => true, 'description' => 'The move to make.'),
+				array('name' => 'ship_to_id',   'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'open_return: the delivery, one of moves.open_return; 0 for goods sent to no address. May be left out while there is only one.'),
+				array('name' => 'carrier',      'in' => 'body', 'type' => 'string', 'max_length' => 32, 'description' => 'open_return: the carrier the goods go back with, a carrier key such as dhl or its name.'),
+				array('name' => 'carrier_code', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'open_return: the code the buyer gives the carrier.'),
+				array('name' => 'note',         'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'open_return: words to the buyer, required without a carrier, a code and a site address. mark_handled: what was done, for staff, required. refuse: the reason the buyer is mailed, required.'),
+				array('name' => 'notify',       'in' => 'body', 'type' => 'bool', 'description' => 'open_return: false, the buyer is not mailed where the goods go.')
+			)
+		),
+
 		/* ----- Order proofs ------------------------------------------------- */
 
 		array(
@@ -1834,8 +1932,8 @@ function api_schema() {
 			'handler' => 'api_cart_quotes_list',
 			'returns' => array('list' => 'CartQuote'),
 			'summary' => 'Cart quotes',
-			'description' => 'Products and quantities staff sent a customer as a link that puts them into the customer\'s cart at the store\'s prices of the day it is used; a quote keeps no price. Newest first, cursor paged, each with its lines. state is where the quote stands now: open, expired (open but past valid_until), ordered (the cart its link filled was ordered; order_id is that order) or cancelled. The link itself is never listed.',
-			'details' => 'status is what is stored; state is worked out from it. While open, order_id is the last cart its link filled, if any. contact_name is the name or company of the contact it was made for. Only the link\'s first characters are listed, as token_hint, as the panel shows them.',
+			'description' => 'Products and quantities staff sent a customer as a link that puts them into the customer\'s cart at the store\'s prices of the day it is used; a quote keeps no price. Newest first, cursor paged, each with its lines. state is where the quote stands now: open, expired (open but past valid_until), ordered (the cart its link filled was ordered; order_id is that order, order_number the number people see) or cancelled. The link itself is never listed.',
+			'details' => 'status is what is stored; state is worked out from it. While open, order_id is the last cart its link filled, if any, and order_number is null: a cart has none. contact_name is the name or company of the contact it was made for. Only the link\'s first characters are listed, as token_hint, as the panel shows them.',
 			'params'  => array(
 				array('name' => 'state',         'in' => 'query', 'type' => 'enum', 'values' => array('open', 'expired', 'ordered', 'cancelled')),
 				array('name' => 'contact_id',    'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the quotes made for this contact (GET /customers).'),
@@ -3073,7 +3171,7 @@ function api_schema() {
 			'returns' => array('list' => 'Campaign'),
 			'summary' => 'E-mail campaigns',
 			'description' => 'Newest first, cursor paged, with how far sending has got (recipients: total, sent, failed - the job gave up after its retries - and pending). status: ready (waiting for send_at, or being sent), paused, cancelled or complete. type: manual (sent to contact groups) or automatic (made by a campaign profile when an order, reservation or form came in; profile_id, action and action_item_id say which). An account with the e-mail right but the user role sees only the campaigns it created, as on the campaign screens.',
-			'details' => 'recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today. A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. It is not sent until somebody with the right releases it.',
+			'details' => 'order_number is the number people see of the order in order_id, null unless the key also holds orders:read. recipients.estimate is true while a campaign to a group filled by rules waits: who gets it is picked when the send starts, and the counts are those of today. A campaign is sent with the right of the person who scheduled it (through the API: the application\'s owner); without it the campaign is paused and held_reason says why: deleted or disabled (their account) or no_right. It is not sent until somebody with the right releases it.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('ready', 'paused', 'cancelled', 'complete')),
 				array('name' => 'type',          'in' => 'query', 'type' => 'enum', 'values' => array('manual', 'automatic')),
@@ -3701,7 +3799,7 @@ function api_schema() {
 			'handler' => 'api_gift_cards_list',
 			'returns' => array('list' => 'GiftCard'),
 			'summary' => 'Gift cards',
-			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, from_name, recipient_email, message and delivery_date. code is the money itself: whoever holds it can spend the balance at checkout.',
+			'description' => 'Newest first, cursor paged. Money is in minor units. status: active (balance left and not expired), used (nothing left) or expired (past expires_on, whatever is left on it). A card bought in an order carries order_id, order_number (null unless the key also holds orders:read), from_name, recipient_email, message and delivery_date. order_number is the number people see; order_id is only for calls. code is the money itself: whoever holds it can spend the balance at checkout.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'used', 'expired')),
 				array('name' => 'order_id',      'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the cards bought in this order.'),
@@ -3720,7 +3818,7 @@ function api_schema() {
 			'handler' => 'api_gift_cards_get',
 			'returns' => 'GiftCard',
 			'summary' => 'One gift card',
-			'description' => 'With redemptions: each order the card was spent in, how much, and the balance before and after.',
+			'description' => 'With redemptions: each order the card was spent in (order_number is the number people see, null unless the key also holds orders:read), how much, and the balance before and after.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -4520,8 +4618,8 @@ function api_schema() {
 			'handler' => 'api_customers_subscriptions',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'A customer\'s subscriptions',
-			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. card_last4, customer_name, customer_email and delivery_address are null unless the key also holds orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
-			'details' => 'For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
+			'description' => 'The subscriptions the store charges for the site accounts linked to this customer record, newest first: product, amount in minor units and currency, period, status (active, past_due, paused, cancelled, ended), next charge and actions, the moves the customer could make now. next_charge_at charges amount, or new_amount when new_amount_date is not after it. order_number, card_last4, customer_name, customer_email and delivery_address are null without orders:read. Cursor paged. A user-role owner reaches only its contact groups\' customers, 404 for the rest.',
+			'details' => 'order_id is the order that started it, order_number the number people see. For a cancelled subscription next_charge_at is the day it runs until; it is null for an ended one, one cancelled with a payment due, and while a renewal payment is being settled. new_amount is a price change the customer was told of and that is not charged yet: the amount of one period, in minor units of currency, from new_amount_date on (a day in the site\'s time zone). new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. All three are null when none is announced and for a cancelled or ended subscription; for a paused one new_amount is what is charged if it is resumed. actions are the moves the Subscriptions section of My Account offers. card_last4, customer_name, customer_email and delivery_address are payment and order data; customer_email is the account\'s current address, where the receipts go. delivery_address is where the next renewal goes: source chosen (an entry of the customer\'s address book, its address_book_id) or first_order, fell_back when the entry chosen before is gone; null when nothing is sent. Subscriptions of the older card gateways\' recurring profiles are not listed. A site without subscriptions answers an empty list. Changes are announced as subscription.renewed, subscription.failed, subscription.cancelled, subscription.paused and subscription.resumed.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -4759,8 +4857,8 @@ function api_schema() {
 			'handler' => 'api_subscriptions_list',
 			'returns' => array('list' => 'Subscription'),
 			'summary' => 'Subscriptions',
-			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. customer_name, customer_email, card_last4 and delivery_address are null unless the key also holds orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
-			'details' => 'customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
+			'description' => 'Every subscription the store charges from a stored card, with the fields of GET /customers/{id}/subscriptions. order_number (the number people see), customer_name, customer_email, card_last4 and delivery_address are null without orders:read. Cursor paged by last change (status, renewal, card), so updated_since picks up what moved. A user-role owner sees only its contact groups\' customers. Moves: POST /customers/{id}/subscriptions/{subscription_id}/pause, /resume, /cancel, /address. next_charge_at charges amount, or new_amount when new_amount_date is not after it.',
+			'details' => 'order_id is the order that started it. customer_id is the account\'s contact record, null when none. new_amount and new_amount_date name a price change told to the customer but not charged yet, null for none; for a paused subscription, what is charged if it is resumed. new_amount_reason is vat_id_not_confirmed when VIES no longer confirms the buyer\'s VAT id, so VAT is charged, vat_id_confirmed when it does again, tax_exemption_ended when the customer has no tax exemption certificate that is valid on that day, so tax is charged, tax_exemption_valid when there is one again, null for a changed price or tax rate. An announcement alone does not move updated_at. customer_name is the first order\'s, customer_email the account\'s current address, where the receipts go; they, card_last4 and delivery_address (where the next renewal goes, null when nothing is sent) are order and payment data. The customers row rule applies: an application whose owner has the user role reaches only the subscriptions of the customers in the contact groups given to that account. Subscriptions of the older card gateways\' recurring profiles are not listed; a site without subscriptions answers an empty list.',
 			'params'  => array(
 				array('name' => 'status',        'in' => 'query', 'type' => 'enum', 'values' => array('active', 'past_due', 'paused', 'cancelled', 'ended')),
 				array('name' => 'customer_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the subscriptions of this customer record.'),
@@ -4981,7 +5079,7 @@ function api_schema() {
 			'returns' => 'SalesReport',
 			'summary' => 'Sales by day or month, or by offer, payment method, country or source',
 			'description' => 'Orders and money added up by period, or with group_by over the whole window by one value, as the Order Report files them. Completed and exported orders are the sales; status asks for others. Amounts are minor units: periods and totals in the base currency, a group\'s row in its own currency, one row a currency, so add up only base_total and base_net_sales across rows. An order of two offers is in both, so offer rows can pass totals. Defaults to the last thirty days by day.',
-			'details' => 'An order charged in another currency counts in base at its own rate. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta. With group_by, periods is empty and interval null; groups come largest base_total first, the orders without a value (group null) after them, and past limit one rest row a currency (rest true), groups_left_out saying how many groups are in it. country is the billing country\'s code; region is a state of it, \'\' when the order has none. currency as a group is the one the customer shopped in, a row\'s currency the one the orders were charged in. Values are as stored, spellings that differ by case together. No group names a person or a card. Only periods that hold orders come back, so totals always cover the whole window. A period\'s figures make its total: subtotal - discount + tax + shipping - gift_card_discount + surcharge + installment_charges, and subtotal is without tax also where an order\'s prices held it. net_sales is the figure to add up for sales: subtotal less discount less gift_cards_sold, without tax and shipping. A gift card counts there when it is spent, not when it is sold: gift_cards_sold is what the period\'s orders sold in gift cards after their share of the discount, and is still in subtotal and total. A cart (status=incomplete) is summed from its active lines and its recipients\' shipping, as the Order Report sums it; an incomplete order that holds no line is no cart and is not counted. A cancelled order is money that went back. What was refunded on a completed order is not taken off its figures. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
+			'details' => 'An order charged in another currency counts in base at its own rate. At most 400 periods holding orders: a window with more is refused with 422 rather than answered short. Periods are days and months in site.timezone of GET /meta. With group_by, periods is empty and interval null; groups come largest base_total first, the orders without a value (group null) after them, and past limit one rest row a currency (rest true), groups_left_out saying how many groups are in it. country is the billing country\'s code; region is a state of it, \'\' when the order has none. currency as a group is the one the customer shopped in, a row\'s currency the one the orders were charged in. Values are as stored, spellings that differ by case together. No group names a person or a card. Only periods that hold orders come back, so totals always cover the whole window. A period\'s figures make its total: subtotal - discount + tax + shipping - gift_card_discount + surcharge + installment_charges - return_paid, and subtotal is without tax also where an order\'s prices held it. return_paid is what returns paid of exchange orders, money their first orders count already, so an exchange adds only what came in for it. net_sales is the figure to add up for sales: subtotal less discount less gift_cards_sold less returned_goods (the goods exchanges took back), without tax and shipping. A gift card counts there when it is spent, not when it is sold: gift_cards_sold is what the period\'s orders sold in gift cards after their share of the discount, and is still in subtotal and total. A cart (status=incomplete) is summed from its active lines and its recipients\' shipping, as the Order Report sums it; an incomplete order that holds no line is no cart and is not counted. A cancelled order is money that went back. What was refunded on a completed order is not taken off its figures. Periods are calendar days and months in the site\'s zone, by its rules on either side of a clock change.',
 			'params'  => array(
 				array('name' => 'from',     'in' => 'query', 'type' => 'datetime', 'description' => 'Start of the window. Defaults to thirty days before to.'),
 				array('name' => 'to',       'in' => 'query', 'type' => 'datetime', 'description' => 'End of the window. A date alone (YYYY-MM-DD) counts that day whole, to 23:59:59 in the site\'s time zone; a value with a time is that moment. Defaults to now.'),
@@ -5072,7 +5170,7 @@ function api_schema() {
 			'returns' => array('list' => 'CustomerRhythmCustomer', 'rhythm' => 'CustomerRhythmReport'),
 			'summary' => 'Customer rhythm: customers per stage, each customer\'s own interval, chance and next due day',
 			'description' => 'From the table the scheduled jobs rebuild nightly (rhythm.as_of). rhythm.stages counts customers and expected 12-month value per stage: regular, due, late, slipping, lost, won_back, none. data is the customers, most expected value first, cursor paged; stage filters it. contact_id answers the one row the contact card shows, with the products due in rhythm.due. Names need customers:read too. Read only.',
-			'details' => 'A customer is a billing e-mail address, else the contact of its orders, as in GET /reports/customer-value; a buyer with only marketplace orders has no row. interval_days is the customer\'s own median days between orders, fixed at their last order; with one order (own_interval false) it is the store\'s median days to a second order. Stages by days since the last order d and the interval i: regular d < i, due i to 2i, late 2i to 3i, slipping 3i or more and still 10% or more likely to order, lost under 10%, won_back the first order after late, slipping or lost until d reaches i; none until the store has an interval. The days of the shop\'s closed periods (Rhythm settings) are left out of d and of interval_days and no stage change is told while one runs; days_since_last_order counts every day. chance is the percent likely still to order; expected_value and average_order are minor units of currency. Between orders a stage only moves forward; stage_before and stage_changed_at keep the last move. reminded_at is the last customer.reorder_due event, held_back true when the comparison share held it back, came_back_order_id the order placed within 14 days after it. name is the contact\'s, else the last order\'s billing name; for an account with the user role only on contacts in its contact groups, else null. Before the first rebuild has finished, rhythm.ready is false, data is empty and rhythm.progress tells the pass. The contact group rule Rhythm stage selects by the same stages.',
+			'details' => 'A customer is a billing e-mail address, else the contact of its orders, as in GET /reports/customer-value; a buyer with only marketplace orders has no row. interval_days is the customer\'s own median days between orders, fixed at their last order; with one order (own_interval false) it is the store\'s median days to a second order. Stages by days since the last order d and the interval i: regular d < i, due i to 2i, late 2i to 3i, slipping 3i or more and still 10% or more likely to order, lost under 10%, won_back the first order after late, slipping or lost until d reaches i; none until the store has an interval. The days of the shop\'s closed periods (Rhythm settings) are left out of d and of interval_days and no stage change is told while one runs; days_since_last_order counts every day. chance is the percent likely still to order; expected_value and average_order are minor units of currency. Between orders a stage only moves forward; stage_before and stage_changed_at keep the last move. reminded_at is the last customer.reorder_due event, held_back true when the comparison share held it back, came_back_order_id the order placed within 14 days after it, came_back_order_number the number people see. name is the contact\'s, else the last order\'s billing name; for an account with the user role only on contacts in its contact groups, else null. Before the first rebuild has finished, rhythm.ready is false, data is empty and rhythm.progress tells the pass. The contact group rule Rhythm stage selects by the same stages.',
 			'params'  => array(
 				array('name' => 'stage',      'in' => 'query', 'type' => 'enum', 'values' => array('regular', 'due', 'late', 'slipping', 'lost', 'won_back', 'none'), 'description' => 'Only the customers of this stage.'),
 				array('name' => 'contact_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the row of this contact, as its contact card shows it, with the products due.'),
@@ -5464,7 +5562,7 @@ function api_schema() {
 			'returns' => array('list' => 'FormSubmission'),
 			'summary' => 'What came in on a form',
 			'description' => 'Cursor paged, oldest first by default. Each value carries the field name it answered, and the label while the field exists. Only sent submissions unless complete is given (false lists the saved-but-not-sent ones). An upload is a file_id; read it from /files/{id} (files:read). A rows field\'s value carries codes, its rows\' reference codes in order; the rows come with one submission. A form in a folder the owner may not edit is 404.',
-			'details' => 'Oldest first lets an integration walk forward with the cursor and never re-read what it has. A submission outlives the field it was made on, so the label is missing once the field is gone. A form can let a visitor save and come back; a half-written row is not an enquiry, so it is left out by default. A rows field is kind rows in GET /forms/{id}/fields. paid is whether the form\'s fee is paid (null without one), false again once it went back; fee_ended is then refunded (the whole amount) or cancelled (its order), else null. A refund moves no updated_at. made_by_order_id and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}); order_number is another order, the one that pays the form\'s fee. Both are null for a submission no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
+			'details' => 'Oldest first lets an integration walk forward with the cursor and never re-read what it has. A submission outlives the field it was made on, so the label is missing once the field is gone. A form can let a visitor save and come back; a half-written row is not an enquiry, so it is left out by default. A rows field is kind rows in GET /forms/{id}/fields. paid is whether the form\'s fee is paid (null without one), false again once it went back; fee_ended is then refunded (the whole amount) or cancelled (its order), else null. A refund moves no updated_at. made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}); order_number is another order, the one that pays the form\'s fee. The made_by fields are null for a submission no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path',  'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submitted_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only submissions sent at or after this moment.'),
@@ -5487,7 +5585,7 @@ function api_schema() {
 			'returns' => 'FormSubmission',
 			'summary' => 'One submission',
 			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). preview_url opens the record: preview_kind page is its public page (live), panel the panel\'s record screen, staff sign-in. The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
-			'details' => 'made_by_order_id and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
+			'details' => 'made_by_order_id, made_by_order_number (the number people see) and made_by_order_item_id name the order, and its line, whose product made the submission when the order completed (GET /orders/{id}): null for one no order made, one made before the site kept it, one whose order was deleted, and for a caller without orders:read. order_number is another order, the one that pays the form\'s fee. ticket_state says that the order behind the submission was cancelled (order_cancelled) or its place given back (given_back, or partly_given_back with ticket_units_back of ticket_units): whoever lists attendees leaves order_cancelled and given_back out. Null for a ticket that stands and for a submission no order made.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
@@ -8023,11 +8121,12 @@ function api_schema() {
 			'returns' => array('list' => 'Booking'),
 			'summary' => 'Appointment bookings',
 			'description' => 'The bookings of the staff agenda by start time, earliest first, cursor paged. status: held (a visitor\'s slot kept ten minutes while the form is filled, until hold_until), requested, confirmed, cancelled, no_show or done; without status every one but held is listed. Times are ISO-8601 UTC. source: site, panel or api. A booking of a service with a deposit gives order_id, order_number and paid_at of its deposit order. An owner with the user role reaches only their own staff member\'s bookings.',
-			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. 503 service_unavailable until the database update that adds bookings has run.',
+			'details' => 'The site\'s zone is site.timezone of GET /meta. source site is the booking widget, panel the agenda. order_id, order_number and paid_at are null without a deposit; paid_at is set once the deposit order is paid and stays when the money goes back. deposit_state says what became of it, by the order\'s own records: unpaid, paid, refund_due (paid after its time was given away), refunded, partly_refunded or order_cancelled (cancelled, and what was paid is still owed), null without a deposit; deposit_refunded is what went back so far, in minor units of the order\'s currency. The booking of GET /orders/{id} carries deposit_state too. resources names the rooms and devices the booking took, an empty list when it took none; a cancelled booking keeps them as a record while they are free again. Where customer_sees is false the name is for the staff: do not tell it to the customer. 503 service_unavailable until the database update that adds bookings has run.',
 			'params'  => array(
 				array('name' => 'status',     'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'One status or a comma list of them.'),
 				array('name' => 'staff_id',   'in' => 'query', 'type' => 'int', 'min' => 1),
 				array('name' => 'service_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
+				array('name' => 'resource_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only bookings that took this room or device.'),
 				array('name' => 'from',       'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or after this moment.'),
 				array('name' => 'to',         'in' => 'query', 'type' => 'datetime', 'description' => 'Only bookings that start at or before this moment; a bare day counts whole.'),
 				array('name' => 'limit',      'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -8048,9 +8147,131 @@ function api_schema() {
 			'details' => 'The starts are the ones the agenda offers. 404 not_found for a service or staff member not enabled. A service switched off for new bookings still gives the times of a booking already made. With booking, its own time is not counted busy, the start it has now with its present staff member is left out, a service that is not its own is refused, and 409 booking_state says it can no longer be moved.',
 			'params'  => array(
 				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The service\'s id. Needed unless booking is sent.'),
-				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
+				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The staff member\'s id; every one by default. A service no staff member takes gives its times under staff_id 0.'),
 				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
 				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_list',
+			'returns' => array('list' => 'BookingResource'),
+			'summary' => 'Rooms and devices of bookings',
+			'description' => 'The rooms and devices a booked service may need, switched off ones included, in the order the site picks them: of each need a booking takes the first free one. days_out_of_use holds the days it cannot be booked; with hours, it is in use for those alone. An empty list: the site has none.',
+			'details' => 'The row Rooms and equipment of Site Settings, Bookings. customer_sees says whether messages to the customer name it. 503 service_unavailable until the database update that adds bookings has run.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.get',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_get',
+			'returns' => 'BookingResource',
+			'summary' => 'One room or device',
+			'description' => 'As in the list.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.day',
+			'method'  => 'GET',
+			'path'    => '/bookings/resources/{id}/day',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_rooms_day',
+			'returns' => 'BookingResourceDay',
+			'summary' => 'A day of a room or device',
+			'description' => 'When it is taken on a day of the site\'s zone (named in timezone): bookings lists what holds it, earliest first, out_of_use the hours it cannot be booked. Between two bookings the larger of the two buffers stays free. An owner with the user role reads of other staff members\' bookings only when they are. For the times a service can be booked, use GET /bookings/slots.',
+			'details' => 'A cancelled booking, a no-show and a hold that ran out hold nothing and are left out. One switched off (enabled false) is offered at no time, whatever its day says.',
+			'params'  => array(
+				array('name' => 'id',  'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'day', 'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.list',
+			'method'  => 'GET',
+			'path'    => '/bookings/services',
+			'scope'   => 'bookings:read',
+			'handler' => 'api_booking_services_list',
+			'returns' => array('list' => 'BookingService'),
+			'summary' => 'Bookable services and what they need',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
+			'params'  => array(
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200)
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.create',
+			'method'  => 'POST',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_create',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'BookingResource',
+			'summary' => 'Add a room or device',
+			'description' => 'One a service can need (POST /bookings/services/{id}/needs). Its name stands once in the list. Ten alike are ten resources. For an owner who may open Site Settings.',
+			'details' => 'As Add a room or device in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false: no booking takes it.'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the site picks the first free one. Last by default.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_update',
+			'dry_run' => true,
+			'returns' => 'BookingResource',
+			'summary' => 'Change a room or device',
+			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it. For an owner who may open Site Settings.',
+			'details' => 'As its drawer in Site Settings, Bookings, with the same checks. Days out of use keep new bookings away; the bookings on those days stay. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the others make room.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.needs',
+			'method'  => 'POST',
+			'path'    => '/bookings/services/{id}/needs',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_services_needs',
+			'dry_run' => true,
+			'returns' => 'BookingService',
+			'summary' => 'Set what a service needs',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'needs', 'in' => 'body', 'type' => 'list', 'of' => array('resource_ids' => 'integer[]'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {resource_ids}: any one of them is enough. Read them at GET /bookings/resources.')
 			)
 		),
 
@@ -8078,10 +8299,10 @@ function api_schema() {
 			'status'  => 201,
 			'returns' => 'Booking',
 			'summary' => 'Book a time for a customer',
-			'description' => 'A staff-made booking, as the agenda makes it (source api). The staff member must be enabled and give the service, and start_at must be one of the day\'s free starts of GET /bookings/slots; a name and an e-mail address or a phone are needed. 409 slot_taken when the time is no longer free, also when another booking took it at the same moment. Announces booking.created, and booking.confirmed with the customer\'s mail and text when it is confirmed. Answers 201 with the booking.',
+			'description' => 'A staff-made booking, as the agenda makes it (source api). The staff member must be enabled and give the service; for a service no staff member takes, staff_id is 0 or left out. start_at must be one of the day\'s free starts of GET /bookings/slots; a name and an e-mail address or a phone are needed. 409 slot_taken when the time is no longer free, also when another booking took it at the same moment. Announces booking.created, and booking.confirmed with the customer\'s mail and text when it is confirmed. Answers 201 with the booking.',
 			'params'  => array(
 				array('name' => 'service_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Needed for a service staff members take. 0 or left out for one no staff member takes, where any other id is refused.'),
 				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'real_clock' => true, 'description' => 'The start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken.'),
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'email',      'in' => 'body', 'type' => 'string', 'max_length' => 191),
@@ -8121,7 +8342,7 @@ function api_schema() {
 			'details' => 'Only a requested or confirmed booking that has not started moves. An owner who reaches only their own bookings moves them in time and hands none over. Announces booking.rescheduled, also with notify false. The end follows the service\'s length as it is now. A booking whose staff member takes no bookings any more moves only together with staff_id. Sending where the booking already stands is 422 validation_failed, so a repeated move writes and mails nothing; send an Idempotency-Key to get the first answer again.',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
+				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The staff member it is handed to, 0 for none when no staff member takes its service; the present one by default. From a staff member to none or back only together with start.'),
 				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'real_clock' => true, 'description' => 'The new start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken. The present start by default.'),
 				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
 			)

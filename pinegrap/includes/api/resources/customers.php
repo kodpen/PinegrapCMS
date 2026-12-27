@@ -882,7 +882,7 @@ function api_customers_subscriptions($params) {
 // the same columns (includes/api/resources/subscriptions.php).
 function api_customer_subscriptions_select_sql() {
 
-	return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
+	return "SELECT s.id, s.user_id, s.product_id, s.order_id, o.order_number, s.driver, s.status, s.period, s.amount, s.currency,
 			s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
 			COALESCE(oi.product_name, p.name, '') AS product_name,
 			COALESCE(u.user_contact, 0) AS customer_id,
@@ -922,7 +922,8 @@ function api_subscription_order_data_shown($scopes) {
 // (pg_subscription_rows_price_pending()) and delivery
 // (pg_subscription_rows_addresses()).
 // $order_data: api_subscription_order_data_shown() for the calling key; false
-// leaves the buyer's name, e-mail, card digits and delivery address out.
+// leaves the order's number and the buyer's name, e-mail, card digits and
+// delivery address out.
 function api_subscription_present($row, $order_data = false) {
 
 	$order_data = ($order_data === true);
@@ -934,6 +935,8 @@ function api_subscription_present($row, $order_data = false) {
 		'product_id'     => (int)$row['product_id'],
 		'product_name'   => (string)$row['product_name'],
 		'order_id'       => (int)$row['order_id'],
+		// The number people know the order by; 0 is an order not completed.
+		'order_number'   => ($order_data && ((int)($row['order_number'] ?? 0) > 0)) ? (string)$row['order_number'] : null,
 		// The contact record of the account, for GET /customers/{id}; null
 		// for an account that is no contact.
 		'customer_id'    => ((int)($row['customer_id'] ?? 0) > 0) ? (int)$row['customer_id'] : null,
@@ -973,6 +976,7 @@ function api_subscription_schema() {
 		'product_id'     => 'integer',
 		'product_name'   => 'string',
 		'order_id'       => 'integer',
+		'order_number'   => 'string?',
 		'customer_id'    => 'integer?',
 		'customer_name'  => 'string?',
 		'customer_email' => 'string?',

@@ -27,6 +27,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 require_once(dirname(__FILE__) . '/orders.php');
@@ -800,6 +802,9 @@ function api_order_refund_lines_read($raw, $source) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+
 	if (empty($raw)) {
 
 		$errors = array(array('field' => 'lines', 'code' => 'lines_required',
@@ -944,6 +949,7 @@ function api_order_refund_service_present($plan, $currency, $held, $sent, $uncle
 		'held_after'        => api_money($sent ? $held - $plan['cents'] : $held),
 		'lines'             => $lines,
 		'return_invoice_id' => (is_array($plan['by_lines']) && ($plan['source']['source'] === 'invoice')) ? (int)$plan['source']['invoice_id'] : null,
+		'return_invoice_number' => (is_array($plan['by_lines']) && ($plan['source']['source'] === 'invoice')) ? api_record_number($plan['source']['invoice_number'] ?? '', 'erp:read') : null,
 		'unclear'           => (bool)$unclear,
 		'attempt_id'        => ($unclear && isset($plan['attempt']['id'])) ? (int)$plan['attempt']['id'] : null,
 		'message'           => ($message !== '') ? $message : null
@@ -1207,6 +1213,7 @@ function api_order_refund_service_schema() {
 		'held_after'        => 'integer',
 		'lines'             => array(array('line_id' => 'integer', 'description' => 'string', 'quantity' => 'number', 'amount' => 'integer')),
 		'return_invoice_id' => 'integer?',
+		'return_invoice_number' => 'string?',
 		'unclear'           => 'boolean',
 		'attempt_id'        => 'integer?',
 		'message'           => 'string?'

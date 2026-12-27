@@ -1015,7 +1015,13 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             $reminder_lines[] = lang(array('string' => 'Announced on {var:1}. A month past the threshold and still open: the next digest lists it a second and last time.', 'vars' => $date_stamp($reminder['notified_at'])));
             break;
         case 'covered':
-            $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            if ($reminder['covered_by']) {
+                $reminder_lines[] = lang(array('string' => ($reminder['money_used'] > 0)
+                    ? '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account and what you owe it on due purchase invoices cover it.'
+                    : '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: what you owe this account on due purchase invoices covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            } else {
+                $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            }
             if ($reminder['notified_at'] > 0) {
                 $reminder_lines[] = lang(array('string' => 'Announced on {var:1}.', 'vars' => $date_stamp($reminder['notified_at'])));
             }
@@ -1066,6 +1072,13 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
     $output_reminder_lines = '';
     foreach ($reminder_lines as $line) {
         $output_reminder_lines .= '<div>' . h($line) . '</div>';
+    }
+
+    // The purchase invoices that cover it, each on its own screen.
+    if ($reminder['covered_by']) {
+        $output_reminder_lines .= '<div>' . h(lang('Covered by')) . ' ' . implode(', ', array_map(function ($purchase) {
+            return '<a href="edit_erp_invoice.php?id=' . (int) $purchase['id'] . '" class="pg-link-body-emphasis">' . h(($purchase['number'] !== '') ? $purchase['number'] : '#' . (int) $purchase['id']) . '</a>';
+        }, $reminder['covered_by'])) . '</div>';
     }
 
     // A snooze is offered while the reminders have anything left to say: up
@@ -1187,6 +1200,10 @@ if (((string) $invoice['direction'] === 'sales')
         ? ' <span class="badge theme-warning">' . h((string) $edoc_environment['label']) . '</span>'
         : '';
     $empty = '<span class="fg-secondary">&mdash;</span>';
+    if ($edoc_carrier === 'parasut') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/parasut.php');
+    }
+
     $edoc_left_text = ($edoc_carrier === 'parasut')
         ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
         : '';

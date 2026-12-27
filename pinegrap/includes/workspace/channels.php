@@ -293,9 +293,11 @@ function ws_channel_detail($viewer, $channel)
     // "Manage" only then.
     $brief['agents_can_edit'] = function_exists('ws_channel_agents_can_edit') && ws_channel_agents_can_edit($viewer, $channel)
         && (!empty($brief['agents']) || ((int) db_value("SELECT COUNT(*) FROM ws_agents") > 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
     // Whether the channel has a repository link this reader may see: with
     // an agent, it gives Channel info its Activity tab (channel_activity.php).
-    $brief['repository_linked'] = function_exists('ws_channel_activity_link_name') && (ws_channel_activity_link_name($viewer, $channel) !== '');
+    $brief['repository_linked'] = ws_channel_activity_link_name($viewer, $channel) !== '';
     $seen = ws_channel_member_seen($brief['can_manage'], $member_ids, time());
 
     // A disabled account stays in the channel but is given nothing new

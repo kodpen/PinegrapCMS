@@ -195,6 +195,8 @@ function ws_subtask_check($viewer, $task, $item)
         return $fail(lang('A task was already made of that item.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     // "#name" words put on the labels they name, as in /task.
     $parsed = ws_command_task_labels($viewer, array('id' => (int) $task['channel_id']), ws_checklist_item_task_fields($items[$item]['text'], $viewer['id'], ws_team_members()));
 
@@ -264,6 +266,8 @@ function ws_subtask_create($viewer, $task, $item)
     }
 
     db("UPDATE ws_tasks SET parent_task_id = '" . (int) $task['id'] . "' WHERE id = '" . (int) $result['task_id'] . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     ws_command_task_labels_write($viewer, (int) $result['task_id'], $check['parsed']);
 
     // The item now follows the new task, open: the count moves with it.

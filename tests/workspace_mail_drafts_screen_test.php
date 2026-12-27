@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 
 function workspace_mail_drafts_screen_test_source($relative)
 {

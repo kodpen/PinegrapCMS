@@ -46,7 +46,7 @@
     "WARNING: This zone will be permanently deleted and removed from {var:1} shipping method{suffix:1}.": "AVERTISSEMENT : cette zone sera supprimée définitivement et retirée de {var:1} mode(s) de livraison.",
     "WARNING: This {var:1} will be permanently deleted.": "AVERTISSEMENT : suppression définitive ({var:1}).",
     "WARNING: error_log files will be permanently deleted around Software. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.": "AVERTISSEMENT : les fichiers error_log du logiciel seront supprimés définitivement. Pour poursuivre la suppression, cliquez sur OK. Sinon, cliquez sur Annuler.",
-    "WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.": "AVERTISSEMENT : {var:1} élément(s) de la corbeille seront supprimés définitivement.",
+    "WARNING: {var:1} item(s) in the Recycle Bin will be permanently deleted.": "AVERTISSEMENT : {var:1} élément(s) de la corbeille seront supprimés définitivement.",
     "WARNING: {var:1} will be permanently removed from the selected order(s).": "AVERTISSEMENT : {var:1} : retrait définitif de la ou des commandes sélectionnées.",
     "WCAG criterion (number and name)": "Critère WCAG (numéro et nom)",
     "WCAG level (A or AA)": "Niveau WCAG (A ou AA)",

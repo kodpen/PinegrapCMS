@@ -127,6 +127,8 @@ function ws_saved_reply_shortcut($typed)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $shortcut = ws_lower(ltrim(trim($typed), ';'));
 
     if (!preg_match('/^[\p{L}\p{N}_-]{1,' . WS_SAVED_REPLY_SHORTCUT_MAX . '}$/u', $shortcut)) {

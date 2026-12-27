@@ -459,6 +459,8 @@ function ws_personal_ical_layer($user_id)
  */
 function ws_personal_ical_place($days, $events, $layer = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     foreach ($events as $event) {
         foreach (array_keys($days) as $date) {
             $day_start = strtotime($date . ' 00:00:00');

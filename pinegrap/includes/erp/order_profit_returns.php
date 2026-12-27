@@ -22,6 +22,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
 
 /**

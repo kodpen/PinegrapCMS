@@ -1382,6 +1382,7 @@ function ws_api_mail_phone_reply_check($viewer, $conversation, $text, $now)
         return array('ok' => false, 'error' => $target['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_reply.php');
     $row = pg_whatsapp_reply_row((string) $target['conversation']['customer_phone'], $text, array('window_ends' => $now + (int) $target['seconds']), $now);
 
     if (isset($row['error'])) {

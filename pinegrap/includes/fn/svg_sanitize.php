@@ -127,8 +127,8 @@ function pg_svg_sanitize_properties()
         'marker-mid', 'marker-end', 'stop-color', 'stop-opacity', 'flood-color', 'flood-opacity', 'lighting-color',
         'mix-blend-mode', 'isolation', 'paint-order', 'vector-effect', 'shape-rendering', 'text-rendering',
         'image-rendering', 'color-interpolation-filters', 'font-family', 'font-size', 'font-weight',
-        'font-style', 'font-variant', 'font-stretch', 'letter-spacing', 'word-spacing', 'text-anchor',
-        'text-decoration', 'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'writing-mode',
+        'font-style', 'font-variant', 'font-stretch', 'font-synthesis-weight', 'letter-spacing', 'word-spacing',
+        'text-anchor', 'text-decoration', 'dominant-baseline', 'alignment-baseline', 'baseline-shift', 'writing-mode',
         'direction', 'unicode-bidi', 'white-space', 'line-height', 'transform-origin', 'transform-box');
 }
 

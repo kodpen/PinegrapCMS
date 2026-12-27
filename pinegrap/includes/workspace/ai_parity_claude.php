@@ -214,6 +214,8 @@ function ws_ai_parity_kinds()
         'calendar'             => 'calendars.create',
         'event_location'       => 'calendars.location_create',
         'booking'              => 'bookings.create',
+        'booking_room'         => 'bookings.resources.create',
+        'booking_needs'        => 'bookings.services.needs',
         'user'                 => 'left_out:plans/assistant-reach-settings',
         'setting'              => 'left_out:plans/assistant-reach-settings',
         'channel'              => 'workspace.channels.summary',
@@ -248,6 +250,7 @@ function ws_ai_parity_off_mcp()
         // Its token travels in a header no MCP client sends, and a shopper's
         // consent for one does not exist yet.
         'storefront.cart.*'                           => 'api/api-storefront-cart',
+        'storefront.checkout.*'                       => 'api/api-storefront-checkout',
         'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',
         'design.prototype_links.create'               => 'api/api-mcp-no-tool-routes',
@@ -302,11 +305,8 @@ function ws_ai_parity_off_mcp()
         'workspace.polls.update'                      => 'workspace/workspace-api-callers',
         'workspace.polls.withdraw'                    => 'workspace/workspace-api-callers',
         'workspace.polls.again'                       => 'workspace/workspace-api-callers',
-        'workspace.tasks.notes.update'                => 'api/workspace-task-timer-notes-approvals-api',
-        'workspace.tasks.notes.delete'                => 'api/workspace-task-timer-notes-approvals-api',
         'workspace.board_imports.*'                   => 'workspace/workspace-board-import-api',
         'workspace.notes.channel_edit'                => 'api/api-mcp-no-tool-routes',
-        'workspace.note_groups.delete'                => 'workspace/workspace-note-groups-api',
         'workspace.personal_plans.delete'             => 'workspace/workspace-personal-plans-api',
         'workspace.quiet_hours.set'                   => 'api/api-workspace-quiet-hours',
         'workspace.meeting_link.meeting_url.set'      => 'workspace/workspace-api-own-marks',

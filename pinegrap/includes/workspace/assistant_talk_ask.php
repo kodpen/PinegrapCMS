@@ -110,23 +110,36 @@ function ws_talk_ask_refusal($assistant, $waiting, $spent, $name = '')
 
 /**
  * Has Pinegrap AI used the licence's tokens for today, as the site last
- * learned it (pg_ai_quota_view())?
+ * learned it (pg_ai_quota_view())? A count at its limit is read again
+ * first, once in a few minutes (ws_ai_allowance_ask()): the allowance may
+ * have been raised.
  *
  * @return bool
  */
 function ws_talk_ai_spent()
 {
-    $view = function_exists('pg_ai_quota') ? pg_ai_quota_view(pg_ai_quota(), time()) : null;
+    if (!function_exists('pg_ai_quota')) {
+        return false;
+    }
 
-    return is_array($view) && ((int) $view['limit'] > 0) && ((int) $view['used'] >= (int) $view['limit']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+    if (ws_ai_allowance_room(pg_ai_quota(), time()) !== 0) {
+        return false;
+    }
+
+    ws_ai_allowance_ask();
+
+    return ws_ai_allowance_room(pg_ai_quota(), time()) === 0;
 }
 
 /**
  * After a person's line was written in their talk: the talk's assistant is
  * asked, as a discussion that follows an assistant asks it
  * (ws_thread_follow_ask()), but every line asks and a refusal is said. A
- * request while one of the talk is open waits behind it
- * (ws_talk_queue_free_sql()).
+ * line written while Pinegrap AI or a model assistant works is given to its
+ * open request (ws_talk_added_join()); Claude's next request waits behind
+ * the open one (ws_talk_queue_free_sql()).
  *
  * @param array  $viewer
  * @param array  $channel    the talk
@@ -144,7 +157,17 @@ function ws_talk_ask($viewer, $channel, $message_id, $body, $skip = array())
         return $asked;
     }
 
-    if (ws_talk_model_id($assistant) > 0) {
+    $model = (ws_talk_model_id($assistant) > 0);
+
+    // Written while the assistant works: the open request takes the line in
+    // (assistant_talk_added.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+    if (ws_talk_added_join($viewer, $channel, $message_id, $assistant) > 0) {
+        return $model ? array('agents' => array($assistant), 'models' => true) + $asked : array($assistant => true) + $asked;
+    }
+
+    if ($model) {
         $made = ws_talk_ask_model($viewer, $channel, $message_id, $assistant);
 
         if ($made !== '') {

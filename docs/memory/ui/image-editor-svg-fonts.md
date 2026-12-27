@@ -12,7 +12,7 @@ module: image_editor
 ## How does the font get there?
 - The last block of `pg_image_editor_svg.js` wraps the svg type's `node`, `ready` and `paint`. The file is the one the outlines use (action `font`), through `X.fontFile()`: one fetch a face and page, shared with Convert to outlines.
 - Each face has a name of its own, `pgie-w-<family>-<weight>[i]`, set on copies of the words right before the family it stands for. Under the real name one weight added to the page would change the panel's own Inter and the text layers.
-- The layer's picture gets an `@font-face` rule per face, the file as base64; the stage gets the same bytes as a `FontFace`. The descriptors are what the file says it is (`M.svgFontFacts()`, its OS/2 table): a family without the weight or italic is thickened or slanted by the browser, as on a page.
+- The layer's picture gets an `@font-face` rule per face, the file as base64; the stage gets the same bytes as a `FontFace`. The descriptors are what the file says it is (`M.svgFontFacts()`, its OS/2 table): a family without the italic is slanted by the browser, as on a page. A family without a bold is named as the weight asked, so its words are not thickened (`image-editor-text-one-weight.md`).
 - A stroke drawn on (`drawCut()`) paints a picture of the stage's node: `svgWordStyle()` puts the rules into it.
 
 ## What if a face does not come?

@@ -215,6 +215,6 @@ function test_design_asset_path_canvas_wired()
 	$apply = _dapp_js_fn($js, 'applyAssetsToIframe');
 	pg_assert_contains("userStylesCss += _sdSitePath(f.content.trim()) + '\\n';", $apply);
 	pg_assert_contains("+ _sdSitePath(f.content) + '\\n';", $apply);
-	pg_assert_contains('scr.textContent = _sdSitePath(f.content);', $apply);
+	pg_assert_contains('scr.textContent = _sdSitePath(f.content);', _dapp_js_fn($js, '_sdCanvasScriptsStart'));
 	pg_assert_false(strpos(_dapp_js_fn($js, '_sdPageFrameRows'), '_sdSitePath') !== false, 'the code view shows the rows as written');
 }

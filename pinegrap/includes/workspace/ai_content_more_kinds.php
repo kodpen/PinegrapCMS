@@ -107,11 +107,11 @@ function ws_ai_cm_kinds($ready = null)
             'fields'     => array(
                 'language' => array('text', 16, lang('Language'), 'language'),
                 'page_id'  => array('ids', 'page', lang('Page'), ''),
-                'group'    => array('enum', array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures', 'ui'), lang('Group'), ''),
+                'group'    => array('enum', array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'gallery', 'pictures', 'ui'), lang('Group'), ''),
             ),
             'tier3'      => array('language', 'page_id', 'group'),
             'ask_always' => true,
-            'guide'      => 'Starts "Translate pending": reads the texts of a target language again and sends the ones without a translation to its engine. page_id for one page only, or group (catalog, services: bookable services, events: calendar events, shipping: shipping methods, lists: mailing lists, mails: automatic e-mails about an order, forms, pictures, ui: the cookie window), not both; neither for the whole site',
+            'guide'      => 'Starts "Translate pending": reads the texts of a target language again and sends the ones without a translation to its engine. page_id for one page only, or group (catalog, services: bookable services, events: calendar events, shipping: shipping methods, lists: mailing lists, mails: automatic e-mails about an order, forms, gallery: albums and photos of the photo galleries, pictures, ui: the cookie window), not both; neither for the whole site',
         ),
     ) + $kinds;
 }
@@ -463,6 +463,8 @@ function ws_change_write_glossary_term($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refusal, 'id' => $id);
     }
 
+    pg_tr_load();
+
     if ($action === 'delete') {
         pg_tr_glossary_delete($id);
         ws_change_log(pg_tr_glossary_log_text($record, true));
@@ -501,6 +503,7 @@ function ws_change_write_translation_update($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
     }
 
+    pg_tr_load();
     $started = pg_tr_update((string) $values['language'], ws_ai_cm_update_scope($values), (int) $viewer['id']);
 
     if (!$started['ok'] || empty($started['job_id'])) {

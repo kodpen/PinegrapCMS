@@ -230,6 +230,8 @@ function pg_sm_items_tokens($items)
 // pg_checkout_next_page_id()).
 function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('cart');
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -323,7 +325,7 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
         $sa_url = _pg_member_page_url($sa_page);
         if ($sa_url !== '') $change_url = $sa_url . '?ship_to_id=' . $ship_to_id;
     }
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__change_address_url' => $change_url, '__cart_url' => $cart_url));
 
     // A method row's own flag is decided per row, below.

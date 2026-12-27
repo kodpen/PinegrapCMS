@@ -315,6 +315,7 @@ function pg_design_ai_work_tool($row, $name, $args, $result)
     if (is_array($result) && isset($result['looked'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         foreach (ws_look_lines_after((int) $row['id'], $result, time()) as $look) {
             $lines[] = array('kind' => 'talk', 'where' => '') + $look;
         }
@@ -543,6 +544,10 @@ function pg_design_ai_work_take_up_check($user, $old_id, $mode, $page_id)
         return $fail(lang('This request cannot be taken up again.'));
     }
 
+    if ((int) $row['message_id'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     // One of a conversation put away since: its transcript is not told in
     // the new one.
     if (((int) $row['message_id'] > 0) && ws_message_kept((int) $row['message_id'])) {
@@ -735,6 +740,7 @@ function pg_design_ai_work_present($lines, $status = '')
                 break;
 
             case 'talk':
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
                 $row = ws_talk_work_rows(array($line))[0];
                 $what = $row['text'];
                 $result = (string) ($row['note'] ?? '');

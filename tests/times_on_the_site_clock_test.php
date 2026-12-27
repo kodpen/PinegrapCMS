@@ -38,6 +38,7 @@ date_default_timezone_set("Europe/Istanbul");
 require $pg_dir . "/functions.php";
 class db { public static $con = null; }
 require $pg_dir . "/includes/workspace/bootstrap.php";
+require_once $pg_dir . "/includes/workspace/calendar.php";
 require_once $pg_dir . "/includes/fn/volunteer_board.php";
 require_once $pg_dir . "/includes/fn/messages_calendar.php";
 foreach (array("a11y", "widgets_accessibility", "general_settings_fold", "commerce_settings_fold", "accounting_settings_fold") as $file) {
@@ -274,6 +275,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/ai_design_kinds.php' => 1,
 		'includes/workspace/ai_plan_kinds.php' => 3,
 		'includes/workspace/approval_agents.php' => 1,
+		'includes/workspace/assistant_talk_added.php' => 1,
 		'includes/workspace/assistant_talk_told.php' => 3,
 		'includes/workspace/briefing.php' => 1,
 		'includes/workspace/canvas_ai.php' => 1,

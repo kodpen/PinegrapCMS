@@ -184,6 +184,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
     $words = array();
     $doc = ws_api_canvas_svg_doc($params, $channel, $agent, $words);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check.php');
     api_dry_run_stop('updated', 'workspace_canvas', array(
         'message_id' => (int) $message['id'],
         'version'    => $version + 1,

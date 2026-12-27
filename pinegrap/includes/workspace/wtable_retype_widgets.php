@@ -27,6 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
 /**
  * A Data widget's settings with its Filter in the column's new type. A
  * widget that stands on no page of the site ($counts false) is converted as

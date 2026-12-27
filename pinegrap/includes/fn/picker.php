@@ -1218,6 +1218,7 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         // A file a channel would refuse is listed with the reason and cannot
         // be chosen, as the Workspace picker showed it.
         if (!empty($kind['channel']) && function_exists('ws_library_refusal')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             $reason = ws_library_refusal($item['text'], $item['size']);
 
             if ($reason !== '') {

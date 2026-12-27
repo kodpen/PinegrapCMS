@@ -423,10 +423,11 @@ function ws_ai_bk_left_out($type, $named)
  * it is, what goes with a deletion or a dropped choice as the board stands
  * now, and the words of its warning.
  *
- * @param array $row ws_ai_changes
+ * @param array      $row    ws_ai_changes
+ * @param array|null $viewer the card's reader
  * @return array rows (as ws_changes_map() draws a field), warning ('' for the usual)
  */
-function ws_ai_bk_card($row)
+function ws_ai_bk_card($row, $viewer = null)
 {
     $out = array('rows' => array(), 'warning' => '');
     $type = (string) $row['record_type'];
@@ -442,7 +443,8 @@ function ws_ai_bk_card($row)
     $channel = ws_ai_bk_channel_of($row);
 
     if ($channel) {
-        $add('channel', lang('Channel'), '#' . $channel['name']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        $add('channel', lang('Channel'), ws_channel_said($viewer, $channel));
     }
 
     $pending = ((string) $row['status'] === 'pending');

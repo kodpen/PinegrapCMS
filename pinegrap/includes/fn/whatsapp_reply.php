@@ -252,6 +252,7 @@ function pg_whatsapp_reply_send_media($app, $number, $payload)
         return array('ok' => false, 'id' => '', 'code' => '', 'error' => lang('The answer\'s file could not be read, or WhatsApp does not take it.'), 'retry' => false, 'uncertain' => false);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/whatsapp/cloud_api.php');
     return pg_whatsapp_cloud_send_media($app, $number, $media['type'], $media['mime'], $name, $bytes, (string) ($payload['caption'] ?? ''));
 }
 
@@ -343,6 +344,7 @@ function pg_whatsapp_reply_templates()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_messages.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
     if (!pg_whatsapp_templates_ready()) {
         return array();
     }

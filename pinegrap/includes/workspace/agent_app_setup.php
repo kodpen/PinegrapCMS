@@ -320,6 +320,8 @@ function ws_agent_app_setup_check($viewer, $app, $posted)
     }
 
     $current = ws_agent_app_setup_agent((int) $app['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
     $checked = ws_agents_settings_check($viewer, $current ? (int) $current['id'] : 0, ws_agent_app_setup_fields((int) $app['id'], $current, $posted));
 
     if (!$checked['ok']) {
@@ -354,6 +356,8 @@ function ws_agent_app_setup_write($viewer, $ok)
     $written = false;
 
     if (!$ok['same']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
         $agent_id = (int) ws_agents_settings_write($viewer, $ok['checked']);
         $written = true;
     }

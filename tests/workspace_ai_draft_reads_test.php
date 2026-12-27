@@ -198,9 +198,15 @@ function test_workspace_ai_draft_reads_doors()
 
 	pg_assert_contains("\$out['draft'] = true", pg_test_function_source('pg_design_ai_tool_run'), 'read_page says a draft is one');
 
-	$run = pg_test_function_source('ws_ai_card_tool_run');
+	// Pinegrap AI and Claude read a card through one door.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+	$run = pg_test_function_source('ws_talk_kept_card_read');
+	pg_assert_contains("=== 's'", $run);
 	pg_assert_true(strpos($run, "=== 's'") < strpos($run, 'ws_ai_card_read('), 'a channel is refused a Studio proposal before it is read');
-	pg_assert_contains("=== 's'", pg_test_function_source('ws_api_claude_talk_card'));
+
+	foreach (array('ws_ai_card_tool_run', 'ws_api_claude_talk_card') as $door) {
+		pg_assert_contains('ws_ai_card_read_for($row,', pg_test_function_source($door), $door);
+	}
 
 	$claude = pg_test_function_source('ws_api_claude_drafts');
 

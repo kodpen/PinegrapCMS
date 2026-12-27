@@ -54,6 +54,7 @@ $booking_service_errors = array(
     'price'  => lang('The price is too large.'),
     'deposit' => lang('The deposit must be a part of the price: no more than the price, and only for a service with a price.'),
     'deposit_product' => lang('Choose the product the deposit is charged as.'),
+    'hours'  => lang('Type the hours in which the service can be booked.'),
 );
 
 foreach ($booking_posted as $key => $row) {
@@ -71,8 +72,13 @@ foreach ($booking_posted as $key => $row) {
 
     $answer = pg_booking_settings_service_clean($row);
 
+    if ($answer['error'] === 'hours') {
+        $answer['error'] = 'h1a';
+        $booking_service_errors['h1a'] = $booking_service_errors['hours'];
+    }
+
     if ($answer['error'] !== '') {
-        $liveform->mark_error('booking_service[' . $key . '][' . $answer['error'] . ']', $booking_service_errors[$answer['error']]);
+        $liveform->mark_error('booking_service[' . $key . '][' . $answer['error'] . ']', $booking_service_errors[$answer['error']] ?? lang('Type a time, and an end after the start.'));
         pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_service', $key, $answer['error']));
     } elseif ($key === 'new') {
         $booking_service_new[] = $answer['values'];
@@ -87,37 +93,31 @@ $booking_resources = pg_booking_resources();
 $booking_resource_rows = pg_booking_resources_checked($booking_resources_ready ? ($_POST['booking_resource'] ?? array()) : array(), $booking_resources, $booking_today, (bool) post_value('booking_resource_add_save'));
 $booking_resource_places = pg_booking_resources_places(post_value('booking_resource_order'), $booking_resources);
 
-$booking_resource_errors = array(
-    'name'    => lang('Type a name for the room or device.'),
-    'twice'   => lang('Another room or device has this name: give each its own.'),
-    'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
-    'days'    => lang('A row of the days out of use is not right: the first day must be a date, the last day not before it, and the hours must end after they start.'),
-    'long'    => lang('A row of the days out of use covers a year at most. Split a longer time into rows of up to a year, or switch off Can be booked.'),
-);
-
 foreach ($booking_resource_rows['errors'] as $refused) {
-    $liveform->mark_error('booking_resource[' . $refused[0] . '][' . $refused[1] . ']' . (($refused[1] === 'x_from') ? '[]' : ''), $booking_resource_errors[$refused[2]]);
+    $liveform->mark_error('booking_resource[' . $refused[0] . '][' . $refused[1] . ']' . (($refused[1] === 'x_from') ? '[]' : ''), pg_booking_resource_refusal_text($refused[2]));
     pg_settings_drawer_refused(pg_booking_resource_drawer($refused[0]));
 }
 
 $booking_need_rows = pg_booking_needs_checked($booking_need_posted, array_keys($booking_known), pg_booking_service_needs(array_keys($booking_known)), $booking_resources);
 
-$booking_need_errors = array(
-    'empty'   => lang('Choose at least one room or device, or remove this need.'),
-    'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
-    'many'    => lang(array('string' => 'A service has {var:1} needs at most.', 'vars' => PG_BOOKING_NEEDS_MAX)),
-);
-
 foreach ($booking_need_rows['errors'] as $refused) {
-    $liveform->mark_error('booking_need[' . $refused[0] . '][' . $refused[1] . '][]', ($refused[2] === 'twice')
-        ? h(lang(array('string' => '{var:1} stands in two needs of this service: leave it in one.', 'vars' => $refused[3])))
-        : $booking_need_errors[$refused[2]]);
+    $liveform->mark_error('booking_need[' . $refused[0] . '][' . $refused[1] . '][]', h(pg_booking_need_refusal_text($refused[2], $refused[3])));
     pg_settings_drawer_refused(pg_booking_settings_service_drawer($refused[0]));
+}
+
+// A service nobody takes is offered by its rooms and devices alone.
+$booking_unstaffed = pg_booking_settings_unstaffed($booking_service_rows + ($booking_service_new ? array('new' => $booking_service_new[0]) : array()), $booking_known);
+
+if ($booking_unstaffed && !$booking_need_rows['errors']) {
+    foreach (pg_booking_needs_missing($booking_unstaffed, $booking_need_rows['needs'], pg_booking_service_needs(array_keys($booking_known))) as $key) {
+        $liveform->mark_error('booking_service[' . $key . '][alone]', lang('A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.'));
+        pg_settings_drawer_refused(pg_booking_settings_service_drawer($key));
+    }
 }
 
 // ── Staff ──
 $booking_staff = pg_booking_settings_staff();
-$booking_service_ids = array_map('intval', array_keys($booking_known));
+$booking_service_ids = array_values(array_diff(array_map('intval', array_keys($booking_known)), $booking_unstaffed));
 $booking_posted = (isset($_POST['booking_staff']) && is_array($_POST['booking_staff'])) ? $_POST['booking_staff'] : array();
 $booking_staff_rows = array();
 $booking_staff_remove = 0;
@@ -300,7 +300,8 @@ if (function_exists('pg_tr_owner_auto_saved')) {
 $booking_enabled_services = array();
 
 foreach ($booking_known as $service_id => $service) {
-    if (isset($booking_service_rows[(int) $service_id]) ? $booking_service_rows[(int) $service_id]['enabled'] : !empty($service['enabled'])) {
+    if (in_array((int) $service_id, $booking_service_ids, true)
+        && (isset($booking_service_rows[(int) $service_id]) ? $booking_service_rows[(int) $service_id]['enabled'] : !empty($service['enabled']))) {
         $booking_enabled_services[] = (int) $service_id;
     }
 }

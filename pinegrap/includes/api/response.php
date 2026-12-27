@@ -98,6 +98,7 @@ function api_send($status_code, $body, $error_code = '') {
 
 	$body = ws_app_answer_as_read($body, function () {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 		return ws_change_reader_scopes();
 
 	}, function () {
@@ -158,6 +159,7 @@ function api_send($status_code, $body, $error_code = '') {
 
 	if ($hook !== null) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/log.php');
 		api_log_request($status_code, $error_code);
 
 		call_user_func($hook, $status_code, $body);
@@ -165,6 +167,8 @@ function api_send($status_code, $body, $error_code = '') {
 		exit();
 
 	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 
 	// A read may ask for part of each record (?fields=) and may already hold
 	// the answer (If-None-Match). Both are settled on the finished body, so
@@ -233,10 +237,12 @@ function api_send($status_code, $body, $error_code = '') {
 
 	if (($status_code === 201) && !isset($extra['Location'])) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
 		$location = api_location_path(api_request_path(), $body, api_get_route_patterns());
 
 		if ($location !== '') {
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 			api_extra_headers('Location', api_openapi_base_url() . $location);
 
 		}
@@ -389,6 +395,7 @@ function api_send_hook($hook = null) {
 // The descriptions of the API are left whole; they are documents, not records.
 function api_response_fields($body) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 	$route = api_current_route();
 
 	if (!is_array($body) || !is_array($route) || in_array($route['id'], array('openapi', 'docs.endpoints'), true)) {
@@ -425,6 +432,8 @@ function api_response_fields($body) {
 
 	};
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+
 	// A listing is trimmed row by row and keeps the rest of its envelope: page,
 	// and what a route declares beside data, such as the event catalogue of
 	// GET /webhooks. Read as one record, that answer kept neither data nor
@@ -456,6 +465,7 @@ function api_response_fields($body) {
 // saving is the transfer, and the copy the client keeps is its own.
 function api_etag_matches($etag) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 	$header = api_header('If-None-Match');
 
 	if ($header === '') {
@@ -825,6 +835,8 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 
 		$extra = api_extra_headers();
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
 		$fallback = isset($extra['WWW-Authenticate']) ? '' : api_bearer_challenge_fallback(api_header('Authorization'));
 
 		if ($fallback !== '') {

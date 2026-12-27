@@ -347,6 +347,10 @@ function pg_assistant_panel_assistants($assistants)
 
     foreach (ws_talk_assistants() as $key) {
         if (isset($assistants[$key])) {
+            if (ws_talk_model_id($key)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+            }
+
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
@@ -392,6 +396,10 @@ function pg_assistant_panel_words()
         // The Artifact Canvas's tab, for an assistant without pictures.
         'no_pictures' => lang('This assistant is shown no pictures: it knows the canvas by the list of its layers.'),
         'working'    => lang('Working…'),
+        // Over the box while the assistant works, and under a line written then.
+        'hint_working'  => lang('The assistant is working. What you write is taken into the work.'),
+        'added_waiting' => lang('Waiting for the next step'),
+        'added_taken'   => lang('Taken into the work'),
         'late'       => lang('No answer yet. It will be here when it comes.'),
         'failed'     => lang('That could not be sent. Please try again.'),
         'again'      => lang('Try again'),
@@ -420,6 +428,8 @@ function pg_assistant_panel_words()
         // "Apply all (9)" under an answer's cards and its question.
         'apply_all'     => lang(array('string' => 'Apply all ({var:1})', 'vars' => '{n}')),
         'apply_ask'     => lang(array('string' => 'Apply {var:1} changes?', 'vars' => '{n}')),
+        'apply_gone'     => lang(array('string' => '{var:1} of them are deletions for good: nothing brings those records back.', 'vars' => '{n}')),
+        'apply_gone_one' => lang('One of them is a deletion for good: nothing brings that record back.'),
         'dismiss_all'   => lang('Dismiss all'),
         'bulk_title'    => lang(array('string' => '{var:1} changes are waiting', 'vars' => '{n}')),
         'bulk_does'     => lang('Decides the cards above at once. A card that asks on its own stays.'),
@@ -628,11 +638,12 @@ function pg_assistant_talk_open($user, $request)
 
     $page = $talk ? ws_talk_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $data['assistant'] = $key;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $data['floor'] = $talk ? ws_channel_floor((int) $talk['id']) : 0;
-    $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
+    $open = $talk ? ws_talk_added_open_now($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
     $data['running'] = (count($open) > 0) || $pieces['waiting'];
@@ -640,6 +651,8 @@ function pg_assistant_talk_open($user, $request)
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
+    // Held for the day's allowance, or because it was not reached: why, and until when.
+    $data['waits'] = ws_talk_waits_line($viewer, $open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
     if ($talk && ws_talk_questions_on()) {
@@ -766,6 +779,9 @@ function pg_assistant_talk_send($user, $request)
         $request['body'] = lang('Fix what is found');
     }
 
+    // "Go on" asks on its own; any other line joins the work under way.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_apart($claim !== 0);
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         // Notes on the canvas and no message: how many it carries.
@@ -779,6 +795,7 @@ function pg_assistant_talk_send($user, $request)
         'place_kind'   => is_string($request['place_kind'] ?? null) ? $request['place_kind'] : '',
         'place_id'     => is_scalar($request['place_id'] ?? null) ? (string) $request['place_id'] : '',
     ));
+    ws_talk_added_apart(false);
 
     if (($sent['status'] ?? '') !== 'success') {
         if ($claim !== 0) {
@@ -799,6 +816,7 @@ function pg_assistant_talk_send($user, $request)
     // with "Also as a picture".
     $screen_text = ws_talk_screen_view_of_request($request, pg_assistant_panel_place($request['place'] ?? ''));
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
+    ws_talk_added_screen_keep(array('id' => (int) $opened['channel_id']), (int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, pg_assistant_panel_place($request['place'] ?? ''), $screen_text));
     // "Think deeply" was on, for an assistant that takes it.
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
@@ -951,8 +969,10 @@ function pg_assistant_talk_attach($user, $request)
 
     $made = $sent['data'] ?? array();
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
     $screen_text = ws_talk_screen_view_of_request($request, $place);
     ws_talk_screen_view_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
+    ws_talk_added_screen_keep(array('id' => (int) $opened['channel_id']), (int) ($made['message_id'] ?? 0), (int) $viewer['id'], $screen_text);
     ws_talk_screen_picture_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_screen_picture_of_request($request, $place, $screen_text));
     ws_talk_think_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], ws_talk_think_offered($key) && ws_talk_think_asked($request));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
@@ -995,7 +1015,8 @@ function pg_assistant_talk_again($given)
  *                       (the screen's text, answering a look)
  * @return array a respond() answer: lines, floor, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
- *               look waits for the screen's text)
+ *               look waits for the screen's text), waits (why its
+ *               assistant does not work on it yet, '' for nothing)
  */
 function pg_assistant_talk_sync($user, $request)
 {
@@ -1020,7 +1041,8 @@ function pg_assistant_talk_sync($user, $request)
         ws_talk_side_read($viewer, $talk);
     }
 
-    $open = ws_talk_open_requests($viewer, $talk);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $open = ws_talk_added_open_now($viewer, $talk);
     // The pieces drawn in the background keep the talk read while they
     // wait: their lines follow the work list's (assistant_talk_pieces.php).
     ws_talk_pieces_poll_run((int) $viewer['id']);
@@ -1033,7 +1055,10 @@ function pg_assistant_talk_sync($user, $request)
         'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
+        'waits'   => ws_talk_waits_line($viewer, $open),
         'pieces'  => $pieces['offered'],
+        // The marks of the lines written while it worked (assistant_talk_added.php).
+        'added'   => ws_talk_added_now($viewer, $talk),
     );
 
     // The questions that wait, null while they are those the screen holds.

@@ -201,6 +201,7 @@ function pg_cart_untaxed_rates($order_id, $addresses = null, $lines = null)
 
     $rates = array();
 
+    pg_widget_load('cart');
     foreach (pg_cart_tax_lines_today($lines, $order_id, ($addresses === null) ? pg_order_tax_addresses() : $addresses) as $id => $line) {
         $rate = pg_cart_line_untaxed_rate($line, $own);
 

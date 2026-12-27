@@ -106,6 +106,9 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/channel_gone.php::ws_channels_user_deleted'    => array('id'),
 		'includes/workspace/channel_gone.php::ws_channels_user_left_team'  => array('hidden'),
 		'includes/workspace/channel_gone.php::ws_channels_owner_gone_pass' => array('hidden', 'hidden'),
+		// Every channel a kept sentence names, to take a name its reader may
+		// not open out of it; no row is shown.
+		'includes/workspace/channel_names.php::ws_channel_names_held'      => array('by:the names a kept sentence already holds, taken out where ws_can_read_channel() refuses'),
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),
@@ -160,6 +163,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/assistant_talk_ask.php::ws_talk_request_ids'    => array('talk'),
 		// Whether the person's talk holds a line, by the id ws_talk_ids() found.
 		'includes/workspace/assistant_talk_channel.php::ws_talk_has_history' => array('id'),
+		// A person's own talks, searched for a title before its record goes.
+		'includes/workspace/assistant_talk_kept.php::ws_talk_kept_before'    => array('talk'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		// Moving a chat talk: its direct message locked by its id.
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
