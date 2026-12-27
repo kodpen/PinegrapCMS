@@ -45,6 +45,7 @@
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
+- assistant-chains-reminder.md: Steps CHN19 and CHN19b of the assistant chains plan: an overdue reminder by hand to one ERP account, which invoices it names, what it does to the automatic notices, its limits, the card of rows
 - assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
 - assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
@@ -232,7 +233,7 @@
 - site-keeper-permission.md: Site keeper, the one permission: the keeper reads its duties, lists the rights each needs, a person allows once; what is outside is not done and never asked at a run
 - site-keeper-plan-shape.md: Steps SK3 and SK3b of plans/site-keeper.md: the shape of the keeper's plan, which is the permission's shape; reads and tier 3 kinds by name; a deletion; the read-only parts the keeper watches
 - site-keeper-ready-duties.md: Site keeper, the ready duties a person picks at set-up: what each does at a wake, its default rhythm and level, and what it never does; every figure a default the person changes
-- site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes the keeper, when its row is shown
+- site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes it, when its row is shown, the channel it reports in
 - site-keeper-research.md: Site keeper, what other products give such an agent (web research, 2026-12-27): what was taken into the plan and in which step, what was left out and why, the sources
 - site-keeper-review.md: Site keeper, what a second reading of the plan changed (2026-12-27): the keeper's own actor, the mark that travels, guards before power, the site's cursor, the stop flag, fair shares, tool hashes
 - site-keeper-runs.md: Site keeper, its wakes (repeating by permission, single ones by itself), the site's allowance and the keeper's share of it, the brakes, the run log and the e-mail report
