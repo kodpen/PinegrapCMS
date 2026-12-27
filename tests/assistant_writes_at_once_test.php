@@ -119,7 +119,7 @@ function test_assistant_writes_at_once_every_tool_is_placed()
 	// Refused in a talk (ws_ai_channel_rule()); no own read is made elsewhere.
 	$channel = ws_ai_channel_tool_names();
 	// Waits for the person: a card, a question, a button.
-	$waits = array('propose_change', 'propose_bulk_change', 'propose_task', 'propose_scheduled_action', 'propose_flow', 'match_product_pictures', 'draft_feedback', 'ask_person', 'ask_page_design', 'console_run',
+	$waits = array('propose_change', 'propose_bulk_change', 'propose_task', 'propose_scheduled_action', 'propose_flow', 'match_product_pictures', 'draft_feedback', 'ask_person', 'ask_to_watch_screen', 'ask_page_design', 'console_run',
 		'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details', 'replace_text_many', 'place_component', 'bind_list', 'move_to_variables',
 		'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration');
 	$abilities = ws_assistant_abilities();
