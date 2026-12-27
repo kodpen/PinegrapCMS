@@ -795,7 +795,7 @@ description: Generated from the module field of the memory files: each includes/
 - `order_return_paid`: [[order-exchange-press]], [[order-exchange-revenue]]
 - `order_search`: [[order-search-own-address]], [[papers-a-year-later-hunt]]
 - `order_send_again`: [[order-sent-again]]
-- `order_send_again_make`: [[order-sent-again]]
+- `order_send_again_make`: [[api-follows-order-moves]], [[order-sent-again]]
 - `order_sent_again`: [[pressed-twice-hunt]]
 - `order_ship_mark`: [[api-order-shipment-notice]], [[flooring-shop-hunt]], [[flow-mails-the-customer]], [[left-the-shop-counted-once]], [[mark-skips-what-is-not-in]], [[new-site-shipping-mail-flow]], [[order-mark-shipped]], [[order-save-ship-lock]], [[order-ship-mark-hunt]], [[order-ship-marks-read-once]], [[parcel-carries-what-is-here]], [[phone-customer-hunt]], [[shipment-counts-lines]], [[shipping-import-bought-label]], [[two-buyers-same-moment-hunt]], [[workspace-flows-shipment-start-values]], [[workspace-flows-shipment-untold]], [[workspace-order-ship-change]]
 - `order_staff_note`: [[order-staff-note]]
