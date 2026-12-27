@@ -23,9 +23,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The orders a card of many names; the rest are counted. */
-define('WS_ORDER_MONEY_LEFT_NAMED', 12);
-
 /**
  * What a cancelled order's money came to.
  *
@@ -118,51 +115,42 @@ function ws_order_money_voided($order_id)
 }
 
 /**
- * The orders an applied change cancelled; none for any other change. Pure.
+ * The order an applied change cancelled; 0 for any other change. No card
+ * cancels many orders at once (ws_bulk_input()). Pure.
  *
- * @param array $row ws_ai_changes: record_type, action, record_id, status, fields, snapshot
- * @return int[]
+ * @param array $row ws_ai_changes: record_type, action, record_id, status, fields
+ * @return int
  */
 function ws_order_money_cancelled($row)
 {
-    if (((string) ($row['record_type'] ?? '') !== 'order') || ((string) ($row['status'] ?? '') !== 'applied')) {
-        return array();
+    if (((string) ($row['record_type'] ?? '') !== 'order') || ((string) ($row['action'] ?? '') !== 'update') || ((string) ($row['status'] ?? '') !== 'applied')) {
+        return 0;
     }
 
-    $fields = json_decode((string) ($row['fields'] ?? ''), true);
+    $values = array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name');
 
-    if (!is_array($fields)) {
-        return array();
-    }
-
-    if ((string) ($row['action'] ?? '') === 'bulk') {
-        $made = json_decode((string) ($row['snapshot'] ?? ''), true)['made'] ?? array();
-
-        return (((string) ($fields['field'] ?? '') === 'status') && ((string) ($fields['value'] ?? '') === 'cancelled')) ? array_values(array_map('intval', (array) $made)) : array();
-    }
-
-    return (((string) ($row['action'] ?? '') === 'update') && ((array_column($fields, 'to', 'name')['status'] ?? '') === 'cancelled')) ? array((int) $row['record_id']) : array();
+    return (($values['status'] ?? '') === 'cancelled') ? (int) $row['record_id'] : 0;
 }
 
 /**
- * The sentences on one applied change's money, and its state, for who may
- * read the order.
+ * What the order an applied change cancelled came to.
  *
  * @param array $row ws_ai_changes
- * @return array|null ws_order_money_left(); null for a change that cancelled no single order
+ * @return array|null ws_order_money_left(); null for any other change
  */
 function ws_order_money_of_change($row)
 {
-    $ids = ws_order_money_cancelled($row);
-    $order = ((count($ids) === 1) && ((string) $row['action'] !== 'bulk')) ? db_item("SELECT * FROM orders WHERE id = '" . $ids[0] . "'") : null;
+    $id = ws_order_money_cancelled($row);
+    $order = ($id > 0) ? db_item("SELECT * FROM orders WHERE id = '" . $id . "'") : null;
 
-    return is_array($order) && $order ? ws_order_money_left($order) : null;
+    return (is_array($order) && $order) ? ws_order_money_left($order) : null;
 }
 
 /**
  * The entries of ws_changes_map() with the money their cancelled orders still
  * owe, in the place of what a look at an applied card finds
- * (change_after_look.php), which no order has.
+ * (change_after_look.php), which no order has: the words of the folded line,
+ * the sentences and the way to the order.
  *
  * @param array[] $rows ws_ai_changes
  * @param array   $map  message or request id => entries
@@ -170,69 +158,28 @@ function ws_order_money_of_change($row)
  */
 function ws_order_money_told($rows, $map)
 {
-    $cancelled = array_filter(array_map('ws_order_money_cancelled', array_column($rows, null, 'id')));
-    $ids = $cancelled ? array_unique(array_merge(...array_values($cancelled))) : array();
-    $orders = $ids ? array_column((array) db_items("SELECT * FROM orders WHERE status = 'cancelled' AND id IN (" . implode(',', $ids) . ")"), null, 'id') : array();
+    $rows = array_column(array_filter($rows, 'ws_order_money_cancelled'), null, 'id');
 
-    foreach ($orders ? $map : array() as $key => $entries) {
+    foreach ($rows ? $map : array() as $key => $entries) {
         foreach ($entries as $index => $entry) {
-            $of = array_intersect_key($orders, array_flip($cancelled[(int) ($entry['id'] ?? 0)] ?? array()));
+            $row = $rows[(int) ($entry['id'] ?? 0)] ?? null;
+            $left = ($row && empty($entry['hidden'])) ? ws_order_money_of_change($row) : null;
 
-            if ($of && empty($entry['hidden'])) {
-                $found = ws_order_money_found($of, (string) $entry['action'] === 'bulk');
-                $map[$key][$index] += $found ? array('found' => $found) : array();
+            if ($left && ($left['mark'] !== '')) {
+                $map[$key][$index]['found'] = array(
+                    'request' => 0,
+                    'message' => 0,
+                    'line'    => $left['mark'],
+                    'lines'   => $left['lines'],
+                    'link'    => array('text' => lang('Open the order'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $row['record_id']),
+                    'owed'    => true,
+                    'fix'     => false,
+                );
             }
         }
     }
 
     return $map;
-}
-
-/**
- * What a card shows of it: the words of its folded line, the sentences and
- * the way to each order.
- *
- * @param array[] $orders orders rows
- * @param bool    $many   a card of many orders, which names each
- * @return array|null null when nothing is left to do
- */
-function ws_order_money_found($orders, $many)
-{
-    $lines = array();
-    $links = array();
-    $mark = '';
-    $n = 0;
-
-    foreach ($orders as $order) {
-        $left = ws_order_money_left($order);
-
-        if ($left['mark'] === '') {
-            continue;
-        }
-
-        $n++;
-        $mark = $left['mark'];
-        $number = '#' . pg_order_log_number($order);
-
-        if ($n <= WS_ORDER_MONEY_LEFT_NAMED) {
-            $lines = array_merge($lines, $many ? array($number . ': ' . implode(' ', $left['lines'])) : $left['lines']);
-            $links[] = array('text' => $many ? $number : lang('Open the order'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order['id']);
-        }
-    }
-
-    if ($n > WS_ORDER_MONEY_LEFT_NAMED) {
-        $lines[] = lang(array('string' => '{var:1} more', 'vars' => $n - WS_ORDER_MONEY_LEFT_NAMED));
-    }
-
-    return ($n === 0) ? null : array(
-        'request' => 0,
-        'message' => 0,
-        'line'    => ($n === 1) ? $mark : lang(array('string' => 'Money to give back by hand: {var:1} orders', 'vars' => $n)),
-        'lines'   => $lines,
-        'links'   => $links,
-        'owed'    => true,
-        'fix'     => false,
-    );
 }
 
 /**
@@ -250,5 +197,5 @@ function ws_order_money_state_told($row)
         return '';
     }
 
-    return '; ' . (($left['state'] === '') ? 'no payment was given back and none is owed' : 'the money: ' . implode(' ', $left['lines']));
+    return '; ' . (($left['state'] === '') ? 'this cancellation gave no payment back, and none is owed' : 'the money: ' . implode(' ', $left['lines']));
 }

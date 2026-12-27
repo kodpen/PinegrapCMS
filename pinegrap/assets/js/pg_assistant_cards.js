@@ -784,12 +784,12 @@
             list.appendChild(el("li", "", one));
         });
         box.appendChild(list);
-        // The orders whose money is still to be given back.
-        (data.links || []).forEach(function (one) {
-            var link = el("a", "me-2", one.text);
-            link.href = one.url;
+        // The order whose money is still to be given back.
+        if (data.link) {
+            var link = el("a", "", data.link.text);
+            link.href = data.link.url;
             box.appendChild(link);
-        });
+        }
         if (data.fix && mend) {
             var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
             fix.addEventListener("click", function () {

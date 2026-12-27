@@ -8044,7 +8044,7 @@ function ws_api_change_present($row, $entry, $people)
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
         'error'               => (string) ($entry['error'] ?? $row['error']),
-        'left_to_do'          => !empty($entry['found']['owed']) ? $entry['found']['lines'] : array(),
+        'left_to_do'          => (!empty($entry['found']['owed']) && empty($entry['hidden'])) ? $entry['found']['lines'] : array(),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
