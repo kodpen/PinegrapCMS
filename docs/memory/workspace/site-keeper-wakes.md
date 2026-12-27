@@ -16,13 +16,13 @@ module: site_keeper_number, ops_alerts
 
 ## What happens to an event while the duty may not run?
 - Thirty orders in an hour are not thirty runs: `ws_scheduled_queue_take()` asks `ws_site_keeper_start_until()` before a run is written, keeps the first start of the duty and drops the others. The run that comes reads all that changed since the last.
-- Kept five minutes on while a run works or its proposals wait for a person (`ws_site_keeper_works()`); until midnight when the share of the day is spent; an hour on where nobody knows when the allowance comes back.
+- Kept five minutes on while a run works (`ws_site_keeper_works()`: a queued or running job; one that only waits for a person's decision holds nothing, or an unanswered proposal would silence the duty); until midnight when the share of the day is spent; an hour on where nobody knows when the allowance comes back.
 - A wake at a time is not kept: its next time comes by itself.
 - Paused, a duty hears no event and its kept start is dropped.
 
 ## When is the keeper silent?
 - `ws_site_keeper_silent()`, asked by the operations alerts every ten minutes: a due time of a live duty that made no job until two more of its times passed, six hours at least. Its own times are counted, so a weekend, a short month or a clock change is no silence.
-- Not silent: a job made or ended since, an open job, a run that began within the hour, a start skipped with a reason (the share is spent), a duty published or resumed since. A start that failed is no sign of life.
+- Not silent: a job made or ended since, a job at work, a run that began within the hour, a start skipped with a reason (the share is spent), a duty published or resumed since. A start that failed is no sign of life.
 - The alert `site_keeper_silent` names up to three duties, once a day; its bell row is the administrators' alone.
 - The general job itself stopped is another alert (`cron_stalled`).
 

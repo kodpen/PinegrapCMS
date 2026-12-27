@@ -205,17 +205,19 @@ db("UPDATE ws_scheduled_queue SET status = 'taken' WHERE status = 'waiting'");
 $now += 300;
 ws_site_keeper_start_kept(db_items("SELECT * FROM ws_scheduled_queue WHERE status = 'taken'")[0], $anchor, $now + 300, $now);
 $out['later'] = array_column(db_items("SELECT status FROM ws_scheduled_queue ORDER BY id"), 'status');
-// What holds the next start: a job at work or waiting for a person while its
-// run is open, a run that began this minute, and what is spent.
+// What holds the next start: a job at work while its run is open (one that
+// only waits for a person holds nothing, also in a run of this hour), a run that began this minute, and what is spent.
 function ws_flow_version($id) { return array('graph' => 'd_a'); }
 $flow = db_items("SELECT * FROM ws_flows")[0]; $spent = '';
 $until = function () use ($flow, $now) { return ws_site_keeper_start_until($flow, $now) - $now; };
 $free = function () use ($flow, $now) { return ws_site_keeper_start_until($flow, $now); };
 db("INSERT INTO ws_flow_runs (id, flow_id, status, started_at) VALUES (1, 8, 'done', 5), (2, 9, 'running', $now)");
-db("INSERT INTO ws_assist_jobs (flow_id, status, created_at) VALUES (8, 'waiting', 5)");
+db("INSERT INTO ws_assist_jobs (flow_id, status, created_at) VALUES (8, 'running', 5)");
 $out['until'][] = $free();
 db("UPDATE ws_flow_runs SET status = 'waiting' WHERE id = 1"); $out['until'][] = $until();
-db("DELETE FROM ws_assist_jobs"); $out['until'][] = $free();
+db("UPDATE ws_assist_jobs SET status = 'waiting'"); $out['until'][] = $free();
+db("UPDATE ws_flow_runs SET started_at = $now WHERE id = 1"); $out['until'][] = $free();
+db("UPDATE ws_flow_runs SET started_at = 5 WHERE id = 1"); db("DELETE FROM ws_assist_jobs"); $out['until'][] = $free();
 db("UPDATE ws_flow_runs SET started_at = $now WHERE id = 1"); $out['until'][] = $until();
 db("DELETE FROM ws_flow_runs");
 $spent = 'share'; $out['until'][] = $until(); $spent = 'licence'; $out['until'][] = $until();
@@ -230,7 +232,7 @@ PHP
 	pg_assert_same(array(true, true, true), $out['held']);
 	pg_assert_same(array(array('done', 0), array('waiting', 300), array('dropped', 0), array('dropped', 0)), $out['rows'], 'one a duty, whichever wake heard it');
 	pg_assert_same(array('done', 'waiting', 'dropped', 'dropped'), $out['later']);
-	pg_assert_same(array(0, 300, 0, 300, 42900, 3600), $out['until'], 'a job whose run ended holds nothing; the share comes back at midnight, 11 hours and 55 minutes on');
+	pg_assert_same(array(0, 300, 0, 0, 0, 300, 42900, 3600), $out['until'], 'a job whose run ended holds nothing; the share comes back at midnight, 11 hours and 55 minutes on');
 }
 
 // When a due wake counts as missed: once two more of its times passed, six
@@ -284,7 +286,8 @@ $out['a failed start is none'] = count($ask());
 db("INSERT INTO ws_flow_runs (id, flow_id, status, started_at) VALUES (1, 8, 'waiting', " . ($now - 9 * 86400) . ")");
 foreach (array(
 	'ran' => "INSERT INTO ws_assist_jobs (flow_id, status, created_at) VALUES (8, 'done', " . ($now - 86400) . ")",
-	'works' => "INSERT INTO ws_assist_jobs (flow_id, status, created_at) SELECT 8, 'waiting', " . ($now - 9 * 86400) . " FROM ws_flow_runs WHERE id = 1",
+	'works' => "INSERT INTO ws_assist_jobs (flow_id, status, created_at) SELECT 8, 'running', " . ($now - 9 * 86400) . " FROM ws_flow_runs WHERE id = 1",
+	'only waits' => "INSERT INTO ws_assist_jobs (flow_id, status, created_at) SELECT 8, 'waiting', " . ($now - 9 * 86400) . " FROM ws_flow_runs WHERE id = 1",
 	'was decided' => "INSERT INTO ws_assist_jobs (flow_id, status, created_at, finished_at) VALUES (8, 'done', " . ($now - 9 * 86400) . ", " . ($now - 3600) . ")",
 	'begins' => "INSERT INTO ws_flow_runs (flow_id, status, started_at) VALUES (8, 'running', " . ($now - 60) . ")",
 	'skipped with a reason' => "INSERT INTO ws_scheduled_runs (action_id, started_at, status) VALUES ($id, " . ($now - 86400) . ", 'skipped')",
@@ -302,7 +305,7 @@ PHP
 
 	pg_assert_same(array(array('name' => 'Watch the orders', 'due_at' => $out['due'])), $out['never']);
 	unset($out['never'], $out['due']);
-	pg_assert_same(array('a try is no wake' => 1, 'a failed start is none' => 1, 'ran' => 0, 'works' => 0, 'was decided' => 0, 'begins' => 0, 'skipped with a reason' => 0, 'on again since' => 0, 'paused' => 0, 'flow paused' => 0, 'last' => 1), $out);
+	pg_assert_same(array('a try is no wake' => 1, 'a failed start is none' => 1, 'ran' => 0, 'works' => 0, 'only waits' => 1, 'was decided' => 0, 'begins' => 0, 'skipped with a reason' => 0, 'on again since' => 0, 'paused' => 0, 'flow paused' => 0, 'last' => 1), $out);
 }
 
 // The look at the mails: nothing on a site with no keeper at work, every ten

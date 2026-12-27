@@ -43,8 +43,8 @@ function ws_site_keeper_missed_at($rule, $since)
 
 /**
  * The duties whose due wake did not become a run. A duty was heard of when a
- * job of it was made or ended, or a start was skipped with a reason; one whose job is
- * open or whose run just began works. Paused duties are not asked.
+ * job of it was made or ended, or a start was skipped with a reason; one whose job
+ * is at work or whose run just began works. Paused duties are not asked.
  *
  * @param int $now
  * @return array[] name, due_at (the oldest wake missed), one a duty

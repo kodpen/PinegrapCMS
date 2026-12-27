@@ -154,10 +154,9 @@ function ws_site_keeper_wake_check($viewer, $wake, $date)
 }
 
 /**
- * Whether a duty is at work: a job that holds its box
- * (ws_assist_job_holds_box()), one that waits for a person's decision
- * included, or a run that began within the hour, whose box the next tick
- * starts.
+ * Whether a duty is at work: a job of an open run that is queued or running,
+ * or a run that began within the hour and has no job yet, whose box the next
+ * tick starts. A job that only waits for a person's decision holds nothing.
  *
  * @param int $flow_id
  * @param int $now
@@ -165,14 +164,13 @@ function ws_site_keeper_wake_check($viewer, $wake, $date)
  */
 function ws_site_keeper_works($flow_id, $now)
 {
-    return (bool) db_value("SELECT r.id FROM ws_flow_runs r LEFT JOIN ws_assist_jobs j ON j.run_id = r.id AND j.status IN ('queued', 'running', 'waiting')
-        WHERE r.flow_id = '" . (int) $flow_id . "' AND r.status IN ('running', 'waiting') AND (j.id IS NOT NULL OR r.started_at > '" . ((int) $now - 3600) . "') LIMIT 1");
+    return (bool) db_value("SELECT r.id FROM ws_flow_runs r LEFT JOIN ws_assist_jobs j ON j.run_id = r.id
+        WHERE r.flow_id = '" . (int) $flow_id . "' AND r.status IN ('running', 'waiting') AND (j.status IN ('queued', 'running') OR (j.id IS NULL AND r.started_at > '" . ((int) $now - 3600) . "')) LIMIT 1");
 }
 
 /**
  * Until when a duty takes no start by event, 0 when it takes one now: while
- * a run of it works or waits for a person, as one more would only end on
- * nothing, and while the keeper has spent what it may (which mails that once
+ * a run of it works, as one more would only end on nothing, and while the keeper has spent what it may (which mails that once
  * a day by itself). The share comes back as the day turns; what else is
  * spent is asked again every hour.
  *
