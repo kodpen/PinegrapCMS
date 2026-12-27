@@ -49,7 +49,7 @@ function api_openapi_operation_description($route) {
 
 	if ($route['scope'] !== '') {
 
-		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . $route['scope'] . ' scope.';
+		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . implode(' or the ', array_merge(array($route['scope']), isset($route['also_scopes']) ? (array)$route['also_scopes'] : array())) . ' scope.';
 
 	}
 

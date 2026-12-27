@@ -591,10 +591,10 @@ function ws_ai_dk_rows($viewer, $kind, $try, $id, $max)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT id, name, status, publish_at FROM page_bundle WHERE " . (($id > 0) ? "id = '" . $id . "'" : 'name ' . $like) . " ORDER BY id DESC LIMIT " . (int) $max) as $row) {
+    foreach ((array) db_items("SELECT id, name, status, publish_at" . ws_ai_changed_sql('page_bundle') . " FROM page_bundle WHERE " . (($id > 0) ? "id = '" . $id . "'" : 'name ' . $like) . " ORDER BY id DESC LIMIT " . (int) $max) as $row) {
         $out[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'status' => (string) $row['status'],
             'publish_at' => str_replace('T', ' ', pg_page_schedule_format($row['publish_at'])),
-            'waiting_pages' => ws_ai_dk_titles(ws_ai_dk_bundle_titles(ws_ai_dk_bundle_items($row['id'], true))));
+            'waiting_pages' => ws_ai_dk_titles(ws_ai_dk_bundle_titles(ws_ai_dk_bundle_items($row['id'], true)))) + ws_ai_changed_of($row);
     }
 
     return $out;
@@ -618,7 +618,8 @@ function ws_ai_dk_revision_rows($page_id, $max)
 
     return array(array('id' => $page['page_id'], 'page' => $page['page_name'], 'revisions' => array_map(function ($row) {
         return array('revision' => $row['revision_no'], 'at' => date('Y-m-d H:i', $row['created_at']), 'by' => $row['user_username'], 'source' => $row['source']);
-    }, pg_page_revisions_list($page['page_id'], $max))));
+    }, pg_page_revisions_list($page['page_id'], $max)), // Who published each is told beside it.
+        'last_changed' => ws_ai_changed_told(array('__changed_at' => $page['page_timestamp']), false)));
 }
 
 /**
@@ -634,7 +635,7 @@ function ws_ai_dk_revision_rows($page_id, $max)
  */
 function ws_ai_dk_design_rows($viewer, $id, $like, $max)
 {
-    $rows = (array) db_items("SELECT style.style_id AS id, style.style_name AS name, COUNT(page.page_id) AS pages
+    $rows = (array) db_items("SELECT style.style_id AS id, style.style_name AS name, COUNT(page.page_id) AS pages" . ws_ai_changed_sql('style', '', 'style_id') . "
         FROM style LEFT JOIN page ON page.page_style = style.style_id
         WHERE " . pg_designer_listed_style_sql() . " AND " . (($id > 0) ? "style.style_id = '" . (int) $id . "'" : 'style.style_name ' . $like) . "
         GROUP BY style.style_id, style.style_name ORDER BY style.style_id DESC LIMIT " . (int) $max);

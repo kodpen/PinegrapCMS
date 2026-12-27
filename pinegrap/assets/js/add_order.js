@@ -1794,6 +1794,73 @@
         });
     }
 
+    /* ── The pasted list ──────────────────────────────────────────────────
+       The server reads the list back (pg_counter_list_check()); only what was
+       read back can be added, so a change of the text asks for a new
+       reading. */
+
+    var list = {
+        window: byId('pg_sale_list'),
+        text: byId('pg_sale_list_text'),
+        result: byId('pg_sale_list_result'),
+        check: byId('pg_sale_list_check'),
+        add: byId('pg_sale_list_add'),
+        key: ''
+    };
+
+    function showList(answer) {
+        list.result.innerHTML = answer ? answer.html : '';
+        list.key = answer ? answer.key : '';
+        list.add.hidden = (list.key === '');
+        list.check.hidden = !list.add.hidden;
+    }
+
+    function sendList(action) {
+        list.check.disabled = true;
+        list.add.disabled = true;
+        list.text.readOnly = true;
+
+        send(action, { list: list.text.value, list_key: list.key }, { quiet: true }).then(function (answer) {
+            list.check.disabled = false;
+            list.add.disabled = false;
+            list.text.readOnly = false;
+
+            if (!answer || !answer.list) {
+                pgUI.dialog.hide(list.window);
+                if (answer && answer.message) {
+                    toast(answer.message, 'danger');
+                }
+                return;
+            }
+            if (action === 'add_list') {
+                list.text.value = answer.list.rest;
+                if (answer.message) {
+                    toast(answer.message, answer.ok ? 'success' : 'warning');
+                }
+                if (answer.notice) {
+                    toast(answer.notice, (answer.level === 'warning') ? 'warning' : 'info');
+                }
+                if (answer.list.rest === '') {
+                    showList(null);
+                    pgUI.dialog.hide(list.window).then(function () { el.product.focus(); });
+                    return;
+                }
+            }
+            showList(answer.list);
+            list.result.focus();
+        });
+    }
+
+    if (list.window) {
+        byId('pg_sale_list_btn').addEventListener('click', function () {
+            pgUI.dialog.show(list.window);
+        });
+        pgUI.dialog.on(list.window, 'shown', function () { list.text.focus(); });
+        list.text.addEventListener('input', function () { showList(null); });
+        list.check.addEventListener('click', function () { sendList('read_list'); });
+        list.add.addEventListener('click', function () { sendList('add_list'); });
+    }
+
     document.querySelectorAll('[data-sale-keys]').forEach(function (button) {
         button.addEventListener('click', function () {
             pgUI.dialog.show(byId('pg_sale_keys'));

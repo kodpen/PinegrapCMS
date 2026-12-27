@@ -213,7 +213,7 @@ if ($_POST) {
     // A form drawn before the booking last changed (a second press of Save,
     // another screen or the API) shows the booking as it is now instead of
     // writing its old notes and details over the change.
-    if (pg_booking_agenda_form_stale($_POST['updated_at'] ?? null, $booking)) {
+    if (pg_booking_agenda_form_stale($_POST['updated_at_was'] ?? $_POST['updated_at'] ?? null, $booking)) {
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
         $notice->add_error(lang('The booking was changed meanwhile. Check it and save again.'));
@@ -576,6 +576,7 @@ if ($move_step) {
     $move_day = pg_booking_date_valid($move_day) ? $move_day : date('Y-m-d', (int) $booking['start_at']);
     $move_target = pg_booking_move_target(is_scalar($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : 0, $move_targets, (int) $booking['staff_id']);
     $move_ways = pg_booking_message_ways_now('rescheduled', $booking);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
     echo
     pg_page_shell(array(
@@ -596,6 +597,7 @@ if ($move_step) {
     ' . pg_booking_move_step_html(array(
         'id'         => $booking_id,
         'updated_at' => (int) $booking['updated_at'],
+        'follow'     => pg_record_form_attributes('booking', $booking_id),
         'service'    => (string) $move_service['name'],
         'customer'   => (string) $booking['name'],
         'time'       => pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true),
@@ -623,7 +625,9 @@ if ($move_step) {
 
 // An existing booking. The stored values come in unless a refused save left
 // the typed ones; a final status posts no status field, the name always.
-if (!$liveform->field_in_session('name')) {
+$typed = $liveform->field_in_session('name');
+
+if (!$typed) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
     $liveform->assign_field_value('email', pg_privacy_shown_address($booking['email']));
@@ -736,12 +740,7 @@ if (!pg_booking_cancel_tells_customer($booking, $booking_now)) {
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
-    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>
-                            <script>
-                                document.getElementById("status").addEventListener("change", function () {
-                                    document.getElementById("booking_cancel_reason").hidden = (this.value !== "cancelled");
-                                });
-                            </script>'
+    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>'
     : '';
 
 // Where it was talked about in the workspace, and the tasks about it.
@@ -780,24 +779,23 @@ pg_page_shell(array(
     ' . $liveform->output_notices() . '
     ' . $booking_zone_note . '
     ' . $liveform->get_warnings() . '
-    ' . $move_notice . '
-    ' . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
+    <div data-pg-records-part="notice">' . $move_notice . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
-    </form>' : '') . '
-    <form action="edit_booking.php" method="post">
+    </form>' : '') . '</div>
+    <form action="edit_booking.php" method="post"' . pg_record_form_attributes('booking', $booking['id'], $typed) . '>
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
-        <input type="hidden" name="updated_at" value="' . (int) $booking['updated_at'] . '">
+        <input type="hidden" name="updated_at_was" value="' . (int) $booking['updated_at'] . '">
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
-                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . (($link_button . $contact_link !== '') ? '<div class="d-flex flex-wrap gap-3">' . $link_button . $contact_link . '</div>' : '') . '</div>
+                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . '<div class="d-flex flex-wrap gap-3" data-pg-records-part="links">' . $link_button . $contact_link . '</div></div>
                     <div class="card-body">
                         ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">
                             <div class="col-12 md:col-6">' . $booking_field('email', lang('E-mail'), 'email', array('maxlength' => '191', 'autocomplete' => 'off', 'aria-describedby' => 'booking_reach_help')) . '</div>
-                            <div class="col-12 md:col-4">' . $phone_field . '</div>
+                            <div class="col-12 md:col-4" data-pg-records-part="phone">' . $phone_field . '</div>
                         </div>
                         <div class="form-text mb-5" id="booking_reach_help">' . h(lang('An e-mail address or a phone number is needed to reach the customer.')) . '</div>
                         ' . $booking_field('notes', lang('Notes'), 'textarea', array('rows' => '4')) . '
@@ -806,7 +804,7 @@ pg_page_shell(array(
             </div>
             <div class="col-12 lg:col-4 2xl:col-3 order-2">
                 <div class="position-sticky" style="top:3.3rem;">
-                    <div class="card mb-7">
+                    <div class="card mb-7" data-pg-records-part="booking">
                         <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-status">' . h(lang('Booking')) . '</h2>' . pg_booking_agenda_badge($booking['status']) . '</div>
                         <div class="card-body">
                             <dl class="row small mb-5">' . $facts_html . '</dl>
@@ -815,9 +813,20 @@ pg_page_shell(array(
                     </div>
                 </div>
             </div>
-            ' . $booking_save_bar(lang('Save'), $move_button) . '
+            ' . $booking_save_bar(lang('Save'), '<div class="d-contents" data-pg-records-part="move">' . $move_button . '</div>') . '
         </div>
     </form>
+    <script>
+        // Heard on the document: the card with the status is drawn again
+        // when the booking changed meanwhile.
+        document.addEventListener("change", function (event) {
+            var reason = document.getElementById("booking_cancel_reason");
+
+            if (reason && (event.target.id === "status")) {
+                reason.hidden = (event.target.value !== "cancelled");
+            }
+        });
+    </script>
 </main>' .
 output_footer();
 
