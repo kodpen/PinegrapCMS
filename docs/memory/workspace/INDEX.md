@@ -175,6 +175,7 @@
 - assistant-chains-census-returns.md: Census of assistant chains, returns: open, approve, return label, received, stock back, refund, return invoice, the mails; the functions, their refusals and what the return kind lacks
 - assistant-chains-census.md: Start file of the census of assistant chains by area (returns, quotes and invoices, payments, bookings, forms, customers, products, content): what a chain could call today and what is missing
 - assistant-chains-overview.md: Start file of the assistant's chains: which file says what a chain is, and where the census of the functions a chain could call stands
+- assistant-change-fields-one-call.md: propose_change with several fields in one call (fields), every kind: each checked, all refused or missing ones named at once, the job's gate, stock, the measured saving
 - assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-3d-drawings.md: Claude draws in 3D on the open Artifact Canvas, a talk's design and a channel's canvas: the routes 3d-guide and 3d-drafts, placing, the brief, each refusal's code, a new field of draw_3d
@@ -192,6 +193,7 @@
 - assistant-job-questions.md: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
+- assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
@@ -219,6 +221,8 @@
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-reads-drafts.md: Which drafts, scheduled and waiting records an assistant reads (#21421): the word "drafts", a waiting content change, a Studio proposal by its handle; the asker's right at each read
 - assistant-reads-drawn-page.md: How an assistant reads a page as a signed-out visitor meets it (ALB8, #21598): whose right opens it, the signed second request that draws it, what the text holds, what the drawing leaves untouched
+- assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
+- assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
@@ -241,6 +245,7 @@
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
+- assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo
 - assistant-studio-made-cards.md: What an assistant makes from the Page Design Studio's Assistant tab (canvas, video, document, live page): where file and card stand, who draws, Claude's routes
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
@@ -392,6 +397,7 @@
 - channel-make-owner.md: Handing a Workspace channel over: "Make the owner" in Channel settings' People, its confirm, POST /workspace/channels/{id}/owner, who may and who may be made [decision: here]
 - channel-mark-unread.md: "Mark as unread" on a Workspace message: the person's read mark moved back to the message before, the open channel holding it, POST /workspace/channels/{id}/unread, where it is offered and refused
 - channel-members-agents.md: A channel's agents and guests among its members (#8936, GV2, #11617): agent faces in the head; People, the agents block, Guests in Channel info; last seen for a manager [decision: decisions-made-workspace-19.md, decisions-made-workspace-24.md]
+- channel-memory-api-permissions.md: The memory over the API and MCP: permissions memory:read and memory:write, a person's own memory at /workspace/memory/mine, whose key has none, the pause, the Site Log line
 - channel-memory-brief-projects.md: An agent's brief tells a memory of more than 40 live records by its pinned records and its projects with their counts (MS2, #11866): headings, the reads it names, the size bound
 - channel-memory-general.md: A memory record's project (ws_channel_memory.project) and the general memory (channel_id 0) the agent channels share: who keeps it, the checks, the routes, the sweep [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md]
 - channel-memory-hunt.md: Bug hunt of the Workspace channel memory (#16631): the two faults fixed (pinned lines in the brief, the Memory tab's expiry), what read clean, what was left
@@ -399,7 +405,8 @@
 - channel-memory-mark.md: The decision mark on a message by a person or an agent (ws_messages.marked_by_kind): who marks, what is markable, naming the marker
 - channel-memory-note.md: The system note when a channel's or the general memory changes (#10546): text, writer, the burst rule, the write path, no agent woken [decision: here]
 - channel-memory-search.md: Memory search (search= on the two memory lists) and GET /workspace/memory/projects: word match, page, snippet, the measure that kept it without an index
-- channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md, decisions-made-workspace-63.md, decisions-made-workspace-7.md, decisions-made-workspace-9.md]
+- channel-memory-secrets.md: What no Workspace memory keeps (passwords, keys, card numbers; where others read, e-mails and phones): the doors, where each line is drawn, the code memory_not_kept, the System Status tile
+- channel-memory.md: A channel's memory (ws_channel_memory) and the decision mark by a person or an agent (ws_messages.marked_by_kind): rows, routes, the index in the brief, the Memory tab [decision: decisions-made-schema-27.md, decisions-made-workspace-39.md, decisions-made-workspace-63.md, decisions-made-workspace-7.md]
 - channel-messages-read-together.md: Files, e-mails, polls, approvals, read receipts and agent requests of a channel's messages are read by list: the functions, what must stay, the figures, what is left
 - channel-note-card.md: A note's card in a channel and its windows: look (plain card, full width), Show all, the foot, the card menu, Write a note, Edit, the Versions drawer (workspace_channel_notes.js)
 - channel-note-move.md: Move to this channel (ws_note_move(), POST /workspace/notes/{id}/move) makes a person's note the channel's; Copy to my notes (ws_note_copy_mine()) is the way back [decision: here]
@@ -780,6 +787,7 @@
 - share-links-hunt.md: Bug hunt of agent channel item share links (2026-12-17): links left open after the agent switch went off, a checklist title's tags in its Markdown; what read clean, what was left
 - share-links-item-menu.md: Share links on the screen (SL3): the item's mark, Share by link… / Stop sharing in its menu, the dialog that shows the address once, the conversation's system line
 - share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check [decision: here]
+- share-links-stop-all.md: Stop all takes back every open share link of an agent channel at once, for its manager alone; the lists' cut (five in the head's menu, ten in Channel info), what tells an open window
 - share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown [decision: here]
 - share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes [decision: decisions-made-product-318.md, decisions-made-product-408.md, decisions-made-workspace-49.md, decisions-made-workspace-62.md]
 - shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel [decision: here]
@@ -1459,6 +1467,7 @@
 - workspace-link-preview-card.md: The link preview card under a Workspace message (#9900): payload fields, where messageNode draws it and where not, the live redraw, "Remove preview" for the writer only, what is left out
 - workspace-link-preview-read.md: The general job's read of a Workspace message's link preview: the pass and its hourly cap, the own-page card, the addresses refused, redirects, time and size limits, charset, the fields kept
 - workspace-link-preview.md: A Workspace message's link preview (#9843): the ws_link_previews row, when it is written, the switch; pointers to the job's read, the card and the API [decision: decisions-made-schema-22.md, decisions-made-workspace-35.md]
+- workspace-link-words.md: Which words a [words](address) link of a Workspace text may hold: paired square brackets such as [New_Image[1].mp4](…); every place that reads the form, server and browser
 - workspace-list-branches-drawing.md: The drawing of the Workspace list with discussion branches and one "Chats" section (#16210, #16237), in git at 8b737850ed: its boards, what the redraw settled and kept, what was not drawn [decision: decisions-made-workspace-80.md]
 - workspace-list-query-count.md: The Workspace list and the live look (ws_sync, every 4 s) read discussions and direct messages together: 305 queries to 63, the rule each read keeps, why the unread count is a UNION ALL
 - workspace-mail-settings-dialog.md: Site Settings › E-mail › Mailboxes (gate mail): what opens in drawers, the posted ws_mail names, the shared check and write, the .eml row's form of its own, a port never drawn as 0 [decision: decisions-made-product-78.md]

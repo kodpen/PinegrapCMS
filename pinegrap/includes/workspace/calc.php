@@ -45,6 +45,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
 /**
  * The most rows and columns a sheet is worked out for.
  */
@@ -2220,7 +2222,7 @@ function ws_calc_inline($line)
     // before the last "=" is looked for, so "Rent ==15.000== + 750 =" adds
     // up; a lone "==" stays.
     $text = preg_replace('/<[@#][a-z_]+:[0-9]+>/', ' ', $text);
-    $text = preg_replace('#\[([^\]\n]*)\]\([^)\n]*\)#', ' ', $text);
+    $text = preg_replace('#\[([^\]\n]*|' . pg_markdown_words_nested() . ')\]\([^)\n]*\)#', ' ', $text);
     $text = preg_replace('/(?<!=)==(?=\S)([^=\n]{1,300}?)(?<=\S)==(?!=)/u', ' $1 ', $text);
     $text = str_replace(array('**', '~~', '`'), ' ', $text);
 

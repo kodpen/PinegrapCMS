@@ -148,8 +148,8 @@ function test_workspace_agent_channel_decisions_read_across()
 	pg_assert_same("p.channel_id IN (5,7)", ws_agent_question_channels_sql(array(5, '7', 5)));
 	pg_assert_same('0 = 1', ws_agent_question_channels_sql(array()));
 
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
-	$brief = substr($memory, (int) strpos($memory, 'function ws_memory_brief('), 3000);
+	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+	$brief = substr($memory, (int) strpos($memory, 'function ws_assistant_memory_decisions('), 3000);
 	pg_assert_contains("ws_agent_channel_decision_ids(\$channel, \$readable, 'agents')", $brief);
 	pg_assert_contains('ws_agent_question_decisions($viewer, $channel, WS_MEMORY_BRIEF_DECISIONS, $ids)', $brief);
 
