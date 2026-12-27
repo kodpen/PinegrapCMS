@@ -261,6 +261,7 @@ function ws_api_record_reached($viewer, $type, $id)
     }
 
     if ($claude && ($type === 'note')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
         $note = ws_note_for($viewer, $id, 'view');
 
         return $note && ws_api_note_reachable($viewer, $note);

@@ -687,6 +687,7 @@ function ws_api_search($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $found = ws_palette_search($viewer, $q, array(
         'channel_id'   => $channel_id,

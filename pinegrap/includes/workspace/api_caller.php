@@ -335,29 +335,6 @@ function ws_api_is_assistant()
 }
 
 /**
- * Whether the current application reaches a note the owner may read: always,
- * except for the application Claude works through and a note that reached
- * the owner only through a channel Claude may not be asked in, a channel's
- * note of such a channel too (ws_note_assistant_reached()).
- *
- * @param array $viewer
- * @param array $note with access (ws_note_for())
- * @return bool
- */
-function ws_api_note_reachable($viewer, $note)
-{
-    if (!ws_api_is_claude()) {
-        return true;
-    }
-
-    return ws_note_assistant_reached($viewer, $note, function ($channel_id) use ($viewer) {
-        $channel = ws_channel($channel_id);
-
-        return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
-    });
-}
-
-/**
  * One forwarded copy as the API shows it: the frozen words as plain text,
  * never the raw body. The source message and channel are left out when the
  * reader cannot read that channel, and it opens only then.

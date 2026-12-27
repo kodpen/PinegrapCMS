@@ -482,6 +482,8 @@ function ws_api_note_group_or_404($viewer, $group_id)
         api_fail_not_found(lang('Group'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $note_ids = array();
     // Behind the closed lock the group lists none of its notes.
     $places = ws_api_note_group_lock_closed($viewer, $entry['group']) ? array()

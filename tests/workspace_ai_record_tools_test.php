@@ -91,7 +91,7 @@ function test_workspace_ai_record_tools_channel_gate()
 	pg_assert_false(ws_record_ai_channel_passes(array('id' => 1), null), 'no channel');
 
 	pg_assert_contains('ws_note_assistant_reached(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_note_reached'), 'notes as Claude\'s');
-	pg_assert_contains('ws_note_assistant_reached(', workspace_ai_record_tools_source('includes/workspace/api_caller.php', 'ws_api_note_reachable'), 'one rule with the API');
+	pg_assert_contains('ws_note_assistant_reached(', workspace_ai_record_tools_source('includes/workspace/api_resources.php', 'ws_api_note_reachable'), 'one rule with the API');
 	pg_assert_contains('ws_note_claude_reach_of(', workspace_ai_record_tools_source('includes/workspace/notes.php', 'ws_note_assistant_reached'));
 	pg_assert_contains('ws_wtable_reach_through(', workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_table_reached'));
 	pg_assert_contains('ws_wtable_reach_through(', workspace_ai_record_tools_source('includes/workspace/api_wtables.php', 'ws_api_wtable_reachable'), 'one rule with the API');
