@@ -6,6 +6,7 @@
 - agenda-file-note-ai-hunt.md: Bug hunt of Pinegrap AI's calendar, booking, comment, submission, file and note writes (2026-12-22): what was fixed, what read clean, what was left as issues
 - agent-activity-hunt.md: Bug hunt of the Agents card's activity block and the token counting and monthly limit behind it (includes/workspace/agent_activity.php): the faults fixed and what read clean [decision: here]
 - agent-activity.md: The Agents card's activity per app and model agent: counts of 7 and 30 days, next wake, door failures, waiting and failed requests with Cancel, Ask again, Knock now; token counts [decision: decisions-made-schema-14.md, decisions-made-workspace-10.md]
+- agent-asked-only.md: The mark "Works only on what it is asked" of an application's agent: what its key reaches with a request's number and without, one private channel a wake, whose rights, where it is kept [decision: here]
 - agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638) [decision: decisions-made-product-180.md]
 - agent-browser-wait.md: held_until's third use: a request waiting for the person's browser (a Studio Console line, a page's check) is held, the loop goes on; start, step, answer, watchdog, edit hold [decision: here]
 - agent-canvas-assistants.md: Pinegrap AI and model assistants draw, read and edit Workspace canvases as ws_ai_step() tools (canvas_ai.php): when offered, who the version names, what the model reads
@@ -30,7 +31,7 @@
 - agent-canvas-picture.md: How an agent's canvas gets its picture: the server draws it where it can (mark server), else a member's browser posts it once (canvas_picture); the takes, the ?v= address
 - agent-canvas-ready-content.md: An agent's canvas from a design file (.pptx, design and pages), Tabler icons (tabler:<name>), text styles (preset), GET workspace/canvas/styles: site colours, font pairs (GO9, #14576)
 - agent-canvas-save-layers.md: A canvas an agent saves into Files as a PNG keeps its document: it opens with its layers and its words enter the site's translation; other picture formats are flat, the answer's layers_kept says which
-- agent-canvas-save.md: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 2 at once, tier 1 a card, refusals
+- agent-canvas-save.md: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 3 at once, below a card, refusals
 - agent-canvas-scenes.md: An agent sizes a canvas and makes scenes (canvas_board.php): size by preset or pixels around the middle, background, scenes added, chosen, removed, timed, renamed, moved; at most 30 [decision: here]
 - agent-canvas-split-parts.md: Layers "split": a text as a text layer, a site file's picture as a picture layer (canvas_split_parts.php): what converts, fonts, placement, which files
 - agent-canvas-stock-photos.md: An agent's stock photo on a canvas (GO9 part 2, #14599): GET workspace/canvas/photos (Openverse, Unsplash where connected), POST messages/{id}/canvas/photo, the credit line, the download and the hosts [decision: here]
@@ -173,6 +174,7 @@
 - assistant-card-made-document.md: The document an applied change made (invoice, delivery note, quote's invoice draft, new quote) kept with the change and linked from its card; what the decided line says and how it wraps
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
+- assistant-chain-booking.md: A booking cancelled with its deposit given back in one chain card, and "Send the link again" on a booking as an assistant's change (email): what is refused, the order of the steps, the mails
 - assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; what stands in place of its steps in a list of changes, and the result line
 - assistant-chain-invoice.md: The invoice kind an assistant proposes (draft, issue, e-document, e-mail): its rights, what each action runs, what is refused, what the card says before the press
 - assistant-chain-many-orders.md: One job for many orders (invoice, delivery note, label, shipped) as one card of rows: limits, what it says first, a run cut off, one row corrected, functions to reuse
@@ -230,6 +232,7 @@
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
 - assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line [decision: here]
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
+- assistant-my-memory.md: "My memory" in the head of every assistant window, the switch "Use my memory" on the Memory screen's tab Mine, "Paused", the address of a record, how an open Memory screen follows an assistant
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
@@ -430,6 +433,7 @@
 - change-erp-account-contact.md: The change kind erp_account sets an account's contact, discount rate and "Uses the prices of": its checks, what a contact's card fills, all or nothing, who reads what
 - change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
+- change-tier-fields.md: Fields a kind marks as tier 3 (a file's folder, tax, offer dates, mail addresses), a contact's opt-in and replaced address, the journal's line of a held field, how a new field gets its tier
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
 - channel-activity-repositories.md: The Activity tab's repository block when a channel has more than one repository link (#13820): every repository named, counts said to cover all, no label line linked [decision: decisions-made-product-181.md]
 - channel-activity-tab.md: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #11617): when it shows, what it tells under the agents block, the one read behind it, how repository numbers are counted [decision: decisions-made-product-181.md, decisions-made-workspace-42.md]
@@ -597,6 +601,7 @@
 - hours-draft-customer-text-and-tie.md: "Undo the tie" on a channel's "Time spent" card for the person who made the invoice, its audit lines, and the neutral texts a customer reads on a draft made from hours (task_time.php)
 - hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, what is kept
 - hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with [decision: here]
+- job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
