@@ -4052,7 +4052,10 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
 
     // An existing record must be one the conversation named or the tools
     // found: an id made up would change the wrong record.
-    if ($action !== 'create') {
+    // One that stands alone has no id to find (ai_standing.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_standing.php');
+
+    if (($action !== 'create') && (ws_ai_standing_id($type) === 0)) {
         $seen = (array) ($state['seen'] ?? array());
         $tag = ($type === 'stock') ? 'product' : (string) $types[$type]['tag'];
 
@@ -4133,7 +4136,8 @@ function ws_ai_propose_change($row, &$state, $args)
     $types = ws_change_types();
     $type = strtolower(trim((string) ($args['type'] ?? '')));
     $action = strtolower(trim((string) ($args['action'] ?? 'update')));
-    $id = (int) ($args['id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_standing.php');
+    $id = ws_ai_standing_id($type) ?: (int) ($args['id'] ?? 0);
     $given = ws_ai_fields_sent($args);
 
     if ($given === null) {
@@ -7333,9 +7337,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
             $found = array();
             $matched = $query;
+            $cut = false;
 
             foreach (array_unique($tries) as $try) {
-                foreach (ws_ref_search($asker, $type, $try, 10, array_keys($readable)) as $item) {
+                foreach (ws_ref_search($asker, $type, $try, 10, array_keys($readable), $cut) as $item) {
                     if (($item['type'] !== 'user') && !isset($readable[$item['type']])) {
                         continue;
                     }
@@ -7384,7 +7389,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 }
             }
 
-            return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_counts.php');
+
+            // Counted only when no line of the page was one they may not see.
+            return array('results' => $found) + ws_search_count_told(count($found), !$cut, ($cut && (count($found) >= 10)) ? ws_search_count_records($asker, $type, $matched) : null) + array('matched' => $matched,
                 'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.');
 
         case 'read_record':
@@ -7469,7 +7477,12 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_ai_propose_task($state, $args, $row);
 
         case 'propose_change':
-            return ws_ai_propose_change($row, $state, $args);
+            // For a site setting, the settings as they stand and their screen
+            // (ai_standing.php).
+            $proposed = ws_ai_propose_change($row, $state, $args);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_standing.php');
+
+            return $proposed + ws_ai_standing_told($asker, $args);
 
         case 'match_product_pictures':
             return ws_ai_pp_tool_run($asker, $state, (array) $args);

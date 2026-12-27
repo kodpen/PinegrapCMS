@@ -47,6 +47,7 @@ return array(
 function test_workspace_change_chain_propose_an_assistants_call_is_read()
 {
 	$ran = pg_test_change_chain('
+take("ai_standing", array("ws_ai_standing_id"));
 take("ai_chain", array("ws_ai_chain_steps"));
 return array(
 	ws_ai_chain_steps(\'[{"type":" Order ","id":"7","fields":{"order.title":"B"},"reason":" why "},{"type":"visit","action":"CREATE","id":5,"fields":"{\"title\":\"V\"}","new":"v"},{"type":"visit","id":"step:2","fields":{"place":"Hall"}},{"type":"product","id":3,"fields":{"quantity":4}}]\'),
@@ -72,6 +73,7 @@ function test_workspace_change_chain_propose_a_jobs_permission_holds_for_every_s
 function ws_assist_log($id, $kind, $more = array()) { $GLOBALS["log"][] = $kind; }
 function ws_assist_tr_propose_refusal($type, $writing) { return ($type === "words") ? "Written with write_translation." : ""; }
 function ws_assist_gate($job, $type, $action, $id, $fields, $area, $made) { $GLOBALS["gate"][] = array($type, $id, $made); return ($type === "secret") ? "deny" : "propose"; }
+take("ai_standing", array("ws_ai_standing_id"));
 take("ai_chain", array("ws_ai_chain_steps", "ws_assist_chain_refusal"));
 $say = function ($steps, $state = array(), $job = array("id" => 1)) { return ws_assist_chain_refusal($job, $state, array("chain" => $steps)); };
 $order = array("type" => "order", "id" => 7, "fields" => array("title" => "B"));
