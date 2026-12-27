@@ -15321,6 +15321,12 @@ var pgSettingsModal = (function () {
                 touched = true;
                 review();
             }
+
+            // Nor does keep() hold a text area shut as the pane was painted
+            // (a folded row, a drawer): a person's edit there is the pane's too.
+            if (control && (control.tagName === 'TEXTAREA') && form && (control.form === form) && heldSet && !heldSet.has(control)) {
+                touched = true;
+            }
         }, true);
 
         // Reaching a field with the keyboard is reaching for it too, and the

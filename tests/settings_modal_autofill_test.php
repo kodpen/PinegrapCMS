@@ -118,6 +118,10 @@ function test_settings_modal_autofill_code_field_edit_is_the_operators()
 		pg_assert_contains('touched = true;', $listener, $event . ' in a code field marks the pane touched');
 	}
 
+	// A text area in a folded row or a drawer is shut as the pane is painted,
+	// so it is not held either: typing in it left Save disabled.
+	pg_assert_contains("(control.tagName === 'TEXTAREA') && form && (control.form === form) && heldSet && !heldSet.has(control)", $listener, 'an edit in a text area that is not held marks the pane touched');
+
 	$at = strpos($dialog, 'window.pgSettingsAdopt = function (list) {');
 	pg_assert_true($at !== false, 'the dialog publishes pgSettingsAdopt()');
 	$adopt = substr($dialog, (int) $at, 1200);
