@@ -1024,6 +1024,7 @@
 - workspace-ai-read-module.md: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, calendars, bookings, volunteers, forms, campaigns, the Workspace's plan, day, time, board and memory; app scope first
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
+- workspace-ai-read-site-order.md: The order Pinegrap AI's read_site lists come in: newest first wherever the route can sort, said in the tool and in the answer's order; last changed against last added; the Recycle Bin's pages left out
 - workspace-ai-read-site-orders.md: Pinegrap AI's read_site on orders reads as the Orders list opens (placed, newest first), names the newest order placed, a cancelled one too, and names one without a number as View Order does
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
 - workspace-ai-read-site.md: Pinegrap AI's read_site (parity PP3a): store and content lists and records through the Site API's GET routes Claude reads, the app's scope checked first, the permission named, kinds left out and why
