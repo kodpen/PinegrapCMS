@@ -74,8 +74,8 @@ function ws_keeper_figures($actor, $from, $to)
     };
 
     foreach ((array) db_items("SELECT j.node_id, COUNT(*) AS runs, SUM(j.applied) AS changes, SUM(j.tokens_in + j.tokens_out) AS tokens, MAX(j.flow_id) AS flow_id,
-            SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused,
-            SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' THEN 1 ELSE 0 END) AS rejected
+            SUM(" . $times('"kind":"refused"') . " + " . $times('"refused":"not_listed"') . ") AS refused, SUM(" . $times('"why":"keeper_replaced"') . ") AS replaced,
+            SUM(CASE WHEN j.outcome = 'failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN j.outcome = 'rejected' AND EXISTS (SELECT 1 FROM ws_ai_changes c WHERE c.assist_job_id = j.id AND c.status = 'dismissed' AND c.decided_by > 0) THEN 1 ELSE 0 END) AS rejected
         FROM ws_assist_jobs j WHERE " . $ended . " GROUP BY j.node_id") as $row) {
         $key = $duty($row);
 
@@ -83,7 +83,7 @@ function ws_keeper_figures($actor, $from, $to)
             $out[$key][$name] = (int) round((float) $row[$name]);
         }
 
-        $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'], 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected']));
+        $out[$key]['reasons'] = array_filter(array('outside' => $out[$key]['refused'], 'replaced' => (int) round((float) $row['replaced']), 'failed' => (int) $row['failed'], 'rejected' => (int) $row['rejected']));
     }
 
     // Why a run ended before its work did stands in one of its last lines.
@@ -144,6 +144,7 @@ function ws_keeper_reason($code)
         'outside'  => lang('Outside the permission'),
         'failed'   => lang('The duty could not finish'),
         'rejected' => lang('A person said no'),
+        'replaced' => lang('A person changed it since, so it was only proposed'),
     );
 
     // The work card says the others: time, changes, tokens, budget, steps...

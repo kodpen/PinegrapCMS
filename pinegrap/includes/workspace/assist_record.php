@@ -229,6 +229,14 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'waits') {
+                return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'full') {
+                return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 

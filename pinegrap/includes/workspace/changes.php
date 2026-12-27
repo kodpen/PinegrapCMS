@@ -6949,6 +6949,16 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $fields = $laid['fields'];
     $values = $laid['values'];
 
+    // The Site keeper's own write: whether it still may, asked right before it.
+    if (($by_kind === 'assist') && pg_user_id_is_keeper($change['requested_by'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+        $refused = ws_keeper_write_refused($change);
+
+        if ($refused !== '') {
+            return $fail($refused);
+        }
+    }
+
     // A comment's reply is written as the person an assistant's job runs
     // for (assist_upkeep.php), so its writer is told which change it is.
     if (function_exists('ws_assist_up_in_hand')) {
@@ -7132,6 +7142,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang('Applied at once as the job\'s permissions allow; it may be undone on the work card for 7 days.')
             : lang('Applied at once as the job\'s permissions allow.'));
+        // The Site keeper's says which run it was.
+        $body .= pg_user_id_is_keeper($viewer['id']) ? ' ' . pg_audit_job_name() . '.' : '';
     } elseif ($by_kind === 'assist') {
         // A talk's change applied under the leave its person gave for the
         // job (assistant_talk_leave.php): no flow job, undone on its card.
@@ -7664,7 +7676,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     $offers = $audit && function_exists('_pg_offer_audit_state');
     $was = ($audit && $as_job) ? pg_audit_as_job(true) : null;
-    $named = $audit ? pg_audit_job_name(pg_user_id_is_keeper($viewer['id'] ?? 0) ? lang('Site keeper') : null) : '';
+    $named = $audit ? pg_audit_job_name(pg_user_id_is_keeper($viewer['id'] ?? 0) ? (pg_audit_job_name() ?: lang('Site keeper')) : null) : '';
 
     try {
         // Whether a delete went to the Recycle Bin is known only after it,
