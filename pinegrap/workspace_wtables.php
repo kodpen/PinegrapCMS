@@ -1235,7 +1235,7 @@ if (!$table) {
     // The bulk Delete's question; the count is put in when it opens.
     if ($bulk_delete !== '') {
         $windows .= '
-    <dialog class="dialog pg-dialog-centered" id="ws_wt_bulk_delete" aria-labelledby="ws_wt_bulk_delete_title"'
+    <dialog class="dialog pg-dialog-centered" id="ws_wt_bulk_delete" aria-labelledby="ws_wt_bulk_delete_title" data-pg-question'
             . ' data-one="' . h(($bin_days > 0)
                 ? lang(array('string' => 'Delete the chosen table? It stays in Deleted tables for {var:1} days, where you can restore it. A table you do not own is left as it is.', 'vars' => $bin_days))
                 : lang('Delete the chosen table with its rows and shares? It cannot be brought back. A table you do not own is left as it is.')) . '"'

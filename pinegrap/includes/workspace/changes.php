@@ -3831,7 +3831,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_invoice':
-            return ws_erp_invoice_check($action, $record, (array) $values);
+            return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -4477,6 +4477,28 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // An amount the person named in another currency, as the record keeps
+        // it; what was converted is told on the card (change_currency.php).
+        $foreign = array();
+
+        if (!empty($change['currency']) && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sent = ws_change_currency_apply($type, $action, $record, $fields, $change['currency']);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+            $foreign = $sent['named'];
+        }
+
+        // Reference tags an assistant wrote where a field holds plain words.
+        if (!$typed && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $fields = ws_plain_fields_worded($asker, $type, $record, $fields, $allowed);
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;
@@ -4764,6 +4786,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = ws_erp_invoice_fill($action, $record, $list);
+            // What a flow or an application is told is kept for others.
+            $asker['names_order'] = ($action === 'payment') && !$for_proposal && !$typed && ws_erp_payment_order_told($asker_id, $channel_id, $task_id);
         } elseif (($type === 'erp_account') && ($action === 'remind')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
             $list = ws_erp_reminder_fill($record, $list);
@@ -4809,6 +4833,22 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             if ($markup !== '') {
                 return $refuse($markup);
+            }
+        }
+
+        // What customers read of an offer names the amounts of its card.
+        if (!$typed && ($action !== 'delete') && in_array($type, array('offer', 'shipping_method'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sums = ws_change_currency_text_refusal($type, $list);
+
+            if ($sums !== '') {
+                return $refuse($sums);
+            }
+        }
+
+        foreach ($list as $index => $item) {
+            if (isset($foreign[$item['name']])) {
+                $list[$index]['named'] = $foreign[$item['name']];
             }
         }
 
@@ -5434,10 +5474,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return lang(array('string' => '{var:1} text{suffix:1}', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's'));
 
         case 'answers':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $pairs = array();
 
             foreach ((array) $value as $name => $answer) {
-                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : trim(preg_replace('/\s+/u', ' ', strip_tags((string) $answer))));
+                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 
             $text = implode(' · ', $pairs);
@@ -5502,9 +5543,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     }
 
     // Descriptions may carry markup: the card shows the words. A field that
-    // names the record is shown whole, as the record is named.
+    // names the record is shown whole, as the record is named, and so is a
+    // plain text, as it will be stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
     $text = ws_change_name_value($types[$type] ?? array(), $field, $value)
-        ?? ws_change_plain_text($value);
+        ?? ((ws_plain_field_sort($type, $name) === 'plain') ? ws_plain_field_line($value) : ws_change_plain_text($value));
 
     if ($text === '') {
         return lang('(empty)');
@@ -6012,6 +6055,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             }
 
             $items[] = $entry;
+        }
+
+        // The amounts named in another currency, beside what the card sets.
+        if ($sees && (strpos((string) $row['fields'], '"named"') !== false)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $items = array_merge($items, ws_change_currency_rows($fields));
         }
 
         // How many addresses a new campaign takes, while it waits.
@@ -6729,6 +6778,25 @@ function ws_change_job_pictures($change)
 }
 
 /**
+ * Is this one of the changes asked of a person every time that the Site
+ * keeper writes itself, because its permission names it (ws_keeper_writes())?
+ *
+ * @param array  $change  ws_ai_changes row
+ * @param string $by_kind ws_change_apply()'s
+ * @return bool
+ */
+function ws_change_keeper_writes($change, $by_kind)
+{
+    if ($by_kind !== 'assist') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_writes($change);
+}
+
+/**
  * Applies a proposed change, in the name of the person who asked for it.
  *
  * @param array $viewer
@@ -6784,7 +6852,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // permission somebody gave for good, which its decision names.
     $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
 
-    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
+    if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -6822,7 +6890,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     if (($by_kind !== '') && ($type === 'form')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
-        if (ws_change_form_row_finishes($change)) {
+        if (ws_change_form_row_finishes($change) && !ws_change_keeper_writes($change, $by_kind)) {
             return $fail(lang('Only a person applies this change, with the button on its card.'));
         }
     }

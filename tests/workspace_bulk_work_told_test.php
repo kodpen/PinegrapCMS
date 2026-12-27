@@ -92,6 +92,27 @@ function test_ws_bulk_work_told_names_the_orders_of_the_card_and_counts_them()
 	pg_assert_same(0, preg_match('/\b9[123]\b/', $text), 'no internal id');
 }
 
+// The number is not the id a tag holds (<#order:ID>): said once, wherever
+// orders are told by their numbers, and of no other kind.
+function test_ws_bulk_work_told_says_that_an_orders_number_is_not_its_id()
+{
+	$told = ws_bulk_work_told(pg_test_bulk_told_paid());
+	pg_assert_contains('never inside a tag', $told['numbers']);
+	pg_assert_contains('not ids', $told['numbers']);
+	pg_assert_true(strlen($told['numbers']) < 120, 'one clause');
+	pg_assert_false(isset(ws_bulk_work_told(pg_test_bulk_told_tasks(2))['numbers']), 'a task\'s number is its id');
+
+	$stored = pg_test_bulk_told_stored(pg_test_bulk_told_paid());
+	pg_assert_contains('never inside a tag', ws_talk_card($stored)['rows'][0], 'a later turn');
+	pg_assert_contains('never inside a tag', ws_bulk_card_told_lines($stored, true)['lines'][0], 'read_card');
+	pg_assert_false(strpos(ws_bulk_card_told_lines(pg_test_bulk_told_stored(pg_test_bulk_told_tasks(2)))['lines'][0], 'tag'));
+
+	// Claude and the applications are told without the note.
+	$checked = pg_test_bulk_told_paid();
+	$many = ws_change_card_many_told(array('type' => 'order', 'fields' => $checked['spec'], 'snapshot' => array('sample' => $checked['sample'], 'matched' => 5)))['many'];
+	pg_assert_same($told['numbers'], $many['numbers']);
+}
+
 function test_ws_bulk_work_told_of_a_long_card_counts_the_rest()
 {
 	$rows = array();

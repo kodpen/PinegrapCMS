@@ -67,7 +67,8 @@ function ws_assist_ready()
 
 /**
  * The box's settings a job was written with, read through the box's
- * normalize function, once a request for each job.
+ * normalize function, once a request for each job. A job of the Site keeper
+ * has its permission's in their place, read anew each time.
  *
  * @param array $job ws_assist_jobs row
  * @return array ws_step_assist_normalize()
@@ -82,7 +83,9 @@ function ws_assist_job_settings($job)
         $read[$key] = ws_step_assist_normalize(json_decode((string) ($job['config'] ?? ''), true));
     }
 
-    return $read[$key];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_job_is($job) ? ws_keeper_job_settings($read[$key], ws_keeper_job_duty($job)) : $read[$key];
 }
 
 /**
@@ -145,6 +148,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
@@ -153,10 +158,6 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $makes = ($action === 'make') && ($type === '') && ($area === 'makes');
     // A page's design is a proposal of its own (assist_design.php).
     $designs = ($action === 'design') && ($type === 'page') && ($area === 'page_design');
-
-    if ($designs) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    }
 
     // An outside assistant is sent only what the site's "Content sent to
     // outside assistants" allows; what it may not read it may not change.
@@ -171,7 +172,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'may_change'   => $makes || ($designs && ws_design_ai() && pg_design_ai_user_may($actor) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
-        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($designs ? ws_assist_design_level($config) : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
+        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
         'inside'       => !$change || $makes || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields), $designs ? 'page_design' : ''),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
@@ -195,10 +196,21 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
         && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
-    // A job that knows words from outside publishes nothing by itself.
+    // The Site keeper's job: no more than its permission names. What is asked
+    // of a person every time is done at once where it is named there.
+    $keeper = ws_keeper_job_is($job);
+    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
+
+    // A job that knows words from outside publishes nothing by itself, the
+    // Site keeper's included.
     if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
+    }
+
+    if ($keeper) {
+        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
     }
 
     // An app agent's job: no more than the lower of its tier and this.
@@ -276,7 +288,11 @@ function ws_assist_job_tools($row, $types)
     $site = ws_assist_site_settings();
     $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $keeper = ws_keeper_job_is($job);
+    $readable = $keeper ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
     $tools = ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
+    $tools = $keeper ? ws_keeper_tools_given($tools) : $tools;
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
@@ -297,7 +313,9 @@ function ws_assist_job_tools($row, $types)
     // The page tools (assist_design.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
-    return array_merge($tools, ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor));
+    $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor));
+
+    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
 }
 
 /**
@@ -312,7 +330,14 @@ function ws_assist_job_readable($row, $readable)
 {
     $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
 
-    return $job ? ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']) : array();
+    if (!$job) {
+        return array();
+    }
+
+    $readable = ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_job_is($job) ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
 }
 
 /**
@@ -554,6 +579,9 @@ function ws_assist_tools($types, $changes = null)
         $actions = array_values(array_unique(array_merge($actions, (array) $kind_actions)));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $currency = array_filter(array_keys($changes), 'ws_change_currency_kind') ? ws_change_currency_params() : array();
+
     $tools = array(
         $tool('answer', 'End the job with its summary, once, after the proposals and questions.', array(
             'text' => array('type' => 'string', 'description' => 'Two sentences in the site\'s language.'),
@@ -579,7 +607,7 @@ function ws_assist_tools($types, $changes = null)
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => ws_ai_reason_told()),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
-        ), array('type', 'action', 'id')),
+        ) + $currency, array('type', 'action', 'id')),
         empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks.', array(
             'type'     => array('type' => 'string', 'enum' => $translates),
             'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),
@@ -1890,8 +1918,14 @@ function ws_assist_start($row, $asker)
     }
 
     // Memory is read once a job, by its first request.
-    if (($memory['ids'] || $memory['left']) && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
+    $first = ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")));
+
+    if ($first && ($memory['ids'] || $memory['left'])) {
         ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
+    }
+
+    if ($first && ($memory['held'] !== '')) {
+        ws_assist_log((int) $job['id'], 'reads_left', array('held' => $memory['held']));
     }
 
     // A turn of a list: its record and its fields as they are now, as data,
@@ -1977,6 +2011,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'The job is no longer open.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    $keeper_refusal = ws_keeper_job_is($job) ? ws_keeper_call_refused($job, $state, $name, $args) : '';
+
+    if ($keeper_refusal !== '') {
+        return array('error' => $keeper_refusal);
+    }
+
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
@@ -1996,7 +2038,11 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
+        if (ws_keeper_job_is($job)) {
+            ws_keeper_tell_not_done($job, $type, $action, $id, $fields);
+        } else {
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
+        }
 
         return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
     };
@@ -2004,7 +2050,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-    ws_assist_told_keep($job, ws_assist_told_reads($name, (array) $args, ($name === 'search_records') ? array_keys(ws_ai_readable_types(ws_ai_viewer((int) $job['actor_id']))) : array()));
+    $reads = ws_assist_told_reads($name, (array) $args, ($name === 'search_records') ? array_keys(ws_ai_readable_types(ws_ai_viewer((int) $job['actor_id']))) : array());
+    ws_assist_told_keep($job, $reads);
+
+    if ($reads) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        ws_assist_memory_note((int) $job['id'], ws_assist_reads_of($reads, ws_ai_answer_place($row)));
+    }
 
     if (in_array($name, ws_assist_making_names(), true)) {
         return ws_assist_making_run($row, $state, $job, $name, $args);
@@ -2247,7 +2299,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 

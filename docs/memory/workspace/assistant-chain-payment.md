@@ -16,7 +16,7 @@ description: Money received against an invoice as the assistant proposes it (erp
 - Cash rounded up to the coin is no sum above the open amount: `erp_cash_rounding_exact()` tells, and the card names the difference.
 
 ## The invoice of an order?
-- Refused, naming the order: it is paid on the order's screen with "Mark as paid", which also tells the buyer.
+- Allowed as on the receipt's screen, but where the order itself waits for its payment: `assistant-chain-payment-order.md`.
 
 ## Who may?
 - The ERP right with write and the cash right (`$viewer['erp_cash']`), asked at the proposal, on the card (hidden without it) and at the press. Tier 3 and `ws_change_document_is()`: a person's press alone, never "Apply all", a job or an app.
@@ -33,4 +33,4 @@ description: Money received against an invoice as the assistant proposes it (erp
 ## How is it taken back?
 - On the receipt's own screen, "Cancel the Receipt": reversing rows, and the invoice opens again. The card links the receipt and says so before the press; it has no "Undo".
 
-Related: docs/memory/workspace/assistant-chain-invoice.md, docs/memory/workspace/assistant-chains-census-payments.md
+Related: docs/memory/workspace/assistant-chain-payment-order.md, docs/memory/workspace/assistant-chain-invoice.md, docs/memory/workspace/assistant-chains-census-payments.md

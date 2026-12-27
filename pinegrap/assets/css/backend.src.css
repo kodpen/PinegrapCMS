@@ -6101,7 +6101,8 @@ body.toolbar {
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
    of the column, as the page does; narrower, the column lies over the
-   window's right edge as it lies over the page. */
+   window's right edge as it lies over the page, and stays behind a window
+   that asks a question (data-pg-question). */
 @media (min-width: 1200px) {
   .dialog.pg-assistant-host:has(> .pg-assistant:not([hidden])):not(.dialog-fullscreen) {
     right: clamp(18rem, 24vw, 22.5rem);

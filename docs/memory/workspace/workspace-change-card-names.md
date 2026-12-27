@@ -13,7 +13,7 @@ description: How a change card, its decision, the difference drawer and quick ed
 - `ws_change_show()` shows a field whose column is one of the kind's `names` the same way (`ws_change_name_value()`), so "from → to" holds the name whole. The difference drawer (`ws_assist_diff_text()`, the title and rows of a new product in `ws_assist_rn_diff_html()`) reads it too.
 - A plain text that is no name joins by its column under the kind's `plain` key: a product attribute's Label.
 - A name is not entity-decoded, "A &amp; B" stays as typed; a `short_description` is.
-- Every other text (descriptions, a form's answers, a new record's answers) still goes through `strip_tags()`: they may carry markup.
+- Any other plain text is shown as it is stored, and only HTML and the Workspace's own texts by their words: `plain-field-markup.md`.
 
 ## How does the card of a store record name it?
 - An update's card of a product attribute, a commission or a store setting (tax zone, currency, shipping method) has no tag: `ws_ai_store_name_of()` (`includes/workspace/ai_store_kinds.php`) names it (#18429). Before, `strip_tags()` named "Size <M>" as "Size" and "<M>" as "#9".

@@ -117,8 +117,102 @@ function test_change_plain_fields_rich_kept()
 	pg_assert_true((strpos($kept, 'script') === false) && (strpos($kept, 'onclick') === false), 'nothing that runs does');
 }
 
+/**
+ * ws_plain_field_untagged() and the walk over a change's fields, over three
+ * contacts: 1 the asker sees, 2 they do not, 3 is gone.
+ */
+function change_plain_fields_test_load()
+{
+	static $loaded = false;
+
+	if (!$loaded) {
+		$loaded = true;
+		eval('namespace pg_test_plain_fields;
+			function ws_tokens_normalise($text) { return $text; }
+			function ws_tokens($text) { return \\ws_tokens($text); }
+			function ws_refs_resolve($viewer, $tokens) { $out = array(); foreach ($tokens as $token) { $id = (int) $token["id"];
+				$out[$token["type"] . ":" . $id] = array("label" => ($id === 1) ? "Ali <Veli>" : "Secret", "known" => $id === 1) + (($id === 3) ? array("gone" => true) : array()); } return $out; }
+			function ws_plain_text($viewer, $text, $refs) { return $refs[trim(substr($text, 2), "<>")]["label"]; }
+			function ws_plain_field_reader($asker) { return $asker; }
+			' . pg_test_function_source('ws_plain_field_untagged') . pg_test_function_source('ws_plain_field_worded') . pg_test_function_source('ws_plain_fields_worded'));
+	}
+}
+
+function test_change_plain_fields_untagged()
+{
+	change_plain_fields_test_load();
+	$text = function ($text, $html = false) {
+		return \pg_test_plain_fields\ws_plain_field_untagged(array('id' => 9), $text, $html);
+	};
+
+	pg_assert_same('For Ali <Veli>', $text('For <#contact:1>'), 'a record by its name');
+	pg_assert_same('For #2', $text('For <#contact:2>'), 'one the asker may not see by its number, never its name');
+	pg_assert_same('For #3', $text('For <#contact:3>'), 'one that is gone too');
+	pg_assert_same('Ali <Veli> (record #1)', $text('Ali <Veli> (record <#contact:1>)'), 'a name that is there already is not said twice');
+	pg_assert_same('Ali &lt;Veli&gt;', $text('<#contact:1>', true), 'escaped inside HTML');
+	pg_assert_same('5 < 7, size <M>', $text('5 < 7, size <M>'), 'nothing else is touched');
+
+	$fields = array('name' => array('text', 100, 'Name', 'name'), 'notes' => array('long', 1000, 'Notes', 'notes'), 'amount' => array('money', 0, 'Amount', ''),
+		'answers' => array('answers', 0, 'Answers', ''), 'lines' => array('erp_lines', 0, 'Lines', ''));
+	$worded = function ($type, $sent) use ($fields) {
+		return \pg_test_plain_fields\ws_plain_fields_worded(array('id' => 9), $type, change_plain_fields_test_record(), $sent, $fields);
+	};
+	$tag = '<#contact:1>';
+
+	pg_assert_same(array('notes' => 'Ali <Veli>', 'amount' => 300), $worded('gift_card', array('notes' => $tag, 'amount' => 300)), 'a gift card\'s notes');
+	pg_assert_same(array('answers' => array('body' => 'Ali <Veli>', 'story' => 'Ali &lt;Veli&gt;')), $worded('form', array('answers' => array('body' => $tag, 'story' => $tag))), 'each answer by its sort');
+	pg_assert_same('Ali <Veli>', $worded('erp_invoice', array('lines' => array(array('description' => $tag))))['lines'][0]['description'], 'a document\'s line');
+
+	foreach (array('task', 'note', 'channel_message', 'plan_item') as $type) {
+		pg_assert_same(array('notes' => $tag), $worded($type, array('notes' => $tag)), $type . ' draws its tags');
+	}
+}
+
+function test_change_plain_fields_sorts()
+{
+	foreach (array('gift_card.notes', 'order.staff_note', 'product.meta_description', 'offer.description', 'form.answers', 'contact.description') as $field) {
+		list($type, $name) = explode('.', $field);
+		pg_assert_same('plain', ws_plain_field_sort($type, $name), $field);
+	}
+
+	foreach (array('product.full_description', 'campaign.body', 'ad.content', 'page_text.words') as $field) {
+		list($type, $name) = explode('.', $field);
+		pg_assert_same('html', ws_plain_field_sort($type, $name), $field);
+	}
+
+	pg_assert_same('tags', ws_plain_field_sort('task', 'description'));
+	pg_assert_same('tags', ws_plain_field_sort('form', 'message'), 'a reply is refused with a tag by its own check');
+
+	// A kind that is gone from the catalogue is taken off the list.
+	$kinds = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' 2>/dev/null'), true);
+	pg_assert_same(array(), array_values(array_diff(ws_plain_field_tag_kinds(), array_keys((array) $kinds))), 'every kind named is there');
+}
+
+// The card, "Compare" and what the model is told of its card.
+function test_change_plain_fields_shown_as_stored()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_diff.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+	$text = "Fits 5 < 7 & size <M>.\n<script>alert(1)</script>";
+	$field = array('text', 255, 'Meta', 'meta_description');
+	$shown = ws_change_pair_show('product', $field, array('name' => 'meta_description', 'from' => 'Fits', 'to' => $text));
+
+	pg_assert_same('Fits 5 < 7 & size <M>. <script>alert(1)</script>', $shown['to'], 'the card');
+	pg_assert_same($text, ws_change_pair_show('product', $field, array('name' => 'meta_description', 'from' => 'Fits', 'to' => $text), 0)['to'], 'Compare, line by line');
+	pg_assert_same($text, ws_assist_diff_text('product', 'meta_description', $field, $text), 'the drawer');
+	pg_assert_same('a &amp; b', ws_change_show('product', 'meta_description', 'a &amp; b'), 'what is stored is not decoded');
+	pg_assert_same('Fits , size', ws_change_show('product', 'full_description', '<p>Fits <M>, size</p>'), 'an HTML text by its words');
+	pg_assert_same('Hi', ws_change_pair_said('product', $field, array('name' => 'meta_description', 'from' => 'x', 'to' => 'Hi <@user:5>'), 120)[1], 'a sentence that is posted mentions nobody');
+	pg_assert_same('body: 5 < 7, <M> · story: Rich', ws_change_show('form', 'answers', array('body' => '5 < 7, <M>', 'story' => '<p>Rich</p>')), 'answers without their form');
+}
+
 function test_change_plain_fields_wired()
 {
+	pg_assert_contains('ws_plain_fields_worded($asker, $type, $record, $fields, $allowed)', pg_test_function_source('ws_changes_input'), 'tags become names before a card is kept');
+	pg_assert_contains('ws_plain_fields_worded(', pg_test_function_source('ws_change_chain_input'), 'in a step on a record its chain makes too');
+	pg_assert_contains("['rich'] ?? null) === false) ? ws_change_text_stored(", pg_test_function_source('ws_change_answer_rows'), 'a plain answer is shown as it is stored');
 	$input = pg_test_function_source('ws_changes_input');
 	pg_assert_contains('ws_plain_fields_refusal($type, $record, $list)', $input, 'asked for each change proposed');
 	pg_assert_contains("? 'html' : 'standard'", pg_test_function_source('ws_change_write_form'), 'HTML of a rich text is stored as HTML');

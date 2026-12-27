@@ -17,7 +17,7 @@ description: Decisions made, schema part 114 (2026-12-25, owner polls 512 and 51
 - Before: the average and the last cost were whole hundredths; a screw bought at 0.0085 was costed at 0.01 and 10,000 of them were worth 100.00, not 85.00.
 - Asked with two choices: cost kept fine, or a warning alone. Owner: "Evet, maliyet de ince".
 - `erp_product_costs.avg_cost_fine` and `last_cost_fine`, `erp_stock_moves.unit_cost_fine`, BIGINT NOT NULL DEFAULT 0, in millionths, read as the two above.
-- All five columns are one step of `plans/erp-fine-unit-prices.md`. No data step: older rows read as before.
+- All five columns are one step of `erp/erp-fine-unit-prices.md`. No data step: older rows read as before.
 
 ## Was the index of poll 499 added? (2026-12-25, #20510)
 - No: the owner's condition did not hold. The Submitted Forms list with 100,000 submissions and 100,000 requests went from 29 to 6 ms on MariaDB 10.11 and from 96 to 57 ms on MySQL 8.0, where it takes about 24 ms with no "Answered" column at all.

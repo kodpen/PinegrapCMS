@@ -32,7 +32,7 @@ function workspace_files_apart_load_test_apart()
 		'flow_catalogue', 'flow_quick', 'flow_templates', 'github_links', 'home', 'ical_zone', 'mail_add',
 		'mail_drafts_screen', 'mail_pane', 'mail_rules', 'mail_settings', 'meetings', 'my_calendar', 'palette',
 		'person_status_command', 'personal_ical', 'personal_plan_contact', 'roadmap_templates',
-		'scheduled_convert', 'site_calendars', 'wtable_choices', 'wtable_flow', 'wtable_import',
+		'order_number_tags', 'scheduled_convert', 'site_calendars', 'task_numbers', 'wtable_choices', 'wtable_flow', 'wtable_import',
 		'wtable_retype_flows', 'wtable_retype_widgets',
 	);
 }

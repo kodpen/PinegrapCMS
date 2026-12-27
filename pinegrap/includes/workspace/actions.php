@@ -5765,7 +5765,7 @@ function ws_handle_action($action, $request)
                 return pg_design_ai_ws_action($viewer, substr($action, strlen('ws_ai_design_')), (int) ($request['proposal_id'] ?? 0));
             }, array('ok' => false, 'error' => pg_error_json_action_sentence()));
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('said' => (string) ($result['said'] ?? ''))) : ws_action_error($result['error']);
 
         // Starts a run for what is queued, after a message asked Claude. Does
         // nothing when the queue is empty or a run is under way, so a second

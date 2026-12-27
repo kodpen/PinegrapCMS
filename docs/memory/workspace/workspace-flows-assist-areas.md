@@ -11,7 +11,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 - Ready: `page_info`, `records` (+ `record_new`), `files`, `products` (+ `product_new`; variant_set read only), `workspace` (task, notes, calendar_event). New records and products: `workspace-flows-assist-record-new.md`.
 - Also: `makes` (`-made.md`), `translations` (`-translations.md`), `page_text` and `review_dates` (`workspace-flows-assist-page-text.md`), `comments` and `redirects` (`workspace-flows-assist-upkeep.md`), `form_new` (`workspace-flows-assist-form-new.md`), `page_new` (`workspace-flows-assist-page-new.md`), `page_design` (`-page-design.md`).
 - A deletion only with the box's `tier3` on, where the catalogue has one.
-- Levels `off`, `read`, `propose`, `apply`; the tab offers all four (`makes`: Off, Makes; `page_design`: up to Proposes). Tier 3: `-applies.md`.
+- Levels `off`, `read`, `propose`, `apply`; the tab offers all four (`makes`: Off, Makes). Tier 3: `-applies.md`.
 - `ws_assist_area_of($type, $action)`: for `read` the area holding the kind, else the area listing that action; '' for none.
 
 ## What do presets do?

@@ -161,7 +161,18 @@ foreach (PgTestEveryKind\ws_change_types() as $kind => $entry) {
 		}
 	}
 
-	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
+	// The fields only one action of the kind takes ("refund": its amount).
+	$own = array();
+
+	foreach (array_diff_key($entry, array_flip(array('fields', 'create', 'update', 'members', 'ship'))) as $group) {
+		foreach (is_array($group) ? $group : array() as $name => $field) {
+			if (is_string($name) && is_array($field) && is_string($field[0] ?? null) && (count($field) === 4)) {
+				$own[$name] = array($field[0], '', '', (string) $field[3]);
+			}
+		}
+	}
+
+	$out[$kind] = array('tag' => (string) $entry['tag'], 'fields' => $fields, 'own' => $own) + array_intersect_key($entry, array('scope' => 1, 'actions' => 1));
 }
 
 echo json_encode($out);
