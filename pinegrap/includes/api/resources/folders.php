@@ -472,7 +472,7 @@ function api_folder_select() {
 
 // How many folders, pages and files sit directly in each of the given
 // folders: three grouped queries for a whole page of the listing.
-function api_folder_counts($ids) {
+function api_folder_counts($ids, $person) {
 
 	$counts = array();
 
@@ -493,7 +493,7 @@ function api_folder_counts($ids) {
 	$in = implode(',', $ids);
 
 	$queries = array(
-		'folders' => "SELECT folder_parent AS id, COUNT(*) AS n FROM folder WHERE folder_parent IN (" . $in . ")" . api_folders_hidden_sql('folder_id') . " GROUP BY folder_parent",
+		'folders' => "SELECT folder_parent AS id, COUNT(*) AS n FROM folder WHERE folder_parent IN (" . $in . ")" . api_folders_hidden_sql('folder_id', $person) . " GROUP BY folder_parent",
 		'pages'   => "SELECT page_folder AS id, COUNT(*) AS n FROM page WHERE page_folder IN (" . $in . ") GROUP BY page_folder",
 		'files'   => "SELECT folder AS id, COUNT(*) AS n FROM files WHERE folder IN (" . $in . ") GROUP BY folder"
 	);
@@ -541,7 +541,7 @@ function api_folder_is_empty($count, $drafts_returning) {
 
 }
 
-function api_folder_present($row, $counts) {
+function api_folder_present($row, $counts, $person) {
 
 	$id = (int)$row['folder_id'];
 
@@ -561,10 +561,15 @@ function api_folder_present($row, $counts) {
 
 	$count = isset($counts[$id]) ? $counts[$id] : array('folders' => 0, 'pages' => 0, 'files' => 0);
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+	// A shown folder in a hidden one does not name it.
+	$parent = pg_folder_hidden($row['folder_parent'], $person) ? 0 : (int)$row['folder_parent'];
+
 	return array(
 		'id'               => $id,
 		'name'             => (string)$row['folder_name'],
-		'parent_id'        => ((int)$row['folder_parent'] > 0) ? (int)$row['folder_parent'] : null,
+		'parent_id'        => ($parent > 0) ? $parent : null,
 		'level'            => (int)$row['folder_level'],
 		'order'            => (int)$row['folder_order'],
 		'access'           => api_folder_effective_access($id),
@@ -604,18 +609,56 @@ function api_folder_schema() {
 
 }
 
-// The folders the File Manager keeps from the application's owner.
-function api_folders_hidden_sql($column) {
+// The owner of the calling application, held to the place its call's answer
+// is written in (ws_api_placed()).
+function api_folders_caller() {
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+	$owner = (array)(api_current_app()['owner'] ?? array());
 
-	return pg_folders_hidden_sql($column, array('id' => (int)api_current_app()['owner']['id']));
+	if (!defined('WORKSPACE_ENABLED') || (WORKSPACE_ENABLED != true)) {
+
+		return $owner;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_caller.php');
+
+	return ws_api_placed($owner);
 
 }
 
-function api_folder_load_or_fail($id) {
+// The person the folder rule is asked for: whom a read is made for, with the
+// place its answer is read in, where it has one, as the Workspace's reader.
+function api_folders_person($owner) {
 
-	$row = api_row(api_folder_select() . " WHERE folder.folder_id = '" . (int)$id . "'" . api_folders_hidden_sql('folder.folder_id') . " LIMIT 1");
+	$place = array_intersect_key((array)$owner, array('answers_in' => true, 'both' => true));
+
+	if (empty($place)) {
+
+		return array('id' => (int)($owner['id'] ?? 0));
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
+	return $place + ws_viewer($owner);
+
+}
+
+// The folders the File Manager keeps from this person (api_folders_person()).
+function api_folders_hidden_sql($column, $person) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+	return pg_folders_hidden_sql($column, $person);
+
+}
+
+function api_folder_load_or_fail($id, $person) {
+
+	$row = api_row(api_folder_select() . " WHERE folder.folder_id = '" . (int)$id . "'" . api_folders_hidden_sql('folder.folder_id', $person) . " LIMIT 1");
 
 	if ($row === null) {
 
@@ -631,15 +674,36 @@ function api_folder_answer($id, $status_code = 200) {
 
 	api_folder_tree(true);
 
-	$row = api_folder_load_or_fail($id);
+	$person = api_folders_person(api_folders_caller());
 
-	api_ok(api_folder_present($row, api_folder_counts(array((int)$row['folder_id']))), $status_code);
+	$row = api_folder_load_or_fail($id, $person);
+
+	api_ok(api_folder_present($row, api_folder_counts(array((int)$row['folder_id']), $person), $person), $status_code);
 
 }
 
 function api_folders_list($params) {
 
+	api_folders_list_for(api_folders_caller(), $params);
+
+}
+
+// The listing for a person: the owner of the calling application, or the one
+// an assistant reads for.
+function api_folders_list_for($owner, $params) {
+
+	$person = api_folders_person($owner);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
 	$where = array();
+
+	// What a hidden folder holds is not told by asking for it.
+	if (isset($params['parent_id']) && pg_folder_hidden($params['parent_id'], $person)) {
+
+		$where[] = '1 = 0';
+
+	}
 
 	if (isset($params['parent_id'])) {
 
@@ -668,7 +732,7 @@ function api_folders_list($params) {
 
 	}
 
-	$hidden = api_folders_hidden_sql('folder.folder_id');
+	$hidden = api_folders_hidden_sql('folder.folder_id', $person);
 
 	if ($hidden !== '') {
 
@@ -739,13 +803,13 @@ function api_folders_list($params) {
 
 	}
 
-	$counts = api_folder_counts($ids);
+	$counts = api_folder_counts($ids, $person);
 
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_folder_present($row, $counts);
+		$out[] = api_folder_present($row, $counts, $person);
 
 	}
 
@@ -755,9 +819,18 @@ function api_folders_list($params) {
 
 function api_folders_get($params) {
 
-	$row = api_folder_load_or_fail($params['id']);
+	api_folders_get_for(api_folders_caller(), $params);
 
-	api_ok(api_folder_present($row, api_folder_counts(array((int)$row['folder_id']))));
+}
+
+// One folder for a person, as in api_folders_list_for().
+function api_folders_get_for($owner, $params) {
+
+	$person = api_folders_person($owner);
+
+	$row = api_folder_load_or_fail($params['id'], $person);
+
+	api_ok(api_folder_present($row, api_folder_counts(array((int)$row['folder_id']), $person), $person));
 
 }
 
@@ -773,7 +846,7 @@ function api_folder_destination_or_fail($folder_id, $field) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
 
-	if (!isset($tree[$folder_id]) || pg_folder_hidden($folder_id, array('id' => (int)$app['owner']['id']))) {
+	if (!isset($tree[$folder_id]) || pg_folder_hidden($folder_id, api_folders_person(api_folders_caller()))) {
 
 		api_fail_validation(lang('There is no folder with that id.'), $field);
 
@@ -935,7 +1008,9 @@ function api_folders_update($params) {
 
 	$id = (int)$params['id'];
 
-	$row = api_folder_load_or_fail($id);
+	$person = api_folders_person(api_folders_caller());
+
+	$row = api_folder_load_or_fail($id, $person);
 
 	$parent = (int)$row['folder_parent'];
 
@@ -1142,7 +1217,9 @@ function api_folders_delete($params) {
 
 	$id = (int)$params['id'];
 
-	$row = api_folder_load_or_fail($id);
+	$person = api_folders_person(api_folders_caller());
+
+	$row = api_folder_load_or_fail($id, $person);
 
 	if ((int)$row['folder_parent'] === 0) {
 
@@ -1177,7 +1254,7 @@ function api_folders_delete($params) {
 
 	}
 
-	$counts = api_folder_counts(array($id));
+	$counts = api_folder_counts(array($id), $person);
 
 	if (($counts[$id]['folders'] + $counts[$id]['pages'] + $counts[$id]['files']) > 0) {
 

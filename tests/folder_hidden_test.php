@@ -84,7 +84,6 @@ function db_q($sql, $values) { return new ArrayIterator(db_items(str_replace('?'
 function mysqli_query_rows($con, $sql) { return new ArrayIterator(db_items($sql)); }
 function mysqli_row($rows) { $row = $rows->current(); $rows->next(); return $row; }
 function output_error($text) { exit($text); }
-function api_current_app() { return array('owner' => array('id' => $GLOBALS['owner'])); }
 function ws_note_lock_ready() { return true; }
 function ws_note_lock_row($id) { return db_item("SELECT * FROM ws_note_locks WHERE user_id = " . (int) $id); }
 function ws_note_lock_group_note_ids($id) { return array(); }
@@ -145,7 +144,7 @@ PHP;
 	}
 
 	$result = pg_test_php_run('error_reporting(E_ALL); $box = ' . var_export($box, true) . '; $person = ' . (int) $person . '; $more = ' . (int) $more . ";\n" . $world . "\n" . $doors . '
-		if (!function_exists("pg_load_user_row")) { function pg_load_user_row($id) { return array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); } }
+		if (!function_exists("pg_load_user_row")) { function pg_load_user_row($id) { return !isset($GLOBALS["roles"][$id]) ? null : array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); } }
 		' . $after . '
 		require_once(PG_FUNCTIONS_DIR . "/includes/fn/folder_hidden.php");
 		$queries = 0;
@@ -162,7 +161,7 @@ PHP;
 		echo json_encode(array("listed" => array_values(array_intersect($listed, array(1, 4, 5, 11, 12, 13, 14, 15, 16, 22, 31, 32, 33, 34, 35))),
 			"in_list" => array_values(array_filter($given, function ($id) use ($given) { return check_folder_access_in_array($id, $given); })),
 			"names" => array(pg_folder_shown_name(4), pg_folder_shown_name(12)),
-			"api" => array_map(function ($id) use ($person) { $GLOBALS["owner"] = $id; return strpos(api_folders_hidden_sql("folder.folder_id"), "12,") !== false; }, array(1, 6)),
+			"api" => array_map(function ($id) use ($person) { return strpos(api_folders_hidden_sql("folder.folder_id", array("id" => $id)), "12,") !== false; }, array(1, 6)),
 			"answers" => $answers ?? null, "hidden" => $hidden, "edit" => $edit, "queries" => $asked, "other" => pg_folder_hidden(12, array("id" => 6)), "sql" => $sql));');
 
 	foreach (array_merge(glob($box . '/includes/*/*'), glob($box . '/includes/*.php')) as $path) {

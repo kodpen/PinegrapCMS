@@ -129,7 +129,7 @@ function test_assistant_memory_job_other_readings_ask_every_place()
 	$place = array('alone' => false, 'channel' => 5, 'told' => 5, 'outsider' => false, 'task' => 0, 'claude' => true, 'job' => false);
 	pg_assert_true(array($place, array('channel' => 9, 'claude' => false) + $place) == $cases['place_of_a_request'], 'a talk and an agent\'s request have one place, and only a job gets more');
 	pg_assert_contains("['also']", pg_test_function_source('ws_ai_drawn_page_readers'), 'who reads a page drawn for the answer');
-	pg_assert_contains("(ws_api_asked_key() === '')) ? ws_assist_api_job() : null", pg_test_function_source('ws_api_viewer'), 'an application at work on a job');
+	pg_assert_contains("(ws_api_asked_key() === '')) ? ws_assist_api_job() : null", pg_test_function_source('ws_api_placed'), 'an application at work on a job');
 }
 
 // A note kept with the box follows the same readers: those of the channel its

@@ -668,8 +668,6 @@ function ws_report_ai_plain_routes()
         'pages.list',
         'pages.get',
         'pages.content',
-        'folders.list',
-        'folders.get',
         'menus.list',
         'menus.get',
         'short_links.list',
@@ -729,6 +727,9 @@ function ws_report_ai_route_for($route, $owner, $asker)
 
         return $route;
     }
+
+    // With the place the answer is read in, for a row function that asks it.
+    $owner = array_intersect_key((array) $asker, array('answers_in' => 1, 'both' => 1)) + $owner;
 
     $route['handler'] = function ($params) use ($runner, $owner) {
         call_user_func($runner, $owner, $params);
