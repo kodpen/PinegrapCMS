@@ -500,6 +500,7 @@
 - claude-job-questions.md: Claude asks the person one to four questions before a job in their own talk: the route and the MCP tool, which request may ask, how the answers come back, what is refused and with which code
 - claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable [decision: decisions-made-workspace-63.md]
 - claude-request-close-once.md: Claude's answer and fail routes and Pinegrap AI's in-site fail close the request before they write under it; a second call answers 409 closed (#14998)
+- claude-talk-added-lines.md: Lines a person writes in their talk with Claude while it works: the added route gives them to the run that claimed the request, each once as new; an edited question, a late line
 - claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift) [decision: here]
 - claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos [decision: here]
 - claude-talk-tools.md: Claude's halves of the talk tools (PP18): POST …/document (write_document), POST …/work (the work list), the report link button, the brief's line, the register's talk family
