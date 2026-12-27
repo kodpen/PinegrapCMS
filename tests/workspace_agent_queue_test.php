@@ -263,7 +263,7 @@ function test_workspace_agent_request_routes()
 	}
 
 	pg_assert_same(array('workspace.agent_requests.list', 'workspace.agent_requests.claim', 'workspace.agent_requests.answer', 'workspace.agent_requests.fail',
-		'workspace.agent_requests.progress', 'workspace.agent_requests.brief', 'workspace.agent_requests.records.search', 'workspace.agent_requests.records.get',
+		'workspace.agent_requests.progress', 'workspace.agent_requests.added', 'workspace.agent_requests.brief', 'workspace.agent_requests.records.search', 'workspace.agent_requests.records.get',
 		'workspace.agent_requests.records.update', 'workspace.agent_requests.page', 'workspace.agent_wake.get', 'workspace.agent_wake.set', 'workspace.agent_feedback.get', 'workspace.agent_report.set'), array_keys($ids));
 
 	$routes = array_column(ws_api_routes(), 'id');

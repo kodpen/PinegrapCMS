@@ -1596,7 +1596,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names', $user_id = 0)
         }
     }
 
-    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state, c.business_country," : "") . "
+    $rows = (array) db_items("SELECT c.id, c.first_name, c.last_name, c.company, c.business_country," . ($groups ? " (" . $reach_sql . ") AS in_reach," : "") . ($details ? " c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_city, c.business_state," : "") . "
             (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id
         FROM contacts c
         WHERE " . implode(' OR ', array_map(function ($column) use ($name_words) {

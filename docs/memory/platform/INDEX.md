@@ -262,7 +262,7 @@
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
-- import-check-comments-records.md: Import from another platform: which comments, records and files the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
+- import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
 - import-cut-file.md: Content import: an XML export that ends early or is damaged: the check screen's warning, the status "Done, but the file ended early", how the reader knows, what a CSV cannot tell
@@ -277,6 +277,7 @@
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
 - import-pages-without-design.md: Import from another platform: pages the import will refuse (no design on the site, or a manager's import) are counted as "Will be skipped" in the check and the reason is named
 - import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
+- import-record-page.md: Which page of a form gets an imported post's comments and its old address, made in the Page Design Studio or classic, the order among several, and the same for a product
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers

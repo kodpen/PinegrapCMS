@@ -222,6 +222,7 @@
     "Read from the account the invoice goes to, or from the contact while the order has no account. A VKN or a TCKN counts; the final consumer number 11111111111 does not. An order without one waits for Issue the Invoice on its screen.": "Aus dem Konto gelesen, an das die Rechnung geht, oder aus dem Kontakt, solange die Bestellung kein Konto hat. Eine VKN oder TCKN zählt; die Endverbrauchernummer 11111111111 nicht. Eine Bestellung ohne Nummer wartet auf ihrer Ansicht auf Rechnung ausstellen.",
     "Read from the account the invoice goes to, or from the contact while the order has no account. An order without one waits for Issue the Invoice on its screen.": "Aus dem Konto gelesen, an das die Rechnung geht, oder aus dem Kontakt, solange die Bestellung kein Konto hat. Eine Bestellung ohne Nummer wartet auf ihrer Ansicht auf Rechnung ausstellen.",
     "Read from the cache": "Aus dem Cache gelesen",
+    "Read from the cache: {var:1}": "Aus dem Cache gelesen: {var:1}",
     "Read from the file": "Aus der Datei gelesen",
     "Read from the group's <code>&lt;legend&gt;</code>; what you type here is written there.": "Aus dem <code>&lt;legend&gt;</code> der Gruppe gelesen; was Sie hier eingeben, wird dort geschrieben.",
     "Read from the provider": "Vom Anbieter lesen",

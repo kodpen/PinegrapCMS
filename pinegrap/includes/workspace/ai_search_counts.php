@@ -52,7 +52,8 @@ function ws_search_count_told($shown, $whole, $total = null)
  */
 function ws_search_count_records($asker, $type, $query)
 {
-    if (!in_array($type, ws_ref_search_scoped_kinds(), true)) {
+    // Who opens a file (pg_file_open()) is asked of each found one.
+    if (($type === 'file') || !in_array($type, ws_ref_search_scoped_kinds(), true)) {
         return null;
     }
 

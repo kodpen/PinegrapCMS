@@ -558,6 +558,8 @@ function ws_api_task_changes_propose($params)
     // The route asks workspace:write; seeing the task is the tasks scope's.
     api_require_scope('tasks:read');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
 
     if (!ws_proposals_ready(true)) {
@@ -657,6 +659,9 @@ function ws_api_proposal_url($channel_id, $message_id, $task_id)
 function ws_api_proposal_present($viewer, $row)
 {
     $task_id = ((int) $row['channel_id'] === 0) ? (int) ($row['task_id'] ?? 0) : 0;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $changes = array_reverse(ws_api_changes_rows(array("c.request_id = '" . (int) $row['id'] . "'"), WS_CHANGES_PER_ANSWER));
 
     return array(

@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
 
 // A name is kept in Turkish lower case without its slash, the texts on one
 // line, so the picker and the parser find it as typed.

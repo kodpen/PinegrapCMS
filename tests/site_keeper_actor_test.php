@@ -115,7 +115,7 @@ function site_keeper_actor_test_run($script)
 	}
 
 	$actor = preg_replace('/^<\?php/', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php'));
-	$drop = '/^\s*require_once\([^;]*site_keeper(_actor)?\.php\'\);$/m';
+	$drop = '/^\s*require_once\([^;]*site_keeper(_actor|_channel)?\.php\'\);$/m';
 
 	$out = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/includes/fn/site_keeper_number.php"; define("WS_FLOW_MISSED_QUIET", 60);' . "\n" . <<<'PHP'
 define('ECOMMERCE', true); define('PATH', '/'); define('SOFTWARE_DIRECTORY', 'x');
@@ -129,6 +129,7 @@ function db_items($sql) { $GLOBALS['sql'][] = $sql; return array(); }
 function db_value($sql) { $GLOBALS['sql'][] = $sql; return ''; }
 function db_values($sql) { return array(); }
 function ws_site_keeper() { return $GLOBALS['keeper']; }
+function ws_site_keeper_channel_refusal($viewer, $id) { return ($id > 0) ? '' : 'none'; }
 function loaded($id) { return array('id' => $id, 'role' => 2, 'member' => true); }
 function ws_team_members() { return $GLOBALS['team']; }
 function ws_is_team_member($id) { return in_array($id, array_column($GLOBALS['team'], 'id'), true); }

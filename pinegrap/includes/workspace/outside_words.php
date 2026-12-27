@@ -36,7 +36,7 @@ function ws_outside_words_inside()
             'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'find_components',
             'find_collections', 'read_recipe', 'check_design', 'place_component', 'bind_list', 'place_photo', 'draw_illustration'),
         'kinds'   => array(
-            'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events', 'memory'),
+            'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events'),
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
         ),

@@ -157,6 +157,8 @@ function test_workspace_assist_told_card_and_reason()
 // that is given it is asked for what the note's job read.
 function test_workspace_assist_told_notes_kept_with_the_box()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
 	if (!function_exists('PgTestAssistKept\\ws_assist_notes_write')) {
 		$own = '
 			class S { public static $told = false, $saved = 0, $jobs = array(); }
@@ -167,13 +169,16 @@ function test_workspace_assist_told_notes_kept_with_the_box()
 			function function_exists($name) { return true; }
 			function ws_channel($id) { return array("id" => $id); }
 			function ws_assist_notes_entry() { return null; }
+			function ws_assist_job_places() { return array("channels" => array(5), "outside" => false); }
+			function ws_thread_parent_channel() { return null; }
 			function ws_assist_job($id) { return S::$jobs[$id]; }
 			function ws_assist_job_settings() { return array("notes" => true); }
 			function ws_assist_config_change($id, $change) { S::$jobs[$id]["config"] = json_encode($change(json_decode(S::$jobs[$id]["config"], true))); return true; }
 			function db_items() { return array_values(array_filter(S::$jobs, function ($job) { return strpos($job["config"], "kept_notes") !== false; })); }
 			function e($text) { return $text; }
+			function ws_outside_words_mark($job) { ws_assist_config_change($job["id"], function ($config) { return array("outside_words" => 1) + $config; }); }
 		';
-		eval('namespace PgTestAssistKept;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_notes_write', 'ws_assist_notes_with', 'ws_assist_told_keep'), $own)));
+		eval('namespace PgTestAssistKept;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_notes_write', 'ws_assist_notes_with', 'ws_assist_told_keep', 'ws_assist_read_open', 'ws_assist_record_kept_from', 'ws_assist_memory_note'), $own)));
 	}
 
 	$job = function ($id, $config) {
@@ -185,8 +190,9 @@ function test_workspace_assist_told_notes_kept_with_the_box()
 	pg_assert_same(0, \PgTestAssistKept\S::$saved, 'nothing in the channel\'s memory');
 
 	$given = \PgTestAssistKept\ws_assist_notes_with(array(), \PgTestAssistKept\S::$jobs[2], array());
-	pg_assert_same(array(array('id' => 0, 'title' => 'Working notes', 'text' => '- Of an order.')), $given);
+	pg_assert_same(array(array('id' => 0, 'channel_id' => 5, 'title' => 'Working notes', 'text' => '- Of an order.')), $given);
 	pg_assert_same(array('orders:read'), json_decode(\PgTestAssistKept\S::$jobs[2]['config'], true)['read'], 'the words cannot travel on');
+	pg_assert_same(1, json_decode(\PgTestAssistKept\S::$jobs[2]['config'], true)['outside_words'] ?? 0, 'and a note nobody vouches for marks the job');
 
 	// The same note again is kept once, by the job that wrote it last, and
 	// past the limit the oldest goes.

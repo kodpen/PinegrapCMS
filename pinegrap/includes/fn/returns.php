@@ -614,6 +614,21 @@ function pg_return_reasons()
 }
 
 /**
+ * How a return's money went back (order_returns.refund_method), code =>
+ * label.
+ *
+ * @return array
+ */
+function pg_return_refund_methods()
+{
+    return array(
+        'driver' => lang('Through the payment service'),
+        'manual' => lang('Recorded, made another way'),
+        'credit' => lang('Store credit'),
+    );
+}
+
+/**
  * Whether a reason is the shop's fault.
  *
  * @param string $code a code of pg_return_reasons(), '' when not given

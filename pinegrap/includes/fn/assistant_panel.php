@@ -720,6 +720,10 @@ function pg_assistant_talk_open($user, $request)
 
     // "My memory" in the head's menu.
     $data['memory'] = ws_my_memory_view($viewer);
+
+    // "Look in my past conversations" in the head's menu.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_past.php');
+    $data['past'] = ws_past_view((int) $viewer['id']);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
     // "+" offers the file manager too, where the screen printed the picker.

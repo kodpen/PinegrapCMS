@@ -8699,6 +8699,7 @@ CREATE TABLE `ws_profiles` (
   `mail_pinned` tinyint(1) NOT NULL DEFAULT 0,
   `status` text DEFAULT NULL,
   `assistant_memory` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `assistant_past` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_reactions` (

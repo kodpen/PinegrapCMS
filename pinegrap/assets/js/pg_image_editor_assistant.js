@@ -774,7 +774,7 @@
     function rowText(r) {
         var key = r.ok ? DID[r.did] : WHY[r.reason];
 
-        return t(key || 'assistRefused').replace('{name}', r.name || t('assistLayer'));
+        return t(key || 'assistRefused').replace('{name}', function () { return r.name || t('assistLayer'); });
     }
 
     // Runs fn on doc with the scene id open, then opens again the scene that

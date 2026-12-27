@@ -330,8 +330,8 @@ function ws_assist_claude_claimed($row)
     $memory = ws_assist_memory_given($row, $job, $actor, ((string) $row['agent'] === 'claude') ? 'claude' : 'app');
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
-    if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut']));
+    if (($memory['ids'] || $memory['left']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
     }
 
     if ($item) {

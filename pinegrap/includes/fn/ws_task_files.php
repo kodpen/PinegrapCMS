@@ -434,10 +434,7 @@ function ws_task_files_thumbs($files)
 }
 
 /**
- * The files of tasks as a reader's tags: resolved as every tag is, and one
- * the tag's rule closes (it asks edit access to the folder) but the reader
- * opens by its address all the same, a member's file of a channel they
- * read, by its name and address too.
+ * The files of tasks as a reader's tags: resolved as every tag is.
  *
  * @param array $viewer
  * @param int[] $file_ids
@@ -454,20 +451,6 @@ function ws_task_files_resolve($viewer, $file_ids)
     $resolved = ws_refs_resolve($viewer, array_map(function ($id) {
         return array('sigil' => '#', 'type' => 'file', 'id' => $id);
     }, $file_ids));
-    $closed = array_values(array_filter($file_ids, function ($id) use ($resolved) {
-        return isset($resolved['file:' . $id]) && empty($resolved['file:' . $id]['known']);
-    }));
-
-    if (empty($closed)) {
-        return $resolved;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
-    $opened = array_diff($closed, pg_files_refused_ids($closed, $viewer));
-
-    foreach ($opened ? (array) db_items("SELECT id, name FROM files WHERE id IN (" . implode(',', $opened) . ")") : array() as $row) {
-        $resolved['file:' . (int) $row['id']] = array('label' => pg_row_own_name($row['name'], $row['id']), 'url' => PATH . encode_url_path($row['name']), 'known' => true) + $resolved['file:' . (int) $row['id']];
-    }
 
     // An application is told a file's name with the scope that reads files.
     return isset($viewer['record_scopes']) ? ws_change_scoped_refs($resolved, $viewer['record_scopes']) : $resolved;

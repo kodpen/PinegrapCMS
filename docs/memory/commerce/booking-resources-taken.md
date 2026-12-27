@@ -20,6 +20,7 @@ module: booking_resources, booking_resource_take
 - An error number read after a status write is `pg_booking_agenda_write_errno()`, never `mysqli_errno()`: giving locks back resets that one.
 
 ## What does a booking keep?
+- Staff choose another one on Edit Booking: `pg_booking_resource_own_write()`'s `$chosen` (need group => id), checked by `pg_booking_resource_chosen()` inside the locks; the other needs stay (`ui/booking-agenda-rooms.md`).
 - A move keeps each resource free at the new time and takes another of the group for the others. Needs taken off the service go with the next move, new ones are taken by it.
 - A live hold is confirmed with what it has, also a room switched off since.
 - A deposit paid after the hold ran out takes the same room again, else another of the group; none free is `lost`: a request without slot and without uses. Staff confirming it later takes a room again or is refused (1062). A live request made before its service needed a room is confirmed as it is.

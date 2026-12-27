@@ -463,9 +463,10 @@ function ws_change_fields_typed($type, $fields)
  * @param array $spec   ws_bulk_input()
  * @param array $sample ws_bulk_input()
  * @param bool  $others others read the answer (ws_change_told_to_others())
- * @return array card, words; empty where the card names no field
+ * @param int   $matched how many records the card reaches
+ * @return array card (fields, first, more: how many past the first), words; empty where the card names no field
  */
-function ws_change_bulk_told($bulk, $spec, $sample, $others = false)
+function ws_change_bulk_told($bulk, $spec, $sample, $others = false, $matched = 0)
 {
     $type = (string) ($bulk['type'] ?? '');
     $kind = ws_change_types()[$type] ?? array('fields' => array());
@@ -512,7 +513,33 @@ function ws_change_bulk_told($bulk, $spec, $sample, $others = false)
         $rows[] = $told;
     }
 
-    return array('card' => array('fields' => $fields, 'first' => $rows), 'words' => ws_change_card_told_note(array(), $held));
+    // Those past the first are counted, so that no other name stands for them.
+    $more = (int) $matched - count($rows);
+
+    return array('card' => array('fields' => $fields, 'first' => $rows) + (($more > 0) ? array('more' => $more) : array()), 'words' => ws_change_card_told_note(array(), $held));
+}
+
+/**
+ * The records a checked bulk change holds: those of a card of rows by step
+ * (bulk_work_told.php), of any other the count and the first names.
+ *
+ * @param array $row    ws_changes_input() row
+ * @param bool  $others
+ * @return array many; empty where the change tells nothing
+ */
+function ws_change_card_many_told($row, $others = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+    $state = (array) ($row['snapshot'] ?? array());
+    $checked = array('spec' => (array) $row['fields'], 'sample' => (array) ($state['sample'] ?? array()), 'matched' => (int) ($state['matched'] ?? 0));
+
+    if (ws_bulk_work_is($checked['spec']) && !empty($checked['spec']['rows'])) {
+        return array('many' => array_diff_key(ws_bulk_work_told($checked, $others), array('ok' => 1, 'note' => 1)));
+    }
+
+    $told = ws_change_bulk_told(array('type' => $row['type']), $checked['spec'], $checked['sample'], $others, $checked['matched']);
+
+    return $told ? array('many' => array('records' => ws_bulk_work_told_count('', $checked['matched'])) + $told['card']) : array();
 }
 
 /**
@@ -524,7 +551,7 @@ function ws_change_bulk_told($bulk, $spec, $sample, $others = false)
  *                       a mail goes to masked, as its reply to a submission
  * @param bool    $others others read the answer (ws_change_told_to_others())
  * @return array[] type, action, id, fields; on, a chain's step on a record
- *                 an earlier step makes
+ *                 an earlier step makes; many, what a bulk card holds
  */
 function ws_change_cards_fields_told($rows, $by_us = false, $others = false)
 {
@@ -544,7 +571,8 @@ function ws_change_cards_fields_told($rows, $by_us = false, $others = false)
             'action' => (string) $row['action'],
             'id'     => (int) $row['record_id'],
             'fields' => $told,
-        ) + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
+        ) + (((string) $row['action'] === 'bulk') ? ws_change_card_many_told($row, $others) : array())
+            + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
     }
 
     return $out;

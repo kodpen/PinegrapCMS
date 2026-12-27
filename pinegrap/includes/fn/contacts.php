@@ -2549,7 +2549,8 @@ function pg_contact_display_name($first_name, $last_name, $nickname = '')
  * A reader who may not be shown the address gets a row read without it: the
  * name then ends at the company. Public pages use pg_contact_display_name().
  *
- * @param array $contact first_name, last_name, company, email_address
+ * @param array $contact first_name, last_name, company, email_address and
+ *                       business_country, whose order the name is written in
  * @return string unescaped
  */
 function pg_contact_heading_name($contact)

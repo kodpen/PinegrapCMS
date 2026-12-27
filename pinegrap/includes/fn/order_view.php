@@ -705,11 +705,12 @@ function pg_order_view_arrival_text($date_text, $code, array $names)
  * @param mixed $last_name
  * @param mixed $company
  * @param mixed $email_address
+ * @param mixed $country       contacts.business_country, for the name's order
  * @return string
  */
-function pg_order_view_contact_text($contact_id, $first_name, $last_name, $company, $email_address)
+function pg_order_view_contact_text($contact_id, $first_name, $last_name, $company, $email_address, $country = '')
 {
-    $text = pg_contact_heading_name(array('first_name' => $first_name, 'last_name' => $last_name, 'company' => $company, 'email_address' => $email_address));
+    $text = pg_contact_heading_name(array('first_name' => $first_name, 'last_name' => $last_name, 'company' => $company, 'email_address' => $email_address, 'business_country' => $country));
 
     if ($text === '') {
         $text = '#' . (int) $contact_id;

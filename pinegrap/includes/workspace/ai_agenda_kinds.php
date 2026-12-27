@@ -76,6 +76,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (!defined('CALENDARS') || (CALENDARS === true)) {
         $kinds['calendar'] = array(
             'label'    => lang('Calendar'),
+            'area'     => 'calendar',
             'right'    => 'calendars',
             'tag'      => '',
             'scope'    => $scopes['calendar']['read'],
@@ -94,6 +95,7 @@ function ws_ai_agenda_kinds($bookings = null)
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
         $kinds['booking'] = array(
             'label'      => lang('Booking'),
+            'area'       => 'calendar', 'hint' => 'an appointment',
             'right'      => '',
             'tag'        => '',
             'scope'      => $scopes['booking']['read'],
@@ -649,7 +651,8 @@ function ws_change_write_booking($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The booking could not be saved.'), 'id' => 0);
         }
 
-        pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+        pg_booking_agenda_audit('create', $written['id'], array(), pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . (int) $written['id'] . "'")));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
     }

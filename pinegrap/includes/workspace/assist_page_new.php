@@ -251,6 +251,7 @@ function ws_assist_pn_kinds()
     return array(
         'page_new' => array(
             'label'    => lang('New page'),
+            'area'     => 'pages',
             'right'    => '',
             'tag'      => 'page',
             'table'    => 'page',
@@ -277,6 +278,7 @@ function ws_assist_pn_kinds()
         ),
         'page_publish' => array(
             'label'   => lang('Publish a draft'),
+            'area'    => 'pages', 'hint' => 'its draft',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',

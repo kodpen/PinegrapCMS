@@ -1105,7 +1105,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     // A contact may have only an address or a phone number, whose fields are
     // not named as their columns are.
     $name = ($type === 'contact')
-        ? ws_contact_ref_text(array('email_address' => $values['email'] ?? '', 'mobile_phone' => $values['phone'] ?? '') + $values)['label']
+        ? ws_contact_ref_text(array('email_address' => $values['email'] ?? '', 'mobile_phone' => $values['phone'] ?? '', 'business_country' => $values['country'] ?? '') + $values)['label']
         : ws_change_record_name($type, $values);
     $tag = '<#' . $types[$type]['tag'] . ':' . $id . '>';
 

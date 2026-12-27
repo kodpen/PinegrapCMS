@@ -102,6 +102,46 @@ function pg_booking_resource_choose($needs, $had, $busy, $start, $service, $keep
 }
 
 /**
+ * What a booking has once staff chose other resources for some of its needs:
+ * each choice takes the place of the first one the booking has of that group,
+ * the rest stays. Pure.
+ *
+ * @param array             $needs   one service's groups => resource ids
+ * @param int[]             $had     what the booking has
+ * @param array             $chosen  group => resource id
+ * @param array             $busy    as pg_booking_resource_busy() answers
+ * @param int               $start
+ * @param array             $service with length_minutes, buffer_before, buffer_after
+ * @param DateTimeZone|null $zone
+ * @return int[]|null resource ids; null when a choice is not free, or is not
+ *                    of its group any more
+ */
+function pg_booking_resource_chosen($needs, $had, $chosen, $busy, $start, $service, $zone = null)
+{
+    $take = array_map('intval', (array) $had);
+
+    foreach ((array) $chosen as $group => $id) {
+        $of_group = array_map('intval', (array) ($needs[$group] ?? array()));
+
+        if (!in_array((int) $id, $of_group, true)) {
+            return null;
+        }
+
+        if (in_array((int) $id, $take, true)) {
+            continue;
+        }
+
+        if (!isset($busy[(int) $id]) || pg_booking_overlaps($start, $service, $busy[(int) $id], $zone)) {
+            return null;
+        }
+
+        $take = array_merge(array_values(array_diff($take, array_slice(array_intersect($of_group, $take), 0, 1))), array((int) $id));
+    }
+
+    return $take;
+}
+
+/**
  * Locks the resources a booking may take and picks them, inside the staff
  * member's lock. What an existing booking takes anew is written here, before
  * its own row changes; what it no longer has goes in
@@ -115,10 +155,12 @@ function pg_booking_resource_choose($needs, $had, $busy, $start, $service, $keep
  * @param int   $now
  * @param bool  $keep       a hold that still lives: it keeps what it has,
  *                          also a resource switched off or out of use since
+ * @param array $chosen     what staff chose (pg_booking_resource_chosen());
+ *                          without a choice the free ones are picked
  * @return array answer 'ok' / 'taken' / 'error', booking_id, had, take, locks,
  *               start, now
  */
-function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $now, $keep = false)
+function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $now, $keep = false, $chosen = array())
 {
     $claim = array('answer' => 'error', 'booking_id' => (int) $booking_id, 'had' => array(), 'take' => array(), 'locks' => array(), 'start' => (int) $start, 'now' => (int) $now);
 
@@ -158,7 +200,10 @@ function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $
     $rows = pg_booking_resource_rows($ids, $start, pg_booking_end_at($start, $service['length_minutes']), $service, $claim['booking_id']);
 
     $zone = new DateTimeZone(date_default_timezone_get());
-    $take = pg_booking_resource_choose($needs, $claim['had'], pg_booking_resource_busy($resources, $rows, $now, $zone), $start, $service, $keep, $zone);
+    $busy = pg_booking_resource_busy($resources, $rows, $now, $zone);
+    $take = $chosen
+        ? pg_booking_resource_chosen($needs, $claim['had'], $chosen, $busy, $start, $service, $zone)
+        : pg_booking_resource_choose($needs, $claim['had'], $busy, $start, $service, $keep, $zone);
 
     if ($take === null) {
         pg_booking_resource_unlock($claim);
@@ -282,10 +327,11 @@ function pg_booking_resource_drop($booking_id, $resource_ids = null)
  * @param int  $booking_id
  * @param int  $now
  * @param bool $keep
+ * @param array $chosen see pg_booking_resource_claim()
  * @return array pg_booking_resource_claim()'s answer, or answer 'changed'
  *               when the booking is gone
  */
-function pg_booking_resource_claim_own($booking_id, $now, $keep)
+function pg_booking_resource_claim_own($booking_id, $now, $keep, $chosen = array())
 {
     $row = db_item(
         "SELECT bookings.service_id, bookings.start_at, bookings.end_at, booking_services.length_minutes, booking_services.buffer_before, booking_services.buffer_after
@@ -297,13 +343,7 @@ function pg_booking_resource_claim_own($booking_id, $now, $keep)
         return array('answer' => 'changed');
     }
 
-    // The booking lasts as long as it was made for, whatever the service's
-    // length is now.
-    if (pg_booking_end_at($row['start_at'], $row['length_minutes']) !== (int) $row['end_at']) {
-        $row['length_minutes'] = (int) (((int) $row['end_at'] - (int) $row['start_at']) / 60);
-    }
-
-    return pg_booking_resource_claim($row['service_id'], $row, (int) $row['start_at'], $booking_id, $now, $keep);
+    return pg_booking_resource_claim($row['service_id'], pg_booking_service_as_booked($row, $row), (int) $row['start_at'], $booking_id, $now, $keep, $chosen);
 }
 
 /**
@@ -314,9 +354,10 @@ function pg_booking_resource_claim_own($booking_id, $now, $keep)
  * @param int      $now
  * @param bool     $keep  see pg_booking_resource_claim()
  * @param callable $write writes the booking, answers 'ok' or why not
+ * @param array    $chosen see pg_booking_resource_claim()
  * @return string $write's answer, 'taken', 'changed' or 'error'
  */
-function pg_booking_resource_own_write($booking_id, $now, $keep, $write)
+function pg_booking_resource_own_write($booking_id, $now, $keep, $write, $chosen = array())
 {
     $staff_id = (int) db_value("SELECT staff_id FROM bookings WHERE id = '" . (int) $booking_id . "'");
 
@@ -324,7 +365,7 @@ function pg_booking_resource_own_write($booking_id, $now, $keep, $write)
         return 'error';
     }
 
-    $answer = pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, $keep), $staff_id, $write);
+    $answer = pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, $keep, $chosen), $staff_id, $write);
 
     pg_booking_staff_unlock($staff_id);
 

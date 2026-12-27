@@ -58,7 +58,8 @@ function pg_explorer_handle_shared_list($type, $request, $user, $folders_that_us
             contacts.first_name,
             contacts.last_name,
             contacts.company,
-            contacts.email_address
+            contacts.email_address,
+            contacts.business_country
         FROM aclfolder
         LEFT JOIN user ON aclfolder.aclfolder_user = user.user_id
         LEFT JOIN contacts ON user.user_contact = contacts.id

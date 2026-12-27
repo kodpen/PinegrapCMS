@@ -364,6 +364,8 @@ function ws_api_board_imports_create($params)
         api_fail_validation(lang('That department could not be found.'), 'department_id');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $channel = array(
         'name'          => $name,
         'kind'          => ((string) ($params['kind'] ?? 'public') === 'private') ? 'private' : 'public',
@@ -576,6 +578,8 @@ function ws_api_board_imports_run($params)
     ws_api_board_import_unlock($lock);
 
     if ($result['refused'] !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         ws_api_channel_refused($result['refused']);
     }
 

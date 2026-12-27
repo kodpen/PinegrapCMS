@@ -319,6 +319,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     ws_ai_cards_load();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
 
     $extra = array(
         'traces'     => $traces,
@@ -341,6 +342,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Requests to Claude, and the tasks and record changes its answers
         // propose.
         'claude'     => function_exists('ws_claude_requests_map') ? ws_claude_requests_map($ids) : array(),
+        // Replies taken into the work of an assistant (assistant_channel_added.php).
+        'added'      => ws_channel_added_map($viewer, $rows),
         'drafts'     => function_exists('ws_claude_drafts_map') ? ws_claude_drafts_map($viewer, $ids) : array(),
         // Right or Wrong on an agent's reply, for the asker and the
         // channel's managers only (agent_feedback.php).
@@ -706,6 +709,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $task_cards, $extra =
         'claude'      => (!$deleted && !empty($extra['claude'][$id])) ? array_map(function ($request) use ($viewer, $row) {
             return ws_claude_request_state($viewer, $request, false, $row);
         }, $extra['claude'][$id]) : null,
+        'added'       => $deleted ? null : ($extra['added'][$id] ?? null),
         'drafts'      => $deleted ? array() : ($extra['drafts'][$id] ?? array()),
         // The mark on an agent's reply, null for a reader who may not mark
         // it; a job's work card answers its requests but is no reply.
@@ -1640,6 +1644,20 @@ function ws_message_ask_assistants($viewer, $channel, $message_id, $body, $skip 
         $skip['ai'] = true;
     }
 
+    // The asker's own reply under a question an assistant works on goes into
+    // that work and asks it nothing more (assistant_channel_added.php).
+    if ((int) (ws_message($message_id)['parent_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+
+        foreach (ws_channel_added_join($viewer, $channel, $message_id, $body, array_merge($skip['agents'], array_keys(array_filter(array('claude' => $skip['claude'], 'ai' => $skip['ai']))))) as $joined) {
+            if (($joined === 'claude') || ($joined === 'ai')) {
+                $skip[$joined] = true;
+            } else {
+                $skip['agents'][] = $joined;
+            }
+        }
+    }
+
     $follows = ws_channel_is_thread($channel) && function_exists('ws_thread_follow_ready') && ws_thread_follow_ready();
 
     // The agents it asks by name, or by answering one of their answers:
@@ -1897,7 +1915,10 @@ function ws_message_ask_added($viewer, $channel, $message_id, $old, $new, $by_ap
         return $asked;
     }
 
-    $asked['agents'] = function_exists('ws_agent_after_send') ? ws_agent_after_send($viewer, $channel, $message_id, $added, '', true) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+    $waits = ws_message_ask_skip(ws_channel_added_waits($message_id));
+
+    $asked['agents'] = function_exists('ws_agent_after_send') ? ws_agent_after_send($viewer, $channel, $message_id, $added, '', true, array('skip' => $waits['agents'])) : array();
     $asked['models'] = !empty(array_filter($asked['agents'], function ($value) {
         return strpos($value, 'model:') === 0;
     }));
@@ -1913,13 +1934,13 @@ function ws_message_ask_added($viewer, $channel, $message_id, $old, $new, $by_ap
         ws_everyone_hint_after($channel, true, $added, $asked['agents']);
     }
 
-    $asked['claude'] = function_exists('ws_claude_asked') && ws_claude_asked($added) && ws_claude_after_send($viewer, $channel, $message_id, $added);
+    $asked['claude'] = !$waits['claude'] && function_exists('ws_claude_asked') && ws_claude_asked($added) && ws_claude_after_send($viewer, $channel, $message_id, $added);
 
     // Without a message id only an alias written counts, not an answer.
     $server = function_exists('ws_mcp_ask_server') ? ws_mcp_ask_server($added, 0) : null;
     $agent = ($server && function_exists('ws_mcp_agent_after_send')) ? ws_mcp_agent_after_send($viewer, $channel, $message_id, $added) : null;
     $asked['agent'] = ($agent === true);
-    $asked['ai'] = ($agent === null) && function_exists('ws_ai_asked') && ($server || ws_ai_asked($added)) && ws_ai_after_send($viewer, $channel, $message_id, $added);
+    $asked['ai'] = ($agent === null) && !$waits['ai'] && function_exists('ws_ai_asked') && ($server || ws_ai_asked($added)) && ws_ai_after_send($viewer, $channel, $message_id, $added);
 
     if (($asked['claude'] || $asked['ai']) && ws_channel_is_thread($channel)) {
         ws_thread_assistant_asked($channel, $asked['claude'] ? 'claude' : 'ai');

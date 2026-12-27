@@ -87,6 +87,8 @@ function ws_api_threads_close($params)
 {
     $viewer = ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
+
     ws_api_threads_ready();
 
     list($room, $thread) = ws_api_thread_room_or_404($viewer, $params['id']);
@@ -114,6 +116,8 @@ function ws_api_threads_close($params)
 function ws_api_threads_update($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 
     ws_api_threads_ready();
 
@@ -147,6 +151,9 @@ function ws_api_threads_update($params)
 function ws_api_approvals_close($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $approval = ws_api_approval_or_404($viewer, $params['id']);
 
     // A request in an earlier version of a cleared conversation is kept as it

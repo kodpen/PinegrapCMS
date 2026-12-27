@@ -108,6 +108,7 @@ function test_express_order_contact_update_without_a_session_value()
 		return true;
 	});
 	$ghost = false;
+	$names_nobody = false;
 	$ask = 'return (' . str_replace('USER_LOGGED_IN', 'true', $found[1]) . ');';
 	$_SESSION = array();
 	$ticked = eval($ask);

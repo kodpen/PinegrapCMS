@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The changes all jobs of the site may make in a day: by default, and at most. */
 define('WS_ASSIST_SITE_CHANGES_DAY', 200);
 define('WS_ASSIST_SITE_CHANGES_DAY_MAX', 10000);
@@ -206,6 +208,11 @@ function ws_assist_site_save($settings)
  */
 function ws_assist_site_builder($viewer)
 {
+    // An administrator allowed the Site keeper what its boxes hold.
+    if (is_array($viewer) && pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        return true;
+    }
+
     return is_array($viewer) && ws_assist_site_builder_allows(ws_assist_site_settings(), (int) ($viewer['role'] ?? 3));
 }
 

@@ -383,14 +383,24 @@ $card = function ($title, $body) {
     </div>';
 };
 
-$counts_table = function ($counts, $labels) use ($writer_kinds) {
+// Text that follows a mapping row: what holds while a choice is made in it,
+// and what holds while it is left out. The screen's script swaps the two.
+$by_row = function ($row, $chosen, $left_out) {
+    return ' data-pg-import-by="map_' . h($row['name']) . '" data-pg-import-chosen="' . h($chosen) . '" data-pg-import-left-out="' . h($left_out) . '">' . h($row['chosen'] ? $chosen : $left_out);
+};
+
+// $by_rows: the kinds a mapping row makes or leaves out (kind => row).
+$counts_table = function ($counts, $labels, $by_rows = array()) use ($writer_kinds, $by_row) {
     $rows = '';
 
     foreach ((array) $counts as $kind => $row) {
         $rows .= '<tr><th scope="row">' . h($writer_kinds[$kind] ?? $kind) . '</th>';
 
+        $left_out = isset($by_rows[$kind]) ? pg_import_counts_left_out($counts, $kind)[$kind] : $row;
+
         foreach (array_keys($labels) as $key) {
-            $rows .= '<td class="text-end">' . h(pg_format_number((int) ($row[$key] ?? 0), 0)) . '</td>';
+            $figure = pg_format_number((int) ($row[$key] ?? 0), 0);
+            $rows .= '<td class="text-end"' . (isset($by_rows[$kind]) ? $by_row($by_rows[$kind], $figure, pg_format_number((int) ($left_out[$key] ?? 0), 0)) : '>' . h($figure)) . '</td>';
         }
 
         $rows .= '</tr>';
@@ -507,9 +517,19 @@ if ($import === null) {
     if ($status === 'dry_run') {
 
         $dry = (array) ($import['report']['dry'] ?? array());
+        $mapping_rows = $import_mapping_rows($import['kind'], pg_import_source_path($import_id, $import['file_name']));
+        $by_rows = array();
+
+        // The check ran before the choice, so what it counts of a kind that
+        // can be left out follows the row.
+        foreach ($mapping_rows as $name => $row) {
+            if (isset($row['makes'])) {
+                $by_rows[$row['makes']] = array('name' => $name, 'chosen' => ((string) ($row['default'] ?? '') !== ''), 'left_out' => (string) $row['left_out']);
+            }
+        }
 
         // The dry run tallies what the writer will refuse under failed.
-        $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')))
+        $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')), $by_rows)
             . (!empty($dry['page_refusal']) ? '<p>' . h(lang(array('string' => 'The pages in the file will be skipped: {var:1}', 'vars' => array((string) $dry['page_refusal'])))) . '</p>' : '')
             . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
             <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
@@ -523,8 +543,6 @@ if ($import === null) {
         // and fill a field row's select when a form is chosen, keeping the
         // types the row takes: printed as options in every row they weighed
         // a megabyte on a site with many forms.
-        $mapping_rows = $import_mapping_rows($import['kind'], pg_import_source_path($import_id, $import['file_name']));
-
         foreach ($mapping_rows as $name => $row) {
 
             // A text row is typed, not chosen (a collection's old address).
@@ -591,11 +609,13 @@ if ($import === null) {
         $sample = '';
 
         foreach ((array) ($dry['lines'] ?? array()) as $line) {
+            $by = $by_rows[$line['kind'] ?? ''] ?? null;
+            $new = empty($line['gone']) && empty($line['seen']) && ((string) ($line['refusal'] ?? '') === '');
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
                 <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td style="min-width:14rem;">' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
+                <td style="min-width:14rem;"' . (($by && $new) ? $by_row($by, '', $by['left_out']) : '>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? ''))))) . '</td>
             </tr>';
         }
 
@@ -805,6 +825,17 @@ pg_page_shell(
         form.addEventListener("change", sync);
         sync();
     });
+
+    // A kind that a row makes or leaves out: its counts and notes follow it,
+    // also when the browser brings the page back with a choice made before.
+    var follow = function () {
+        document.querySelectorAll("[data-pg-import-by]").forEach(function (cell) {
+            var row = document.getElementById(cell.getAttribute("data-pg-import-by"));
+            if (row) { cell.textContent = cell.getAttribute(row.value === "" ? "data-pg-import-left-out" : "data-pg-import-chosen"); }
+        });
+    };
+    document.addEventListener("change", follow);
+    window.addEventListener("pageshow", follow);
 
     var undoing = false;
     var progress = document.getElementById("pg_import_progress");

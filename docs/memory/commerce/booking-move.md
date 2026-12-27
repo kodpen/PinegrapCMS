@@ -26,6 +26,8 @@ module: booking_move
 ## How is the step drawn?
 - `pg_booking_move_step_html()`: a GET form for member and day (a change reloads; without script a button "Show free times"), the times as radio buttons in a wrapping `pg-seg`. New booking draws its times as a select.
 
+- A time that would change the room names the new one, and the notice after the move says from which to which (`ui/booking-agenda-rooms.md`).
+
 ## What is not offered?
 - Handing over all of a member's bookings in one action: the second choice of poll 402, not taken (`workflow/decisions-made-product-323.md`).
 - A change of the service; a move of a cancelled, done or no-show booking or of a hold.

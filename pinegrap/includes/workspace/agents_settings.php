@@ -322,10 +322,10 @@ function ws_agents_settings_write($viewer, $checked)
 }
 
 /**
- * Deletes an agent.
+ * Deletes an agent, or holds an application's agent to its requests.
  *
  * @param array    $viewer
- * @param string   $action   agent_delete
+ * @param string   $action   agent_delete | agent_asked_on
  * @param int      $id
  * @param liveform $liveform
  * @param callable $refuse   takes a refusal's sentence
@@ -341,6 +341,26 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
 
     if (!$current) {
         $refuse(lang('That agent could not be found.'));
+        return;
+    }
+
+    if ($action === 'agent_asked_on') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+        if (($current['kind'] !== 'app') || ws_agent_asked_only($current['id'])) {
+            return;
+        }
+
+        $error = ws_agent_asked_only_set($current, true);
+
+        if ($error !== '') {
+            $refuse($error);
+            return;
+        }
+
+        log_activity(lang(array('string' => '"Works only on what it is asked" was turned on for the agent @{var:1}', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
+        $liveform->add_notice(lang(array('string' => 'The agent @{var:1} now works only on what it is asked.', 'vars' => h($current['handle']))));
+
         return;
     }
 
@@ -854,6 +874,24 @@ function ws_agents_settings_row_html($agent, $counts, $now, $warnings = '', $anc
 }
 
 /**
+ * The quiet line of an agent whose key reaches everything its permissions
+ * allow (api_agent_asked.php), with the button that holds it to its
+ * requests.
+ *
+ * @param array  $agent ws_agent_shape()
+ * @param bool   $admin
+ * @param string $form  the settings form's id
+ * @return string HTML
+ */
+function ws_agents_settings_reach_html($agent, $admin, $form)
+{
+    $ask = lang('The agent then reads and writes only what the request it works on may reach. A script that uses the same key outside its requests stops reaching the rest: give it an application of its own.');
+
+    return '<div class="d-flex flex-wrap align-items-center gap-3 mt-1"><span class="pg-text-meta">' . h(lang('Reaches everything its permissions allow.')) . '</span>'
+        . ($admin ? '<button type="submit" name="ws_agent_asked_on" value="' . (int) $agent['id'] . '" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm" onclick="return confirm(' . h(json_encode($ask)) . ');">' . h(lang('For its requests alone')) . '</button>' : '') . '</div>';
+}
+
+/**
  * What an agent's drawer tells first, in the agent card's boxes (PF2): its
  * state, the requests waiting for it, when it was last seen, today's
  * answers, the model and each usage window as the agent reported them.
@@ -943,14 +981,20 @@ function ws_agents_settings_card($viewer, $form, &$all = null, $added = 0)
     $copies = array();
     $asks = array();
 
+    // The application agents whose key reaches more than their requests.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+    $wide = array_fill_keys(array_column(ws_agents_not_asked_only(), 'id'), true);
+
     foreach ($agents as $agent) {
         $door_error = ws_agent_door_error_shown($agent);
         $error = ($door_error !== '') ? '<div class="small fg-danger">' . h($door_error) . '</div>' : '';
         $error .= ws_agent_door_double($agent) ? '<div class="small fg-danger" data-ws-agent-door-double>' . h(ws_agent_door_double_words()) . '</div>' : '';
         $key = (int) $agent['id'];
+        $wrong = ($error !== '');
+        $error .= isset($wide[$key]) ? ws_agents_settings_reach_html($agent, $admin, $form) : '';
         $rows[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error);
         $copies[$key] = ws_agents_settings_row_html($agent, $requests, $now, $error, false);
-        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || ($error !== '');
+        $asks[$key] = ws_assistants_list_asks(ws_agents_settings_state($agent, $requests, $now)['tone']) || $wrong;
     }
 
     // Five agents in the pane, the ones that need something first; every

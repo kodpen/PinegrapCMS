@@ -118,6 +118,7 @@ function pg_panel_actions()
         // Workspace; the handler checks the session, the token and that gate.
         'assistant_panel_state' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_panel_state', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_plans' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_plans', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_talk_past' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_past', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_leaves' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_leaves', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_open' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_open', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),
@@ -466,7 +467,7 @@ function pg_panel_actions()
         'ws_task_recurrence_end', 'ws_channel_claude', 'ws_ai_draft_accept',
         'ws_ai_draft_dismiss', 'ws_ai_change_apply', 'ws_ai_chain_step', 'ws_change_compare', 'ws_ai_change_dismiss', 'ws_assist_decide_all', 'ws_assist_diff', 'ws_assist_change_edit', 'ws_assist_stop', 'ws_assist_answer', 'ws_assist_undo_run', 'ws_assist_rule_add', 'ws_agent_change_undo', 'ws_ai_found_fix', 'ws_agent_card', 'ws_channel_activity',
         'ws_ai_bulk_step', 'ws_ai_design_apply', 'ws_ai_design_revert',
-        'ws_ai_design_dismiss', 'ws_claude_kick', 'ws_ai_kick', 'ws_mcp_agent_kick',
+        'ws_ai_design_dismiss', 'ws_claude_kick', 'ws_ai_kick', 'ws_added_short', 'ws_mcp_agent_kick',
         'ws_mcp_agent_cancel', 'ws_agent_feedback', 'ws_channel_ai', 'ws_channel_voice', 'ws_voice_kick',
         'ws_guest_start', 'ws_guest_relink',
         'ws_guest_end', 'ws_channel_share', 'ws_thread_start',

@@ -123,5 +123,5 @@ function test_billing_guest_rows_bind_numbers()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/billing_information.php');
 
 	pg_assert_contains("    \$user_id = 0;\n    \$contact_id = 0;\n", $source, 'a guest has user 0');
-	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", $source, 'new contact names its description');
+	pg_assert_contains("\"INSERT INTO contacts\n            SET\n                description = '',\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php'), 'new contact names its description');
 }

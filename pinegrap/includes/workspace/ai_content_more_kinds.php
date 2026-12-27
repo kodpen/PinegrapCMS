@@ -55,6 +55,7 @@ function ws_ai_cm_kinds($ready = null)
     $kinds = array(
         'group_members' => array(
             'label'      => lang('Members of a Contact Group'),
+            'area'       => 'contacts',
             'right'      => 'contacts',
             'tag'        => '',
             'scope'      => 'contact_groups:read',
@@ -79,6 +80,7 @@ function ws_ai_cm_kinds($ready = null)
     return array(
         'glossary_term' => array(
             'label'    => lang('Glossary Term'),
+            'area'     => 'translations',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'translations:read',
@@ -98,6 +100,7 @@ function ws_ai_cm_kinds($ready = null)
         ),
         'translation_update' => array(
             'label'      => lang('Translation Update'),
+            'area'       => 'translations', 'hint' => 'translate the rest',
             'right'      => '',
             'tag'        => '',
             'scope'      => 'translations:read',

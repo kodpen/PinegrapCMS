@@ -138,8 +138,9 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
 
     foreach ($asked['rows'] as $index => $one) {
         $id = (int) ($one['id'] ?? 0);
-        $label = ws_bulk_work_label($type, $id, $one['fields']);
+        // Asked first: a record out of reach is named by its number alone.
         $why = ($id > 0) ? ws_bulk_work_reach($asker, $type, $id) : '';
+        $label = ($why === '') ? ws_bulk_work_label($type, $id, $one['fields']) : ws_bulk_work_unreached($type, $id);
 
         if ($why === '') {
             $checked = ws_changes_input(array(array('type' => $type, 'action' => $action, 'id' => $id, 'fields' => $one['fields'])), (int) $asker['id'], 0, 0, $for_proposal);
@@ -156,7 +157,7 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
         }
 
         if ($why !== '') {
-            $refused[] = array('label' => $label, 'from' => '', 'to' => $why, 'row' => 0, 'state' => 'refused');
+            $refused[] = array('label' => $label, 'from' => '', 'to' => $why, 'row' => 0, 'state' => 'refused', 'about' => $id);
             continue;
         }
 
@@ -311,6 +312,12 @@ function ws_bulk_work_changes($asker, $type, $bulk)
         }
 
         foreach ($ids as $id) {
+            // One out of reach is a refused row.
+            if (ws_bulk_work_reach($asker, $type, $id) !== '') {
+                $out['rows'][] = array('id' => $id, 'fields' => array());
+                continue;
+            }
+
             $has = array_map('intval', (array) ws_task_assignee_ids($id));
 
             // Whoever else is on the task stays on it.
@@ -534,6 +541,57 @@ function ws_bulk_work_label($type, $id, $fields)
     $title = (mb_strlen($title) > 120) ? rtrim(mb_substr($title, 0, 119)) . '…' : $title;
 
     return ($task || (($type === 'task') && ($id > 0))) ? trim(ws_task_number($id) . ' ' . $title) : $title;
+}
+
+/**
+ * What a row is called whose record the person does not reach: a task by its
+ * number, a plan item by its kind of record; nothing of the record is read.
+ *
+ * @return string
+ */
+function ws_bulk_work_unreached($type, $id)
+{
+    return (($type === 'task') && ((int) $id > 0)) ? ws_task_number($id) : (string) (ws_change_types()[$type]['label'] ?? '');
+}
+
+/**
+ * The refused rows of a card as its asker reads them now: a record out of
+ * reach by its number, one kept without its record by the number it was
+ * given. A new record's row is the asker's own words.
+ *
+ * @param array $viewer the person who asked
+ * @param array $spec
+ * @param array $rows   ws_bulk_work_present(): rows
+ * @return array rows
+ */
+function ws_bulk_work_refused_for($viewer, $spec, $rows)
+{
+    $type = (string) $spec['type'];
+    $out = array();
+
+    foreach ($rows as $shown) {
+        if ((string) ($shown['state'] ?? '') !== 'refused') {
+            continue;
+        }
+
+        $id = (int) ($shown['about'] ?? 0);
+
+        if (((string) ($spec['action'] ?? '') !== 'create') && ($id <= 0)) {
+            $id = (($type === 'task') && preg_match('/^\p{L}+-(\d+)(?=\s|$)/u', (string) $shown['label'], $found)) ? (int) $found[1] : 0;
+            $shown['label'] = ws_bulk_work_unreached($type, $id);
+        } elseif ($id > 0) {
+            $why = ws_bulk_work_reach($viewer, $type, $id);
+
+            if ($why !== '') {
+                $shown['label'] = ws_bulk_work_unreached($type, $id);
+                $shown['to'] = $shown['why'] = $why;
+            }
+        }
+
+        $out[] = $shown;
+    }
+
+    return $out;
 }
 
 /**
@@ -837,7 +895,7 @@ function ws_bulk_work_present($spec, $state)
 
 /**
  * The rows one reader sees: those they could read on a card of its own, the
- * asker of them all, anybody else of the first few.
+ * asker of them all and the refused ones, anybody else of the first few.
  *
  * @return array rows
  */
@@ -867,11 +925,14 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
 
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
-    return array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
+    $seen = array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
         $one = $spec['rows'][(int) $shown['row']] ?? null;
 
         return is_array($one) && ws_change_sees($viewer, (string) $spec['type'], $right, ws_bulk_work_single($row, $spec, $one));
     }));
+
+    // What was not proposed is said to the asker, never without the change.
+    return ($asker && $seen) ? array_merge($seen, ws_bulk_work_refused_for($viewer, $spec, $bulk['rows'])) : $seen;
 }
 
 /**
@@ -1395,27 +1456,4 @@ function ws_bulk_work_refusal($bulk, $seen, $scopes)
     }
 
     return $refused;
-}
-
-/**
- * What a call proposed, as the model is told.
- *
- * @return array
- */
-function ws_bulk_work_told($checked)
-{
-    $left = array();
-
-    foreach ($checked['sample'] as $row) {
-        if (($row['state'] ?? '') === 'refused') {
-            $left[] = array('row' => $row['label'], 'why' => $row['to']);
-        }
-    }
-
-    return array(
-        'ok'      => true,
-        'matched' => $checked['matched'],
-        'note'    => 'Proposed, not done: one card with ' . $checked['matched'] . ' rows, which the person who asked applies together or row by row. Propose none of them again one at a time. Then call answer, saying what you propose and how many.'
-            . (!empty($left) ? ' The rows of left_out are not proposed: say each with its reason.' : ''),
-    ) + (!empty($left) ? array('left_out' => $left) : array());
 }

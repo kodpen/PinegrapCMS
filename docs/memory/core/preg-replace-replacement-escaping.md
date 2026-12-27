@@ -18,6 +18,7 @@ description: Text put into a page through preg_replace() goes through pg_regex_r
 - Every variable replacement in `get_page_content.php` and `get_page.php`: regions, menus, title, meta tags, robots and verification tags, JSON-LD (the system widget catalog and product blocks were unescaped), messages, RSS link tags, stylesheet links, analytics and editor code, path placeholders, PDF addresses, the toolbar, theme preview CSS.
 - The catalog item view's variant picker (`widgets_catalog.php`, attribute option labels) and the cart's applied-offers block (`widgets_cart.php`, which escaped `$` but not the backslash).
 - `seo.php`, `meta_tags.php` and the designer's head code put no variable text into a replacement. Their replacements are literals or language codes.
+- A form refused on Add User or Edit User (`pg_user_form_refill()`): a typed `$100` came back as `0` in a box without a value. And the mails' footer with the organisation's name and address.
 
 ## How is it kept?
 - `tests/regex_replacement_test.php`: "$400'dan", "$50/yıl", `\1`, `${1}` and CSS escapes arrive as written. A token scan also fails any `preg_replace()` in `get_page_content.php` or `get_page.php` whose replacement is neither a plain literal nor a `pg_regex_replacement()` call.

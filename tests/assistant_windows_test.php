@@ -60,6 +60,8 @@ function assistant_windows_load()
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
+		// The person's line speaks of something said before.
+		'ws_past_tools'                => 'return array(call_user_func(func_get_arg(0), "search_past_talks", "", array(), array()));',
 		'ws_ai_viewer'                 => 'return array("id" => 3, "member" => 1, "role" => 0, "ecommerce" => 1, "erp" => 1, "calendars" => 1, "translate" => 1);',
 		'ws_task'                      => 'return array("id" => 9, "channel_id" => 5);',
 		'ws_ai_app'                    => 'return array("id" => 1, "scopes" => pg_design_ai_scopes());',
@@ -332,7 +334,7 @@ function test_assistant_windows_wired()
 	$source = pg_test_function_source('ws_ai_request_tools');
 
 	// The made-up site of a model assistant's test has tools of its own.
-	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');\n        return ws_model_test_tools();", $source);
+	pg_assert_contains("if (ws_ai_test_site(\$row)) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');\n        return ws_model_test_tools((string) (ws_model_test_now()['job']['key'] ?? ''));", $source);
 	pg_assert_same(2, substr_count($source, 'return '), 'one way out for every real request');
 	pg_assert_contains('return ws_assistant_window_tools($tools, ws_assistant_window_of($row));', $source);
 	pg_assert_contains('/includes/workspace/assistant_windows.php', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_needs.php'));

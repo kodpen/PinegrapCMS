@@ -655,6 +655,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
     }
 
+    // Why it waits for a person though the box applies (content_rules.php),
+    // or how far it reaches.
+    if ($pending && $sees && ((string) ($entry['note'] ?? '') !== '')) {
+        $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['note'];
+    }
+
     // What the press does beside: an upload it deletes for good, who does
     // not see the new file.
     if ($pending && $sees) {

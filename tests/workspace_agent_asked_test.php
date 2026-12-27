@@ -69,7 +69,7 @@ function workspace_agent_asked_call($over = array())
 			. 'function db_value($sql) { if (strpos($sql, "message_id") !== false) { return $GLOBALS["waa"]["rows"][11]["message_id"]; } return $GLOBALS["waa"]["rows"][12]["channel_id"]; }'
 			. 'function db($sql) { preg_match("/channel_id = \'(\d+)\'/", $sql, $id); if ($GLOBALS["waa"]["rows"][12]["channel_id"] === 0) { $GLOBALS["waa"]["rows"][12]["channel_id"] = (int) $id[1]; } $GLOBALS["waa"]["wrote"]++; }';
 
-		foreach (array('ws_api_asked_key', 'ws_api_asked_own_route', 'ws_api_claude_reader', 'ws_api_claude_unnamed_place', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_asker_stop',
+		foreach (array('ws_api_asked_key', 'ws_api_asked_own_route', 'ws_api_claude_reader', 'ws_api_claude_unnamed_place', 'ws_api_claude_open_place', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_asker_stop',
 			'ws_api_asked_text', 'ws_api_asked_records_stop', 'ws_api_asked_run_place', 'ws_api_asked_run_rehearsed', 'ws_api_asked_page_stop', 'ws_api_asked_setter_reads', 'ws_api_asked_setter_text', 'ws_api_asked_setter_stop', 'ws_api_asked_asker') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}

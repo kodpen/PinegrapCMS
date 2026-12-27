@@ -145,6 +145,9 @@ function ws_api_task_file_schema()
 function ws_api_task_cover($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $file_id = (int) $params['file_id'];
 
@@ -244,6 +247,9 @@ function ws_api_task_duplicate_body($defaults, $stage, $params)
 function ws_api_task_duplicate($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
 
     // Made, refused and rehearsed as POST /workspace/tasks.
@@ -257,6 +263,9 @@ function ws_api_task_duplicate($params)
 function ws_api_task_files_create($params)
 {
     $viewer = ws_api_viewer();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $task = ws_api_task_or_404($viewer, $params['id']);
     $writer = ws_api_message_writer();
     $options = array('app_id' => $writer['app_id'], 'via_client_id' => $writer['via_client_id']);
