@@ -862,8 +862,9 @@ function ws_talk_change_card($change, $icon)
         $note = lang(array('string' => 'Runs with your own account on @{var:1}.', 'vars' => (string) ($change['account']['alias'] ?? '')));
     }
 
-    // Apply asks first, naming how many records a bulk change reaches.
-    $confirm = '';
+    // Apply asks once more, as a channel's card does: with the card's own
+    // warning, or naming how many records a bulk change reaches.
+    $confirm = (string) ($change['warning'] ?? '');
 
     if ($work) {
         $confirm = (string) $bulk['confirm'];

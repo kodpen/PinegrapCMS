@@ -168,8 +168,29 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_contains("'step' => 'ws_ai_bulk_step'", pg_test_function_source('ws_talk_decide_actions'));
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askQuestion(data.confirm, words, data.yes)', $script, 'Apply asks with the look\'s confirm');
+	pg_assert_contains('askQuestion([data.confirm].concat(chosenWords(choices)).join(" "), words, data.yes, data.confirm === data.warning)', $script, 'Apply asks with the look\'s confirm');
 	pg_assert_contains('decide(data.id, "step")', $script, 'the card carries the work on');
+}
+
+function test_assistant_cards_warning_asks_once_more()
+{
+	// The question of Apply is the one a channel asks: the card's own warning.
+	$lasting = 'Takes 1 date off the calendar and tells 3 people by e-mail. No money is given back and it cannot be undone.';
+	$card = ws_talk_change_card(pg_test_talk_change(array('type' => 'calendar_day', 'action' => 'create', 'lasting' => true, 'warning' => $lasting)), '');
+	pg_assert_same($lasting, $card['confirm'], 'a card that cannot be undone');
+
+	$mild = 'The product goes on sale in the shop as soon as this is applied.';
+	$card = ws_talk_change_card(pg_test_talk_change(array('warning' => $mild)), '');
+	pg_assert_same($mild, $card['confirm'], 'a card with a mild warning');
+
+	$bin = 'This moves the record to the Recycle Bin, where it can be restored.';
+	pg_assert_same($bin, ws_talk_change_card(pg_test_talk_change(array('action' => 'delete', 'warning' => $bin)), '')['confirm'], 'a deletion');
+
+	pg_assert_same('', ws_talk_change_card(pg_test_talk_change(), '')['confirm'], 'a card with no warning is applied at one press');
+	pg_assert_same('', ws_talk_change_card(pg_test_talk_change(array('status' => 'applied', 'warning' => $mild)), '')['confirm'], 'a decided card asks nothing');
+
+	// A bulk change asks with its number, a warning beside it or not.
+	pg_assert_same('This changes 42 records at once. Go on?', ws_talk_change_card(pg_test_talk_bulk_change(array('warning' => $mild)), '')['confirm'], 'a bulk change');
 }
 
 function test_assistant_cards_mcp_call_card()
@@ -191,7 +212,7 @@ function test_assistant_cards_mcp_call_card()
 	pg_assert_same('Runs with your own account on @linear.', $card['note']);
 	pg_assert_same('This runs create_issue on @linear with your own account.', $card['warning']);
 	pg_assert_true($card['alone'], 'never taken by Apply all');
-	pg_assert_same('', $card['confirm']);
+	pg_assert_same($call['warning'], $card['confirm'], 'Apply asks with the card\'s own sentence, as in a channel');
 
 	$blocked = ws_talk_change_card(pg_test_talk_change(array_merge($call, array('can_apply' => false, 'account' => null, 'blocked' => 'Connect your own account to @linear to run it: the call runs with it.'))), '');
 	pg_assert_false($blocked['can_apply'], 'no Apply before the account is connected');

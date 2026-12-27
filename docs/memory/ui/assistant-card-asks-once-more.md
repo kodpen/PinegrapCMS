@@ -9,6 +9,7 @@ module: assistant_panel
 - A bulk change asks with the number of records it reaches, never with a warning beside it (`assistant-panel-cards-bulk-mcp.md`).
 - A card with no warning is applied at the first press. "Cannot be undone" (`lasting`) alone does not ask: a new kind that cannot be taken back says so in its `warning`.
 - What was chosen on the card is said after the sentence (an e-mail address, a ticked box), as the channel says it.
+- In the column the warning stands under the button's word as the dialog's title, with the soft danger button and the focus on Cancel; a bulk change's short question stays the title.
 
 ## Where is it made?
 - Assistant column: `confirm` of `ws_talk_change_card()`, asked by `askQuestion()` in `pg_assistant_cards.js`; "Allow for good" asks it too.
