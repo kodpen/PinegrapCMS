@@ -15,7 +15,7 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 
 ## What does the loop do for a job? (`ai.php` branches on `assist_job_id`)
 - `ws_ai_start()` → `ws_assist_start()`: own system prompt, brief (`ws_assist_brief()`: instruction plain, memory as data), `state.changes_max`; `ws_assist_turns()`.
-- Memory: `ws_assist_memory_entries()` (live entries the actor reads) cut by `ws_assist_memory_text()`: whole entries headed `## title` while they fit.
+- Memory: `ws_assist_memory_given()`, by the box's choice (`workspace-flows-assist-memory.md`).
 - Tools (`ws_assist_job_tools()`): answer, fail, search_records, read_record, propose_change (what the areas propose, else none; `rule`: `workspace-flows-assist-diff.md`), ask_question (`ws_assist_tool_run()`), readings (`workspace-flows-assist-reading.md`). A read writes the item; ask_question marks it `question` (`{text, choices}`).
 - Limit: `ws_assist_change_refusal()` against `changes_max` (the box's, capped by the site's day, `ws_assist_changes_cap()`; logs `stopped`); `ws_ai_propose_change()` reads `state.changes_max`, `ws_ai_deliver()` checks ten at a time (`ws_assist_changes_input()`).
 - `ws_ai_deliver()` hands a job's answer to `ws_assist_deliver()`: no reply; proposals stored under the card (`ws_changes_store()` writes `assist_job_id`), the request answered with the card's id, `ws_assist_answered()` (→ `summary`). A failure: `ws_ai_finish_fail()` → `ws_assist_request_failed()`. Both put its tokens on its item and job.
