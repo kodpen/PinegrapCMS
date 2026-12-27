@@ -7256,6 +7256,25 @@ body.toolbar {
 .pg-assistant-compare th {
   overflow-wrap: break-word;
 }
+/* A change's whole values: paragraphs apart, long addresses broken, and what
+   differs marked by its tone, the old words struck through as well. */
+.pg-assistant-compare.is-marked td {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-compare :is(del, ins) {
+  padding: 0 2px;
+  scroll-margin-block: 6rem;
+  border-radius: 4px;
+  color: inherit;
+}
+.pg-assistant-compare del {
+  background: color-mix(in srgb, var(--pg-tone-rose) 24%, transparent);
+}
+.pg-assistant-compare ins {
+  background: color-mix(in srgb, var(--pg-tone-teal) 24%, transparent);
+  text-decoration: none;
+}
 .pg-assistant-who {
   position: relative;
   min-width: 0;

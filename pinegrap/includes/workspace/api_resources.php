@@ -7867,11 +7867,14 @@ function ws_api_change_field_present($type, $name, $field, $action, $item, $reco
     // record its chain has yet to make knows no old value.
     $from = ((($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+    $shown = ws_change_pair_show($type, $field, $item, 300, $record_id, $from, $action !== 'delete');
+
     return array(
         'name'       => $name,
         'label'      => (string) $field[2],
-        'from_shown' => $from ? ws_change_show($type, $name, $item['from'] ?? '', 300, $record_id) : null,
-        'to_shown'   => ($action === 'delete') ? null : ws_change_item_show($type, $item, 300, $record_id),
+        'from_shown' => $from ? $shown['from'] : null,
+        'to_shown'   => ($action === 'delete') ? null : $shown['to'],
     );
 }
 

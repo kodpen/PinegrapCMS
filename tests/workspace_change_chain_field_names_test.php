@@ -234,7 +234,7 @@ return array($tool($named)[0], $GLOBALS["asked"], $tool($made)[0],
 	pg_assert_same(array(null, '0'), array_slice($ran['out'], 3), 'nor has it over the API, where it read as nought');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	require_once(__DIR__ . '/helpers/source_reader.php');
-	pg_assert_contains("isset(\$item['from'])) || (\$action === 'delete') ? ws_change_show(", pg_test_function_source('ws_changes_map'), 'nor on its card');
+	pg_assert_contains("isset(\$item['from'])) || (\$action === 'delete'), \$action !== 'delete')", pg_test_function_source('ws_changes_map'), 'nor on its card');
 }
 
 // A card told in a later turn, or read back: a step of a chain is a row like

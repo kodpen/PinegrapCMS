@@ -360,6 +360,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
     $form_id = ws_change_is_submission($type) ? ws_change_form_id_of(array('record_id' => $record_id), array_column((array) $list, 'to', 'name')) : 0;
 
     foreach (array_slice(array_values((array) $list), 0, WS_CHANGE_TOLD_FIELDS) as $item) {
@@ -376,7 +377,7 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
 
         // A submission's answers by their labels, as its card's rows.
         if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
-            foreach (ws_change_answer_rows((string) $action, $item, $form_id) as $answer) {
+            foreach (ws_change_answer_rows((string) $action, $item, $form_id, WS_CHANGE_TOLD_VALUE) as $answer) {
                 $out[] = array('field' => $name, 'label' => $answer['label']) + (($action === 'update') ? array('from' => $answer['from']) : array()) + array('to' => $answer['to']);
             }
 
@@ -386,12 +387,15 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         $row = array('field' => ws_change_field_called($type, $name), 'label' => (string) $field[2]);
 
         // A step on a record its chain has yet to make knows no old value.
-        if (($action === 'update') && ($field[3] !== '') && isset($item['from'])) {
-            $row['from'] = ws_change_show($type, $name, $item['from'] ?? '', WS_CHANGE_TOLD_VALUE, (int) $record_id);
+        $had = ($action === 'update') && ($field[3] !== '') && isset($item['from']);
+        $shown = ws_change_pair_show($type, $field, $item, WS_CHANGE_TOLD_VALUE, (int) $record_id, $had);
+
+        if ($had) {
+            $row['from'] = $shown['from'];
         }
 
         $row['to'] = empty($item['new'])
-            ? ws_change_item_show($type, $item, WS_CHANGE_TOLD_VALUE, (int) $record_id)
+            ? $shown['to']
             : 'new:' . implode(', new:', (array) $item['new']);
         $out[] = $row;
     }
