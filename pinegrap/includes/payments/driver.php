@@ -1326,6 +1326,7 @@ function pg_payment_call($key, $operation, $args = array())
     pg_payment_keep_record($key, $operation, $answer);
 
     if (($priced !== array()) && $answer['success'] && in_array($answer['status'], array('paid', 'authorized', 'pending'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
         pg_base_move_order_keep($returned, $priced);
     }
 

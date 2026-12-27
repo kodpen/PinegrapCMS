@@ -2106,6 +2106,8 @@ function ws_wtable_options_convert_cells($column, $options)
     $type = is_array($column) ? (string) ($column['type'] ?? '') : '';
 
     if (($type === 'status') && is_array($options)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
         return isset($options['choices']) && !empty(ws_wtable_choices_removed($column['options']['choices'] ?? array(), $options['choices']));
     }
 

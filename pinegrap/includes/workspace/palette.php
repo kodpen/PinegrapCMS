@@ -590,6 +590,8 @@ function ws_palette_record_type($types, $query)
     $words = explode(' ', trim((string) $query), 2);
 
     if ((count($words) === 2) && (trim($words[1]) !== '')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
         $prefix = ws_lower($words[0]);
 
         foreach ($types as $key => $info) {
@@ -676,6 +678,8 @@ function ws_palette_people_order($people, $members)
     $keys = array();
     // "{" sorts after every lower-case letter, so "c{" stands between c and d.
     $letters = array('ç' => 'c{', 'ğ' => 'g{', 'ı' => 'h{', 'ö' => 'o{', 'ş' => 's{', 'ü' => 'u{', 'â' => 'a', 'î' => 'i', 'û' => 'u');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
     foreach ($people as $index => $person) {
         $keys[$index] = array(isset($members[(int) $person['id']]) ? 0 : 1, strtr(ws_lower((string) $person['name']), $letters), $index);
@@ -768,6 +772,8 @@ function ws_palette_people($viewer, $query, $channel_id, $limit)
  */
 function ws_palette_commands($query, $viewer = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $typed = ws_lower((string) $query);
     $folded = ws_command_fold((string) $query);
     $out = array();
@@ -827,6 +833,8 @@ function ws_palette_commands($query, $viewer = null)
  */
 function ws_palette_create_matches($query, $words)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $typed = array_values(array_filter(preg_split('/\s+/u', ws_command_fold(trim((string) $query))), 'strlen'));
     $known = array_values(array_filter(preg_split('/\s+/u', ws_command_fold((string) $words)), 'strlen'));
 

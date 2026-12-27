@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
 function test_workspace_agent_channel_mode_is_cleaned()
 {

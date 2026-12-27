@@ -37,6 +37,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_help.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_site_card.php');

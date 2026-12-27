@@ -72,6 +72,7 @@ function pg_dashboard_v2_card_notes($user, $period, $compare)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $note_url = $base . 'workspace_notes.php?note=';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return array('status' => 'success', 'data' => array(
         'rows'     => pg_dashboard_v2_notes_rows(ws_notes_latest($viewer, PG_DASHBOARD_V2_NOTES_SHOWN), $note_url, PG_DASHBOARD_V2_NOTES_SHOWN),
         'shown'    => PG_DASHBOARD_V2_NOTES_SHOWN,

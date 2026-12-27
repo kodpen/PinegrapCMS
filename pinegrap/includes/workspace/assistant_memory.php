@@ -54,6 +54,10 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
 
     $running = $claude ? null : ws_model_running();
 
+    if ($running) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+    }
+
     if ($running && !ws_model_test_passed('model:' . (int) $running['id'])) {
         return null;
     }

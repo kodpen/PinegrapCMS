@@ -34,6 +34,9 @@ $shop = json_decode((string) $argv[1], true);
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PG_ERP_ENTRY', true);
+// The files of the ERP it reads are named below, the rest is stood in for.
+require __DIR__ . '/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/erp/bootstrap.php'));
 define('PG_API_PANEL', true);
 define('ERP_ENABLED', true);
 define('ECOMMERCE', true);

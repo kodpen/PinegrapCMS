@@ -227,6 +227,9 @@ function ws_record_site_seen(&$state, $kind, $id)
  */
 function ws_record_site_reader($row, $asker, $kind)
 {
+    // First, as whoever goes on after an answer names its functions.
+    ws_report_ai_api_load();
+
     $info = ws_record_site_kind_info();
 
     if (!isset($info[$kind])) {
@@ -236,8 +239,6 @@ function ws_record_site_reader($row, $asker, $kind)
     if (!empty($row) && !ws_report_ai_channel_passes(ws_report_ai_request_channel($row))) {
         return array('error' => 'Site records are not read for a channel closed to the assistant.');
     }
-
-    ws_report_ai_api_load();
 
     $owner = api_load_owner((int) $asker['id']);
 

@@ -471,6 +471,10 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
         }
     }
 
+    // Of the API the scopes and the times its rows are told with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
     $contacts = array();
 
     if ($ids && ws_event_contacts_ready()) {
@@ -522,6 +526,8 @@ function ws_ai_module_reads_memory($row, $asker, $args)
         || (($channel_id !== (int) ($here['id'] ?? 0)) && !ws_assistant_memory_elsewhere($place))) {
         return array('error' => 'Name a channel the person who asked may read, with of_id.');
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
 
     $terms = ws_memory_search_terms(is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
     $out = array();
@@ -660,6 +666,10 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $drafts = ws_ai_draft_reads_asked($row, $args);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $query = $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params);
+    if (!empty($row['whole_rows'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
+    }
+
     $done = empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, $query) : ws_side_read_whole($run, $query, $one ? array() : (array) ($route['params'] ?? array()));
 
     // A read of no record (the asker's meeting link) says the route's own

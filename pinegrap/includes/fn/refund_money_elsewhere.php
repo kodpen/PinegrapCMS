@@ -443,6 +443,7 @@ function pg_refund_elsewhere_cancel($order_id)
  */
 function pg_refund_elsewhere_money($amount, $currency)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $text = erp_money_out_currency((int) $amount, $currency);
     $code = strtoupper(trim((string) $currency));
 
@@ -633,6 +634,7 @@ function pg_refund_elsewhere_log($order_number, array $found, $log_user = '', $f
 
     $app = function_exists('api_current_app') ? api_current_app() : null;
     $user_id = is_array($app) ? (int) ($app['owner']['id'] ?? 0) : (defined('USER_ID') ? (int) USER_ID : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $freed = erp_refund_elsewhere_free($takes, (string) $order_number, $user_id, null, $log_user);
 
     if (!$freed['success']) {

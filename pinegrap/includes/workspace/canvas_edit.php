@@ -407,6 +407,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
 
         // A 3D drawing, and what stands on its things (canvas_ai_design3d.php).
         if ($drawings !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
             $step = ws_canvas_design3d_step($doc, $op, array_slice($operations, 0, $i), $drawings);
 
             if (!is_array($step)) {
@@ -461,6 +462,7 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             }
 
             if (isset($made['words'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split_words.php');
                 $words = ws_canvas_words_join($words, $made['words']);
             }
 

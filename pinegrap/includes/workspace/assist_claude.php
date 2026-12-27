@@ -228,6 +228,10 @@ function ws_assist_claude_brief($row, $as = null)
 
     $assistant = $as ? (string) $as['assistant'] : 'claude';
     $app_id = $as ? (int) $as['app_id'] : (int) ws_claude_config()['app_id'];
+    if (!$as || ($app_id > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    }
+
     $token = (!$as || ($app_id > 0)) ? ws_assist_job_token($job, $app_id) : '';
     $readable = $as ? call_user_func($as['readable'], $actor) : ws_assist_claude_readable($actor);
 

@@ -43,7 +43,7 @@ function pg_test_old_file_request($name, $opens, $signed_in = false, $kept = tru
 		function check_edit_access($f) { global $log; $log["asked"][] = "edit"; return false; }
 		function pg_record_file_designed_access() { global $log; $log["asked"][] = "designed"; return ' . var_export($opens === 'visitor', true) . '; }
 		function pg_record_file_own_access() { global $log; $log["asked"][] = "own"; return ' . var_export($opens === 'sender', true) . '; }
-		require PG_FUNCTIONS_DIR . "/includes/fn/record_old_file.php";
+		eval(preg_replace(array("/^<\?php/", "/^\s*require_once\(.*$/m"), "", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/record_old_file.php")));
 		register_shutdown_function(function () { global $log; $log["status"] = http_response_code(); echo json_encode($log); });
 		$_GET = array("page" => ' . var_export($name, true) . ', "w" => "400");
 		ob_start(); pg_record_old_file_send(' . var_export($name, true) . '); ob_end_clean();
@@ -101,7 +101,7 @@ function pg_test_old_file_replaced($old_id, $new_id, $attachment = true)
 		function db_values($sql) { return array(); }
 		function db_value($sql) { return (strpos($sql, "attachment = \'1\'") !== false) && ' . var_export($attachment, true) . ' ? "old.jpg" : null; }
 		require PG_FUNCTIONS_DIR . "/includes/fn/record_old_address.php";
-		require PG_FUNCTIONS_DIR . "/includes/fn/record_old_file.php";
+		eval(preg_replace(array("/^<\?php/", "/^\s*require_once\(.*$/m"), "", file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/record_old_file.php")));
 		pg_record_old_file_replaced(1, 7, ' . (int) $old_id . ', ' . (int) $new_id . ');
 		echo json_encode($written);';
 

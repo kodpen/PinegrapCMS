@@ -452,6 +452,8 @@ function ws_wtable_link_import_rows($viewer, $columns)
 {
     $out = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ((array) $columns as $column_id => $column) {
         $table_id = ws_wtable_link_table($column);
 

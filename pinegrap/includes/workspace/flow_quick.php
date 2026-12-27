@@ -382,6 +382,8 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
 
     $first_off = null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     foreach ($recipe['fits'] as $fit) {
         $any = ($fit === 'record');
         $event = (strpos($fit, 'event:') === 0) ? substr($fit, 6) : '';
@@ -438,6 +440,8 @@ function ws_flow_quick_unusable_reason($code)
 
     require_once(__DIR__ . '/flow_quick_assist.php');
     $reason = ws_flow_quick_assist_reason($code);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     return ($reason !== '') ? $reason : ws_flow_template_unusable_reason($code);
 }

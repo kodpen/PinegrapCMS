@@ -10,7 +10,7 @@ Their mapping knows no language: `İ` becomes `i` + U+0307 and `I` becomes `i`, 
 - `ws_fold($text)` in `includes/workspace/commands.php`, next to `ws_lower()`, calls the panel lists' `pg_list_search_fold()` (loaded in every request): `İ`, `I`, `ı` become `i`, then `mb_strtolower()`. All four are one, so "ISTANBUL" finds "İstanbul" too.
 - Every character maps to exactly one, so a position in the folded text is the position in the original: `ws_text_position($haystack, $needle)` returns that character offset (or `false`; an empty needle is 0), `ws_text_contains()` is its boolean.
 - `ws_lower()` stays for what must keep `ı` and `i` apart (command names, sort order); a search uses `ws_fold()`.
-- `includes/workspace/bootstrap.php` loads `commands.php`: every workspace file has it.
+- Who folds a text requires `commands.php` (`workspace-files-apart.md`).
 
 ## Who calls it?
 - Ctrl+K palette (`palette.php`): `ws_palette_snippet()` cuts its excerpt at `ws_text_position()`, the channel filter (name, topic) and the people filter (name, username).

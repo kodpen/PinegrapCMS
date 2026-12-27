@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
 
 function test_workspace_personal_plan_card_roadmaps()
@@ -108,7 +109,7 @@ function test_workspace_personal_plan_contact_guards()
 	pg_assert_false(strpos($module, 'INSERT INTO ws_personal_plans') !== false, 'a copy writes nothing: the drawer saves it');
 
 	$history = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
-	pg_assert_contains("&& (\$viewer['history_plans'] ?? true)) {", $history, 'the history reads plans unless told not to');
+	pg_assert_contains("if (\$viewer['history_plans'] ?? true) {", $history, 'the history reads plans unless told not to');
 
 	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_customer.php');
 	pg_assert_contains("\$viewer['history_plans'] = false;", $api, 'the API\'s history never reads a plan');

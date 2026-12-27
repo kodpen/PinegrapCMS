@@ -661,9 +661,11 @@ function ws_assist_diff_context($viewer, $change_id)
     }
 
     $entries = ws_assist_decide_entries($viewer, $job, $entries);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
     // A trial's proposal has no card: its entry is read by its request,
     // and it is shown as a trial's (assist_trial.php).
-    if (function_exists('ws_assist_trial_is') && ws_assist_trial_is($job)) {
+    if (ws_assist_trial_is($job)) {
         $change['status'] = 'trial';
         $entries = ws_assist_trial_entries($viewer, $change);
     }
