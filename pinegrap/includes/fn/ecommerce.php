@@ -2953,11 +2953,11 @@ function pg_ship_to_active_sql()
 
 // Whether a line coming back from "saved for later" joins the line the cart
 // already holds of the same product, as a second add does. A line with
-// answers of its own (a product form, gift card recipients, a payment
-// schedule) and an offer's gift stay lines of their own. Pure.
+// answers of its own (a product form, its own or a set's part's, gift card
+// recipients, a payment schedule) and an offer's gift stay lines of their own. Pure.
 function pg_cart_restore_joins($line)
 {
-    foreach (array('added_by_offer', 'form', 'gift_card', 'recurring') as $own) {
+    foreach (array('added_by_offer', 'form', 'part_form', 'gift_card', 'recurring') as $own) {
         if ((int) ($line[$own] ?? 0) !== 0) {
             return false;
         }
@@ -3126,6 +3126,12 @@ function pg_cart_restore_line($order_item_id)
     }
 
     $into = 0;
+
+    if (pg_bundles_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        list($joins, $where) = pg_bundle_part_asks_sql();
+        $line['part_form'] = db_value("SELECT COUNT(*) FROM product_bundle_items " . $joins . " WHERE (product_bundle_items.bundle_id = '" . (int) $line['product_id'] . "') AND " . $where);
+    }
 
     if (pg_cart_restore_joins($line)) {
         $into = (int) db_value("SELECT id FROM order_items

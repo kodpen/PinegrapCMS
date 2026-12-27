@@ -282,7 +282,8 @@ function pg_sw_list_period_rows($periods)
 // rows), 'cart.item_form_field_options' => array(field key => rows)).
 // $items: the cart widget's items, a line with a product form with 'form'
 // (_pg_cart_item_form_blocks()). A block's key is the item id times 1000
-// plus its number, a field's the block's key and its place in three digits,
+// plus its number, or the block's own (a part of a set,
+// pg_bundle_item_part_form_blocks()), a field's the block's key and its place in three digits,
 // so keys stay digits. An information field without label or text gives no
 // row. Raw values but the information and a pick list's choices, which are
 // markup: the pass escapes the rest once.
@@ -294,7 +295,7 @@ function pg_sw_list_cart_form_rows($items)
         $id = isset($item['item_id']) ? (int)$item['item_id'] : 0;
         if ($id <= 0) continue;
         foreach ($item['form'] as $b) {
-            $key = (string)($id * 1000 + (int)$b['number']);
+            $key = (string)($b['key'] ?? $id * 1000 + (int)$b['number']);
             $out['cart.item_forms'][$id][] = array(
                 '__form_key'        => $key,
                 '__form_name'       => (string)$b['legend'],

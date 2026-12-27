@@ -1574,6 +1574,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
         // No picture whose file was deleted, asked once for the cart.
         if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        // part_forms: the forms the parts of a set ask.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        foreach (pg_bundle_order_part_forms($order_id) as $_part_line => $_part_forms) {
+            foreach (array_keys(array_column((array)$rows, 'item_id'), $_part_line) as $_ri) $rows[$_ri]['part_forms'] = $_part_forms;
+        }
         if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
@@ -1634,6 +1639,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         (string)$r['form_quantity_type'],
                         $cart_form_name !== '' ? (string)lang($cart_form_name) : ''
                     );
+                }
+                // The forms of a set's parts after its own.
+                if (!empty($r['part_forms'])) {
+                    $form_blocks = array_merge($form_blocks, pg_bundle_item_part_form_blocks($r));
+                }
+                if ($form_blocks) {
                     // A field the last save refused shows its message.
                     $form_blocks = _pg_cart_item_form_mark_errors($form_blocks, $_pg_cart_lf_snapshot->field_errors());
                     $form_data_html = _pg_render_cart_item_form_html((int)$r['item_id'], $form_blocks, $cart_form_id);
