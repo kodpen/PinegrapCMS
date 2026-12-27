@@ -319,7 +319,10 @@ function why($row, $reader = null) { return ws_request_place(ws_ai_request_row($
 function stopped($row) { try { ws_api_request_place_stop(ws_ai_request_row($row['id'])); return ''; } catch (Stopped $stop) { return $stop->getMessage(); } }
 PHP;
 
-	$load = "\neval(" . var_export(str_replace('mysqli_affected_rows(db::$con)', 'affected()', $sources), true) . ");\n"
+	// The scenario stands in for what the requests ask of api_resources.php.
+	$load = "\nrequire_once(" . var_export(__DIR__ . '/helpers/stand_in_files.php', true) . ");\n"
+		. "pg_test_stand_in_files(array('/includes/workspace/api_resources.php'));\n"
+		. "eval(" . var_export(str_replace('mysqli_affected_rows(db::$con)', 'affected()', $sources), true) . ");\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');\n"
 		. "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/rows_ahead.php');\n";
 

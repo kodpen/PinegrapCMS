@@ -750,6 +750,8 @@ function ws_api_canvases_create($params)
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     // The words posted with it ask as a message's do: a person's, or an
     // application's, which wake only the registry's agents.
     if (function_exists('ws_message_ask_written')) {

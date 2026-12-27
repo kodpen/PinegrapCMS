@@ -851,6 +851,8 @@ function ws_assist_api_job_access($viewer, $job)
 
     $run = ((int) $job['run_id'] > 0) ? ws_flow_run_for($viewer, (int) $job['run_id']) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+
     if ($run && ws_api_flow_run_reachable($viewer, $run['flow'], $run)) {
         return ((string) $run['access'] === 'edit') ? 'edit' : 'read';
     }

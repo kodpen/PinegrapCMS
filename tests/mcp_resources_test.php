@@ -44,6 +44,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/resources.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 // The routes a caller holding these scopes may use, by tool name, from the
 // Workspace's real route table, as pg_mcp_routes() builds them in a request.

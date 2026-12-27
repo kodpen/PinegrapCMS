@@ -1531,6 +1531,8 @@ function ws_api_wtables_import($params)
     if ($file_id > 0) {
         $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1, $encoding);
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         ws_api_note_or_404($viewer, $note_id);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
@@ -2385,6 +2387,8 @@ function ws_api_wtable_flow($params)
     if (!$result['ok']) {
         ws_api_wtable_flow_refused($result);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
 
     api_ok($answer($result, ws_api_flow_answer($viewer, $result['flow_id'])), 201);
 }

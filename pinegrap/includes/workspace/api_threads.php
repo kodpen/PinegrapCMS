@@ -54,6 +54,8 @@ function ws_api_thread_present($viewer, $thread, $channel, $present = null)
         $people[] = array('user_id' => (int) $person['id'], 'name' => (string) $person['name']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return array(
         'id'              => (int) $present['id'],
         'channel_id'      => (int) $present['channel_id'],
@@ -776,6 +778,8 @@ function ws_api_scheduled_messages_send($params)
         api_fail_not_found(lang('Message'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $posted, ws_refs_resolve($viewer, ws_tokens($posted['body']))));
 }
 
@@ -934,6 +938,8 @@ function ws_api_channel_status_post($params)
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
 }
 
@@ -1059,6 +1065,8 @@ function ws_api_note_version_time($saved_full)
  */
 function ws_api_note_version_present($viewer, $note_id, $entry, $full = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return array(
         'id'       => (int) $entry['id'],
         'note_id'  => (int) $note_id,
@@ -1098,6 +1106,8 @@ function ws_api_note_versions_note($params)
     if (!function_exists('ws_note_versions_ready') || !ws_note_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);

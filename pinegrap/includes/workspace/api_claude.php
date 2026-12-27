@@ -681,7 +681,7 @@ function ws_api_claude_request_for_caller($viewer, $id)
  */
 function ws_api_is_claude()
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_caller.php');
     return function_exists('ws_claude_schema_ready') && ws_claude_schema_ready()
         && (ws_claude_config()['app_id'] > 0) && (ws_api_app_id() === (int) ws_claude_config()['app_id'])
         && (!function_exists('api_current_device') || (api_current_device() === null));
@@ -1239,6 +1239,8 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_requests_read.php');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     return array(
         'id'               => (int) $row['id'],
@@ -3154,7 +3156,7 @@ function ws_api_claude_talk_canvas_stop($channel_id)
     }
 
     if ($device) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_caller.php');
     }
 
     // The newest open request of the talk this caller may work on: the
@@ -3703,6 +3705,8 @@ function ws_api_channel_context($params)
     $transcript = function ($row) use ($heard) {
         return isset($heard[(int) $row['file_id']]) ? ws_voice_transcript_clean($heard[(int) $row['file_id']]) : null;
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     // The copies the forwards among them carry.
     $forwards = ws_api_message_forwards_map($viewer, array_column(array_merge($rows, $decided, $about ? array($about) : array()), 'id'));
