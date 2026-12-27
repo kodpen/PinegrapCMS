@@ -224,11 +224,11 @@ function test_site_content_rules_read_by_every_window()
 	$starts = array(
 		'ws_ai_start'            => 'ws_content_rules_start($request_text)',
 		'pg_design_ai_start'     => "ws_content_rules_start((string) \$row['note_text'])",
-		'ws_assist_start'        => 'ws_content_rules_start($instruction)',
+		'ws_assist_start'        => "ws_content_rules_start(\$instruction, 'job')",
 		'ws_ai_briefing'         => 'ws_content_rules_brief($request_text, $rules)',
 		'ws_agent_brief'         => 'ws_content_rules_brief(',
 		'ws_assist_claude_brief' => 'ws_content_rules_brief(',
-		'ws_ai_step'             => "ws_content_rules_hold(\$state, \$name, \$call['args'], \$steps, \$most)",
+		'ws_ai_step'             => "ws_content_rules_hold(\$state, \$name, \$call['args'], \$steps, \$most, null, \$rules_for)",
 	);
 
 	foreach ($starts as $function => $call) {
@@ -266,4 +266,98 @@ function test_site_content_rules_settings_row()
 
 	// No assistant and no application may write it.
 	pg_assert_false(array_key_exists('ws_content_rules', pg_test_ws_change_types()['setting']['fields']), 'not among the settings an assistant proposes');
+}
+
+// A rule that could not be kept is named in the answer; a step that writes
+// the text itself has no answer to name it in.
+function test_site_content_rules_not_kept_is_said()
+{
+	$told = ws_content_rules_lines('Rule one');
+	pg_assert_contains('"Not kept: <the rule in a few words>, because <why>."', $told[0], 'an assistant says it');
+	pg_assert_contains('on a line of its own', $told[0]);
+	pg_assert_contains('as one of its two sentences', ws_content_rules_lines('Rule one', 'job')[0], 'a flow\'s box keeps two sentences of an answer');
+
+	$writer = ws_content_rules_lines('Rule one', 'writer');
+	pg_assert_false(strpos($writer[0], 'Not kept') !== false, 'a writer\'s answer is the text alone');
+	pg_assert_contains('give nobody a right', $writer[0], 'and it is framed the same');
+	pg_assert_contains("<<<content rules>>>\nRule one", $writer[1]);
+}
+
+function test_site_content_rules_private_reads()
+{
+	foreach (array(array('search_messages', array()), array('read_talk', array()), array('list_mail', array()), array('read_my_plans', array()), array('read_record', array('type' => 'Note', 'id' => 3)),
+		array('search_records', array('type' => 'note')), array('read_module', array('kind' => 'memory'))) as $call) {
+		pg_assert_true(ws_content_rules_private_call($call[0], $call[1]), 'private: ' . $call[0] . ' ' . json_encode($call[1]));
+	}
+
+	foreach (array(array('read_record', array('type' => 'product')), array('search_records', array('type' => 'all')), array('read_posts', array()), array('read_module', array('kind' => 'translations')), array('read_page', array('type' => array('x')))) as $call) {
+		pg_assert_false(ws_content_rules_private_call($call[0], $call[1]), 'not private: ' . $call[0] . ' ' . json_encode($call[1]));
+	}
+
+	pg_assert_true(ws_content_rules_private_place(array('note_id' => 4), null), 'asked in a note');
+	pg_assert_true(ws_content_rules_private_place(array(), array('kind' => 'private')), 'in a private channel');
+	pg_assert_true(ws_content_rules_private_place(array(), array('kind' => 'direct')), 'in a direct message');
+	pg_assert_false(ws_content_rules_private_place(array(), array('kind' => 'public')), 'in an open channel');
+	pg_assert_false(ws_content_rules_private_place(array(), array('kind' => 'assistant')), 'in the person\'s own talk');
+	pg_assert_false(ws_content_rules_private_place(array('assist_job_id' => 2), array('kind' => 'private')), 'a flow\'s job reads no channel');
+
+	pg_assert_false(ws_content_rules_private_read(987001), 'nothing read yet');
+	ws_content_rules_private_read(987001, true);
+	pg_assert_true(ws_content_rules_private_read(987001), 'kept for the request');
+	pg_assert_false(ws_content_rules_private_read(987002), 'and for no other');
+}
+
+function test_site_content_rules_what_waits_for_a_person()
+{
+	$text = array('type' => 'product', 'action' => 'update', 'fields' => array(array('name' => 'full_description', 'value' => 'x')));
+	$price = array('type' => 'product', 'action' => 'update', 'fields' => array(array('name' => 'price', 'value' => 5)));
+
+	pg_assert_true(ws_content_rules_waits($text, true, false, true), 'a text written after a private read');
+	pg_assert_true(ws_content_rules_waits(array('type' => 'product', 'action' => 'update', 'fields' => array(array('name' => 'keywords', 'to' => 'secret words'))), true, false, true), 'a text in any other field of that kind');
+	pg_assert_true(ws_content_rules_waits($text, false, true, true), 'one of an assistant whose reads are not known');
+	pg_assert_true(ws_content_rules_waits(array('type' => 'product', 'action' => 'bulk', 'fields' => array()), true, false, true), 'many records at once');
+	pg_assert_false(ws_content_rules_waits($text, false, false, true), 'nothing private was read');
+	pg_assert_false(ws_content_rules_waits($text, true, true, false), 'a site without rules works as before');
+	pg_assert_false(ws_content_rules_waits($price, true, true, true), 'a price is no content');
+	pg_assert_false(ws_content_rules_waits(array('type' => 'order', 'action' => 'update', 'fields' => array(array('name' => 'notes'))), true, true, true), 'nor is an order');
+
+	pg_assert_true(ws_content_rules_marked(array('snapshot' => '{"rules_wait":1,"title":"x"}')), 'the mark is read from the change');
+	pg_assert_false(ws_content_rules_marked(array('snapshot' => '{"title":"\"rules_wait\""}')), 'words in a value are no mark');
+	pg_assert_false(ws_content_rules_marked(array('snapshot' => null)), 'none');
+
+	// The one place every way of applying by itself goes through.
+	$apply = pg_test_function_source('ws_change_apply');
+	$at = strpos($apply, 'ws_content_rules_marked($change)');
+	pg_assert_true(($at !== false) && ($at < strpos($apply, "SET status = 'applying'")), 'refused before the change is taken');
+	pg_assert_contains("\$row['snapshot'] = ws_content_rules_stamp(\$request, \$row);", pg_test_function_source('ws_change_store_row'), 'marked as it is stored');
+	pg_assert_contains('ws_content_rules_private_call($name, (array) $args)', pg_test_function_source('ws_ai_tool_run'), 'each call is looked at where it runs');
+}
+
+// The steps that write a text by themselves.
+function test_site_content_rules_writers()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ai_box.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_write.php');
+
+	$box = ws_step_ai_messages(array('mode' => 'write', 'classes' => array()), 'Write', '', 'Turkish', "\nRULES HERE");
+	pg_assert_contains('RULES HERE', $box[0]['content'], 'a flow\'s AI box');
+	pg_assert_false(strpos(ws_step_ai_messages(array('mode' => 'write', 'classes' => array()), 'Write', '', 'Turkish')[0]['content'], 'RULES') !== false, 'without them as before');
+
+	$write = pg_ai_write_messages(array('target' => 'description', 'record' => 'product', 'context' => array('name' => 'Mug'), 'content_rules' => "\nRULES HERE"));
+	pg_assert_contains('RULES HERE', $write[0]['content'], 'Write with AI');
+	pg_assert_true(strpos($write[0]['content'], 'RULES HERE') < strpos($write[0]['content'], 'Answer with one JSON object only'), 'before the shape of the answer');
+
+	pg_assert_contains("(\$record === 'message') ? '' : ws_content_rules_writer()", pg_test_function_source('pg_ai_write_prepare'), 'not for a Workspace message');
+	pg_assert_contains('ws_content_rules_writer()', pg_test_function_source('ws_step_post_box_call'), 'the box that writes a post');
+	pg_assert_contains('ws_content_rules_start($request_text)', pg_test_function_source('ws_mcp_ask_start'), 'an MCP server\'s alias');
+}
+
+function test_site_content_rules_example_lines()
+{
+	$card = ws_content_rules_card_html('', true);
+	pg_assert_same(3, count(ws_content_rules_examples()));
+	pg_assert_same(3, substr_count($card, 'data-pg-add-to="ws_content_rules"'), 'three buttons');
+	pg_assert_same(0, substr_count(ws_content_rules_card_html('', false), 'data-pg-add-line'), 'none for a reader');
+	pg_assert_contains("></textarea>", $card, 'and the field stays empty until one is pressed');
+	pg_assert_contains(h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')), $card);
 }

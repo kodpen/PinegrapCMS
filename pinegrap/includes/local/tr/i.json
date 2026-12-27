@@ -1933,6 +1933,7 @@
     "It is running already, or it cannot run any more.": "Zaten çalışıyor ya da artık çalıştırılamaz.",
     "It is safe to enable Secure Mode.": "Güvenli Modu etkinleştirmek güvenlidir.",
     "It is scheduled to be published on {var:1}.": "{var:1|c} yayınlanması planlanıyor.",
+    "It is sent to the assistants' providers: do not write a password or anything secret here.": "Asistanların sağlayıcılarına gönderilir: buraya parola ya da gizli bir şey yazmayın.",
     "It is set back to incomplete. Nothing is sent.": "Tamamlanmamışa geri alınır. Hiçbir şey gönderilmez.",
     "It is set up in Workspace Settings, Pinegrap AI.": "Çalışma Alanı Ayarları, Pinegrap AI bölümünde kurulur.",
     "It is set up with an address the site gives. What you write goes to that address.": "Sitenin verdiği bir adresle kurulur. Yazdıklarınız o adrese gider.",

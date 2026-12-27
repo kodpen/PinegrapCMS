@@ -15260,6 +15260,27 @@ var pgSettingsModal = (function () {
             review();
         }, true);
 
+        // A button that adds an example line to a text field of the pane
+        // (data-pg-add-line, data-pg-add-to: the field's id). A line that
+        // stands there already is not added again.
+        document.addEventListener('click', function (event) {
+            var button = (event.target && event.target.closest) ? event.target.closest('[data-pg-add-line]') : null;
+            var field = button ? document.getElementById(button.getAttribute('data-pg-add-to')) : null;
+
+            if (!field) {
+                return;
+            }
+
+            var line = button.getAttribute('data-pg-add-line');
+
+            if (field.value.split('\n').indexOf(line) < 0) {
+                field.value = field.value.replace(/\s+$/, '') + (field.value.trim() ? '\n' : '') + line;
+                window.pgSettingsAdopt([field]);
+            }
+
+            field.focus();
+        });
+
         // The browser announces a person's own edit of a field -- a key, a
         // paste, a drop, an input method -- with a trusted beforeinput that
         // names its inputType; a fill raises none. That field's next change

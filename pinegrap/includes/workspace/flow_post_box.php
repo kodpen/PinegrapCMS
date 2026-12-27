@@ -646,9 +646,10 @@ function ws_step_post_box_parts($prompt, $values)
  * @param string  $language the site's language name
  * @param string  $today    YYYY-MM-DD
  * @param string  $refused
+ * @param string  $rules    ws_content_rules_writer()
  * @return array chat messages
  */
-function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '')
+function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
     $fills = array();
@@ -678,7 +679,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
-        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer'));
+        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
 
     $user = trim($prompt)
         . ((trim($text) !== '') ? "\n\n" . pg_ai_data_block('values', $text) : '')
@@ -879,8 +880,9 @@ function ws_step_post_box_call($step, $run, $node)
         return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $reply = pg_ai_chat(ws_step_post_box_messages($ready['home'], $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
-        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? '')), array(
+        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));
