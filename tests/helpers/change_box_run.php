@@ -102,6 +102,7 @@ function ws_change_show($type, $name, $value, $most) { return (string) $value; }
 function ws_change_source($source) { }
 function ws_change_notice_lines($done) { return array(); }
 function ws_order_booking_unasked($fields, $asked) { return $fields; }
+function ws_order_restock_unasked($fields, $asked) { return $fields; }
 function ws_off_sale_facts_after($type, $action, $record, $values, $done) { return array(); }
 function ws_off_sale_said($facts) { return ''; }
 function ws_off_sale_text($facts) { return ''; }
