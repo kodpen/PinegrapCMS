@@ -108,6 +108,50 @@ function test_edocument_api_hand_over_fails()
 	pg_assert_same('sent', $steps[4]['answer']['data']['status'], 'asking after it settles it');
 }
 
+// A hand-over that ended without an answer, or whose process died in the
+// middle: GİB may have the document, so the next press asks first.
+function test_edocument_hand_over_without_an_answer()
+{
+	foreach (array('submit lost', 'submit died') as $fault) {
+		$steps = edocument_api_run(array(array('fault', $fault), array('send', array('hand_over' => true)), array('fault', ''), array('get'),
+			array('send', array('hand_over' => true)), array('send', array('hand_over' => true), true), array('send', array('hand_over' => true, 'confirm_unclear' => true))),
+			array('invoice' => array('edoc_status' => 'created', 'edoc_provider' => 'isbasi', 'edoc_external_id' => '1966')));
+
+		pg_assert_same(array('created', true), array($steps[1]['row']['edoc_status'], strpos($steps[1]['row']['edoc_error'], '[?]') === 0), $fault . ': the row says it was begun');
+		pg_assert_same(array(false, false), array($steps[3]['answer']['data']['can_hand_over'], strpos($steps[3]['answer']['data']['message'], '[?]')), $fault . ': the state says so, in words');
+		pg_assert_same(array(array(409, 'edocument_unclear'), array()), array(edocument_api_said($steps[4]), $steps[4]['asked']), $fault . ': not handed over again');
+		pg_assert_same(array(409, 'edocument_unclear'), edocument_api_said($steps[5]), $fault . ': the rehearsal too');
+		pg_assert_same(array(200, 'sent', false), array($steps[6]['answer']['status'], $steps[6]['row']['edoc_status'], strpos($steps[6]['row']['edoc_error'], '[?]')), $fault . ': once a person looked');
+	}
+
+	pg_assert_same('[?]', $steps[1]['answer']['message'], 'the mark is on the row before the provider is asked');
+}
+
+function test_edocument_hand_over_settled_by_its_status()
+{
+	$steps = edocument_api_run(array(array('send'), array('sql', "UPDATE erp_invoices SET edoc_error = '[?]'"), array('refresh'), array('send', array('hand_over' => true))), array('autosend' => 0));
+
+	pg_assert_same(array('created', false), array($steps[2]['row']['edoc_status'], strpos($steps[2]['row']['edoc_error'], '[?]')), 'the provider says it is still a draft');
+	pg_assert_same(200, $steps[3]['answer']['status'], 'so it is handed over without a question');
+}
+
+// The list and the order's steps call the functions and cannot confirm.
+function test_edocument_service_asks_by_itself()
+{
+	$draft = array('invoice' => array('edoc_status' => 'created', 'edoc_provider' => 'isbasi', 'edoc_external_id' => '1966', 'edoc_error' => '[?] timed out'));
+	list($asked, $sent) = edocument_api_run(array(array('service', 'submit'), array('service', 'submit', true)), $draft);
+	pg_assert_same(array(false, true, array(), '[?] timed out'), array($asked['answer']['success'], $asked['answer']['unclear'], $asked['asked'], $asked['row']['edoc_error']));
+	pg_assert_same(true, $sent['answer']['success']);
+
+	list($asked, $sent) = edocument_api_run(array(array('service', 'send'), array('service', 'send', true)), array('invoice' => array('edoc_status' => 'sending', 'updated_at' => time() - 1000)));
+	pg_assert_same(array(false, true, array(), 'sending'), array($asked['answer']['success'], $asked['answer']['unclear'], $asked['asked'], $asked['row']['edoc_status']), 'a send whose process died');
+	pg_assert_same(array(true, 1), array($sent['answer']['success'], $sent['held']));
+
+	$steps = edocument_api_run(array(array('fault', 'lost'), array('service', 'send'), array('fault', ''), array('service', 'send'), array('service', 'send', true)));
+	pg_assert_same(array(false, array(), 1), array($steps[3]['answer']['success'], $steps[3]['asked'], $steps[3]['held']), 'a send that got no answer');
+	pg_assert_same(true, $steps[4]['answer']['success']);
+}
+
 function test_edocument_api_refuses_before_the_provider()
 {
 	$cases = array(
