@@ -9,6 +9,13 @@ Files: `includes/workspace/bulk_reminders.php`, on the card of rows in `bulk_wor
 - `type` `erp_account`, `action` `update`, `operation` `run`, `value` `remind`, with `scope` `all` (the site finds the accounts with an overdue sales invoice) or `ids`. No filter, no fields.
 - `erp_account` is an ordinary bulk kind for fields too: the reminders are told apart by `operation` `run` alone (`ws_bulk_reminders_is()`).
 
+## Which words bring the rules of it to a request?
+- Without `erp_account` told, the reminder's rules are not in the tools, and the model made single cards or none (#22178). A reminder of what is owed is recognised by `ws_ai_change_kinds_reminds()` in `ai_change_kinds.php`: a word for reminding beside one for the invoice, the debt or who owes it, with and without Turkish marks. It puts the kind first, before the invoice and the customer.
+- Not for a reminder to the person ("bana", unless "bana borcu olan"), a task, a booking, an event, a cart or an order: the list of those words is at the head of the function. "fatura" or "hatırlatma" alone starts nothing.
+- An account by its name: `cariler`, `carisi`, `cari hesa…` in `ws_ai_change_kinds_words()`; never `cari` alone, which is also "current" (cari yıl).
+- Two sentences lead there from the tools without the words: the description of propose_bulk_change names the reminder, and the line on `remind` says that several accounts are one call.
+- The model leaves no account out on its own judgement (a name that looks like a test): the card lists it, the person unticks it.
+
 ## Who is left out, and who says so?
 - Each row is checked by the single reminder's own `ws_changes_input()` when proposed and again at the press, so both leave out the same accounts for the same reasons; the mail itself is written by the same sender.
 - A left-out account stands on the card under "Not proposed" with its reason, and goes to the assistant in `left_out`. With `scope` `all` an account whose invoices are put off or covered is found and stands there too; one with no overdue invoice, or whose only ones are paid counter sales, is not on the card.
