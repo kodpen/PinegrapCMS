@@ -604,7 +604,7 @@ function pg_rec_edit_title($record, $fields)
  */
 function pg_rec_edit_rights($user, $record)
 {
-    $may = pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || check_edit_access((int) $record['folder_id']));
+    $may = pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || pg_page_edit_access((int) $record['page_id'], (int) $record['folder_id']));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
     $approval_on = pg_content_proposals_on();
 

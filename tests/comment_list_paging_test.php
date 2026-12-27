@@ -36,7 +36,7 @@ function test_comment_list_paging_is_a_server_list_with_the_screens_gate()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/comment_list.php');
 	pg_assert_contains("((int) \$user['role'] === 3) && !no_acl_check(\$user['id'])", $source, 'a user without a folder to edit is refused, on every batch');
-	pg_assert_contains("check_edit_access(\$comment['page_folder']) == true", $source, 'and each row\'s folder is asked again');
+	pg_assert_contains("check_edit_access(\$folder) == true", $source, 'and each row\'s folder is asked again');
 }
 
 function test_comment_list_paging_filters()
@@ -54,11 +54,11 @@ function test_comment_list_paging_where_holds_the_folders()
 	$none = array('verified' => '', 'questions' => '');
 
 	pg_assert_same('(' . pg_form_reply_out_sql() . ')', pg_comment_list_where($none, true, null), 'every comment but the replies to a form');
-	pg_assert_contains(' AND (page.page_folder IN (4, 9))', pg_comment_list_where($none, true, array('4', 9)), 'the folders a user may edit');
-	pg_assert_contains(' AND (1 = 0)', pg_comment_list_where($none, true, array()), 'no folder is no comment, never all');
+	pg_assert_contains(' AND ((page.page_folder IN (4, 9)))', pg_comment_list_where($none, true, array('4', 9)), 'the folders a user may edit');
+	pg_assert_contains(' AND ((1 = 0))', pg_comment_list_where($none, true, array()), 'no folder is no comment, never all');
 
 	$where = pg_comment_list_where(array('verified' => 'no', 'questions' => 'unanswered'), true, array(4));
-	pg_assert_contains('(comments.verified_order_id = 0) AND (' . pg_product_question_unanswered_sql() . ') AND (page.page_folder IN (4))', $where, 'the filters narrow it together');
+	pg_assert_contains('(comments.verified_order_id = 0) AND (' . pg_product_question_unanswered_sql() . ') AND ((page.page_folder IN (4)))', $where, 'the filters narrow it together');
 }
 
 // The menu's codes and the headings name the same sorts, over the stored

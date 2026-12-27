@@ -308,7 +308,7 @@ function pg_comment_like_facts($comment_id)
         return $facts;
     }
 
-    if (check_view_access($page['page_folder'])) {
+    if (pg_page_view_access($comment['page_id'], $page['page_folder'])) {
         $thread = pg_comment_thread_verify((int) $comment['page_id'], $page['page_type'], $comment['item_type'], $comment['item_id']);
         $facts['may_read'] = !empty($thread['accept'])
             && ((string) $thread['item_type'] === (string) $comment['item_type'])

@@ -10,6 +10,8 @@ module: page_list, designer
 - `pg_page_judged_folder_sql($folder_ids)` a condition on the table `page` for a list; `pg_page_draft_judged_folders()` the map page id => folder of all drafts in one read, for a list that walks its rows (`$judged[$id] ?? $page_folder`). Neither reads per row.
 - A new list or picker of pages for a basic user takes one of these, never `page.page_folder IN (…)`.
 
+- Who may view a draft, and who works on its form's records: `designer/draft-view-access.md`.
+
 ## What of a draft without a folder to go to?
 No `page_drafts` row (a page moved in by hand), a folder that is gone, in the Recycle Bin or the Drafts folder itself: the top folder judges it, as Publish would send it there. A page of a design taken off the site has a row and follows it. With no Drafts folder on the site no page is a draft.
 

@@ -102,7 +102,7 @@ if ($page_id != 0) {
     $form_type_filter = pg_field_form_filter($form_type_identifier_id, $page_id, $page_type, $form_type);
     
     // validate user's access
-    if (check_edit_access($folder_id) == false) {
+    if (pg_page_edit_access($page_id, $folder_id) == false) {
         log_activity(lang(array('string'=>'access denied to edit field on {var:1} because user does not have access to modify folder that {var:1} is in','vars'=>$form_type_name )), $_SESSION['sessionusername']);
         output_error(lang('Access denied.'));
     }

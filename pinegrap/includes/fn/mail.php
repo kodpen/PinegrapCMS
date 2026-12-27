@@ -915,8 +915,8 @@ function send_comment_email_to_watchers($comment_id)
         // Only a watcher who may open the page right now is written to, by
         // the page's own view rule: the e-mail carries the comment's text. A
         // record view for signed-in visitors needs a login like a folder.
-        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages)), function ($user_id) use ($page_folder, $home_pages) {
-            return pg_comment_watcher_can_view($page_folder, $user_id) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages, $user_id));
+        $watchers = pg_comment_watchers_with_access($watchers, pg_comment_watcher_page_public(pg_page_is_draft($page_folder) ? 'private' : get_access_control_type($page_folder), ($item_type == 'submitted_form') ? pg_comment_record_view_access($page_id) : null) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages)), function ($user_id) use ($page_folder, $page_id, $home_pages) {
+            return pg_comment_watcher_can_view($page_folder, $user_id, $page_id) && ((count($home_pages) === 0) || pg_comment_record_mail_opens($home_pages, $user_id));
         });
         // Somebody the submitter e-mail tells of this comment is not told twice.
         $watchers = pg_comment_watchers_without($watchers, pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writer_user_id));

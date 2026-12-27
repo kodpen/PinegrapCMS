@@ -180,7 +180,7 @@ $output_comment_label_lowercase = h($comment_label_lowercase);
 // Asked before anything the page itself says (its fields' errors, the text it
 // shows when it takes no comments).
 // if user does not have access to view page, log and output error
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($page_id, $folder_id) == false) {
     log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
     output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
@@ -473,7 +473,7 @@ if ($item_type == 'submitted_form') {
             // or is the submitter by direct user id connection,
             // then the user has view access.
             if (
-                (check_edit_access($submitted_form['custom_form_folder_id']) == true)
+                pg_page_edit_access($submitted_form['custom_form_page_id'], $submitted_form['custom_form_folder_id'])
                 || (USER_ID == $submitted_form['form_editor_user_id'])
                 || (USER_ID == $submitted_form['submitter_user_id'])
             ) {
@@ -548,7 +548,7 @@ $comment_parent_check = pg_comment_parent_ok(
     $item_type,
     $item_id,
     pg_comments_viewer_left(array(
-        'staff' => check_edit_access($folder_id),
+        'staff' => pg_page_edit_access($page_id, $folder_id),
         'form_editor' => (
             ($item_type == 'submitted_form')
             && USER_LOGGED_IN
@@ -582,7 +582,7 @@ $comment_kind = pg_product_question_post_kind(
     $kind_posted,
     $review_photo_thread,
     pg_product_questions_ready(),
-    check_edit_access($folder_id) == true,
+    pg_page_edit_access($page_id, $folder_id),
     $parent_kind
 );
 
@@ -623,7 +623,7 @@ if ($comment_kind !== 'comment') {
     $is_product_review = false;
 }
 
-if ($is_product_review && !check_edit_access($folder_id)) {
+if ($is_product_review && !pg_page_edit_access($page_id, $folder_id)) {
     $review = pg_review_eligibility((int) $user_id, $item_type, $item_id);
 
     if ($review['refusal'] !== '') {
@@ -642,7 +642,7 @@ if ($is_product_review && !check_edit_access($folder_id)) {
 if (
     (isset($_SESSION['sessionusername']) == FALSE)
     || ($user['role'] < 3)
-    || (check_folder_access_in_array($folder_id, $folders_that_user_has_access_to) == TRUE)
+    || (check_folder_access_in_array(pg_page_judged_folder($page_id, $folder_id), $folders_that_user_has_access_to) == TRUE)
     || (($item_type == 'submitted_form') && ($user['id'] == $submitted_form['form_editor_user_id']))
 ) {
     $name = $name;
@@ -670,7 +670,7 @@ $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
     pg_comments_widget_name_mode(
         isset($_SESSION['sessionusername']),
         $user['role'],
-        check_folder_access_in_array($folder_id, $folders_that_user_has_access_to ?? array()) == true,
+        check_folder_access_in_array(pg_page_judged_folder($page_id, $folder_id), $folders_that_user_has_access_to ?? array()) == true,
         ((int) $user_id > 0) && ((int) $user_id === (int) $submitted_form['form_editor_user_id']),
         ($comments_allow_user_to_select_name == 1)
     ),
@@ -764,7 +764,7 @@ $publish_cancel = '';
 // or if this comment is for a submitted form and the user is the form editor,
 // then allow user to set publish settings.
 if (
-    (check_edit_access($folder_id))
+    pg_page_edit_access($page_id, $folder_id)
     ||
     (
         ($item_type == 'submitted_form')

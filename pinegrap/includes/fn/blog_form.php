@@ -219,7 +219,7 @@ function pg_blog_form_allowed($user)
         return false;
     }
 
-    return (bool) pg_folder_edit_access($form['folder_id'], (int) $user['id'], (int) $user['role']);
+    return (bool) pg_page_person_edit_access($form['page_id'], $form['folder_id'], (int) $user['id'], (int) $user['role']);
 }
 
 /**

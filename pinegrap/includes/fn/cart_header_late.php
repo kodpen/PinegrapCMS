@@ -188,8 +188,8 @@ function pg_cart_region_page_drawn($html, $page_type)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
-    foreach ((array) db_items("SELECT page_folder FROM page WHERE page_name IN (" . implode(',', $names) . ") AND page_type IN ('" . implode("','", $cart_types) . "')") as $row) {
-        if (pg_region_page_shown($row['page_folder'])) {
+    foreach ((array) db_items("SELECT page_id, page_folder FROM page WHERE page_name IN (" . implode(',', $names) . ") AND page_type IN ('" . implode("','", $cart_types) . "')") as $row) {
+        if (pg_region_page_shown($row['page_id'], $row['page_folder'])) {
             return true;
         }
     }

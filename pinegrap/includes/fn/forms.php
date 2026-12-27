@@ -445,7 +445,7 @@ function select_custom_form($page_id = '', $user = '')
     $forms = pg_submitted_form_list_custom_forms(function ($row) use ($page_id, $user) {
         return !$user
             || ((string) $row['page_id'] === (string) $page_id)
-            || (check_edit_access($row['folder_id']) == true);
+            || (check_edit_access($row['judged_folder']) == true);
     });
 
     $output = '';

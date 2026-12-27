@@ -52,11 +52,15 @@ function pg_submitted_form_list_custom_forms($include = null)
         ORDER BY custom_form_pages.form_name, page.page_name");
 
     $bin_folders = function_exists('pg_recycle_bin_folder_ids') ? array_flip(pg_recycle_bin_folder_ids()) : array();
+    // A draft form is judged by the folder it is published to.
+    $judged = pg_page_draft_judged_folders();
 
     $forms = array();
 
     foreach ($rows as $row) {
-        if (($include !== null) ? $include($row) : (check_edit_access($row['folder_id']) == true)) {
+        $row['judged_folder'] = $judged[(int) $row['page_id']] ?? $row['folder_id'];
+
+        if (($include !== null) ? $include($row) : (check_edit_access($row['judged_folder']) == true)) {
             $binned = isset($bin_folders[(int) $row['folder_id']]);
             $page_name = (string) $row['page_name'];
 
@@ -213,7 +217,7 @@ function pg_submitted_form_list_gone_forms($user, $custom_forms, $counts)
     foreach ($ids as $id) {
         $page = $pages[$id] ?? null;
 
-        if (!$manager && (($page === null) || (check_edit_access($page['page_folder']) == false))) {
+        if (!$manager && (($page === null) || !pg_page_edit_access($id, $page['page_folder']))) {
             continue;
         }
 
@@ -863,15 +867,11 @@ function pg_submitted_form_list_access($user)
 
     foreach (db_values("SELECT folder_id FROM folder") as $folder_id) {
         if (check_edit_access($folder_id) == true) {
-            $folders[] = (string) $folder_id;
+            $folders[] = (int) $folder_id;
         }
     }
 
-    if (!$folders) {
-        return array('sql' => '(1 = 0)', 'params' => array());
-    }
-
-    return array('sql' => '(page.page_folder IN (' . implode(', ', array_fill(0, count($folders), '?')) . '))', 'params' => $folders);
+    return array('sql' => pg_page_judged_folder_sql($folders), 'params' => array());
 }
 
 /**

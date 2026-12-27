@@ -485,7 +485,7 @@ function ws_change_comment_item_shown($item_type, $item_id)
 /**
  * The folder each of these records lies in: a page's, a file's (a design's
  * file is not the user role's), that of the page of a form or a comment, a
- * folder itself.
+ * folder itself. A draft page counts in the folder it will be published to.
  *
  * @param string $type
  * @param int[]  $ids  at least one
@@ -501,18 +501,18 @@ function ws_change_records_folders($type, $ids)
         case 'record_new':
         case 'record_translation':
         case 'record_review_date':
-            $sql = "SELECT f.id AS id, p.page_folder AS folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")";
+            $sql = "SELECT f.id AS id, p.page_id, p.page_folder AS folder FROM forms f INNER JOIN page p ON p.page_id = f.page_id WHERE f.id IN (" . $in . ")";
             break;
 
         case 'comment':
-            $sql = "SELECT c.id AS id, p.page_folder AS folder FROM comments c INNER JOIN page p ON p.page_id = c.page_id WHERE c.id IN (" . $in . ")";
+            $sql = "SELECT c.id AS id, p.page_id, p.page_folder AS folder FROM comments c INNER JOIN page p ON p.page_id = c.page_id WHERE c.id IN (" . $in . ")";
             break;
 
         case 'page':
         case 'page_new':
         case 'form_new':
         case 'review_date':
-            $sql = "SELECT page_id AS id, page_folder AS folder FROM page WHERE page_id IN (" . $in . ")";
+            $sql = "SELECT page_id AS id, page_id, page_folder AS folder FROM page WHERE page_id IN (" . $in . ")";
             break;
 
         case 'file':
@@ -526,7 +526,15 @@ function ws_change_records_folders($type, $ids)
             return null;
     }
 
-    return array_map('intval', array_column((array) db_items($sql), 'folder', 'id'));
+    $rows = (array) db_items($sql);
+    $judged = ($rows && isset($rows[0]['page_id'])) ? pg_page_draft_judged_folders() : array();
+    $folders = array();
+
+    foreach ($rows as $row) {
+        $folders[(int) $row['id']] = (int) ($judged[(int) ($row['page_id'] ?? 0)] ?? $row['folder']);
+    }
+
+    return $folders;
 }
 
 /**
@@ -555,7 +563,8 @@ function ws_change_folders_of($type, $id, $values)
     switch ((string) $type) {
         case 'form':
         case 'record_new':
-            $folders = array(db_value("SELECT page_folder FROM page WHERE page_id = '" . $number(((string) $type === 'form') ? 'form_id' : 'form') . "'"));
+            $page_id = $number(((string) $type === 'form') ? 'form_id' : 'form');
+            $folders = array(pg_page_judged_folder($page_id, (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'")));
             break;
 
         case 'page_new':

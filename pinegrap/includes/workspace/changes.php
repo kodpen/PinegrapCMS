@@ -3203,7 +3203,7 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
     if (($type === 'page') && ($record_id > 0)) {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $record_id . "'");
 
-        return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+        return ($folder !== null) && ($folder !== false) && pg_page_person_edit_access($record_id, $folder, $viewer['id'], $viewer['role']);
     }
 
     if (($type === 'file') && ($record_id > 0)) {
@@ -3215,9 +3215,9 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
 
     // A submitted form: whoever may edit the folder of the form's page.
     if (($type === 'form') && ($record_id > 0)) {
-        $folder = db_value("SELECT p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $record_id . "'");
+        $page = db_item("SELECT p.page_id, p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $record_id . "'");
 
-        return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+        return is_array($page) && $page && pg_page_person_edit_access($page['page_id'], $page['page_folder'], $viewer['id'], $viewer['role']);
     }
 
     // A task: whoever may change it on its own screen. Tasks, their notes and

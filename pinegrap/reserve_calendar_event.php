@@ -194,7 +194,7 @@ if (strtotime($calendar_event['end_date_and_time']) < time()) {
 }
 
 // if user does not have access to calendar event view page, log and output error
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($page_id, $folder_id) == false) {
     log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because visitor does not have view access to page', 'vars' => array($calendar_event['name'], $page_name))), $_SESSION['sessionusername'] ?? '');
     output_error(lang('You do not have access to reserve this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }

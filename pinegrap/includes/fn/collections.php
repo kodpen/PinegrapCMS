@@ -397,7 +397,7 @@ function pg_coll_ref_load_products($ids)
 /**
  * The pages $ids name, in pg_coll_ref_load()'s shape (rows: id =>
  * pg_coll_ref_page_fields()): those the page pick list offers the visitor
- * (folder neither archived nor in the recycle bin, check_view_access()).
+ * (folder neither archived nor in the recycle bin, pg_page_view_access()).
  *
  * @param array $ids
  * @return array
@@ -408,6 +408,7 @@ function pg_coll_ref_load_pages($ids)
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
     if (!$ids) return $out;
 
+    $may_view = pg_page_view_checker();
     $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     foreach ((array)db_items(
         "SELECT page.page_id, page.page_name, page.page_folder
@@ -415,7 +416,7 @@ function pg_coll_ref_load_pages($ids)
          INNER JOIN folder ON folder.folder_id = page.page_folder
          WHERE page.page_id IN (" . implode(',', $ids) . ")
            AND folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder')) as $row) {
-        if (!check_view_access((int)$row['page_folder'])) continue;
+        if (!$may_view($row['page_id'], $row['page_folder'])) continue;
         $id = (int)$row['page_id'];
         $out['codes'][(string)$id] = $id;
         $out['rows'][$id] = pg_coll_ref_page_fields($row, $base);
@@ -981,7 +982,7 @@ function pg_coll_product_options()
 /**
  * The pages a page field may point at: id => page name, those of folders
  * neither archived nor in the recycle bin that the visitor may see
- * (check_view_access()), at most 500 read, the most recent.
+ * (pg_page_view_access()), at most 500 read, the most recent.
  *
  * @return array
  */
@@ -990,14 +991,16 @@ function pg_coll_page_options()
     static $options = null;
     if ($options !== null) return $options;
 
+    $may_view = pg_page_view_checker();
+
     return $options = pg_coll_pick_options(db_items(
         "SELECT page.page_id AS id, page.page_name AS label, page.page_folder AS folder
          FROM page
          INNER JOIN folder ON folder.folder_id = page.page_folder
          WHERE folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder') . "
          ORDER BY page.page_id DESC
-         LIMIT 500"), function ($row) {
-        return check_view_access((int)$row['folder']);
+         LIMIT 500"), function ($row) use ($may_view) {
+        return $may_view($row['id'], $row['folder']);
     });
 }
 
@@ -1296,7 +1299,7 @@ function pg_coll_switch_may_set($user, $page_id)
          WHERE page.page_id = '$page_id' AND " . pg_form_page_sql('page') . "
          LIMIT 1");
     if (!is_array($row)) return false;
-    $edit = ((int)$user['role'] <= 3) && pg_folder_edit_access((int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
+    $edit = ((int)$user['role'] <= 3) && pg_page_person_edit_access($page_id, (int)$row['page_folder'], (int)$user['id'], (int)$user['role']);
     return pg_coll_switch_allowed((int)$user['role'], $edit, true);
 }
 

@@ -43,7 +43,7 @@ function test_comment_delete_selected_checks_each_comment()
 {
 	$delete = comment_delete_selected_test_source('delete_comments.php');
 	$token = strpos($delete, 'validate_token_field();');
-	$right = strpos($delete, "check_edit_access(\$comment['page_folder']) != true");
+	$right = strpos($delete, "!pg_page_edit_access(\$comment['page_id'], \$comment['page_folder'])");
 	$gone = strpos($delete, 'pg_comment_delete($comment)');
 
 	pg_assert_true(($token !== false) && ($right !== false) && ($gone !== false), 'the token, the right and the delete');

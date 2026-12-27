@@ -141,7 +141,7 @@ function pg_email_campaign_sender_refusal($user_id, $campaign)
         return null;
     }
 
-    if ($pages && !pg_comment_watcher_can_view($pages[0]['page_folder'], (int) $user_id)) {
+    if ($pages && !pg_comment_watcher_can_view($pages[0]['page_folder'], (int) $user_id, (int) $campaign['page_id'])) {
         return 'no_right';
     }
 

@@ -1469,7 +1469,7 @@ function pg_ai_write_user_may($user, $record, $record_id = 0)
 
         $folder_id = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $record_id . "' LIMIT 1");
 
-        return ($folder_id > 0) && pg_folder_edit_access($folder_id, (int) $user['id'], (int) $user['role']);
+        return ($folder_id > 0) && pg_page_person_edit_access($record_id, $folder_id, (int) $user['id'], (int) $user['role']);
     }
 
     // A page: only one that exists, in a folder the person may edit (a draft

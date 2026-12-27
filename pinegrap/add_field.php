@@ -73,7 +73,7 @@ if ((isset($_REQUEST['page_id'])) && ($_REQUEST['page_id'] != '')) {
     $form_type_filter = pg_field_form_filter($form_type_identifier_id, $_REQUEST[$form_type_identifier_id], $page_type, $form_type);
     
     // validate user's access
-    if (check_edit_access($folder_id) == false) {
+    if (pg_page_edit_access($_REQUEST['page_id'], $folder_id) == false) {
         log_activity(lang(array('string' => 'access denied to add field to {var:1} because user does not have access to modify folder that {var:1} is in', 'vars' => array($form_type))), $_SESSION['sessionusername']);
         output_error(lang('Access denied.'));
     }

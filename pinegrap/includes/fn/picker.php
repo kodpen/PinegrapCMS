@@ -1392,6 +1392,26 @@ function pg_picker_granted_folders($user, $kind = null)
 }
 
 /**
+ * The folders whose drafts a role 3 user is offered in a page kind (a draft
+ * is judged by the folder it is published to): those the kind grants, but in
+ * a view kind only where they may view the Drafts folder too; else those they
+ * may edit (pg_page_draft_view_access()).
+ *
+ * @param array      $user    validate_user()
+ * @param array      $kind    one of pg_picker_kinds()
+ * @param int[]|null $granted pg_picker_granted_folders() of the kind
+ * @return int[]|null
+ */
+function pg_picker_draft_folders($user, $kind, $granted)
+{
+    if (($granted === null) || (($kind['access'] ?? 'edit') !== 'view') || in_array(pg_page_draft_folder_id(false), $granted, true)) {
+        return $granted;
+    }
+
+    return pg_picker_granted_folders($user);
+}
+
+/**
  * The SELECT of a kind's items under a condition.
  *
  * @param array  $kind
@@ -1422,9 +1442,12 @@ function pg_picker_where_for($kind, $user, $folder = null)
 {
     if ($kind['source'] === 'pages') {
         $granted = pg_picker_granted_folders($user, $kind);
-        // Who may edit a draft is asked of the folder it is published to; who
-        // may view one, of the folder it sits in.
-        $rights = (($granted !== null) && (($kind['access'] ?? 'edit') !== 'view')) ? pg_page_judged_folder_sql($granted) : '';
+        $drafts = pg_picker_draft_folders($user, $kind, $granted);
+        $rights = ($granted !== null) ? pg_page_judged_folder_sql($drafts) : '';
+
+        if (($drafts !== $granted) && $granted) {
+            $rights = '((page.page_folder IN (' . implode(', ', $granted) . ')) OR ' . $rights . ')';
+        }
 
         return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), $granted, $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind), $rights);
     }
@@ -1704,13 +1727,15 @@ function pg_picker_resolve_answer($request, $user)
         }
     }
 
-    $judged = (($kind['source'] === 'pages') && ($granted !== null) && (($kind['access'] ?? 'edit') !== 'view')) ? pg_page_draft_judged_folders() : array();
+    $judged = (($kind['source'] === 'pages') && ($granted !== null)) ? pg_page_draft_judged_folders() : array();
+    $drafts = $judged ? pg_picker_draft_folders($user, $kind, $granted) : $granted;
 
     foreach ($request['values'] as $value) {
         $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
-        $visible = ($row !== null) && pg_picker_value_visible($judged[($kind['source'] === 'pages') ? (int) $value : 0] ?? $folder, $binned, $row['original_parent_id'] ?? null, $granted, $closed);
+        $draft = ($kind['source'] === 'pages') ? ($judged[(int) $value] ?? null) : null;
+        $visible = ($row !== null) && pg_picker_value_visible($draft ?? $folder, $binned, $row['original_parent_id'] ?? null, ($draft !== null) ? $drafts : $granted, $closed);
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 

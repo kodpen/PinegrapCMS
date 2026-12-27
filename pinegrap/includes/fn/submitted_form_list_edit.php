@@ -442,7 +442,7 @@ function pg_submitted_form_quick_write(array $user, $id, $field, $value)
         return $refuse(lang('Record not found.'), 'not_found');
     }
 
-    if (((int) $user['role'] > 2) && ((($user['manage_forms'] ?? false) != true) || (check_edit_access($form['page_folder']) == false))) {
+    if (((int) $user['role'] > 2) && ((($user['manage_forms'] ?? false) != true) || !pg_page_edit_access($form['page_id'], $form['page_folder']))) {
         return $refuse(lang('Access denied.'), 'denied');
     }
 

@@ -40,7 +40,7 @@ define('USER_LOGGED_IN', true);
 define('USER_ID', '17');
 define('USER_ROLE', 3);
 define('USER_EXPIRATION_DATE', $site['until']);
-class db { public static $con = true; }
+class db { public static $con = null; }
 function output_error($message, $code = 0) { exit('ERROR ' . $message); }
 function log_activity($description, $user) {}
 function get_request_uri() { return '/a.pdf'; }
@@ -80,7 +80,7 @@ function db_item($query) {
 	global $site;
 	if (strpos($query, 'page_type = ') !== false) {
 		if (!$site['pages'] || (($site['designed'] !== '') && (strpos($query, "'view order'") !== false))) { return null; }
-		return array('page_name' => (strpos($query, "'view order'") !== false) ? 'my order' : 'my account', 'page_folder' => 1);
+		return array('page_name' => (strpos($query, "'view order'") !== false) ? 'my order' : 'my account', 'page_folder' => 1, 'page_id' => 30);
 	}
 	if (strpos($query, 'orders.order_number') !== false) {
 		if (strpos($query, "orders.user_id = '17'") === false) { exit('ERROR another account'); }
@@ -115,6 +115,10 @@ require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php';
 require PG_FUNCTIONS_DIR . '/includes/file_access_ended.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/designer.php';
+// No Drafts folder is asked of this connection.
+pg_page_draft_ready();
+if ($site['designed'] !== '') { db::$con = true; }
 $config = array('date_format' => $site['date_format'], 'ecommerce' => $site['shop'] ? '1' : '0');
 if ($argv[2] === 'refused') { exit(pg_file_access_sale_message(5, $config)); }
 echo ($argv[2] === 'access') ? pg_file_access_ended_message(5, $config) : pg_file_membership_ended_message($config);
