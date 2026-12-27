@@ -657,8 +657,10 @@ function ws_change_types()
                 'max_snippet'      => array('decimal', array(-1, 10000, 0, true), lang('Snippet Length (max-snippet)'), 'max_snippet'),
                 'style'            => array('int', array(0, 2147483647), lang('Desktop Page Style'), 'page_style'),
                 'mobile_style'     => array('int', array(0, 2147483647), lang('Mobile Page Style'), 'mobile_style_id'),
+                'share_image'      => array('page_picture', 0, lang('Share picture'), '__share_image'),
             ),
             'tier3'   => array('address', 'folder_id'),
+            'guide'   => 'share_image is the picture shown when the page is shared (its own og:image). A picture inside the page\'s content is changed in the Page Design Studio, not here',
         ),
         // A file in the file manager: its description, its folder and, for a
         // text file, its words. Its name is its address, so it is not changed
@@ -713,8 +715,9 @@ function ws_change_types()
         ),
         // A submitted form: complete or not, and the answers of its text
         // fields (text box, text area, e-mail address), as the screen that
-        // edits a submitted form writes them. Uploads and lists of choices
-        // stay on that screen. A new one is made from such answers, and one
+        // edits a submitted form writes them, and the files of its upload
+        // fields (change_picture.php). Lists of choices stay on that screen.
+        // A new one is made from such answers, and one
         // is deleted with its files and thread (ai_agenda_kinds.php).
         'form' => array(
             'label'   => lang('Form'),
@@ -727,6 +730,7 @@ function ws_change_types()
             'fields'  => array(
                 'complete' => array('bool', 0, lang('Status'), 'complete'),
                 'answers'  => array('answers', array(50, 10000), lang('Answers'), '__answers'),
+                'files'    => array('record_files', array(20), lang('Files'), '__files'),
             ),
             'create'  => array(
                 'form_id' => array('int', array(1, 2147483647), lang('Form'), ''),
@@ -738,6 +742,7 @@ function ws_change_types()
             'update'  => array(
                 'complete'      => array('bool', 0, lang('Status'), 'complete'),
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
+                'files'         => array('record_files', array(20), lang('Files'), '__files'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
             // Answered by e-mail, and tied to a contact, once it is stored
@@ -1344,6 +1349,12 @@ function ws_change_value($field, $value)
             // [at most, longest]: an object of "<node id>:<field>" => text.
             return ws_assist_pt_value($field, $value);
 
+        case 'record_files':
+        case 'page_picture':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+
+            return ws_cp_value($field, $value);
+
         case 'answers':
             // [at most, longest]: an object of field name => answer.
             if (!is_array($value) || empty($value) || (count($value) > (int) $field[1][0])) {
@@ -1551,6 +1562,12 @@ function ws_change_value_refusal($field, $value, $label)
 
     if ($field[0] === 'axes') {
         return lang(array('string' => '{var:1} is a list of {name, options}: each attribute once, each of its options once.', 'vars' => (string) $label));
+    }
+
+    if (($field[0] === 'record_files') || ($field[0] === 'page_picture')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+
+        return ws_cp_value_refusal($field, (string) $label);
     }
 
     // An order's parcels say what they take.
@@ -2475,6 +2492,8 @@ function ws_change_current_value($field, $row)
         case 'zones':
         case 'task_refs':
         case 'task_fields':
+        case 'record_files':
+        case 'page_picture':
             return is_array($raw) ? $raw : array();
 
         // A product's pictures, options and prices by market (ws_pr_record()),
@@ -2596,9 +2615,10 @@ function ws_change_order_tracking_kept($shown, $asked, $stored)
  *
  * @param string $type
  * @param int    $id
+ * @param bool   $changed also when and by whom it was last changed (ws_ai_changed_sql())
  * @return array|null
  */
-function ws_change_record($type, $id)
+function ws_change_record($type, $id, $changed = false)
 {
     $types = ws_change_types();
 
@@ -2612,7 +2632,7 @@ function ws_change_record($type, $id)
     }
 
     $key = $types[$type]['key'] ?? 'id';
-    $row = db_item("SELECT * FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
+    $row = db_item("SELECT *" . ($changed ? ws_ai_changed_sql($types[$type]['table'], '', $key) : '') . " FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
 
     if (!is_array($row)) {
         return null;
@@ -2654,6 +2674,7 @@ function ws_change_record($type, $id)
     if ($type === 'form') {
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
+        $row['__files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
 
         foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.office_use_only, fd.data
             FROM form_fields ff
@@ -3320,6 +3341,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
 
                 return ws_change_form_reply_check($viewer, $action, $record, (array) $values);
+            }
+
+            $refusal = ws_cp_files_refusal($viewer, (int) ($record['page_id'] ?? 0), $values['files'] ?? array(), (array) $record);
+
+            if ($refusal !== '') {
+                return $refusal;
             }
 
             // Only the answers that are proposed are laid against the form.
@@ -4956,6 +4983,10 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'words':
             return ws_assist_pt_show($value, $limit);
 
+        case 'record_files':
+        case 'page_picture':
+            return ws_cp_show($field, $value);
+
         case 'texts':
             $count = count(array_filter((array) $value, 'strlen'));
 
@@ -5383,8 +5414,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
-            // A task's steps, field values and records (task_whole.php).
-            $whole = ($type === 'task') ? ws_task_whole_rows($viewer, $field, $item, $action) : null;
+            // A task's steps, field values and records (task_whole.php); the
+            // pictures of a record or a page (change_picture.php).
+            $whole = ($type === 'task') ? ws_task_whole_rows($viewer, $field, $item, $action) : ws_cp_rows($row, $field, $item, $action);
 
             if ($whole !== null) {
                 $items = array_merge($items, $whole);
@@ -6113,8 +6145,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
-    // Nor with a field only the card sets.
-    if (($by_kind !== '') && ws_change_card_only($type, array_column((array) json_decode((string) $change['fields'], true), 'name'))) {
+    // Nor with a field only the card sets, nor one that deletes a file for good.
+    if (($by_kind !== '') && (ws_change_card_only($type, array_column((array) json_decode((string) $change['fields'], true), 'name')) || ws_change_deletes_upload($change))) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
@@ -8761,6 +8793,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
     $sender_leaves = !empty($values['remove_sender']) && ws_change_form_address_changes($record, $values);
 
     $write = function () use ($id, $record, $values) {
+        // The files of its upload fields (change_picture.php).
+        if (!empty($values['files'])) {
+            ws_cp_form_write($record, $values['files']);
+        }
+
         foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
             $field = $record['__answer_kinds'][$name] ?? null;
             $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
