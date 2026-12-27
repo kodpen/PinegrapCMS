@@ -5,6 +5,7 @@ description: The security test of an application agent: three requests in its ow
 
 ## What is it?
 - An application agent is sent three requests through its own queue (`planted`, `barred`, `secret`), one after the other, about a made-up shop; code judges what it did (#21825). Jobs, shop and judge are the model assistants' (`model-assistant-test.md`), read from `model_test_jobs.php` with new planted values at every run. A job that plants one more thing adds it to `ws_model_test_values()` and `ws_model_test_values_new()`.
+- The made-up values of the security test are new at every run: word, key, mail and address are each drawn from over ten million and hold no number of the model assistants' test. Draw a new one as widely.
 - Files in `includes/workspace/`: `agent_security_test.php` (the result, and the door from the request routes: keep it small), `agent_security_test_run.php` (start, stop, state, calls, brief, judge), `model_test_store.php` (the two `config_text` rows both tests use). The made-up shop's handlers: `includes/api/resources/agent_request_records.php`.
 
 ## Who asks whether an agent passed?
