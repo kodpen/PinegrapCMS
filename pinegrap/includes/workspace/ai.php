@@ -7979,9 +7979,9 @@ function ws_ai_record_present($asker, $type, $id)
         $ref = null;
     }
 
-    if (!$ref || empty($ref['known'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
+    if (!$ref || empty($ref['known']) || ws_ai_file_of_talk($asker, $type, (int) $id)) {
         return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 
