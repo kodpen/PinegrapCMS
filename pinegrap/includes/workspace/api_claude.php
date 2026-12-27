@@ -701,6 +701,124 @@ function ws_api_claude_reader($viewer)
 }
 
 /**
+ * A general write of Claude's for a request needs both rights: the one of
+ * the application's owner it runs with, and the one of the person who asked,
+ * read from the request's own row. Every Workspace write can be rehearsed,
+ * so it is rehearsed as that person first, and ends here when they may not.
+ * A request nobody asked has the owner's right alone. Then whether more
+ * people would read it than the place it was asked in (api_claude_wider.php).
+ *
+ * @param array $route
+ * @param array $params the validated input
+ */
+function ws_api_claude_asker_stop($route, $params)
+{
+    $named = ws_api_claude_request_named();
+
+    if (($route['method'] === 'GET') || !in_array('request', array_column((array) $route['params'], 'name'), true) || !ws_api_is_claude()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_wider.php');
+
+    if ($named <= 0) {
+        if (ws_api_claude_general_memory($route, $params)) {
+            api_fail(404, 'not_found', ws_api_claude_request_text());
+        }
+
+        return;
+    }
+
+    $owner_id = (int) (api_current_app()['owner']['id'] ?? 0);
+    $place = ws_api_claude_read_place($named, $owner_id, true);
+
+    ws_api_claude_right_stop($route, $params, $place['asker'], $owner_id);
+    ws_api_claude_wider_stop($route, $params, $place);
+}
+
+/**
+ * Ends a write the person who asked may not do themselves.
+ *
+ * @param array $route
+ * @param array $params
+ * @param int   $asker_id
+ * @param int   $owner_id
+ */
+function ws_api_claude_right_stop($route, $params, $asker_id, $owner_id)
+{
+    if (($asker_id <= 0) || ($asker_id === $owner_id)) {
+        return;
+    }
+
+    $asker = api_load_owner($asker_id);
+    $answer = $asker ? ws_api_claude_rehearsed($route, $params, $asker) : array('status' => 403, 'body' => null);
+
+    if ($answer['status'] < 400) {
+        return;
+    }
+
+    if ($answer['status'] >= 500 && !$answer['body']) {
+        api_fail_server();
+    }
+
+    if (!in_array($answer['status'], array(403, 404), true)) {
+        api_send($answer['status'], $answer['body'], (string) ($answer['body']['error']['code'] ?? ''));
+    }
+
+    // Refused to everybody in the same words - a thing no application does,
+    // a tool that is switched off - is not about the person who asked.
+    if ($answer['status'] === 403) {
+        $owner = ws_api_claude_rehearsed($route, $params, api_current_app()['owner']);
+        $said = $answer['body']['error']['message'] ?? null;
+
+        if (($owner['status'] === 403) && ($said !== null) && ($said === ($owner['body']['error']['message'] ?? null))) {
+            return;
+        }
+    }
+
+    api_fail(403, 'asker_may_not', lang('The person who asked may not do this, or what it is about is not there.'));
+}
+
+/**
+ * The answer a write would get as another person, with the permissions of
+ * the application their rights allow, from a rehearsal: nothing is written,
+ * sent or logged.
+ *
+ * @param array $route
+ * @param array $params
+ * @param array $person api_load_owner()
+ * @return array status, body
+ */
+function ws_api_claude_rehearsed($route, $params, $person)
+{
+    $app = api_current_app();
+    $dry_run = api_dry_run_requested();
+    $headers = api_extra_headers();
+    $capture = api_send_capture();
+    $scopes = api_current_scopes();
+
+    api_current_app(array('owner' => $person) + $app);
+    api_current_scopes(api_effective_scopes($scopes, $person));
+    api_dry_run_requested(true);
+    api_send_capture(true);
+
+    try {
+        api_require_route($route);
+        call_user_func($route['handler'], $params);
+
+        return array('status' => 500, 'body' => null);
+    } catch (ApiAnswerCaptured $answer) {
+        return array('status' => $answer->status, 'body' => $answer->body);
+    } finally {
+        api_send_capture($capture);
+        api_dry_run_requested($dry_run);
+        api_extra_headers($headers);
+        api_current_scopes($scopes);
+        api_current_app($app);
+    }
+}
+
+/**
  * What a general call of Claude's key reaches when it names no request: the
  * public channels alone. The one place this rule stands in; null leaves
  * such a call the whole reach of the application's owner.
@@ -775,8 +893,10 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
 
-    if (isset($places[$request_id])) {
-        return $places[$request_id];
+    $key = (int) $request_id . ':' . (int) $owner_id;
+
+    if (isset($places[$key])) {
+        return $places[$key];
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
@@ -792,10 +912,10 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        return $places[$request_id] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true);
+        return $places[$key] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']);
     }
 
-    return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;
+    return $places[$key] = array('request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']) + $place;
 }
 
 /**

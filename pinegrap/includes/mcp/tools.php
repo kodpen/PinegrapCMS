@@ -1078,6 +1078,13 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 
 	api_route_load($route);
 
+	// As the router: a write of Claude's needs the asker's right as well.
+	if (function_exists('ws_api_claude_asker_stop')) {
+
+		ws_api_claude_asker_stop($route, $values);
+
+	}
+
 	call_user_func($route['handler'], $values);
 
 	api_fail_server();
