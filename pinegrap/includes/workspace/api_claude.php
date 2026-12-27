@@ -676,11 +676,21 @@ function ws_api_is_claude()
  */
 function ws_api_claude_reader($viewer)
 {
-    if (!ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
+    $path = (string) (api_current_route()['path'] ?? '');
+
+    if (!ws_api_is_claude() || (strpos($path, '/workspace/claude/') === 0)) {
         return $viewer;
     }
 
-    return array('answers_in' => ws_api_claude_read_place(ws_api_claude_request_named(), (int) $viewer['id'])) + $viewer;
+    $place = ws_api_claude_read_place(ws_api_claude_request_named(), (int) $viewer['id'], api_request_method() !== 'GET');
+
+    // With a guest among the readers the place alone: not the team's channel
+    // groups and planning board either.
+    if ($place['outsider'] && preg_match('#^/workspace/(channel-groups|plan-items|plan|channels/\{id\}/group)(/|$)#', $path)) {
+        api_fail(403, 'forbidden', lang('A guest reads along where this request was asked, so only what stands in that place is reached.'));
+    }
+
+    return array('answers_in' => $place) + $viewer;
 }
 
 /**
@@ -694,20 +704,27 @@ function ws_api_claude_request_named()
 }
 
 /**
- * What a "not found" adds for Claude's own key when the call named no
- * request (api_fail_not_found()): the same whether the thing is there or
- * not, so it tells nothing of it. '' for everybody else.
+ * What a "not found" says to Claude's own key when the call named no
+ * request (api_fail()): the same whether the thing is there or not, so it
+ * tells nothing of it. '' for everybody else.
  *
  * @return string
  */
 function ws_api_claude_request_missing()
 {
-    if ((ws_api_claude_request_named() > 0) || !ws_api_is_claude()
-        || !in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) {
-        return '';
-    }
+    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude()
+        && in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) ? ws_api_claude_request_text() : '';
+}
 
-    return lang('Without a request number only public channels are reached: send request, the id of the request you work on, and try again.');
+/**
+ * The one sentence for a call that names no request, or one that Claude does
+ * not work on.
+ *
+ * @return string
+ */
+function ws_api_claude_request_text()
+{
+    return lang('Not found: without the number of a request you have claimed and not yet answered only public channels are reached, so send that number as request and try again.');
 }
 
 /**
@@ -732,10 +749,11 @@ function ws_api_own_things_stop($viewer)
  * own talk alone; another person's gives what everybody reads.
  *
  * @param int $request_id
- * @param int $owner_id
+ * @param int  $owner_id
+ * @param bool $claimed a write: the request must be claimed, not only waiting
  * @return array with claude: the assistant whose channel gate a task passes
  */
-function ws_api_claude_read_place($request_id, $owner_id)
+function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
 
@@ -752,10 +770,10 @@ function ws_api_claude_read_place($request_id, $owner_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only());
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN (" . ($claimed ? "'running'" : "'queued', 'sent', 'running'") . ')' . ws_claude_only());
 
     if (!is_array($row) || !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0) || !ws_request_place($row)['ok']) {
-        api_fail_not_found(lang('Request'));
+        api_fail(404, 'not_found', ws_api_claude_request_text());
     }
 
     $place = ws_ai_answer_place($row);

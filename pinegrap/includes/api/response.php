@@ -761,7 +761,7 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null, 
 	// to send it (includes/workspace/api_claude.php).
 	if (($status_code === 404) && function_exists('ws_api_claude_request_missing')) {
 
-		$message = trim($message . ' ' . ws_api_claude_request_missing());
+		$message = ws_api_claude_request_missing() ?: $message;
 
 	}
 

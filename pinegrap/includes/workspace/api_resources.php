@@ -2436,7 +2436,7 @@ function ws_api_messages_forward($params)
             api_fail(403, 'forbidden', $checked['error']);
         }
 
-        api_fail_validation(($checked['field'] === 'text') ? $checked['error'] : trim($checked['error'] . ' ' . ws_api_claude_request_missing()), ($checked['field'] === 'text') ? 'text' : 'message_ids');
+        api_fail_validation((($checked['field'] === 'text') ? '' : ws_api_claude_request_missing()) ?: $checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
     }
 
     // The channel the messages come from is read under the same rules as

@@ -44,11 +44,11 @@ function workspace_claude_request_reads_viewer($call)
 			. 'function ws_request_place($row) { return array("ok" => $row["open"]); }'
 			. 'function ws_ai_answer_place($row) { return $row["place"] + array("alone" => false, "channel" => 0, "told" => 0, "outsider" => false, "task" => 0); }'
 			. 'function lang($text) { return $text; }'
-			. 'function api_fail_not_found($what) { throw new \RuntimeException("no " . $what); }'
+			. 'function api_fail($status, $code, $message) { throw new \RuntimeException($status . " " . $message); }'
 			. 'function db_item($sql) { preg_match("/id = \'(\d+)\'/", $sql, $id); $row = $GLOBALS["wcrr"]["requests"][(int) $id[1]] ?? null;'
-			. ' return ($row && ($row["agent"] === "claude") && in_array($row["status"], array("queued", "sent", "running"), true) && (strpos($sql, "agent = \'claude\'") !== false) && (strpos($sql, "status IN (\'queued\', \'sent\', \'running\')") !== false)) ? $row : false; }';
+			. ' return ($row && ($row["agent"] === "claude") && in_array($row["status"], array("queued", "sent", "running"), true) && (strpos($sql, "agent = \'claude\'") !== false) && (strpos($sql, "\'" . $row["status"] . "\'") !== false)) ? $row : false; }';
 
-		foreach (array('ws_api_claude_reader', 'ws_api_claude_request_named', 'ws_api_claude_read_place') as $function) {
+		foreach (array('ws_api_claude_reader', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_read_place') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
 
@@ -105,8 +105,49 @@ function test_workspace_claude_request_reads_the_place_named()
 function test_workspace_claude_request_reads_a_request_that_is_none()
 {
 	foreach (array(21 => 'closed', 22 => 'Pinegrap AI\'s', 23 => 'held by its asker', 24 => 'its place gone', 99 => 'not there') as $id => $what) {
-		pg_assert_same('no Request', workspace_claude_request_reads_viewer(array('input' => array('request' => $id))), $what . ', in the same words');
+		pg_assert_contains('404 Not found: without the number of a request', workspace_claude_request_reads_viewer(array('input' => array('request' => $id))), $what . ', in the same words');
 	}
+}
+
+// A write asks for a request Claude has claimed; one that waits is refused
+// as a wrong number is.
+function test_workspace_claude_request_reads_a_write_needs_a_claimed_request()
+{
+	$waiting = array(31 => array('id' => 31, 'agent' => 'claude', 'status' => 'queued', 'holder' => 'routine', 'open' => true, 'requested_by' => 5, 'place' => array('channel' => 30, 'told' => 30)));
+	$wrong = workspace_claude_request_reads_viewer(array('method' => 'POST', 'input' => array('request' => 99)));
+
+	pg_assert_same($wrong, workspace_claude_request_reads_viewer(array('method' => 'POST', 'input' => array('request' => 31), 'requests' => $waiting)), 'a write for a request that waits');
+	pg_assert_true(is_array(workspace_claude_request_reads_viewer(array('input' => array('request' => 31), 'requests' => $waiting))), 'its read');
+	pg_assert_same(11, workspace_claude_request_reads_viewer(array('method' => 'POST', 'input' => array('request' => 11)))['answers_in']['request'], 'a write for a claimed one');
+	pg_assert_same(0, workspace_claude_request_reads_viewer(array('method' => 'POST'))['answers_in']['request'], 'a write without one: public channels');
+}
+
+// With a guest among the readers the team's channel groups and planning
+// board are not reached either.
+function test_workspace_claude_request_reads_a_guest_reads_along()
+{
+	$call = function ($path, $outsider, $method = 'GET') {
+		$id = $outsider ? 33 : 32;
+
+		return workspace_claude_request_reads_viewer(array('path' => $path, 'method' => $method, 'input' => array('request' => $id), 'requests' => array(
+			$id => array('id' => $id, 'agent' => 'claude', 'status' => 'running', 'holder' => 'routine', 'open' => true, 'requested_by' => 5, 'place' => array('channel' => 30, 'told' => 30, 'outsider' => $outsider)))));
+	};
+
+	foreach (array('/workspace/channel-groups', '/workspace/channel-groups/{id}/access', '/workspace/channels/{id}/group', '/workspace/plan', '/workspace/plan-items/{id}') as $path) {
+		pg_assert_contains('403 ', $call($path, true, 'POST'), $path);
+		pg_assert_true(is_array($call($path, false)), $path . ', the team alone');
+	}
+
+	pg_assert_true(is_array($call('/workspace/channels/{id}/messages', true)), 'the place itself');
+}
+
+// The version Claude claims with follows the text, so a run on an older text
+// reads it anew.
+function test_workspace_claude_request_reads_the_version_follows_the_text()
+{
+	pg_assert_same(substr(sha1(ws_claude_routine_text('https://example.test', '')), 0, 8), ws_claude_instructions_version('https://example.test'));
+	pg_assert_contains('A write counts only while', ws_claude_routine_text('https://example.test', ''));
+	pg_assert_contains('ws_api_claude_instructions_check(', pg_test_function_source('ws_api_claude_claim'), 'the claim asks for it');
 }
 
 function test_workspace_claude_request_reads_who_is_not_touched()
@@ -126,7 +167,7 @@ function test_workspace_claude_request_reads_the_parameter()
 		$param = array_values(array_filter($route['params'], function ($param) {
 			return $param['name'] === 'request';
 		}));
-		$general = !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans)#', $route['path']);
+		$general = !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans|(channels|tasks)/\{id\}/changes$)#', $route['path']);
 
 		pg_assert_same($general ? 1 : 0, count($param), $route['id']);
 		$named += $general ? 1 : 0;
@@ -247,7 +288,7 @@ function workspace_claude_request_reads_writes()
 		. 'function api_fail($status, $code, $message) { throw new \RuntimeException($status . " " . $message); }'
 		. 'function db_values($sql) { $GLOBALS["wcrr_sql"] = $sql; return array("7"); }';
 
-	foreach (array('ws_api_claude_request_named', 'ws_api_claude_request_missing', 'ws_api_own_things_stop', 'ws_api_claude_channel_stop', 'ws_claude_running_message_ids') as $function) {
+	foreach (array('ws_api_claude_request_named', 'ws_api_claude_request_missing', 'ws_api_claude_request_text', 'ws_api_own_things_stop', 'ws_api_claude_channel_stop', 'ws_claude_running_message_ids') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -279,7 +320,8 @@ function test_workspace_claude_request_reads_names_the_missing_number()
 		return wcrr_writes_test\ws_api_claude_request_missing();
 	};
 
-	pg_assert_contains('send request, the id of the request you work on, and try again', $told(0));
+	pg_assert_same(wcrr_writes_test\ws_api_claude_request_text(), $told(0), 'the sentence of a wrong number');
+	pg_assert_contains('send that number as request and try again', $told(0));
 	pg_assert_same('', $told(11), 'named');
 	pg_assert_same('', $told(0, false), 'not Claude\'s own key');
 	pg_assert_same('', $told(0, true, array()), 'a route that takes no request');

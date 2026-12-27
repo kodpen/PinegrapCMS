@@ -3961,7 +3961,8 @@ function ws_api_routes()
 /**
  * The routes with the request a general read or write is made for as an
  * optional parameter, for Claude's own key (ws_api_claude_reader()): not on
- * the routes of a request itself, nor of an agent's own. Pure.
+ * the routes of a request itself, of an agent's own, nor on those that
+ * refuse Claude's key. Pure.
  *
  * @param array[] $routes
  * @return array[]
@@ -3969,7 +3970,7 @@ function ws_api_routes()
 function ws_api_routes_for_request($routes)
 {
     foreach ($routes as $index => $route) {
-        if (!preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans)#', $route['path'])) {
+        if (!preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans|(channels|tasks)/\{id\}/changes$)#', $route['path'])) {
             $routes[$index]['params'][] = array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1,
                 'description' => 'Claude\'s key only: your request; without it public channels alone.');
         }

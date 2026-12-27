@@ -1630,6 +1630,7 @@
     "A guest link starting with {var:1} is still out, but it does not accept the quote as it stands now.": "{var:1} ile başlayan misafir bağlantısı duruyor, ancak teklif şu hâliyle bu bağlantıyla kabul edilemez.",
     "A guest link starting with {var:1} works until {var:2}.": "{var:1} ile başlayan misafir bağlantısı {var:2} tarihine kadar çalışır.",
     "A guest more, a question or cannot come? Write to us below; we answer here and by e-mail.": "Bir misafir daha mı, bir sorunuz mu var ya da gelemiyor musunuz? Aşağıdan bize yazın; burada ve e-postayla yanıtlarız.",
+    "A guest reads along where this request was asked, so only what stands in that place is reached.": "Bu isteğin sorulduğu yeri bir misafir de okuyor; bu yüzden yalnızca o yerde duranlara ulaşılır.",
     "A guest ticket comes by e-mail with its own code: show it at the front desk on the day of the event.": "Misafir bileti kendi koduyla e-postayla gelir: etkinlik günü resepsiyonda gösterin.",
     "A guest who comes back to work needs a day pass of their own.": "Çalışmak için yeniden gelen bir misafirin kendi günlük biletine ihtiyacı vardır.",
     "A guest writes": "Misafir yazdı",

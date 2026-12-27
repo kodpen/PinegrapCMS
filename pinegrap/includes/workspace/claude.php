@@ -2195,7 +2195,8 @@ Work through the queue:
       key may read. Send request={id}, this request's id, in the address of
       every call under /workspace, reads and writes, but those under
       /workspace/claude: the call then reaches what the readers of your answer
-      may read, and without it only public channels. Others may read your answer: something may have been left out, so
+      may read, and without it only public channels. A write counts only while
+      you have the request claimed and not yet answered. Others may read your answer: something may have been left out, so
       never guess at it, and when you did not find what was asked for say that
       the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
