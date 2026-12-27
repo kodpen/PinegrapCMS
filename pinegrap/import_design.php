@@ -268,6 +268,13 @@ if ($action != 'import') {
     if ($action == 'scan') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
         $scan_session = pg_session_release();
+
+        // The host keeps ini_set() from turning the cookie off: the session
+        // could not be opened after the output, so the scan holds it.
+        if (ini_get('session.use_cookies')) {
+            pg_session_reopen($scan_session);
+            $scan_session = null;
+        }
     }
 
     echo $output_head;

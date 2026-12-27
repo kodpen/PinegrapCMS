@@ -280,7 +280,7 @@ function test_outside_call_session_order_in_the_other_pages()
 			'/function connections_ask\(.*?GET_LOCK\(.*?, 0\)"\) !== 1\) \{.*?return false;.*?pg_session_release\(\);/s',
 			'/function connections_drawn\(.*?pg_session_release\(\);\s+\$answer = \$work\(\);\s+pg_session_settle\(\$session\);\s+pg_session_reopen\(\$session\);/s',
 			'/function connections_after_write\(.*?pg_session_settle\(\$connections_session\);.*?return \$back;/s'),
-		'import_design.php'      => array('/\$scan_session = pg_session_release\(\);\s+}\s+echo \$output_head;.*?\$result = scan\(.*?pg_session_settle\(\$scan_session\);\s+pg_session_reopen\(\$scan_session\);\s+\$_SESSION/s',
+		'import_design.php'      => array('/\$scan_session = pg_session_release\(\);.*?if \(ini_get\(.session.use_cookies.\)\) \{\s+pg_session_reopen\(\$scan_session\);\s+\$scan_session = null;\s+}\s+}\s+echo \$output_head;.*?\$result = scan\(.*?pg_session_settle\(\$scan_session\);\s+pg_session_reopen\(\$scan_session\);\s+\$_SESSION/s',
 			'/unset\(\$_SESSION\[.software.\]\[.design.\]\[.import_design.\]\[.scans.\]\[\$scan_id\]\);.*?\$import_session = pg_session_release\(\);.*?fetch_url_response\(.*?pg_session_settle\(\$import_session\);\s+go\(/s'),
 		// Drawn on the same request, so the session is open again.
 		'edit_supplier_feed.php' => array('/pg_session_release\(\);\s+\$feed_test = .*?pg_session_settle\(\$feed_session\);\s+pg_session_install_open\(\);/s'),
