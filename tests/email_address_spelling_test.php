@@ -204,6 +204,7 @@ function test_email_spelling_incoming_mail()
 function test_email_spelling_workspace_mail()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
 
 	if (!pg_email_idn_ready()) {
 		return;

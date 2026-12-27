@@ -179,6 +179,7 @@ function pg_passkeys_available()
  */
 function pg_passkey_ready()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/webauthn/webauthn.php');
     $rp = pg_passkeys_table_exists() ? pg_passkey_relying_party() : null;
 
     if ($rp === null) {

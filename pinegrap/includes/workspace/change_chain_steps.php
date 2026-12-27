@@ -505,6 +505,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             $key = (($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id']) . '.' . $field['name'];
 
             if (($action === 'update') && isset($written[$key])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
                 return $refuse($at . lang(array('string' => 'Step {var:1} already changes {var:2} of this record: put both into one step.', 'vars' => array($written[$key], ws_change_field_called($type, $field['name'])))));
             }
 

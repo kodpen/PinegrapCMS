@@ -16,6 +16,8 @@ if (!defined('PG_INIT_LOADED')) {
     http_response_code(403);
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/auto_dialog_form.php');
 ?>
 <main id="content" class="container-fluid">
     <div class="row">

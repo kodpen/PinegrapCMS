@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
 
 function mail_accounts_test_account($id, $purposes, $provider = 'google', $label = 'info@example.com')
 {

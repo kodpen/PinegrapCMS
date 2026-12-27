@@ -38,6 +38,8 @@ define('WS_CHANNEL_ACTIVITY_REPO_SCAN', 5000);
  */
 function ws_channel_activity_link_names($viewer, $channel)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
     if (ws_channel_activity_link_name($viewer, $channel) === '') {
         return array();
     }

@@ -546,6 +546,7 @@ function pg_image_editor_design_keep_pages($zip, &$read, $folder, $user, $name)
         $reports[] = $read['pages'][$index]['report'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_canvas.php');
     $read['report'] = pg_pptx_canvas_report($reports);
 }
 

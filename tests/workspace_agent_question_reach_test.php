@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_export.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ai.php');
 require_once(dirname(PG_FUNCTIONS_DIR) . '/tools/ws_poll.php');

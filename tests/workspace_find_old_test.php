@@ -117,7 +117,7 @@ function test_workspace_find_old_archived_channel()
 define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p"); define("WS_SIDE_UNREAD_CAP", 100);
 function lang($text) { return $text; }
 function ws_time_label($time) { return ""; }
-function ws_fold($text) { return mb_strtolower($text, "UTF-8"); }
+function pg_list_search_fold($text) { return mb_strtolower($text, "UTF-8"); }
 function pg_list_search_bare($text) { return $text; }
 function pg_list_search_spellings($text) { return array($text); }
 function row($id, $name, $topic) { return array("id" => $id, "name" => $name, "topic" => $topic, "last_message_at" => 0, "icon" => "", "icon_badge" => "", "joined" => true); }

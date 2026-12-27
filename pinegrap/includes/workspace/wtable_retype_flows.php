@@ -34,6 +34,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_retype_widgets.php');
+
 /**
  * Does the same figure mean something else in the new type? Another type,
  * a list of another kind and money at other decimals do that; a number with

@@ -133,9 +133,15 @@ function pg_order_payments_read($order_id, $receipts)
         return $out;
     }
 
-    $invoice_id = $receipts ? erp_invoice_for_order((int) $order_id) : 0;
-    $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
-    $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+    $invoice = null;
+    $open = 0;
+
+    if ($receipts) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        $invoice_id = erp_invoice_for_order((int) $order_id);
+        $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
+        $open = ($invoice !== null) ? erp_invoice_open_amount($invoice) : 0;
+    }
 
     if ($open > 0) {
         $out['invoice'] = $invoice;
@@ -263,6 +269,7 @@ function pg_order_payments_till($till_id, $date)
 
     $row = db_item("SELECT id, kind, currency, is_active FROM erp_cash_accounts WHERE id = '" . (int) $till_id . "' LIMIT 1");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     foreach (array(erp_cash_till_row_refusal($row), erp_lock_refusal((string) $date), erp_till_future_date_refusal((string) $date)) as $refusal) {
         if ($refusal !== '') {
             return $fail($refusal);
@@ -387,6 +394,7 @@ function pg_order_payments_record_one_held($order_id, array $options)
 
         // The payment may have issued the order's invoice just now.
         if ($receipts) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             $invoice_id = erp_invoice_for_order($order_id);
             $invoice = ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null;
             $out['receipt'] = 'no_invoice';
@@ -441,6 +449,7 @@ function pg_order_payments_mark($order_id, $user_id)
  */
 function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, array $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     if (!erp_tx_begin()) {
         return erp_tx_error();
     }
@@ -497,6 +506,7 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
  */
 function pg_order_payments_post_receipt($order_id, $user_id, array $invoice, array $options)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     return erp_post_receipt(array(
         'direction' => 'collection',
         'account_id' => (int) $invoice['account_id'],
@@ -603,6 +613,7 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
         return array('error' => $error, 'expense' => null);
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     if (!erp_expense_number_typed($read('payments_fee'), true)) {
         return $fail(lang('Enter the amount as a number.'));
     }
@@ -689,6 +700,7 @@ function pg_order_payments_fee_record(array $expense, array $result, array $orde
         )));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $saved = erp_expense_save(array('supplier' => pg_order_payments_carrier($order_ids)) + $expense, (int) $user_id);
 
     if (empty($saved['success'])) {
@@ -1042,6 +1054,7 @@ function pg_order_payments_dialog_body(array $review, $receipts)
     $receipt = '';
 
     if ($receipts) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $base = erp_base_currency();
         $fx_on = erp_fx_enabled();
         $options = '';
@@ -1101,6 +1114,7 @@ function pg_order_payments_fee_html(array $sums)
     $options = '';
     $usual = array('Bank fees and commissions', lang('Bank fees and commissions'));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     foreach (erp_expense_categories(true) as $category) {
         $options .= '<option value="' . (int) $category['id'] . '"' . (in_array((string) $category['name'], $usual, true) ? ' selected' : '') . '>' . h($category['name']) . '</option>';
     }
