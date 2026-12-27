@@ -9,6 +9,7 @@ module: contact_identity
 
 ## Which doors ask it?
 - Create and Edit Contact, the contact list's quick edit, and since #19125 a contact made in the Workspace: the drawer, `/create contact`, a proposal of Pinegrap AI or of an application (`ws_change_contact_required()`, the same fields by their Workspace names). Before, the Workspace refused a phone number alone.
+- A change card that would empty the last of them, one contact or many, since #22013 (`workspace/change-card-required-fields.md`).
 - `POST /customers` and its MCP tool, since #20216: `pg_contact_identified()` on what is sent (first name, last name, company, e-mail, phone). Before, a phone number alone was refused.
 
 ## Is a contact with the same phone looked for?

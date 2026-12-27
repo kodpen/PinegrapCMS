@@ -63,7 +63,7 @@ function ws_assist_reading_rows()
             'own:campaigns'  => array('campaigns', 'campaign_recipients', 'sms_campaigns', 'campaign_profiles'),
         )),
         'read_site'              => $of(array(
-            'page_info'      => array('pages', 'folders', 'menus'),
+            'page_info'      => array('pages', 'site_content', 'folders', 'menus'),
             'redirects'      => array('short_links'),
             'comments'       => array('comments'),
             'files'          => array('files', 'artifacts'),
@@ -386,7 +386,8 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
         case 'find_post_homes':
         case 'read_posts':
-            $read = ws_ai_posts_tool_run($asked, $state, $name, $args, $actor);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+            $read = ws_content_look_tool_run($asked, $state, $name, $args, $actor);
             break;
 
         case 'list_mail':

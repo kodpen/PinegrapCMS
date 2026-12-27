@@ -231,7 +231,7 @@ function pg_content_review_ready()
  *
  * @param string $kind
  * @param int    $item_id
- * @return array exists, folder_id, in_bin (a page), collection (a record)
+ * @return array exists, folder_id (the one that decides about it), in_bin (a page), collection (a record)
  */
 function pg_content_review_item_facts($kind, $item_id)
 {
@@ -254,14 +254,14 @@ function pg_content_review_item_facts($kind, $item_id)
 
         return array(
             'exists'     => true,
-            'folder_id'  => (int) $row['page_folder'],
+            'folder_id'  => pg_page_judged_folder($item_id, $row['page_folder']),
             'in_bin'     => in_array((int) $row['page_folder'], array_map('intval', $bin), true),
             'collection' => 0,
         );
     }
 
     $row = db_item(
-        "SELECT forms.id, page.page_folder, custom_form_pages.collection
+        "SELECT forms.id, forms.page_id, page.page_folder, custom_form_pages.collection
         FROM forms
         LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
         LEFT JOIN page ON page.page_id = forms.page_id
@@ -269,7 +269,7 @@ function pg_content_review_item_facts($kind, $item_id)
         LIMIT 1");
 
     return $row
-        ? array('exists' => true, 'folder_id' => (int) $row['page_folder'], 'in_bin' => false, 'collection' => (int) $row['collection'])
+        ? array('exists' => true, 'folder_id' => pg_page_judged_folder($row['page_id'], $row['page_folder']), 'in_bin' => false, 'collection' => (int) $row['collection'])
         : $none;
 }
 

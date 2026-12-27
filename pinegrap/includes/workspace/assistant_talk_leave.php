@@ -259,7 +259,7 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row)) {
         return false;
     }
 

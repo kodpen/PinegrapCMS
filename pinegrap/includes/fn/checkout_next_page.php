@@ -125,7 +125,7 @@ function pg_checkout_classic_page_id($page_type)
         . " ORDER BY page_id");
     if (!is_array($rows) || !$rows) return 0;
     foreach ($rows as $row) {
-        if (pg_preview_as_view_access($row['page_folder'])) return (int)$row['page_id'];
+        if (pg_preview_as_page_view_access($row['page_id'], $row['page_folder'])) return (int)$row['page_id'];
     }
     return (int)$rows[0]['page_id'];
 }

@@ -36,6 +36,7 @@ function encode_url_path($p) { return rawurlencode($p); }
 function pg_multi_page_design_ready() { return true; }
 function pg_page_off_site_folder_ids() { return array(8, 9); }
 function pg_preview_as_view_access($folder) { return in_array((int) $folder, array(1, 8, 9), true); }
+function pg_preview_as_page_view_access($page_id, $folder) { return pg_preview_as_view_access($folder); }
 function pg_designer_not_binned_sql() { return ''; }
 function rows() {
 	global $in;

@@ -69,8 +69,8 @@ function api_form_owner_filter($owner, $page_id_column) {
 }
 
 // The same condition for a given set of folders: the form's page is filed in
-// one of them, and no row passes when there is none. Pure, so the rule can be
-// tested without a database.
+// one of them, a draft in the folder it will be published to, and no row
+// passes when there is none.
 function api_form_folder_filter($folder_ids, $page_id_column) {
 
 	$ids = array();
@@ -93,7 +93,7 @@ function api_form_folder_filter($folder_ids, $page_id_column) {
 
 	sort($ids);
 
-	return $page_id_column . " IN (SELECT page_id FROM page WHERE page_folder IN (" . implode(',', $ids) . "))";
+	return $page_id_column . " IN (SELECT page.page_id FROM page WHERE " . pg_page_judged_folder_sql($ids) . ")";
 
 }
 

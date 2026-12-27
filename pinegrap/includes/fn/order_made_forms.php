@@ -75,7 +75,7 @@ function pg_order_made_forms($order_id, array $viewer)
     $lines = array();
 
     foreach ($rows as $row) {
-        if ($all || in_array((int) $row['page_folder'], $folders, true)) {
+        if ($all || in_array(pg_page_judged_folder($row['page_id'], $row['page_folder']), $folders, true)) {
             $lines[(int) $row['line']][] = array(
                 'id'             => (int) $row['id'],
                 'page_id'        => (int) $row['page_id'],

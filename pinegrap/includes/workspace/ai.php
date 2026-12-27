@@ -4518,9 +4518,29 @@ function ws_ai_propose_change($row, &$state, $args)
             . $rest
             . 'Then call answer, saying that you propose it.'
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
+            . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : ''),
     ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+}
+
+/**
+ * The words a proposed picture of a record holds inside its drawing, told to
+ * the assistant (change_cover.php).
+ *
+ * @param string  $type
+ * @param array[] $rows ws_changes_input() rows
+ * @return string
+ */
+function ws_ai_cover_told($type, $rows)
+{
+    if (($type !== 'form') || !$rows) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+
+    return ws_change_cover_told($rows);
 }
 
 /**
@@ -5080,6 +5100,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
 
+    // A forward is read with the copies it carries (forward_told.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($viewer, array_merge($rows, $decided));
+
     // The senders of the e-mails among them, in one query.
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map(array_merge($rows, $decided)) : array();
 
@@ -5098,7 +5122,9 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $out[] = 'Latest decisions and notes:';
 
         foreach ($decided as $row) {
-            $out[] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': ' . ws_ai_text($viewer, $row['body'], $refs, ($budget > 0) ? 300 : 600);
+            $cut = ($budget > 0) ? 300 : 600;
+            $out[] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': '
+                . ws_forward_told_beside(ws_ai_text($viewer, $row['body'], $refs, $cut), $forwarded[(int) $row['id']] ?? array(), $cut);
         }
     }
 
@@ -5126,7 +5152,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         }
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
-        $lines[(int) $row['id']] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
+        $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -5269,7 +5296,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
             case 'answers':
                 return ' (an object of field name => new answer, only the ones to change)';
             case 'record_files':
-                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, not an address or a name; "" takes the file off; only the ones to change)';
+                return ' (its upload fields, a post\'s picture among them, filled here and not only on its screen: an object of upload field name => the id of a file already on the site, or "canvas:<message id>" for a canvas drawn here, saved as a picture with its layers when applied; not an address or a name; "" takes the file off; only the ones to change)';
             case 'page_picture':
                 return ' (the id of a picture file already on the site, not an address or a name; "" takes the page\'s own picture off)';
             // A product's own kinds, as product_reach.php reads them.
@@ -6037,7 +6064,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         if ($about && $parent && ((int) $about['deleted_at'] === 0)) {
             $standing[] = 'This is a discussion about message ' . (int) $about['id'] . ' of the channel #' . $parent['name'] . ':';
-            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_ai_heard_text($asker, $about, 2000));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $about, 2000), ws_forwards_told($asker, array($about))[(int) $about['id']] ?? array(), 2000));
             $standing[] = 'Decisions marked and tasks opened here go into #' . $parent['name'] . ' as well.';
 
             // A discussion that follows the assistant asks it without its
@@ -6087,10 +6115,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         // Written as a reply (to one of the assistant's answers, say): the
         // message it answers.
         $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+        $forwarded = ws_forwards_told($asker, array($message, $parent));
 
         if ($parent && ((int) $parent['deleted_at'] === 0)) {
             $asked[] = 'The request answers message ' . (int) $parent['id'] . ':';
-            $asked[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 2000));
+            $asked[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $parent, 2000), $forwarded[(int) $parent['id']] ?? array(), 2000));
             $asked[] = 'Carry the conversation on from there.';
             $asked[] = '';
         }
@@ -6111,6 +6141,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         } elseif ($heard_line !== '') {
             $asked[] = $heard_line;
         }
+
+        // Beside the request, never in it: $request_text is judged as the
+        // asker's own words.
+        $asked = array_merge($asked, ws_forward_told_lines($forwarded[(int) $message['id']] ?? array(), 4000));
 
         // The notes pinned on the canvas ask too: the answer's language and
         // the tools are chosen by their words as well. From here on the text
@@ -6717,11 +6751,11 @@ function ws_ai_tools($row)
     if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
-            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
+            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
                 'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
-                'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search.'),
+                'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search. type order: which orders, a JSON object of status, from, to, paid.'),
                 'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
                 'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
@@ -6732,7 +6766,7 @@ function ws_ai_tools($row)
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
                 'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
-                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks.'),
+                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between.'),
                 'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
@@ -6879,7 +6913,7 @@ function ws_ai_tool_groups()
 {
     $page = array('sayfa', 'page', 'tasarım', 'tasarim', 'design', 'bölüm', 'section', 'başlık', 'heading', 'banner', 'menü', 'menu', 'buton', 'button', 'renk', 'colo', 'font', 'yazı tipi', 'landing', 'açılış', 'html');
     $picture = array('resim', 'görsel', 'gorsel', 'picture', 'image', 'foto', 'photo', 'çiz', 'ciz', 'draw', 'illüstr', 'illustr', 'logo', 'afiş', 'poster', 'video', 'animasyon', 'animat');
-    $canvas = array_merge($picture, array('tuval', 'canvas', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
+    $canvas = array_merge($picture, array('tuval', 'canvas', 'kapak', 'cover', 'diyagram', 'diagram', 'şema', 'sema', 'infografik', 'infographic', 'sunum', 'slayt', 'slide', 'broşür', 'brosur', 'flyer', 'davetiye', 'invitation', 'kart', 'card', 'visual'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
@@ -7379,7 +7413,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {
-        return ws_ai_posts_tool_run($row, $state, $name, (array) $args, $asker);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+
+        return ws_content_look_tool_run($row, $state, $name, (array) $args, $asker);
     }
 
     // The open canvas's operations, kept for the answer's line

@@ -2055,7 +2055,7 @@ function pg_comment_thread_page($page_id)
 
     return $pages[$page_id] = array(
         'form_page_id' => $form_page_id,
-        'public'       => pg_comment_thread_public_decision(get_access_control_type($page['page_folder']), pg_folder_binned($page['page_folder']), $access, $security),
+        'public'       => pg_comment_thread_public_decision(pg_page_is_draft($page['page_folder']) ? 'private' : get_access_control_type($page['page_folder']), pg_folder_binned($page['page_folder']), $access, $security),
         'mails_both'   => ((int) $page['comments_submitter_email_page_id'] > 0) && ((int) $page['watcher_page_id'] > 0),
     );
 }
@@ -2588,16 +2588,17 @@ function pg_comment_submitter_address($form_id)
 
 /**
  * Whether a user may open a page of a folder as a visitor right now: the
- * rule the page's own view applies (check_view_access()), asked for this
+ * rule the page's own view applies (pg_page_view_access()), asked for this
  * user rather than the request's visitor. A disabled or missing account
  * opens nothing; membership counts while it has not expired by the site's
  * date, as for a signed-in visitor (init.php).
  *
- * @param int $folder_id
+ * @param int $folder_id the folder the page sits in
  * @param int $user_id
+ * @param int $page_id   needed where the page may be a draft
  * @return bool
  */
-function pg_comment_watcher_can_view($folder_id, $user_id)
+function pg_comment_watcher_can_view($folder_id, $user_id, $page_id = 0)
 {
     if (((int) $user_id <= 0) || pg_user_id_is_disabled((int) $user_id)) {
         return false;
@@ -2612,7 +2613,7 @@ function pg_comment_watcher_can_view($folder_id, $user_id)
     $member_id = (string) $user['member_id'];
     $expiration_date = (string) $user['expiration_date'];
 
-    return pg_folder_view_access($folder_id, array(
+    return pg_page_person_view_access($page_id, $folder_id, array(
         'signed_in' => true,
         'id' => (int) $user['id'],
         'role' => (int) $user['role'],

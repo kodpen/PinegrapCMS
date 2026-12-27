@@ -150,9 +150,9 @@ function pg_membership_account_page_url()
         return $url;
     }
 
-    $page = pg_page_type_live_row('my account', 'page_name, page_folder');
+    $page = pg_page_type_live_row('my account', 'page_id, page_name, page_folder');
 
-    return ($page && ((string) $page['page_name'] !== '') && check_view_access($page['page_folder'], true))
+    return ($page && ((string) $page['page_name'] !== '') && pg_page_view_access($page['page_id'], $page['page_folder'], true))
         ? PATH . encode_url_path((string) $page['page_name'])
         : '';
 }

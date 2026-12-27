@@ -231,7 +231,7 @@ function ws_ai_draft_reads_form_open($asker, $form)
 
     $folder = (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $form . "'");
 
-    return ($folder > 0) && pg_folder_edit_access($folder, (int) $asker['id'], $role);
+    return ($folder > 0) && pg_page_person_edit_access($form, $folder, (int) $asker['id'], $role);
 }
 
 /**
@@ -584,7 +584,7 @@ function ws_ai_draft_reads_changes($asker, $page_id = 0)
     foreach ($rows as $row) {
         $folder = (int) $row['page_folder'];
 
-        if (in_array($folder, $binned, true) || (!$decides && !pg_folder_edit_access($folder, (int) $asker['id'], (int) $asker['role']))) {
+        if (in_array($folder, $binned, true) || (!$decides && !pg_page_person_edit_access($row['page_id'], $folder, (int) $asker['id'], (int) $asker['role']))) {
             continue;
         }
 

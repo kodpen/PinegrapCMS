@@ -24,8 +24,7 @@ Plan: `plans/assistant-looks-back.md`. Functions named here: found in code 2026-
 - No Studio open on the page: the tool says so, and the check runs after the answer as today.
 
 ## ALB3, "Watch my screen" in the Studio and the Workspace?
-- The switch, `look_at_screen` and "Also as a picture" of the panel's column, where the parity plan left them out. In the Studio the text is the canvas's own outline and the selected element, not the Studio's panels.
-- With it an assistant that sees gets a frame of what the person looks at, after a change too. By the person's switch only.
+- Cut in two, ALB3a and ALB3b, with what the Workspace never sends: `assistant-looks-back-watch.md`. By the person's switch only.
 
 ## ALB4 and ALB5, the canvas?
 - ALB4: after `draw_canvas` and `edit_canvas`, where the server drew the picture, it is shown to an assistant that sees on its next call. For every assistant a check of the drawing as text: a layer outside the artboard, words wider than their box, a layer wholly covered, an empty one. Two rounds.

@@ -1634,17 +1634,7 @@ function ws_api_message_schema()
         'table_card'     => 'WorkspaceMessageTableCard?',
         'checks'         => 'WorkspaceMessageCheck[]',
         'mail'           => 'WorkspaceMessageMail?',
-        'forwards'       => array(array(
-            'source_message_id'   => 'integer?',
-            'source_channel_id'   => 'integer?',
-            'source_channel_name' => 'string?',
-            'can_open'            => 'boolean',
-            'sender'              => 'WorkspaceMessageSender?',
-            'outside'             => 'boolean',
-            'text'                => 'string',
-            'file_name'           => 'string',
-            'created_at'          => 'datetime?',
-        )),
+        'forwards'       => array(ws_api_message_forward_schema()),
         'via'         => 'WorkspaceMessageVia?',
         'link_preview'   => 'WorkspaceMessageLinkPreview?',
         'feedback'       => 'WorkspaceMessageFeedback?',
@@ -1945,6 +1935,9 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         return array();
     }
 
+    // The copy of a change's decision names its record as the decision does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $rows = isset($viewer['record_scopes']) ? ws_forward_told_as_read($viewer, $rows) : $rows;
     $tokens = array();
     $senders = array();
     $sources = array();
@@ -1987,15 +1980,6 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
-        // The copy of a change's decision names its record as the decision does.
-        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
-        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
-
-        if ($read[0] !== $read[1]) {
-            $words['text'] = $read[1];
-            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
-        }
-
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2041,6 +2025,22 @@ function ws_api_message_forward_item($row, $channel, $alive, $sender, $text)
         'text'                => (string) $text,
         'file_name'           => (string) $row['file_name'],
         'created_at'          => api_time($row['source_created_at']),
+    );
+}
+
+// What ws_api_message_forward_item() returns.
+function ws_api_message_forward_schema()
+{
+    return array(
+        'source_message_id'   => 'integer?',
+        'source_channel_id'   => 'integer?',
+        'source_channel_name' => 'string?',
+        'can_open'            => 'boolean',
+        'sender'              => 'WorkspaceMessageSender?',
+        'outside'             => 'boolean',
+        'text'                => 'string',
+        'file_name'           => 'string',
+        'created_at'          => 'datetime?',
     );
 }
 

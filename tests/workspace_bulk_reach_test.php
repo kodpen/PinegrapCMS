@@ -75,8 +75,14 @@ function test_bulk_reach_empties_a_field()
 	pg_assert_same('|Bolt|Acme', $ran['values']['brands'], 'one emptied, one written, one left alone');
 	pg_assert_same(array(0, 3, 3), array($ran['generate']['done'], $ran['generate']['skipped'], $ran['generate']['left']), 'a text the model left empty is not written');
 
+	// Said before it is applied, counted off the records.
+	pg_assert_contains('empties 30 filled fields,', $contacts['empties']);
+	pg_assert_same(array('', ''), array($ran['again']['empties'], $ran['generate']['empties']));
+	pg_assert_contains('empties 1 filled field', $ran['values']['empties']);
+
 	foreach (array('product.keywords', 'offer.description', 'offer.end_date') as $field) {
 		pg_assert_same(3, $ran['empty'][$field]['done'] ?? null, $field);
+		pg_assert_contains('empties 3 filled fields, and that cannot be undone', $ran['empty'][$field]['empties'] ?? '', $field);
 	}
 }
 

@@ -90,6 +90,7 @@ function ws_ai_reads_catalogue()
 
         // ── Content ──
         'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'q', '', 'folder_id', 'pages (of_id: a folder)'),
+        'site_content'          => $kind('content', 'pages.content', '', 'pages:read', 'about', '', '', 'what the site already says: its published pages and posts with summary and key words (search: a subject or a text, the nearest first; look so before you write a new article)'),
         'folders'               => $kind('content', 'folders.list', 'folders.get', 'pages:read', 'q', '', 'parent_id', 'folders (of_id: the parent folder)'),
         'menus'                 => $kind('content', 'menus.list', 'menus.get', 'pages:read', 'q', '', '', 'menus and their items'),
         'short_links'           => $kind('content', 'short_links.list', 'short_links.get', 'pages:read', 'q', '', 'page_id', 'short links (of_id: the page they lead to)'),
@@ -193,7 +194,8 @@ function ws_ai_reads_query($kind, $args)
     };
 
     foreach (array('search' => 'search', 'status' => 'status') as $arg => $field) {
-        $value = $text($args[$arg] ?? '', 100);
+        // A whole text may be what the nearest content is looked for by.
+        $value = $text($args[$arg] ?? '', ($kind[$field] === 'about') ? 4000 : 100);
 
         if (($kind[$field] !== '') && ($value !== '')) {
             $query[$kind[$field]] = $value;

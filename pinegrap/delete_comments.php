@@ -52,7 +52,7 @@ foreach ($comment_ids as $comment_id) {
     // user may not edit.
     $comment = db_item(pg_comment_list_sql('', $comment_id, $reviews_ready, $questions_ready));
 
-    if (!$comment || (check_edit_access($comment['page_folder']) != true)) {
+    if (!$comment || !pg_page_edit_access($comment['page_id'], $comment['page_folder'])) {
         continue;
     }
 

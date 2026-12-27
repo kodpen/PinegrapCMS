@@ -228,4 +228,11 @@ if (isset($ask['answers'])) {
 	$out = answers_record_names_run($ask['answers']);
 }
 
+// What an assistant is told of forwarded messages, for
+// tests/workspace_forward_told_test.php.
+if (isset($ask['forwards'])) {
+	require_once(__DIR__ . '/forward_told_run.php');
+	$out = forward_told_run($ask['forwards']);
+}
+
 echo json_encode($out);

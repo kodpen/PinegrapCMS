@@ -553,7 +553,8 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
 
 /**
  * The line of a talk's current conversation whose request read a plan
- * first, answered or not; 0 when none did.
+ * first, answered or not; 0 when none did. The parts it goes on from count,
+ * whichever assistant held them: their answers are told on.
  *
  * @param array    $talk  id
  * @param string[] $marks some of ws_ai_own_marks(): what counts as read
@@ -561,8 +562,26 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
  */
 function ws_ai_own_plans_since($talk, $marks = array('own_plans_read'))
 {
-    return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file', $marks);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    return ws_ai_own_plans_in(ws_talk_parts_all((int) $talk['id']), $marks);
+}
+
+/**
+ * The first line of these parts of a conversation whose request read a plan,
+ * 0 for none.
+ *
+ * @param array[]  $parts ws_talk_parts_all()
+ * @param string[] $marks as ws_ai_own_plans_since()
+ * @return int message id
+ */
+function ws_ai_own_plans_in($parts, $marks = array('own_plans_read'))
+{
+    $spans = array_map(function ($part) {
+        return "(channel_id = '" . (int) $part['talk'] . "' AND message_id >= '" . (int) $part['first'] . "' AND message_id <= '" . (int) $part['last'] . "')";
+    }, (array) $parts);
+
+    return $spans ? ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . implode(' OR ', $spans) . " ORDER BY message_id, id"), 'ws_talk_work_file', $marks) : 0;
 }
 
 /**

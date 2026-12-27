@@ -270,6 +270,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/personal_plan_contact.php' => 1,
 		// Told to a model.
 		'includes/workspace/agent_wait.php' => 1,
+		'includes/workspace/forward_told.php' => 1,
 		'includes/workspace/ai.php' => 4,
 		'includes/workspace/ai_agenda_kinds.php' => 2,
 		'includes/workspace/ai_design_kinds.php' => 1,

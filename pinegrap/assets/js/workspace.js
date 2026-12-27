@@ -23670,14 +23670,23 @@
                     var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
 
                     one.addEventListener('click', function () {
-                        takes.forEach(function (other) { other.disabled = true; });
+                        // A row that is not undone asks first, as its own card does.
+                        var go = ((what === 'apply_row') && field.asks) ? ask(field.asks, t('change_apply'), true) : Promise.resolve(true);
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
-                            self.sync();
-                        }).catch(function (error) {
-                            takes.forEach(function (other) { other.disabled = false; });
-                            fail(error);
-                            self.sync();
+                        go.then(function (yes) {
+                            if (!yes) {
+                                return;
+                            }
+
+                            takes.forEach(function (other) { other.disabled = true; });
+
+                            api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
+                                self.sync();
+                            }).catch(function (error) {
+                                takes.forEach(function (other) { other.disabled = false; });
+                                fail(error);
+                                self.sync();
+                            });
                         });
                     });
                     takes.push(one);
@@ -24537,6 +24546,8 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        // What a bulk change empties for good is said first.
+                        question = (change.bulk && change.bulk.empties) ? change.bulk.empties + ' ' + question : question;
                         var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.

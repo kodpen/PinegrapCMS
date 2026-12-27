@@ -65,7 +65,7 @@ if ($type == 'record') {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_record.php');
 
     $record = db_item(
-        "SELECT forms.id, page.page_folder
+        "SELECT forms.id, forms.page_id, page.page_folder
         FROM forms
         LEFT JOIN page ON page.page_id = forms.page_id
         WHERE forms.id = '" . (int) $id . "'");
@@ -74,7 +74,7 @@ if ($type == 'record') {
         exit(lang('Sorry, we could not find that record.'));
     }
 
-    if (($user['role'] > 2) && (!$user['manage_forms'] || !check_edit_access($record['page_folder']))) {
+    if (($user['role'] > 2) && (!$user['manage_forms'] || !pg_page_edit_access($record['page_id'], $record['page_folder']))) {
         log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
         exit(lang('Access denied.'));
     }

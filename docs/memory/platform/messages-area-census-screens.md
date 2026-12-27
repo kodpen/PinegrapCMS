@@ -19,7 +19,7 @@ description: MA0 census (2026-11-13): today's campaign, campaign profile, SMS ca
 ## Which right does each screen ask?
 - Every campaign, profile and SMS campaign screen: `validate_email_access()` (`includes/fn/auth.php`): role <= 2, or role 3 with the Campaign Manager right (`user_manage_emails`, "Send Campaigns" on the Users list).
 - A role 3 user sees and changes only rows they created: `email_campaigns.created_user_id`, `email_campaign_profiles.created_user_id`, `sms_campaigns.created_by`. Checked in each screen and in `pg_email_campaign_list()`.
-- Create Campaign also asks `check_view_access()` for the body page's folder and `validate_contact_group_access()` for each recipient group.
+- Create Campaign also asks `pg_page_view_access()` for the body page and `validate_contact_group_access()` for each recipient group.
 - Mail queue, E-mail sending and the Site Settings dialog (the Communication cards): `validate_area_access($user, 'manager')`, role <= 2. The queue holds password resets and receipts, so a role 3 campaign maker never sees it.
 - `email_campaign_job.php` and `mail_job.php` run from cron; opened in a browser they ask manager.
 - The SMS campaign screens also need `pg_sms_campaigns_ready()` (the 11.0.137 tables).

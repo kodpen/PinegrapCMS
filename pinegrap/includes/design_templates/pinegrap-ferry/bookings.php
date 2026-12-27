@@ -351,9 +351,9 @@ $fy_person = function () use ($span, $bind) {
 $fy_dates = function () use ($el, $span, $bind, $fy_sample_out, $fy_sample_back) {
     return array(
         $span($fy_sample_out, '', lang('Outward'), $bind('outward_date')),
-        $el('span', 'pg-hide-if-empty', lang('Return'), array(
+        $el('span', 'pg-hide-if-empty', lang('Return date'), array(
             $span(' → ', '', lang('Text')),
-            $span($fy_sample_back, 'pg-field-value', lang('Return'), $bind('return_date')),
+            $span($fy_sample_back, 'pg-field-value', lang('Return date'), $bind('return_date')),
         )),
     );
 };

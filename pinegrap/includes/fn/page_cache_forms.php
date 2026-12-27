@@ -55,7 +55,8 @@ function pg_page_cache_forms_save($on)
  * The kinds of form that may be marked, each with the scripts it may post to.
  * A form of the kind cart needs the token and nothing else. A site form is
  * named with its page's id (form:12) and needs its drawn time and its
- * drawing's key as well (pg_form_values_given()).
+ * drawing's key as well (pg_form_values_given()). A comment form (comment:12)
+ * may ask the CAPTCHA question, as a site form does.
  *
  * @return array kind => file names in the software folder
  */
@@ -64,6 +65,7 @@ function pg_form_values_kinds()
     return array(
         'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php', 'reserve_calendar_event.php'),
         'form' => array('custom_form.php'),
+        'comment' => array('add_comment.php'),
     );
 }
 
@@ -77,7 +79,7 @@ function pg_form_values_kinds()
 function pg_form_values_kind($mark)
 {
     if (!is_string($mark) || !preg_match('/^([a-z]+)(:[1-9]\d{0,9})?\z/', $mark, $part)
-        || (($part[1] === 'form') !== isset($part[2])) || !array_key_exists($part[1], pg_form_values_kinds())) {
+        || (in_array($part[1], array('form', 'comment'), true) !== isset($part[2])) || !array_key_exists($part[1], pg_form_values_kinds())) {
         return '';
     }
 
@@ -101,21 +103,34 @@ function pg_form_values_kind($mark)
  */
 function pg_form_values_given($mark, $now, $question = null)
 {
-    if (pg_form_values_kind($mark) !== 'form') {
+    $kind = pg_form_values_kind($mark);
+
+    if (!in_array($kind, array('form', 'comment'), true)) {
         return array();
     }
 
-    $given = array(
+    $given = ($kind === 'comment') ? array() : array(
         'pg_form_issued' => pg_cf_issued_token($now, pg_cf_issued_key()),
         'pg_form_drawing' => bin2hex(random_bytes(16)),
     );
 
     if (($question !== null) && pg_captcha_question_asked()
         && !pg_form_captcha_held($_SESSION['software']['form_captcha'] ?? null, $question, $now)) {
-        $given['captcha'] = pg_captcha_question_new(substr($mark, 5) . '/0');
+        $given['captcha'] = pg_captcha_question_new(($kind === 'comment') ? 'add_comment/' . substr($mark, 8) : substr($mark, 5) . '/0');
     }
 
     return $given;
+}
+
+/**
+ * Whether this request draws for a visitor whose pages may be kept with their
+ * forms: the setting is on and nobody is signed in.
+ *
+ * @return bool
+ */
+function pg_form_values_for_visitor()
+{
+    return !(defined('USER_LOGGED_IN') && USER_LOGGED_IN) && pg_page_cache_forms_on();
 }
 
 /**
@@ -128,9 +143,7 @@ function pg_form_values_given($mark, $now, $question = null)
  */
 function pg_form_values_mark($kind)
 {
-    $signed_in = defined('USER_LOGGED_IN') && USER_LOGGED_IN;
-
-    return (!$signed_in && pg_page_cache_forms_on()) ? ' data-pg-values="' . h($kind) . '"' : '';
+    return pg_form_values_for_visitor() ? ' data-pg-values="' . h($kind) . '"' : '';
 }
 
 /**
@@ -153,7 +166,7 @@ function pg_page_cache_forms_taken($html, $token)
     $places = array();
 
     foreach (array_filter($questions) as $drawn) {
-        $places[$drawn['html']] = pg_captcha_place_html($drawn);
+        $places[] = $drawn + (isset($drawn['html']) ? array('place' => pg_captcha_place_html($drawn)) : array());
     }
 
     $taken = pg_page_cache_forms_take($html, $token, $folder, '<script defer src="' . h($folder . $file) . '?v='
@@ -178,7 +191,8 @@ function pg_page_cache_forms_taken($html, $token)
 function pg_captcha_questions_gone($html, array $questions)
 {
     foreach ($questions as $key => $drawn) {
-        if (($drawn === null) || (strpos($html, (string) $key) !== false)) {
+        if (($drawn === null) || (strpos($html, (string) $key) !== false)
+            || (isset($drawn['words']) && (strpos($html, $drawn['words']) !== false))) {
             return false;
         }
     }
@@ -199,7 +213,8 @@ function pg_captcha_questions_gone($html, array $questions)
  * @param string $token  the session's; '' changes nothing
  * @param string $folder the software folder's address, a slash at both ends
  * @param string $script the tag of the page's script
- * @param array  $places CAPTCHA question as drawn => its place without one
+ * @param array  $places CAPTCHA questions as drawn: html with its place, or
+ *                       words, a layout's own
  * @return string
  */
 function pg_page_cache_forms_take($html, $token, $folder, $script, array $places = array())
@@ -245,17 +260,19 @@ function pg_page_cache_forms_take($html, $token, $folder, $script, array $places
  *
  * @param string $html
  * @param string $mark
- * @param array  $places CAPTCHA question as drawn => its place without one
+ * @param array  $places pg_page_cache_forms_take()
  * @return string|null null when they are not there as pg_cf_issued_field()
  *                     prints them
  */
 function pg_form_values_emptied($html, $mark, array $places = array())
 {
-    if (pg_form_values_kind($mark) !== 'form') {
+    $kind = pg_form_values_kind($mark);
+
+    if (!in_array($kind, array('form', 'comment'), true)) {
         return $html;
     }
 
-    foreach (array(
+    foreach (($kind === 'comment') ? array() : array(
         'pg_form_issued' => array(0, '~<input type="hidden" name="pg_form_issued" value="[^"]*">~'),
         'pg_form_drawing' => array(1, '~<input type="hidden" name="pg_form_drawing" value="[^"]*"><script>[^<]*</script>~'),
     ) as $name => $printed) {
@@ -267,7 +284,52 @@ function pg_form_values_emptied($html, $mark, array $places = array())
         }
     }
 
-    return $places ? strtr($html, $places) : $html;
+    foreach ($places as $drawn) {
+        if (isset($drawn['html'])) {
+            $html = str_replace($drawn['html'], $drawn['place'], $html);
+        } elseif (strpos($html, $drawn['key']) !== false) {
+            $html = pg_captcha_layout_emptied($html, $drawn['words']);
+
+            if ($html === null) {
+                return null;
+            }
+        }
+    }
+
+    return $html;
+}
+
+/**
+ * A form of a custom layout with its CAPTCHA question's place in the
+ * question's place. The layout writes the words, the box and the hidden
+ * fields where it likes, so each is found by itself; the words may be the
+ * box's own placeholder. Pure but for lang().
+ *
+ * @param string $html
+ * @param string $words the question, escaped
+ * @return string|null null when one of them does not stand there once, the
+ *                     words as text or in the box
+ */
+function pg_captcha_layout_emptied($html, $words)
+{
+    $html = (string) preg_replace('~<input\b[^>]*\sname="(captcha_correct_answer|captcha_validation)"[^>]*>~i',
+        '<input type="hidden" name="$1" value="" autocomplete="off">', $html, -1, $hidden);
+    $in_box = false;
+    $html = (string) preg_replace_callback('~<input\b([^>]*\sname="captcha_submitted_answer"[^>]*)>~i', function ($box) use ($words, &$in_box) {
+        $in_box = (strpos($box[1], $words) !== false);
+
+        return $in_box
+            ? pg_captcha_place_box('<input data-pg-captcha' . str_replace($words, h(lang('The question appears when you start filling in the form.')), $box[1]) . '>')
+                . '<noscript>' . h(lang('The question comes after you press the button.')) . '</noscript>' . pg_captcha_place_line()
+            : pg_captcha_place_box('<input' . $box[1] . '>') . pg_captcha_place_line();
+    }, $html, -1, $boxes);
+
+    if (!$in_box) {
+        $html = (string) preg_replace('~(>[^<>]*)' . preg_quote($words, '~') . '~',
+            '$1<span data-pg-captcha>' . pg_captcha_place_words() . '</span>', $html, -1, $texts);
+    }
+
+    return (($hidden === 2) && ($boxes === 1) && ($in_box || ($texts === 1)) && (strpos($html, $words) === false)) ? $html : null;
 }
 
 /**
@@ -394,17 +456,81 @@ function pg_form_values_again_site(array $post, array $files)
         return '';
     }
 
+    return pg_form_values_again($page_id, $post['send_to'] ?? '', pg_form_values_again_line($post, $files));
+}
+
+/**
+ * The line of pg_form_values_again() for a form that may hold a file and a
+ * CAPTCHA question. Pure but for lang().
+ *
+ * @param array $post  $_POST
+ * @param array $files $_FILES
+ * @return string '' for the usual line
+ */
+function pg_form_values_again_line(array $post, array $files)
+{
     $chosen = array_filter(array_column($files, 'name'), function ($name) {
         return is_string($name) && ($name !== '');
     });
 
     // The page drawn afresh asks the question the copy had only a place for.
     if (($post['captcha_validation'] ?? null) === '') {
-        $message = $chosen ? lang('One more step: choose your file again, answer the question and press the button again.')
+        return $chosen ? lang('One more step: choose your file again, answer the question and press the button again.')
             : lang('One more step: answer the question and press the button again.');
-    } else {
-        $message = $chosen ? lang('One more step: choose your file again, then press the button again.') : '';
     }
 
-    return pg_form_values_again($page_id, $post['send_to'] ?? '', $message);
+    return $chosen ? lang('One more step: choose your file again, then press the button again.') : '';
+}
+
+/**
+ * pg_form_values_again() for a comment or a product question
+ * (add_comment.php). The line goes among the form's errors: the classic
+ * comment form shows nothing else.
+ *
+ * @param array $post  $_POST
+ * @param array $files $_FILES
+ * @return string an address for Location, or ''
+ */
+function pg_form_values_again_comment(array $post, array $files)
+{
+    $page_id = $post['page_id'] ?? '';
+    $send_to = $post['send_to'] ?? '';
+
+    if (!is_string($page_id) || !preg_match('/^[1-9]\d{0,9}\z/', $page_id) || !is_string($send_to)) {
+        return '';
+    }
+
+    $names = pg_product_question_form_names($post['kind'] ?? '');
+    $again = pg_form_values_again($names['state'], pg_safe_redirect_path($send_to) . '#' . $names['anchor'],
+        pg_form_values_again_line($post, $files), (int) $page_id);
+
+    if ($again !== '') {
+        $liveform = new liveform($names['state'], (int) $page_id);
+        $said = $liveform->get_notices();
+        $liveform->clear_notices();
+        $liveform->add_error((string) end($said));
+    }
+
+    return $again;
+}
+
+/**
+ * What a form said for a page that prints no messages of its own (the classic
+ * catalog after the currency form), once.
+ *
+ * @param string $form liveform name
+ * @return string '' when there is nothing
+ */
+function pg_form_values_said($form)
+{
+    $liveform = new liveform($form);
+
+    if (!$liveform->get_notices()) {
+        return '';
+    }
+
+    $html = $liveform->output_notices();
+    $liveform->clear_notices();
+
+    return $html;
 }

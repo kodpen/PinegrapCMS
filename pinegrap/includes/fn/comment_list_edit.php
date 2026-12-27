@@ -460,7 +460,7 @@ function pg_comment_quick_update($id, $field, $value, array $user, array $quick_
         return $refuse(lang('Record not found.'));
     }
 
-    if (check_edit_access($comment['page_folder']) != true) {
+    if (!pg_page_edit_access($comment['page_id'], $comment['page_folder'])) {
         return array('ok' => false, 'code' => 'denied', 'message' => lang('Access denied.'));
     }
 

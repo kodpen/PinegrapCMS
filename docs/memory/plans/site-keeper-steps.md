@@ -10,9 +10,9 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 
 ## Which steps?
 - SK0 Before the start (`site-keeper-before-start.md`): the guards tried, the assumptions confirmed.
-- SK1 The keeper's record, the one-keeper rule, where it is offered (`site-keeper-offered.md`); API read; nothing runs yet.
+- SK1 The keeper's record, the one-keeper rule, where it is offered (`site-keeper-offered.md`, `site-keeper-record.md`); API read; nothing runs yet. SK1b after it: the keeper's own actor.
 - SK2 Duties as the keeper's flows: made, changed and removed only through the keeper.
-- SK3 The plan: the keeper reads the duties and answers with areas, levels, tier 3 kinds, sources, rhythm and estimate; a pure function cuts it to what the person holds.
+- SK3 The plan: the keeper reads the duties and answers with areas, levels, tier 3 kinds, sources, rhythm and estimate; a pure function cuts it to what the person holds (`site-keeper-plan-shape.md`). SK3b after it: what the keeper watches.
 - SK4 The permission: stored with the duties' text, the difference asked on a change, the gate reading it, "Not done: outside the permission".
 - SK5 Runs without a person: no question, no relay, "Applies" inside the permission, the marked run and its guard, the record lock.
 - SK6 Wakes: repeating and by event from the plan, the tool `set_wake` with its limits, "Waiting wakes", the site's alert when the keeper falls silent.
@@ -38,5 +38,4 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 - Owner (2026-12-27): the architect's proposals as they stood; each is in its own file and in `workflow/decisions-made-product-409.md`, the later ones in part 410.
 
 ## What is open for the architect?
-- Whether a duty is a flow or a record of its own, after reading the flows' run code (before SK2 is given out).
 - The ceilings' defaults, after the first sandbox runs.

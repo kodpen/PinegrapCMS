@@ -218,6 +218,25 @@ function ws_change_deletes_upload($row)
 }
 
 /**
+ * Whether a waiting change makes a file of a canvas for a record's upload
+ * field (change_cover.php): it puts a picture of the Workspace on the site,
+ * so a person presses it every time. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_takes_canvas($row)
+{
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'files') && is_array($item['to'] ?? null) && array_filter(array_column($item['to'], 'canvas'))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The tier of one ws_ai_changes row, from its kind, action and the names of
  * the fields it writes; tier 3 where it deletes a file for good. Pure but for
  * the catalogue and that file.
@@ -339,6 +358,10 @@ function ws_change_row_asks_always($row, $types = null)
     // A flow started: what its boxes write is what the change writes.
     if (($type === 'flow_state') && isset($types[$type])) {
         return in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types);
+    }
+
+    if (ws_change_takes_canvas($row)) {
+        return true;
     }
 
     if (isset($types[$type]) && (ws_change_asks_fields($type, $types) === array())) {

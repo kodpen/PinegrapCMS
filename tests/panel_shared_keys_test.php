@@ -161,6 +161,60 @@ function test_panel_shared_keys_audit_names_have_their_own_keys()
 	pg_assert_same(lang('Records merged'), pg_audit_view_labels('action')['merge'], 'merge action');
 }
 
+// "Return" is the ERP's return invoice: a flow's values name the return's
+// number and the run by keys of their own, in every language of the panel.
+function test_panel_shared_keys_flow_values_name_their_own_record()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
+
+	$labels = array();
+
+	foreach (ws_flow_event_outputs() as $event => $values) {
+		foreach ($values as $value) {
+			if (in_array($value['key'], array('return_id', 'run_id'), true)) {
+				pg_assert_same('number', $value['type'], $event . ' ' . $value['key']);
+				$labels[$value['key']][$value['label']] = true;
+			}
+		}
+	}
+
+	pg_assert_same(array(lang('Return No.')), array_keys($labels['return_id'] ?? array()), 'the number of a return');
+	pg_assert_same(array(lang('Flow run')), array_keys($labels['run_id'] ?? array()), 'the run of a flow');
+	pg_assert_same(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Flow run')), ws_flow_kinds()['start_flow']['outputs'][0] ?? null, 'the run another flow started');
+
+	pg_assert_same('İade No', pg_test_language_map()['Return No.'] ?? null, 'Return No.');
+	pg_assert_same('Akış çalıştırması', pg_test_language_map()['Flow run'] ?? null, 'Flow run');
+
+	foreach (array('tr', 'de', 'fr', 'es') as $code) {
+		$map = pg_test_language_map($code);
+
+		foreach (array('Return No.', 'Flow run', 'Return request', 'Return date') as $key) {
+			pg_assert_true(trim((string) ($map[$key] ?? '')) !== '', $code . ' has ' . $key);
+		}
+	}
+
+	pg_assert_same('Rückfahrtsdatum', pg_test_language_map('de')['Return date'] ?? null, 'the way back of a ferry, not goods given back');
+}
+
+// A shopper's return and the way back of a ferry booking are no invoice.
+function test_panel_shared_keys_return_is_the_invoice_only()
+{
+	$places = array(
+		'includes/workspace/flow_anchors.php' => 'Return No.',
+		'includes/api/resources/storefront_addresses_returns.php' => 'Return request',
+		'includes/design_templates/pinegrap-ferry/bookings.php' => 'Return date',
+	);
+
+	foreach ($places as $file => $key) {
+		$source = panel_shared_keys_source($file);
+
+		pg_assert_false(strpos($source, "lang('Return')"), $file . ' does not ask for the return invoice');
+		pg_assert_true(strpos($source, "lang('" . $key . "')") !== false, $file . ' asks for ' . $key);
+	}
+}
+
 // The UTM field reads "Mecra" under its own key; "Medium" stays "Orta", a
 // size and a font weight.
 function test_panel_shared_keys_utm_medium_has_its_own_key()
