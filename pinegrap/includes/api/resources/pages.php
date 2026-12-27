@@ -346,7 +346,7 @@ function api_pages_list($params) {
 
 	if ($cursor !== null) {
 
-		$cursor_clause = api_list_keyset_sql('page.page_timestamp', 'page.page_id', $cursor, $descending);
+		$cursor_clause = api_list_keyset_sql(api_list_column($params, 'page.page_timestamp'), 'page.page_id', $cursor, $descending);
 
 	}
 
@@ -363,7 +363,7 @@ function api_pages_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_page_select() . $where_sql . "
-		ORDER BY " . api_list_order_sql('page.page_timestamp', 'page.page_id', $descending) . "
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'page.page_timestamp'), 'page.page_id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -380,7 +380,7 @@ function api_pages_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_list_cursor_encode($last['page_timestamp'], $last['page_id'], $descending);
+		$next_cursor = api_list_cursor_encode($last['page_timestamp'], $last['page_id'], $descending, api_list_by_added($params));
 
 	}
 

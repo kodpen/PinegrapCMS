@@ -147,7 +147,7 @@ function api_schema() {
 				array('name' => 'without_alt',   'in' => 'query', 'type' => 'bool',   'description' => 'true: only products with a picture that has no alt text; image_details says which. false: the others.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
-				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
+				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.'),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
 			)
@@ -871,7 +871,7 @@ function api_schema() {
 				array('name' => 'search',        'in' => 'query', 'type' => 'string', 'max_length' => 190, 'description' => 'Matches the name or the short description.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int',    'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
-				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) walks the last change oldest first; newest walks it newest first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
+				array('name' => 'sort',          'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool',   'description' => 'Also count every matching row. Costs an extra query, so it is off by default.')
 			)
 		),
@@ -5920,7 +5920,7 @@ function api_schema() {
 				array('name' => 'max_score',     'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => 100, 'description' => 'Only pages scoring this or lower.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
-				array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first; newest lists the latest change first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
+				array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count every matching row. Costs an extra query, so it is off by default.')
 			)
 		),
@@ -6815,7 +6815,7 @@ function api_schema() {
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only offers saved at or after this moment.'),
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200),
-				array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first; newest lists the latest change first. The next page keeps the sort its cursor was made under; a cursor of the other sort is 400 invalid_cursor.'),
+				array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('oldest', 'newest', 'added'), 'default' => 'oldest', 'description' => 'oldest (the default) lists the earliest change first, newest the latest change first; added lists the ones added last first, by id, whatever was changed since: one restored from the Recycle Bin keeps its place, an imported one counts from its import. A cursor belongs to its sort; under another one it is 400 invalid_cursor.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool')
 			)
 		),

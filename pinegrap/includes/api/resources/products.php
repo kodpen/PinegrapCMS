@@ -500,7 +500,7 @@ function api_products_list($params) {
 
 	$cursor = api_list_cursor($params, $descending);
 
-	$cursor_clause = ($cursor === null) ? '' : api_list_keyset_sql('products.timestamp', 'products.id', $cursor, $descending);
+	$cursor_clause = ($cursor === null) ? '' : api_list_keyset_sql(api_list_column($params, 'products.timestamp'), 'products.id', $cursor, $descending);
 
 	$paged_where = $where;
 
@@ -517,7 +517,7 @@ function api_products_list($params) {
 	// One row more than asked for. Whether that extra row exists is what says
 	// there is another page, without a second COUNT query.
 	$rows = api_rows(api_product_select() . $where_sql . "
-		ORDER BY " . api_list_order_sql('products.timestamp', 'products.id', $descending) . "
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'products.timestamp'), 'products.id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -534,7 +534,7 @@ function api_products_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending);
+		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending, api_list_by_added($params));
 
 	}
 

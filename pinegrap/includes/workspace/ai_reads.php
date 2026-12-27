@@ -41,7 +41,7 @@ define('WS_AI_READS_LIMIT', 20);
 
 // What the tool says of the order of its lists; a side read has it from the
 // list it opens.
-define('WS_AI_READS_ORDER', ' Lists come newest first, the store settings by name or in their own order, and the answer says it in order. Products, product groups, pages and offers go by their last change: for the ones added last leave limit out and take the highest ids.');
+define('WS_AI_READS_ORDER', ' Lists come newest first, the store settings by name or in their own order, and the answer says it in order. Products, product groups, pages and offers go by their last change, or by when they were added with sort added.');
 
 /**
  * The kinds read_site reads: key => area (store or content), list (the
@@ -176,6 +176,7 @@ function ws_ai_reads_tools($tool, $keys)
             'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),
             'status' => array('type' => 'string', 'description' => 'Optional, for a list of a kind that has states (orders, returns, offers, gift cards, comments...).'),
             'of_id'  => array('type' => 'integer', 'description' => 'Optional, for a list: the record it belongs to, as the kind names it.'),
+            'sort'   => array('type' => 'string', 'enum' => array('added', 'changed'), 'description' => 'Products, product_groups, pages, offers: added ("the last added") or changed, the default.'),
             'limit'  => array('type' => 'integer', 'description' => 'Optional: rows to list, 1 to ' . WS_AI_READS_LIMIT_MAX . ', ' . WS_AI_READS_LIMIT . ' when left out.'),
             'cursor' => array('type' => 'string', 'description' => 'Optional: next_cursor of the last answer, for the next rows.'),
         ), array('kind')),
@@ -224,6 +225,10 @@ function ws_ai_reads_query($kind, $args)
         $query['empty_carts'] = 'exclude';
     }
 
+    if (ws_ai_reads_by_added($kind['list'], $args)) {
+        $query['sort'] = 'added';
+    }
+
     // A page in the Recycle Bin is no page of the site.
     if ($kind['list'] === 'pages.list') {
         $query['recycled'] = (stripos($text($args['status'] ?? '', 100), 'recycle') !== false) ? 'true' : 'false';
@@ -270,6 +275,19 @@ function ws_ai_reads_list_view($list)
 }
 
 /**
+ * Whether a list is read by when its rows were added: asked for, and one that
+ * goes by the last change else. Pure.
+ *
+ * @param string $list a list route's id
+ * @param array  $args the tool's arguments
+ * @return bool
+ */
+function ws_ai_reads_by_added($list, $args)
+{
+    return (($args['sort'] ?? '') === 'added') && in_array($list, array('products.list', 'product_groups.list', 'pages.list', 'offers.list'), true);
+}
+
+/**
  * The order a list comes in, for its answer. Pure.
  *
  * @param string $key  a key of ws_ai_reads_catalogue()
@@ -278,7 +296,7 @@ function ws_ai_reads_list_view($list)
  */
 function ws_ai_reads_order($key, $args = array())
 {
-    $changed = 'last changed first; of two the higher id was added later';
+    $changed = 'last changed first, not last added (sort added)';
     $set = 'in the order set on its screen';
     $orders = array(
         'products' => $changed, 'products_picture_no_text' => $changed, 'product_groups' => $changed, 'pages' => $changed, 'offers' => $changed,
@@ -289,6 +307,10 @@ function ws_ai_reads_order($key, $args = array())
         'tax_zones' => 'by name', 'countries' => 'by name', 'currencies' => 'the base currency first, then by name', 'markets' => $set, 'arrival_dates' => $set,
         'referral_sources' => $set, 'ship_date_adjustments' => 'by postal code',
     );
+
+    if (ws_ai_reads_by_added(ws_ai_reads_catalogue()[$key]['list'] ?? '', $args)) {
+        return 'last added first';
+    }
 
     if (($key === 'site_content') && is_scalar($args['search'] ?? null) && (trim((string) $args['search']) !== '')) {
         return 'the nearest to the text first';

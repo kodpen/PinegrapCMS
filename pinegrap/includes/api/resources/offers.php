@@ -560,7 +560,7 @@ function api_offers_list($params) {
 
 	if ($cursor !== null) {
 
-		$cursor_clause = api_list_keyset_sql('offers.timestamp', 'offers.id', $cursor, $descending);
+		$cursor_clause = api_list_keyset_sql(api_list_column($params, 'offers.timestamp'), 'offers.id', $cursor, $descending);
 
 	}
 
@@ -577,7 +577,7 @@ function api_offers_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_offer_select() . $where_sql . "
-		ORDER BY " . api_list_order_sql('offers.timestamp', 'offers.id', $descending) . "
+		ORDER BY " . api_list_order_sql(api_list_column($params, 'offers.timestamp'), 'offers.id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -594,7 +594,7 @@ function api_offers_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending);
+		$next_cursor = api_list_cursor_encode($last['timestamp'], $last['id'], $descending, api_list_by_added($params));
 
 	}
 

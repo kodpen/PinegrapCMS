@@ -264,6 +264,17 @@ function test_workspace_ai_reads_the_newest_first()
 	pg_assert_same(array('order', 'has_more', 'data'), array_keys(ws_ai_reads_answer('pages', array('data' => array(), 'page' => array('has_more' => false)), '', 'last changed first')), 'told before the rows');
 	pg_assert_same(array('data'), array_keys(ws_ai_reads_answer('pages', array('data' => array()))));
 
+	// "The product I just added" stays the first through a bulk change of prices.
+	foreach ($catalogue as $key => $kind) {
+		$takes = in_array('added', array_column($routes[$kind['list']]['params'], null, 'name')['sort']['values'] ?? array(), true);
+		pg_assert_same($takes, (ws_ai_reads_query($kind, array('sort' => 'added'))['sort'] ?? '') === 'added', $key);
+		pg_assert_same(ws_ai_reads_query($kind, array()), ws_ai_reads_query($kind, array('sort' => 'changed')), $key . ': changed is the order without it');
+		pg_assert_same($takes, strpos(ws_ai_reads_order($key), 'not last added') !== false, $key . ' says which of the two it is');
+	}
+
+	pg_assert_same('last added first', ws_ai_reads_order('pages', array('sort' => 'added')));
+	pg_assert_same('last placed first', ws_ai_reads_order('orders', array('sort' => 'added')));
+
 	// A page of the Recycle Bin comes only when it is asked for.
 	pg_assert_same('false', ws_ai_reads_query($catalogue['pages'], array())['recycled']);
 	pg_assert_same('true', ws_ai_reads_query($catalogue['pages'], array('status' => 'recycled'))['recycled']);
@@ -272,7 +283,7 @@ function test_workspace_ai_reads_the_newest_first()
 	$tool = function ($name, $description) {
 		return array('description' => $description);
 	};
-	pg_assert_contains('take the highest ids. Nothing is changed.', ws_ai_reads_tools($tool, array('products'))[0]['description']);
+	pg_assert_contains('with sort added. Nothing is changed.', ws_ai_reads_tools($tool, array('products'))[0]['description']);
 }
 
 // What was made in the Artifact Canvas is a kind of its own over the files

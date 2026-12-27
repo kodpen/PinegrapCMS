@@ -12,7 +12,7 @@ description: The order Pinegrap AI's read_site lists come in: newest first where
 - In the first page's answer, as `order` before the rows (`ws_ai_reads_order()`), and in one sentence of the tool (`WS_AI_READS_ORDER`), about 230 characters, instead of a word at each of its 36 kinds. A side read's tool goes without that sentence and has `order` from the list it opens.
 
 ## Is the last changed the last added?
-- Not always: products, product groups, pages and offers walk by their last change. The tool says so: for the ones added last leave `limit` out and take the highest ids. Where more than 20 others were changed since, the newest are not on that page.
+- Not always: products, product groups, pages and offers walk by their last change, and a bulk change of prices or an import moves many at once. The tool's `sort` takes `added` for those four ("the product I just added"), sent on as `sort=added`; `changed` or nothing is the last change. The answer's `order` says which of the two it is.
 
 ## And pages in the Recycle Bin?
 - Left out (`recycled=false`, a parameter of `GET /pages`); `status` recycled lists those alone.
