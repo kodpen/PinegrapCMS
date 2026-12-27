@@ -303,7 +303,13 @@ function test_assistant_ask_cards_say_what_a_yes_does()
 	}
 
 	$source = pg_test_function_source('ws_changes_map');
-	pg_assert_contains("'lasting'      => \$pending && (ws_change_row_tier(\$row, \$types) === WS_TIER_IRREVERSIBLE)", $source);
+	pg_assert_contains("'lasting'      => \$pending && ws_change_row_lasts(\$row, \$types)", $source);
+
+	// An invoice draft is of the highest tier and still goes back.
+	$types = array('erp_invoice' => array('actions' => array('create', 'issue'), 'fields' => array(), 'goes_back' => array('create')));
+	pg_assert_true(ws_change_row_lasts(array('record_type' => 'user', 'action' => 'update')));
+	pg_assert_true(ws_change_row_lasts(array('record_type' => 'erp_invoice', 'action' => 'issue'), $types));
+	pg_assert_false(ws_change_row_lasts(array('record_type' => 'erp_invoice', 'action' => 'create'), $types));
 }
 
 // Decided by whom and when, as far as it is known.

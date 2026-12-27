@@ -125,6 +125,12 @@ function ws_change_refusal_key($viewer, $type, $action, $record, $values)
         return ws_order_documents_refusal_key($viewer, (string) $action, $record, $values);
     }
 
+    // An invoice still a draft, which its issue step ends.
+    if (is_array($record) && ((string) $type === 'erp_invoice') && ((string) $action !== 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        return ws_erp_invoice_read((string) $action, (int) $record['id'])['key'];
+    }
+
     if (((string) $type !== 'order') || !is_array($record) || ((string) ($record['status'] ?? '') !== 'cancelled')) {
         return '';
     }
@@ -371,7 +377,17 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
     $fields = ws_change_fields_keyed($type, $fields);
     $list = array();
 
-    if (!$fields && !in_array($action, array('ship', 'invoice'), true)) {
+    // What the site is not set up for is said before anything is written.
+    if ($type === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $never = ws_erp_invoice_never($action);
+
+        if ($never !== '') {
+            return $refuse($never);
+        }
+    }
+
+    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'email'), true)) {
         return $refuse(lang('fields names at least one field and its new value.'));
     }
 

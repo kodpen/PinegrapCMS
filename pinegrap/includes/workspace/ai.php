@@ -3869,7 +3869,7 @@ function ws_ai_change_out($change)
 
     if (in_array($change['action'], array('add', 'remove'), true)) {
         $out['product_ids'] = array_values((array) ($change['product_ids'] ?? array()));
-    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true)) {
+    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'issue'), true)) {
         $out['fields'] = (array) ($change['fields'] ?? array());
     }
 
@@ -4029,7 +4029,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     $errors = array();
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'issue', 'email'), true)) {
         $action = 'update';
     }
 
@@ -4146,7 +4146,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true) && !(in_array($action, array('ship', 'waybill'), true) && ($field === ''))) {
+    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'issue'), true) && !(in_array($action, array('ship', 'waybill', 'email'), true) && ($field === ''))) {
         $known = ' A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
             return ws_change_field_called($type, $key);
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
@@ -5066,6 +5066,11 @@ function ws_ai_changes_guide($asker, $channel_id)
         // Added whole: the lines are one field, given at once.
         if ($key === 'erp_quote') {
             $line .= '. A new one is a sales quote (never a cart quote) and needs account_id and lines; give lines in one call, the whole list. invoice turns an open, expired or accepted quote (its id, no field) into an invoice draft dated today at the prices quoted';
+        }
+
+        // A draft, and what is done with it.
+        if ($key === 'erp_invoice') {
+            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. For an order use the order\'s own invoice';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
@@ -6358,12 +6363,12 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'issue', 'email', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
-            'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in order, when one asks for them together: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
+            'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, asked for together, in order: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ) + ws_ai_new_params($talk), array('type', 'action'));
 

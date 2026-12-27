@@ -136,7 +136,7 @@ function ws_change_chain_marks($row, $types)
     );
     $keys = (array) ($types[$type]['marks'][$action] ?? array());
 
-    if (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE) {
+    if (ws_change_row_lasts($row, $types)) {
         $keys[] = 'lasting';
     }
 
@@ -151,6 +151,13 @@ function ws_change_chain_marks($row, $types)
         }
 
         if ($mails) {
+            $keys[] = 'mail';
+        }
+    } elseif (($type === 'erp_invoice') && ($action === 'issue')) {
+        // The site may e-mail the invoice by itself.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+
+        if (ws_erp_invoice_mails_itself($row) !== '') {
             $keys[] = 'mail';
         }
     } elseif (($type === 'return') && in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true)) {
@@ -440,6 +447,10 @@ function ws_change_chain_does($step)
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
         $words = ws_order_document_done_words();
+    } elseif ((string) $step['record_type'] === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $words = array_column(array_map('array_values', ws_erp_invoice_words()), 1);
+        $words = array_combine(array_keys(ws_erp_invoice_words()), $words);
     }
 
     return $words[(string) $step['action']] ?? lang('changed');

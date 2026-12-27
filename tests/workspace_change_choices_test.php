@@ -71,6 +71,7 @@ function ws_change_write_thing($viewer, $action, $record, $values) { $GLOBALS['d
 function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
 function ws_order_document_is($type, $action) { return false; }
+function ws_change_document_is($type, $action) { return false; }
 function ws_change_row_asks_always($change, $types = null) { return false; }
 function ws_change_standing_leave($change, $types = null) { return null; }
 function ws_agent_undo_asked($change, $types = null) { return false; }

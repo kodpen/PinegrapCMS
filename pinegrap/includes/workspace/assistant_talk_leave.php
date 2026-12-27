@@ -66,6 +66,7 @@ function ws_talk_leave_kinds()
         'contact'        => 'may',
         'erp_account'    => 'asks',
         'erp_quote'      => 'asks',
+        'erp_invoice'    => 'asks',
         'product_group'  => 'may',
         'variant_set'    => 'may',
         'channel'        => 'may',

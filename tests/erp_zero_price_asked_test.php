@@ -169,7 +169,7 @@ function test_erp_zero_price_asked_before_the_number()
 
 	pg_assert_true($asked !== false, 'the issue asks');
 	pg_assert_true($asked < strpos($body, 'erp_next_number('), 'before a number is taken');
-	pg_assert_contains('$zero_price_ok = false)', $body);
+	pg_assert_contains('$zero_price_ok = false,', $body);
 }
 
 // A rehearsal answers what the real call would.
