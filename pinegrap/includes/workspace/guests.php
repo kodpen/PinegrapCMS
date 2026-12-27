@@ -632,7 +632,7 @@ function ws_channel_share_guests($channel_id, $open_only = false)
  * assistants are asked in it as in an unshared channel, by the team alone:
  * a guest's line asks nobody; voice messages are not written out there.
  * The answer is kept for the process, which in the background may outlive a
- * share: a job that starts forgets it first.
+ * share: a job, and a box that writes a job's values, forget it first.
  *
  * @param array|null $channel
  * @param bool       $again   forget the answers kept

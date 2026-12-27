@@ -32,12 +32,18 @@ $pdo = pg_test_sqlite(array('FIND_IN_SET' => function ($one, $list) {
 	return in_array($one, explode(',', $list), true) ? 1 : 0;
 }));
 $running = null;
+$changed = 0;
+$graph = array('nodes' => array(), 'edges' => array());
+$context = array('flow_name' => 'Flow', 'channel_id' => 0);
+$asked = array();
+$waits = array();
 $job = array();
 
 function db_items($sql) { return $GLOBALS['pdo']->query(str_replace('m.id FROM', 'm.id AS id FROM', $sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
-function db($sql) { $GLOBALS['pdo']->exec($sql); }
+function db($sql) { $GLOBALS['changed'] = $GLOBALS['pdo']->exec($sql); }
+function db_q($sql, $values) { $done = $GLOBALS['pdo']->prepare(str_replace('BINARY ', '', $sql)); $done->execute($values); $GLOBALS['changed'] = $done->rowCount(); return $done; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode(' | ', (array) $text['vars']), $text['string']) : $text; }
 function pg_schema_has() { return true; }
@@ -57,21 +63,33 @@ function ws_shares_ready() { return true; }
 function ws_thread_parent_channel($channel) { return (is_array($channel) && ((int) $channel['id'] === 9)) ? ws_channel(5) : null; }
 function ws_ai_channel_allowed($channel) { return empty($GLOBALS['closed'][$channel['id']]); }
 function ws_ai_loop_channel_allowed($channel) { return ws_ai_channel_allowed($channel); }
+function ws_flow_run($id) { return array('id' => (int) $id, 'flow_id' => 2); }
+function ws_flow($id) { return null; }
+function ws_flow_run_graph($run) { return $GLOBALS['graph']; }
+function ws_flow_run_context($run) { return $GLOBALS['context']; }
+function ws_flow_graph_box_name($graph, $node) { return (string) $node['id']; }
 function ws_flow_box_names($nodes) { return array(); }
 function ws_flow_box_name($node) { return (string) $node['id']; }
 function ws_change_viewer_for_id($id) { return $GLOBALS['actor']; }
-// Functions of a file that is not loaded whole.
+function ws_notify($id, $kind, $data) {}
+function ws_approval_create($viewer, $channel, $data) { $GLOBALS['asked'][] = array('channel' => (int) $channel['id']) + $data; return array('ok' => true, 'error' => '', 'approval_id' => 77, 'message_id' => 88); }
+function ws_flow_approval_wait($step, $approval_id, $text, $data) { $GLOBALS['waits'][] = $data; }
+define('WS_MESSAGE_MAX', 8000);
+// Functions of a file that is not loaded whole, their connection's own
+// calls answered by the rows above.
+function load_source($code) { eval(str_replace('mysqli_affected_rows(db::$con)', '$GLOBALS[\'changed\']', $code)); }
 function load_functions($file, $names)
 {
 	$code = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file));
 
 	foreach ($names as $name) {
 		preg_match('/^function ' . $name . '\(.*?^}/ms', $code, $found);
-		eval($found[0]);
+		load_source($found[0]);
 	}
 }
 load_functions('guests.php', array('ws_channel_share_open'));
 load_functions('flows.php', array('ws_flow_problem'));
+load_functions('flow_runs.php', array('ws_flow_effect_approved_id', 'ws_flow_step_let_out'));
 function ws_agent_channel_ready() { return true; }
 function ws_agent_channel_is($channel) { return false; }
 function ws_person_key($id) { return (string) $id; }
@@ -84,7 +102,7 @@ function ws_app_sender($id) { return array('name' => 'App'); }
 
 $pdo->exec('CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, channel_id INT, user_id INT, title TEXT, text TEXT, tags TEXT, pinned INT, project TEXT, expires_at INT DEFAULT 0,
 	written_via TEXT DEFAULT \'\', author_kind TEXT DEFAULT \'user\', author_id INT DEFAULT 3, updated_by_kind TEXT DEFAULT \'user\', updated_by_id INT DEFAULT 3, created_at INT DEFAULT 1, updated_at INT DEFAULT 1)');
-$pdo->exec('CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, flow_id INT, node_id TEXT, channel_id INT, actor_id INT, config TEXT, assistant TEXT DEFAULT \'ai\')');
+$pdo->exec('CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, flow_id INT, node_id TEXT, channel_id INT, actor_id INT, config TEXT, run_id INT DEFAULT 1, assistant TEXT DEFAULT \'ai\', log TEXT DEFAULT \'\')');
 $pdo->exec('CREATE TABLE ws_guests (id INTEGER PRIMARY KEY, channel_id INT, ended_at INT DEFAULT 0)');
 $pdo->exec('CREATE TABLE short_links (ws_guest_id INT, destination_type TEXT, expires_at INT DEFAULT 0)');
 $pdo->exec('CREATE TABLE ws_channels (id INT, agent_channel INT, kind TEXT, archived_at INT)');
@@ -97,9 +115,11 @@ require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_search.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/assist_notes.php';
 
-foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_outside', 'assist_jobs') as $file) {
+foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_outside', 'flow_variables') as $file) {
 	require PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
+
+load_source(substr((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php'), 5));
 
 require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php';
 
@@ -115,9 +135,9 @@ $pdo->exec("INSERT INTO ws_channel_memory (id, channel_id, user_id, title, text,
 
 $actor = array('id' => 3, 'member' => true, 'role' => 1);
 $row = array('id' => 40, 'channel_id' => 5, 'assist_job_id' => 0, 'note_text' => '');
-$box = function ($kind, $more = array(), $channel_id = 5) {
-	$config = array('memory' => $more + array('kind' => $kind), 'channel_id' => $channel_id, 'notes' => true);
-	$GLOBALS['pdo']->exec("INSERT INTO ws_assist_jobs (flow_id, node_id, channel_id, actor_id, config) VALUES (2, 'n1', " . (int) $channel_id . ", 3, '" . e(json_encode($config)) . "')");
+$box = function ($kind, $more = array()) {
+	$config = array('memory' => $more + array('kind' => $kind), 'channel_id' => 5, 'notes' => true);
+	$GLOBALS['pdo']->exec("INSERT INTO ws_assist_jobs (flow_id, node_id, channel_id, actor_id, config) VALUES (2, 'n1', 5, 3, '" . e(json_encode($config)) . "')");
 	$GLOBALS['row']['assist_job_id'] = (int) $GLOBALS['pdo']->lastInsertId();
 	$GLOBALS['job'] = ws_assist_job($GLOBALS['row']['assist_job_id']);
 };
@@ -136,6 +156,7 @@ $given = function ($by = 'ai', $more = array()) use (&$row, $actor) {
 	}
 
 	return array('texts' => $texts[0], 'ids' => $memory['ids'], 'cut' => $memory['cut'], 'rule' => $memory['rule'], 'text' => $memory['text'], 'opens' => $opens, 'left' => $memory['left'],
+		'of' => json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = " . (int) $GLOBALS['job']['id']), true)['memory_of'] ?? array(),
 		'brief' => ws_assist_brief('Ada', 'Do it.', $memory, '2026-12-27', 'English'));
 };
 // A channel shared with a guest, or no longer.
@@ -146,6 +167,9 @@ $share = function ($channel_id, $open) {
 		db('INSERT INTO ws_guests (channel_id) VALUES (' . (int) $channel_id . ')');
 		db("INSERT INTO short_links (ws_guest_id, destination_type) VALUES (" . (int) $GLOBALS['pdo']->lastInsertId() . ", 'workspace_guest')");
 	}
+};
+$node = function ($id, $kind, $config = array()) {
+	return array('id' => $id, 'kind' => $kind, 'config' => $config);
 };
 $out = array();
 
@@ -178,10 +202,6 @@ $box('selected', array('ids' => array(1, 8)));
 $out['closed'] = $given();
 $closed = array();
 
-// Reported in a discussion of the channel.
-$box('selected', array('ids' => array(1, 3, 5, 8)), 9);
-$out['selected_talk'] = $given();
-
 // A share made after this process asked, and before a job starts.
 $out['asked_again'] = array(ws_channel_share_open(ws_channel(5)));
 $share(5, true);
@@ -191,17 +211,81 @@ $given();
 $out['asked_again'][] = ws_channel_share_open(ws_channel(5));
 $share(5, false);
 
-// What the canvas is told.
-$warned = function ($memory) {
-	return ws_assist_memory_warnings(3, array('nodes' => array(array('id' => 'n1', 'kind' => 'assist', 'config' => array('assistant' => 'ai', 'memory' => $memory, 'channel_id' => 5)))));
-};
+// The channels the flow writes the job's outputs into count as its own.
+$assist = $node('n1', 'assist', array('assistant' => 'ai', 'memory' => array('kind' => 'selected', 'ids' => array(1, 3, 8)), 'channel_id' => 5, 'notes' => true));
+$graphs = array(
+	'reads_nothing' => array($node('p', 'post', array('channel_id' => 7, 'body' => 'Good morning')), $node('m', 'email', array('body' => '{{node.n1.report}}')), $node('h', 'webhook', array('text' => '{{node.n1.report}}'))),
+	'same'     => array($node('p', 'post', array('channel_id' => 5, 'body' => '{{node.n1.report}}')), $node('d', 'post', array('channel_id' => 9, 'body' => '{{node.n1.report|none}}'))),
+	'private'  => array($node('p', 'post', array('channel_id' => 7, 'body' => '{{node.n1.report}}'))),
+	'public'   => array($node('p', 'checkin', array('channel_id' => 6, 'question' => '{{node.n1.title}}'))),
+	'team'     => array($node('p', 'task_open', array('channel_id' => 0, 'title' => '{{node.n1.title}}'))),
+	'value'    => array($node('p', 'post', array('channel_id' => 7, 'body' => '{{node.v.value}}')), $node('v', 'value', array('a' => '{{node.n1.report}}'))),
+	'variable' => array($node('p', 'approval', array('channel_id' => 7, 'text' => '{{var.last}}')), $node('s', 'set_variable', array('name' => 'last', 'value' => '{{node.n1.report}}'))),
+	'joined'   => array($node('p', 'post', array('channel_id' => -1, 'body' => '{{node.n1.report}}'))),
+	'home'     => array($node('p', 'task', array('title' => '{{node.n1.title}}'))),
+);
+$context = array('flow_name' => 'Flow', 'channel_id' => 7, 'join_channel_id' => 7);
+
+foreach ($graphs as $name => $nodes) {
+	$graph = array('nodes' => array_merge(array($assist), $nodes), 'edges' => array());
+
+	foreach (array('selected' => array('ids' => array(1, 3, 8)), 'general' => array()) as $kind => $more) {
+		$box($kind, $more);
+		$out['to_' . $name . '_' . $kind] = $given();
+	}
+
+	$out['warned_' . $name] = ws_assist_memory_warnings(3, $graph, 7);
+	$share(7, true);
+	$out['to_' . $name . '_guest'] = $given();
+	$share(7, false);
+}
+
+$graph = array('nodes' => array(array('config' => array('memory' => array('kind' => 'tag', 'tag' => 'style')) + $assist['config']) + $assist), 'edges' => array());
+$out['warned_tag'] = ws_assist_memory_warnings(3, $graph, 0);
+$graph['nodes'][0]['config']['memory'] = array('kind' => 'general');
+$out['warned_general'] = ws_assist_memory_warnings(3, $graph, 0);
+$graph['nodes'][0]['config']['memory'] = array('kind' => 'selected', 'ids' => array(1, 3, 5, 8));
 $closed = array(6 => true);
-ws_channel_share_open(null, true);
-$out['warned_selected'] = $warned(array('kind' => 'selected', 'ids' => array(1, 3, 5, 8)));
+$out['warned_closed'] = ws_assist_memory_warnings(3, $graph, 0);
 $closed = array();
-$out['warned_none'] = $warned(array('kind' => 'selected', 'ids' => array(1, 3, 8)));
-$out['warned_tag'] = $warned(array('kind' => 'tag', 'tag' => 'style'));
-$out['warned_general'] = $warned(array('kind' => 'general'));
+
+// A share made while a run is under way: the job read the general memory,
+// then a guest is let into the channel its text is written in.
+$post = $node('p', 'post', array('channel_id' => 6, 'body' => '{{node.n1.report}}'));
+$graph = array('nodes' => array($assist, $post), 'edges' => array());
+$run = array('id' => 1, 'flow_id' => 2);
+$hold = function ($text, $step = array(), $box = null) use (&$graph, $run, $actor, $post) {
+	$GLOBALS['asked'] = $GLOBALS['waits'] = array();
+
+	return array('waits' => ws_assist_post_hold($run, $step, $box ?? $post, $graph, $actor, array('body' => $text)), 'asked' => $GLOBALS['asked'], 'kept' => $GLOBALS['waits']);
+};
+db('DELETE FROM ws_assist_jobs');
+$box('general');
+$out['run_read'] = $given();
+$out['hold_team'] = $hold('SAID');
+$share(6, true);
+$out['hold_shared'] = $hold('SAID');
+$step = array('effect' => 'approved:77', 'result' => json_encode(array('text' => '', 'data' => $out['hold_shared']['kept'][0] ?? array())));
+$out['hold_let_out'] = $hold('SAID', $step);
+$out['hold_other_text'] = $hold('SAID MORE', $step);
+$out['hold_unasked'] = $hold('SAID', array('effect' => '') + $step);
+$out['hold_email'] = $hold('SAID', array(), $node('p', 'email', array('body' => '{{node.n1.report}}')));
+$graph['nodes'][1]['config']['body'] = 'Hello';
+$out['hold_own_words'] = $hold('Hello');
+$graph['nodes'][1] = $post;
+$share(5, true);
+$out['hold_both_shared'] = $hold('SAID');
+$share(5, false);
+$share(6, false);
+$out['hold_share_ended'] = $hold('SAID');
+// A job that does not say what it read, and one that read nothing.
+db("UPDATE ws_assist_jobs SET config = '{}', log = '{\"kind\":\"memory_read\"}'");
+$out['hold_unknown'] = $hold('SAID');
+db("UPDATE ws_assist_jobs SET log = ''");
+$out['hold_nothing_read'] = $hold('SAID');
+$graph = array('nodes' => array(), 'edges' => array());
+$box('general');
+$context = array('flow_name' => 'Flow', 'channel_id' => 0);
 
 $running = array('id' => 8);
 $out['model_passed'] = $given();

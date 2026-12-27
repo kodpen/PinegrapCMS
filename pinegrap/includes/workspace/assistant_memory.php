@@ -36,8 +36,9 @@ define('WS_ASSISTANT_MEMORY_FOUND_MAX', 50);
  * Where a request stands for the memory. Null where none is given: a flow's
  * job whose box does not say General, a question to an MCP server, a made-up
  * request of a test, and a model assistant whose test does not hold. A job's
- * place carries job: its records are given whole, and no other channel's is
- * read.
+ * place carries job, its id: its records are given whole, no other channel's
+ * is read, and its own channel's only where every reader of what the job
+ * writes may open them (assist_readers.php).
  *
  * @param array      $row    ws_ai_requests
  * @param array|null $asker  ws_ai_viewer()
@@ -80,7 +81,15 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
         $job = ws_assist_second_is($row) ? null : ws_assist_job((int) $row['assist_job_id']);
         $channel = ($job && (ws_assist_job_settings($job)['memory']['kind'] === 'general')) ? ws_channel((int) $job['channel_id']) : null;
 
-        return $channel ? array('channel' => $channel, 'private' => false, 'outside' => false, 'job' => true) : null;
+
+        if (!$channel) {
+            return null;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        $places = ws_assist_job_places($job);
+
+        return array('channel' => (ws_assist_record_kept_from((int) $channel['id'], $places) === '') ? $channel : null, 'private' => false, 'outside' => $places['outside'], 'job' => (int) $job['id']);
     }
 
     if ($window === 'channel') {
@@ -246,7 +255,8 @@ function ws_assistant_memory_decisions($viewer, $channel)
  * @param string     $reader what reads a record, '' for the workspace.memory routes
  * @param bool       $decide with the channel's decisions
  * @return array text ('' when there is nothing), records (whether any record is in it),
- *               whole (the texts alone), ids (whose text is in it)
+ *               whole (the texts alone), ids (whose text is in it), of (whose
+ *               memory is in it: 0 the general one, else the channel's id)
  */
 function ws_memory_brief($viewer, $place, $reader = '', $decide = true)
 {
@@ -294,6 +304,7 @@ function ws_memory_brief($viewer, $place, $reader = '', $decide = true)
         'records' => (bool) array_filter($rows),
         'whole'   => $whole,
         'ids'     => $ids,
+        'of'      => array_merge($rows['general'] ? array(0) : array(), $rows['memory'] ? array($channel_id) : array()),
     );
 }
 
@@ -363,9 +374,10 @@ function ws_assistant_memory_told($row, $asker, $claude = false)
  * The memory a flow's job is handed, by its box's Memory choice, decided as
  * each of its requests starts. General: what the place may read of the
  * general memory and of the report channel's (ws_memory_brief()). Any other
- * choice: the records it names, whole, of them only what everybody may open
- * who reads the answer (assist_readers.php). The box's working notes come
- * last with every choice. A share of the channel is asked anew.
+ * choice: the records it names, whole. The box's working notes come last
+ * with every choice. Of all of them only what everybody may open who reads
+ * what the job writes (assist_readers.php), a share asked anew, and whose
+ * memory was given is kept with the job.
  *
  * @param array  $row   ws_ai_requests, with assist_job_id
  * @param array  $job   ws_assist_jobs
@@ -383,12 +395,13 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
     $memory = ws_assist_job_settings($job)['memory'];
     $reader = ($by === 'app') ? '' : ws_assistant_memory_reader($row, $by === 'claude');
     $place = ws_assistant_memory_place($row, $actor, $by !== 'ai');
-    $brief = $place ? ws_memory_brief($actor, $place, $reader, false) : array('text' => '', 'whole' => '', 'ids' => array());
+    $brief = $place ? ws_memory_brief($actor, $place, $reader, false) : array('text' => '', 'whole' => '', 'ids' => array(), 'of' => array());
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
     // Listed as the person reads them: what the place holds back is counted.
     $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory);
-    $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), ws_assist_places_of(array((int) $job['channel_id'])), (string) $job['assistant']);
+    $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), ws_assist_job_places($job), (string) $job['assistant']);
     $named = ws_assist_memory_text($read['given'], WS_ASSIST_MEMORY_MAX);
+    ws_assist_memory_note((int) $job['id'], array_merge($brief['of'], array_column($read['given'], 'channel_id')));
 
     return array(
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),
@@ -480,7 +493,7 @@ function ws_assistant_memory_open($viewer, $place, $id, $claude = false)
 
     switch (ws_memory_kind($row)) {
         case 'general':
-            return $reach['general'] ? $row : null;
+            return $reach['general'] ? ws_assistant_memory_job_read($place, $row) : null;
 
         case 'person':
             if (($reach['person'] <= 0) || ((int) $row['user_id'] !== $reach['person'])) {
@@ -495,7 +508,7 @@ function ws_assistant_memory_open($viewer, $place, $id, $claude = false)
             $here = (int) ($place['channel']['id'] ?? 0);
 
             if ((int) $row['channel_id'] === $here) {
-                return $reach['channel'] ? $row : null;
+                return $reach['channel'] ? ws_assistant_memory_job_read($place, $row) : null;
             }
 
             // Another channel's: any the person reads where they alone read
@@ -527,6 +540,24 @@ function ws_assistant_memory_own_read($place, $person)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
         ws_ai_own_plans_mark_run((int) $place['request'], (int) $place['talk'], (int) $person, 'own_memory_read');
     }
+}
+
+/**
+ * A record given to a flow's job: whose memory it is of is kept with the job
+ * (assist_readers.php).
+ *
+ * @param array $place ws_assistant_memory_place()
+ * @param array $row   ws_channel_memory
+ * @return array the row
+ */
+function ws_assistant_memory_job_read($place, $row)
+{
+    if (!empty($place['job'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        ws_assist_memory_note((int) $place['job'], array((int) $row['channel_id']));
+    }
+
+    return $row;
 }
 
 /**
@@ -594,6 +625,10 @@ function ws_assistant_memory_run($viewer, $place, $args, $claude = false)
         $of = $options + (($kind === 'person') ? array('user_id' => $reach['person']) : array());
         $page = $terms ? ws_memory_search_page($channel_id, $terms, $of) : array('rows' => ws_memory_index_rows($channel_id, $of), 'more' => false);
         $more = $more || $page['more'] || (count($page['rows']) > WS_ASSISTANT_MEMORY_FOUND_MAX);
+
+        if ($page['rows']) {
+            ws_assistant_memory_job_read($place, array('channel_id' => $channel_id));
+        }
 
         // A search gives some of each record's text.
         if (($kind === 'person') && $terms && $page['rows']) {

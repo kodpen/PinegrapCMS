@@ -3385,6 +3385,8 @@
     "The box was tried again or skipped at this moment already.": "Kutu tam bu anda zaten yeniden denendi veya atlandı.",
     "The box will run again.": "Kutu yeniden çalışacak.",
     "The box would not run.": "Kutu çalışmazdı.",
+    "The box wrote nothing: not everybody there may open the memory its assistant read, and {var:1} could not be asked. {var:2}": "Kutu hiçbir şey yazmadı: asistanının okuduğu belleği orada herkes açamıyor ve {var:1} kişisine sorulamadı. {var:2}",
+    "The box wrote nothing: the approval request “{var:1}” was not approved.": "Kutu hiçbir şey yazmadı: “{var:1}” onay isteği onaylanmadı.",
     "The box {var:1} adds days: its second value must be a whole number.": "{var:1} kutusu gün ekliyor: ikinci değeri tam sayı olmalı.",
     "The box {var:1} adds to or subtracts from {var:2}, which is a text: only a number can be added to.": "{var:1} kutusu bir metin olan {var:2} değişkenine ekliyor ya da ondan çıkarıyor: yalnızca bir sayıya eklenebilir.",
     "The box {var:1} cannot be given the outcome {var:2} in a trial.": "{var:1} kutusuna denemede {var:2} sonucu verilemez.",
