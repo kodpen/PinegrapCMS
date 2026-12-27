@@ -5,9 +5,11 @@
  * Workspace - the money of an order as actions of the order kind, beside its
  * documents (change_order_documents.php): the payment it waits for recorded
  * ("paid"), and the refund of a cancelled order given as store credit
- * ("credit"). Each runs the order screen's own write, asks for the right that
- * screen asks, the shop's, and writes only the amount its card showed: it is
- * worked out again under the lock of that write.
+ * ("credit"). A refund sent through the payment service ("refund") passes
+ * from here to its own file, change_order_refund.php. Each runs the order
+ * screen's own write, asks for the right that screen asks, the shop's, and
+ * writes only the amount its card showed: it is worked out again under the
+ * lock of that write.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -190,20 +192,40 @@ function ws_order_money_load()
 }
 
 /**
+ * The files of a refund through the payment service.
+ *
+ * @return void
+ */
+function ws_order_refund_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_refund.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_booking.php');
+}
+
+/**
  * ws_order_money_plan() of an order as it is now.
  *
  * @param string $action
  * @param int    $order_id
  * @param array  $values
+ * @param array  $viewer   who it is for, asked for "refund" alone
  * @return array why, key, run, made; state (null for no such order), facts
  */
-function ws_order_money_read($action, $order_id, $values)
+function ws_order_money_read($action, $order_id, $values, $viewer = array())
 {
     ws_order_money_load();
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if (!is_array($order)) {
         return array('why' => lang('Order not found.'), 'key' => '', 'run' => '', 'made' => null, 'state' => null, 'facts' => array());
+    }
+
+    if ($action === 'refund') {
+        ws_order_refund_load();
+        $facts = ws_order_refund_facts($viewer, $order, $values);
+
+        return ws_order_refund_plan($order, $facts, $values) + array('state' => array('order' => $order), 'facts' => $facts);
     }
 
     $facts = ws_order_money_facts($action, $order);
@@ -218,12 +240,27 @@ function ws_order_money_read($action, $order_id, $values)
  * @param string  $action
  * @param array   $record
  * @param array[] $list field rows: name, from, to
+ * @param array   $viewer
  * @return array[]
  */
-function ws_order_money_fill($action, $record, $list)
+function ws_order_money_fill($action, $record, $list, $viewer = array())
 {
-    $facts = ws_order_money_read($action, (int) $record['id'], array())['facts'];
-    $now = ($action === 'paid') ? (array) ($facts['awaited'] ?? array()) : array('amount' => $facts['owed'] ?? null, 'credit' => $facts['credit'] ?? null);
+    $given = array_column($list, 'to', 'name');
+    $read = ws_order_money_read($action, (int) $record['id'], $given, $viewer);
+    $facts = $read['facts'];
+
+    if ($action === 'refund') {
+        $now = array('amount' => (($facts['cents'] ?? 0) > 0) ? $facts['cents'] : null, 'left' => $facts['left'] ?? null);
+
+        // Only the whole amount cancels the order, and its booking with it.
+        if (!empty($facts['whole']) && (ws_order_booking_offer($viewer, $read['state']['order']) !== null)) {
+            $now['cancel_booking'] = true;
+        } else {
+            $list = ws_order_booking_filled($list, false);
+        }
+    } else {
+        $now = ($action === 'paid') ? (array) ($facts['awaited'] ?? array()) : array('amount' => $facts['owed'] ?? null, 'credit' => $facts['credit'] ?? null);
+    }
 
     foreach (array_keys(ws_order_money_fields_of($action)) as $name) {
         if (isset($now[$name]) && !in_array($name, array_column($list, 'name'), true)) {
@@ -251,6 +288,12 @@ function ws_order_money_mails($action, $order)
         return ($awaited !== null) && (pg_order_paid_mail_notice($order, $awaited['part']) === 'email');
     }
 
+    if ($action === 'refund') {
+        ws_order_refund_load();
+
+        return ws_order_refund_mails($order);
+    }
+
     return (pg_order_mail_address((int) $order['id']) !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
 }
 
@@ -261,10 +304,17 @@ function ws_order_money_mails($action, $order)
  *
  * @param string $action
  * @param array  $read   ws_order_money_read()
+ * @param array  $viewer
  * @return string '' when nothing would be written
  */
-function ws_order_money_warning($action, $read)
+function ws_order_money_warning($action, $read, $viewer = array())
 {
+    if ($action === 'refund') {
+        ws_order_refund_load();
+
+        return ws_order_refund_warning($viewer, $read);
+    }
+
     $order = $read['state']['order'];
 
     if (($read['run'] === '') && !in_array($read['key'], array('order_open', 'order_cancelled'), true)) {
@@ -296,6 +346,12 @@ function ws_order_money_warning($action, $read)
 function ws_order_money_write($viewer, $action, $order_id, $values)
 {
     ws_order_money_load();
+
+    if ($action === 'refund') {
+        ws_order_refund_load();
+
+        return ws_order_refund_write($viewer, $order_id, $values);
+    }
 
     // No amount was shown, so none is written.
     if (!isset($values['amount']) || (($action === 'paid') && !isset($values['part'])) || (($action === 'credit') && !isset($values['credit']))) {
@@ -372,15 +428,16 @@ function ws_order_credit_write($viewer, $order_id, $values)
 /**
  * The rows of what an order takes now for its money.
  *
- * @param int $order_id
+ * @param int   $order_id
+ * @param array $viewer
  * @return array[] as the documents of ws_change_order_now()
  */
-function ws_order_money_now($order_id)
+function ws_order_money_now($order_id, $viewer = array())
 {
     $out = array();
 
     foreach (ws_order_money_actions() as $action) {
-        $read = ws_order_money_read($action, $order_id, array());
+        $read = ws_order_money_read($action, $order_id, array(), $viewer);
         $out[] = array('step' => $action, 'label' => ws_order_document_labels()[$action], 'state' => ($read['key'] === 'already') ? 'done' : (($read['run'] !== '') ? 'ready' : 'unavailable'))
             + (($read['run'] !== '') ? array('propose' => $action) : array('why_not' => ($action === 'credit') && ($read['key'] === '') && ($read['facts']['elsewhere'] !== '') ? lang('Part of the money pays another invoice, so it is given on the order\'s own screen.') : $read['why']));
     }

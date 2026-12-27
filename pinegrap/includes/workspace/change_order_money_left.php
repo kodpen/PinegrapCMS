@@ -69,6 +69,7 @@ function ws_order_money_left($order, $outcome = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_refunds.php');
 
     $status = (string) ($outcome['refund_status'] ?? ($order['refund_status'] ?? ''));
     $attempt = pg_refund_attempt_open((int) $order['id']);
@@ -97,7 +98,9 @@ function ws_order_money_left($order, $outcome = null)
         $left['lines'][] = pg_refund_attempt_held_text($order, $attempt);
     } elseif ($status === 'refunded') {
         $left['state'] = $cards ? 'by_hand' : 'refunded';
-        $left['lines'][] = lang('The payment has been refunded.');
+        $left['lines'][] = (pg_credit_refund_card_id((string) ($order['refund_reference'] ?? '')) > 0)
+            ? lang('The money of this order was given as store credit.')
+            : lang('The payment has been refunded.');
     } elseif (pg_order_refund_waits($status)) {
         $left['state'] = 'by_hand';
 

@@ -343,7 +343,7 @@ function ws_change_types()
             // Those after "ship" write its documents (the ERP's right is
             // asked for too, change_order_documents.php), its label and its
             // money (change_order_money.php).
-            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit'),
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit', 'refund'),
             // What an update of these fields, or the action itself (true),
             // ends: the refusal of a later step of a chain, by its key
             // (ws_change_refusal_key()).
@@ -351,6 +351,8 @@ function ws_change_types()
                 'update'  => array('order_cancelled' => array('status', array('complete', 'exported')), 'order_open' => array('status', array('cancelled'))),
                 'invoice' => array('no_invoice' => true),
                 'waybill' => array('waybill_turn' => true),
+                // The whole amount back cancels the order.
+                'refund'  => array('order_open' => true),
             ),
             'marks'   => array('edocument' => array('provider')),
             'hangs'   => array('contact' => 'contact_id'),
@@ -1207,7 +1209,7 @@ function ws_change_fields_for($type, $action)
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
-    if (in_array($action, array('paid', 'credit'), true)) {
+    if (in_array($action, ws_order_money_actions(), true)) {
         return ws_order_money_fields_of($action);
     }
 
@@ -4395,7 +4397,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // An order marked as shipped may name nothing: its only address,
             // no tracking number, today. So may its delivery note, its label
             // and its money.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit'), true)) {
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4645,8 +4647,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         // So is the address of a delivery note, where there are several, and
         // of a label, where there is one, and an amount of the order's money.
-        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit'), true)) {
-            $list = ws_order_documents_fill($action, $record, $list);
+        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit', 'refund'), true)) {
+            $list = ws_order_documents_fill($action, $record, $list, $asker);
         }
 
         // The booking a cancelled order is the deposit of is on the card, and
@@ -7309,6 +7311,11 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         if (($move === 'cancel') || ($move === 'restore')) {
             return array('table' => $tables[$type], 'action' => $move);
         }
+    }
+
+    // pg_order_refund_follow() writes the line of a refund it follows.
+    if (($type === 'order') && ($action === 'refund')) {
+        return array();
     }
 
     return array('table' => $tables[$type], 'action' => (($type === 'order') && ($action === 'credit')) ? 'refund' : 'update');

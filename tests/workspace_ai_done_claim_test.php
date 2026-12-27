@@ -138,6 +138,7 @@ function workspace_ai_done_claim_acts()
 		'label'      => array('I have printed the parcel\'s label.', 'Kargo etiketini bastım.'),
 		'paid'       => array('I have marked the order as paid.', 'I have recorded the payment.', 'Siparişi ödendi olarak işaretledim.', 'Siparişin ödemesini aldım.'),
 		'credit'     => array('I have given the customer store credit.', 'I have credited the customer.', 'Müşteriye mağaza kredisi verdim.', 'Krediyi müşteriye tanımladım.'),
+		'refund'     => array('I have refunded the order.', 'I have sent the money back.', 'Ödemeyi iade ettim.', 'Parasını müşteriye geri gönderdim.'),
 	);
 }
 

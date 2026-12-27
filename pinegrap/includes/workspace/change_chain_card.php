@@ -212,10 +212,10 @@ function ws_change_chain_money($row)
         );
     }
 
-    if (((string) $row['record_type'] === 'order') && ((string) $row['action'] === 'credit')) {
+    if (((string) $row['record_type'] === 'order') && in_array((string) $row['action'], array('credit', 'refund'), true)) {
         return array(
             'amount' => ws_change_show('order', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
-            'where'  => lang('As store credit on the customer\'s account'),
+            'where'  => ((string) $row['action'] === 'credit') ? lang('As store credit on the customer\'s account') : lang('Back the way it was paid, through the payment service.'),
         );
     }
 

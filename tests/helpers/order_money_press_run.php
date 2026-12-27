@@ -50,14 +50,19 @@ foreach (array('NOW' => function () { return date('Y-m-d H:i:s'); }) as $name =>
 	pg_test_sqlite_function($pdo, $name, $does);
 }
 
-// A lock of MySQL: the session that holds it takes it again, another waits.
-function test_lock($name)
+// A lock of MySQL: the session that holds it takes it again, another waits,
+// or is turned away where it does not wait.
+function test_lock($name, $waits = true)
 {
 	global $held, $folder;
 
 	if (!isset($held[$name])) {
 		$file = fopen($folder . '/' . md5($name) . '.lock', 'c');
-		flock($file, LOCK_EX);
+
+		if (!flock($file, $waits ? LOCK_EX : (LOCK_EX | LOCK_NB))) {
+			return false;
+		}
+
 		$held[$name] = array($file, 0);
 	}
 
@@ -80,7 +85,7 @@ function pg_order_cancel_lock($id) { return test_lock('cancel ' . $id); }
 function pg_order_cancel_unlock($id) { test_unlock('cancel ' . $id); }
 function pg_payment_refund_lock_name($id) { return 'refund ' . $id; }
 function pg_payment_refund_lock_wait() { return 10; }
-function pg_payment_refund_locks_take($names, $wait) { return test_lock($names[0]); }
+function pg_payment_refund_locks_take($names, $wait) { return test_lock($names[0], $wait > 0); }
 function pg_payment_refund_locks_release($names) { test_unlock($names[0]); }
 
 function e($text) { return str_replace("'", "''", (string) $text); }
@@ -129,6 +134,22 @@ function pg_credit_refund_bonus() { return 0; }
 function pg_order_card_rate_for($id) { return 1.0; }
 function pg_order_card_rate($order) { return 1.0; }
 function pg_order_money_step($id) { return 1; }
+function pg_payment_refund_driver($order) { return 'stand_in'; }
+function pg_payment_provider_label($driver) { return 'Stand-in'; }
+function pg_refund_attempts_ready() { return true; }
+function pg_refund_attempt_start($order, $driver, $cents) { return array('id' => 1, 'amount' => $cents); }
+function pg_refund_attempt_order($order, $attempt) { return $order; }
+function pg_order_money_asked($order) { return (int) $order['total']; }
+function pg_order_exchanged_away($order) { return 0; }
+function pg_order_refund_source($id, $user) { return null; }
+function pg_order_refund_mail_asked($send, $message) { return array('send' => true, 'message' => ''); }
+function pg_order_amount_currency($order, $currency) { return $currency; }
+function pg_money_fraction_refusal() { return ''; }
+function pg_audit_fetch($table, $id) { return array(); }
+function waf_table_has_column($table, $column) { return false; }
+function pg_payment_call($driver, $what, $args) { log_activity('sent ' . $args[1]); usleep(300000); return array('success' => true, 'unclear' => false, 'error' => '', 'log' => array(), 'refund_reference' => 'r1'); }
+function pg_order_refund_book($plan) { db("UPDATE orders SET refunded_amount = refunded_amount + " . (int) $plan['cents'] . " WHERE id = 7"); return array('ok' => true, 'refunded_total' => 0) + $plan; }
+function pg_order_refund_follow($done) { log_activity('followed'); return array('cancelled' => null, 'told' => null); }
 function pg_credit_refund_possible($user) { return true; }
 function pg_order_rights_user_id($order) { return 5; }
 function pg_credit_refund_issue($account, $amount) { db("INSERT INTO cards (amount) VALUES (" . (int) $amount . ")"); return array('card_id' => (int) $GLOBALS['pdo']->lastInsertId(), 'credit' => $amount); }
@@ -145,6 +166,9 @@ function ws_money_out($amount) { return (string) $amount; }
 pg_test_functions_define(array(
 	'includes/workspace/change_order_documents.php' => array('ws_order_documents_write'),
 	'includes/workspace/change_order_money.php'     => array('ws_order_money_write'),
+	'includes/workspace/change_order_refund.php'    => array('ws_order_refund_write'),
+	'includes/fn/order_refund.php'                  => array('pg_order_refund_send', 'pg_order_refund_plan'),
+	'includes/fn/payments.php'                      => array('pg_order_refund_moved_error'),
 	'includes/fn/ecommerce.php'                     => array('pg_order_record_payment', 'pg_order_mark_paid'),
 	'includes/fn/cash_on_delivery.php'              => array('pg_order_cod_remainder'),
 	'includes/fn/order_status.php'                  => array('pg_order_payment_shown_text'),
