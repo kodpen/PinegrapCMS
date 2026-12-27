@@ -15,9 +15,11 @@ module: importers
 
 ## What happens when the files are left out?
 - `pg_import_precheck_file()` refuses each file item, and `pg_import_media_fetch()`, the one door of every fetch, refuses before it asks the address. The row of a file says so in its help line, as posts and products lose their pictures.
-- A picture in a text keeps its old address with a note, as one that cannot be fetched does. A record gets no featured picture and no waiting row for one; a product is made without pictures, with a note.
+- A picture in a text keeps its old address with a note, as one that cannot be fetched does. A record gets no featured picture and a note; its waiting row is kept, so a later import that takes the files gives it the picture. A product is made without pictures, with a note. A file an earlier import fetched is still used: nothing is fetched for it.
 
 ## Does the screen follow the choice?
-- The check runs before the choice, so the counts and the First items' notes follow the row on the screen, the way the authors' row does (`makes`, `left_out`). The value that means left out is asked with `pg_import_row_left_out()`.
+- The check runs before the choice, so the counts and the First items' notes follow the row on the screen, the way the authors' row does (`makes`, `left_out`). `pg_import_row_out_value()` says which value of a row means left out, `pg_import_left_out()` whether the import's mapping holds it.
+- `pg_import_rows_by_kind()` ties a kind to its row; the comments of a page follow the row of the pages. Product files hold no `file` items, so "Folder for pictures" left out shows in the help line and as a note on each product, not as a count.
+- No menu is imported, and a link inside a text keeps its old address whatever the rows say.
 
 Related: docs/memory/platform/import-screen.md, docs/memory/platform/import-media.md
