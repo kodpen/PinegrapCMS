@@ -217,11 +217,11 @@ function test_ws_ai_request_asks_a_line_goes_on_with_the_talk()
 	pg_assert_same(array(), ws_ai_groups_kept('cuma olsun', array()), 'the first line of a conversation');
 	pg_assert_same(array(), ws_ai_groups_kept('cuma olsun', array_merge(array_fill(0, WS_AI_GROUPS_KEPT_LINES, 'tamam'), array($poster))), 'no further than a few lines');
 
-	$source = pg_test_function_source('ws_ai_groups_kept_of');
+	$source = pg_test_function_source('ws_ai_lines_before');
 	pg_assert_contains('ws_talk_lines(', $source, 'the lines since the last New conversation');
 	pg_assert_contains("sender_id = '\" . (int) \$asker['id'] . \"'", $source, 'of the same person');
 	pg_assert_contains('assistant_compact_after', $source, 'and not past the Compress mark');
-	pg_assert_same(array(), ws_ai_groups_kept_of(array('message_id' => 0, 'channel_id' => 0, 'task_id' => 4), array('id' => 3), 'cuma olsun'), 'a task or a note goes on with nothing');
+	pg_assert_same(array(), ws_ai_lines_before(array('message_id' => 0, 'channel_id' => 0, 'task_id' => 4), array('id' => 3)), 'a task or a note goes on with nothing');
 }
 
 // A request no person wrote is never read as a sentence.

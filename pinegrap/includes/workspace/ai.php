@@ -2377,7 +2377,8 @@ function ws_ai_holds_answer($name, $result)
         return true;
     }
 
-    return isset($result['error']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
+    // The rules of a kind, given in place of a card (ai_change_kinds.php).
+    return isset($result['error']) || isset($result['rules']) || ($page && isset($result['warning'])) || !empty($result['mend']) || !empty($result['shown']);
 }
 
 /**
@@ -4146,6 +4147,13 @@ function ws_ai_propose_change($row, &$state, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $rules = ws_ai_change_kinds_gate($row, $state, array($type), $given);
+
+    if ($rules !== null) {
+        return $rules;
+    }
+
     $values = array();
     $sent = count($given) + count($errors);
 
@@ -4388,6 +4396,13 @@ function ws_ai_propose_bulk($row, &$state, $args)
     $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $misread = ws_change_fields_misread(array(array('type' => $bulk['type'], 'action' => $bulk['action'] ?? '', 'bulk' => $bulk)));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $rules = ws_ai_change_kinds_gate($row, $state, array($bulk['type']), array_fill_keys((array) ($bulk['field'] ?? array()), 1) + (array) ($bulk['rows'][0] ?? array()), true);
+
+    if ($rules !== null) {
+        return $rules;
+    }
 
     if ($misread !== '') {
         return array('error' => preg_replace('/^changes\[0\]: /', '', $misread));
@@ -5018,11 +5033,15 @@ function ws_ai_team_text()
  * The kinds of record this person may have changes proposed for, with their
  * actions and fields, from the same table the changes are checked against.
  *
- * @param array $asker
- * @param int   $channel_id
+ * @param array         $asker
+ * @param int           $channel_id
+ * @param string[]|null $told  the kinds told with their fields and rules, the
+ *                             others in one short line; null for every kind
+ * @param bool          $alone only the kinds of $told, without what holds for
+ *                             all
  * @return string
  */
-function ws_ai_changes_guide($asker, $channel_id)
+function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 {
     $kind = function ($field) {
         switch ($field[0]) {
@@ -5118,6 +5137,14 @@ function ws_ai_changes_guide($asker, $channel_id)
             continue;
         }
 
+        if (($told !== null) && !in_array($key, $told, true)) {
+            if (!$alone) {
+                $lines[] = '- ' . $key . ' (' . implode(', ', $type['actions']) . '): ' . (string) ($type['label'] ?? '');
+            }
+
+            continue;
+        }
+
         $fields = array();
 
         foreach ($type['fields'] as $name => $field) {
@@ -5184,11 +5211,18 @@ function ws_ai_changes_guide($asker, $channel_id)
         $lines[] = $line . '.';
     }
 
+    if ($alone) {
+        return implode("\n", $lines);
+    }
+
     if (empty($lines)) {
         return 'The person who asked may not change any record, so propose no changes.';
     }
 
-    return "Records whose changes you may propose (type (actions): fields, each = its label on the edit screen):\n" . implode("\n", $lines) . "\n"
+    return (($told === null)
+        ? 'Records whose changes you may propose (type (actions): fields, each = its label on the edit screen):'
+        : 'Records whose changes you may propose, type (actions): a kind with its fields, each = its label on the edit screen, can be proposed now. A kind with its name alone is told on demand: call this with its type and what you know, and its fields and rules come back; then make the call again. Set only fields you were told. Money is in minor units (64.90 is 6490).')
+        . "\n" . implode("\n", $lines) . "\n"
         . 'To the person name a field by its label, never by its key. Asked for a field the record does not have, ask which one they mean: never write the value into another field. '
         . 'action is update when left out; create takes id 0, delete and invoice no field. The stock of a product is changed with type stock, field quantity and the product\'s id. A channel change takes the id of this channel and the whole summary as it should read. '
         . 'A deleted product, product group, page or file goes to the Recycle Bin; a deleted contact, offer or calendar event is gone for good.';
@@ -6104,7 +6138,13 @@ function ws_ai_start($row)
 
     // A line that goes on with an earlier one (ai_request_asks.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
-    $state['groups_kept'] = ws_ai_groups_kept_of($row, $asker, $request_text);
+    $earlier = ws_ai_lines_before($row, $asker);
+    $state['groups_kept'] = ws_ai_groups_kept($request_text, $earlier);
+
+    // The kinds of change it is about have their rules in the tool
+    // (ai_change_kinds.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $state['change_kinds'] = ws_ai_change_kinds_start($row, $asker, $request_text, (string) ($message['body'] ?? ($row['note_text'] ?? '')), (string) ($message['asked_place'] ?? ''), $earlier);
 
     // The pictures of the asking message, the one it answers and those it
     // names go with the first turn (ai_images.php).
@@ -6457,11 +6497,12 @@ function ws_ai_tools($row)
         // How a change is proposed and the records it takes: said here
         // rather than in the system text, so a request that changes nothing
         // is not sent it (ws_ai_tool_groups()).
-        $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_ai_change_tool_guide($asker, $task ? 0 : (int) ($row['channel_id'] ?? 0), $task) : '');
+        $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_ai_change_tool_guide($asker, $task ? 0 : (int) ($row['channel_id'] ?? 0), $task, $row['change_kinds'] ?? null) : '');
     }
 
     if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
@@ -6482,7 +6523,7 @@ function ws_ai_tools($row)
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
                 'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
             ), array('type', 'action'));
-            $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_bulk_guide($asker) : '');
+            $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_bulk_guide($asker, isset($row['change_kinds']) ? ws_ai_change_kinds_bulk($row['change_kinds']) : null) : '');
 
             // A folder's pictures paired with products, for the card that
             // gives them out (ai_product_pictures.php).
@@ -6554,7 +6595,7 @@ function ws_ai_tools($row)
     // of the request's channel, each as its words ask (ai_channel_tools.php).
     $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
     // How the everyday jobs are done whole (ai_job_recipes.php).
-    $tools = ws_ai_job_recipes_told($tools, $asker);
+    $tools = ws_ai_job_recipes_told($tools, $asker, $row['change_kinds'] ?? null);
     // The word "drafts" on the reading tools (ai_draft_reads.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $tools = ws_ai_draft_reads_told($tools, $row);
@@ -6592,9 +6633,10 @@ function ws_ai_tool_told($tool, $sentence)
  * @param array $asker
  * @param int   $channel_id the asking channel, 0 on a task
  * @param bool  $task       asked on a task
+ * @param string[]|null $told ws_ai_changes_guide()
  * @return string
  */
-function ws_ai_change_tool_guide($asker, $channel_id, $task)
+function ws_ai_change_tool_guide($asker, $channel_id, $task, $told = null)
 {
     $lines = array();
 
@@ -6604,7 +6646,7 @@ function ws_ai_change_tool_guide($asker, $channel_id, $task)
         $lines[] = 'Minor units are for the values you give here. To a person write an amount as the card or read_record shows it, such as 12.50 with its currency, and never speak of minor units.';
     }
 
-    $lines[] = ws_ai_changes_guide($asker, (int) $channel_id);
+    $lines[] = ws_ai_changes_guide($asker, (int) $channel_id, $told);
 
     return implode("\n", $lines);
 }
@@ -6857,6 +6899,12 @@ function ws_ai_tools_picked_for($row)
 function ws_ai_tools_offered($row, $state, $tools = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+    // The kinds of change told in the tool (ai_change_kinds.php).
+    if (isset($state['change_kinds'])) {
+        $row['change_kinds'] = (array) $state['change_kinds'];
+    }
+
     $tools = ($tools === null) ? ws_ai_request_tools($row) : $tools;
     $loaded = array_merge((array) ($state['tools_loaded'] ?? array()), (array) ($state['groups_kept'] ?? array()));
 

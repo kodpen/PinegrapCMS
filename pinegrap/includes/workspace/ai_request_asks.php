@@ -121,33 +121,28 @@ function ws_ai_only_asks($request, $work)
 }
 
 /**
- * The groups that write a line goes on with ("yes, do that", "make it
- * Friday"): those the newest earlier line that called any called. A question
- * goes on with none, and one between the two ends the subject. Pure.
+ * What a line goes on with ("yes, do that", "make it Friday"): what is read in
+ * the newest earlier line that has any. A question goes on with nothing, and
+ * one between the two ends the subject.
  *
  * @param string   $request
  * @param string[] $earlier the person's earlier lines, the newest first
- * @return string[]
+ * @param callable $read    line => what it names, a list
+ * @return array
  */
-function ws_ai_groups_kept($request, $earlier)
+function ws_ai_lines_kept($request, $earlier, $read)
 {
-    $groups = ws_ai_tool_groups();
-    $work = $groups['change']['words'];
+    $work = ws_ai_tool_groups()['change']['words'];
 
-    if (ws_ai_only_asks($request, $work)) {
-        return array();
-    }
-
-    foreach (array_slice(array_values((array) $earlier), 0, WS_AI_GROUPS_KEPT_LINES) as $line) {
+    foreach (array_merge(array($request), array_slice(array_values((array) $earlier), 0, WS_AI_GROUPS_KEPT_LINES)) as $index => $line) {
         if (ws_ai_only_asks($line, $work)) {
             return array();
         }
 
-        // Every line that asks nothing calls the change group.
-        $called = array_values(array_diff(array_intersect(ws_ai_writing_groups(), ws_ai_tool_groups_called($line, false, array(), $groups)), array('change')));
+        $found = ($index > 0) ? $read($line) : array();
 
-        if ($called) {
-            return $called;
+        if ($found) {
+            return $found;
         }
     }
 
@@ -155,16 +150,30 @@ function ws_ai_groups_kept($request, $earlier)
 }
 
 /**
- * ws_ai_groups_kept() of a request asked in the person's own talk: their
- * lines since its last New conversation and its Compress mark. A line of a
- * channel, a task or a note goes on with nothing.
+ * The groups that write a line goes on with (ws_ai_lines_kept()). Pure.
  *
- * @param array      $row     ws_ai_requests
- * @param array      $asker   ws_ai_viewer()
- * @param string     $request
+ * @param string   $request
+ * @param string[] $earlier the person's earlier lines, the newest first
  * @return string[]
  */
-function ws_ai_groups_kept_of($row, $asker, $request)
+function ws_ai_groups_kept($request, $earlier)
+{
+    // Every line that asks nothing calls the change group.
+    return ws_ai_lines_kept($request, $earlier, function ($line) {
+        return array_values(array_diff(array_intersect(ws_ai_writing_groups(), ws_ai_tool_groups_called($line, false, array())), array('change')));
+    });
+}
+
+/**
+ * The lines the person wrote in their own talk before a request, the newest
+ * first: since its last New conversation and its Compress mark. None for a
+ * request of a channel, a task or a note.
+ *
+ * @param array $row   ws_ai_requests
+ * @param array $asker ws_ai_viewer()
+ * @return string[]
+ */
+function ws_ai_lines_before($row, $asker)
 {
     $channel = (((int) ($row['message_id'] ?? 0) > 0) && ((int) ($row['channel_id'] ?? 0) > 0)) ? ws_channel((int) $row['channel_id']) : null;
 
@@ -172,8 +181,8 @@ function ws_ai_groups_kept_of($row, $asker, $request)
         return array();
     }
 
-    return ws_ai_groups_kept($request, array_column(ws_talk_lines($asker, $channel, " AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'
-        AND id < '" . (int) $row['message_id'] . "' AND id > '" . (int) ($channel['assistant_compact_after'] ?? 0) . "'", 'DESC', WS_AI_GROUPS_KEPT_LINES), 'text'));
+    return array_column(ws_talk_lines($asker, $channel, " AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'
+        AND id < '" . (int) $row['message_id'] . "' AND id > '" . (int) ($channel['assistant_compact_after'] ?? 0) . "'", 'DESC', WS_AI_GROUPS_KEPT_LINES), 'text');
 }
 
 /**

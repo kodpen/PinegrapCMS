@@ -48,6 +48,7 @@ function assistant_context_figure_run($assistant, $turns, $talk = array(), $call
 		// No file of the tools is read: the tools are given here.
 		file_put_contents($folder . "/includes/workspace/ai_tool_files.php", "<?php\n");
 		file_put_contents($folder . "/includes/workspace/ai_request_asks.php", "<?php\nfunction ws_ai_groups_kept(\$request, \$earlier) { return \$earlier; }\n");
+		file_put_contents($folder . "/includes/workspace/ai_change_kinds.php", "<?php\nfunction ws_ai_change_kinds_start() { return array(); }\n");
 		copy($pg_dir . "/includes/workspace/assistant_talk_context.php", $folder . "/includes/workspace/assistant_talk_context.php");
 		register_shutdown_function(function () use ($folder) {
 			array_map("unlink", glob($folder . "/includes/workspace/*.php"));

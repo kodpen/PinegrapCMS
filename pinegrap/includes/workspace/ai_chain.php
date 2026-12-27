@@ -92,6 +92,19 @@ function ws_ai_propose_chain($row, &$state, $args)
 
     // A field by the name it was told by, as in a change of its own.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $given = array();
+
+    foreach ($steps as $step) {
+        $given += (array) ($step['fields'] ?? array());
+    }
+
+    $rules = ws_ai_change_kinds_gate($row, $state, array_column($steps, 'type'), $given);
+
+    if ($rules !== null) {
+        return $rules;
+    }
+
     $misread = ws_change_fields_misread(array(array('chain' => $steps)));
 
     if ($misread !== '') {

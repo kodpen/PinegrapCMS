@@ -6807,6 +6807,9 @@ function pg_design_ai_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
     $before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
+    // The kinds of change told once load_tools brings propose_change.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    $kinds = ws_ai_change_kinds_start($row, $asker, (string) $row['note_text'], (string) $row['note_text'], '');
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
@@ -6822,6 +6825,7 @@ function pg_design_ai_start($row, $asker)
             'seen'       => array(),
             'request'    => (string) $row['note_text'],
             'language'   => $language,
+            'change_kinds' => $kinds,
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
@@ -6844,6 +6848,7 @@ function pg_design_ai_start($row, $asker)
         'seen'      => array(),
         'request'   => (string) $row['note_text'],
         'language'  => $language,
+        'change_kinds' => $kinds,
         'design'    => 1,
         // The first message carries the page: it counts as read.
         'pages_read' => array((int) $page['page_id'] => 1),
