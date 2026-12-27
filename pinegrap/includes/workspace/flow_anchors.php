@@ -1291,6 +1291,13 @@ function ws_flow_anchor_start($viewer, $row, $fill)
         return $refuse(lang('The owner of this flow is no longer on the staff, so it cannot run.'));
     }
 
+    // A duty of the Site keeper whose channel may take no card any more.
+    if (pg_user_id_is_keeper($flow['owner_id']) && (($viewer['report_channel'] ?? 0) <= 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+
+        return $refuse(ws_site_keeper_channel_lost($flow, time()));
+    }
+
     $version = ws_flow_version($flow['version_id']);
     $graph = is_array($version) ? ws_flow_graph_of($version) : null;
     $trigger = $graph ? ws_flow_trigger_node($graph) : null;

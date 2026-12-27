@@ -48,6 +48,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The most boxes a flow holds. */
 define('WS_FLOW_MAX_NODES', 100);
 
@@ -2072,7 +2074,8 @@ function ws_flow_version($version_id)
  *   view  a person it is shared with at view; a channel share in a channel
  *         they read
  *   ''    nothing: somebody else's flow that reaches them in none of these
- *         ways, however high their role, and every deleted flow
+ *         ways, however high their role, every deleted flow and, for
+ *         everybody but the Site keeper, a duty of its own
  *
  * @param array      $viewer
  * @param array|null $flow
@@ -2082,6 +2085,12 @@ function ws_flow_access($viewer, $flow)
 {
     if (!is_array($flow) || empty($viewer['member']) || ((string) $flow['status'] === 'binned')) {
         return '';
+    }
+
+    // The Site keeper's duties are read and changed on its own screen alone:
+    // here an edit would go around what the keeper was allowed.
+    if (pg_user_id_is_keeper($flow['owner_id'])) {
+        return pg_user_id_is_keeper($viewer['id']) ? 'edit' : '';
     }
 
     // A flow kept in a channel is told where the channel is.

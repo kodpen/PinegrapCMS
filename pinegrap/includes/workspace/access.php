@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * Is the schema in place?
  *
@@ -787,6 +789,12 @@ function ws_can_read_channel($rights, $channel)
         return false;
     }
 
+    // The Site keeper reads no channel, the one it writes its cards in
+    // included: what a member writes there is no duty and no order.
+    if (pg_user_id_is_keeper($rights['id'] ?? 0)) {
+        return false;
+    }
+
     if (isset($rights['answers_in']) && !ws_answer_draws_on($rights['answers_in'], $channel)) {
         return false;
     }
@@ -874,6 +882,12 @@ function ws_channels_can_read_ahead($rights, $channels)
  */
 function ws_can_post_channel($rights, $channel)
 {
+    // The Site keeper writes in the one channel it reports to and reads none.
+    if (is_array($channel) && pg_user_id_is_keeper($rights['id'] ?? 0)) {
+        return $rights['member'] && ((int) ($rights['report_channel'] ?? 0) > 0) && ((int) $rights['report_channel'] === (int) $channel['id'])
+            && ((int) $channel['archived_at'] === 0);
+    }
+
     if (!ws_can_read_channel($rights, $channel) || ((int) $channel['archived_at'] > 0)) {
         return false;
     }

@@ -218,5 +218,8 @@ function ws_site_keeper_move($viewer, $to, $now)
     );
     log_activity($said[$to]);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+    ws_site_keeper_duties_sync($now);
+
     return array('ok' => true, 'error' => '');
 }
