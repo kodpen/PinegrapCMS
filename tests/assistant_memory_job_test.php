@@ -152,7 +152,14 @@ function test_assistant_memory_job_writes_no_general_memory()
 		pg_assert_false((bool) preg_match('/memory|remember|forget|note/', $name), $name);
 	}
 
-	pg_assert_same(array('read_memory'), ws_assistant_memory_tool_names());
+	// Of the memory's own tools a job is given and runs the reading one alone.
+	pg_assert_contains("\$one['function']['name'] === 'read_memory'", pg_test_function_source('ws_assist_reading_tools'));
+	$runs = pg_test_function_source('ws_assist_tool_run');
+
+	foreach (array_diff(ws_assistant_memory_tool_names(), array('read_memory')) as $name) {
+		pg_assert_false(strpos($runs, "case '" . $name . "'") !== false, $name . ' is not run in a job');
+	}
+
 	pg_assert_contains("ws_memory_save((int) \$channel['id'], ", pg_test_function_source('ws_assist_notes_write'), 'a working note goes to the report channel');
 	pg_assert_contains("ws_channel((int) \$job['channel_id'])", pg_test_function_source('ws_assist_notes_write'));
 

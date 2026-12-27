@@ -273,8 +273,11 @@ function ws_assist_reading_tools($row, $job, $actor)
         return ($of !== null) && ((ws_assist_reading_argument($name) !== '') || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) !== 'off'));
     }));
 
-    // The memory is the box's own choice, no area's (assistant_memory.php).
-    return array_merge($tools, ws_assistant_memory_tools($tool, $row, $actor));
+    // The memory is the box's own choice, no area's (assistant_memory.php). A
+    // job reads it and writes none of it: no person stands behind the turn.
+    return array_merge($tools, array_values(array_filter(ws_assistant_memory_tools($tool, $row, $actor), function ($one) {
+        return $one['function']['name'] === 'read_memory';
+    })));
 }
 
 /**
