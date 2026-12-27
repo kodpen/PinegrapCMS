@@ -369,7 +369,7 @@ function ws_ai_reads_carts_told($body)
     }
 
     return $found
-        ? array('carts' => 'open_cart: a cart nobody has placed. It has no order number: call it an open cart, and never tell its id as a number.') + $body
+        ? array('carts' => 'open_cart: a cart nobody has placed. It has no order number: name it by its tag <#order:id>, which the person reads as on its page ("Incomplete" and the id), and never tell its id as an order number.') + $body
         : $body;
 }
 
@@ -647,8 +647,11 @@ function ws_ai_reads_read($row, $asker, $args)
 
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $granted, $owner, $key) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $granted, $owner, $key, $readable) {
         $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
 
         if (($key === 'orders') && ((int) $done['status'] === 200)) {
             $done['body'] = ws_ai_reads_carts_told((array) $done['body']);

@@ -6,8 +6,8 @@
  * output_header() in includes/fn/output.php, and assets/css/backend.src.css):
  * below 768px, where the full logo no longer fits, the mascot stays as the
  * square logo and the wordmark and the page heading are hidden, and the
- * account button is the avatar alone, 44px, with no chevron, so the mascot
- * keeps its place down to 320px; from 768px up nothing hides them. Below
+ * account button is the avatar itself, 34px in a 44px place, with no chevron
+ * and no ground at rest, so the mascot keeps its place down to 320px; from 768px up nothing hides them. Below
  * 768px a screen names itself in one line under the breadcrumb strip instead
  * (pg_header_phone_name()), and a back arrow sits on that line, before the
  * name, instead of on a row of its own (#13284). "Ask the assistant" stays
@@ -85,6 +85,73 @@ function test_panel_header_phone_keeps_the_mascot()
 	$outside = preg_replace('/@media \(max-width: 767\.98px\) \{.*?\n\}/s', '', $css);
 	pg_assert_false((bool) preg_match('/\.pinegrap-logo-(mark|word)[^{]*\{[^}]*display:\s*none/', $outside), 'nothing hides the mascot or the wordmark from md up');
 	pg_assert_false((bool) preg_match('/pgLogoGradientIcon/', $css), 'the icon-only crop of the old logo is gone');
+}
+
+// Below md the avatar is the button (#21788): 34px in the 44px place, no
+// ground at rest, the neighbours' ground in hover, focus and while the menu
+// is open. The drawer's full button is left out of every rule.
+function test_panel_header_phone_account_button_is_the_avatar()
+{
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+	$button = '';
+	$focus = false;
+	$avatar = false;
+
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 767.98px)') as $body) {
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-acctbtn\s*\{([^}]*)\}/', $body, $match)) {
+			$button = $match[1];
+		}
+
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-acctbtn:focus-visible\s*\{\s*background(?:-color)?: var\(--pg-tint-hover\);\s*\}/', $body)) {
+			$focus = true;
+		}
+
+		if (preg_match('/\.software-container:not\(\.pg-bar-in-drawer\) #header \.pg-acctbtn \.pg-avatar\s*\{\s*--bs-avatar-size: 34px;\s*\}/', $body)) {
+			$avatar = true;
+		}
+	}
+
+	pg_assert_true(strpos($button, '--bs-btn-bg: transparent;') !== false, 'no disc behind the avatar at rest');
+	pg_assert_true(strpos($button, '--bs-btn-hover-bg: var(--pg-tint-hover);') !== false, 'the ground in hover is the neighbours\'');
+	pg_assert_true(strpos($button, '--bs-btn-active-bg: var(--pg-tint-hover);') !== false, 'the ground while the menu is open is the same');
+	pg_assert_true($focus, 'the ground shows in keyboard focus');
+	pg_assert_true($avatar, 'the avatar is 34px, not the bar\'s 28px');
+}
+
+// The licence gem sits on the avatar's rim, clear of the initials (#21788):
+// from the middle of the avatar, the gem's middle is at least its radius and
+// its ring (10px) away from the box of two wide letters ("MW", measured in
+// Chromium: half its width and its top, 13 and 5.8px on the 34px avatar, 10.7
+// and 5.6px on the 28px one).
+function test_panel_header_licence_gem_clear_of_the_initials()
+{
+	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
+	$rule = '/\.software-container:not\(\.pg-bar-in-drawer\) #header (?:\.pg-acctbtn )?\.pg-lic-badge\s*\{\s*top: (-?\d+)px;\s*right: (-?\d+)px;\s*\}/';
+	$phone = null;
+
+	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 767.98px)') as $body) {
+		if (preg_match($rule, $body, $match)) {
+			$phone = $match;
+		}
+	}
+
+	$outside = preg_replace('/@media \(max-width: 767\.98px\) \{.*?\n\}/s', '', $css);
+	$wide = preg_match($rule, $outside, $match) ? $match : null;
+
+	foreach (array('below md' => array($phone, 34, 13, 5.8), 'from md up' => array($wide, 28, 10.7, 5.6)) as $where => $case) {
+		list($place, $size, $half, $top) = $case;
+		pg_assert_true($place !== null, $where . ' the gem has a place of its own');
+
+		if ($place === null) {
+			continue;
+		}
+
+		$x = $size / 2 - (int) $place[2] - 8;
+		$y = $size / 2 - (int) $place[1] - 8;
+		$gap = sqrt(pow(max(0, $x - $half), 2) + pow(max(0, $y - $top), 2));
+		pg_assert_true($gap >= 10, $where . ' the gem and its ring are clear of the letters');
+		pg_assert_true(sqrt($x * $x + $y * $y) < $size / 2 + 8, $where . ' the gem still sits on the rim');
+	}
 }
 
 function test_panel_header_phone_brand_item_markup()

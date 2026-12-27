@@ -1361,6 +1361,31 @@ function ws_ai_request_state($viewer, $row)
 }
 
 /**
+ * Why an open request waits, while its assistant is held: the label of
+ * ws_ai_request_state(), or Claude's own for its hold. '' when nothing holds
+ * it. For the places that say "working" in words of their own.
+ *
+ * @param array $viewer
+ * @param array $row
+ * @return string
+ */
+function ws_request_waits_line($viewer, $row)
+{
+    $agent = (string) ($row['agent'] ?? 'claude');
+    $open = array('queued');
+    $hold = 0;
+
+    if ($agent === 'ai') {
+        $open = array('queued', 'sent', 'running');
+        $hold = ws_ai_config()['hold_until'];
+    } elseif (ws_claude_request_is_claudes($agent)) {
+        $hold = ws_claude_config()['hold_until'];
+    }
+
+    return (($hold > time()) && in_array((string) $row['status'], $open, true)) ? ws_claude_request_state_own($viewer, $row)['label'] : '';
+}
+
+/**
  * Gives up on requests that stopped moving and on the ones that could not
  * be started in a day.
  */
@@ -1502,8 +1527,15 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
         return array('status' => 'idle');
     }
 
-    if (ws_ai_config(true)['hold_until'] > time()) {
-        return array('status' => 'held');
+    $hold = ws_ai_config(true)['hold_until'];
+
+    if ($hold > time()) {
+        // The day's allowance may have been raised since (ai_allowance.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+
+        if (!ws_ai_allowance_holds($hold) || !ws_ai_allowance_ask()) {
+            return array('status' => 'held');
+        }
     }
 
     // One call at a time, site-wide. The lock goes with the database
@@ -2253,6 +2285,9 @@ function ws_ai_step($row)
         $state['messages'][] = ws_ai_tool_message($call['id'], $result, '', ($name === 'read_3d_guide') ? 20000 : 12000);
     }
 
+    // Their English is not the answer's (ai_request_language.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_language.php');
+    $state = ws_request_language_remind($state);
     ws_ai_file_parts_flush($state);
     ws_ai_save($row, $state, $steps + 1);
 
@@ -2448,6 +2483,12 @@ function ws_ai_quota_problem($response, $refusal)
     }
 
     ws_ai_hold(($refusal['retry_after'] > 0) ? $refusal['retry_after'] : 3600, $sentence);
+
+    if ($refusal['reason'] === 'daily_tokens_used') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+        ws_ai_allowance_hold_keep(ws_ai_config()['hold_until'], time());
+    }
+
     ws_ai_quota_close_waiting($sentence);
 
     return 'quota';
@@ -2608,7 +2649,7 @@ function ws_ai_final($row, $state, $model)
     $state['proposals'] = $settled['proposals'];
     $messages = function_exists('ws_ai_images_messages') ? ws_ai_images_messages($row, $state) : $state['messages'];
 
-    $messages[] = array('role' => 'user', 'content' => 'Write your final answer to the request now, as plain text in the language of the request, without calling any tool.'
+    $messages[] = array('role' => 'user', 'content' => 'Write your final answer to the request now, as plain text in ' . ($state['language'] ?? 'the language of the request') . ', without calling any tool.'
         . ws_ai_new_final_told($settled, !empty($state['propose_refused'])));
 
     $response = ws_ai_http('POST', '/chat/completions', array(
@@ -5211,7 +5252,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         '- Finish with one call of answer, or of fail when you cannot do the request.',
         '- A tool the request needs and you were not given is named by load_tools, which loads it for the next step.',
         '- ' . ws_ai_own_plans_rule(),
-        '- Write in the language of the request (on this site usually ' . ws_ai_language_name() . '), short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
+        '- Write in the language of the request, short and concrete, to the person who asked. ' . ws_writing_rules_short() . ' Do not repeat the request and add no titles such as "Answer": say what was asked for in a few sentences or a short list.',
         '- Mention people as <@user:ID> and records as tags such as <#order:ID>, <#product:ID> or <#task:ID>. A tag is shown with its name, so do not write the name again next to it. Use only IDs you have read; never make one up.',
         '- A screen you name (a Workspace section, a panel screen) is written as a Markdown link to the address you were given; never make up an address.',
         '- In a channel your answer is posted under the mention of the person who asked, so never open it with their name.',
@@ -5329,19 +5370,19 @@ function ws_ai_site_language_name()
 }
 
 /**
- * The language a request is written in, as far as its letters tell; the
- * panel's language otherwise.
+ * What stands after "Answer in" for a request: its own language, by name
+ * when its words tell (ws_request_language_told()); the panel's only for a
+ * job nobody wrote.
  *
  * @param string $text
+ * @param bool   $message a person sent it as a message, maybe without words
  * @return string
  */
-function ws_ai_request_language($text)
+function ws_ai_request_language($text, $message = false)
 {
-    if (preg_match('/[çğıöşüÇĞİÖŞÜ]/u', (string) $text)) {
-        return 'Turkish';
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_language.php');
 
-    return ws_ai_language_name();
+    return ws_request_language_told($text, $message, ws_ai_language_name());
 }
 
 /**
@@ -5885,7 +5926,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         array_splice($text, -count($parts), 0, array(ws_ai_drawn_page_claude_told((int) $row['id']), ''));
     }
 
-    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text)));
+    return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));
 }
 
 /**
@@ -6007,7 +6048,8 @@ function ws_ai_start($row)
     $message = $briefing['message'];
 
     $parts[] = '';
-    $parts[] = 'Answer in ' . ws_ai_request_language($request_text) . '.';
+    $language = ws_ai_request_language($request_text, is_array($message));
+    $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
         'messages'  => array(
@@ -6017,6 +6059,7 @@ function ws_ai_start($row)
         'proposals' => array('tasks' => array(), 'changes' => array()),
         'seen'      => array(),
         'request'   => $request_text,
+        'language'  => $language,
     );
 
     // The pictures of the asking message, the one it answers and those it
@@ -6043,7 +6086,7 @@ function ws_ai_start($row)
         if ($brief) {
             // The page comes after the request; the language it is answered
             // in is said again last, or the page's English wins.
-            $state['messages'][1]['content'] .= "\n" . $brief['text'] . "\n\nAnswer in " . ws_ai_request_language($request_text) . ', in one or two short paragraphs.';
+            $state['messages'][1]['content'] .= "\n" . $brief['text'] . "\n\nAnswer in " . $language . ', in one or two short paragraphs.';
             $state['pages_read'] = array($brief['page_id'] => 1);
             $state['css_read'] = array($brief['page_id'] => $brief['css_hash']);
             $state['design_page'] = $brief['page_id'];
@@ -7081,6 +7124,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     $kinds = ws_record_ai_kinds($row, $asker);
     $readable += $kinds;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    // A note's and a table row's own words are no names of records.
+    $numbered = in_array($args['type'] ?? '', array('note', 'table_row'), true) ? array() : $readable;
 
     switch ($name) {
         case 'read_talk':
@@ -7159,7 +7205,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             if (isset($kinds[$type])) {
-                return ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row));
+                return ws_ai_record_numbered(ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row)), $numbered);
             }
 
             // Tasks, calendar events and plan items by their filters
@@ -7231,8 +7277,13 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 return array('error' => 'Records of that kind cannot be read here.');
             }
 
+            // What an answer leaves out is named (ai_record_note.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+
             if (isset($kinds[$type])) {
-                return ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row));
+                $read = ws_ai_record_numbered(ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row)), $numbered);
+
+                return in_array($type, array('gift_card', 'commission', 'cart_quote'), true) ? ws_ai_record_noted($read, $type, (int) ($args['id'] ?? 0), ws_ai_record_reads($row, $asker)) : $read;
             }
 
             $present = ws_ai_money_record($type, ws_ai_record_present($asker, $type, (int) ($args['id'] ?? 0)));
@@ -7251,7 +7302,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 $present['fields'] = ws_change_fields_named($type, $present['fields']);
             }
 
-            return $present;
+            return ws_ai_record_noted($present, $type, (int) ($args['id'] ?? 0), ws_ai_record_reads($row, $asker));
 
         case 'list_mail':
             return ws_mail_ai_offered($row, $asker) ? ws_mail_ai_list($asker, $state, (array) $args) : array('error' => 'E-mails cannot be read here.');

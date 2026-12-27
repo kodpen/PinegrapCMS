@@ -5,7 +5,7 @@ description: Small panel controls under a finger: 44 px of press area by an unse
 
 ## How does a small control get 44 px under a finger without moving its row?
 - By an unseen layer of the control itself, a `::before` centred on it, 44 px high and no wider than it, in one block of `backend.src.css` under `@media (pointer: coarse)` (#20142). The drawn control, its row and every distance stay as they are, and a mouse sees no change.
-- The list of controls stands in `:where()`, so a control its screen places itself (`position: absolute`) keeps its place. A new small control joins that list; one that already draws a `::before` cannot.
+- The list of controls stands in `:where()`, so a control its screen places itself (`position: absolute`) keeps its place. A new small control joins that list; one that already draws a `::before` cannot. The Workspace head's way back, people and the person's button of a direct message are in it; a box around such a control must not clip (`.ws-direct-heading`).
 
 ## What if another control stands closer than 44 px?
 - Its place sets `--pg-press` to the height that is free (`.wsf-palette-rail` 36 px, `.pg-assistant-box-row` 40 px, `.ws-file-tile` 0), so no layer takes a tap from the neighbour.
