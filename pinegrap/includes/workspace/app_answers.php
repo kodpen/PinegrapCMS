@@ -248,6 +248,8 @@ function ws_app_answer_check($app_id, $input)
         return $fail(422, $claims['error'], 'token');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
     $own = ws_app_command_find($claims['command'], ws_app_commands_rows((int) $app_id)) !== null;
     $used = (int) db_value("SELECT COUNT(*) FROM ws_app_answers WHERE token = '" . e($claims['signature']) . "'");
     $refused = ws_app_answer_admit($claims, $app_id, $own, $used);

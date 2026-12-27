@@ -125,6 +125,7 @@ function ws_people($ids)
 }
 function ws_minutes_label($minutes) { return $minutes . ' min'; }
 function ws_day_label($date) { return $date; }
+function ws_workdays_ready() { return false; }
 function ws_weekday_short_names() { return array(1 => 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'); }
 
 require PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php';

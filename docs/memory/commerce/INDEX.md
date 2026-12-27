@@ -731,6 +731,7 @@
 - order-exchange-press.md: The Exchange card on a return and "Make the exchange order": what is checked, what the return pays (orders.return_paid), what a cancel frees, how the ERP side is closed
 - order-export-filter-joins.md: The order exports read their order ids with DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
 - order-files-download.md: How a customer's files of an order download: name from order number and field, one zip from View Order, the customer's own file name, why an order and its form record are not linked
+- order-follow-named.md: Where an order and the order that follows it (exchange, sent again) name each other for staff and the buyer, who may open the link, what an exchanged return says, and why its refund date goes
 - order-follow.md: An order that follows another (orders.follows_order_id, follows_kind) as includes/fn/order_follow.php writes, ships, completes and takes it back; what its completion leaves out per kind
 - order-follows-counts.md: What a cancel or a return takes back from an exchange order or an order sent again (Send again), and which figures leave such an order out as no new sale: the one function and its SQL twin
 - order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left

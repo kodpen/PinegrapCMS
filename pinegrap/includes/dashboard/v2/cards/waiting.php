@@ -49,6 +49,8 @@ function pg_dashboard_v2_card_waiting($user, $period, $compare)
 
     $approvals = function_exists('ws_approvals_waiting') ? ws_approvals_waiting($rights, 5) : array();
     $acks = function_exists('ws_acks_waiting') ? ws_acks_waiting($rights, 5) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
     $talk = ws_home_talk($rights, 8);
 
     $people = ws_people(array_merge(array_column($approvals, 'asker_id'), array_column($acks, 'asker_id')));

@@ -24,6 +24,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
 require_once(__DIR__ . '/helpers/language_map.php');
 
 function settings_workspace_agents_look_test_agent($fields = array())

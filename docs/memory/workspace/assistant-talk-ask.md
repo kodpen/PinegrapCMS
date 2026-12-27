@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-ask
-description: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time
+description: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk
 ---
 
 ## How does a line in a talk ask?
@@ -20,7 +20,7 @@ description: ws_messages.asked_place holds either the place a talk was asked fro
 - Architect (2026-12-19): the Studio's tab counts as open too, same stamp and time (#16917).
 
 ## Are two questions of a talk answered at once?
-- No. The queued pick (`ws_ai_kick()`) leaves out a talk's request while an earlier one of it is open (`ws_talk_queue_free_sql()`); a held one is passed by otherwise (`assistant-talk-ask-hunt.md`). Claude's list and dispatch leave out a talk's request while an earlier one of the same talk is queued, sent or running (`ws_talk_queue_free_sql()`), and its claim answers 409 held (`ws_talk_request_waits()`).
+- No. A line written while Pinegrap AI or a model assistant works joins its request (`assistant-talk-line-while-working.md`). Of the requests that stay, the queued pick (`ws_ai_kick()`) leaves out a talk's request while an earlier one of it is open (`ws_talk_queue_free_sql()`); (`assistant-talk-ask-hunt.md`). Claude's list and dispatch do the same, and its claim answers 409 held (`ws_talk_request_waits()`).
 - A talk's request is always the routine's, never the asker's own Claude session (`ws_talk_request_ids()` in `ws_claude_request_holders()`): a session writes as the asker.
 
 ## What place does a line carry?

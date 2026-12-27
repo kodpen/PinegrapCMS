@@ -2222,6 +2222,7 @@ function pg_image_editor_strings_text()
         'textCurve'           => lang('Curve'),
         'textStyle'           => lang('Style and alignment'),
         'textBold'            => lang('Bold'),
+        'textOneWeight'       => lang('This font has one weight. Bold returns with a font that has it.'),
         'textItalic'          => lang('Italic'),
         'textAlignLeft'       => lang('Align text left'),
         'textAlignCenter'     => lang('Center text'),

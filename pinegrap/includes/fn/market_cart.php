@@ -190,6 +190,7 @@ function pg_market_product_price_for($state, $base_minor, $fixed = null, $offers
     if (is_array($member) && isset($member['price'])) {
         $agreed = pg_market_cart_member_prices_for($state, array($member))[0];
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         if (($result['offer'] === null)
             || (erp_storefront_price($agreed['list'] ?? $list, $agreed['terms'] ?? array('price' => $agreed['price']), $result['price'])['source'] !== 'offer')) {
             $result = array('list' => $list, 'price' => (int) $agreed['price'], 'source' => 'account', 'offer' => null);

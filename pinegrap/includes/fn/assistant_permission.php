@@ -87,6 +87,10 @@ function pg_assistant_permission_scopes_given($stored, $scopes)
  */
 function pg_assistant_permission_offered($scope, $facts)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('missing_permission');
+    pg_api_panel_require('scopes');
+
     return (api_missing_label($facts['groups'], (string) $scope) !== null)
         && !in_array((string) $scope, (array) $facts['never'], true)
         && (api_scope_module_off((string) $scope, !empty($facts['shop_on']), !empty($facts['calendars_on'])) === '');
@@ -127,6 +131,9 @@ function pg_assistant_permission_may_give($giver_role, $owner_role, $scopes, $gi
  */
 function pg_assistant_permission_labels($scopes, $groups, $part = 'label')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    pg_api_panel_require('missing_permission');
+
     $labels = array();
 
     foreach ((array) $scopes as $scope) {
@@ -152,19 +159,19 @@ function pg_assistant_permission_load()
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 
-    if (!function_exists('api_load_owner') || !function_exists('api_missing_label') || !function_exists('api_row')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php');
 
-        // Two of them open only behind the entry gate, as in
-        // ws_report_ai_api_load(); without it the request ends unanswered.
-        if (!defined('PG_API_ENTRY')) {
-            define('PG_API_ENTRY', true);
-        }
-
-        foreach (array('db', 'scopes', 'auth', 'missing_permission') as $file) {
-            pg_api_panel_require($file);
-        }
+    // Some of them open only behind the entry gate, as in
+    // ws_report_ai_api_load(); without it the request ends unanswered.
+    if (!defined('PG_API_ENTRY')) {
+        define('PG_API_ENTRY', true);
     }
+
+    pg_api_panel_require('db');
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('owner');
+    pg_api_panel_require('auth');
+    pg_api_panel_require('missing_permission');
 }
 
 /**

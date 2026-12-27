@@ -968,6 +968,8 @@ function erp_api_accounts_reconciliation($params)
 
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+
     api_ok(erp_api_reconciliation_present(
         erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
         $options['as_of'],
@@ -1178,6 +1180,10 @@ function erp_api_invoice_present($row, $lines)
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
     $named = array_column($lines, 'tax_lines');
 
+    if (array_filter($named)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+    }
+
     return array(
         'id' => (int) $row['id'],
         'number' => (string) $row['full_number'],
@@ -1242,6 +1248,29 @@ function erp_api_invoice_present($row, $lines)
         'lines' => $lines,
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
+    );
+}
+
+// What erp_api_edocument_present() (api_edocument.php) returns.
+function erp_api_edocument_schema()
+{
+    return array(
+        'invoice_id' => 'integer',
+        'number' => 'string',
+        'status' => 'string',
+        'kind' => 'string',
+        'provider' => 'string',
+        'external_id' => 'string',
+        'gib_number' => 'string',
+        'gib_uuid' => 'string',
+        'sent_at' => 'datetime?',
+        'message' => 'string',
+        'is_test' => 'boolean',
+        'can_send' => 'boolean',
+        'send_refusal' => 'string?',
+        'send_refusal_message' => 'string?',
+        'can_hand_over' => 'boolean',
+        'can_refresh' => 'boolean',
     );
 }
 

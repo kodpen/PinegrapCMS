@@ -20,6 +20,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 $viewer = ws_screen_gate($user);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
+
 echo
 pg_page_shell([
         'title' => lang('Work Calendar'),

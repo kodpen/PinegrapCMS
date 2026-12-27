@@ -1097,6 +1097,13 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
         $dry['tables'] = pg_privacy_erase_all_rows($dry['tables'], $dry['work']);
 
+        if (isset($dry['ws_places'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_ws_records.php');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+
         return array('work' => $dry['work'], 'people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'raw' => array('tables' => $dry['tables'] ?? array()), 'own' => 1, 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
             'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'coming' => $dry['coming'], 'unsure_forms' => $dry['unsure_forms'],
             'gifts' => !empty($dry['gifts']) ? pg_privacy_gift_html($dry['gifts'], 'tick') : '',
@@ -1583,6 +1590,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     // Said where the answer is written: the tick is in the folded step.
     if (is_array($number) && !$number['ticked']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
         $left .= '<div class="alert theme-warning small py-3">' . h(pg_privacy_number_text($number) . ' ' . lang('Left out unless it is ticked under Gather.')) . '</div>';
     }
 

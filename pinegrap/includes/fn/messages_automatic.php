@@ -416,6 +416,8 @@ function pg_messages_automatic_list($user, $levels)
     $today = pg_messages_automatic_runs_today($counted, strtotime('today'));
     $list_rows = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
     foreach ($rows as $row) {
         $flow = $row['flow'];
         $id = (int) $flow['id'];

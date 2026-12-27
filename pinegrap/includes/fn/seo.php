@@ -8314,6 +8314,8 @@ xhtml|link::after {
 // text is only the score number or a dash.
 function pg_seo_link_name($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
+
     $score = pg_seo_row_scored($row)
         ? lang('SEO Score') . ': ' . (int) $row['seo_score'] . '/100.'
         : lang('SEO score has not been calculated yet.');

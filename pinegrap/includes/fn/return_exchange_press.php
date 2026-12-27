@@ -326,13 +326,7 @@ function pg_return_exchange_finish($return_id, $user_id = 0)
 {
     $return = pg_return_load($return_id);
 
-    if (!$return || !pg_return_can_refund($return) || (pg_return_exchange_order($return) === null)) {
-        return false;
-    }
-
-    $plan = pg_return_refund_plan($return);
-
-    if (($plan === null) || ($plan['exchanged'] <= 0) || ($plan['rest'] > 0)) {
+    if (!$return || !pg_return_can_refund($return) || !pg_return_exchange_settled($return)) {
         return false;
     }
 
