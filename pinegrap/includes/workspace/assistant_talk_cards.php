@@ -1204,7 +1204,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $asks = (array) ($leaves[$id]['asks'] ?? array());
         $cards = ws_talk_changes_cards($viewer, (array) ($changes[$id] ?? array()), $icons);
         $cards = ws_change_cards_open_records($cards, $written);
-        $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
+        $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks, (array) ($leaves[$id]['held'] ?? array())), $leaves[$id]['refused'] ?? array());
 
         $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
         // The posts it drafted, as decided cards with Open where the reader
@@ -1455,7 +1455,7 @@ function ws_talk_answer_cards($viewer, $message_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
     $cards = ws_change_cards_open_records($cards, ws_change_open_records_of($changes));
 
-    return ws_talk_cards_refused(ws_talk_cards_asks($cards, (array) ($entry['asks'] ?? array())), (array) ($entry['refused'] ?? array()));
+    return ws_talk_cards_refused(ws_talk_cards_asks($cards, (array) ($entry['asks'] ?? array()), (array) ($entry['held'] ?? array())), (array) ($entry['refused'] ?? array()));
 }
 
 /**
@@ -1495,7 +1495,8 @@ function ws_talk_cards_refused($cards, $refused)
 /**
  * The leave line of each change card: "This cannot be undone, so it is
  * asked." on a card still waiting that the leave left to the person, "This
- * is asked of you each time." where it has a way back, empty on every other
+ * is asked of you each time." where it has a way back, why on one held as
+ * the person's own was opened in the conversation, empty on every other
  * change card. A design proposal's card (a string id) is
  * left as it is. The talk's first draw and every answer a decision sends
  * back go through here. Pure but for lang().
@@ -1503,9 +1504,10 @@ function ws_talk_cards_refused($cards, $refused)
  * @param array[] $cards ws_talk_change_card()
  * @param int[]   $asks  change ids the leave left to the person
  *                       (ws_talk_leave_lines() asks)
+ * @param int[]   $held  change ids held back (its held)
  * @return array[] the cards, each change card with asks
  */
-function ws_talk_cards_asks($cards, $asks)
+function ws_talk_cards_asks($cards, $asks, $held = array())
 {
     $asks = array_map('intval', (array) $asks);
 
@@ -1516,6 +1518,10 @@ function ws_talk_cards_asks($cards, $asks)
 
         $cards[$index]['asks'] = (in_array($card['id'], $asks, true) && ((string) ($card['status'] ?? '') === 'pending'))
             ? (!empty($card['lasting']) ? lang('This cannot be undone, so it is asked.') : lang('This is asked of you each time.')) : '';
+
+        if (in_array($card['id'], (array) $held, true) && ((string) ($card['status'] ?? '') === 'pending')) {
+            $cards[$index]['asks'] = lang('Your own plans or memory were opened in this conversation, so what others read is asked.');
+        }
     }
 
     return $cards;
