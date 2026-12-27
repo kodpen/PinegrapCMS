@@ -21,7 +21,7 @@ description: The mark of an assistant's job that knows words from outside the te
 
 ## Who asks it?
 - `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.
-- `ws_content_rules_stamp()` for what visitors read: it waits unless the box's switch allows it (`job-outside-words-switch.md`). Other changes go as the box allows.
+- `ws_content_rules_stamp()` for what people outside the team read (`job-outside-words-kinds.md`): it waits unless the box's switch allows it (`job-outside-words-switch.md`). Other changes go as the box allows.
 - The journal: "Not applied at once, left as a proposal · … · it read words from outside, so a person publishes it" (`ws_assist_pn_held_why()`).
 - The Site keeper is to use the same mark (`plans/site-keeper-permission.md`).
 

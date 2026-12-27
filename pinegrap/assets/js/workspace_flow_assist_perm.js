@@ -277,8 +277,8 @@
         box.appendChild(row);
     }
 
-    // "May change the site after reading from outside": off, such a
-    // text or picture waits for a person; off unless chosen.
+    // "May change the site, answer and publish after reading from outside":
+    // off, such a change waits for a person; off unless chosen.
     function drawOutside(box, node, h) {
         var K = h.K;
         var row = K.el('div', 'wsf-assist-publish mb-3');
