@@ -22,4 +22,4 @@ description: The bug hunt in the ERP's outgoing e-documents (2026-12-04): send, 
 ## What is left?
 - İşbaşı e-Archive past the cancellation window: Cancel is still offered, in a loop (issue #13155, needs the window decided).
 - A failed send writes `error` without an `erp.invoice.edoc_changed` event or an activity line; whether a failure is announced is not decided.
-- Two hand-overs of one draft at once (two tabs) both reach the provider; İşbaşı's answer to the second is read back, so the row ends right.
+- Two hand-overs of one draft at once: held to one by a named lock since #21889 (`erp-edoc-send-and-cancel.md`).
