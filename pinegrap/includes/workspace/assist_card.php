@@ -515,7 +515,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     if ($state === 'empty') {
-        $summary = ($list || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
         $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
@@ -524,10 +524,13 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     if ($state === 'failed') {
-        $card['line'] = ((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        $card['line'] = empty($reader['told']) ? ws_assist_told_reason($job) : (((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.'));
     } elseif ($state === 'unfinished') {
         $card['line'] = ws_assist_card_stop_reason(ws_assist_log_lines((string) ($job['log'] ?? '')), (string) ($reader['stopped_by'] ?? ''));
-    } elseif (!$list && ws_assist_records_open($reader, $items)) {
+    } elseif (!$list && (empty($reader['told']) || !ws_assist_records_open($reader, $items))) {
+        $card['line'] = ((string) ($job['summary'] ?? '') !== '') ? lang('It read records you may not open, so what it wrote is not shown.') : '';
+    } elseif (!$list) {
         $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
     }
 
@@ -927,6 +930,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
     $jobs = (array) db_items("SELECT * FROM ws_assist_jobs WHERE message_id IN (" . implode(',', $ids) . ")");
 
     if (empty($jobs)) {
@@ -1011,6 +1015,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['sees'] = $sees;
         $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
+        $reader['told'] = ws_assist_told($viewer, $job);
 
         // Who answers each open question (assist_answers.php).
         if ((string) $job['status'] === 'waiting') {
@@ -1033,6 +1038,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         // Each record's checks of the instruction (assist_record_new.php).
         $card = function_exists('ws_assist_checks_card') ? ws_assist_checks_card($card, $job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array()) : $card;
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
+
+        // A reply not written into the channel, for whoever is told it.
+        $held = (string) (json_decode((string) $job['config'], true)['reply_held'] ?? '');
+
+        if (($held !== '') && $reader['told'] && ws_assist_records_open($reader, $items[(int) $job['id']] ?? array())) {
+            $card['line'] = trim($card['line'] . ' ' . lang(array('string' => 'Its last reply: {var:1}', 'vars' => $held)));
+        }
 
         // The pictures a proposal puts, for a reader of its values.
         foreach ($card['rows'] as $at => $row) {

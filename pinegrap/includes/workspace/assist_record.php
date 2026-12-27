@@ -693,7 +693,7 @@ function ws_assist_record_data($job, $items, $changes, $reader, $now)
         'memory'    => (array) ($reader['memory'] ?? array()),
         'names'     => (array) ($reader['names'] ?? array()),
         'errors'    => !empty($reader['errors']),
-        'told'      => ws_assist_records_open($reader, array_merge($items, (array) $changes)),
+        'told'      => !empty($reader['told']) && ws_assist_records_open($reader, array_merge($items, (array) $changes)),
         'change'    => function ($id) use ($by_change) {
             return $by_change[$id] ?? array();
         },
@@ -922,8 +922,12 @@ function ws_assist_record_reader($viewer, $job, $edit)
 
     $channel = ((int) $job['message_id'] > 0) && ws_enabled() ? ws_channel((int) $job['channel_id']) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
     return array(
         'assistant' => $name,
+        // Whether the job's own words are told (assist_told.php).
+        'told'      => ws_assist_told($viewer, $job),
         'memory'    => array_values($memory),
         'names'     => $names,
         'errors'    => (bool) $edit,

@@ -4334,7 +4334,7 @@ function ws_flow_js_strings()
         'fl_assist_resume'    => lang('Continue where it left off'),
         'fl_assist_skip'      => lang('Skip a record that has not changed'),
         'fl_assist_report'    => lang('Report to'),
-        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_report_help' => lang('The channel the work card goes to. What the assistant writes is shown there only to those who may read all it read; to tell the whole channel, put the summary into a message box after this one.'),
         'fl_assist_outputs_head' => lang('What the next boxes can read'),
         'fl_assist_arrows'    => lang('Arrows'),
         'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
