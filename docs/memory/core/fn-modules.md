@@ -134,7 +134,7 @@ description: Generated from the module field of the memory files: each includes/
 - `booking_phone_person`: [[booking-without-email]], [[edit-contact-query-count]]
 - `booking_resource_settings`: [[booking-settings-rooms-rows]]
 - `booking_resource_take`: [[booking-resources-taken]]
-- `booking_resources`: [[booking-resources-model]], [[booking-resources-taken]], [[booking-resources-told]], [[booking-settings-rooms-rows]]
+- `booking_resources`: [[assistant-booking-rooms]], [[booking-resources-model]], [[booking-resources-taken]], [[booking-resources-told]], [[booking-settings-rooms-rows]]
 - `booking_retention`: [[booking-retention]]
 - `booking_settings`: [[booking-mail-profiles]], [[booking-settings]], [[booking-settings-gone-staff]], [[booking-settings-hours-ranges]], [[booking-settings-hunt]], [[booking-settings-messages]], [[booking-settings-rows]], [[booking-settings-rule-boxes]], [[booking-settings-staff-rows]], [[leave-bookings-other-ways]], [[leave-names-bookings]], [[recycled-product-pickers-tag-cloud]]
 - `booking_staff_bell`: [[booking-tells-staff]]

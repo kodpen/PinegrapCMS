@@ -46,6 +46,7 @@
 - api-assistant-tool-routes.md: The routes that give an application what only Pinegrap AI could do: records searched by words, a panel screen found, a post's homes and a draft, its own message changed, deleted or pinned
 - api-batch-reads.md: POST /batch (M8b): up to 20 GETs of the API in one request, each checked as its own call; which routes are no entry, rate limit, 304, headers, page cache, no MCP tool
 - api-booking-move.md: POST /bookings/{id}/move: a booking moved in time or handed to another staff member through the Site API and MCP; who may, the refusal codes, the free times of a booking, the event's previous_* fields [decision: decisions-made-product-323.md]
+- api-booking-resources.md: Rooms and devices over the Site API and MCP: the routes, a room's day, what a service needs, what a booking took, whose rights count, which checks and words the writes share with Settings, no delete [decision: here]
 - api-bookings.md: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 - api-calendar-event-move.md: External API POST /calendars/events/{id}: what moving an event (start, end, all_day) does to its cancelled repeats and its room bookings
 - api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
@@ -252,6 +253,7 @@
 - api-webhook-queue.md: Outgoing webhook queue (includes/api/outbound/webhooks.php): which subscriptions get an event, held rows for a failing subscription, the retry ladder, retry and the atomic claim of a row
 - api-webhook-stock-events.md: pg_product_stock_changed(): rules, callers, quiet writers, the out_of_stock flag; panel writers announcing product.updated
 - api-webhook-subscription-limit.md: How many event subscriptions one application may hold (50, 409 too_many_webhooks), the same subscription made twice (409 webhook_exists), and why 50 subscribers of one event drain [decision: here]
+- api-withdrawals.md: GET and POST /withdrawals: a buyer's statement of withdrawal read, recorded and answered over the Site API and MCP, its codes, the order.withdrawal events, what stays the order's own route
 - api-workspace-directs.md: Direct messages over the API for their two people (GD1, GD2): /workspace/directs, the routes opened per route (ws_direct_api_reach()), sync directs, inbox lines, no MCP tool
 - api-workspace-highlights.md: Readers' highlights over the Workspace API (#10341): the WorkspaceMessage keys, who gets For me rows, the three person-only writes, what quote indexes, how changes reach devices
 - api-workspace-quiet-hours.md: A person's own quiet hours over the API: quiet_hours on GET /auth/me, POST /workspace/quiet-hours from a team devices session only, the quiet_hours feature key (issue #10347, PR #10388)
