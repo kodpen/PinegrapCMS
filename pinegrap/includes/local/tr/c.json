@@ -4787,6 +4787,7 @@
     "Conversation not found": "Görüşme bulunamadı",
     "Conversation not found.": "Konuşma bulunamadı.",
     "Conversation timeline": "Konuşma zaman çizelgesi",
+    "Conversation with {var:1}": "{var:1} ile konuşma",
     "Conversations": "Konuşmalar",
     "Conversations about customers and work, with the tasks that come out of them.": "Müşteriler ve işler üzerine konuşmalar, bunlardan çıkan görevlerle birlikte.",
     "Conversations and tasks about this record": "Bu kayıtla ilgili konuşmalar ve görevler",
