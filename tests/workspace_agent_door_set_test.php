@@ -28,6 +28,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
 
 // A public address as a number, so no name is looked up.
 define('AGENT_DOOR_SET_TEST_URL', 'https://93.184.215.14/hooks/private-path.php?t=abc');
@@ -63,22 +64,50 @@ function workspace_agent_door_set_test_unchanged($answer, $what)
 	pg_assert_same(array(array(), array(), array()), array($answer['sql'], $answer['lines'], $answer['log']), $what . ': nothing saved or told');
 }
 
-// Closed for every agent until the test is given, and after a failed one.
+// The stored results with the calling agent's own, passed with the key of the
+// helper's application.
+function workspace_agent_door_set_test_stored($over = array())
+{
+	return (string) json_encode(array('7' => $over + array('app' => 13, 'key' => substr(hash('sha256', 'agent-test:key:hash'), 0, 16), 'model' => '', 'version' => WS_AGENT_TEST_VERSION, 'ok' => 1)));
+}
+
+// Closed for an agent never tested, one that failed and one whose pass ended:
+// each by the stored result alone.
 function test_workspace_agent_door_set_needs_the_security_test()
 {
-	pg_assert_false(ws_agent_security_test_holds(array('id' => 7)), 'no agent holds it yet');
+	$passed = workspace_agent_door_set_test_stored();
+	$closed = array(
+		'never tested'                 => array(),
+		'another agent passed'         => array('tests' => str_replace('"7"', '"8"', $passed)),
+		'a model assistant\'s result'  => array('tests' => '{"7":{"provider":"custom","model":"m","base":"","version":2,"ok":1}}'),
+		'failed'                       => array('tests' => workspace_agent_door_set_test_stored(array('ok' => 0))),
+		'another application tested'   => array('tests' => workspace_agent_door_set_test_stored(array('app' => 12))),
+		'a new secret since'           => array('tests' => $passed, 'app' => array('api_secret_hash' => 'new')),
+		'a new key since'              => array('tests' => $passed, 'app' => array('api_key' => 'new')),
+		'a row that cannot be read'    => array('tests' => '{"7":'),
+	);
 
-	foreach (array('the product\'s own answer' => null, 'not passed' => false) as $what => $holds) {
+	foreach ($closed as $what => $input) {
 		foreach (array(workspace_agent_door_set_test_push(), array('door' => 'poll')) as $params) {
-			$answer = workspace_agent_door_set_test_call(array('params' => $params, 'holds' => $holds));
+			$answer = workspace_agent_door_set_test_call($input + array('params' => $params));
 			pg_assert_same(array(403, 'security_test_required'), array($answer['status'], $answer['body']['code']), $what);
+			pg_assert_contains('An administrator starts the test', $answer['body']['message'], 'who starts it');
+			pg_assert_contains('"Security test" in the agent\'s drawer', $answer['body']['message'], 'and where');
 			pg_assert_same(array(array(), 0), array($answer['sent'], $answer['counted']), $what . ': no knock, not counted');
 			workspace_agent_door_set_test_unchanged($answer, $what);
 		}
+
+		$guide = workspace_agent_door_set_test_call($input + array('guide' => true))['body']['text'];
+		pg_assert_contains('You cannot set the door yourself yet', $guide, $what . ': the guide says so');
 	}
 
-	$answer = workspace_agent_door_set_test_call(array('params' => array('door' => 'poll'), 'holds' => true));
-	pg_assert_same(200, $answer['status'], 'passed: it may');
+	// Passed, also by an older version of the test: a newer one closes nothing.
+	foreach (array($passed, workspace_agent_door_set_test_stored(array('version' => 0))) as $tests) {
+		$answer = workspace_agent_door_set_test_call(array('params' => array('door' => 'poll'), 'tests' => $tests));
+		pg_assert_same(200, $answer['status'], 'passed: it may');
+		pg_assert_same(1, count($answer['asked']), 'the application is read once a call');
+		pg_assert_contains('so you set it yourself', workspace_agent_door_set_test_call(array('guide' => true, 'tests' => $tests))['body']['text']);
+	}
 }
 
 function test_workspace_agent_door_set_body()
@@ -117,7 +146,7 @@ function test_workspace_agent_door_set_body()
 function test_workspace_agent_door_set_address_inside_the_network()
 {
 	foreach (array('127.0.0.1', '10.0.0.5', '192.168.1.4', '172.16.0.9', '169.254.169.254', '100.100.100.200', '0.0.0.0', '[::1]', '[::ffff:127.0.0.1]', '[fe80::1]') as $host) {
-		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(array('address' => 'https://' . $host . '/knock'))));
+		$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(array('address' => 'https://' . $host . '/knock'))));
 		pg_assert_same(array(422, 'validation_failed', 'address', array()), array($answer['status'], $answer['body']['code'], $answer['body']['field'], $answer['sent']), $host);
 		workspace_agent_door_set_test_unchanged($answer, $host);
 	}
@@ -127,7 +156,7 @@ function test_workspace_agent_door_set_address_inside_the_network()
 function test_workspace_agent_door_set_trial_request()
 {
 	$token = workspace_agent_door_set_test_token();
-	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push()));
+	$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push()));
 
 	pg_assert_same(array(200, 1), array($answer['status'], count($answer['sent'])), 'one knock');
 	$sent = $answer['sent'][0];
@@ -149,7 +178,7 @@ function test_workspace_agent_door_set_trial_request()
 
 function test_workspace_agent_door_set_saves_an_answered_push()
 {
-	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => array('status' => 200, 'body' => 'fine')));
+	$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'answer' => array('status' => 200, 'body' => 'fine')));
 
 	pg_assert_same(array('door' => 'webhook', 'address_host' => '93.184.215.14', 'failures' => 0, 'error' => ''), array_diff_key($answer['body'], array('last_knock' => 0)));
 	pg_assert_same(array_keys(ws_api_agent_door_set_schema()), array_keys($answer['body']), 'what the route says it returns');
@@ -178,7 +207,7 @@ function test_workspace_agent_door_set_failed_trial()
 	);
 
 	foreach ($cases as $what => $case) {
-		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'answer' => $case[0]));
+		$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'answer' => $case[0]));
 		pg_assert_same(array(422, 'door_not_answered', $case[1]), array($answer['status'], $answer['body']['code'], $answer['body']['http_status']), $what);
 		pg_assert_contains($case[2], $answer['body']['message'], $what);
 		pg_assert_true(strpos(json_encode($answer['body']), 'SECRET-WORDS') === false, $what . ': not the receiver\'s words');
@@ -191,7 +220,7 @@ function test_workspace_agent_door_set_failed_trial()
 function test_workspace_agent_door_set_changed_meanwhile()
 {
 	foreach (array(null, array('door_url' => 'https://other.example/x', 'door_kind' => 'push'), array('door_secret_sealed' => 'new:iv')) as $moved) {
-		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'moved' => $moved));
+		$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'moved' => $moved));
 		pg_assert_same(array(409, 'changed_meanwhile'), array($answer['status'], $answer['body']['code']));
 		workspace_agent_door_set_test_unchanged($answer, 'moved');
 	}
@@ -200,20 +229,20 @@ function test_workspace_agent_door_set_changed_meanwhile()
 function test_workspace_agent_door_set_poll()
 {
 	$push = array('door_kind' => 'push', 'door_url' => AGENT_DOOR_SET_TEST_URL, 'door_secret_sealed' => 'sealed64:iv', 'door_failures' => 3, 'door_error' => 'x');
-	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => array('door' => 'poll'), 'agent' => $push));
+	$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => array('door' => 'poll'), 'agent' => $push));
 
 	pg_assert_same(array(200, 'poll', '', array()), array($answer['status'], $answer['body']['door'], $answer['body']['address_host'], $answer['sent']), 'no trial');
 	pg_assert_contains("door_kind = 'poll', door_url = ''", $answer['sql'][0]);
 	pg_assert_contains('door_secret_sealed = NULL', $answer['sql'][0], 'the token is cleared');
 	pg_assert_same('The agent @helper set its own door: it now reads its requests itself.', $answer['lines'][0][1]);
 
-	$again = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'agent' => $push));
+	$again = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'agent' => $push));
 	pg_assert_same(array(1, 0, 1), array(count($again['sql']), count($again['lines']), count($again['log'])), 'a new token alone writes no line in the channels');
 }
 
 function test_workspace_agent_door_set_rehearsal()
 {
-	$answer = workspace_agent_door_set_test_call(array('holds' => true, 'dry_run' => true, 'params' => workspace_agent_door_set_test_push()));
+	$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'dry_run' => true, 'params' => workspace_agent_door_set_test_push()));
 
 	pg_assert_same(array(200, 'set', 'webhook'), array($answer['status'], $answer['body']['would'], $answer['body']['detail']['door']));
 	pg_assert_same(array(array(), 0), array($answer['sent'], $answer['counted']), 'sends nothing, counts nothing');
@@ -222,11 +251,11 @@ function test_workspace_agent_door_set_rehearsal()
 
 function test_workspace_agent_door_set_hourly_limit()
 {
-	$last = workspace_agent_door_set_test_call(array('holds' => true, 'params' => array('door' => 'poll'), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR - 1));
+	$last = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => array('door' => 'poll'), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR - 1));
 	pg_assert_same(200, $last['status'], 'the last one of the hour');
 
 	foreach (array(false, true) as $dry_run) {
-		$answer = workspace_agent_door_set_test_call(array('holds' => true, 'params' => workspace_agent_door_set_test_push(), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR, 'dry_run' => $dry_run));
+		$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'hits' => WS_AGENT_DOOR_SETS_PER_HOUR, 'dry_run' => $dry_run));
 		pg_assert_same(array(429, 'rate_limited', array()), array($answer['status'], $answer['body']['code'], $answer['sent']));
 		pg_assert_true((int) $answer['headers']['Retry-After'] > 0, 'says when to come back');
 	}

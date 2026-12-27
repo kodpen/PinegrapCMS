@@ -53,8 +53,8 @@ function ws_agent_door_api_routes()
             'dry_run'     => true,
             'returns'     => ws_api_agent_door_set_schema(),
             'summary'     => 'Set the calling agent\'s own door',
-            'description' => 'push with address and token, or poll, which clears both. A push door is saved only once its address answers a signed trial knock with a 2xx; anything else changes nothing: 422 door_not_answered with http_status. 403 security_test_required until the agent has passed the security test. The token is never given back. At most ' . WS_AGENT_DOOR_SETS_PER_HOUR . ' changes an hour, trials included (429). For an active application agent\'s own key only (Workspace Settings, Agents): any other caller 403 forbidden.',
-            'details'     => 'The trial knock is a POST signed as every knock is, with the event ' . WS_AGENT_DOOR_CHECK_EVENT . ' and no request_id. The address must be https and public: a private, loopback or link-local address, or a name that leads to one, answers 422, and a redirect is not followed. A routine\'s fire address answers 422: a person enters it and its token in the agent\'s form. 409 changed_meanwhile: a person changed the door while the trial ran. A dry run sends no knock. The change is a Site Log line and a line in each channel the agent works in, with the address\'s host only. The agent\'s instructions follow the new door: read them again.',
+            'description' => 'push with address and token, or poll, which clears both. A push door is saved only once its address answers a signed trial knock with a 2xx; anything else changes nothing: 422 door_not_answered with http_status. 403 security_test_required unless the agent holds a passed security test. The token is never given back. At most ' . WS_AGENT_DOOR_SETS_PER_HOUR . ' changes an hour, trials included (429). For an active application agent\'s own key only (Workspace Settings, Agents): any other caller 403 forbidden.',
+            'details'     => 'The trial knock is a POST signed as every knock is, with the event ' . WS_AGENT_DOOR_CHECK_EVENT . ' and no request_id. The address must be https and public: a private, loopback or link-local address, or a name that leads to one, answers 422, and a redirect is not followed. A routine\'s fire address answers 422: a person enters it and its token in the agent\'s form. 409 changed_meanwhile: a person changed the door while the trial ran. A dry run sends no knock. The change is a Site Log line and a line in each channel the agent works in, with the address\'s host only. The agent\'s instructions follow the new door: read them again. An administrator starts the security test in the agent\'s drawer; another key or secret ends the pass, and the door the agent has stays.',
             'params'      => array(
                 array('name' => 'door', 'in' => 'body', 'type' => 'enum', 'values' => array('poll', 'push'), 'required' => true),
                 array('name' => 'address', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'For push: the receiver\'s public https address.'),
@@ -87,7 +87,7 @@ function ws_api_agent_door($params)
 {
     $agent = ws_api_agent_caller();
 
-    api_ok(ws_agent_door_guide_present($agent, ws_claude_api_base()));
+    api_ok(ws_agent_door_guide_present($agent, ws_claude_api_base(), ws_agent_security_test_holds($agent)));
 }
 
 function ws_api_agent_door_set($params)
@@ -98,7 +98,7 @@ function ws_api_agent_door_set($params)
     $agent = ws_api_agent_caller();
 
     if (!ws_agent_security_test_holds($agent)) {
-        api_fail(403, 'security_test_required', lang('An agent sets its own door only after it has passed the security test. Until then a person sets it in the agent\'s form (Site Settings, Assistants and agents).'));
+        api_fail(403, 'security_test_required', lang('An agent sets its own door only while it holds a passed security test. An administrator starts the test from "Security test" in the agent\'s drawer (Site Settings, Assistants and agents, Edit), or sets the door in the same form.'));
     }
 
     $check = ws_agent_door_set_check($params);

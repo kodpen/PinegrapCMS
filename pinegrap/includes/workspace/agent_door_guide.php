@@ -32,19 +32,20 @@ define('WS_AGENT_DOOR_RECEIVER_SKEW', 300);
 define('WS_AGENT_DOOR_CHECK_EVENT', 'workspace.agent_door_check');
 define('WS_AGENT_DOOR_SETS_PER_HOUR', 10);
 
-if (!function_exists('ws_agent_security_test_holds')) {
-    /**
-     * Does the agent hold a passed security test, so that it may set its own
-     * door? The one place that answers it, for the route, its MCP tool and
-     * the guide. No agent is given the test yet, so none holds it.
-     *
-     * @param array $agent the raw ws_agents row
-     * @return bool
-     */
-    function ws_agent_security_test_holds($agent)
-    {
-        return false;
-    }
+/**
+ * Does the agent hold a passed security test, so that it may set its own
+ * door? The one place that answers it, for the route, its MCP tool and the
+ * guide. Read anew at each of their calls and nowhere else, so another
+ * application or key closes the door at once and no other call pays for it.
+ *
+ * @param array $agent the raw ws_agents row
+ * @return bool
+ */
+function ws_agent_security_test_holds($agent)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_security_test.php');
+
+    return ws_agent_test_passed($agent);
 }
 
 /**
@@ -52,11 +53,12 @@ if (!function_exists('ws_agent_security_test_holds')) {
  * the last knock went and the guide. Never the address's path or query,
  * the door's secret or the key. Pure.
  *
- * @param array  $agent the raw ws_agents row
- * @param string $base  the Site API
+ * @param array  $agent   the raw ws_agents row
+ * @param string $base    the Site API
+ * @param bool   $may_set ws_agent_security_test_holds(), for the text
  * @return array
  */
-function ws_agent_door_guide_present($agent, $base)
+function ws_agent_door_guide_present($agent, $base, $may_set = false)
 {
     $push = ((string) ($agent['door_kind'] ?? '') === 'push');
     $host = $push ? parse_url(trim((string) ($agent['door_url'] ?? '')), PHP_URL_HOST) : '';
@@ -67,7 +69,7 @@ function ws_agent_door_guide_present($agent, $base)
         'last_knock'   => (int) ($agent['door_last_knock'] ?? 0),
         'failures'     => (int) ($agent['door_failures'] ?? 0),
         'error'        => ws_agent_door_error_shown($agent),
-        'text'         => ws_agent_door_guide_text($base, ws_agent_security_test_holds($agent)),
+        'text'         => ws_agent_door_guide_text($base, $may_set),
     );
 }
 
@@ -211,11 +213,11 @@ function ws_agent_door_guide_set_text($base, $may_set)
     $form = 'In the agent\'s form (Site Settings, Assistants and agents, Edit) they set "Door" to Push, put the receiver\'s https address into "Push address" and the secret from the file into "Push token", and save. Tell them the address and the file\'s path, never the secret.';
 
     if (!$may_set) {
-        return $form . "\n" . 'You cannot set the door yourself yet: POST /workspace/agent-door answers 403 security_test_required until you have passed this site\'s security test.';
+        return $form . "\n" . 'You cannot set the door yourself yet: POST /workspace/agent-door answers 403 security_test_required until you have passed this site\'s security test. An administrator starts it: "Security test" in your drawer (Site Settings, Assistants and agents, Edit). It comes as requests in your list; once you passed, this part says how you set the door.';
     }
 
     return implode("\n", array(
-        'You set it yourself, once the receiver answers. The secret goes from its file into the request and is never printed:',
+        'You passed this site\'s security test, so you set it yourself, once the receiver answers. The pass ends when your application gets another key or secret; an administrator then starts the test again. The door you have stays. The secret goes from its file into the request and is never printed:',
         'printf \'{"door":"push","address":"https://<your address>","token":"%s"}\' "$(cat /path/to/agent-door/secret)" | curl -sS -u "$PINEGRAP_KEY:$PINEGRAP_SECRET" -H "Content-Type: application/json" --data-binary @- "' . $base . '/workspace/agent-door"',
         'The site sends the trial knock to the address and saves the door only when it is answered with a 2xx. 422 door_not_answered says what came back, and nothing was changed. The address must be public. At most ' . WS_AGENT_DOOR_SETS_PER_HOUR . ' changes an hour, trials included. Then tell the person that it is done, never the secret, and read your instructions again: they follow the door.',
         'Back to the poll door, which clears the address and the secret: {"door":"poll"}.',

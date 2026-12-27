@@ -6,8 +6,9 @@
  * against stand-ins for the database, the API's answers and the network:
  * pg_curl_run() notes what it is sent and gives the answer of the input. A
  * process of its own, because the test runner has the real functions.
- * Usage: php agent_door_set_run.php < json: params, holds (whether
- * the agent holds the security test; missing: the product's own answer), answer (pg_curl_run()'s fields),
+ * Usage: php agent_door_set_run.php < json: params, tests (the stored
+ * results of the security test, JSON; missing: none), app (fields over the
+ * application's key and secret), guide (reads the guide instead), answer (pg_curl_run()'s fields),
  * agent (fields over the default row), dry_run, hits (changes made this
  * hour), knock (a request id: knocks the agent's door instead), moved (the row read again after the trial, null for a gone agent)
  *
@@ -27,7 +28,7 @@ define('PG_INIT_LOADED', true);
 define('ENCRYPTION_KEY', 'test');
 
 $pg_ds_input = json_decode((string) stream_get_contents(STDIN), true);
-$pg_ds_out = array('sql' => array(), 'lines' => array(), 'log' => array(), 'sent' => array(), 'counted' => 0, 'headers' => array());
+$pg_ds_out = array('sql' => array(), 'lines' => array(), 'log' => array(), 'sent' => array(), 'counted' => 0, 'asked' => array(), 'headers' => array());
 $pg_ds_agent = (array) ($pg_ds_input['agent'] ?? array()) + array('id' => 7, 'kind' => 'app', 'status' => 'active', 'handle' => 'helper', 'app_id' => 13,
 	'door_kind' => 'poll', 'door_url' => '', 'door_secret_sealed' => '', 'door_last_knock' => 0, 'door_failures' => 0, 'door_error' => '');
 
@@ -173,11 +174,17 @@ function pg_curl_run($method, $url, $options)
 	return (array) ($pg_ds_input['answer'] ?? array()) + array('status' => 204, 'errno' => 0, 'error' => '', 'body' => '');
 }
 
-if (isset($pg_ds_input['holds'])) {
-	function ws_agent_security_test_holds($agent)
-	{
-		return $GLOBALS['pg_ds_input']['holds'];
-	}
+// The security test's stored row and the application it was made for.
+function pg_config_text($name)
+{
+	return ($name === 'ws_model_tests') ? (string) ($GLOBALS['pg_ds_input']['tests'] ?? '') : '';
+}
+
+function db_item($sql)
+{
+	$GLOBALS['pg_ds_out']['asked'][] = $sql;
+
+	return ((array) ($GLOBALS['pg_ds_input']['app'] ?? array())) + array('api_key' => 'key', 'api_secret_hash' => 'hash');
 }
 
 define('WS_MODEL_HOLD_MAX', 3600);
@@ -188,6 +195,10 @@ require(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
 
 if (isset($pg_ds_input['knock'])) {
 	pg_ds_end(200, ws_agent_knock($pg_ds_agent, $pg_ds_input['knock']));
+}
+
+if (!empty($pg_ds_input['guide'])) {
+	ws_api_agent_door(array());
 }
 
 ws_api_agent_door_set($pg_ds_input['params']);

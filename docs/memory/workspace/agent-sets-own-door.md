@@ -1,6 +1,6 @@
 ---
 name: agent-sets-own-door
-description: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; closed until the security test; every knock goes only to a public address
+description: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; open while it holds a passed security test; every knock goes only to a public address
 ---
 
 ## How does an agent set its own door?
@@ -8,8 +8,8 @@ description: POST /workspace/agent-door: an agent sets its own door with its own
 - Files: `api_agent_door.php` (route), `agent_door_set.php` (body, limit, trial, save, lines; loaded by the handler), `ws_agent_door_call()` in `agent_queue.php` (the one call of a door). No table or column.
 
 ## Why does it answer 403 security_test_required?
-- Owner (2026-12-26): an agent that has not passed the security test does not change its door. `ws_agent_security_test_holds($agent)` (`agent_door_guide.php`) is the only place that answers it, for the route, the tool and the guide.
-- It answers false for every agent, so a person sets the door in the form, until the plan of the agents' security test fills it. What is meant is the model assistant's "Ability test" with its three security jobs (`model-assistant-test.md`), given to an application agent.
+- Owner (2026-12-26): an agent that has not passed the security test does not change its door. `ws_agent_security_test_holds($agent)` (`agent_door_guide.php`) is the only place that answers it, for the route, the tool and the guide; it reads the stored result (`ws_agent_test_passed()`, `agent-security-test-engine.md`).
+- Another application, key or secret, or a later run that failed, closes the door's setting at the next call; a newer version of the test closes nothing. The door the agent has stays. Only the door's own calls read the result.
 
 ## What is checked before anything is saved?
 - `ws_agent_door_set_check()`: `ws_agent_door_problem()`, no user name or password in the address, a token of 64 lower-case hex characters, sent anew every time: the stored one never goes to an address its giver did not name.
@@ -29,4 +29,4 @@ description: POST /workspace/agent-door: an agent sets its own door with its own
 - Architect (2026-12-26): the check holds for every door, a person's too, with no column for who set it. The form refuses a new private address with the same sentence (`ws_agents_settings_address_problem()`); one stored before stays, is not knocked, and `error` of `GET /workspace/agent-door` says why. A site that reaches its agent only inside its network uses the poll door.
 - Behind `PROXY_ADDRESS` the proxy resolves the name itself: the check runs, the pin does not bind it.
 
-Tests: tests/workspace_agent_door_set_test.php (calls in `helpers/agent_door_set_run.php`). On a sandbox: a documentation address (203.0.113.0/24) on the loopback interface passes the check unchanged.
+Tests: tests/workspace_agent_door_set_test.php (calls in `helpers/agent_door_set_run.php`). On a sandbox a documentation address (203.0.113.0/24) on the loopback interface passes the check.
