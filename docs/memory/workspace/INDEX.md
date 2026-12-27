@@ -852,6 +852,7 @@
 - site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: A keeper's duty is a flow with one start box and one assistant box; who acts in its runs, and what the code would need for an actor that is no user (read, not tried) [decision: here]
 - site-keeper-proofs.md: Tried on a sandbox: what the box "Complete with an assistant" does with nobody signed in - starts, Applies, Undo, the allowance, a job cut by its ceiling, what the gate refuses
+- site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper [decision: here]
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - speed-census-record-button.md: The Workspace button costs a record's screen 29 queries, half the CPU and 360 KB; what can wait until its drawer opens; the customer card's journey asks the folder right once a form
 - speed-census-workspace-cuts.md: Causes A-I of the Workspace speed census: the query that grows and its function, the cut and its expected size, the open PR on the file, index questions with EXPLAIN, what was not measured [decision: decisions-made-product-365.md]
