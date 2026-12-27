@@ -1848,7 +1848,7 @@
     "It goes out by itself with the next run of the scheduled task.": "Zamanlanmış görevin bir sonraki çalışmasında kendiliğinden gönderilir.",
     "It goes to this address. Change it here if it should go elsewhere.": "Bu adrese gider. Başka yere gidecekse burada değiştirin.",
     "It goes to {var:1} subscriber(s) at once and cannot be called back.": "Hemen {var:1} aboneye gider ve geri alınamaz.",
-    "It goes with the quote's PDF and without a guest link.": "Teklifin PDF'iyle, konuk bağlantısı olmadan gider.",
+    "It goes with the quote's PDF and without a guest link.": "Teklifin PDF'iyle, misafir bağlantısı olmadan gider.",
     "It had already changed or proposed something, so it is not tried again on its own.": "Bir şeyi değiştirmiş ya da önermiş olduğu için kendiliğinden yeniden denenmedi.",
     "It has a button that needs more than a text value.": "Metin değerinden fazlasını isteyen bir düğmesi var.",
     "It has a copy-code button but no offer code is set on the template.": "Kodu kopyala düğmesi var ama şablonda teklif kodu ayarlı değil.",
