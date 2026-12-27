@@ -611,7 +611,8 @@ function pg_op_recipient_rows($d)
                 $line['cards'][] = array('number' => (string)($n + 1), 'email' => (string)$card['recipient_email_address'], 'from' => (string)$card['from_name']);
             }
             foreach ((array)($item['forms'] ?? array()) as $form) {
-                if (!empty($form['data'])) $line['forms_html'] .= '<div class="small mt-1">' . pg_op_review_fields_html($form['fields']) . '</div>';
+                // heading: the part of a set the answers are of.
+                if (!empty($form['data'])) $line['forms_html'] .= '<div class="small mt-1">' . (isset($form['heading']) ? '<div class="fw-semibold">' . h($form['heading']) . '</div>' : '') . pg_op_review_fields_html($form['fields']) . '</div>';
             }
             $row['lines'][] = $line;
         }

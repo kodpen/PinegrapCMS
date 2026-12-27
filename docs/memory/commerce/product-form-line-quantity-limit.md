@@ -25,7 +25,7 @@ module: product_form_pieces, order_completion
 - The classic cart and express order draw 100 forms of such a line: their save clears only the pieces they drew (`pg_pfu_cart_reset()` with `$keep_above`), so the texts of pieces above 100 stay until the quantity is lowered.
 
 ## Which lines does it not touch?
-- A form asked once per line, and a personalised product inside a set (#19159).
+- A form asked once per line. A personalised product inside a set counts, sets times pieces: [[cart-bundle-part-forms]].
 - A marketplace order: it is already sold, so it is written with any quantity. A subscription's renewal copies its line.
 
 ## What does a placed order over the limit show?

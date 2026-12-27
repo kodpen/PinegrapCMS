@@ -107,6 +107,10 @@ function get_order_preview_content($properties) {
     if ($order_id == '') {
         $order_id = 0;
     }
+
+    // What the parts of the sets answered, for all lines at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+    $order_forms = pg_order_form_parts($order_id);
     
     // if tax is on, apply taxes to order
     if (ECOMMERCE_TAX == true) {
@@ -599,6 +603,17 @@ function get_order_preview_content($properties) {
                                         </table>
                                 </fieldset>';
                         }
+                    }
+
+                    // The forms of a bundle's products, after the line's own.
+                    foreach (pg_order_line_part_forms($order_forms, $order_item_id, false) as $part_form) {
+                        $output_forms .=
+                            '<fieldset class="software_fieldset" style="margin-bottom: 1em">
+                                <legend class="software_legend">' . h($part_form['legend']) . '</legend>
+                                    <table>
+                                        ' . get_submitted_product_form_content_with_form_fields($order_item_id, $part_form['piece'], $part_form['part']) . '
+                                    </table>
+                            </fieldset>' . pg_order_part_without_html($part_form);
                     }
 
                     // if product is not a recurring product or if start date is less than or equal to today and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -2376,6 +2391,9 @@ function get_order_preview_content($properties) {
                         }
 
                     }
+
+                    // The forms of a bundle's products, after the line's own.
+                    $item = pg_order_line_with_part_reviews($item, $order_forms);
 
                     $item['discounted'] = false;
 
