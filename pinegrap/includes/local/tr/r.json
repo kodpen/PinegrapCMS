@@ -1075,6 +1075,7 @@
     "Refund Without the Goods": "Ürünleri İstemeden Ücret İadesi Yap",
     "Refund amount": "İade tutarı",
     "Refund as store credit": "Mağaza kredisi olarak iade et",
+    "Refund as store credit all the same?": "Yine de mağaza kredisi olarak iade edilsin mi?",
     "Refund attempt {var:1} of order #{var:2} ({var:3}): a person looked on {var:4}'s own screen, and the money did not go out.": "#{var:2} numaralı siparişin {var:1} numaralı iade denemesi ({var:3}): bir kişi {var:4} hizmetinin kendi ekranına baktı; para çıkmamış.",
     "Refund attempt {var:1} of order #{var:2} ({var:3}): a person looked on {var:4}'s own screen, and the money went out.": "#{var:2} numaralı siparişin {var:1} numaralı iade denemesi ({var:3}): bir kişi {var:4} hizmetinin kendi ekranına baktı; para çıkmış.",
     "Refund attempt {var:1} of order #{var:2} ({var:3}): {var:4} says that the money did not go out.": "#{var:2} numaralı siparişin {var:1} numaralı iade denemesi ({var:3}): {var:4} paranın çıkmadığını bildirdi.",

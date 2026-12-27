@@ -1027,6 +1027,8 @@
     "Refund Amount": "Montant du remboursement",
     "Refund Pending": "Remboursement en attente",
     "Refund amount": "Montant du remboursement",
+    "Refund as store credit": "Rembourser sous forme d’avoir",
+    "Refund as store credit all the same?": "Rembourser sous forme d’avoir quand même\\u00A0?",
     "Refund date": "Date du remboursement",
     "Refund due #{var:1}": "Remboursement dû n° {var:1}",
     "Refund due by": "Remboursement dû avant le",

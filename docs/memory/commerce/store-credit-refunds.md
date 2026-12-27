@@ -7,8 +7,8 @@ module: store_credit_refunds
 ## Where can a refund become store credit?
 - The return's Payment Refund card (`view_return.php`): method `credit` beside driver and manual, offered when the order has a customer account (`pg_credit_refund_possible()`: the user exists, `pg_credit_ready()`). A guest order cannot. A cancelled counter sale: its buyer's account.
 - A cancelled order that still owes money (`refund_status` manual_required, failed, pending): View Order's "Mark refund as processed" dialog offers "Give it as store credit" to the same customers; the amount is `pg_order_cancel_refund_owed()['total']` (payment money left and gift card part), not typed.
-- With store credit picked it says the credit is given now and whether an e-mail goes out, its button names that, and "Refund reference" is not shown or sent (`pg_order_refund_dialog_html()`). The column holds the card, so a reference posted all the same is refused, nothing given, as the API's 422 (#22076).
-- The external API gives a cancelled order's refund as store credit too (`api/api-order-payment-and-refund.md`); its refund of a return keeps `driver` and `manual` (any other is a 422); `OrderReturn.refund.method` and the event's `refund_method` read `credit` for a credit refund.
+- With store credit picked it says the credit is given now and whether an e-mail goes out, its button is "Refund as store credit" and "Refund reference" is not shown or sent (`pg_order_refund_dialog_html()`). The column holds the card, so a posted reference is refused, as the API's 422 (#22076).
+- The external API gives a cancelled order's refund as store credit too (`api/api-order-payment-and-refund.md`); its refund of a return keeps `driver` and `manual`; `OrderReturn.refund.method` and the event's `refund_method` read `credit` for a credit refund.
 
 ## What does the bonus do?
 - Settings › Ecommerce › Gift Cards & Rewards: "Bonus on refunds given as store credit" (%), the `config_text` row `credit_refund_bonus` (`pg_credit_refund_parse_bonus()`: 2 decimals, at most 100; '' = none, the default).
