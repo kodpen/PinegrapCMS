@@ -37,7 +37,7 @@ function calendar_month_test_row($id, $first, $last, $more = array())
  */
 function calendar_month_test_details($event)
 {
-	return array('clock' => '09:00', 'range' => 'Long date', 'availability' => '');
+	return array('clock' => '09:00', 'range' => 'Long date', 'open' => null);
 }
 
 function calendar_month_test_html($rows, $user = array('role' => 1), $add = true)
@@ -167,6 +167,30 @@ function test_calendar_month_marks_removed_and_unpublished()
 	pg_assert_contains(h(lang('Removed')) . ': </span>', $html);
 	pg_assert_contains(pg_calendar_unpublished_mark(), $html);
 	pg_assert_contains('action=delete&amp;calendar_event_id=9', $html);
+}
+
+function test_calendar_month_chip_says_its_state_in_its_one_tooltip()
+{
+	$details = array('clock' => '', 'range' => 'Long date', 'open' => null);
+	$user = array('role' => 0, 'publish_calendar_events' => true);
+	$chip = function ($values, $open = null) use ($details, $user) {
+		return pg_calendar_month_chip_html(calendar_month_test_row(9, '2026-02-02', '2026-02-02', $values), '2026-02-02', array('open' => $open) + $details, $user, '/e.php');
+	};
+
+	$html = $chip(array('published' => '0'));
+	pg_assert_contains('title="' . h(lang('Not published')) . ' · Event 9 · Long date"', $html);
+	pg_assert_same(1, substr_count($html, 'title='), 'one tooltip');
+
+	pg_assert_contains('title="' . h(lang('Removed')) . ' · Event 9 · Long date"', $chip(array('hidden_exception' => '1')));
+	pg_assert_contains('title="Event 9 · Long date"', $chip(array()));
+
+	$html = $chip(array(), false);
+	pg_assert_contains('title="' . h(lang('Reservations closed')) . ' · Event 9 · Long date"', $html);
+	pg_assert_contains('pg-cal-avail is-closed', $html);
+	pg_assert_same(1, substr_count($html, 'title='), 'one tooltip beside the dot too');
+
+	// The button that removes a date names the date, not its state.
+	pg_assert_contains('title="' . h(lang('Remove')) . ' · Event 9 · Long date"', $chip(array('published' => '0', 'recurring_event' => 3)));
 }
 
 // The dashboard's small table: a star on each day of the month an event
