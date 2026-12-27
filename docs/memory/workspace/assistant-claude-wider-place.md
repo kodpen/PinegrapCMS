@@ -9,7 +9,7 @@ description: A write of Claude's into a place more people read than the one it w
 - A status, a date or a tick carries nothing and asks for nothing.
 
 ## And the general memory?
-- Architect (2026-12-27): it is read without a request's number and written only with one (`ws_api_claude_general_memory()`), as every assistant reads it. From a public place it is an ordinary write; from a private one the wider write, an entry moved there from the channel's memory too.
+- Architect (2026-12-27): it is read without a request's number and written only with one (`ws_api_claude_general_memory()`; a key as before the update, claude-key-reach.md, writes it without), as every assistant reads it. From a public place it is an ordinary write; from a private one the wider write, an entry moved there from the channel's memory too.
 
 ## And somebody outside the team?
 - A channel a guest reads is never opened by the parameter (403 `outside_the_team`): a person puts it there. Mail sent by an application keeps its own permission.

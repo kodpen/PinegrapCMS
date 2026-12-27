@@ -5783,6 +5783,14 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('status' => (string) $kick['status']));
 
+        // The short answer under a reply of the viewer's own written while
+        // the assistant works (assistant_channel_added.php).
+        case 'ws_added_short':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_channel_added.php');
+            $short = ws_channel_added_short($viewer, (int) ($request['message_id'] ?? 0));
+
+            return ($short === null) ? ws_action_error(lang('That message could not be found.')) : ws_action_ok(array('short' => $short));
+
         // Writes out the voice messages waiting for a transcript, one call
         // to the service at most, for servers that cannot carry it on after
         // the upload's answer (voice.php). Another screen's call that finds

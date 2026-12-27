@@ -37,6 +37,7 @@ function mcp_agent_tools_test_names()
 		'workspace_agent_requests_list',
 		'workspace_agent_requests_claim',
 		'workspace_agent_requests_brief',
+		'workspace_agent_requests_added',
 		'workspace_agent_requests_answer',
 		'workspace_agent_requests_fail',
 		'workspace_agent_requests_progress',

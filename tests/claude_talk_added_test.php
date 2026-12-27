@@ -92,7 +92,9 @@ function ws_claude_request_holders($rows, $now) { return array($rows[0]['id'] =>
 function ws_claude_caller_may() { return $GLOBALS['holder_ok']; }
 function ws_api_request_place_stop($row) {}
 function ws_ai_cards_load() {}
-function ws_ai_made_window() { return 'channel'; }
+function ws_ai_made_window() { return 'task'; }
+function ws_viewer_scoped($viewer, $scopes) { return array('scopes' => $scopes) + $viewer; }
+function ws_change_reader_scopes() { return array('workspace:read'); }
 function ws_edit_hold_ready() { return true; }
 function ws_claude_sessions_ready() { return false; }
 function ws_talk_work_path($id) { return $GLOBALS['dir'] . '/request-' . $id . '.json'; }
@@ -215,7 +217,7 @@ $session = array('id' => 4, 'user_id' => 1); $out['connection'] = call(); $sessi
 $out['missing'] = call(array(), 8);
 $holder_ok = false; $out['held_by_a_session'] = call(); $holder_ok = true;
 foreach (array('queued', 'sent', 'answered', 'failed', 'cancelled') as $status) { status($status); $out[$status] = call(); }
-status('running'); $pdo->exec("UPDATE ws_ai_requests SET channel_id = 13"); $out['channel'] = call(); $pdo->exec("UPDATE ws_ai_requests SET channel_id = 12");
+status('running'); $pdo->exec("UPDATE ws_ai_requests SET channel_id = 13"); $out['task'] = call(); $pdo->exec("UPDATE ws_ai_requests SET channel_id = 12");
 $out = array_map(function ($answer) { return isset($answer['code']) ? $answer['code'] : $answer; }, $out);
 echo json_encode($out + array('marks' => marks()));
 PHP
@@ -226,7 +228,7 @@ PHP
 	}
 
 	pg_assert_same(array('other_key' => 'forbidden', 'connection' => 'forbidden', 'missing' => 'not_found', 'held_by_a_session' => 'held', 'queued' => 'not_claimed', 'sent' => 'not_claimed',
-		'answered' => 'closed', 'failed' => 'closed', 'cancelled' => 'closed', 'channel' => 'not_talk', 'marks' => array('63' => 'waiting')), $run);
+		'answered' => 'closed', 'failed' => 'closed', 'cancelled' => 'closed', 'task' => 'not_talk', 'marks' => array('63' => 'waiting')), $run);
 }
 
 // Nothing of the talk but the asker's own added lines, even were a file to

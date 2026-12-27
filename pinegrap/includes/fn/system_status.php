@@ -5577,6 +5577,30 @@ function get_system_status_checks()
         }
     }
 
+    // Assistants' keys that reach more than the request they work on
+    // (includes/fn/key_reach_status.php)
+    //
+    // A grey tile, not scored: the site chose these keys, and each is changed
+    // with one press where the tile leads.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_reach_status.php');
+
+        $key_reach = pg_key_reach_status();
+
+        if ($key_reach !== null) {
+            $output .= $makeIcon(
+                'bi-key',
+                'fg-secondary',
+                'Assistants\' Keys',
+                'These keys reach everything their permissions allow, also outside a request, as before the update. Each can be set to work for its requests alone, with one press in Site Settings. A script that uses such a key then needs an application of its own.',
+                ($key_reach['count'] === 1) ? lang('1 key') : lang(array('string' => '{var:1} keys', 'vars' => pg_format_number($key_reach['count'], 0))),
+                'settings_workspace_assistants.php',
+                $key_reach['rows']
+            );
+        }
+    }
+
     // Workspace memory records that hold what memory does not keep
     // (includes/fn/memory_secret_status.php)
     //

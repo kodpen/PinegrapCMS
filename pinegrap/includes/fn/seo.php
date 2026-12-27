@@ -6354,7 +6354,8 @@ function update_tag_cloud_keywords_for_search_results_page_type($page_id, $new_s
     // get search catalog items and product group id for this page
     $query = "SELECT search_catalog_items, product_group_id FROM search_results_pages WHERE page_id = ?";
     $result = db_q($query, array((string) $page_id)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    // A page that is new, or only now becoming this type, has no row yet: the shop search was off.
+    $row = mysqli_fetch_assoc($result) ?: array('search_catalog_items' => 0, 'product_group_id' => 0);
     $original_search_catalog_items = $row['search_catalog_items'];
     $original_product_group_id = $row['product_group_id'];
     if ($original_search_catalog_items == '') {
