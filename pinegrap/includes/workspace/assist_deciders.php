@@ -477,6 +477,7 @@ function ws_assist_decide_set_aside($job, $ids, $by, $error)
  */
 function ws_assist_decide_close($job)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $settings = ws_assist_job_settings($job);
     $pending = array();
 
@@ -489,7 +490,7 @@ function ws_assist_decide_close($job)
 
         $fields = ws_assist_change_fields($change);
 
-        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change) && !ws_change_takes_canvas($change)
+        $pending[(int) $change['id']] = ($settings['on_close'] === 'apply') && !ws_change_deletes_upload($change) && !ws_change_takes_canvas($change) && !ws_content_rules_marked($change)
             && (ws_assist_change_tier((string) $change['record_type'], (string) $change['action'], $fields) < WS_TIER_IRREVERSIBLE)
             && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], $fields) === 'apply');
     }

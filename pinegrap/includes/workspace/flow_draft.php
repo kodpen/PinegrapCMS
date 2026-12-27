@@ -2059,13 +2059,13 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
         return is_scalar($value) ? (string) $value : '';
     };
     // The settings without the switch; the box noted when it was to change.
-    $unswitched = function ($id, $settings, $on) use ($person, &$switches) {
-        if (!$person && array_key_exists('publish', $settings)) {
-            if (ws_step_post_box_normalize($settings)['publish'] !== $on) {
+    $unswitched = function ($id, $settings, $on, $switch) use ($person, &$switches) {
+        if (!$person && array_key_exists($switch, $settings)) {
+            if (in_array($settings[$switch], array(true, 1, '1'), true) !== $on) {
                 $switches[$id] = true;
             }
 
-            unset($settings['publish']);
+            unset($settings[$switch]);
         }
 
         return $settings;
@@ -2091,8 +2091,8 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($where . 'a new box needs an id of small letters, digits and _ that no box has yet.');
             }
 
-            if ($made['node']['kind'] === 'write_post') {
-                $made['node']['config'] = $unswitched($id, $made['node']['config'], false);
+            if (isset(ws_step_person_switches()[$made['node']['kind']])) {
+                $made['node']['config'] = $unswitched($id, $made['node']['config'], false, ws_step_person_switches()[$made['node']['kind']]);
             }
 
             $graph['nodes'][] = $made['node'];
@@ -2195,9 +2195,10 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
                 return $fail($made['error']);
             }
 
-            if ($node['kind'] === 'write_post') {
+            if (isset(ws_step_person_switches()[$node['kind']])) {
                 $sent = $made['node']['config'];
-                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config']['publish']));
+                $switch = ws_step_person_switches()[$node['kind']];
+                $made['node']['config'] = $unswitched($id, $sent, !empty($node['config'][$switch]), $switch);
 
                 // Nothing but the switch was sent: no change is left.
                 if (!empty($sent) && empty($made['node']['config']) && !array_key_exists('label', $op)) {
@@ -2245,7 +2246,7 @@ function ws_flow_patch_apply($graph, $ops, $keys, $person = false)
     }
 
     if (empty($kept)) {
-        return $fail('only a person turns publish of a write_post box on or off, in the box\'s settings on the canvas; leave it out.');
+        return $fail('only a person turns publish of a write_post box or outside_texts of an assist box on or off, in the box\'s settings on the canvas; leave it out.');
     }
 
     $graph = ws_flow_graph_normalize($graph);

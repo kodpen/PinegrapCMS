@@ -5128,6 +5128,8 @@ function ws_flow_js_strings()
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
         'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
+        'fl_assist_outside_texts'       => lang('May change the site after reading from outside'),
+        'fl_assist_outside_texts_help'  => lang('texts and pictures go live at once after a web page, a mail, a form or a message; off, a person applies them; those of Claude and agents always wait'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
         'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),

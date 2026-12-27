@@ -6740,12 +6740,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
-    // Nor what visitors read, written after private material was read.
+    // Nor what visitors read, written after private material or words from
+    // outside were read.
     if ($by_kind !== '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
         if (ws_content_rules_marked($change)) {
-            return $fail(lang('Private material may have been read for this change, so a person applies it, with the button on its card.'));
+            $outside = ws_content_rules_outside_says($change, (string) (((int) ($change['assist_job_id'] ?? 0) > 0) ? (ws_assist_job((int) $change['assist_job_id'])['assistant'] ?? '') : ''));
+
+            return $fail(($outside !== '') ? $outside : lang('Private material may have been read for this change, so a person applies it, with the button on its card.'));
         }
     }
 

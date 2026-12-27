@@ -134,6 +134,8 @@ function ws_content_rules_kinds()
         'calendar_event'     => array('name', 'short_description', 'description'),
         'common_region'      => array('content'),
         'ad'                 => array('content', 'caption'),
+        // What stands at a file's own address.
+        'file'               => array('content', 'picture'),
         'auto_dialog'        => array('content'),
         'setting'            => array('title', 'meta_description', 'llms_txt'),
         'translation'        => null,
@@ -539,6 +541,26 @@ function ws_content_rules_job_unseen($assistant)
 }
 
 /**
+ * Whether a job's words for visitors wait because it knows words from outside
+ * (outside_words.php): not where its box's own switch lets them, which reaches
+ * no assistant whose reads are not seen here.
+ *
+ * @param array  $job       ws_assist_jobs
+ * @param string $assistant
+ * @return bool
+ */
+function ws_content_rules_job_outside($job, $assistant)
+{
+    if (!empty(ws_assist_job_settings($job)['outside_texts']) && !ws_content_rules_job_unseen($assistant)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    return ws_outside_words_read($job);
+}
+
+/**
  * Whether a proposed change waits for a person's press whatever leave, box or
  * tier would apply it: it writes a text on a kind visitors read, the site has
  * content rules, and its request read private material, so a line of the rules
@@ -637,8 +659,9 @@ function ws_content_rules_flow_warnings($graph)
 }
 
 /**
- * A change's snapshot with the mark that it waits, as it is stored. The mark
- * stays with the change: emptying the rules later lifts nothing.
+ * A change's snapshot with the mark that it waits, as it is stored: 1 after a
+ * private read, 2 where the reads are not seen, 3 after words from outside.
+ * It stays with the change: emptying the rules later lifts nothing.
  *
  * @param array $request ws_ai_requests
  * @param array $row     from ws_changes_input()
@@ -651,11 +674,18 @@ function ws_content_rules_stamp($request, $row)
     $job = ((int) ($request['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $request['assist_job_id']) : null;
 
     // A job's change may be stored with no request open.
-    if ((((int) ($request['id'] ?? 0) <= 0) && !$job) || !array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds()) || (ws_content_rules() === '')) {
+    if ((((int) ($request['id'] ?? 0) <= 0) && !$job) || !array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds())) {
         return $snapshot;
     }
 
     $agent = (string) ($request['agent'] ?? ($job['assistant'] ?? ''));
+    // Words from outside hold it on every site, rules or not.
+    $from_outside = ($job && ws_content_rules_job_outside($job, $agent) && ws_content_rules_waits($row, false, true, true)) ? array('rules_wait' => 3) + (array) $snapshot : $snapshot;
+
+    if (ws_content_rules() === '') {
+        return $from_outside;
+    }
+
     $channel = ((int) ($request['channel_id'] ?? 0) > 0) ? ws_channel((int) $request['channel_id']) : null;
 
     if ($channel && ws_channel_is_thread($channel)) {
@@ -666,7 +696,7 @@ function ws_content_rules_stamp($request, $row)
     // An MCP agent's job reads nothing here.
     $outside = $job ? ws_content_rules_job_unseen($agent) : (($agent !== 'ai') && (strpos($agent, 'model:') !== 0));
 
-    return ws_content_rules_waits($row, $private, $outside, true) ? array('rules_wait' => $private ? 1 : 2) + (array) $snapshot : $snapshot;
+    return ws_content_rules_waits($row, $private, $outside, true) ? array('rules_wait' => $private ? 1 : 2) + (array) $snapshot : $from_outside;
 }
 
 /**
@@ -700,9 +730,34 @@ function ws_content_rules_card_says($change)
         return '';
     }
 
+    $outside = ws_content_rules_outside_says($change, (string) ($job['assistant'] ?? ''));
+
+    if ($outside !== '') {
+        return $outside;
+    }
+
     return ((int) (((array) json_decode((string) $change['snapshot'], true))['rules_wait'] ?? 0) === 2)
         ? lang('It waits for a person: the site has content rules, and what this assistant read outside the job is not seen here.')
         : lang('It waits for a person: the site has content rules, and the job read mail, messages, notes or plans.');
+}
+
+/**
+ * Why a change waits after words from outside, for its card and the job's
+ * journal, naming the box's switch where that would let it.
+ *
+ * @param array  $change    ws_ai_changes
+ * @param string $assistant the job's
+ * @return string '' for a change marked otherwise
+ */
+function ws_content_rules_outside_says($change, $assistant)
+{
+    if ((int) (((array) json_decode((string) ($change['snapshot'] ?? ''), true))['rules_wait'] ?? 0) !== 3) {
+        return '';
+    }
+
+    return ws_content_rules_job_unseen($assistant)
+        ? lang('It waits for a person: visitors see it, and what this assistant read outside the job is not seen here.')
+        : lang(array('string' => 'It waits for a person: visitors see it, and the job read words from outside. The switch “{var:1}” on the box\'s Permissions tab applies such a change at once.', 'vars' => array(lang('May change the site after reading from outside'))));
 }
 
 /* ---------------------------------------------------------------------------

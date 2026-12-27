@@ -18,7 +18,8 @@ description: The mark of an assistant's job that knows words from outside the te
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
 
 ## Who asks it?
-- `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft, other changes go as the box allows.
+- `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.
+- `ws_content_rules_stamp()` for what visitors read: it waits unless the box's switch allows it (`job-outside-words-switch.md`). Other changes go as the box allows.
 - The journal: "Not applied at once, left as a proposal · … · it read words from outside, so a person publishes it" (`ws_assist_pn_held_why()`).
 - The Site keeper is to use the same mark (`plans/site-keeper-permission.md`).
 
