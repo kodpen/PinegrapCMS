@@ -33,7 +33,7 @@ function workspace_change_tier_fields_test_types()
 {
 	$types = pg_test_ws_change_types();
 
-	return $types + ws_assist_fn_kinds() + ws_assist_rn_kinds($types);
+	return $types + ws_assist_fn_kinds() + ws_assist_rn_kinds($types) + ws_ai_wf_kinds();
 }
 
 function test_workspace_change_tier_fields_wait_for_a_person()
@@ -50,12 +50,14 @@ function test_workspace_change_tier_fields_wait_for_a_person()
 		array('offer', 'update', array('start_date', 'end_date')),
 		array('offer', 'create', array('start_date', 'end_date')),
 		array('form_new', 'create', array('notify_email')),
+		array('form', 'update', array('remove_sender')),
+		array('channel_file', 'create', array('channel_id')),
 	);
 
 	foreach ($waits as $wait) {
 		foreach ($wait[2] as $field) {
 			$name = $wait[0] . '.' . $field . ' (' . $wait[1] . ')';
-			pg_assert_true(isset($types[$wait[0]]['fields'][$field]) || isset($types[$wait[0]]['create'][$field]), $name . ' is a field');
+			pg_assert_true(isset($types[$wait[0]]['fields'][$field]) || isset($types[$wait[0]]['create'][$field]) || isset($types[$wait[0]]['update'][$field]), $name . ' is a field');
 			pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier($wait[0], $wait[1], array($field), $types), $name . ' in the box');
 			pg_assert_same(WS_TIER_IRREVERSIBLE, ws_change_tier($wait[0], $wait[1], array($field), $types), $name . ' for an agent');
 		}
@@ -82,17 +84,19 @@ function test_workspace_change_tier_fields_are_chosen_by_name()
 			. ' submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message'
 			. ' add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type quantity group_ids',
 		'variant_set' => 'name short_description full_description enabled parent_id parent_name title meta_description keywords details images brand mpn google_product_category'
-			. ' weight length width height notes axes',
+			. ' weight length width height notes axes remove',
 		'offer'       => 'status description code require_code conditions actions',
 		'file'        => 'description content canvas name format',
 		'page'        => 'title meta_description search search_keywords sitemap noindex meta_keywords comments comments_open comments_publish comments_login nofollow canonical_url'
 			. ' noarchive max_snippet style mobile_style share_image',
 		'form_new'    => 'name fields message',
+		'form'        => 'answers files form_id contact_id',
+		'channel_file' => 'file_id new name content text parent_id',
 	);
 	$free['product_new'] = $free['product'];
 
 	foreach ($free as $type => $names) {
-		$fields = array_keys((array) $types[$type]['fields'] + (array) ($types[$type]['create'] ?? array()));
+		$fields = array_keys((array) $types[$type]['fields'] + (array) ($types[$type]['create'] ?? array()) + (array) ($types[$type]['update'] ?? array()));
 		$action = in_array('update', $types[$type]['actions'], true) ? 'update' : 'create';
 		$open = array_values(array_filter($fields, function ($field) use ($type, $action, $types) {
 			return ws_assist_change_tier($type, $action, array($field), $types) < WS_TIER_IRREVERSIBLE;

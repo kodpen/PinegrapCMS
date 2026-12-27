@@ -738,6 +738,8 @@ function ws_change_types()
             'table'   => 'forms',
             'actions' => array('update', 'create', 'delete', 'reply', 'contact'),
             'marks'   => array('reply' => array('mail')),
+            // Whether the account that sent it goes on seeing it.
+            'tier3'   => array('remove_sender'),
             'names'   => array('reference_code'),
             'fields'  => array(
                 'complete' => array('bool', 0, lang('Status'), 'complete'),
