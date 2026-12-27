@@ -590,7 +590,7 @@ function ws_scheduled_record_types()
         // only a kind's card sets (`card`) is not offered either. The staff's note
         // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true)
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
                 && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 
@@ -1117,7 +1117,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, array_diff_key($info['fields'], array('staff_note' => true), array_flip($info['card'] ?? array()))),
+            'fields'  => $describe($type, ws_scheduled_change_fields($info['fields'], $info['card'] ?? array())),
         );
     }
 
@@ -1151,6 +1151,24 @@ function ws_scheduled_js_config($viewer, $flows = false)
 }
 
 // ─── Reading what was sent ──────────────────────────────────────────────
+
+/**
+ * The fields a flow or a scheduled action may look at and write: not those
+ * only the kind's card sets, nor the picture of a post or a page
+ * (change_picture.php): what happens to the old file and whether visitors
+ * see the new one is read on the card. Nor the staff's note of an order: it
+ * holds people's words, which a run would write over unread. Pure.
+ *
+ * @param array    $fields name => field
+ * @param string[] $card   the kind's `card`
+ * @return array the same without them
+ */
+function ws_scheduled_change_fields($fields, $card = array())
+{
+    return array_filter(array_diff_key((array) $fields, array('staff_note' => true), array_flip((array) $card)), function ($field) {
+        return !in_array($field[0], array('record_files', 'page_picture'), true);
+    });
+}
 
 /**
  * Checks and tidies a scheduled action as the form sends it.
@@ -2271,10 +2289,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.
                 unset($allowed['remove_sender']);
-
-                // The staff's note of an order holds people's words, which a
-                // run would write over unread.
-                unset($allowed['staff_note']);
+                $allowed = ws_scheduled_change_fields($allowed);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;

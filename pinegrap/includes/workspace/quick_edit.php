@@ -297,7 +297,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones', 'record_files', 'page_picture'), true)
             || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }

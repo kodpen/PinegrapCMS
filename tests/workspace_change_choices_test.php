@@ -57,6 +57,7 @@ function e($text) { return addslashes($text); }
 function db($sql) { if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; } return true; }
 function db_q($sql, $params = array()) { if (strpos($sql, 'SET snapshot') !== false) { $GLOBALS['row']['snapshot'] = $params[0]; } return true; }
 function db_item($sql) { return $GLOBALS['row']; }
+function ws_change_deletes_upload($row) { return false; }
 function db_value($sql) { return $GLOBALS['row']['snapshot']; }
 function ws_changes_ready() { return true; }
 function ws_change_types() { return array('thing' => array('tag' => 'thing', 'fields' => array(), 'choices' => array(
