@@ -4,7 +4,7 @@ description: The Site keeper's single wakes (site_keeper_single_wakes.php, table
 ---
 
 ## What is a single wake?
-- A run of a duty asks to be woken once more at a time, for one matter, with a note of up to 500 characters: a row of `ws_site_keeper_wakes`. The assistant gives time, matter and note; the site writes the duty (the run's own), the chain and the mark.
+- A run of a duty asks to be woken once more at a time, for one matter, with a note of up to 500 characters: a row of `ws_site_keeper_wakes`. The assistant gives time, matter and note; the site writes the duty (the run's own), the chain and the mark. `ws_site_keeper_wake_set()` with `$keep` false judges it all and writes nothing, for a route's dry run.
 - Limits, one row of `config_text` (`ws_site_keeper_wakes`), changed by an administrator: 5 minutes to 90 days ahead, 20 waiting, 10 in a row.
 
 ## Why one for a matter?

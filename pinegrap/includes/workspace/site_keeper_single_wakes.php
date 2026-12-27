@@ -160,9 +160,10 @@ function ws_site_keeper_wake_time($at)
  * @param array  $args    at, matter, note
  * @param bool   $outside the run knows words from outside (ws_outside_words_read())
  * @param int    $now
+ * @param bool   $keep    false judges it all, answers the same and writes nothing
  * @return array ok, note; or error
  */
-function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now)
+function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now, $keep = true)
 {
     $limits = ws_site_keeper_wake_limits(pg_config_text(WS_SITE_KEEPER_WAKES_ROW));
     $at = ws_site_keeper_wake_time($args['at'] ?? null);
@@ -190,20 +191,30 @@ function ws_site_keeper_wake_set($keeper, $duty, $job, $args, $outside, $now)
         return array('error' => 'This run was woken by ' . $limits['chain'] . ' single wakes in a row already. The duty goes on at its own time.');
     }
 
-    // The count is read by the write itself, and the key refuses a second
-    // wake for the matter.
-    $written = db_q("INSERT INTO ws_site_keeper_wakes (keeper_id, duty, matter, living, note, outside, chain, due_at, status, job_id, created_at)
+    $full = array('error' => $limits['waiting'] . ' wakes wait already, the most there may be. Go on without one.');
+    $of_matter = function () use ($keeper, $matter) {
+        return (int) db_value("SELECT due_at FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND matter = '" . e($matter) . "' AND living = 1");
+    };
+    $waits = $of_matter();
+
+    if (!$waits && !$keep && ((int) db_value("SELECT COUNT(*) FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND status = 'waiting'") >= $limits['waiting'])) {
+        return $full;
+    }
+
+    // Of two runs at the same moment the write itself decides: it reads the
+    // count, and the key refuses a second wake for the matter.
+    $written = $waits ? false : (!$keep || db_q("INSERT INTO ws_site_keeper_wakes (keeper_id, duty, matter, living, note, outside, chain, due_at, status, job_id, created_at)
         SELECT ?, ?, ?, 1, ?, ?, ?, ?, 'waiting', ?, ? FROM (SELECT COUNT(*) AS many FROM ws_site_keeper_wakes WHERE keeper_id = ? AND status = 'waiting') w WHERE w.many < " . $limits['waiting'],
-        array((int) $keeper['id'], $duty, $matter, $note, $outside ? 1 : 0, $chain, $at, (int) $job['id'], (int) $now, (int) $keeper['id']));
+        array((int) $keeper['id'], $duty, $matter, $note, $outside ? 1 : 0, $chain, $at, (int) $job['id'], (int) $now, (int) $keeper['id'])));
 
     if (!$written) {
-        $waits = (int) db_value("SELECT due_at FROM ws_site_keeper_wakes WHERE keeper_id = '" . (int) $keeper['id'] . "' AND matter = '" . e($matter) . "' AND living = 1");
+        $waits = $waits ?: $of_matter();
 
         return array('error' => $waits ? 'A wake for this matter waits already: ' . date('Y-m-d H:i', $waits) . '. Go on.' : 'The wake could not be set. Go on without one.');
     }
 
-    if ((int) mysqli_affected_rows(db::$con) !== 1) {
-        return array('error' => $limits['waiting'] . ' wakes wait already, the most there may be. Go on without one.');
+    if ($keep && ((int) mysqli_affected_rows(db::$con) !== 1)) {
+        return $full;
     }
 
     return array('ok' => true, 'note' => 'This duty wakes on ' . date('Y-m-d H:i', $at) . ' for it.');

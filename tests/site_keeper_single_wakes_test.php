@@ -105,6 +105,26 @@ PHP
 	), $out);
 }
 
+// A rehearsal answers what the write would, and writes nothing.
+function test_site_keeper_single_wake_is_rehearsed()
+{
+	$out = site_keeper_single_wakes_test_run(<<<'PHP'
+$both = function ($at, $matter = 'Order 1', $note = 'Look') {
+	$args = array('at' => date('Y-m-d H:i', $at), 'matter' => $matter, 'note' => $note); $job = array('id' => 7, 'run_id' => 0); $before = count(rows());
+	$said = ws_site_keeper_wake_set($GLOBALS['keeper'], 'a', $job, $args, false, $GLOBALS['now'], false); $kept = count(rows()) === $before;
+	return array(isset($said['ok']), $kept, $said === ws_site_keeper_wake_set($GLOBALS['keeper'], 'a', $job, $args, false, $GLOBALS['now']));
+};
+$out['may'] = $both($now + 3600); $out['the matter waits'] = $both($now + 7200); $out['too soon'] = $both($now + 60); $out['no note'] = $both($now + 3600, 'Order 2', '');
+for ($i = 2; $i <= 20; $i++) { wake($now + 3600, 'Order ' . $i); }
+$out['full'] = $both($now + 3600, 'Order 21'); $out['full, and the matter waits'] = $both($now + 3600, 'Order 2');
+PHP
+	);
+
+	if ($out !== null) {
+		pg_assert_same(array('may' => array(true, true, true), 'the matter waits' => array(false, true, true), 'too soon' => array(false, true, true), 'no note' => array(false, true, true), 'full' => array(false, true, true), 'full, and the matter waits' => array(false, true, true)), $out);
+	}
+}
+
 // By the site's clock, also in the hour that is skipped.
 function test_site_keeper_single_wake_goes_by_the_sites_clock()
 {
