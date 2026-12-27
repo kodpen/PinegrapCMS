@@ -5820,6 +5820,7 @@ function output_menu($properties = false)
         case 'workspace_calendar.php':
         case 'workspace_my_calendar.php':
         case 'workspace_meeting_link.php':
+        case 'site_keeper.php':
         case 'workspace_timeline.php':
         case 'workspace_mcp.php':
         case 'workspace_settings.php':

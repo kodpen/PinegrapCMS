@@ -223,6 +223,15 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'run':
             return lang('The run was cancelled.');
+
+        case 'ceiling':
+            return lang('It stopped at its ceiling of tokens.');
+
+        case 'share':
+            return lang('The Site keeper used its share of the day\'s tokens.');
+
+        case 'paused':
+            return lang('The Site keeper was paused.');
     }
 
     return lang('The job ended before its list did.');

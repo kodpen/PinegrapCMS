@@ -26,4 +26,4 @@ description: Site Settings card "Assistant jobs in flows" (AB11): its rows and p
 - The box's check (`ws_step_assist_check()`, at save and at run) refuses with `ws_assist_site_outside_refusal()`: `none` for any outside assistant, `areas` for a list whose records lie outside the chosen areas.
 
 ## Where is ai_share checked?
-- `ws_assist_site_ai_spent()`: Pinegrap AI jobs' tokens since midnight against `floor(limit × ai_share / 100)` of `pg_ai_quota()` (pure part `ws_assist_site_ai_share_spent()`). A new job is refused by its failed arrow, a list stops between records (why `tokens`), a failed request counts as tokens spent.
+- `ws_assist_site_ai_spent()`: Pinegrap AI jobs' tokens since midnight, the Site keeper's left out (`site-keeper-allowance.md`), against `floor(limit × ai_share / 100)` of `pg_ai_quota()` (pure part `ws_assist_site_ai_share_spent()`). A new job is refused by its failed arrow, a list stops between records (why `tokens`), a failed request counts as tokens spent.

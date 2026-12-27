@@ -2883,6 +2883,12 @@ function ws_flow_run_end($run, $state, $now)
         ws_flow_run_tell_owner($run, $state);
         ws_flow_run_announce_end((int) $run['id'], $state);
         ws_flow_anchor_run_ended($run, $state);
+
+        // The third failed run in a row pauses a duty of the Site keeper.
+        if (pg_user_id_is_keeper($run['actor_id'] ?? 0)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+            ws_keeper_run_ended($run, $state, (int) $now);
+        }
     }
 }
 

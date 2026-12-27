@@ -595,7 +595,7 @@ function ws_step_post_box_switch_warnings($graph, $kept)
     foreach ((array) $graph['nodes'] as $node) {
         if (((string) $node['kind'] === 'assist') && in_array((string) $node['id'], array_map('strval', (array) $kept), true)) {
             $warnings[] = ws_flow_problem('publish_kept', (string) $node['id'], null, lang(array('string' => 'The box {var:1}: only a person turns “{var:2}” on or off, on the box\'s Permissions tab, so it stayed as it was.',
-                'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node), lang('May change the site after reading from outside')))), true);
+                'vars' => array($names[(string) $node['id']] ?? ws_flow_box_name($node), lang('May change the site, answer and publish after reading from outside')))), true);
         }
     }
 
