@@ -1337,6 +1337,11 @@ function ws_change_reader_name($viewer, $type, $id)
         return ws_ai_tk_name($viewer, (string) $type, $id);
     }
 
+    // By its service and time, never by its customer.
+    if ((string) $type === 'booking') {
+        return ws_change_allowed($viewer, 'booking', $id) ? ws_ai_agenda_booking_label($id) : '';
+    }
+
     $record = ws_change_reader_record($viewer, $type, $id);
 
     if ($record === null) {
