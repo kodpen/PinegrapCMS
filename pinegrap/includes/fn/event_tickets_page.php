@@ -100,7 +100,8 @@ function pg_event_tickets_page_find($order_id, $token)
 }
 
 /**
- * An order's tickets with their line's product, in line and unit order.
+ * An order's tickets with their line's product, in line and unit order; those
+ * a reservation lost when it was made smaller are not among them.
  *
  * @param int $order_id
  * @return array rows of event_tickets with product_title
@@ -123,7 +124,7 @@ function pg_event_tickets_page_rows($order_id)
         FROM event_tickets
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
         LEFT JOIN products ON products.id = event_tickets.product_id
-        WHERE event_tickets.order_id = '" . (int) $order_id . "'
+        WHERE (event_tickets.order_id = '" . (int) $order_id . "') AND " . pg_event_ticket_unit_stands_sql() . "
         ORDER BY event_tickets.order_item_id, event_tickets.unit");
 }
 
