@@ -215,14 +215,13 @@ function ws_change_chain_entries_cards($viewer, $changes)
     foreach ($changes as $index => $change) {
         $id = (int) ($change['chain']['id'] ?? 0);
 
-        // A talk's lines come with the cards their messages were given.
-        if (($id <= 0) || isset($seen[$id]) || isset($change['chain']['card'])) {
-            $seen[$id] = true;
+        if (($id <= 0) || isset($seen[$id])) {
             continue;
         }
 
+        // A talk's lines come with the cards their messages were given.
         $seen[$id] = true;
-        $chain = ws_change_chain_card($viewer, $id, $changes);
+        $chain = isset($change['chain']['card']) ? null : ws_change_chain_card($viewer, $id, $changes);
 
         if ($chain) {
             $changes[$index]['chain']['card'] = ws_change_chain_talk_card($chain);
@@ -230,20 +229,4 @@ function ws_change_chain_entries_cards($viewer, $changes)
     }
 
     return $changes;
-}
-
-/**
- * ws_change_chain_entries_cards() over the entries of many answers.
- *
- * @param array $viewer
- * @param array $map ws_changes_map()
- * @return array
- */
-function ws_change_chain_map_cards($viewer, $map)
-{
-    foreach ($map as $key => $changes) {
-        $map[$key] = ws_change_chain_entries_cards($viewer, $changes);
-    }
-
-    return $map;
 }

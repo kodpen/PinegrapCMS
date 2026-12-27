@@ -13,9 +13,8 @@
  * first (the last one first, as a later step may wait on an earlier one),
  * then the ticked ones until one fails. Each answer carries the chain as it
  * stands, which is written back into the data the card was drawn from.
- *
- * What is ticked, what is running and the newest state are kept by chain,
- * so a card drawn anew while its steps run goes on where it was.
+ * What is ticked and running is kept by chain, so a card drawn anew while
+ * its steps run goes on where it was.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,26 +29,15 @@
     }
 
     var TONES = {lasting: "rose", mail: "blue", carrier: "amber", provider: "violet"};
+    var INKS = {running: " fg-primary", done: " fg-success", failed: " fg-danger"};
     var SIGNS = {waiting: "bi-hourglass-split", running: "bi-arrow-repeat", done: "bi-check2", failed: "bi-exclamation-triangle", left: "bi-dash", undone: "bi-arrow-counterclockwise"};
     var held = {};
 
     function el(tag, className, text) {
         var node = document.createElement(tag);
 
-        if (className) {
-            node.className = className;
-        }
-        if (text) {
-            node.textContent = text;
-        }
-
-        return node;
-    }
-
-    function icon(name) {
-        var node = el("i", "bi " + name);
-
-        node.setAttribute("aria-hidden", "true");
+        node.className = className || "";
+        node.textContent = text || "";
 
         return node;
     }
@@ -108,10 +96,12 @@
 
     function paintState(node, state) {
         node.textContent = "";
-        node.className = "pg-text-meta pg-assistant-chain-state is-" + state.key;
+        node.className = "pg-text-meta pg-assistant-chain-state" + (INKS[state.key] || "");
         node.hidden = !state.text;
         if (state.text) {
-            node.appendChild(icon(SIGNS[state.key] || "bi-dot"));
+            var sign = node.appendChild(el("i", "bi " + (SIGNS[state.key] || "bi-dot")));
+
+            sign.setAttribute("aria-hidden", "true");
             node.appendChild(document.createTextNode(" " + state.text));
         }
     }
@@ -168,17 +158,45 @@
         return row;
     }
 
+    // A step's line: its number (box: the tick before it), its title, the
+    // record where it is not the card's own, and its state after rest.
+    function lineOf(one, step, box, title, record, rest) {
+        var node = el("li", "d-flex gap-2");
+        var side = el("span", "d-inline-flex align-items-center gap-2 pg-assistant-chain-top");
+        var body = el("div", "pg-assistant-chain-body");
+        var top = el("div", "d-flex flex-wrap align-items-center pg-assistant-chain-top");
+        var state = el("span", "");
+
+        if (box) {
+            side.appendChild(box);
+        }
+        side.appendChild(el("span", "fg-2", step.position + "."));
+        top.appendChild(title);
+        if (record && record !== one.data.chain.head.html) {
+            top.appendChild(markup(record));
+        }
+        rest.forEach(function (part) {
+            top.appendChild(part);
+        });
+        paintState(state, stateOf(one, step));
+        top.appendChild(state);
+        body.appendChild(top);
+        node.appendChild(side);
+        node.appendChild(body);
+
+        return {node: node, body: body, top: top, state: state};
+    }
+
     function stepLine(one, step, drawn) {
         var words = one.data.words;
         var chain = one.data.chain;
-        var line = el("li", "pg-assistant-chain-step");
-        var side = el("span", "pg-assistant-chain-side");
-        var body = el("div", "pg-assistant-chain-body");
-        var top = el("div", "pg-assistant-chain-top");
-        var state = el("span", "");
+        var rest = step.marks.map(function (mark) {
+            return el("span", "pg-pill pg-tone-" + (TONES[mark.key] || "gray"), mark.text);
+        });
+        var box = null;
 
         if (chain.can_apply && step.state === "waiting") {
-            var box = el("input", "pg-checkbox");
+            box = el("input", "pg-checkbox");
             var locked = needed(one, step);
 
             box.type = "checkbox";
@@ -193,29 +211,19 @@
                 paintAll(one);
             });
             drawn.keys["step:" + step.position] = box;
-            side.appendChild(box);
         }
-        side.appendChild(el("span", "pg-assistant-chain-number", step.position + "."));
-        line.appendChild(side);
-
-        top.appendChild(el("strong", "", step.title));
-        if (step.record_html && step.record_html !== chain.head.html) {
-            top.appendChild(markup(step.record_html));
-        } else if (step.record_label && !step.record_html) {
-            top.appendChild(el("span", "", step.record_label));
+        if (step.record_label && !step.record_html) {
+            rest.unshift(el("span", "", step.record_label));
         }
-        step.marks.forEach(function (mark) {
-            top.appendChild(el("span", "pg-pill pg-tone-" + (TONES[mark.key] || "gray"), mark.text));
-        });
         if (step.after_text) {
-            top.appendChild(el("span", "pg-text-meta", step.after_text));
+            rest.push(el("span", "pg-text-meta", step.after_text));
         }
-        state.setAttribute("role", "status");
-        paintState(state, stateOf(one, step));
-        drawn.states[step.position] = state;
-        top.appendChild(state);
-        body.appendChild(top);
 
+        var line = lineOf(one, step, box, el("strong", "", step.title), step.record_html, rest);
+        var body = line.body;
+
+        line.state.setAttribute("role", "status");
+        drawn.states[step.position] = line.state;
         step.fields.forEach(function (field) {
             body.appendChild(fieldRow(field));
         });
@@ -233,20 +241,11 @@
                 body.appendChild(el("p", "pg-text-meta fg-danger", step.error));
             }
             if (step.made_html && step.made_html !== chain.head.html) {
-                body.appendChild(made(step));
+                body.appendChild(fieldRow({html: step.made_html}));
             }
         }
-        line.appendChild(body);
 
-        return line;
-    }
-
-    function made(step) {
-        var row = el("div", "pg-assistant-card-row");
-
-        row.appendChild(markup(step.made_html));
-
-        return row;
+        return line.node;
     }
 
     // What came of it, a line a step under the folded card: its record as a
@@ -256,20 +255,8 @@
         var list = el("ol", "pg-assistant-chain-steps");
 
         one.data.chain.steps.forEach(function (step) {
-            var line = el("li", "pg-assistant-chain-step");
-            var side = el("span", "pg-assistant-chain-side");
-            var body = el("div", "pg-assistant-chain-body");
-            var top = el("div", "pg-assistant-chain-top");
-            var state = el("span", "");
-            var record = step.made_html || step.record_html;
+            var line = lineOf(one, step, null, el("span", "", step.title), step.made_html || step.record_html, []);
 
-            side.appendChild(el("span", "pg-assistant-chain-number", step.position + "."));
-            top.appendChild(el("span", "", step.title));
-            if (record && record !== one.data.chain.head.html) {
-                top.appendChild(markup(record));
-            }
-            paintState(state, stateOf(one, step));
-            top.appendChild(state);
             if (step.can_undo) {
                 var undo = el("button", "pg-assistant-card-undo", words.undo);
 
@@ -279,18 +266,15 @@
                 undo.addEventListener("click", function () {
                     takeBack(one, step);
                 });
-                top.appendChild(undo);
+                line.top.appendChild(undo);
             }
-            body.appendChild(top);
             if (step.error) {
-                body.appendChild(el("p", "pg-text-meta fg-danger", step.error));
+                line.body.appendChild(el("p", "pg-text-meta fg-danger", step.error));
             }
             if (step.found && given.found) {
-                body.appendChild(given.found(step.found));
+                line.body.appendChild(given.found(step.found));
             }
-            line.appendChild(side);
-            line.appendChild(body);
-            list.appendChild(line);
+            list.appendChild(line.node);
         });
 
         return list;
@@ -301,20 +285,18 @@
         var chain = one.data.chain;
         var list = [];
 
+        function add(key, rank, text, disabled, run) {
+            list.push({key: key, rank: rank, text: text, disabled: one.running || disabled, run: run});
+        }
+
         if (chain.state === "waiting" && chain.can_apply) {
-            list.push({key: "apply", rank: "yes", text: applyWords(one), disabled: one.running || !ticked(one).length, run: function () {
-                press(one, "step");
-            }});
+            add("apply", "yes", applyWords(one), !ticked(one).length, function () { press(one, "step"); });
         }
         if (chain.state === "stopped" && chain.can_try) {
-            list.push({key: "again", rank: "yes", text: words.again, disabled: one.running, run: function () {
-                press(one, "again");
-            }});
+            add("again", "yes", words.again, false, function () { press(one, "again"); });
         }
         if (chain.can_leave) {
-            list.push({key: "leave", rank: "no", text: (chain.applied > 0 || chain.state === "stopped") ? words.leave : words.dismiss, disabled: one.running, run: function () {
-                leave(one);
-            }});
+            add("leave", "no", (chain.applied > 0 || chain.state === "stopped") ? words.leave : words.dismiss, false, function () { leave(one); });
         }
 
         return list;
@@ -360,21 +342,18 @@
             open: data.words.open,
             decided: over ? {icon: (chain.applied > 0) ? "bi-check2-circle" : "bi-x-circle", name: data.name, text: data.line} : null
         });
-        foot.forEach(function (button) {
-            drawn.keys[button.key] = button.node;
-        });
-        if (one.running) {
-            drawn.node.setAttribute("aria-busy", "true");
-        } else if (drawn.node.removeAttribute) {
-            drawn.node.removeAttribute("aria-busy");
-        }
+        foot.forEach(function (button) { drawn.keys[button.key] = button.node; });
+        drawn.node.setAttribute("aria-busy", one.running ? "true" : "false");
+    }
+
+    // What is drawn no longer needs no telling.
+    function gone(one) {
+        one.drawn = one.drawn.filter(function (drawn) { return drawn.node.isConnected; });
     }
 
     // Every place the card stands in, and the keyboard where it was.
     function paintAll(one) {
-        one.drawn = one.drawn.filter(function (drawn) {
-            return drawn.node.isConnected;
-        });
+        gone(one);
         one.drawn.forEach(function (drawn) {
             var inside = drawn.node.contains && drawn.node.contains(document.activeElement);
 
@@ -391,9 +370,7 @@
     function paintStates(one) {
         one.drawn.forEach(function (drawn) {
             one.data.chain.steps.forEach(function (step) {
-                if (drawn.states[step.position]) {
-                    paintState(drawn.states[step.position], stateOf(one, step));
-                }
+                paintState(drawn.states[step.position], stateOf(one, step));
             });
         });
     }
@@ -426,10 +403,7 @@
 
         if (said.chain) {
             one.holders.forEach(function (data) {
-                Object.keys(said.card || {}).forEach(function (key) {
-                    data[key] = said.card[key];
-                });
-                data.chain = said.chain;
+                Object.assign(data, said.card, {chain: said.chain});
             });
         }
         one.warnings = one.warnings.concat(said.warnings || []);
@@ -437,11 +411,9 @@
             window.pgRecordsChanged(said.changed);
         }
         if (!ok) {
-            var failed = said.chain && said.chain.steps.some(function (step) {
-                return step.state === "failed" && step.error === said.message;
-            });
             // A failed step says it on its own line.
-            one.error = failed ? "" : (said.message || one.data.words.retry);
+            one.error = (said.chain && said.chain.steps.some(function (step) { return step.state === "failed" && step.error === said.message; }))
+                ? "" : (said.message || one.data.words.retry);
         }
 
         return ok;
@@ -469,48 +441,31 @@
     }
 
     function finish(one) {
-        var given = one.drawn.map(function (drawn) { return drawn.given.done; });
+        var dones = one.drawn.map(function (drawn) { return drawn.given.done; });
 
         one.running = false;
         one.at = 0;
         one.focus = "";
         paintAll(one);
-        given.forEach(function (done, index) {
-            if (done && given.indexOf(done) === index) {
-                done();
-            }
-        });
+        dones.filter(function (done, index) { return done && dones.indexOf(done) === index; }).forEach(function (done) { done(); });
     }
 
-    // The next step after the one that ran, until none is left or one fails.
-    function runOn(one, what) {
-        var next = one.data.chain.next;
+    // The steps left out, one by one, then the next step after the one that
+    // ran, until none is left or one fails.
+    function runOn(one, what, out) {
+        var next = out.length ? out[0] : one.data.chain.next;
 
-        if (!next || (what === "step" && one.data.chain.state !== "waiting")) {
+        if (!next || (!out.length && what === "step" && one.data.chain.state !== "waiting")) {
             finish(one);
             return;
         }
-        one.at = next;
+        one.at = out.length ? 0 : next;
         paintStates(one);
-        act(one, what, next).then(function (ok) {
+        act(one, out.length ? "skip" : what, next).then(function (ok) {
             one.at = 0;
             paintStates(one);
             if (ok) {
-                runOn(one, "step");
-            } else {
-                finish(one);
-            }
-        });
-    }
-
-    function leaveOut(one, positions, then) {
-        if (!positions.length) {
-            then();
-            return;
-        }
-        act(one, "skip", positions[0]).then(function (ok) {
-            if (ok) {
-                leaveOut(one, positions.slice(1), then);
+                runOn(one, out.length ? what : "step", out.slice(1));
             } else {
                 finish(one);
             }
@@ -528,9 +483,6 @@
 
         if (!going) {
             return Promise.resolve(true);
-        }
-        if (!window.pgConfirm) {
-            return Promise.resolve(window.confirm(words.money_ask + "\n" + going));
         }
 
         return window.pgConfirm({title: words.money_ask, message: going, confirmText: applyWords(one), cancelText: words.cancel, variant: "danger", look: "a"});
@@ -556,31 +508,25 @@
             }).map(function (step) { return step.position; }).reverse() : [];
 
             start(one);
-            leaveOut(one, out, function () {
-                runOn(one, what);
-            });
+            runOn(one, what, out);
         });
     }
 
     function leave(one) {
-        if (one.running) {
-            return;
+        if (!one.running) {
+            start(one);
+            act(one, "leave", one.data.chain.next).then(function () { finish(one); });
         }
-        start(one);
-        act(one, "leave", one.data.chain.next).then(function () {
-            finish(one);
-        });
     }
 
     function takeBack(one, step) {
-        if (one.running) {
-            return;
+        if (!one.running) {
+            start(one);
+            send(one, {action: "ws_agent_change_undo", change_id: step.change_id}).then(function (answer) {
+                take(one, answer);
+                finish(one);
+            });
         }
-        start(one);
-        send(one, {action: "ws_agent_change_undo", change_id: step.change_id}).then(function (answer) {
-            take(one, answer);
-            finish(one);
-        });
     }
 
     // data: ws_change_chain_talk_card(). given: done(), called once a press
@@ -594,12 +540,9 @@
         }
         if (one.running && one.data) {
             // Read before the steps that ran meanwhile.
-            Object.keys(one.data).forEach(function (key) {
-                data[key] = one.data[key];
-            });
+            Object.assign(data, one.data);
         }
-        // What is drawn no longer needs no telling.
-        one.drawn = one.drawn.filter(function (old) { return old.node.isConnected; });
+        gone(one);
         if (one.holders.indexOf(data) < 0) {
             one.holders = one.holders.slice(-7).concat([data]);
         }

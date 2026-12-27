@@ -5076,11 +5076,10 @@ function ws_change_ids_tokens($field, $ids)
  */
 function ws_changes_map_chains($viewer, $map)
 {
-    foreach ($map as $changes) {
+    foreach ($map as $key => $changes) {
         if (array_filter(array_column($changes, 'chain'))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
-
-            return ws_change_chain_map_cards($viewer, $map);
+            $map[$key] = ws_change_chain_entries_cards($viewer, $changes);
         }
     }
 

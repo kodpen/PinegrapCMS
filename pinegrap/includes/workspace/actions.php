@@ -5614,11 +5614,10 @@ function ws_handle_action($action, $request)
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
-            // A step of a chain: its card as it stands after.
-            $chain_id = pg_schema_has('ws_ai_changes', 'chain_id') ? (int) db_value("SELECT chain_id FROM ws_ai_changes WHERE id = '" . (int) ($request['change_id'] ?? 0) . "'") : 0;
             $said = array();
 
-            if ($result['ok'] && ($chain_id > 0)) {
+            // A step of a chain: its card as it stands after.
+            if ($result['ok'] && pg_schema_has('ws_ai_changes', 'chain_id') && ($chain_id = (int) db_value("SELECT chain_id FROM ws_ai_changes WHERE id = '" . (int) $request['change_id'] . "'"))) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
                 $said = ws_change_chain_said(ws_change_chain_card($viewer, $chain_id));
             }
