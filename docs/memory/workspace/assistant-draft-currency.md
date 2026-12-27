@@ -12,7 +12,7 @@ description: A sum named in another currency in a flow or scheduled action an as
 - `propose_flow` takes `currency`: a code, or an object of box id => code. Claude's answer takes it on its change of type `flow`. A condition of a scheduled draft carries its own `currency`, which the drafting call is offered.
 
 ## Which boxes of a flow hold an amount, and in which unit?
-- A condition on a count in money, a condition on a money value a "Get a record" box read, and the conditions of a "Find records" box: whole units, as a person writes them.
+- A condition on a count in money, a condition on a money value a "Read a record" box read, and the conditions of a "Find records" box: whole units, as a person writes them.
 - A condition on a money field of a record, and the fields of a "Change a record" box: minor units.
 - The cells and row conditions of a workflow table: minor units in the column's own currency, asked for and never converted.
 
@@ -20,6 +20,7 @@ description: A sum named in another currency in a flow or scheduled action an as
 - The boxes the changes add or set. An amount already in the flow is the person's.
 
 ## What is not covered?
+- A figure kept in a "Constants" box, a flow's variable or a text: the box does not say it is money.
 - An ERP invoice's total, which is in the document's own currency, an amount of what started the run (`{{trigger.amount}}`), and a proposal of an application, which has no person's words to hold it against (its `currency` is converted).
 
 Related: docs/memory/workspace/assistant-card-currency.md, docs/memory/workspace/workspace-flow-ai-drafts.md, docs/memory/workspace/workspace-scheduled-draft-ai.md

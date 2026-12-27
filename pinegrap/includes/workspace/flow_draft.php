@@ -234,10 +234,12 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         return array('ok' => false, 'error' => $error, 'row' => null);
     };
 
-    $input = ws_flow_draft_proposal_input($change);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_change($change);
+    $input = ws_flow_draft_proposal_input($sums['change']);
 
-    if (!$input['ok']) {
-        return $fail($input['error']);
+    if (!$input['ok'] || ($sums['error'] !== '')) {
+        return $fail($input['error'] ?: $sums['error']);
     }
 
     if (!ws_flows_ready()) {
@@ -1760,10 +1762,12 @@ function ws_flow_ai_tool($catalogue)
         . ws_flow_ai_box_choice_text($catalogue) . ' '
         . "Kinds of box:\n" . ws_flow_ai_catalogue_text($catalogue);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_flow',
         'description' => $description,
-        'parameters'  => array('type' => 'object', 'properties' => (object) array(
+        'parameters'  => array('type' => 'object', 'properties' => (object) (array(
             'name'    => array('type' => 'string', 'description' => 'The name of a new flow.'),
             'template' => array('type' => 'string', 'description' => 'The key of a template read_flow gave with ready, in place of boxes and arrows: the draft is that template.'),
             'flow_id' => array('type' => 'integer', 'description' => 'A flow that exists, to change with changes.'),
@@ -1774,7 +1778,7 @@ function ws_flow_ai_tool($catalogue)
                 'op' => array('type' => 'string', 'enum' => array('add', 'connect', 'remove', 'set', 'declare')),
             ) + $box + $arrow + array('variable' => $variable)), 'required' => array('op'))),
             'reason'  => array('type' => 'string', 'description' => 'One line on what the flow does.'),
-        ), 'required' => array()),
+        ) + ws_change_currency_flow_params()), 'required' => array()),
     ));
 }
 
@@ -2539,6 +2543,15 @@ function ws_flow_ai_propose($row, &$state, $args)
         return array('error' => 'At most ' . WS_FLOW_AI_PER_ANSWER . ' flows are drafted for one request. Answer with those.');
     }
 
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+    $sums = ws_change_currency_flow_args($row, $asker, (string) ($state['request'] ?? ''), $args);
+
+    if ($sums['error'] !== '') {
+        return array('error' => $sums['error']);
+    }
+
+    $args = $sums['args'];
     // Where a new flow lives: the request's channel, or its task's.
     $here = ws_ai_request_channel_id($row, $asker);
     $catalogue = ws_flow_ai_catalogue();
@@ -2648,7 +2661,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         'ok'       => true,
         'drafted'  => $said,
         'problems' => $problems,
-        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.'
+        'note'     => 'Drafted. It waits on a card under your answer; the person who asked presses Open as a flow on that card and publishes it on the canvas. Never send them to the Flows screen: the draft is not listed there until it is opened. Say that you drafted it, never that it is set up or running.' . $sums['told']
             // Whether a post goes live unread is not the model's to decide.
             . (empty($posts) ? '' : ' Say this too, in your own words: ' . implode(' ', $posts)),
     );
