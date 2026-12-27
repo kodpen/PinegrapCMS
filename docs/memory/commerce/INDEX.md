@@ -156,7 +156,7 @@
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
 - card-kept-by-order.md: What an order keeps of its card while a payment gateway is chosen, whether or not anything was charged, and where a saved card's digits come from when Stripe's message completes the order
 - card-last-four-with-gateway.md: With a payment gateway chosen an order keeps the card's last four digits: where the panel names the orders staff bring to that, who may, what is asked first and what is kept
-- card-number-filter-last-four.md: Order Report's Card Number filter: a save keeps the last four digits, every operator offered compares them for everybody, no size operator, the help line, how a saved value is shown
+- card-number-filter-last-four.md: Order Report's Card Number filter: a save keeps and compares the last four digits, older saved reports are cut once at the update, no size operator, how a saved value is shown
 - card-orders-without-payment.md: System Status and the daily maintenance scan name placed card orders that carry neither a card nor a payment: which orders count, what the line says, its cost
 - card-payment-disputed-hunt.md: Bug hunt of a card payment the buyer's bank takes back (2026-12-25): finding the order, the proof, a won, lost and partial case, how each is recorded today; what was fixed, read clean, left [decision: decisions-made-product-362.md, decisions-made-product-367.md]
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
