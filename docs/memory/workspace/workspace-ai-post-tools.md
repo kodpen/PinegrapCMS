@@ -13,7 +13,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 - None: it says so and where a blog is made. Two or more: it asks which, unless the request names one.
 
 ## How is a post read?
-- `forms.submissions` (complete, newest, 30) run in this request; only `visible` records, at most 5. A rich text value is its shape, never its text: headings, characters, words, paragraphs, pictures, links, lists, the first 200 characters. A picture is its address; another value is cut at 300 characters; a choice repeated is a list.
+- At most 5 live ones, newest by the site's own date (`assistant-post-dates.md`). A rich text value is its shape, never its text: headings, characters, words, paragraphs, pictures, links, lists, the first 200 characters. A picture is its address; another value is cut at 300 characters; a choice repeated is a list.
 
 ## How is a draft written, and why is it never live?
 - Through `forms.submission_create`, the route Claude uses: `pg_submitted_form_create_check()` / `pg_submitted_form_create()`, the rich text cleaned as the API cleans it, `removed` told back to the model. No second write path.

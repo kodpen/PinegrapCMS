@@ -207,9 +207,9 @@ function ws_ai_posts_body_shape($html)
 }
 
 /**
- * A post as read_posts gives it: its id, when it was written, its address,
- * and every field's value, a rich text field as its shape, a picture as its
- * address, a long value cut. Pure.
+ * A post as read_posts gives it: the date it stands by, its id, when it was
+ * written, its address, and every field's value, a rich text field as its
+ * shape, a picture as its address, a long value cut. Pure.
  *
  * @param array   $post   a FormSubmission (api_form_submission_present())
  * @param array[] $fields api_form_fields_present()
@@ -251,7 +251,7 @@ function ws_ai_posts_post_present($post, $fields)
         }
     }
 
-    return array(
+    return ((($post['post_date'] ?? '') !== '') ? array('date' => (string) $post['post_date']) : array()) + array(
         'id'      => (int) ($post['id'] ?? 0),
         'written' => (string) ($post['submitted_at'] ?? ''),
         'url'     => (string) ($post['url'] ?? ''),
@@ -956,35 +956,35 @@ function ws_ai_posts_save($viewer, $caller, $home, $values, $live = false)
 }
 
 /**
- * The newest live posts of one home, newest first, as read_posts gives
- * them.
+ * The newest live posts of one home, newest first by the date the site's own
+ * list is ordered by (ai_post_dates.php), as read_posts gives them.
  *
  * @param array $caller ws_ai_posts_caller(), unused for article pages
  * @param array $home   ws_ai_posts_all_homes() home
  * @param int   $count
- * @return array posts; or error
+ * @return array posts, by (the date field they stand by, '' for none); or error
  */
 function ws_ai_posts_read($caller, $home, $count)
 {
     if ($home['kind'] === 'page') {
-        return array('posts' => ws_ai_post_pages_read($home, $count));
+        return array('posts' => ws_ai_post_pages_read($home, $count), 'by' => '');
     }
 
-    $done = ws_ai_posts_route_run('forms.submissions', array('id' => (int) $home['home']), array('complete' => 'true', 'sort' => 'newest', 'limit' => '30'), $caller);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_dates.php');
 
-    if ($done['status'] !== 200) {
-        return array('error' => ws_ai_posts_refusal($done, 'The posts could not be read'));
+    $read = ws_ai_pd_read($caller, $home, $count);
+
+    if (!empty($read['error'])) {
+        return array('error' => $read['error']);
     }
 
     $posts = array();
 
-    foreach ((array) ($done['body']['data'] ?? array()) as $post) {
-        if (!empty($post['visible']) && (count($posts) < $count)) {
-            $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
-        }
+    foreach ($read['posts'] as $post) {
+        $posts[] = ws_ai_posts_post_present($post, $home['__fields']);
     }
 
-    return array('posts' => $posts);
+    return array('posts' => $posts, 'by' => $read['by']);
 }
 
 /**
@@ -1048,7 +1048,13 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $read['error']);
         }
 
-        $posts = ws_ai_rt_posts($asker, $home['kind'], $read['posts']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_dates.php');
+        $posts = array();
+
+        foreach (ws_ai_rt_posts($asker, $home['kind'], $read['posts']) as $post) {
+            $posts[] = array('mark' => 'Live') + $post;
+        }
+
         $unsent = array();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
         $beside = empty($args['drafts']) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE);
@@ -1058,7 +1064,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
         }
 
-        $beside += array('to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
+        $beside += array('order' => ws_ai_pd_told($home['kind'], $read['by'] ?? ''), 'to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
 
         if ($home['kind'] === 'page') {
             return ws_ai_rt_seen($state, $beside + array(
