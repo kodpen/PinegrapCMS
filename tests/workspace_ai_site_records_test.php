@@ -44,7 +44,7 @@ function test_workspace_ai_site_records_scopes()
 	// event locations from ai_campaign_kinds.php, ads, auto dialogs, regions and
 	// designs from ai_design_kinds.php, gift cards, commissions
 	// and cart quotes from ai_store_kinds.php.
-	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'subscription_address', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'contact_group', 'event_location',
+	pg_assert_same(array('comment', 'campaign', 'return', 'subscription', 'subscription_address', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'booking_room', 'booking_needs', 'contact_group', 'event_location',
 		'ad', 'ad_region', 'auto_dialog', 'common_region', 'design', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency'), array_keys($info));
 	pg_assert_same('contact_groups:read', $info['contact_group']['scope']);

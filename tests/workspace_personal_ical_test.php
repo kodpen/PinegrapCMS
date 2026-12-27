@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ical_zone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
 
 // A personal calendar as Google and Outlook send it: a one-off meeting in UTC,

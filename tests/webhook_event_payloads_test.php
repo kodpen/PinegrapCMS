@@ -70,6 +70,11 @@ function webhook_payloads_test_builders()
 				'reason' => 'damaged', 'items' => array(array('order_item_id' => 9, 'quantity' => 1)),
 			), '1001');
 		},
+		'pg_withdrawal_event_payload' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+
+			return pg_withdrawal_event_payload(array('id' => 7, 'order_id' => 3, 'status' => 'received', 'source' => 'link', 'whole' => 0, 'submitted_at' => 1000, 'lines' => array(9 => 1)), '1001');
+		},
 		'pg_order_proof_event_payload' => function () {
 			return pg_order_proof_event_payload(array('id' => 5, 'order_id' => 3, 'order_item_id' => 9, 'version' => 1, 'status' => 'sent', 'answered_by' => 0, 'answered_at' => 0), '1001');
 		},
@@ -255,6 +260,7 @@ function webhook_payloads_test_dynamic_calls()
 		'includes/fn/events.php'                => '',
 		'includes/erp/events.php'               => '',
 		'includes/fn/returns.php'               => 'order.return.',
+		'includes/fn/withdrawal_staff.php'      => 'order.withdrawal.',
 		'includes/fn/order_proofs.php'          => 'order.proof.',
 		'includes/fn/cart_quotes.php'           => 'cart_quote.',
 		'includes/fn/store_credit_events.php'   => 'credit.',
@@ -666,6 +672,7 @@ function webhook_payloads_test_written()
 	// they call.
 	$families = array(
 		'pg_return_event_payload'      => 'order.return.',
+		'pg_withdrawal_event_payload'  => 'order.withdrawal.',
 		'pg_order_proof_event_payload' => 'order.proof.',
 		'pg_cart_quote_event_payload'  => 'cart_quote.',
 		'pg_credit_event_data'         => 'credit.',

@@ -90,7 +90,7 @@ function pg_agent_guide_registry() {
 			'title'  => 'Store',
 			'when'   => 'Before work on products, orders or the store\'s settings.',
 			'module' => 'store',
-			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'store.')
+			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'withdrawals.', 'store.')
 		),
 		'workspace' => array(
 			'title'  => 'Workspace',

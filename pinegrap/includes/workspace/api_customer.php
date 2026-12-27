@@ -373,6 +373,8 @@ function ws_api_channel_customer_history($params)
     // A person's own plans never reach an application (personal_plan_contact.php).
     $viewer['history_plans'] = false;
     $identity = ws_customer_identity($viewer, $channel);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+
     $history = is_array($identity)
         ? ws_customer_history($viewer, $channel, $identity, (int) ($params['before'] ?? 0), ws_customer_history_limit($params['limit'] ?? null))
         : array('entries' => array(), 'more' => false, 'before' => 0);

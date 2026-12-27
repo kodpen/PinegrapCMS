@@ -1176,6 +1176,7 @@ function pg_tr_clear($language, $scope = 'all', $with_reviewed = false)
 
     if ($count > 0) {
         pg_tr_invalidate_pages($language);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
         pg_picture_tr_translations_removed($language);
     }
 

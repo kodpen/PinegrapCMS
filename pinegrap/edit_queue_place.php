@@ -324,6 +324,7 @@ foreach (array('taken' => lang('Number taken'), 'ahead' => lang('Almost your tur
     $qp_text_panes .= '<div data-pg-queue-pane="' . $key . '"' . (($key === 'taken') ? '' : ' hidden') . '><textarea class="pg-input" name="notice_text[' . $key . ']" rows="3" maxlength="500" aria-label="' . h($label) . '">' . h($qp_notices['texts'][$key]) . '</textarea></div>';
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
 $qp_notices_html = $qp_switch('notice_sms', $qp_notices['sms'], lang('SMS'), $qp_channel_help('sms', 'pgset-sms', lang('SMS settings')))
     . $qp_switch('notice_whatsapp', $qp_notices['whatsapp'], lang('WhatsApp'), $qp_channel_help('whatsapp', pg_whatsapp_ready() ? 'pgset-whatsapp-messages' : 'pgset-whatsapp', lang('WhatsApp settings')))
     . $qp_switch('notice_email', $qp_notices['email'], lang('E-mail, when no message can go to a phone'))

@@ -85,6 +85,7 @@ function pg_user_hand_over_state($to, array $kinds)
 function pg_user_hand_over_run($viewer, $person_id, array &$state, $until, $tell)
 {
     $queries = pg_user_left_behind_queries($person_id, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $colleague = ws_change_viewer_for_id($state['to']);
     $ids = array('tasks' => 't.id', 'visits' => 'e.id');
     $looked = false;
@@ -171,6 +172,7 @@ function pg_user_hand_over_more($queries, $ids, $state)
  */
 function pg_user_hand_over_task($viewer, $person_id, $colleague, $task_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $task = ws_task($task_id);
     $people = ws_task_assignee_ids($task_id);
 
@@ -213,6 +215,7 @@ function pg_user_hand_over_task($viewer, $person_id, $colleague, $task_id)
  */
 function pg_user_hand_over_visit($viewer, $person_id, $colleague, $visit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $people = ws_event_named_ids($visit['id']);
     $contact_id = (int) ($visit['contact_id'] ?? 0);
 
@@ -271,6 +274,7 @@ function pg_user_hand_over_clash($visit, $user_id, $events, $departments, $workd
     $from = date('Y-m-d', (int) $visit['starts_at']);
     $to = date('Y-m-d', (int) $visit['ends_at']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     foreach (ws_days($from, $to) as $date) {
         if (!ws_is_workday($date, $workdays)) {
             return 'day_off';

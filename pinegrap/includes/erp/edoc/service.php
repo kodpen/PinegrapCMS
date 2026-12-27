@@ -1184,7 +1184,9 @@ function erp_edoc_invoice_lines_exemption($lines)
  *
  * @param int $invoice_id
  * @param int $user_id
- * @return array ['success' => bool, 'message' => string, 'error' => string]
+ * @return array ['success' => bool, 'message' => string, 'error' => string,
+ *                'unclear' => bool, with a failure: the provider did not say
+ *                whether it did the work]
  */
 function erp_edoc_invoice_send($invoice_id, $user_id = 0)
 {
@@ -1249,7 +1251,7 @@ function erp_edoc_invoice_send($invoice_id, $user_id = 0)
             SET edoc_status = 'error', " . $keep . " edoc_error = '" . escape(mb_substr((string) $result['error'], 0, 2000)) . "', updated_at = '" . time() . "'
             WHERE id = '" . $invoice_id . "'");
 
-        return array('success' => false, 'message' => '', 'error' => (string) $result['error']);
+        return array('success' => false, 'message' => '', 'error' => (string) $result['error'], 'unclear' => !empty($result['unclear']));
     }
 
     // What the driver calls the new state. İşbaşı answers 'created': the
@@ -1317,6 +1319,7 @@ function erp_edoc_invoice_send($invoice_id, $user_id = 0)
                 return array(
                     'success' => false,
                     'message' => '',
+                    'unclear' => !empty($submitted['unclear']),
                     'error' => lang(array(
                         'string' => '{var:1} saved the invoice as a draft (id {var:2}) but would not hand it to GİB: {var:3}',
                         'vars' => array(erp_edoc_info($provider)['label'], (string) ($result['external_id'] ?? ''), (string) $submitted['error']),
@@ -1389,7 +1392,8 @@ function erp_edoc_invoice_submit_refusal($invoice)
  *
  * @param int $invoice_id
  * @param int $user_id
- * @return array ['success' => bool, 'message' => string, 'error' => string]
+ * @return array ['success' => bool, 'message' => string, 'error' => string,
+ *                'unclear' => bool, as erp_edoc_invoice_send()]
  */
 function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
 {
@@ -1418,7 +1422,7 @@ function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
             SET edoc_error = '" . escape(mb_substr((string) $result['error'], 0, 2000)) . "', updated_at = '" . time() . "'
             WHERE id = '" . $invoice_id . "'");
 
-        return array('success' => false, 'message' => '', 'error' => (string) $result['error']);
+        return array('success' => false, 'message' => '', 'error' => (string) $result['error'], 'unclear' => !empty($result['unclear']));
     }
 
     erp_query("UPDATE erp_invoices

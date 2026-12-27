@@ -33,6 +33,8 @@ function pg_dashboard_widget_28($request, $user)
     // asked for as there, so a lane's figure counts them all; eight are listed.
     $approvals = function_exists('ws_approvals_waiting') ? ws_approvals_waiting($rights, 50) : array();
     $acks = function_exists('ws_acks_waiting') ? ws_acks_waiting($rights, 20) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
     $talk = ws_home_talk($rights, 8);
 
     $channel = function ($item) {

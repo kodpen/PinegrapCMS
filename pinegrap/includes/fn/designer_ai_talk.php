@@ -175,6 +175,32 @@ function pg_design_ai_tab_answer($row, $text)
 }
 
 /**
+ * The talk whose open request takes the words written in the tab, or null:
+ * a request about the same page, of Pinegrap AI or a model assistant. Words
+ * with an attachment, "Go on" and "Fix what is found" ask on their own, for
+ * what they bring belongs to a request of its own.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @param array  $args  pg_design_ai_ask()'s
+ * @return array|null ws_channels row
+ */
+function pg_design_ai_ask_joins($user, $agent, $args)
+{
+    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((int) ($args['page_id'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    $viewer = pg_design_ai_tab_viewer($user);
+    $talk = pg_design_ai_tab_talk($viewer, $agent);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+    return ($talk && ws_talk_added_open($viewer, $talk, $agent, 0, (int) $args['page_id'])) ? $talk : null;
+}
+
+/**
  * The talk's lines as the tab draws them, oldest first. A line of anybody
  * but the talk's person or an assistant is left out. A line asked on the
  * tab's page is "here": the person's line of a request is drawn as its card
@@ -247,6 +273,7 @@ function pg_design_ai_tab_extras($viewer, $rows, $answers)
         $lines[] = array('id' => (int) $id, 'mine' => false, 'quiet' => false);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return array_column(ws_talk_extras($viewer, $rows, ws_changes_map($viewer, $answers), $lines), null, 'id');
 }
 
@@ -319,6 +346,7 @@ function pg_design_ai_tab_records($row, $viewer_id, $line = null)
     }));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $made = ws_ai_studio_made($row, $line, ws_talk_pieces_read((int) $viewer_id), ws_talk_work_file((int) $row['id']), time());
 
     return ($cards || !empty($line['feedback']) || $made)
@@ -341,6 +369,7 @@ function pg_design_ai_tab_words($viewer, $text, $refs = null, $limit = 0)
     $tag = '/ ?<[@#][a-z_]+:[0-9]{1,10}>/';
 
     if ($viewer && (($limit > 0) || preg_match($tag, $text))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $text = ws_ai_text($viewer, $text, $refs, $limit);
     }
 
@@ -432,6 +461,7 @@ function pg_design_ai_tab_pieces_text($counts)
 function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0)
 {
     $channel_id = (int) $talk['id'];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $floor = ws_channel_floor($channel_id);
     $rows = (array) db_items("SELECT id, sender_kind, sender_id, body, file_name, parent_id, asked_place, created_at FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0 AND id > '" . $floor . "'"
@@ -520,6 +550,20 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0)
 
     $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $by_question, $merged);
 
+    // Lines written while the assistant worked (assistant_talk_added.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+    foreach (ws_talk_added_requests($channel_id, array_diff($questions, array_keys($present))) as $id => $held) {
+        foreach ($lines as $index => $line) {
+            $mark = ((int) $line['id'] === (int) $id) ? ws_talk_added_mark($held['entry'], $held['status']) : '';
+
+            if ($mark !== '') {
+                $lines[$index]['added'] = $mark;
+            }
+        }
+    }
+
     // The permission an answer's application lacked
     // (assistant_permission_card.php).
     foreach (function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $answers) : array() as $answer_id => $card) {
@@ -553,6 +597,7 @@ function pg_design_ai_tab_plans($viewer, $agent)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     return ws_ai_own_plans_view($agent);
 }
 
@@ -571,6 +616,10 @@ function pg_design_ai_tab_plans($viewer, $agent)
 function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
 {
     $here = pg_design_ai_tab_place($page_id);
+    if ($talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     $floor = $talk ? ws_channel_floor((int) $talk['id']) : 0;
 
     return array(
@@ -608,6 +657,30 @@ function pg_design_ai_tab_state($user, $agent, $page_id, $before = 0, $lines = t
 }
 
 /**
+ * The marks of the lines written while the assistant worked, as they stand
+ * now; a line a cut run left is asked first.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @return array[] ws_talk_added_now()
+ */
+function pg_design_ai_tab_added($user, $agent)
+{
+    $viewer = ((string) $agent !== '') ? pg_design_ai_tab_viewer($user) : null;
+    $talk = $viewer ? pg_design_ai_tab_talk($viewer, (string) $agent) : null;
+
+    if (!$talk) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_open_now($viewer, $talk);
+
+    return ws_talk_added_now($viewer, $talk);
+}
+
+/**
  * New conversation or Compress for the person's talk with the assistant
  * (ws_talk_new(), ws_talk_compress()).
  *
@@ -625,6 +698,7 @@ function pg_design_ai_tab_act($user, $agent, $act)
         return array('ok' => false, 'error' => lang('Nothing was asked of this assistant yet.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $done = ($act === 'new') ? ws_talk_new($viewer, $talk) : ws_talk_compress($viewer, $talk);
 
     return array('ok' => $done['ok'], 'error' => $done['error']);

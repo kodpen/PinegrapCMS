@@ -72,6 +72,13 @@ function api_webhook_core_events() {
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
 		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A buyer's statement of withdrawal (includes/fn/withdrawal_staff.php).
+		// id is the order's. Announced by the model, so from the public page,
+		// the panel, the API and a cancelled order alike; the same statement
+		// sent twice is one, and who made it is never in the payload.
+		'order.withdrawal.received' => 'A buyer withdrew from the contract of an order: on the page of the shop, or recorded through the API',
+		'order.withdrawal.handled'  => 'A statement of withdrawal was answered: a return took its goods, the order was cancelled, or staff marked it handled',
+		'order.withdrawal.refused'  => 'A statement of withdrawal was refused',
 		// A proof of an order line (includes/fn/order_proofs.php). id is the
 		// order's. Announced by the model as a version is sent or answered,
 		// so from View Order, the buyer's page and the API alike; a reminder
@@ -386,6 +393,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.withdrawal.received'      => 'orders:read',
+		'order.withdrawal.handled'       => 'orders:read',
+		'order.withdrawal.refused'       => 'orders:read',
 		'order.proof.sent'               => 'orders:read',
 		'order.proof.approved'           => 'orders:read',
 		'order.proof.changes_requested'  => 'orders:read',
@@ -721,6 +731,7 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
 
+			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)));
 
 		}

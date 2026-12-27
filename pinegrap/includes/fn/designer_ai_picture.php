@@ -522,6 +522,7 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args, $ground = null)
     $laid = $ground ? pg_picture_drawing_3d_ground($made['doc'], $ground, (int) $folder['folder'], (int) $user['id']) : null;
 
     if ($ground && !$laid) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
         return array('error' => ws_canvas_design3d_lost());
     }
 

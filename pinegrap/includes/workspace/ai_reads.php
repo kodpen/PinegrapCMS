@@ -66,6 +66,7 @@ function ws_ai_reads_catalogue()
         'supplier_feeds'        => $kind('store', 'supplier_feeds.list', '', 'products:read', '', '', '', 'supplier feeds that bring products and stock'),
         'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders, newest first; without a status as the Orders list opens, Complete or Exported (search: the customer\'s e-mail; status: incomplete, complete, exported or cancelled, comma separated)'),
         'returns'               => $kind('store', 'returns.list', 'returns.get', 'orders:read', '', 'status', 'order_id', 'returns (of_id: an order)'),
+        'withdrawals'           => $kind('store', 'withdrawals.list', 'withdrawals.get', 'orders:read', '', 'status', 'order_id', 'buyers\' statements of withdrawal (of_id: an order)'),
         'order_proofs'          => $kind('store', 'orders.proofs.waiting', '', 'orders:read', '', 'state', '', 'order lines that wait for the buyer to approve a proof (status: to_send, sent or changes)'),
         'pick_waves'            => $kind('store', 'pick_waves.list', 'pick_waves.get', 'orders:read', '', 'status', '', 'pick waves of the warehouse'),
         'shipment_problems'     => $kind('store', 'shipments.problems', '', 'orders:read', 'carrier', 'status', 'order_id', 'parcels with a delivery problem (of_id: an order)'),
@@ -601,6 +602,10 @@ function ws_ai_reads_read($row, $asker, $args)
         return $done;
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    if (!empty($row['whole_rows'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
+    }
+
     $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
 
     if ($done['status'] === 404) {

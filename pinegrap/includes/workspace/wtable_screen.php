@@ -488,6 +488,8 @@ function ws_wtable_screen_refusal_text($result)
 
     // The status choices rows still hold, with how many do.
     if (!empty($result['choices'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_choices.php');
+
         return $text . ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'])));
     }
 

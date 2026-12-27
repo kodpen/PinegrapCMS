@@ -2421,6 +2421,14 @@
   cursor: pointer;
 }
 
+/* A sample shows the font as the canvas draws it: no bold the browser makes
+   up for a font without one. */
+.pgie-font b,
+.pgie-addlist button,
+.pgie-gf-name {
+  font-synthesis-weight: none;
+}
+
 .pgie-font b {
   font-size: 17px;
   font-weight: 650;
