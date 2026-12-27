@@ -40109,14 +40109,16 @@ const StyleDesigner = (function () {
     // stop at that line and lose everything after it. frontend.js, which
     // makes the name on the page, is not loaded: it also starts what belongs
     // to a visit. A design without a script of its own gets no row; a name
-    // nobody gives still stops its script and shows in the Console.
-    function _sdCanvasPageNames(rows) {
+    // nobody gives still stops its script and shows in the Console. `always`
+    // adds them whatever the rows hold: the Preview's Custom HTML can be the
+    // one that uses the name (_sdPreviewPageNames()).
+    function _sdCanvasPageNames(rows, always) {
         var fwUrl = _sdFrameworkInfo().js || '';
         var own = rows.some(function (f) {
             var c = String(f.content || '').trim();
             return !!c && f.type !== 'json' && f.meta !== 'bootstrap-js' && f.meta !== 'jquery-js' && c !== fwUrl;
         });
-        if (!own) return rows;
+        if (!own && !always) return rows;
         var stamp = _SD_ASSET_STAMP ? '?v=' + _SD_ASSET_STAMP : '';
         return ['lib/Jquery/jquery.min.js', 'lib/Jquery/ui/jquery-ui.min.js', 'js/pg_canvas_names.js'].map(function (file) {
             return { type: 'external-js', name: file.replace(/^.*\//, ''), content: '{path}{software_directory}/assets/' + file + stamp };
@@ -90656,6 +90658,19 @@ const StyleDesigner = (function () {
     // and their HTML takes the place of the markers generateHTML() leaves.
     var _sdPreviewWidgetMarkers = false;
 
+    // The head scripts that give the Preview the names a published page
+    // gives a design's scripts (_sdCanvasPageNames()), '' for a design that
+    // has no script. In the head, as frontend.js is on the page: a Custom
+    // HTML element's script in the body finds software_$ there, and not yet
+    // the design's own jQuery, which stands at the end of the body on both.
+    // `markup` is the page as generateHTML() writes it.
+    function _sdPreviewPageNames(jsRows, markup, host) {
+        var rows = _sdCanvasPageNames(jsRows, markup.indexOf('software_$') !== -1);
+        return rows.slice(0, rows.length - jsRows.length).map(function (f) {
+            return '    <script src="' + esc(host + _sdSitePath(f.content)) + '"><\/script>\n';
+        }).join('');
+    }
+
     // Without widgetHtml: the page markup with the widget markers left in.
     // With it: the finished preview document. `raw` is a markup from an
     // earlier call without widgetHtml, so the page is not generated twice.
@@ -90676,6 +90691,7 @@ const StyleDesigner = (function () {
             try { html = generateHTML(styleName, addBc, other || undefined); } finally { _sdPreviewWidgetMarkers = false; _sdRecEdit.emit = false; }
         }
         if (widgetHtml === undefined) return html;
+        var _pvMarkup = html;
         html = html.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
             return (widgetHtml && widgetHtml[id] != null) ? String(widgetHtml[id]) : '';
         });
@@ -90817,7 +90833,7 @@ const StyleDesigner = (function () {
         var _pvModuleJs = '';
         _pvJsRows.forEach(function(f) {
             if (f.type === 'external-js') {
-                if (f.content && f.content.trim()) _pvExtJs += '    <script' + (f.module ? ' type="module"' : '') + ' src="' + f.content.trim() + '"><\/script>\n';
+                if (f.content && f.content.trim()) _pvExtJs += '    <script' + (f.module ? ' type="module"' : '') + ' src="' + _sdSitePath(f.content.trim()) + '"><\/script>\n';
             } else if (f.type === 'json') {
                 // `</` written `<\/` (the same JSON value), as the page
                 // prints it (pg_design_asset_json_block()): a `</script>` in
@@ -90851,8 +90867,11 @@ const StyleDesigner = (function () {
         });
         html = _sdInsertBeforeBodyEnd(html, _pvJsInject);
 
-        // The preview's own harness, ahead of the page's scripts.
-        html = html.replace('</head>', function () { return _sdPreviewHarness(html) + _sdPreviewPlayHarness(_siteUrl) + '</head>'; });
+        // The preview's own harness and the names of the page, ahead of the
+        // page's scripts.
+        html = html.replace('</head>', function () {
+            return _sdPreviewHarness(html) + _sdPreviewPlayHarness(_siteUrl) + _sdPreviewPageNames(_pvJsRows, _pvMarkup, _siteHost) + '</head>';
+        });
 
         return html;
     }

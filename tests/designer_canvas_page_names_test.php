@@ -34,7 +34,7 @@ function _test_canvas_page_names($scenario)
 		return null;
 	}
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$from = strpos($js, '    function _sdCanvasPageNames(rows) {');
+	$from = strpos($js, '    function _sdCanvasPageNames(rows, always) {');
 	pg_assert_true($from !== false, 'the designer adds the names of the page');
 	$to = strpos($js, "\n    }\n", $from) + 7;
 	$stand = 'var ROOT = ' . json_encode(PG_FUNCTIONS_DIR . '/') . ', _SD_ASSET_STAMP = "7", FW = "https://cdn.test/bootstrap.js";' . <<<'JS'
