@@ -66,6 +66,30 @@ function ws_site_keeper_next_wakes()
 }
 
 /**
+ * Every wake at a time of the live duties, the start box's included, with
+ * the rule it follows from its first day (ws_scheduled_next_run() gives each
+ * further time). Events have no time and are not in it.
+ *
+ * @return array duty key => list of row (ws_scheduled_actions id), rule, next_at
+ */
+function ws_site_keeper_wake_rules()
+{
+    $out = array();
+
+    foreach (ws_site_keeper_live_flows() as $key => $flow) {
+        foreach ((array) db_items("SELECT id, rules, next_run_at FROM ws_scheduled_actions WHERE flow_id = '" . (int) $flow['id'] . "' AND status = 'active' AND next_run_at > 0 ORDER BY id") as $row) {
+            $rule = ((array) json_decode((string) $row['rules'], true))[0] ?? array();
+
+            if (($rule['type'] ?? '') === 'at') {
+                $out[$key][] = array('row' => (int) $row['id'], 'rule' => $rule, 'next_at' => (int) $row['next_run_at']);
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Brings the further wakes of every live duty into line with the permission.
  * The start box's own row, the oldest of the flow, is the publishing's
  * (ws_flow_anchor_sync()); a pause and an end reach every row of the flow
