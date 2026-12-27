@@ -17,7 +17,7 @@ module: designer
 ## What did it cost?
 - 20 pages, sandbox, headless, 8 openings each with nothing changed, old / new: all pictures loaded in 569-663 / 572-669 ms; with a stylesheet of 230 KB in the design 778-920 / 734-876 ms. One palette change draws 20 of 20 (2026-12-27).
 
-## What is left?
-- "Theme" can be pressed while the Prototype view is open: the pictures there keep the old look until the view is opened again or the map is drawn again.
+## Do the pictures follow a change made while the view is open?
+- Yes: a palette, a look, "Undo" in the Theme drawer or light/dark draws the pictures of the open view again, once after the last of several quick changes; the old picture stays until the new one has loaded.
 
 Related: docs/memory/designer/prototype-page-picture.md, docs/memory/designer/designer-preview-theme-file.md
