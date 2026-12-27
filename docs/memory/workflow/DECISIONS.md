@@ -1106,6 +1106,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-411.md: What happens to full card numbers kept in saved Order Reports? (owner, 2026-12-27, poll 10479)
 - decisions-made-product-411.md: Does "Remember" hold in a channel a guest reads? (owner, 2026-12-27, poll 10483)
 - decisions-made-product-411.md: For whom does the key of the application chosen for Claude work? (owner, 2026-12-27, poll 10491)
+- decisions-made-product-412.md: Does the AI Chat stay? (owner, 2026-12-27, agent channel)
+- decisions-made-product-412.md: Does the release wait until a booking's deposit and a form's fee can be paid with iyzico? (owner, 2026-12-27, poll 11065)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
 - decisions-made-product-42.md: Are the picker's drawn screens approved? (owner, 2026-11-10)
 - decisions-made-product-42.md: When does a clip edit change the image editor document's length? (owner, 2026-11-10)
@@ -1414,6 +1416,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-130.md: Where is an agent's vote kept? (architect, 2026-12-26, for the owner's word in `decisions-made-product-406.md`)
 - decisions-made-schema-131.md: Where does a task's note keep the connection it was written through? (architect, 2026-12-26)
 - decisions-made-schema-132.md: Does the switch "Look in my past conversations" get a column? (owner, 2026-12-27, poll 605)
+- decisions-made-schema-133.md: Which tables does the Site keeper get? (owner, 2026-12-27, with the plan)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -3710,6 +3713,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-editor-pasted-files.md: A file pasted, dropped or picked into a Workspace writing box waits as a chip until Send: which box takes it, the chip and its remove button, words with the first file
 - workspace/workspace-everyone-agent-notice.md: How an agent learns that its @herkes wakes no agent: the instructions' line, the brief's "Who wakes here" closing line, the everyone_notice of a message, poll or answer write (#14091)
 - workspace/workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row
+- workspace/workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
 - workspace/workspace-file-groups-limits.md: Files sent together: the bounds of a group (10 files, 10 minutes), what never joins one, what was left out, what the screens description asked and is not done, how the close-out was tried
 - workspace/workspace-file-text-encoding.md: The text window of a conversation saves a file in the encoding it was read in (UTF-16 with its BOM, UTF-8 with or without one, its country's code page), or refuses the save
 - workspace/workspace-file-video-frame.md: A video in a Workspace message (#14734): its frame, play mark and length on the message file card, a group's tile and the Files tab; the 320 px frame after the channel file gate

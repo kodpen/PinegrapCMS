@@ -9106,6 +9106,7 @@
     "Applied at once under the leave given for this job; it may be undone on its card for 7 days.": "Bu iş için verilen izinle hemen uygulandı; 7 gün boyunca kartından geri alınabilir.",
     "Applied at once within the tier this channel allows {var:1}.": "Bu kanalın {var:1} için izin verdiği seviye içinde hemen uygulandı.",
     "Applied at once within the tier this channel allows {var:1}; a member may undo it for 7 days.": "Kanalın {var:1} için izin verdiği seviye içinde hemen uygulandı; bir üye 7 gün boyunca geri alabilir.",
+    "Applied by the job itself; it can be taken back for 7 days.": "İş kendisi uyguladı; 7 gün boyunca geri alınabilir.",
     "Applied by {var:1}": "{var:1} uyguladı",
     "Applied by {var:1} · {var:2}": "{var:1} uyguladı · {var:2}",
     "Applied by {var:1}.": "{var:1} uyguladı.",

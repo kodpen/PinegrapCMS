@@ -247,6 +247,7 @@
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
+- assistant-numbers-read-and-named.md: Pinegrap AI and numbers a person sees: an order's number never inside a tag (#22241), a task searched for by G-17 or a list of such numbers (#22242), a number not found named as such
 - assistant-one-job-one-card.md: One job, one card (AT4): which proposals are the same, the newer in the older one's place, "Done by another card", a bulk card losing a row, a bulk change of one record refused
 - assistant-open-canvas-drawing.md: A drawing asked from an open Artifact Canvas goes to that canvas; a file of its own only when asked for one, and the answer says when nothing went to the canvas (#21779)
 - assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind [decision: here]
@@ -1265,7 +1266,7 @@
 - workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row [decision: decisions-made-workspace-30.md, decisions-made-workspace-43.md]
 - workspace-exports-hunt.md: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdown and print page, a note's Markdown, Word and print page, the notes zip vault; what was fixed, what read clean, what was left
 - workspace-field-names.md: How Workspace drawer and dialog fields get their screen-reader names: formRow(), saLabelled(), ask(), labelTarget()/hasName(), the pickers
-- workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
+- workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right [decision: here]
 - workspace-file-ai-writes.md: Pinegrap AI proposes a file posted in a channel and a message's file edited, replaced or copied (PP5e); permissions; Claude's routes
 - workspace-file-by-number.md: A file is read and changed over the assistant and the API by whoever may open it on the site: which functions ask pg_file_open(), an answer others read, what a refusal says
 - workspace-file-card-preview.md: A channel file's name opens it on the screen (message file card, Files tab), Preview and Download in words, Save as data for a sheet into a Data table of the channel (#11028)
@@ -1282,7 +1283,7 @@
 - workspace-file-text-encoding.md: The text window of a conversation saves a file in the encoding it was read in (UTF-16 with its BOM, UTF-8 with or without one, its country's code page), or refuses the save [decision: here]
 - workspace-file-video-frame.md: A video in a Workspace message (#14734): its frame, play mark and length on the message file card, a group's tile and the Files tab; the 320 px frame after the channel file gate [decision: here]
 - workspace-file-where-used.md: The Workspace part of the file manager's "Where used" (ws_file_usage(), files.php): what it reads, who sees what, how a message is named (a direct message by the other person, #13594)
-- workspace-files-apart.md: 41 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
+- workspace-files-apart.md: 43 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
 - workspace-files-object-storage.md: Workspace channel files, note attachments, guest files and ERP documents in the object store: which functions read them, which places still write the file directory, the guard test
 - workspace-flow-ai-drafts.md: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): catalogue schema and hints, graph or patch, auto layout, the card's window (D8b), a patch opened onto its flow and marked (D8c)
 - workspace-flow-ai-hints.md: What Pinegrap AI is told beyond the box catalogue when it drafts a flow, what is read for it (a lone retry, next after a step, a post meant as a question), and the hints a retry carries
@@ -1344,7 +1345,7 @@
 - workspace-flows-assist-outside-record.md: The job record's line of an outside read: "Source read", "Outside its permission" only for a read the job may not make, "Source not read" with its reason for the rest (#14512)
 - workspace-flows-assist-outside.md: Outside sources of the assistant job box: web addresses of a list, reading tools of chosen MCP servers, web search; the tool read_outside_source, its refusals, the line "Source read"
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
-- workspace-flows-assist-page-design.md: The area "Page design" of a flow's assistant job: which page tools it has, the proposal under its work card, who presses it, when it is read only and how the job waits for it and closes it
+- workspace-flows-assist-page-design.md: The area "Page design" of a flow's assistant job: which page tools it has, the proposal under its work card, who presses it, what "Applies" does and how the job waits for it and closes it
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
 - workspace-flows-assist-picture-fields.md: A flow's assistant job puts its picture or photo beside a product - in a record's upload field, as a page's share picture, on a new page, in a file's place; the version, the credit, a deleted upload

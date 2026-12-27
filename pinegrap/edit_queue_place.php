@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $qp_new_id = (($qp_new_name !== '') && ($qp_new_service !== '')) ? pg_waiting_place_create($qp_new_name, $qp_new_service, (int) $user['id']) : 0;
 
         if ($qp_new_id === 0) {
-            $qp_list_form->add_error(h(lang('Give the place a name and its first service.')));
+            $qp_list_form->add_error(h(lang('Give the place a name and at least one service: what people take a number for.')));
             go($qp_list . '?add=1');
         }
 

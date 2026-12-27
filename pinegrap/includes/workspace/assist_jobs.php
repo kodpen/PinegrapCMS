@@ -159,10 +159,6 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     // A page's design is a proposal of its own (assist_design.php).
     $designs = ($action === 'design') && ($type === 'page') && ($area === 'page_design');
 
-    if ($designs) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-    }
-
     // An outside assistant is sent only what the site's "Content sent to
     // outside assistants" allows; what it may not read it may not change.
     if (!ws_assist_site_outside_allows($site, (string) ($job['assistant'] ?? ''), ($area === null) ? ws_assist_area_of($type, 'read') : (string) $area)) {
@@ -176,7 +172,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'may_change'   => $makes || ($designs && ws_design_ai() && pg_design_ai_user_may($actor) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
-        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($designs ? ws_assist_design_level($config) : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
+        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
         'inside'       => !$change || $makes || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields), $designs ? 'page_design' : ''),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
