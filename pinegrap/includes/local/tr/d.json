@@ -331,6 +331,8 @@
     "Deactivate Fullscreen Mode": "Tam Ekran Modunu Devre Dışı Bırak",
     "Deactivated": "Devre dışı",
     "Dead End": "Yol Kapalı",
+    "Dead click": "Boşa tıklama",
+    "Dead clicks: {var:1}": "Boşa tıklama: {var:1}",
     "Dead stock": "Ölü stok",
     "Dead stock after (days)": "Ölü stok sayılma süresi (gün)",
     "Dead stock value": "Ölü stok değeri",

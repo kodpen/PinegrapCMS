@@ -33,4 +33,4 @@ module: drawing_3d
 - `php tools/drawing_3d_stand_in.php` on 127.0.0.1 prints the two `data/config.php` lines; `--slow=<seconds>`, `--away`, `--off`, `--used`, `--site-used`, `--used-after=<drafts>`, `--refuse`. It takes any well-formed licence key and mark, and answers 422 without the mark. A running turn or loop tells `step`; a loop plays where ffmpeg is, else a stub. One call at a time.
 - `tests/drawing_3d_test.php` uses its answers without a socket; answers: `tests/fixtures/drawing_3d/answers.json` (its `about` names those not recorded).
 
-Related: docs/memory/platform/drawing-3d-refusals.md, docs/memory/ui/image-editor-drawing-3d-turning.md, docs/memory/platform/vendor-api-client.md, docs/memory/plans/canvas-3d-drawings.md
+Related: docs/memory/platform/drawing-3d-refusals.md, docs/memory/ui/image-editor-drawing-3d-turning.md, docs/memory/platform/vendor-api-client.md, docs/memory/platform/drawing-3d-rules.md

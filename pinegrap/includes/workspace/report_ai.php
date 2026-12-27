@@ -42,7 +42,7 @@ function ws_report_ai_catalogue()
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
         'top_content'    => array('route' => 'reports.top_content', 'scope' => 'visitors:read', 'about' => 'the most viewed pages and items'),
-        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks and scroll depth per page'),
+        'page_clicks'    => array('route' => 'reports.page_clicks', 'scope' => 'visitors:read', 'about' => 'clicks, scroll depth and where visitors get stuck, per page'),
         'page'           => array('route' => 'reports.pages', 'scope' => 'visitors:read', 'about' => 'one page (page_id): the visits that began on it, its page views by day and busiest day, Google Search clicks'),
         'lead_sources'   => array('route' => 'reports.lead_sources', 'scope' => 'visitors:read', 'about' => 'where leads and customers came from (by)'),
         'cart_recovery'  => array('route' => 'reports.cart_recovery', 'scope' => 'orders:read', 'about' => 'carts left, reached, returned and recovered'),

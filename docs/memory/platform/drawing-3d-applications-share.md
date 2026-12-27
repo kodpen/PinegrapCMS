@@ -7,7 +7,7 @@ module: drawing_3d_share
 ## How many 3D drawings may applications make in a day? (#21312)
 - Half of the day's number, set in percent under System tools › Connections › 3D drawings › "Applications" (0 to 100; 0: none). Of the licence's number or this site's share of it, the smaller, rounded up; drafts and full sizes each by their own number.
 - All applications together, not each: two at half each would leave people nothing. People, Pinegrap AI and Claude's requests do not count in it.
-- Why: people in the panel still draw when an application has asked for its last (`plans/canvas-3d-drawings-platform.md`).
+- Why: people in the panel still draw when an application has asked for its last (`drawing-3d-settled.md`).
 
 ## What counts?
 - An order whose context has `applications` (`pg_drawing_3d_order()` hands it to `pg_drawing_3d_share_order()`): every route of `file_drawings_3d.php`, the full size of `POST /files/drawings` and of an application's channel canvas.

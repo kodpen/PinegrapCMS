@@ -846,6 +846,7 @@ description: Generated from the module field of the memory files: each includes/
 - `page_no_design`: [[page-no-design-sentence]]
 - `page_revisions`: [[page-history-editor-revision]], [[page-revisions-retention]], [[page-revisions-reused-id]], [[page-versions-hunt]]
 - `page_schedule`: [[content-planned-ahead-hunt]], [[page-draft-to-live-hunt]], [[page-revisions-schedule-hunt]]
+- `page_trouble`: [[page-trouble-counts]]
 - `page_type_pane`: [[page-type-pane-shown]], [[page-type-pane-type-changed]], [[site-features-off-hunt]]
 - `page_versions`: [[designer-new-version]], [[designer-new-version-publish]], [[designer-new-version-server]], [[live-home-page-redesigned-hunt]]
 - `page_vitals`: [[lead-score-beacons-hunt]], [[page-vitals-beacon]], [[page-vitals-figures]], [[page-vitals-hunt]], [[visitor-screens-measured-large]]

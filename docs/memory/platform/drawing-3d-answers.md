@@ -1,6 +1,6 @@
 ---
-name: canvas-3d-drawings-answers
-description: Plan canvas-3d-drawings: what a drawing's answer holds: states, files, the places of things and of words in percent, the catalogue, the few recipe fields the software writes itself
+name: drawing-3d-answers
+description: What a 3D drawing's answer from the /3d address holds: states, files, the places of things and of words in percent, the catalogue, the few recipe fields the software writes itself
 ---
 
 ## Which states has a drawing?
@@ -25,7 +25,7 @@ description: Plan canvas-3d-drawings: what a drawing's answer holds: states, fil
 - A change: {"light": "warm", "items": {"box": {"turn": 20}, "star": null}}: only what changes; null takes a thing away.
 - Everything else in a recipe is an assistant's: kept and sent back as it came. It is decoded as objects (`json_decode($text)` without `true`), since an empty `{}` that became `[]` is refused.
 
-## What is in `canvas-3d-drawings/answers.json`?
-- One answer of each state and kind, the refusals in the API's form, a catalogue of 24 things and one example; with `sent`, a body whose id stands in `call`. TH1's tests and stand-in read it.
+## What is in `tests/fixtures/drawing_3d/answers.json`?
+- One answer of each state and kind, the refusals in the API's form, a catalogue of 24 things and one example; with `sent`, a body whose id stands in `call`. The client's tests and its stand-in read it (`drawing-3d-client.md`).
 
-Related: docs/memory/plans/canvas-3d-drawings-contract.md, docs/memory/plans/canvas-3d-drawings-rules.md
+Related: docs/memory/platform/drawing-3d-contract.md, docs/memory/platform/drawing-3d-rules.md
