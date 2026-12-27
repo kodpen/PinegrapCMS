@@ -120,6 +120,7 @@
     "E-mail subject": "E-posta konusu",
     "E-mail subscription status": "E-posta abonelik durumu",
     "E-mail summary": "E-posta özeti",
+    "E-mail the customer that the request was received": "Talebin alındığını müşteriye e-postayla bildir",
     "E-mail the invoice": "Faturayı e-postala",
     "E-mail the page {var:1} to {var:2}": "{var:1} sayfasını {var:2} adresine e-postala",
     "E-mail the paper": "Makbuzu e-postayla gönder",

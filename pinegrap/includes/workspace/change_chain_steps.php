@@ -388,7 +388,7 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         }
     }
 
-    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email'), true)) {
+    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email', 'label'), true)) {
         return $refuse(lang('fields names at least one field and its new value.'));
     }
 
@@ -533,7 +533,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         }
 
         $own = ($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id'];
-        $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position);
+        $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position, (int) ($asker['id'] ?? 0));
 
         if ($follows['error'] !== '') {
             return $refuse($at . $follows['error']);

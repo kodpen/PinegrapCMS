@@ -86,6 +86,14 @@ function ws_change_chain_already($row)
     $type = (string) $row['record_type'];
     $action = (string) $row['action'];
     $kind = ws_change_types()[$type] ?? null;
+
+    // A return this very step opened before it died.
+    if (($type === 'return') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+        return ws_return_open_already(array_column((array) json_decode((string) $row['fields'], true), 'to', 'name'), (int) $row['requested_by'], (int) (ws_change_chain_meta($row)['began'] ?? 0));
+    }
+
     $record = ($kind && ($action !== 'create') && ((int) $row['record_id'] > 0)) ? ws_change_record($type, (int) $row['record_id']) : null;
     $fields = json_decode((string) $row['fields'], true);
 
@@ -109,6 +117,12 @@ function ws_change_chain_already($row)
         $now = ws_change_form_contact_now($record);
 
         return (($now > 0) && ($now === (int) pg_contact_merged_into($contact_id))) ? $same : null;
+    }
+
+    if (($type === 'return') && ($action === 'label')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+        return ws_return_label_read($record)['made'];
     }
 
     if (ws_order_document_is($type, $action)) {
@@ -262,7 +276,11 @@ function ws_change_chain_ready($step, $steps, $viewer)
     }
 
     if (!$checked['ok']) {
-        return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => !empty($checked['same']), 'step' => array('record_id' => $item['id']) + $step);
+        $step = array('record_id' => $item['id']) + $step;
+        // Refused because the label it makes is there: the step is done.
+        $same = !empty($checked['same']) || (((string) $step['action'] === 'label') && ws_change_chain_already($step));
+
+        return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => $same, 'step' => $step);
     }
 
     $row = $checked['rows'][0];
@@ -359,8 +377,9 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
     $done = ws_change_apply($viewer, (int) $step['id'], false, $choices, (int) $step['chain_id']);
     unset($meta['began']);
 
-    // A document somebody else wrote in the same moment is there.
-    if (!$done['ok'] && ws_change_document_is($step['record_type'], $step['action']) && ($found = ws_change_chain_already($step))) {
+    // A document, or a return's label, somebody else made in the same moment
+    // is there.
+    if (!$done['ok'] && (ws_change_document_is($step['record_type'], $step['action']) || ((string) $step['action'] === 'label')) && ($found = ws_change_chain_already($step))) {
         return $close($found, 'failed');
     }
 

@@ -144,7 +144,7 @@ function ws_change_named_fields()
         'product_new'          => $product,
         'variant_set'          => array('axes' => 'product_attribute', 'price_rules' => 'product_attribute', 'variants' => 'product_attribute'),
         'order'                => array('address_id' => 'order_address'),
-        'return'               => array('goods' => 'product'),
+        'return'               => array('goods' => 'product', 'lines' => 'product'),
         'cart_quote'           => array('lines' => 'product', 'contact_id' => 'contact'),
         'shipping_method'      => array('zone_ids' => 'shipping_zone'),
         'state'                => array('country_id' => 'country'),
@@ -399,7 +399,7 @@ function ws_change_scoped_show($type, $name, $field, $value, $scopes)
     }
 
     // A return's goods are lines of the order, by their own numbers.
-    if (((string) $type === 'return') && ((string) $name === 'goods')) {
+    if (((string) $type === 'return') && in_array((string) $name, array('goods', 'lines'), true)) {
         return implode(', ', array_map('strval', array_filter((array) $value, 'is_scalar')));
     }
 

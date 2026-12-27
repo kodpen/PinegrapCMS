@@ -431,3 +431,13 @@ function test_ws_ai_store_return_unmailed()
 		pg_assert_same(array(), ws_ai_store_return_unmailed($case[0], $case[1]));
 	}
 }
+
+// The card names a return's carrier as the return's own screen does.
+function test_ws_ai_store_return_carrier_by_its_name()
+{
+	$carriers = pg_shipping_carriers();
+
+	pg_assert_true(isset($carriers['yurtici']['name']));
+	pg_assert_same($carriers['yurtici']['name'], ws_change_show('return', 'carrier', 'yurtici'));
+	pg_assert_same('own courier', ws_change_show('return', 'carrier', 'own courier'));
+}

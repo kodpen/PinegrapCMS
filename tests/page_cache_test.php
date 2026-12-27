@@ -880,7 +880,7 @@ function test_page_cache_ws_change_dirties()
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/changes.php');
 
-	$write = substr($source, (int) strpos($source, 'function ws_change_write('), 4000);
+	$write = strstr(substr($source, (int) strpos($source, 'function ws_change_write(')), "\n}\n", true);
 	pg_assert_true(strpos($write, 'pg_page_cache_ws_change_dirties($type, $done)') !== false, 'ws_change_write() asks the rule');
 }
 
