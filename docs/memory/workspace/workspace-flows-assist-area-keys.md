@@ -16,7 +16,7 @@ description: The fourteen areas of the assistant box's Permissions tab by key an
 - `translations` "Translations": `translation`, `record_translation` update. Narrowed to languages (`-translations.md`).
 - `comments` "Comments" (answer, publish, hide): `comment` update. `redirects` "Redirects": `redirect` update (`-upkeep.md`).
 - `files` "Files": `file` update and create.
-- `page_design` "Page design" (layout, sections and look in the visual designer): no change kind; Off, Reads or Proposes. Folder (`-page-design.md`).
+- `page_design` "Page design" (layout, sections and look in the visual designer): no change kind. Folder (`-page-design.md`).
 - `makes` "Pictures and designs" (kept in the box's folder): no change kind; Off or Makes (`-made.md`).
 - `products` "Products and stock": `product`, `stock`, `offer` update; `product_group` update, add, remove; `product_new` create; `variant_set` read only.
 - `review_dates` "Review dates": `review_date`, `record_review_date` update; named "Review date of a page" and "Review date of a record" in every list of kinds (#21044).

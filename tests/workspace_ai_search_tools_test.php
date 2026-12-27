@@ -403,7 +403,7 @@ function test_workspace_ai_search_tools_task_sql()
 
 	$sql = ws_search_ai_task_sql('#41', array('status' => 'waiting'), 10);
 
-	pg_assert_contains("t.id = '41'", $sql);
+	pg_assert_contains('t.id IN (41)', $sql);
 	pg_assert_contains("t.status = 'waiting'", $sql);
 
 	$where = explode('ORDER BY', ws_search_ai_task_sql('x', array('status' => "x' OR 1"), 10))[0];
@@ -436,8 +436,11 @@ function test_workspace_ai_search_tools_records_reach()
 	$records = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records');
 	$reached = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_task_reached');
 
-	pg_assert_contains('ws_refs_resolve($asker, $tokens)', $records);
-	pg_assert_contains('ws_search_ai_task_reached($asker, $task)', $records);
+	$seen = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records_seen');
+
+	pg_assert_contains('ws_search_ai_records_seen($asker, $type, $ids, ', $records);
+	pg_assert_contains('ws_refs_resolve($asker, $tokens)', $seen);
+	pg_assert_contains('ws_search_ai_task_reached($asker, $task)', $seen);
 	pg_assert_contains('WS_SEARCH_AI_RECORDS_MAX', $records);
 
 	foreach (array('ws_can_see_task($asker, $task)', 'ws_ai_loop_channel_told(ws_channel((int) $task[\'channel_id\']), $asker)') as $check) {

@@ -234,7 +234,7 @@ function test_api_app_new_window_refused_create()
 	$branch = substr($source, strpos($source, "if (\$action === 'create') {"));
 	$branch = substr($branch, 0, strpos($branch, "} elseif (\$action === 'update'"));
 
-	pg_assert_same(5, substr_count($branch, 'api_app_new_refused($_POST, '), 'the name, the fields, the sign-in application, the e-mail part, the write');
+	pg_assert_same(6, substr_count($branch, 'api_app_new_refused($_POST, '), 'the name, the fields, the sign-in application, the e-mail part, the return addresses, the write');
 
 	$post = array('start' => 'own', 'name' => 'Berlin', 'description' => 'Lager', 'ip_allowlist' => 'nope', 'rate_limit_per_min' => '9000',
 		'scope' => array('orders' => 'write', 'other' => 'read'), 'token' => 'csrf', 'secret' => 'x');

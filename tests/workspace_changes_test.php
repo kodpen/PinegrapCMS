@@ -294,7 +294,7 @@ function test_workspace_changes_name_carries_no_message_tag()
 }
 
 // The value of a field that names the record is shown whole on the card and
-// in the decision too; a description still shows its words without markup.
+// in the decision too, and so is a plain text; a rich one shows its words.
 function test_workspace_changes_show_keeps_a_name_whole()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
@@ -303,7 +303,9 @@ function test_workspace_changes_show_keeps_a_name_whole()
 	pg_assert_same(0, substr_count(pg_test_function_source('ws_change_record_name'), 'strip_tags('), 'the name is never stripped');
 
 	pg_assert_same('Kablo <5 m', ws_change_show('calendar_event', 'name', 'Kablo <5 m'), 'an event by its name');
-	pg_assert_same('Soft wire', ws_change_show('calendar_event', 'short_description', '<p>Soft <em>wire</em></p>'), 'a description');
+	pg_assert_same('Soft wire', ws_change_show('product', 'full_description', '<p>Soft <em>wire</em></p>'), 'a description');
+	pg_assert_same('5 < 7, size <M> & <script>x</script>', ws_change_show('calendar_event', 'short_description', '5 < 7, size <M> & <script>x</script>'), 'a plain text is shown as it is stored');
+	pg_assert_same('Ask', ws_change_show('calendar_event', 'short_description', 'Ask <@user:5>'), 'but mentions nobody in a decision');
 	pg_assert_same(lang('(empty)'), ws_change_show('calendar_event', 'name', ''), 'no name');
 	pg_assert_same('Size <M>', ws_change_show('calendar_event', 'name', 'Size <M>'), 'a size');
 	pg_assert_same('Size <b>', ws_change_show('calendar_event', 'name', 'Size <b>'), 'a name that reads as markup');

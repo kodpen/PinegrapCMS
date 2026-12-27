@@ -249,6 +249,7 @@
 		byId('n_rate').value = back.values.rate;
 		if (back.values.ip || back.values.rate) { byId('n_advanced').open = true; }
 		fillMail(back.values);
+		byId('n_return_hosts').value = (back.values.return_hosts || []).join('\n');
 		form.dispatchEvent(new Event('change', { bubbles: true }));
 	}
 

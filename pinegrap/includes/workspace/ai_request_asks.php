@@ -317,3 +317,22 @@ function ws_ai_denied_told($row, &$state, $text)
         . ($named ? ' load_tools ' . ($loaded ? 'also ' : '') . 'brings: ' . implode('; ', $named) . '.' : '')
         . ' If one of these does what was asked, use it, then finish. If none does, say what cannot be done, without a word on tools.';
 }
+
+/**
+ * The first fail of a Studio's request that proposes nothing is asked about:
+ * a model told that its words change nothing calls fail with what is an
+ * answer or a question to the person, and the request would close as one
+ * that did not finish. A second fail is a failure. Pure.
+ *
+ * @param array  $state  the request's state: design, proposals, fail_asked
+ * @param string $reason what fail was called with
+ * @return string what the call is sent back with, '' to let the request fail
+ */
+function ws_ai_studio_fail_meant($state, $reason)
+{
+    if (empty($state['design']) || !empty($state['proposals']['pages']) || !empty($state['fail_asked']) || (trim((string) $reason) === '')) {
+        return '';
+    }
+
+    return 'fail closes the request as one that could not be done. Is a change that was asked for impossible? Then call fail again with the reason. If the request asks for no change and your words answer it, or if they ask the person something you must know first, call answer with those words instead.';
+}

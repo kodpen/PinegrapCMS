@@ -1965,7 +1965,11 @@ function ws_api_claude_brief($params)
         api_fail(409, 'closed', $briefing['error']);
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+    // Which currency an amount of a change is in, where the shop has several.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $currency = (!empty($asker['ecommerce']) || !empty($asker['erp'])) ? ws_change_currency_guide() : '';
+
+    api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text'] . (($currency !== '') ? "\n- " . $currency . ' currency stands beside fields, in bulk inside it.' : '')));
 }
 
 // What ws_api_claude_brief() returns.
@@ -3384,17 +3388,27 @@ function ws_api_claude_talk_canvas_stop($channel_id)
 
 /**
  * Refuses an answer that names a field by a key which reads as a field the
- * record does not have (ws_change_fields_misread()).
+ * record does not have (ws_change_fields_misread()), or that gives an amount
+ * in another currency than the person did.
  *
  * @param mixed $changes ws_api_proposal_sent()
+ * @param array $row     ws_ai_requests
  */
-function ws_api_claude_fields_named($changes)
+function ws_api_claude_fields_named($changes, $row)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $misread = ws_change_fields_misread($changes);
 
     if ($misread !== '') {
         api_fail_validation($misread, (strpos($misread, 'chain') === 0) ? 'chain' : 'changes');
+    }
+
+    // An amount against the currency the person named it in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = ws_change_currency_answer_refusal($row, $changes);
+
+    if ($unsaid !== '') {
+        api_fail_validation($unsaid, 'changes');
     }
 }
 
@@ -3570,7 +3584,7 @@ function ws_api_claude_answer($params)
     // Checked before anything is written: a change that cannot be made
     // refuses the answer, so it comes back with the change fixed or left out.
     // A flow draft waits under the answer as an application's would.
-    ws_api_claude_fields_named(ws_api_proposal_sent($params));
+    ws_api_claude_fields_named(ws_api_proposal_sent($params), $row);
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
@@ -3753,7 +3767,7 @@ function ws_api_claude_place_changes($row, $params, $task_id)
         api_fail_validation(ws_contact_values_refusal($row, preg_replace('/^changes\[/', 'tasks[', $tasks['error']), $params), 'tasks');
     }
 
-    ws_api_claude_fields_named(ws_api_proposal_sent($params));
+    ws_api_claude_fields_named(ws_api_proposal_sent($params), $row);
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
