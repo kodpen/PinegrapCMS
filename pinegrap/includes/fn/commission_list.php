@@ -800,7 +800,7 @@ function pg_commission_list_totals(array $rows)
  * What commission.status_changed carries for a commission moved to $status:
  * the row's identity and money, the new and the old status. Pure.
  *
- * @param array  $row    id, reference_code, affiliate_code, order_id, amount, status (the status before)
+ * @param array  $row    id, reference_code, affiliate_code, order_id, order_number, amount, status (the status before)
  * @param string $status the status written
  * @return array
  */
@@ -813,6 +813,7 @@ function pg_commission_status_event($row, $status)
         'previous_status' => (string) ($row['status'] ?? ''),
         'affiliate_code'  => (string) ($row['affiliate_code'] ?? ''),
         'order_id'        => ((int) ($row['order_id'] ?? 0) > 0) ? (int) $row['order_id'] : null,
+        'order_number'    => pg_event_number($row['order_number'] ?? ''),
         'amount'          => (int) ($row['amount'] ?? 0),
     );
 }
@@ -992,6 +993,7 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
         if (mysqli_affected_rows(db::$con) > 0) {
             // Queued while the row is still locked: the next save's event
             // gets a later queue number.
+            $written['order_number'] = ((int) $row['order_id'] > 0) ? db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'") : '';
             pg_announce('commission.status_changed', pg_commission_status_event($written, $status));
             db("COMMIT");
 

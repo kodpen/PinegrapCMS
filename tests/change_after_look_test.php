@@ -265,5 +265,5 @@ function test_change_after_look_own_cards_of_a_chain()
 	pg_assert_false(isset($told[1]['on']), 'no other change names a step');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
-	pg_assert_contains("'card' => ws_change_cards_fields_told(", pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
+	pg_assert_contains('$cards = ws_change_cards_fields_told(', pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
 }

@@ -105,6 +105,8 @@ function api_send($status_code, $body, $error_code = '') {
 
 		$app = function_exists('api_current_app') ? api_current_app() : null;
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
 		return is_array($app) ? ws_viewer((array) ($app['owner'] ?? array())) : null;
 
 	});

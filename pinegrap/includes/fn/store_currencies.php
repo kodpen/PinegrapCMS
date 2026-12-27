@@ -788,6 +788,16 @@ function pg_store_currency_rates_refresh($user_id)
         return array('wanted' => $wanted, 'reached' => !empty($fetched), 'failed' => $wanted, 'refused' => array(), 'updated' => 0, 'kept' => array_keys(pg_store_currency_rates_kept()));
     }
 
+    // Read again: another refresh may have written its rates while the feeds
+    // answered, and a rate that already stands is not announced once more.
+    foreach ((array) db_items("SELECT id, code, exchange_rate FROM currencies") as $row) {
+        $code = strtoupper(trim((string) $row['code']));
+
+        if (isset($store_currencies[$code])) {
+            $store_currencies[$code] = $row;
+        }
+    }
+
     // Read again: a switch may have gone on while the feeds answered.
     $kept = pg_store_currency_rates_kept();
     $wanted = array_values(array_diff($wanted, array_keys($kept)));

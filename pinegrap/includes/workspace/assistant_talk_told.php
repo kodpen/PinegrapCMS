@@ -242,7 +242,7 @@ function ws_talk_card($change)
  * @param int     $person_id the talk's person
  * @param array   $requests  question message id => status, reply_message_id, error
  * @param array   $cards     answer message id => ws_talk_card()[]
- * @return array[] id, last, at, place, words, answer, cards
+ * @return array[] id, last, at, place, asked_on (its tag), words, answer, cards
  */
 function ws_talk_turns($rows, $person_id, $requests = array(), $cards = array())
 {
@@ -269,6 +269,7 @@ function ws_talk_turns($rows, $person_id, $requests = array(), $cards = array())
                 'last'   => $id,
                 'at'     => (int) ($row['created_at'] ?? 0),
                 'place'  => (string) ($row['place'] ?? ''),
+                'asked_on' => (string) ($row['asked_on'] ?? ''),
                 'words'  => $text,
                 'answer' => '',
                 'cards'  => array(),
@@ -619,7 +620,7 @@ function ws_talk_asker_reads($asker, $channel)
  * @param string $where   more of the WHERE on ws_messages
  * @param string $order   ASC | DESC
  * @param int    $limit
- * @return array[] id, sender_kind, sender_id, created_at, text, place
+ * @return array[] id, sender_kind, sender_id, created_at, text, place, asked_on (the place's tag)
  */
 function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
@@ -666,6 +667,7 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
             'created_at'  => (int) $row['created_at'],
             'text'        => $text,
             'place'       => ($tag !== '') ? $places[$tag] : '',
+            'asked_on'    => $tag,
         );
     }
 

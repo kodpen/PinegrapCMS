@@ -799,7 +799,7 @@ PHP
 // the API's answer and in what an assistant reads back of its talk's cards.
 function test_workspace_request_steps_a_proposal_follows_its_note()
 {
-	$own = workspace_request_steps_functions('changes.php', array('ws_changes_map', 'ws_change_field'));
+	$own = workspace_request_steps_functions('changes.php', array('ws_change_job_pictures', 'ws_changes_map', 'ws_change_field'));
 	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
 		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
@@ -826,6 +826,7 @@ function ws_ai_pk_is_roadmap() { return false; }
 function ws_task_whole_rows() { return null; }
 function ws_change_show($type, $name, $value) { return (string) $value; }
 function ws_change_item_show($type, $item) { return (string) $item['to']; }
+function ws_change_pair_show($type, $field, $item) { return array('from' => (string) ($item['from'] ?? ''), 'to' => (string) $item['to'], 'cut' => false, 'source' => null); }
 function ws_plain_text($viewer, $text) { return $text; }
 function ws_change_moves() { return array(); }
 function ws_agent_undo_kinds() { return array(); }

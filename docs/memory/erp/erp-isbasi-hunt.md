@@ -16,7 +16,7 @@ description: Bug hunt of the İşbaşı e-document driver (2026-12-17): how İş
 
 ## What was left?
 - A record deleted on İşbaşı's screen: `poll` answers 404 as an error without `'gone'`, so the row keeps its id and a new send is refused until the invoice is cancelled here (the cancel reads 404 as deleted and frees it). Freeing it on the poll needs Paraşüt's other-company guard (erp-parasut-send-failures.md).
-- A send whose answer never came (timeout) leaves no id; the next send may leave a second draft at İşbaşı. A draft is no legal document; no lookup for it was built.
+- A send whose answer never came (timeout) leaves no id; the next send may leave a second draft at İşbaşı, so it is asked about first (erp-edoc-unclear-answer.md); İşbaşı has no lookup for it.
 - ERP VAT is taken per rate (a line may be a kuruş off its rate); whether İşbaşı's total then differs was not tried in the test environment.
 
 Related: docs/memory/erp/erp-isbasi-poll-documents-screens.md

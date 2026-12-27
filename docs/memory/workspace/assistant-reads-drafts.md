@@ -12,7 +12,8 @@ description: Which drafts, scheduled and waiting records an assistant reads (#21
 - In the asker's own talk, a canvas of it and the Studio (`ws_ai_draft_reads_window()`). A channel opens nothing: the word is not offered, and one sent anyway answers the plain read with a note. Claude's route is 404 for a channel's request.
 
 ## How does an assistant ask for them?
-- Pinegrap AI: `drafts: true` on `read_posts`, `read_site` and `read_module` (`ws_ai_draft_reads_added()`), no new tool. Without it a list answers what it did. With it drafted, scheduled and unsent rows come marked (`ws_ai_draft_reads_mark()`): "Draft", "Scheduled", "Waiting for approval". All in `includes/workspace/ai_draft_reads.php`, loaded by the readers.
+- Pinegrap AI: `drafts: true` on `read_posts`, `read_site` and `read_module` (`ws_ai_draft_reads_added()`), no new tool. Without it a list answers what it did. With it drafted, scheduled and unsent rows come marked (`ws_ai_draft_reads_mark()`): "Draft", "Scheduled", "Waiting for approval"; a post also with its tag and how it is changed ([[assistant-post-change]]). All in `includes/workspace/ai_draft_reads.php`, loaded by the readers.
+- A sent post that does not show yet is "Scheduled" by its date, unless its Status keeps it off the site ([[assistant-post-dates]]).
 - Claude: `GET /workspace/claude/requests/{id}/drafts?kind=posts|form_submissions|invoices|content_changes&of_id=` (`api_claude_drafts.php`), Claude's key only, not MCP; 409 once the request is closed or its asker is no longer a member.
 
 ## How is a change that waits for approval read?

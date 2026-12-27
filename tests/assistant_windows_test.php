@@ -74,7 +74,7 @@ function assistant_windows_load()
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
 		// Which memory a window reads: tests/assistant_memory_test.php.
 		'ws_assistant_memory_place'    => 'return array();',
-		'ws_assistant_memory_reach'    => 'return array();',
+		'ws_assistant_memory_reach'    => 'return array("general" => true, "channel" => null, "person" => 3);',
 		// A flow's job whose box leaves every area open; a tool that is none
 		// of its own goes on to the windows' list.
 		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai");',
@@ -87,7 +87,7 @@ function assistant_windows_load()
 	foreach (array('ws_ai_request_proposes', 'ws_ai_talk_holds', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
 		'ws_scheduled_draft_ready', 'pg_file_versions_ready', 'ws_assistant_writer', 'pg_design_ai_ready', 'pg_design_ai_user_may', 'ws_design_ai', 'ws_ai_vision',
 		'ws_bulk_ready', 'ws_voice_speech_ready', 'ws_change_allowed', 'ws_personal_plans_ready', 'ws_ai_screen_watching', 'ws_ai_feedback_shown', 'ws_ai_channel_asked',
-		'ws_ai_loop_channel_allowed', 'pg_drawing_3d_offered', 'ws_can_read_channel', 'ws_report_ai_erp_on', 'ws_memory_ready', 'ws_assistant_memory_any') as $yes) {
+		'ws_ai_loop_channel_allowed', 'pg_drawing_3d_offered', 'ws_can_read_channel', 'ws_report_ai_erp_on', 'ws_memory_ready', 'ws_memory_person_ready', 'ws_assistant_memory_any') as $yes) {
 		$answers[$yes] = 'return true;';
 	}
 
@@ -287,7 +287,8 @@ function test_assistant_windows_offered()
 		pg_assert_same(array(), array_values(array_diff($names, array_merge(...array_values($abilities)))), $kind . ' is given a tool that needs an ability in ws_assistant_abilities()');
 
 		foreach ($abilities as $ability => $tools) {
-			if (array_intersect($tools, $names)) {
+			// A job reads the memory and lacks the ability's writing tools.
+			if (array_intersect($tools, ($kind === 'job') ? array_diff($names, array('read_memory')) : $names)) {
 				$offered[] = $ability;
 			}
 		}
@@ -361,6 +362,10 @@ function test_assistant_windows_refused()
 			}
 
 			foreach ($abilities[$ability] as $name) {
+				if (($kind === 'job') && ($name === 'read_memory')) {
+					continue;
+				}
+
 				$state = array();
 				pg_assert_same(array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.'), awt_ws_ai_tool_run($row, $state, $name, array()), $kind . ': ' . $name);
 			}
@@ -372,6 +377,8 @@ function test_assistant_windows_refused()
 	}
 
 	pg_assert_same(false, ws_assistant_window_refuses('read_talk', 'channel'), 'read where the asker chose "Remember"');
+	pg_assert_same(false, ws_assistant_window_refuses('read_memory', 'job'), 'read where the box says General');
+	pg_assert_true(in_array('read_memory', assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['job'])), true), 'and offered there');
 	pg_assert_same(false, ws_assistant_window_refuses('change_canvas', ''), 'a request of no window keeps its own gates');
 }
 

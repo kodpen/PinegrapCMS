@@ -4,7 +4,7 @@
  *
  * One process of tests/load_by_entry_point_asker_rights_test.php, in which no
  * resource file of the API is loaded beforehand: prints, for each record
- * kind of read_module and each report, the function its read is run with for
+ * kind of read_site and read_module and each report, the function its read is run with for
  * two people, whom that function is given, and the one that takes the person
  * who asked, '' where the handler has none. A process of its own, as the test
  * runner has the files loaded.
@@ -34,6 +34,7 @@ define('PG_INIT_LOADED', true);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
 
 ws_report_ai_api_load();
@@ -57,10 +58,12 @@ foreach (array_merge(api_all_routes(), erp_api_routes(), translate_api_routes(),
 
 $reads = array();
 
-foreach (ws_ai_module_reads_catalogue() as $key => $kind) {
-	foreach (array('list', 'get') as $which) {
-		if ($kind[$which] !== '') {
-			$reads['read_module ' . $key . ' ' . $which] = $kind[$which];
+foreach (array('read_site' => ws_ai_reads_catalogue(), 'read_module' => ws_ai_module_reads_catalogue()) as $tool => $kinds) {
+	foreach ($kinds as $key => $kind) {
+		foreach (array('list', 'get') as $which) {
+			if ($kind[$which] !== '') {
+				$reads[$tool . ' ' . $key . ' ' . $which] = $kind[$which];
+			}
 		}
 	}
 }
@@ -125,6 +128,17 @@ foreach ($reads as $name => $id) {
 
 // A route of no read, whose handler has no function that takes the asker.
 $result['unknown'] = asker_function_run_alone(array('id' => 'meta.get', 'handler' => 'asker_function_run_resources'))['chosen'];
+
+// An asker who is not known, or whose role is not, is read nothing.
+$result['nobody'] = array();
+
+foreach (array('orders.get', 'orders.list', 'calendars.list') as $id) {
+	foreach (array(null, array(), array('id' => 5), array('role' => 0)) as $owner) {
+		$handler = ws_report_ai_route_for($routes[$id], $owner, array('id' => 5))['handler'];
+		$bound = ($handler instanceof Closure) ? (new ReflectionFunction($handler))->getStaticVariables() : array('runner' => $handler);
+		$result['nobody'][] = isset($bound['runner']) ? $bound['runner'] : 'refused';
+	}
+}
 
 // Every file, to know which handlers have a function that takes the asker.
 foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $path) {

@@ -496,6 +496,11 @@ function ws_agent_undo_reverse($row, $types = null)
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
+    // A record of the memory, a removed one too (assistant_memory_write.php).
+    if ($kind && ($type === 'memory_record')) {
+        return ws_memory_record_undoable($row) ? array('action' => $action, 'fields' => array()) : null;
+    }
+
     // A mark, a task made of a message's item (talk_work.php).
     if ($kind && in_array($type, ws_ai_tw_undone(), true)) {
         return (ws_ai_tw_undo_of($row) !== null) ? array('action' => 'update', 'fields' => array()) : null;
@@ -584,7 +589,7 @@ function ws_agent_undo_kinds()
  */
 function ws_agent_undo_always()
 {
-    return array_merge(array('mail_state', 'own_plan'), ws_ai_tw_undone());
+    return array_merge(array('mail_state', 'own_plan', 'memory_record'), ws_ai_tw_undone());
 }
 
 /**
@@ -936,6 +941,21 @@ function ws_agent_change_undo($viewer, $change_id)
         }
 
         return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
+
+    // A record of the memory: its card alone says so.
+    if ($type === 'memory_record') {
+        $undone = ws_memory_record_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        ws_message_touch($change['message_id']);
+
+        return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
     // A message's mark, a task made of its item (talk_work.php).

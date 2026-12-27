@@ -379,38 +379,73 @@ function ws_ai_draft_reads_posts($asker, $caller, $home, $count)
         return array();
     }
 
-    $dates = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_dates.php');
 
-    foreach ((array) $home['__fields'] as $field) {
-        if (in_array((string) ($field['type'] ?? ''), array('date', 'date and time'), true)) {
-            $dates[] = (string) $field['name'];
-        }
+    $done = ws_ai_posts_route_run('forms.submissions', array('id' => (int) $home['home']), array('complete' => 'false', 'sort' => 'newest', 'limit' => (string) max(1, (int) $count)), $caller);
+    $drafts = array();
+    $sent = array();
+
+    foreach (((int) $done['status'] === 200) ? (array) ($done['body']['data'] ?? array()) : array() as $post) {
+        $drafts[] = array('mark' => 'Draft') + ws_ai_posts_post_present($post, $home['__fields']);
     }
 
-    $posts = array();
+    foreach ((array) (ws_ai_pd_read($caller, $home, $count, false)['posts'] ?? array()) as $post) {
+        $sent[] = array('mark' => ws_ai_draft_reads_sent_mark((array) ($post['values'] ?? array()), $home['__fields'], time())) + ws_ai_posts_post_present($post, $home['__fields']);
+    }
 
-    foreach (array('false', 'true') as $complete) {
-        $done = ws_ai_posts_route_run('forms.submissions', array('id' => (int) $home['home']), array('complete' => $complete, 'sort' => 'newest', 'limit' => '30'), $caller);
+    return ws_ai_draft_reads_shared($drafts, $sent, $count);
+}
 
-        foreach (((int) $done['status'] === 200) ? (array) ($done['body']['data'] ?? array()) : array() as $post) {
-            if (($complete === 'true') && !empty($post['visible'])) {
-                continue;
-            }
+/**
+ * What a sent record that is not on the site is: Scheduled when one of its
+ * dates is still to come, unless its Status says it is not published; a
+ * Draft otherwise. Pure.
+ *
+ * @param array[] $values FormSubmission values: name, value
+ * @param array[] $fields api_form_fields_present()
+ * @param int     $now
+ * @return string
+ */
+function ws_ai_draft_reads_sent_mark($values, $fields, $now)
+{
+    $by_name = array_column((array) $fields, null, 'name');
+    $mark = 'Draft';
 
-            $mark = 'Draft';
+    foreach ((array) $values as $value) {
+        $field = $by_name[(string) ($value['name'] ?? '')] ?? array();
+        $text = (string) ($value['value'] ?? '');
 
-            // A sent record that waits for its date.
-            foreach (($complete === 'true') ? (array) ($post['values'] ?? array()) : array() as $value) {
-                if (in_array((string) ($value['name'] ?? ''), $dates, true) && ((int) strtotime((string) ($value['value'] ?? '')) > time())) {
-                    $mark = 'Scheduled';
+        if (($field['role'] ?? '') === 'status') {
+            foreach ((array) ($field['options'] ?? array()) as $option) {
+                if (((string) $option['value'] === $text) && (($option['publishes'] ?? null) === false)) {
+                    return 'Draft';
                 }
             }
+        }
 
-            $posts[] = array('mark' => $mark) + ws_ai_posts_post_present($post, $home['__fields']);
+        if (in_array((string) ($field['type'] ?? ''), array('date', 'date and time'), true) && ((int) strtotime($text) > (int) $now)) {
+            $mark = 'Scheduled';
         }
     }
 
-    return array_slice($posts, 0, (int) $count);
+    return $mark;
+}
+
+/**
+ * The first rows of two lists, so that many of one never hide the other:
+ * each has half the room, and what one leaves is the other's. Pure.
+ *
+ * @param array[] $one
+ * @param array[] $other
+ * @param int     $count
+ * @return array[]
+ */
+function ws_ai_draft_reads_shared($one, $other, $count)
+{
+    $count = max(1, (int) $count);
+    $held = array_slice($one, 0, max((int) ceil($count / 2), $count - count($other)));
+
+    return array_merge($held, array_slice($other, 0, $count - count($held)));
 }
 
 /**

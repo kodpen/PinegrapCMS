@@ -208,6 +208,7 @@ function file_loads_read($path, $declared = null)
 
 		$inner = (($token[0] === T_FUNCTION) && ($function !== '') && ($inner === null)) ? true : $inner;
 		$before = $tokens[$at - 1] ?? null;
+		$before = (is_array($before) && ($before[1] === '&') && is_array($tokens[$at - 2]) && ($tokens[$at - 2][0] === T_FUNCTION)) ? $tokens[$at - 2] : $before;
 		$member = is_array($before) && in_array($before[0], array(T_OBJECT_OPERATOR, T_DOUBLE_COLON), true);
 
 		if (($token[0] === T_VARIABLE) && !$member && (($set = file_loads_set($tokens, $at)) !== null)) {
@@ -215,9 +216,8 @@ function file_loads_read($path, $declared = null)
 		}
 
 		if (($token[0] === T_FUNCTION) && ($own === '')) {
-			// Functions that give a reference are read under one name, "&":
-			// what only such a function loads or names is not judged by itself.
-			$name = $tokens[$at + 1];
+			// function &name() gives a reference; the sign is no part of the name.
+			$name = (is_array($tokens[$at + 1]) && ($tokens[$at + 1][1] === '&')) ? $tokens[$at + 2] : $tokens[$at + 1];
 
 			// A method is loaded with its class. "Declare it unless it is
 			// there" declares it too.

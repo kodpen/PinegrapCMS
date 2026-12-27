@@ -199,6 +199,8 @@ function test_search_shared_kinds_both_boxes_read_the_list()
 	$workspace = pg_test_function_source('ws_ref_search');
 
 	pg_assert_contains('pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader)', $panel, 'the panel');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', $workspace, 'the Workspace');
+	$workspace .= pg_test_function_source('ws_ref_search_where');
 	pg_assert_contains('ws_record_search_scope($type, $viewer)', $workspace, 'the Workspace');
 	pg_assert_contains('ws_record_search_where($type, $query,', $workspace, 'the Workspace');
 
