@@ -540,6 +540,7 @@ function pg_cart_saved_offer($path, $code)
  */
 function pg_cart_saved_page_path()
 {
+    pg_widget_load('express_order');
     return _eo_saved_cart_path(
         (isset($_GET['page']) && is_string($_GET['page'])) ? $_GET['page'] : '',
         (string) ($_SERVER['REQUEST_URI'] ?? ''),
