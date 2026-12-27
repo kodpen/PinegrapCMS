@@ -24549,6 +24549,18 @@
                         done.appendChild(see);
                     }
 
+                    // The document it made, by its name to who may open it.
+                    if (change.made) {
+                        var made = el(change.made.url ? 'a' : 'span', '', change.made.text);
+
+                        if (change.made.url) {
+                            made.href = change.made.url;
+                        }
+
+                        done.appendChild(document.createTextNode((change.flow_id || change.decision_id) ? '\u00A0· ' : ''));
+                        done.appendChild(made);
+                    }
+
                     card.appendChild(done);
 
                     (change.chosen || []).forEach(function (line) {

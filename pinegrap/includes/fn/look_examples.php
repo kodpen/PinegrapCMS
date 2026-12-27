@@ -902,6 +902,15 @@ function pg_look_examples_talk_samples($now)
     $later['steps'] = ws_talk_work_rows(array(array('tool' => 'propose_change', 'ok' => true)));
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
+    // An order's documents: named and linked for who may open them, by their
+    // kind alone for the others.
+    foreach (array(
+        array(10, lang('Issue the Invoice'), array('text' => lang(array('string' => 'Invoice {var:1}', 'vars' => 'SAT2026000000012')), 'url' => '#')),
+        array(11, lang('Issue the Delivery Note'), array('text' => lang('Delivery Note'), 'url' => '')),
+    ) as $made) {
+        $later['cards'][] = $change($made[0], lang(array('string' => 'Order #{var:1}', 'vars' => '1707')), array(), array('type' => 'order', 'type_label' => lang('Order'), 'icon' => 'bi-bag', 'action' => 'invoice', 'action_label' => $made[1], 'status' => 'applied', 'decided' => pg_short_time_text($now - 110, 'time'), 'made' => $made[2]));
+    }
+
     $later['bulk'] = ws_talk_bulk($later['cards']);
 
     // The other kinds of the frame (pg_assistant_ask.js), waiting and one

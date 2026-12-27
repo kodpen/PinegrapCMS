@@ -250,8 +250,8 @@ function test_assistant_ask_cards_decided_fold()
 		pg_assert_same(0, $card['press'], $kind . ': nothing to press in it');
 	}
 
-	pg_assert_contains('Mug · Applied by Ada · 15:24 · Undo', $drawn['done']['change']['line']);
-	pg_assert_contains('Home · Applied by Ada · 15:24 · Undo', $drawn['done']['design']['line']);
+	pg_assert_contains("Mug · Applied by Ada · 15:24\u{00A0}· Undo", $drawn['done']['change']['line']);
+	pg_assert_contains("Home · Applied by Ada · 15:24\u{00A0}· Undo", $drawn['done']['design']['line']);
 	pg_assert_contains('Opened as T-12 by Ada', $drawn['done']['task']['line']);
 	pg_assert_contains('Opened as a flow by Ada · 15:24', $drawn['done']['flow']['line']);
 	pg_assert_contains('Take it back', $drawn['done']['leave']['line']);

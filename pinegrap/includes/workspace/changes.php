@@ -5098,6 +5098,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
     $types = ws_change_types();
     $people_ids = array();
     $tokens = array();
+    $documents = array();
     // The new records they name (change_new.php).
     $new_cards = ws_change_new_cards($rows);
     $rows = $new_cards['rows'];
@@ -5129,6 +5130,17 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         if (((int) $row['record_id'] > 0) && ($types[$row['record_type']]['tag'] !== '')) {
             $tokens[] = array('type' => $types[$row['record_type']]['tag'], 'id' => (int) $row['record_id']);
+        }
+
+        // The document it made (change_made.php).
+        if (in_array((string) $row['record_type'], array('order', 'erp_quote'), true) && ((string) $row['status'] === 'applied')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+            $made = ws_change_made($row);
+
+            if ($made) {
+                $documents[(int) $row['id']] = $made;
+                $tokens[] = $made;
+            }
         }
 
         // Claude may tag a person or a record in its reason.
@@ -5682,6 +5694,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'warning'      => $warning,
             'choices_html' => $choices_html,
             'chosen'       => $chosen,
+            // The document it made: its name and address, or its kind's word.
+            'made'         => isset($documents[(int) $row['id']]) ? ws_change_made_shown($documents[(int) $row['id']], $refs) : null,
             // Applied, no card offers an Undo (agent_tiers.php).
             'lasting'      => $pending && (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
@@ -6269,6 +6283,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         ws_change_choices_keep((int) $change['id'], $kept);
         $chosen = ws_change_choices_said($types[$type]['choices'], $kept);
         $warnings = array_merge($warnings, $set ? $chosen : array());
+    }
+
+    // The document it wrote is linked from its card; a chain keeps its steps'.
+    if (($chain === 0) && (isset($done['made']) || isset($done['invoice_id']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+        ws_change_made_keep((int) $change['id'], ws_change_made_by($type, $action, $done));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');

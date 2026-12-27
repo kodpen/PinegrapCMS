@@ -855,6 +855,10 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
+        // What the decided line says before the name, where a name alone does
+        // not tell what was done, and the document it made (change_made.php).
+        'did'         => in_array($action, array('update', 'create', 'bulk', 'run', 'draft'), true) ? '' : (string) ($change['action_label'] ?? ''),
+        'made'        => (($status === 'applied') && is_array($change['made'] ?? null)) ? $change['made'] : null,
         'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
         'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
         'take_out'    => ($pictures || $work) && !empty($bulk['take_out']),
