@@ -13074,6 +13074,7 @@
     "This agent has not passed its security test yet, so it cannot be the Site keeper.": "Bu ajan güvenlik sınavını henüz geçmedi; bu yüzden Site bekçisi olamaz.",
     "This agent is knocked on a routine and also reads its requests itself, so every request starts a second session. Choose the poll door or stop the session that polls.": "Bu ajan için site bir rutinin kapısını çalıyor, ama ajan isteklerini kendisi de okuyor; bu yüzden her istek ikinci bir oturum başlatıyor. Yoklama kapısını seçin ya da istekleri okuyan oturumu durdurun.",
     "This agent is not active.": "Bu ajan etkin değil.",
+    "This agent is not the Site keeper.": "Bu ajan Site bekçisi değil.",
     "This agent is the Site keeper, which works only on what it is asked. Choose another assistant for the Site keeper first.": "Bu ajan Site bekçisi; Site bekçisi yalnızca kendisinden istenen iş üzerinde çalışır. Önce Site bekçisi için başka bir asistan seçin.",
     "This agent may set its own door.": "Bu ajan kendi kapısını ayarlayabilir.",
     "This also closes {var:1} open request{suffix:1}: {var:2}.": "Bununla {var:1} açık istek de kapanır: {var:2}.",

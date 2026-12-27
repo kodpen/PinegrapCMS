@@ -543,6 +543,12 @@ function ws_assist_api_gate($job, $route, $params, $keeps = true)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
     $keeper = ws_keeper_outside_is($job);
 
+    // The keeper's notebook and single wakes: each asks for itself
+    // (api_site_keeper_run.php).
+    if ($keeper && (strpos($route_id, 'workspace.agent_keeper.') === 0)) {
+        return;
+    }
+
     // The job reads itself (a question answered, its proposals decided);
     // any other job is a record of no kind and refused below.
     $path = isset($route['path_values']) ? (array) $route['path_values'] : (array) $params;

@@ -385,6 +385,10 @@ function ws_openapi_objects()
         'WorkspacePersonCardClock'      => 'ws_api_person_card_clock_schema',
         'WorkspaceAiAllowance'          => 'ws_api_ai_allowance_schema',
         'WorkspaceSiteKeeper'           => 'ws_api_site_keeper_schema',
+        'WorkspaceKeeperDuties'         => 'ws_api_keeper_duties_schema',
+        'WorkspaceKeeperDuty'           => 'ws_api_keeper_duty_schema',
+        'WorkspaceKeeperNotebook'       => 'ws_api_keeper_notebook_schema',
+        'WorkspaceKeeperSaid'           => 'ws_api_keeper_said_schema',
         'WorkspaceRecordHit'            => 'ws_api_record_hit_schema',
         'WorkspacePostHome'             => 'ws_api_post_home_schema',
         'WorkspacePostDraft'            => 'ws_api_post_draft_schema',
@@ -4015,7 +4019,7 @@ function ws_api_routes()
     // (api_share_links.php), and what is left of the day's AI tokens
     // (api_ai_allowance.php), and the Site keeper's record
     // (api_site_keeper.php).
-    return ws_api_routes_for_request(array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes(), ws_site_keeper_api_routes()));
+    return ws_api_routes_for_request(array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes(), ws_site_keeper_api_routes(), ws_keeper_run_api_routes()));
 }
 
 /**
