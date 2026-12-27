@@ -113,6 +113,12 @@ function test_ws_ai_standing_each_kind_is_proposed_once_through_the_tool()
 		$state = array('seen' => array());
 		$told = _ai_standing_propose($type, $action, ws_ai_standing_id($type) ? 0 : 7, $field, $state);
 
+		// The memory has tools of its own, and the change tool names them.
+		if ($type === 'memory_record') {
+			pg_assert_contains('correct_memory', (string) ($told['error'] ?? ''), $type);
+			continue;
+		}
+
 		if (strpos((string) ($told['error'] ?? ''), 'Do not guess ids') === false) {
 			$proposed[] = $type;
 		}
