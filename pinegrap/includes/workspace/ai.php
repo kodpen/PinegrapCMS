@@ -2310,7 +2310,7 @@ function ws_ai_step($row)
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
 
         // A search of every kind may answer with a note.
-        if (($name === 'search_records') && (strpos((string) json_encode($result), '<#note:') !== false)) {
+        if (($name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
             $state['read_private'] = 1;
             ws_content_rules_private_read((int) $row['id'], true);
         }
