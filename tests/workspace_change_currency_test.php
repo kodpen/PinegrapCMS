@@ -160,7 +160,7 @@ function test_change_currency_converts()
 	$done = change_currency_test_run(array('do' => 'apply', 'changes' => array(
 		array('type' => 'gift_card', 'action' => 'create', 'fields' => array('amount' => 30000), 'currency' => 'TRY'),
 		array('type' => 'offer', 'action' => 'create', 'fields' => array('conditions' => array(array('type' => 'subtotal', 'amount' => 50000)), 'actions' => '[{"type":"discount_order","amount":500},{"type":"discount_shipping","percentage":100}]'), 'currency' => array('conditions' => 'TRY')),
-		array('type' => 'shipping_method', 'action' => 'create', 'fields' => array('base_rates' => array('0: 5160', '75000: 0'), 'item_rate' => '5160'), 'currency' => 'try'),
+		array('type' => 'shipping_method', 'action' => 'create', 'fields' => array('base_rates' => array('0: 5160', '75000: 0'), 'item_rate' => '5160'), 'currency' => 'TL'),
 		array('type' => 'variant_set', 'action' => 'create', 'fields' => array('variants' => array(array('name' => 'A', 'price' => 51604, 'compare_at_price' => 103208)), 'price_rules' => array(array('attribute' => 'Size', 'mode' => 'adjust', 'options' => array(array('option' => 'M', 'amount' => -5160))))), 'currency' => 'TRY'),
 		array('type' => 'gift_card', 'action' => 'create', 'fields' => array('amount' => 30000), 'currency' => 'USD'),
 		array('type' => 'gift_card', 'action' => 'create', 'fields' => array('amount' => 30000), 'currency' => 'JPY'),

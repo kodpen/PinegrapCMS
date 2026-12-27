@@ -354,7 +354,9 @@ function ws_change_currency_said($sent, $names, $type = '')
 
     foreach (is_array($sent) ? ws_change_fields_keyed($type, $sent) : array_fill_keys($names, $sent) as $name => $code) {
         if (is_scalar($code) && (trim((string) $code) !== '') && in_array((string) $name, array_map('strval', $names), true)) {
-            $out[(string) $name] = strtoupper(trim((string) $code));
+            // "TL" and "₺" for TRY, as people write it.
+            $code = trim((string) $code);
+            $out[(string) $name] = pg_order_currency_code($code) ?: (ws_change_currency_spoken()[mb_strtolower($code)][0] ?? strtoupper($code));
         }
     }
 
