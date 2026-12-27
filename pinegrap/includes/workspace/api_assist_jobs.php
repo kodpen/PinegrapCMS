@@ -271,7 +271,22 @@ function ws_assist_api_scope($route, $params)
     }
 
     ws_assist_api_job($job);
+    ws_assist_api_gate($job, $route, $params);
+}
 
+/**
+ * What a call of a job reaches: it reads the kinds its box allows and
+ * writes through its own route. Asked of a call with the job's token and
+ * of one of Claude's that names the job's request instead
+ * (ws_api_claude_job_stop()).
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $route
+ * @param array $params its values, validated
+ * @param bool  $keeps  a record read by its id becomes an item of the job
+ */
+function ws_assist_api_gate($job, $route, $params, $keeps = true)
+{
     $route_id = (string) ($route['id'] ?? '');
 
     // Each change of the job's own route meets the gate there.
@@ -299,7 +314,7 @@ function ws_assist_api_scope($route, $params)
 
     // A record read by its id is an item of the job, as the job's own
     // read_record tool makes it (ws_assist_tool_run()).
-    if ($record[1] > 0) {
+    if ($keeps && ($record[1] > 0)) {
         $ref = ws_assist_record_ref(ws_ai_viewer((int) $job['actor_id']), $record[0], $record[1]);
         $title = $ref ? (string) $ref['label'] : '';
         $item = ws_assist_item($job, $record[0], $record[1], $title);

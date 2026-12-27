@@ -715,10 +715,16 @@ function ws_api_claude_reader($viewer)
 function ws_api_claude_asker_stop($route, $params)
 {
     $named = ws_api_claude_request_named();
+    ws_api_claude_job_stop($route, $params, $named);
 
     if ($route['method'] === 'GET') {
         ws_api_claude_asker_reads($route, $named);
 
+        return;
+    }
+
+    // A job's changes are asked of its gate for the person it runs for.
+    if ($route['id'] === 'workspace.assist_jobs.changes.propose') {
         return;
     }
 
@@ -744,12 +750,53 @@ function ws_api_claude_asker_stop($route, $params)
 }
 
 /**
+ * The number of a flow job's request reaches what the job's token does: a
+ * call that names it and carries no token passes the job's gate, so a kind
+ * its box has switched off stays closed either way. The routes of the
+ * request itself are called without the token and keep their own rules.
+ *
+ * @param array $route
+ * @param array $params the validated input
+ * @param int   $named  ws_api_claude_request_named()
+ */
+function ws_api_claude_job_stop($route, $params, $named)
+{
+    if (($named <= 0) || (strpos((string) $route['path'], '/workspace/claude/') === 0) || !ws_api_is_claude()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+
+    if (ws_assist_api_job()) {
+        return;
+    }
+
+    $row = db_item("SELECT assist_job_id, note_text FROM ws_ai_requests WHERE id = '" . (int) $named . "' AND assist_job_id > 0" . ws_claude_only());
+
+    if (!is_array($row)) {
+        return;
+    }
+
+    // Closed or held by somebody else: answered as any such number.
+    ws_api_claude_read_place($named, (int) (api_current_app()['owner']['id'] ?? 0), $route['method'] !== 'GET');
+    $job = ws_assist_job((int) $row['assist_job_id']);
+
+    if (!$job || !ws_assist_job_token_open((string) $job['status'])) {
+        api_fail(403, 'job_ended', lang('The job this token was given for has ended.'));
+    }
+
+    // A review of a job's changes looks at them and works on no record.
+    ws_assist_api_gate($job, $route, $params, !ws_assist_second_is($row));
+}
+
+/**
  * A read of the site's records - an order, a customer, an invoice, a report
  * - made for a request asks both rights as well: the key's permissions,
  * capped by what the person who asked may do, and their rows, as it runs as
  * them. The Workspace's own reads are narrowed to the request's place
  * instead (ws_api_claude_reader()); a route with a request of its own keeps
- * its rule.
+ * its rule. A flow job's token names its request, and the read runs as the
+ * person the job is for.
  *
  * @param array $route
  * @param int   $named ws_api_claude_request_named()
@@ -761,12 +808,15 @@ function ws_api_claude_asker_reads($route, $named)
         return;
     }
 
-    if ($named <= 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    $job = ws_assist_api_job();
+
+    if (($named <= 0) && !$job) {
         return;
     }
 
     $app = api_current_app();
-    $asker_id = ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
+    $asker_id = $job ? (int) $job['actor_id'] : ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
 
     if (($asker_id <= 0) || ($asker_id === (int) ($app['owner']['id'] ?? 0))) {
         return;
@@ -878,13 +928,30 @@ function ws_api_claude_unnamed_place()
 }
 
 /**
- * The request a general call of Claude's names, 0 for none.
+ * The request a general call of Claude's names, 0 for none. The token of a
+ * flow's job names the job's open request.
  *
  * @return int
  */
 function ws_api_claude_request_named()
 {
-    return (int) (api_request_input()['request'] ?? 0);
+    static $of_job = array();
+
+    $named = (int) (api_request_input()['request'] ?? 0);
+
+    if (($named > 0) || !ws_api_is_claude()) {
+        return $named;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    $job_id = (int) (ws_assist_api_job()['id'] ?? 0);
+
+    if (($job_id > 0) && !isset($of_job[$job_id])) {
+        $of_job[$job_id] = (int) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only()
+            . " ORDER BY status = 'running' DESC, id DESC LIMIT 1");
+    }
+
+    return ($job_id > 0) ? $of_job[$job_id] : $named;
 }
 
 /**

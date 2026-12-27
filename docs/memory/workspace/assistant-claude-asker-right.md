@@ -13,6 +13,7 @@ description: A write of Claude's, and a read of the site's records for a request
 
 ## And a read of the site's records?
 - Orders, customers, invoices, reports, pages, users: for a call that names a request (`request=<id>`) the key's permissions are capped by the asker's rights (`api_effective_scopes()`) and the read runs as them, so rights that go by row (contact groups, folders, forms) hold too: `ws_api_claude_asker_reads()`, from the router, the MCP tools and each entry of `POST /batch`.
+- A flow job's token names the job's open request (`ws_api_claude_request_named()`), and the read runs as the person the job is for. The number alone passes the job's gate too (workspace-flows-assist-job-scope.md); its changes ask that gate, not a rehearsal.
 - A read that names no request keeps the key's permissions, as for any application.
 - No route and no MCP tool lists the parameter there, as with an assistant job's token; the routine's instructions name it. The Workspace's own reads are narrowed to the request's place instead.
 - The owner of Claude's application is taken to be of the staff: rows only the asker reaches are not hidden from a read for them.
