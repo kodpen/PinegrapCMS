@@ -250,6 +250,8 @@ function mp_products_respond($payload, $status = 200) {
 
 	if ($mp_products_session !== null) {
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
 		pg_session_settle($mp_products_session);
 
 	}

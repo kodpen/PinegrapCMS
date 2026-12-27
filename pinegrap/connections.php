@@ -54,6 +54,7 @@ function connections_after_write($location) {
 	// A write that asked a service let the session go; its messages are
 	// stored before the redirect.
 	if ($connections_session !== null) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
 		pg_session_settle($connections_session);
 	}
 
