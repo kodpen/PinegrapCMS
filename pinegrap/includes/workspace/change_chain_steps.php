@@ -475,6 +475,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
     $moves = array();
     $abouts = array();
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+    $bookings = ws_booking_chain_cancelled($asker, $chain);
 
     foreach ($chain as $index => $item) {
         $position = $index + 1;
@@ -547,6 +549,12 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 }
             }
 
+            $apart = $bookings ? ws_booking_chain_refusal($asker, $item, $bookings) : '';
+
+            if ($apart !== '') {
+                return $refuse($at . $apart);
+            }
+
             $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()),
                 $moves[$type . ':' . (int) ($item['id'] ?? 0)]['left'] ?? array());
 
@@ -555,6 +563,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             }
 
             $row = $checked['rows'][0];
+            $row['fields'] = $bookings ? ws_booking_chain_fields($type, $row, $position, $bookings) : $row['fields'];
             $record = ($row['record_id'] > 0) ? ws_change_record($type, (int) $row['record_id']) : null;
 
             if (isset($row['waits'])) {

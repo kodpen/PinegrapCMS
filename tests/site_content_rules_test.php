@@ -159,7 +159,7 @@ function test_site_content_rules_every_kind_placed()
 	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'file', 'offer', 'task', 'task_note', 'task_file', 'note',
 		'review_date', 'record_review_date', 'comment', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
-		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
+		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
 		'memory', 'memory_record', 'mail_reply', 'mail_state', 'channel_file', 'message_file', 'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover',
 		'task_time', 'task_timer', 'board_column', 'board_statuses', 'board_field', 'board_import', 'message_mark', 'message_task', 'approval', 'note_keep', 'note_copy',
@@ -362,19 +362,111 @@ function test_site_content_rules_example_lines()
 	pg_assert_contains(h(lang('It is sent to the assistants\' providers: do not write a password or anything secret here.')), $card);
 }
 
-// A flow's job is judged by what it read, and its box says beforehand when a
-// text of it may wait.
+// The mark a job's change gets, stored with no request open unless given.
+function _site_content_rules_stamp($job, $request = array(), $row = array())
+{
+	if (!function_exists('PgTestRulesJob\\ws_content_rules_stamp')) {
+		$own = '
+			class S { public static $job; }
+			function ws_assist_job($id) { return S::$job; }
+			function ws_channel($id) { return array("id" => $id, "kind" => "private"); }
+			function ws_channel_is_thread($channel) { return false; }
+			function ws_content_rules() { return "Rules"; }
+		';
+		eval('namespace PgTestRulesJob;' . $own . implode("\n", pg_test_functions_followed(array('ws_content_rules_stamp'), $own)));
+	}
+
+	\PgTestRulesJob\S::$job = $job + array('config' => '{}');
+
+	return (int) (\PgTestRulesJob\ws_content_rules_stamp($request + array('id' => 0, 'channel_id' => 3, 'assist_job_id' => 7),
+		$row + array('type' => 'product', 'action' => 'update', 'fields' => array(array('name' => 'full_description', 'to' => 'x')), 'snapshot' => array('title' => 'x')))['rules_wait'] ?? 0);
+}
+
+function test_site_content_rules_the_mark_is_the_jobs()
+{
+	$read = '{"areas":{},"read_private":1}';
+
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai')), 'nothing private was read');
+	pg_assert_same(1, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read)), 'read in an earlier step or call, with no request open');
+	pg_assert_same(1, _site_content_rules_stamp(array('assistant' => 'model:4', 'config' => $read), array('id' => 987011, 'agent' => 'model:4')), 'by another request of the job');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('type' => 'order')), 'no kind visitors read');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('fields' => array(array('name' => 'price', 'to' => 5)))), 'a price is no text');
+	pg_assert_same(2, _site_content_rules_stamp(array('assistant' => 'agent:4')), 'what an application\'s agent reads with its own key is not seen');
+	pg_assert_same(2, _site_content_rules_stamp(array('assistant' => 'claude')), 'nor what Claude reads');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'agent:4'), array(), array('fields' => array(array('name' => 'price', 'to' => 5)))), 'its price goes on as before');
+	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'mcp:4')), 'an MCP agent\'s job reads nothing here');
+}
+
+function test_site_content_rules_what_marks_a_job()
+{
+	foreach (array(array('list_mail', array()), array('search_messages', array('channel' => '#open')), array('read_module', array('kind' => 'memory')), array('read_file', array('id' => 4)), array('view_image', array('id' => 4))) as $call) {
+		pg_assert_true(ws_content_rules_job_read_is($call[0], $call[1], array('ok' => true)), $call[0]);
+		pg_assert_false(ws_content_rules_job_read_is($call[0], $call[1], array('error' => 'Outside the job\'s permission')), $call[0] . ', refused');
+	}
+
+	pg_assert_true(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#note:4>')))), 'a search that found a note');
+	pg_assert_false(ws_content_rules_job_read_is('search_records', array('type' => 'all'), array('results' => array(array('tag' => '<#product:4>')))));
+	pg_assert_false(ws_content_rules_job_read_is('read_record', array('type' => 'product'), array('name' => 'Mug')));
+	pg_assert_true(ws_content_rules_job_private(array('config' => '{"read_private":1}')));
+	pg_assert_false(ws_content_rules_job_private(array('config' => '')));
+
+	// A job's tool answers before the line that marks a talk's read.
+	pg_assert_contains('ws_content_rules_job_read($row, $state, $name, $call[\'args\'], $result);', pg_test_function_source('ws_ai_step'), 'asked of every answer');
+}
+
+// A note kept after a private read marks the jobs that are handed it.
+function test_site_content_rules_a_kept_note_carries_the_mark()
+{
+	$own = '
+		class S { public static $config; public static $sql; }
+		function ws_assist_config_change($id, $change) { S::$config = $change(S::$config); return true; }
+		function db_value($sql) { S::$sql = $sql; return 3; }
+		function e($text) { return addslashes($text); }
+	';
+	eval('namespace PgTestRulesNote;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_notes_carry', 'ws_assist_notes_private'), $own)));
+
+	\PgTestRulesNote\S::$config = array('mode' => 'single');
+	\PgTestRulesNote\ws_assist_notes_carry(5);
+	pg_assert_same(array('mode' => 'single'), \PgTestRulesNote\S::$config, 'nothing private was read');
+	\PgTestRulesNote\S::$config = array('mode' => 'single', 'read_private' => 1);
+	\PgTestRulesNote\ws_assist_notes_carry(5);
+	pg_assert_same(1, \PgTestRulesNote\S::$config['note_private']);
+
+	pg_assert_true(\PgTestRulesNote\ws_assist_notes_private(array('id' => 9, 'flow_id' => 2, 'node_id' => 'n2'), array('created_at' => 100)));
+	pg_assert_contains("updated_at >= '100'", \PgTestRulesNote\S::$sql, 'an entry made again starts without it');
+	pg_assert_contains('LIKE \'%"note_private":1%\'', \PgTestRulesNote\S::$sql);
+	pg_assert_contains('ws_content_rules_job_mark((int) $job[\'id\']);', pg_test_function_source('ws_assist_notes_with'), 'where the notes are handed over');
+}
+
+// The card says why, where the box would have applied it.
+function test_site_content_rules_the_card_says_why()
+{
+	$own = '
+		class S { public static $level; }
+		function lang($text) { return $text; }
+		function ws_assist_job($id) { return array("id" => $id); }
+		function ws_assist_job_settings($job) { return array("areas" => array()); }
+		function ws_assist_area_level($areas, $type, $action) { return S::$level; }
+	';
+	eval('namespace PgTestRulesCard;' . $own . implode("\n", pg_test_functions_followed(array('ws_content_rules_card_says'), $own)));
+	$says = function ($snapshot, $level = 'apply', $job = 7) {
+		\PgTestRulesCard\S::$level = $level;
+
+		return \PgTestRulesCard\ws_content_rules_card_says(array('assist_job_id' => $job, 'record_type' => 'product', 'action' => 'update', 'snapshot' => $snapshot));
+	};
+
+	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
+	pg_assert_contains('what this assistant read outside the job is not seen here', $says('{"rules_wait":2}'));
+	pg_assert_same('', $says('{"title":"x"}'), 'not marked');
+	pg_assert_same('', $says('{"rules_wait":1}', 'propose'), 'a box that proposes waits anyway');
+	pg_assert_same('', $says('{"rules_wait":2}', 'apply', 0), 'no job');
+}
+
+// A flow's box says beforehand when a text of it may wait.
 function test_site_content_rules_flow_box()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_areas.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
-
-	// An assistant outside the site reads in a job by the token's routes.
-	foreach (ws_assist_api_record_routes() as $prefix => $record) {
-		pg_assert_false(ws_content_rules_private_call('read_record', array('type' => $record[0])), 'a job\'s token opens nothing private: ' . $prefix . '. When it does, the read has to mark the job\'s changes (ws_content_rules_stamp())');
-	}
-
-	pg_assert_contains("(int) (\$request['assist_job_id'] ?? 0) === 0) && (\$agent !== 'ai')", pg_test_function_source('ws_content_rules_stamp'), 'so it does not wait for being outside');
 
 	$box = function ($assistant, $areas) {
 		return array('assistant' => $assistant, 'areas' => $areas + array('workspace' => 'read'));
@@ -385,5 +477,8 @@ function test_site_content_rules_flow_box()
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply', 'workspace' => 'off')), 'apply'), 'the Workspace is off');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'propose'), 'the site applies nothing by itself');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'propose', 'redirects' => 'apply')), 'apply'), 'what it applies is no content');
-	pg_assert_false(ws_content_rules_box_may_wait($box('claude', array('records' => 'apply')), 'apply'), 'Claude reads none of it in a job');
+	pg_assert_true(ws_content_rules_box_may_wait($box('claude', array('records' => 'apply', 'workspace' => 'off')), 'apply'), 'what Claude reads outside the job is not seen');
+	pg_assert_true(ws_content_rules_box_may_wait($box('agent:3', array('records' => 'apply')), 'apply'), 'nor what an application\'s agent reads');
+	pg_assert_false(ws_content_rules_box_may_wait($box('claude', array('redirects' => 'apply')), 'apply'), 'what it applies is no content');
+	pg_assert_false(ws_content_rules_box_may_wait($box('mcp:3', array('records' => 'apply')), 'apply'), 'an MCP agent reads nothing here');
 }

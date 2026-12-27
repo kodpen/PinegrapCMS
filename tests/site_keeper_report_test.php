@@ -1,0 +1,332 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the Site keeper's report (includes/workspace/site_keeper_report.php):
+ * who gets a mail and in which language, what it may say, that a matter is
+ * told once a day by the operations alerts' rule, and the quiet hours. The
+ * mail and the database are stand-ins; the alerts' record is a file of the
+ * test's own.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+require_once(__DIR__ . '/helpers/php_run.php');
+
+/**
+ * Runs $script with the real report and alert files. $keeper has two
+ * addresses, ada@ of a team member and out@ of nobody; $mails is what went
+ * out, $mail_works whether a mail is taken, $noon a moment of the day.
+ *
+ * @param string $script fills $out
+ * @return mixed $out, null where PHP cannot be started again
+ */
+function site_keeper_report_test_run($script)
+{
+	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);' . "\n" . <<<'PHP'
+foreach (array('URL_SCHEME' => 'https://', 'HOSTNAME_SETTING' => 'shop.example', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'EMAIL_ADDRESS' => 'site@shop.example',
+	'ORGANIZATION_NAME' => 'Shop', 'TIMEZONE' => 'Europe/Berlin') as $name => $value) { define($name, $value); }
+date_default_timezone_set('Europe/Berlin');
+$noon = mktime(12, 0, 0, 3, 10, 2026); $mails = array(); $mail_works = true; $said = 'none'; $asked = array(); $config = array(); $rows = array();
+$state_file = tempnam(sys_get_temp_dir(), 'pgkeep');
+register_shutdown_function(function () use ($state_file) { @unlink($state_file); });
+function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\d)\}/', function ($m) use ($text) { return ((array) $text['vars'])[$m[1] - 1]; }, $text['string'] ?? '') : $text; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function e($text) { return $text; }
+function escape($text) { return $text; }
+function in_words($language, $build) { $was = $GLOBALS['said']; $GLOBALS['said'] = $language; try { return $build(); } finally { $GLOBALS['said'] = $was; } }
+function pg_staff_lang($build) { return in_words('panel', $build); }
+function pg_site_lang($build) { return in_words('site', $build); }
+function pg_guest_page_html_attrs() { return ' lang="' . $GLOBALS['said'] . '"'; }
+function pg_format_number($number, $places = 2) { return number_format($number, $places, ',', '.'); }
+function pg_email_one_spelling($address) { return $address; }
+function pg_email_address_sql($column, $address) { return $address; }
+function pg_user_enabled_sql() { return ''; }
+function ws_is_team_member($id) { return (int) $id === 7; }
+function db_values($sql) { return (strpos($sql, 'ada@') !== false) ? array('7') : ((strpos($sql, 'member@') !== false) ? array('8') : array()); }
+function pg_hosted() { return false; }
+function pg_base_move_sale_url() { return ''; }
+function create_notification($row) { $GLOBALS['bell'][] = $row; return 1; }
+function log_activity($line, $who = '') { $GLOBALS['log'][] = $line; }
+function db_value($sql) { return 0; }
+function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
+function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
+function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
+function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
+function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
+function ws_scheduled_draft_addresses($list) { return array_values(array_unique(array_filter((array) $list, function ($a) { return is_string($a) && filter_var($a, FILTER_VALIDATE_EMAIL); }))); }
+require $pg_dir . '/includes/fn/quiet_hours.php';
+eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOBALS["state_file"]', substr((string) file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'), 5)));
+foreach (array('site_keeper', 'site_keeper_plan', 'site_keeper_report') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
+$both = array('ada@shop.example', 'out@else.example');
+$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('allowed' => array('report_to' => $both)));
+$failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
+$out = array();
+PHP
+		. "\n" . $script . "\n" . 'echo json_encode($out);');
+
+	if ($ran !== null) {
+		pg_assert_false(is_array($ran) && isset($ran['error']), substr((string) ($ran['error'] ?? ''), 0, 900));
+	}
+
+	return $ran;
+}
+
+// Each reader's own language, the team member's the panel's; an order by its
+// number, the foot and one link to the panel.
+function test_site_keeper_report_goes_to_each_reader()
+{
+	$out = site_keeper_report_test_run('
+		$rows = array(array("id" => 41, "order_number" => "1041"));
+		$out["done"] = ws_keeper_tell_now($keeper, array("saw" => array($failed(41)), "did" => array(array("code" => "nothing")), "waits" => array(array("code" => "look", "type" => "order", "id" => 41))), 0, $noon);
+		$out["mails"] = $mails;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('sent' => true, 'why' => ''), $out['done']);
+	pg_assert_same(array(array('ada@shop.example'), array('out@else.example')), array_column($out['mails'], 'to'));
+	pg_assert_contains('lang="panel"', $out['mails'][0]['body']);
+	pg_assert_contains('lang="site"', $out['mails'][1]['body']);
+	pg_assert_same('Shop: The payment of an order failed: Order 1041', $out['mails'][0]['subject']);
+	pg_assert_same(array('html', 'system', true), array($out['mails'][0]['format'], $out['mails'][0]['type'], $out['mails'][0]['queue']));
+
+	$body = $out['mails'][0]['body'];
+
+	foreach (array('What it saw', 'Changed nothing', 'What waits for you', 'Somebody has to look at it: Order 1041', 'A reply to this e-mail is not an order') as $words) {
+		pg_assert_contains($words, $body);
+	}
+
+	pg_assert_same(1, substr_count($body, 'href='));
+	pg_assert_contains('href="https://shop.example/pinegrap/settings_workspace_assistants.php"', $body);
+	pg_assert_false(strpos($body, '<form') !== false);
+}
+
+// Nothing but the site's codes, kinds and numbers reaches a mail.
+function test_site_keeper_report_holds_no_words_of_the_assistant()
+{
+	$out = site_keeper_report_test_run('
+		$rows = array(array("id" => 41, "order_number" => "1041"), array("id" => 42, "order_number" => ""));
+		ws_keeper_tell_now($keeper, array("duty" => "Jane Doe", "saw" => array(
+			$failed(41) + array("title" => "Jane Doe", "text" => "jane@home.example", "about" => "Jane Doe"), $failed(42),
+			array("code" => "Jane Doe"), array("code" => array("x")), "Jane Doe",
+			array("code" => "page_error", "type" => "Jane Doe", "id" => 5),
+			array("code" => "site_alert", "about" => "disk_low"), array("code" => "site_alert", "about" => "Jane Doe"),
+		), "did" => "Jane Doe"), 0, $noon);
+		$out["body"] = $mails[0]["subject"] . $mails[0]["body"];
+		$mails = array();
+		$out["empty"] = ws_keeper_tell_now($keeper, array("saw" => array(array("code" => "Jane Doe"))), 0, $noon);
+		$out["none"] = count($mails);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_false(stripos($out['body'], 'jane') !== false);
+	pg_assert_contains('The payment of an order failed (2): Order 1041, …', $out['body']);
+	pg_assert_contains('A page answers with an error</p>', $out['body']);
+	pg_assert_contains('The site raised an alert: Disk space is running out', $out['body']);
+	pg_assert_contains('More is in the panel: 4', $out['body']);
+	pg_assert_same(array('empty', 0), array($out['empty']['why'], $out['none']));
+}
+
+// Once a day a matter, another order beside it goes out alone, and a day
+// later it is told again.
+function test_site_keeper_report_tells_a_matter_once_a_day()
+{
+	$out = site_keeper_report_test_run('
+		$rows = array(array("id" => 41, "order_number" => "1041"), array("id" => 42, "order_number" => "1042"));
+		$tell = function ($ids, $at) use ($keeper, $failed) {
+			$GLOBALS["mails"] = array();
+			$done = ws_keeper_tell_now($keeper, array("saw" => array_map($failed, $ids), "waits" => array(array("code" => "look", "type" => "order", "id" => 41))), 0, $at);
+			return array($done["why"], array_map(function ($order) { return isset($GLOBALS["mails"][0]) ? substr_count($GLOBALS["mails"][0]["body"], $order) : 0; }, array("1041", "1042")));
+		};
+		$out[] = $tell(array(41), $noon); $out[] = $tell(array(41), $noon + 86399); $out[] = $tell(array(41, 42), $noon + 86399); $out[] = $tell(array(41), $noon + 86400);
+		$other = $keeper; $other["id"] = 4;
+		$out[] = ws_keeper_tell_now($other, array("saw" => array($failed(41))), 0, $noon + 86400)["why"];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('', array(2, 0)), array('told', array(0, 0)), array('', array(0, 1)), array('', array(2, 0)), ''), $out);
+}
+
+// A mail nobody took is tried again after an hour, not at the next tick.
+function test_site_keeper_report_tries_again_after_an_hour()
+{
+	$out = site_keeper_report_test_run('
+		$matter = array("saw" => array(array("code" => "stock_low", "type" => "product", "id" => 9)));
+		$mail_works = false;
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon)["why"];
+		$mail_works = true;
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 60)["why"];
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 3599)["why"];
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 3600)["why"];
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 7200)["why"];');
+
+	if ($out !== null) {
+		pg_assert_same(array('failed', 'told', 'told', '', 'told'), $out);
+	}
+}
+
+// Taken for one reader and refused for the other: the matter counts as told,
+// and the refused mail is kept once.
+function test_site_keeper_report_keeps_the_mail_one_reader_missed()
+{
+	$out = site_keeper_report_test_run('
+		$matter = array("saw" => array(array("code" => "stock_low")));
+		$mail_works = "out@else.example";
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon)["why"];
+		$out[] = array_map(function ($mail) { return array($mail["to"][0], $mail["keep_refused"]); }, $mails);
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 3600)["why"];');
+
+	if ($out !== null) {
+		pg_assert_same(array('', array(array('out@else.example', false), array('ada@shop.example', 'handed')), 'told'), $out);
+	}
+}
+
+// The operations alerts, whose rule is shared, send what they sent: one mail
+// a day with the same words, and a refused one is not told again.
+function test_site_keeper_report_leaves_the_alerts_mails_alone()
+{
+	$out = site_keeper_report_test_run('
+		foreach (array("OPS_ALERTS" => 1, "OPS_ALERT_EMAIL" => 1, "OPS_ALERT_RECIPIENTS" => "ops@shop.example") as $name => $value) { define($name, $value); }
+		$out["first"] = pg_ops_alert("disk_low", "2 GB left"); $out["again"] = pg_ops_alert("disk_low", "1 GB left");
+		$out["subjects"] = array(pg_ops_alert("disk_low", "a", "one")["sent"], pg_ops_alert("disk_low", "b", "one")["sent"], pg_ops_alert("disk_low", "c", "two")["sent"]);
+		$mail_works = false;
+		$out["refused"] = array(pg_ops_alert("mail_failures", "3")["email"], pg_ops_alert("mail_failures", "3")["sent"]);
+		$out["mail"] = $mails[0]; $out["rows"] = array(count($mails), count($bell), count($log));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('sent' => true, 'notification_id' => 1, 'email' => true), $out['first']);
+	pg_assert_same(array('sent' => false, 'notification_id' => 0, 'email' => false), $out['again']);
+	pg_assert_same(array(true, false, true), $out['subjects']);
+	pg_assert_same(array(false, false), $out['refused']);
+	pg_assert_same(array(3, 4, 4), $out['rows']);
+	pg_assert_same('The same alert is sent at most once a day while the problem lasts. Alerts are set under Site Settings › Updates and maintenance › Operations alerts.',
+		trim(preg_replace('/^.*Open it in the panel/s', '', html_entity_decode(strip_tags($out['mail']['body']), ENT_QUOTES, 'UTF-8'))));
+	unset($out['mail']['body']);
+	pg_assert_same(array('to' => array('ops@shop.example'), 'from_name' => 'Shop', 'from_email_address' => 'site@shop.example', 'subject' => 'Shop: Disk space is running out',
+		'format' => 'html', 'type' => 'system', 'queue' => true), $out['mail']);
+}
+
+// Only an address of the row that was allowed as well, and none by itself.
+function test_site_keeper_report_adds_no_address()
+{
+	$out = site_keeper_report_test_run('
+		$matter = array("saw" => array(array("code" => "stock_low")));
+		$out["outside"] = ws_keeper_tell_now($keeper, $matter, 0, $noon, "new@else.example");
+		$out["one"] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 3600, "out@else.example");
+		$out["to"] = array_column($mails, "to");
+		$none = $keeper; $none["id"] = 5; $none["permission"] = array();
+		$out["not_allowed_yet"] = array(ws_keeper_report_to($none), ws_keeper_tell_now($none, $matter, 0, $noon)["why"], ws_keeper_report_problem($none) !== "");
+		$none["permission"] = array("allowed" => array("report_to" => array("ada@shop.example"))); $none["report"]["to"][] = "late@else.example";
+		$out["both"] = array(ws_keeper_report_to($none), ws_keeper_report_problem($none));
+		$none["living"] = false;
+		$out["ended"] = array(ws_keeper_tell_now($none, $matter, 0, $noon)["why"], ws_keeper_report_problem($none));
+		$fresh = $keeper; $fresh["allowed_at"] = 0; $fresh["permission"] = array();
+		$out["fresh"] = ws_keeper_report_problem($fresh);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('sent' => false, 'why' => 'not_allowed'), $out['outside']);
+	pg_assert_same(array('sent' => true, 'why' => ''), $out['one']);
+	pg_assert_same(array(array('out@else.example')), $out['to']);
+	pg_assert_same(array(array(), 'no_address', true), $out['not_allowed_yet']);
+	pg_assert_same(array(array('ada@shop.example'), ''), $out['both']);
+	pg_assert_same(array('no_keeper', ''), $out['ended']);
+	pg_assert_same('', $out['fresh']);
+}
+
+// The trial week is said while it runs.
+function test_site_keeper_report_says_the_trial_week()
+{
+	$out = site_keeper_report_test_run('
+		foreach (array($noon + 60, $noon, 0) as $at => $until) {
+			$mails = array();
+			ws_keeper_tell_now($keeper, array("saw" => array(array("code" => "stock_low", "type" => "product", "id" => $at + 1))), $until, $noon);
+			$out[] = strpos($mails[0]["body"], "This is its trial week") !== false;
+		}');
+
+	if ($out !== null) {
+		pg_assert_same(array(true, false, false), $out);
+	}
+}
+
+// 22:00 to 08:00 while nobody set them; a customer's mail and a publication
+// wait, a report never does; a time set by an administrator, and none.
+function test_site_keeper_quiet_hours_hold_what_a_visitor_sees()
+{
+	$out = site_keeper_report_test_run('
+		$at = function ($hour, $minute = 0) { return mktime($hour, $minute, 0, 3, 10, 2026); };
+		$admin = array("id" => 1, "role" => 0, "member" => true); $manager = array("id" => 2, "role" => 2, "member" => true);
+		$out["night"] = array(ws_keeper_held_until("customer_mail", $at(23)) - $at(23), ws_keeper_held_until("publish", $at(3)) - $at(3), ws_keeper_held_until("report", $at(3)));
+		$out["edges"] = array(ws_keeper_held_until("publish", $at(21, 59)), ws_keeper_held_until("publish", $at(22)) > 0, ws_keeper_held_until("publish", $at(7, 59)) > 0, ws_keeper_held_until("publish", $at(8)));
+		$out["sent"] = ws_keeper_tell_now($keeper, array("saw" => array(array("code" => "stock_low"))), 0, $at(3))["sent"];
+		$out["refused"] = array(ws_keeper_quiet_save($manager, "", "")["ok"], ws_keeper_quiet_save($admin, "25:00", "08:00")["field"], $config);
+		$out["none"] = array(ws_keeper_quiet_save($admin, "", "")["ok"], ws_keeper_held_until("publish", $at(3)));
+		$out["day"] = array(ws_keeper_quiet_save($admin, "12:00", "13:00")["ok"], ws_keeper_held_until("publish", $at(12, 30)) - $at(12, 30), ws_keeper_held_until("publish", $at(3)));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(9 * 3600, 5 * 3600, 0), $out['night']);
+	pg_assert_same(array(0, true, true, 0), $out['edges']);
+	pg_assert_true($out['sent']);
+	pg_assert_same(array(false, 'start', array()), $out['refused']);
+	pg_assert_same(array(true, 0), $out['none']);
+	pg_assert_same(array(true, 1800, 0), $out['day']);
+}
+
+// Over the nights the clock changes they end at 08:00 on the site's clock.
+function test_site_keeper_quiet_hours_follow_the_clock_change()
+{
+	$zone = new DateTimeZone('Europe/Berlin');
+	$hours = ws_keeper_quiet_hours('');
+
+	foreach (array('2026-03-28' => 9, '2026-10-24' => 11, '2026-06-10' => 10) as $day => $long) {
+		$start = (new DateTime($day . ' 22:00', $zone))->getTimestamp();
+		pg_assert_same($start + $long * 3600, ws_keeper_quiet_until($hours, 'Europe/Berlin', $start), $day);
+	}
+}
+
+// The settings as they stand after anything was written into them.
+function test_site_keeper_report_settings_are_read_whole()
+{
+	pg_assert_same(array('to' => array(), 'every' => 'weekly', 'day' => 1, 'hour' => 8, 'channel_id' => 0), ws_keeper_report(null));
+	pg_assert_same(array('to' => array('a@shop.example'), 'every' => 'daily', 'day' => 7, 'hour' => 0, 'channel_id' => 12),
+		ws_keeper_report(array('to' => array('a@shop.example', 'nobody', array()), 'every' => 'daily', 'day' => '7', 'hour' => 0, 'channel_id' => '12', 'more' => 1)));
+	pg_assert_same(array('weekly', 1, 8, 0), array_slice(array_values(ws_keeper_report(array('every' => 'hourly', 'day' => 8, 'hour' => 24, 'channel_id' => -1))), 1));
+}
+
+// A duty is called what the person who allowed it called it.
+function test_site_keeper_report_names_the_allowed_duties()
+{
+	$plan = array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array(array('key' => 'a1', 'can' => true, 'name' => 'Watch the site', 'text' => 'x'), array('key' => 'a2', 'can' => true, 'text' => 'Follow the orders'), array('key' => 'a3', 'name' => 'Cannot')));
+
+	pg_assert_same(array('a1' => 'Watch the site', 'a2' => 'Follow the orders'), ws_keeper_report_duties(array('permission' => array('allowed' => $plan))));
+	pg_assert_same(array(), ws_keeper_report_duties(array('permission' => array())));
+}

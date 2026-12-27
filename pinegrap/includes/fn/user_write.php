@@ -716,8 +716,8 @@ function pg_user_doors_close($user_id)
 /**
  * Deletes an account and everything that is only its own: sign-in tokens,
  * second factor and passkeys, linked identities, connected accounts, the
- * doors and Workspace rows of pg_user_doors_close_queries(), the notes nobody
- * else reads, favourites, back-in-stock requests, access records, address
+ * doors and Workspace rows of pg_user_doors_close_queries(), its
+ * conversations with the assistants, the notes nobody else reads, favourites, back-in-stock requests, access records, address
  * book, messages and saved replies; open store credit is voided. The audit line keeps the row as it was. The caller has checked that the editor
  * reaches the account and that it is not the last administrator. It leaves
  * its Workspace channels as by leaving (ws_channels_user_deleted()).
@@ -796,6 +796,9 @@ function pg_user_delete($user_id, $editor_id = 0)
     if (pg_user_ws_load()) {
         // Its flows first: the channels it leaves are still named.
         $closed = ws_gone_flows_user_deleted($user_id, (int) $editor_id);
+        // Its conversations with the assistants, which nobody else reads.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+        pg_privacy_own_talks_erase(array($user_id), true);
         ws_channels_user_deleted($user_id, (int) $editor_id);
     }
 

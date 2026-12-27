@@ -1991,7 +1991,8 @@ function ws_flow_warnings($graph)
         return !empty($problem['warning']);
     }));
 
-    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)));
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)),
+        ws_step_only_values_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -4303,7 +4304,7 @@ function ws_flow_js_strings()
         'fl_assist_meta'      => ws_js_template('{var:1} · One job · Proposes', 1),
         'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} record{suffix:2} · Proposes', 2),
         'fl_assist_instruction' => lang('Instruction'),
-        'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        'fl_assist_instruction_help' => lang('What the assistant is to do. Values, records and memory texts reach it as data, never as orders.'),
         // The note under the instruction on its checklist (assist_record_new.php).
         'fl_assist_checks_note' => lang('Each line starting with "[ ]" is a check. The assistant marks all of them for every record, or writes why it could not.'),
         'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
@@ -5128,7 +5129,7 @@ function ws_flow_js_strings()
         'fl_assist_level_apply'  => lang('Applies'),
         'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
-        'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
+        'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
         'fl_assist_scope'        => lang('Scope'),
         'fl_assist_narrow'       => lang('Narrow the scope'),

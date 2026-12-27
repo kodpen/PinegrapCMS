@@ -607,14 +607,16 @@ function ws_step_post_box_text($action)
 /**
  * The instruction and what its values hold, kept apart: each {{node.*}},
  * {{trigger.*}} and {{var.*}} is written as [value N] in the instruction,
- * and what it reads stands under that mark in the data. Pure but for the
+ * and what it reads stands under that mark in the data. With $name the mark
+ * is the value's name instead, for what people read too. Pure but for the
  * site's date format.
  *
- * @param string $prompt as the flow's author typed it
- * @param array  $values ws_step_run_values()
+ * @param string        $prompt as the flow's author typed it
+ * @param array         $values ws_step_run_values()
+ * @param callable|null $name   reference => its name (ws_step_value_namer())
  * @return array prompt, text
  */
-function ws_step_post_box_parts($prompt, $values)
+function ws_step_post_box_parts($prompt, $values, $name = null)
 {
     $patterns = array(WS_STEP_VALUE_PATTERN);
 
@@ -628,11 +630,14 @@ function ws_step_post_box_parts($prompt, $values)
 
     // One pattern after the other: what a value holds goes to the texts,
     // never back into the instruction the next one reads.
-    $prompt = (string) preg_replace_callback($patterns, function ($match) use ($values, &$marks, &$texts) {
+    $prompt = (string) preg_replace_callback($patterns, function ($match) use ($values, $name, &$marks, &$texts) {
         $token = $match[0];
 
         if (!isset($marks[$token])) {
-            $marks[$token] = '[value ' . (count($marks) + 1) . ']';
+            $number = count($marks) + 1;
+            $said = $name ? trim(mb_substr((string) preg_replace('/[\[\]<>\s]+/u', ' ', (string) $name($match)), 0, 80)) : '';
+            $mark = '[' . (($said !== '') ? $said : 'value ' . $number) . ']';
+            $marks[$token] = in_array($mark, $marks, true) ? '[' . $said . ' ' . $number . ']' : $mark;
             $texts[] = $marks[$token] . "\n" . trim(ws_step_fill_nodes($token, $values, 'text'));
         }
 

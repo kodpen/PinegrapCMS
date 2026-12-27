@@ -88,7 +88,8 @@ function pg_user_left_behind_queries($user_id, $workspace)
  *
  * @param int $user_id
  * @return int[] bookings, visits, flows, waiting, campaigns, tasks, keys,
- *               notes, tables, named (running flows of other people that
+ *               notes, tables, talks (conversations with the assistants),
+ *               named (running flows of other people that
  *               name the person)
  */
 function pg_user_left_behind($user_id)
@@ -104,6 +105,8 @@ function pg_user_left_behind($user_id)
 
     $counts['campaigns'] = (int) db_value(pg_user_scheduled_campaigns_sql('email_campaigns', 'last_modified_user_id', 'created_user_id', $id))
         + (pg_schema_has('sms_campaigns', 'updated_by') ? (int) db_value(pg_user_scheduled_campaigns_sql('sms_campaigns', 'updated_by', 'created_by', $id)) : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $counts['talks'] = pg_privacy_own_talks_erase(array($id), false);
     $counts['named'] = 0;
 
     if ($workspace) {
@@ -186,6 +189,7 @@ function pg_user_left_behind_phrases($counts, $when, $hidden = array())
         'tasks'     => 'open tasks given to the account: {var:1}',
         'keys'      => 'application keys that stop working: {var:1}',
         'notes'     => 'Notes nobody else can open are deleted for good: {var:1}.',
+        'talks'     => 'Conversations with assistants are deleted for good: {var:1}.',
         'tables'    => 'Tables whose new owner is asked for next: {var:1}.',
     );
     $phrases = array();
@@ -221,10 +225,10 @@ function pg_user_left_behind_text($counts, $hidden = array())
 {
     $phrases = pg_user_left_behind_phrases($counts, 'delete', $hidden);
 
-    // The notes go with the account and the tables are asked about next: a
+    // The notes and conversations go with the account and the tables are asked about next: a
     // sentence of its own each.
-    $notes = trim(($phrases['notes'] ?? '') . ' ' . ($phrases['tables'] ?? ''));
-    unset($phrases['notes'], $phrases['tables']);
+    $notes = trim(trim(($phrases['notes'] ?? '') . ' ' . ($phrases['talks'] ?? '')) . ' ' . ($phrases['tables'] ?? ''));
+    unset($phrases['notes'], $phrases['talks'], $phrases['tables']);
 
     return trim(($phrases ? lang(array('string' => 'What is left behind: {var:1}.', 'vars' => implode('; ', $phrases))) : '') . ' ' . $notes);
 }
@@ -655,7 +659,8 @@ function pg_user_delete_selected_question($editor, array $user_ids)
     // What cannot be undone is said before the delete; what is left behind is
     // said after it.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
-    $notes = pg_user_left_behind_text(array('notes' => pg_user_own_notes_count($ids), 'tables' => count(pg_user_tables_left($ids))));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $notes = pg_user_left_behind_text(array('notes' => pg_user_own_notes_count($ids), 'talks' => pg_privacy_own_talks_erase($ids, false), 'tables' => count(pg_user_tables_left($ids))));
     $text = trim($notes . ' ' . $text);
     $cancel_text = trim($notes . ' ' . $cancel_text);
     $way = pg_user_shown_records_way($has['records']);

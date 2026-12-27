@@ -233,6 +233,15 @@ function ws_assist_record_sentence($line, $context)
                 $detail[] = lang(array('string' => 'wanted to change {var:1}', 'vars' => $record));
             }
 
+            // The fields held, and the switch of the box that held them.
+            if ((string) ($values['held'] ?? '') === 'tier3') {
+                $kind = ws_change_types()[(string) ($values['record_type'] ?? '')] ?? array();
+                $detail[] = implode(', ', array_map(function ($name) use ($kind) {
+                    return (string) (ws_change_field($kind, (string) $name)[2] ?? $name);
+                }, (array) ($values['fields'] ?? array())));
+                $detail[] = lang(array('string' => '“{var:1}” is off', 'vars' => lang('Changes that cannot be undone')));
+            }
+
             $detail[] = lang('not done');
 
             return array('text' => lang('Outside its permission'), 'detail' => $detail);
@@ -306,6 +315,13 @@ function ws_assist_record_sentence($line, $context)
 
             if (trim((string) ($values['error'] ?? '')) !== '') {
                 $detail[] = trim((string) $values['error']);
+            }
+
+            // A publication kept for a person (ws_assist_pn_held_why()).
+            $why = array('not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+
+            if (isset($why[(string) ($values['why'] ?? '')])) {
+                $detail[] = $why[(string) $values['why']];
             }
 
             return array('text' => lang('Not applied at once, left as a proposal'), 'detail' => $detail);

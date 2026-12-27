@@ -165,8 +165,9 @@ function _pg_privacy_own_note_folders($folder_id)
  * administrator alone, and its folder loses the note's title.
  *
  * @param array<int,int> $folder_ids the deepest last
+ * @param string         $name       what a folder that stays is called, '' for a note's
  */
-function _pg_privacy_own_note_files_delete(array $folder_ids)
+function _pg_privacy_own_note_files_delete(array $folder_ids, $name = '')
 {
     if (!$folder_ids) {
         return;
@@ -208,7 +209,7 @@ function _pg_privacy_own_note_files_delete(array $folder_ids)
             pg_recycle_forget('folder', $id);
         } else {
             // The folder carries the note's title as its name.
-            db("UPDATE folder SET folder_name = '" . e(pg_privacy_own_note_folder_name($id)) . "' WHERE folder_id = '" . $id . "'");
+            db("UPDATE folder SET folder_name = '" . e(($name !== '') ? $name . ' (' . $id . ')' : pg_privacy_own_note_folder_name($id)) . "' WHERE folder_id = '" . $id . "'");
         }
     }
 }

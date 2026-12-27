@@ -2363,6 +2363,9 @@ function ws_ai_step($row)
             ws_content_rules_private_read((int) $row['id'], true);
         }
 
+        // What a job read is the job's (content_rules.php).
+        ws_content_rules_job_read($row, $state, $name, $call['args'], $result);
+
         // A page of a search that may be cut (bulk_reach.php).
         if ($name === 'search_records') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
@@ -6769,7 +6772,7 @@ function ws_ai_tools($row)
 
     // On a task and in a note as well (assistant_task_note.php).
     if ($proposes) {
-        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
+        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'refund', 'remind', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
@@ -7452,8 +7455,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_ai_feedback_tool_run($row, (array) $args);
     }
 
-    // What a plan says is not carried into a channel (ai_own_plans.php).
-    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), $name, (array) $args);
+    // What a plan or the person's memory says is not carried to others (ai_own_plans.php).
+    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), $name, (array) $args, $window === 'studio');
 
     if ($kept_in !== '') {
         return array('error' => $kept_in);

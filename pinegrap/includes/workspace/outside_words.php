@@ -1,0 +1,127 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - whether an assistant's job knows words from outside the team: it
+ * was started by them, its instruction was filled with them, or it read them
+ * (a form record, a comment, a mail, a guest's message, a web page). Kept with
+ * the job (outside_words of its config), so every later request of it sees it.
+ * What is inside is listed here by name; anything not listed is outside.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * What only the team writes: kinds of record, the starts of a flow, the kinds
+ * of box whose values fill an instruction, and a job's tools; of a tool read
+ * by kinds, its kinds. Pure.
+ *
+ * @return array records, starts, boxes, tools (names), kinds (tool => names)
+ */
+function ws_outside_words_inside()
+{
+    return array(
+        'records' => array('page', 'page_text', 'product', 'product_group', 'variant_set', 'offer', 'file', 'folder', 'setting', 'translation'),
+        'starts'  => array('manual', 'schedule'),
+        'boxes'   => array('constants'),
+        'tools'   => array('propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'mark_checks', 'ask_question',
+            'note_for_next_time', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'),
+        'kinds'   => array(
+            'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events', 'memory'),
+            'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
+            'read_report' => array('top_content', 'vitals', 'seo_issues'),
+        ),
+    );
+}
+
+/**
+ * Whether a tool call of a job brings words from outside, by its name and
+ * what it reads. Pure.
+ */
+function ws_outside_words_tool($name, $args)
+{
+    $inside = ws_outside_words_inside();
+
+    if (in_array((string) $name, array('read_record', 'search_records'), true)) {
+        return !in_array(strtolower(trim((string) ($args['type'] ?? ''))), $inside['records'], true);
+    }
+
+    if (isset($inside['kinds'][(string) $name])) {
+        $kind = $args[($name === 'read_report') ? 'report' : 'kind'] ?? '';
+
+        return !in_array(is_scalar($kind) ? strtolower(trim((string) $kind)) : '', $inside['kinds'][(string) $name], true);
+    }
+
+    return !in_array((string) $name, $inside['tools'], true);
+}
+
+/**
+ * Whether a job begins with words from outside: by what started its run, the
+ * values its instruction is filled with and the records its list goes
+ * through. An event is inside when its name begins with an inside kind of
+ * record (product.updated). Pure.
+ *
+ * @param array  $run         ws_flow_runs: subject_type
+ * @param array  $context     ws_flow_run_context(): trigger, event
+ * @param array  $graph       the run's graph
+ * @param string $instruction as the box holds it, its values not filled
+ * @param string $list        the kind of record of its list, '' for none
+ * @return bool
+ */
+function ws_outside_words_start($run, $context, $graph, $instruction, $list)
+{
+    $inside = ws_outside_words_inside();
+    $subject = (string) ($run['subject_type'] ?? '');
+    $start = (string) ($context['trigger'] ?? '');
+    $about = explode('.', (string) ($context['event'] ?? ''))[0];
+
+    if ((($subject !== '') && !in_array($subject, $inside['records'], true)) || (($list !== '') && !in_array($list, $inside['records'], true))
+        || (!in_array($start, $inside['starts'], true) && !(($start === 'event') && in_array($about, $inside['records'], true)))) {
+        return true;
+    }
+
+    $boxes = array_column((array) ($graph['nodes'] ?? array()), 'kind', 'id');
+    preg_match_all(WS_STEP_VALUE_PATTERN, (string) $instruction, $values);
+
+    foreach (array_filter($values[1], 'strlen') as $id) {
+        if (!in_array((string) ($boxes[$id] ?? ''), $inside['boxes'], true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Marks a job as one that knows words from outside.
+function ws_outside_words_mark($job)
+{
+    if (empty(json_decode((string) ($job['config'] ?? ''), true)['outside_words'])) {
+        ws_assist_config_change((int) $job['id'], function ($config) {
+            return array('outside_words' => 1) + $config;
+        });
+    }
+}
+
+/**
+ * Does a job know words from outside? Asked of the job as it is kept now, as
+ * the call before may have marked it. A job done by an outside assistant, or
+ * one that may search the web, reads where it is not seen, so it does.
+ *
+ * @param array $job ws_assist_jobs
+ * @return bool
+ */
+function ws_outside_words_read($job)
+{
+    $config = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE id = '" . (int) ($job['id'] ?? 0) . "'"), true);
+    $assistant = (string) ($job['assistant'] ?? '');
+
+    return !is_array($config) || !empty($config['outside_words']) || !empty($config['web_search'])
+        || (($assistant !== 'ai') && (strpos($assistant, 'model:') !== 0));
+}

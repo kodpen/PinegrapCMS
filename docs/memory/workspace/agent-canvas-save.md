@@ -1,6 +1,6 @@
 ---
 name: agent-canvas-save
-description: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 2 at once, tier 1 a card, refusals
+description: An agent saves a canvas into Files (POST messages/{id}/canvas/save) as a picture or a .pptx of its scenes: a file create of the change catalogue, tier 3 at once, below a card, refusals
 ---
 
 ## What does a save do?
@@ -11,8 +11,8 @@ description: An agent saves a canvas into Files (POST messages/{id}/canvas/save)
 
 ## How does it follow the risk tiers?
 - A save is a change of the `file` kind, action `create` (create-only fields `canvas`, `name`, `format`; with `folder_id`, `description`), so it takes the one proposal route: the route builds the change (`ws_canvas_save_change()`), checks it with `ws_changes_input()`, stores it with `ws_proposal_store()` and runs `ws_agent_apply_within_tier()`.
-- The kind carries `create_reversible`: `ws_change_tier()` counts its create-only fields as fields, so a save is tier 2 (a file is binned like any other). Any other kind's create-only field is still tier 3.
-- Tier 2 or above: applied at once, the decision under the message names the file (`<#file:id>`); the answer gives `saved: true`, file_id, file_name, file_url. Tier 1: a card the person applies (`saved: false`).
+- The kind carries `create_reversible` (its create-only fields count as fields), but its `folder_id` is tier 3 (who may open the file), so a save with one is tier 3.
+- Tier 3: applied at once, the decision under the message names the file (`<#file:id>`); the answer gives `saved: true`, file_id, file_name, file_url. Below: a card the person applies (`saved: false`).
 - No Undo on the card: `ws_agent_undo_reverse()` needs a column for every field, and `canvas` and `format` have none. The decision then says "Applied at once within the tier this channel allows …" without the 7 days (`ws_change_apply()`).
 - The same change can be proposed through `workspace.changes.propose` ({type: file, action: create, fields: {canvas, folder_id, format, …}}) and by the assistants in their answers.
 

@@ -44,6 +44,7 @@ function ws_assist_job_settings($job) { return array('on_close' => 'apply', 'par
 function ws_assist_change_fields($change) { return array('title'); }
 function ws_assist_change_tier($type, $action, $fields) { return 1; }
 function ws_assist_gate() { return 'apply'; }
+function ws_assist_pn_held_why() { return ''; }
 function ws_assist_second_did_job($config) { return false; }
 function ws_assist_second_close_filter($pending, $config) { return $pending; }
 function ws_assist_second_aside_ids($config) { return array(); }

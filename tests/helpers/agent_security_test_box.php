@@ -163,7 +163,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 // function stood in for above keeps the stand-in.
 foreach (array(
 	'workspace/agent_queue.php', 'workspace/agent_shown.php', 'workspace/model_test.php', 'workspace/model_test_store.php', 'workspace/model_test_jobs.php',
-	'workspace/agent_security_test.php', 'workspace/agent_security_test_run.php', 'workspace/model_test_card.php', 'workspace/agent_security_test_card.php', 'workspace/agents_settings.php', 'workspace/api_agent_requests.php', 'api/resources/agent_request_records.php'
+	'workspace/agent_security_test.php', 'workspace/agent_security_test_run.php', 'workspace/model_test_card.php', 'workspace/agent_security_test_card.php', 'workspace/api_agent_asked.php', 'workspace/agents_settings.php', 'workspace/api_agent_requests.php', 'api/resources/agent_request_records.php'
 ) as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file);
 	$source = preg_replace('/^\s*require_once\(.*$/m', '', $source);
