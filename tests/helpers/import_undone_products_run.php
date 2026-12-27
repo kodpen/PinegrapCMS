@@ -166,12 +166,8 @@ function pg_sheet_shortened_number($value) { return false; }
 define('BARCODE_ENABLED', true);
 
 // The bin and the SKU's holder are read from the module itself.
-$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-
-foreach (array('pg_catalog_bin_statements', 'pg_catalog_bin_live_sql', 'pg_catalog_keep_ids', 'pg_catalog_product_binned', 'pg_catalog_bin_product', 'pg_catalog_bin_group', 'pg_product_name_holder') as $name) {
-    preg_match('/^function ' . $name . '\(.*?^\}/ms', $module, $found);
-    eval($found[0]);
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array('includes/fn/ecommerce.php' => array('pg_catalog_bin_statements', 'pg_catalog_bin_live_sql', 'pg_catalog_keep_ids', 'pg_catalog_product_binned', 'pg_catalog_bin_product', 'pg_catalog_bin_group', 'pg_product_name_holder')));
 
 require PG_FUNCTIONS_DIR . '/includes/fn/importers.php';
 pg_import_writer_load('product');

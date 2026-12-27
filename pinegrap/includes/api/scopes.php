@@ -317,6 +317,34 @@ function api_has_scope($granted, $needed) {
 
 }
 
+// The permission of a route that a caller holding $granted is asked for: the
+// route's own ('scope'), or the first held of those that open it as well
+// ('also_scopes'). A route of two kinds of record names each kind's permission
+// and its handler asks which records the caller may reach. Pure.
+function api_route_scope($route, $granted) {
+
+	$scope = isset($route['scope']) ? (string)$route['scope'] : '';
+
+	if (api_has_scope($granted, $scope)) {
+
+		return $scope;
+
+	}
+
+	foreach (isset($route['also_scopes']) ? (array)$route['also_scopes'] : array() as $other) {
+
+		if (api_has_scope($granted, (string)$other)) {
+
+			return (string)$other;
+
+		}
+
+	}
+
+	return $scope;
+
+}
+
 // What the application's owner is allowed to delegate.
 //
 // An application never carries more than the person who owns it. The rules are
@@ -728,12 +756,13 @@ function api_assistant_scopes(array $groups, array $leave_out = array()) {
 // the owner's own bell and devices, codes a shopper could redeem, spendable
 // gift card codes, who did what from which address, the firewall and file
 // integrity state with the audit trail, the panel's accounts with their
-// rights, the Privacy centre's inventory and requests, and the storefront,
-// which is for a shop front and its shoppers. An administrator can still add
+// rights, the Privacy centre's inventory and requests, the storefront, which
+// is for a shop front and its shoppers, and the memory, which holds a
+// person's own and is given by hand. An administrator can still add
 // any of them to the key in Application Access.
 function api_assistant_scopes_left_out() {
 
-	return array('account:read', 'key_codes:read', 'gift_cards:read', 'site_log:read', 'system:read', 'users:read', 'privacy:read', 'storefront:read');
+	return array('account:read', 'key_codes:read', 'gift_cards:read', 'site_log:read', 'system:read', 'users:read', 'privacy:read', 'storefront:read', 'memory:read');
 
 }
 

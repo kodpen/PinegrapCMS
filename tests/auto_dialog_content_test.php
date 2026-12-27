@@ -231,6 +231,5 @@ function test_auto_dialog_screens_draw_what_it_shows()
 	pg_assert_contains('pg_designer_is_full($user)', $template, 'the new link for those who may design');
 	pg_assert_contains('data-pg-auto-dialog-shows="url"', $template, 'the URL row follows the kind');
 	pg_assert_contains('url.required = !designed;', $template, 'the URL required only with the address');
-	pg_assert_contains("assign_field_value('content', \$content['content'])", $edit, 'the edit screen loads the kind');
-	pg_assert_contains("assign_field_value('component_id'", $edit, 'and the component');
+	pg_assert_contains('pg_auto_dialog_form_stored($auto_dialog, pg_auto_dialog_form_content_asked())', $edit, 'the edit screen loads the kind and the component');
 }

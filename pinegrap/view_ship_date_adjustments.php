@@ -78,6 +78,7 @@ foreach ((array) db_items(pg_ship_date_adjustment_list_sql() . " ORDER BY " . $o
 
 $list = pg_list_table_printed(array(
     'list' => 'view_ship_date_adjustments',
+    'records' => 'ship_date_adjustment',
     'columns' => pg_ship_date_adjustment_list_columns(true),
     'levels' => $sort_levels,
     'rows' => $list_rows,

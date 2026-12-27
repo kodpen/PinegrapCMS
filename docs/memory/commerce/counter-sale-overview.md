@@ -25,6 +25,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - Which address the sale's e-mails go to, and the mail when it is paid later: `order-mails-contact-address.md`.
 - Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - A product that requires another (a deposit): `counter-sale-required-product.md`.
+- A customer's list of codes and quantities pasted at once: `counter-sale-pasted-list.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 
 ## How is a new part added?
