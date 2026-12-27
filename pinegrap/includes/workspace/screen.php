@@ -1174,10 +1174,10 @@ function ws_screen_config($viewer, $mode, $extra = array())
         $strings = array_merge($strings, ws_timeline_js_strings());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
     // The overview and the sidebar's groups (includes/workspace/home.php).
-    if (function_exists('ws_home_js_strings')) {
-        $strings = array_merge($strings, ws_home_js_strings());
-    }
+    $strings = array_merge($strings, ws_home_js_strings());
 
     // Personal notes (includes/workspace/notes.php) and the windows that edit
     // a file of a conversation (includes/workspace/file_edits.php).
@@ -1234,6 +1234,10 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // Colours and groups of channels, versions of a conversation.
     $strings = array_merge($strings, ws_groups_js_strings(), ws_channel_icon_js_strings(),ws_eras_js_strings(), ws_pins_js_strings(), ws_forward_js_strings(), ws_blocks_js_strings(), ws_customer_js_strings(), ws_quick_edit_js_strings());
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/conversation_timeline.php');
+
     // The search box of every screen (palette.php) and a channel's board
     // (channel_board.php).
     $strings = array_merge($strings, ws_palette_js_strings(), ws_channel_board_js_strings(), ws_memory_js_strings(), ws_channel_agents_js_strings(), ws_channel_activity_js_strings(), ws_conversation_timeline_js_strings(), ws_agent_card_js_strings(), ws_agent_feedback_js_strings(), ws_person_card_js_strings(), ws_person_status_js_strings(), ws_message_ref_js_strings(), ws_labels_js_strings());
@@ -1272,6 +1276,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // A task handed to an assistant (delegation.php,
     // assets/js/workspace_task_delegate.js).
     $strings = array_merge($strings, ws_delegation_js_strings());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
     // Meetings on the plan: the call, the meeting note (meetings.php).
     $strings = array_merge($strings, ws_meetings_js_strings());
     // Flows and their canvas (flows.php, assets/js/workspace_flow.js).

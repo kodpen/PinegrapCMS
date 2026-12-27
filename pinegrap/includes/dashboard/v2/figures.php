@@ -358,6 +358,8 @@ function pg_dashboard_v2_ws_signals($user)
     $id = (int) $user['id'];
 
     if (!isset($signals[$id])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
         $rights = pg_dashboard_v2_gate('workspace', $user) ? pg_dashboard_workspace_rights($user, 'dashboard') : null;
         $signals[$id] = ($rights !== null) ? ws_dashboard_signals($rights) : array();
     }

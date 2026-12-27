@@ -28,6 +28,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function workspace_claude_flow_drafts_test_code($function)

@@ -29,6 +29,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 $viewer = ws_screen_gate($user);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
 if (!ws_calendar_feed_ready()) {
     output_error(lang('The workspace is not installed yet: the database has to be updated first.'));
 }
@@ -64,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+
     // The person's tasks written to their own Google or Outlook calendar.
     if (ws_calsync_post($user_id, $action, $liveform)) {
 
@@ -72,6 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
 
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
 
     // The person's own calendars on their Work Calendar.
     if (ws_personal_ical_post($user_id, $action, $liveform)) {
@@ -296,6 +302,9 @@ $help = '
 $liveform_messages = ws_screen_messages($liveform);
 
 $liveform->remove_form();
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
 
 echo pg_page_shell(array(
     'title'               => lang('Calendar subscription'),

@@ -219,6 +219,8 @@ function api_app_agent_tab_data($app_data, $user) {
 
 	$counts = ($agents && function_exists('ws_agent_request_counts')) ? ws_agent_request_counts(array_values($agents), time()) : array();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents_settings.php');
+
 	foreach ($servers as $id => $app) {
 
 		$refusal = ws_agent_app_setup_refusal(true, (int)$user['role'], $app);

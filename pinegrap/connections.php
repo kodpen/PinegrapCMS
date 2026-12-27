@@ -68,6 +68,7 @@ $providers = array_filter(pg_connect_providers(), function ($provider) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/github_links.php');
 
 $provider_categories = pg_connections_provider_categories($user);
 

@@ -182,6 +182,8 @@ function ws_wtable_starter_create($viewer, $key, $name, $description, $samples, 
             }, $row);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
         ws_wtable_import_rows($viewer, ws_wtable((int) $made['table_id']), $rows, $map);
     }
 

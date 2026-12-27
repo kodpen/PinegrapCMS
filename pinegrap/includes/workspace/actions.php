@@ -995,6 +995,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_convert.php');
+
             $result = ws_scheduled_flow_copy($viewer, $scheduled);
 
             return $result['ok'] ? ws_action_ok(array('flow_id' => $result['flow_id'], 'left' => $result['left'])) : ws_action_error($result['error']);
@@ -1007,6 +1009,8 @@ function ws_handle_action($action, $request)
             if (!$scheduled || !in_array((string) $scheduled['status'], array('active', 'paused', 'failed'), true)) {
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_convert.php');
 
             return ws_action_ok(ws_scheduled_flow_edit($scheduled));
 
@@ -1160,6 +1164,8 @@ function ws_handle_action($action, $request)
             }
 
             if ($action === 'ws_channel_board_rule_set') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+
                 $result = ws_board_rule_set($viewer, $channel, array(
                     'key'     => (string) ($request['key'] ?? ''),
                     'flow_id' => (int) ($request['flow_id'] ?? 0),
@@ -1171,6 +1177,8 @@ function ws_handle_action($action, $request)
                     return ws_action_flow_refused($result);
                 }
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
 
             // The drawer asks for the week's counts and the last runs; the
             // board alone for the count on its button and the rule lines.
@@ -1194,6 +1202,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('Only the owner of a flow can change it.'));
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
             $result = ws_flow_template_setup($viewer, $flow, array(
                 'key'       => (string) ($request['key'] ?? ''),
                 'answers'   => is_array($request['answers'] ?? null) ? $request['answers'] : array(),
@@ -1212,6 +1222,8 @@ function ws_handle_action($action, $request)
         // choices, a draft or, with publish, published through Publish's
         // own checks; a refused publish keeps the draft.
         case 'ws_flow_quick_setup':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
             $result = ws_flow_quick_setup($viewer, array(
                 'start'      => (string) ($request['start'] ?? ''),
                 'config'     => is_array($request['config'] ?? null) ? $request['config'] : array(),
@@ -1232,6 +1244,8 @@ function ws_handle_action($action, $request)
         // The Summary's dry check: what publishing the same choices would
         // refuse, each with its box; nothing is saved.
         case 'ws_flow_quick_check':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
             $result = ws_flow_quick_check($viewer, array(
                 'start'     => (string) ($request['start'] ?? ''),
                 'config'    => is_array($request['config'] ?? null) ? $request['config'] : array(),
@@ -1511,6 +1525,8 @@ function ws_handle_action($action, $request)
         // before the start, a job on the first three records with nothing
         // written or sent, and its result.
         case 'ws_flow_assist_trial':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
             $result = ws_assist_trial_action($viewer, $request);
 
             return $result['ok'] ? ws_action_ok(array('trial' => $result['trial'])) : ws_action_error($result['error']);
@@ -2346,6 +2362,8 @@ function ws_handle_action($action, $request)
                 $answer['channel_id'] = (int) $channel['id'];
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             // "Save as data" for a sheet: the Data tables' import reads the
             // sheet shown (workspace_wtables.php, import_read with message)
             // into a new table of this channel or a table the person may write.
@@ -2584,6 +2602,8 @@ function ws_handle_action($action, $request)
         // latest decisions, the channels they could join and the tables
         // they opened last (ids kept by their browser).
         case 'ws_home':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
+
             return ws_action_ok(ws_home($viewer, $request['tables'] ?? array()));
 
         case 'ws_bootstrap':
@@ -2598,6 +2618,8 @@ function ws_handle_action($action, $request)
             $places = ($workspace && !$lean)
                 ? ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer))
                 : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
             return ws_action_ok(array(
                 'me'          => ($me[$viewer['id']] ?? array()) + array('rights' => array(
@@ -2668,6 +2690,8 @@ function ws_handle_action($action, $request)
             }
 
             ws_channel_mark_unread($channel['id'], $viewer['id'], $checked['mark']);
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 
             return ws_action_ok(array(
                 'read_mark' => $checked['mark'],
@@ -2788,6 +2812,8 @@ function ws_handle_action($action, $request)
             // The greeting reads the visit as it was before this one marked
             // anything read.
             $membership_before = ws_channel_membership($channel['id'], $viewer['id']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
             $briefing = ws_channel_briefing($viewer, $channel, $membership_before);
 
             // A reader who is no member keeps no read mark, but the
@@ -2856,6 +2882,8 @@ function ws_handle_action($action, $request)
             if (function_exists('set_time_limit')) {
                 pg_time_limit(WS_AI_CALL_TIMEOUT + 30);
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
 
             $recap = ws_recap_ai($viewer, $channel, max(0, (int) ($request['since_id'] ?? 0)));
 
@@ -3151,6 +3179,8 @@ function ws_handle_action($action, $request)
                 if (function_exists('ws_ai_command_body')) {
                     $body = ws_ai_command_body($body);
                 }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
                 $command = ws_command_run($viewer, $channel, $body, array(
                     'confirm'   => !empty($request['confirm']),
@@ -4049,6 +4079,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($later['error'], 'send_later');
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
             // Sent from a draft: claimed first, so that a draft another form
             // sends or sent already, or one deleted, is refused and the
             // customer never gets it twice.
@@ -4070,7 +4102,7 @@ function ws_handle_action($action, $request)
 
             $mail = ws_mail_markup_apply($viewer, ws_mail_compose_mail($request, array_merge($library['files'], $files['files'])), $request);
             // Sent from a draft: its own HTML while the text is unchanged.
-            $mail = function_exists('ws_mail_draft_sent_mail') ? ws_mail_draft_sent_mail($viewer, $mail, $request) : $mail;
+            $mail = ws_mail_draft_sent_mail($viewer, $mail, $request);
             $result = ws_mail_send($viewer, array('conversation_id' => $conversation_id, 'cc' => $mail['cc'], 'bcc' => $mail['bcc'],
                 'text' => $mail['text'], 'html' => $mail['html'] ?? '', 'files' => $mail['files'], 'send_anyway' => $mail['send_anyway'],
                 'send_at' => ws_mail_undo_send_at($request, $later['at'], ws_mail_later_ready(), time())));
@@ -4084,7 +4116,7 @@ function ws_handle_action($action, $request)
             }
 
             // The draft this answer was written from goes once it is stored.
-            if (!empty($request['draft_id']) && function_exists('ws_mail_draft_remove')) {
+            if (!empty($request['draft_id'])) {
                 ws_mail_draft_remove($viewer, (int) $request['draft_id'], $conversation_id);
             }
 
@@ -4262,6 +4294,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($later['error'], 'send_later');
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
             // Sent from a draft: claimed first, so that a draft another form
             // sends or sent already, or one deleted, is refused and the
             // customer never gets it twice.
@@ -4273,7 +4307,7 @@ function ws_handle_action($action, $request)
 
             $mail = ws_mail_markup_apply($viewer, ws_mail_compose_mail($request, array_merge($forward['files'], $files['files'])), $request);
             // Sent from a draft: its own HTML while the text is unchanged.
-            $mail = function_exists('ws_mail_draft_sent_mail') ? ws_mail_draft_sent_mail($viewer, $mail, $request) : $mail;
+            $mail = ws_mail_draft_sent_mail($viewer, $mail, $request);
             // Undo send (mail_later.php): the panel's Send waits a few seconds.
             $result = ws_mail_send($viewer, $mail + array('send_at' => ws_mail_undo_send_at($request, $later['at'], ws_mail_later_ready(), time())));
 
@@ -4288,7 +4322,7 @@ function ws_handle_action($action, $request)
             ws_mail_forward_line($viewer, $forward['source'], (int) $result['item_id']);
 
             // The new mail's draft goes once the mail is stored.
-            if (!empty($request['draft_id']) && function_exists('ws_mail_draft_remove')) {
+            if (!empty($request['draft_id'])) {
                 ws_mail_draft_remove($viewer, (int) $request['draft_id'], 0);
             }
 
@@ -4436,9 +4470,7 @@ function ws_handle_action($action, $request)
         case 'ws_mail_draft_open':
         case 'ws_mail_draft_save':
         case 'ws_mail_draft_remove':
-            if (!function_exists('ws_mail_draft_open')) {
-                return ws_action_error(lang('The database has not been upgraded yet.'));
-            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
 
             if ($action === 'ws_mail_draft_open') {
                 $opened = ws_mail_draft_open($viewer, (int) ($request['draft_id'] ?? 0));
@@ -4510,6 +4542,8 @@ function ws_handle_action($action, $request)
                 return ws_action_ok(ws_mail_rows_answer($list, $filters, time(), !empty($request['whole']), (int) ($request['conversation'] ?? 0)));
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+
             $pane = ws_mail_pane_open($viewer, (int) ($request['conversation_id'] ?? 0));
 
             if (!$pane) {
@@ -4556,6 +4590,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($file['error']);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             // "/create product" sent with a CSV or spreadsheet: the file is
             // posted on its own, then made into one bulk card of drafts
             // (ws_command_product_file()). Refused before the file is posted
@@ -4563,6 +4599,8 @@ function ws_handle_action($action, $request)
             $product_file = ws_command_is_product_file($body);
 
             if ($product_file) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_sources.php');
+
                 if (!ws_bulk_file_is_table($file['name'])) {
                     return ws_action_error(lang('Products are made from a CSV, Excel or OpenDocument file.'));
                 }
@@ -4991,6 +5029,8 @@ function ws_handle_action($action, $request)
             }
 
             $identity = ws_customer_identity($viewer, $channel);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/customer_history.php');
+
             $history = is_array($identity)
                 ? ws_customer_history($viewer, $channel, $identity, (int) ($request['before'] ?? 0), ws_customer_history_limit($request['limit'] ?? null))
                 : array('entries' => array(), 'more' => false, 'before' => 0);
@@ -5791,6 +5831,8 @@ function ws_handle_action($action, $request)
                 return ws_action_error($channel);
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/conversation_timeline.php');
+
             return ws_action_ok(array('timeline' => ws_conversation_timeline($viewer, $channel)));
 
         case 'ws_channel_decisions':
@@ -5922,6 +5964,8 @@ function ws_handle_action($action, $request)
         // The search box of every workspace screen (palette.php): channel_id
         // keeps it to one channel, here is the channel open on the screen.
         case 'ws_palette':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
             return ws_action_ok(ws_palette_search($viewer, (string) ($request['q'] ?? ''), array(
                 'channel_id' => (int) ($request['channel_id'] ?? 0),
                 'here'       => (int) ($request['here'] ?? 0),
@@ -5941,6 +5985,8 @@ function ws_handle_action($action, $request)
             if (!ws_channel_board_available($channel)) {
                 return ws_action_error(lang('This channel has no board.'));
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
 
             // Whether the toolbar offers "Automations" (channel_board_rules.php)
             // and the board's share link in its "⋯" menu (share_links_board.php).
@@ -5966,6 +6012,8 @@ function ws_handle_action($action, $request)
             if (!is_array($channel)) {
                 return ws_action_error($channel);
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
             return ws_action_ok(ws_command_suggest($viewer, $channel, (string) ($request['body'] ?? '')));
 
@@ -6890,10 +6938,14 @@ function ws_handle_action($action, $request)
         case 'ws_calendar':
             ws_notice_tool_read($viewer, 'calendar');
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
             return ws_action_ok(ws_calendar($viewer, (string) ($request['month'] ?? ''), (int) ($request['person_id'] ?? 0), (int) ($request['department_id'] ?? 0), ws_agent_channel_mode($request['agent_channels'] ?? '')) + ws_notice_cell_answer($viewer, 'calendar'));
 
         case 'ws_my_calendar':
             ws_notice_tool_read($viewer, 'my_calendar');
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
 
             // Always the reader's own: no person is taken from the request.
             return ws_action_ok(ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? '') + ws_notice_cell_answer($viewer, 'my_calendar'));
@@ -6901,6 +6953,8 @@ function ws_handle_action($action, $request)
         // Either calendar with the site's calendars laid on it
         // (site_calendars.php): only those the reader may open.
         case 'ws_site_calendars':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
+
             return ws_action_ok(ws_site_calendars_answer($viewer, $request));
 
         // A person's own plans (personal_plans.php): theirs alone, so no
@@ -6955,6 +7009,8 @@ function ws_handle_action($action, $request)
 
         // The customer a plan is made for (personal_plan_contact.php).
         case 'ws_personal_plan_contact':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
             // A plan's customer, or (no plan yet) the one "New roadmap" names.
             $contact = ((int) ($request['plan_id'] ?? 0) > 0)
                 ? ws_personal_plan_contact($viewer, (int) $request['plan_id'])
@@ -6963,30 +7019,42 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array('contact' => $contact));
 
         case 'ws_personal_plan_contact_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
             $result = ws_personal_plan_contact_save($viewer, (int) ($request['plan_id'] ?? 0), (int) ($request['contact_id'] ?? 0));
 
             return isset($result['error']) ? ws_action_error($result['error'], $result['field'] ?? '') : ws_action_ok(array('contact' => $result['contact']));
 
         case 'ws_personal_plan_copy_draft':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
             $result = ws_personal_plan_copy_draft($viewer, (int) ($request['plan_id'] ?? 0));
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array('draft' => $result['draft']));
 
         // The team's roadmap templates (roadmap_templates.php).
         case 'ws_roadmap_templates':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
             return ws_action_ok(array('templates' => ws_roadmap_templates_list($viewer, !empty($request['mine']))));
 
         case 'ws_roadmap_template_save':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
             $result = ws_roadmap_template_save($viewer, (int) ($request['plan_id'] ?? 0), (int) ($request['template_id'] ?? 0));
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array('template_id' => $result['template_id'], 'title' => $result['title']));
 
         case 'ws_roadmap_template_delete':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
             $result = ws_roadmap_template_delete($viewer, (int) ($request['template_id'] ?? 0));
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array());
 
         case 'ws_roadmap_template_draft':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/roadmap_templates.php');
+
             $result = ws_roadmap_template_draft($viewer, (int) ($request['template_id'] ?? 0));
 
             return isset($result['error']) ? ws_action_error($result['error']) : ws_action_ok(array('draft' => $result['draft']));
@@ -7034,6 +7102,8 @@ function ws_handle_action($action, $request)
         // A plan item's meeting note, found or written from the template
         // (meetings.php).
         case 'ws_meeting_note':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
             $result = ws_meeting_note_open($viewer, (int) ($request['event_id'] ?? 0));
 
             return $result['ok'] ? ws_action_ok(array('note_id' => $result['note_id'], 'created' => $result['created'])) : ws_action_error($result['error']);
@@ -7060,8 +7130,12 @@ function ws_handle_action($action, $request)
             }
 
             if (empty($request['confirm']) || ($channel === null)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
                 return ws_action_ok(ws_meeting_note_preview(ws_meeting_note_read($viewer, $note, $channel)));
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
 
             $result = ws_meeting_note_transfer($viewer, $note, $channel, (array) ($request['decisions'] ?? array()), (array) ($request['actions'] ?? array()));
 

@@ -257,6 +257,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
     if (isset($data['template'])) {
         // Beside an API call, Pinegrap AI hands one over as well.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
         $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $data, array_intersect_key($data, array('name' => true)));
 
@@ -922,6 +923,8 @@ function ws_flow_card_threads($graph, $nodes)
     $dots = array();
     $ends = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     foreach (ws_flow_template_threads($graph) as $thread) {
         if (!isset($places[$thread['from']], $places[$thread['to']])) {
             continue;
@@ -1178,6 +1181,8 @@ function ws_flow_draft_card_source($viewer, $change_id)
             return $fail(lang('The flow this draft changes is gone, or you may no longer change it.'));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
         $made = ws_flow_patch_apply(ws_flow_graph_of($flow), $patch, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
 
         if (!$made['ok']) {
@@ -1393,6 +1398,8 @@ function ws_flow_ai_rule_shape()
 function ws_flow_ai_catalogue_hints($catalogue, $subjects)
 {
     $subjects = array_values(array_map('strval', (array) $subjects));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $hints = array(
         'manual.subject' => array(
             'hint'     => (empty($subjects) ? 'left out' : 'one of ' . implode(', ', $subjects) . '; the kind of record a run is about, left out') . ' when the flow is about no record in particular',
@@ -1496,6 +1503,8 @@ function ws_flow_ai_catalogue()
 {
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
     $workspace = ws_enabled();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $offered = array_values(array_filter(ws_flow_kind_catalogue(), function ($kind) use ($workspace) {
         return !in_array($kind['kind'], ws_flow_kinds_not_offered(), true)
             && ($workspace || !in_array($kind['kind'], ws_flow_kinds_workspace(), true));
@@ -2781,6 +2790,8 @@ function ws_flow_draft_patch_open($viewer, $row, $draft)
     if (!$flow || ($flow['status'] === 'binned')) {
         return $fail(lang('The flow this draft changes is gone, or you may no longer change it.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
 
     $patch = ws_flow_patch_apply(ws_flow_graph_of($flow), (array) ($draft['patch'] ?? array()), ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
 

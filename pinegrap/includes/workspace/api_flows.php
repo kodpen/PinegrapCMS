@@ -128,6 +128,8 @@ function ws_api_flow_present($flow, $version, $full)
 {
     $edit = ((string) $flow['access'] === 'edit');
     $draft = ($full && ws_flow_draft_readable((string) $flow['access'], is_array($version) ? (int) $version['id'] : 0)) ? ws_flow_graph_of($flow) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     // What the canvas marks on the draft, for whoever may change it.
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks(ws_api_viewer(), $flow, $draft) : null;
 
@@ -744,6 +746,8 @@ function ws_api_flows_create($params)
     // A template's boxes, with the answers to its settings written in;
     // somebody who may not build flows meets ws_flow_save_check()'s 403.
     if (array_key_exists('template', $params) && ws_can_schedule($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $made = ws_api_flow_from_template(ws_flow_templates_for($viewer), $params, $data, function ($table_id) use ($viewer) {
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
@@ -860,6 +864,8 @@ function ws_api_flows_update($params)
  */
 function ws_api_flow_patch_made($flow, $changes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     return ws_flow_patch_apply(ws_flow_graph_of($flow), $changes, ws_flow_ai_setting_keys(ws_flow_kind_catalogue()), ws_api_flow_by_person());
 }
 
@@ -1232,6 +1238,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
     $values = array();
 
     if (array_key_exists('answers', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $check = ws_flow_template_answers_check($template, $params['answers']);
 
         if (!$check['ok']) {
@@ -1255,6 +1263,8 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $data['graph'] = ws_flow_template_apply($template, $template['graph'], $values);
 
     if (!array_key_exists('name', $data)) {
@@ -1268,6 +1278,7 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
 function ws_api_flow_template_present($template)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_ready.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     return array(
         'key'      => (string) $template['key'],
@@ -1353,6 +1364,8 @@ function ws_api_flow_templates_list($params)
             ws_api_flow_ready_list($viewer, $params);
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
     $templates = array_map('ws_api_flow_template_present', ws_api_flow_templates_only(ws_flow_templates_for($viewer), $params));
 
@@ -1551,6 +1564,8 @@ function ws_api_flow_kinds_list($params)
     ws_api_flows_ready();
 
     $subjects = function_exists('ws_scheduled_record_types') ? array_keys(ws_scheduled_record_types()) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $catalogue = ws_flow_kind_catalogue_only(ws_flow_kind_catalogue(), (string) ($params['kind'] ?? ''));
 
     if (empty($catalogue)) {
@@ -1608,6 +1623,8 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes()),
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
@@ -1650,6 +1667,8 @@ function ws_api_flows_validate($params)
     ws_api_flows_ready();
 
     $flow = ws_api_flow_editable($viewer, $params['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $result = ws_flow_validate($viewer, $flow);
 
     if (!$result['ok']) {

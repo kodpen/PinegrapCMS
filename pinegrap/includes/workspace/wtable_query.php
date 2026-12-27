@@ -313,6 +313,8 @@ function ws_wtable_query_screen_value($column, $text, $people = array(), $date_f
             return ($date !== '') ? $date . $clock : $text;
 
         case 'status':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ((array) ($column['options']['choices'] ?? array()) as $choice) {
                 if (ws_fold((string) ($choice['label'] ?? '')) === ws_fold($text)) {
                     return (string) $choice['key'];
@@ -322,6 +324,8 @@ function ws_wtable_query_screen_value($column, $text, $people = array(), $date_f
             return $text;
 
         case 'checkbox':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $folded = ws_fold($text);
 
             if (in_array($folded, array('1', 'true', ws_fold(lang('Yes')), ws_fold(lang('Ticked'))), true)) {
@@ -331,6 +335,8 @@ function ws_wtable_query_screen_value($column, $text, $people = array(), $date_f
             return in_array($folded, array('0', 'false', ws_fold(lang('No')), ws_fold(lang('Not ticked'))), true) ? '0' : $text;
 
         case 'person':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             foreach ((array) $people as $id => $person) {
                 if (ws_fold((string) ($person['name'] ?? '')) === ws_fold($text)) {
                     return (string) (int) $id;

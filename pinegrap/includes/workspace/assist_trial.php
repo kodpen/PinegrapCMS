@@ -231,7 +231,9 @@ function ws_assist_trial_leaves($counts, $failed, $stopped)
  */
 function ws_assist_trial_sends($graph, $node_id, $outcome)
 {
-    $groups = function_exists('ws_flow_quick_groups') ? ws_flow_quick_groups() : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
+    $groups = ws_flow_quick_groups();
     $sending = (array) ($groups['message']['kinds'] ?? array('email', 'sms', 'whatsapp', 'notify', 'post', 'report'));
     $nodes = array();
 
