@@ -245,6 +245,26 @@ function test_page_cache_marker_is_read_by_the_page()
 	pg_assert_contains('return pg_page_cache_back_inject($stripped);', pg_test_function_source('pg_page_cache_apply'));
 }
 
+// The rules we give for a cache in front (docs/memory/platform/
+// page-cache-proxy-rules.md) and our own router pass a marked visit whatever
+// the mark's value is.
+function test_page_cache_marker_passes_a_proxy_with_either_value()
+{
+	$rules = (string) file_get_contents(dirname(__DIR__) . '/docs/memory/platform/page-cache-proxy-rules.md');
+	pg_assert_same(1, preg_match('/map \$http_cookie \$pg_skip \{ default 0; ~(\S+) 1; /', $rules, $nginx), 'nginx');
+	pg_assert_same(1, preg_match('/req\.http\.Cookie ~ "([^"]+)"/', $rules, $varnish), 'Varnish');
+	pg_assert_same(1, preg_match('/Cookie header contains neither `([^`]+)`/', $rules, $cloudflare), 'Cloudflare');
+
+	foreach (array('1', '2') as $value) {
+		$cookie = 'a=b; ' . PG_PAGE_CACHE_MARKER . '=' . $value;
+		pg_assert_same(1, preg_match('~' . $nginx[1] . '~', $cookie), 'nginx, ' . $value);
+		pg_assert_same(1, preg_match('~' . $varnish[1] . '~', $cookie), 'Varnish, ' . $value);
+		pg_assert_contains($cloudflare[1], $cookie, 'Cloudflare, ' . $value);
+		pg_assert_same('marker', pg_page_cache_serve_check(page_cache_test_serve(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value)))), 'the router, ' . $value);
+		pg_assert_same('marker', pg_page_cache_decide(page_cache_test_request(array('cookies' => array(PG_PAGE_CACHE_MARKER => $value))))['reason'], 'the gate, ' . $value);
+	}
+}
+
 // A kept page brought back by Back loads anew only when the visit's pages
 // look different now; never when it is opened or loaded again, or a cache in
 // front that ignores the mark would send it round for ever.
