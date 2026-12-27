@@ -2753,7 +2753,9 @@ function ws_change_record($type, $id, $changed = false)
         $row['__answer_kinds'] = array();
         $row['__files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.office_use_only, fd.data
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
             WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
@@ -2761,7 +2763,8 @@ function ws_change_record($type, $id, $changed = false)
             if (!isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
-                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1));
+                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
+                    'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }
     }
@@ -4078,11 +4081,14 @@ function ws_change_delete_blocked($type, $record)
  *                            earlier step lifts (ws_change_refusal_key())
  * @param array $left         and what the earlier steps leave its record in,
  *                            column => value (change_chain_records.php)
+ * @param bool  $typed        the values are a person's typing or a flow's,
+ *                            no assistant's: a plain text field takes a
+ *                            tag as it is written
  * @return array ok, error, rows (type, action, record_id, fields, reason,
  *               snapshot; new and replaces where given; waits, the refusal a
  *               step waits to see lifted; chain, of a chain's step)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null, $left = array())
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null, $left = array(), $typed = false)
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -4456,6 +4462,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     // finds the record as the change left it.
                     foreach ($to as $answer_name => $answer) {
                         $to[$answer_name] = pg_duration_answer(pg_coll_field_kinds((int) ($record['page_id'] ?? 0)), (int) ($record['__answer_kinds'][$answer_name]['id'] ?? 0), $answer);
+
+                        // An assistant's HTML is printed as it stands, so
+                        // it is kept as the rich text editor may hold it.
+                        if (!$typed && !empty($record['__answer_kinds'][$answer_name]['rich']) && ((string) $from[$answer_name] !== (string) $to[$answer_name])) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+                            $to[$answer_name] = ws_plain_field_rich_kept($to[$answer_name]);
+                        }
                     }
 
                     $to = array_merge($from, $to);
@@ -4622,6 +4635,16 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         foreach ($list as $item) {
             if ($action !== 'delete') {
                 $proposed[$item['name']] = $item['to'];
+            }
+        }
+
+        // HTML in a field that shows it as code.
+        if (!$typed && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $markup = ws_plain_fields_refusal($type, $record, $list);
+
+            if ($markup !== '') {
+                return $refuse($markup);
             }
         }
 
@@ -6399,7 +6422,7 @@ function ws_change_apply_record_check($viewer, $change)
  */
 function ws_change_job_pictures($change)
 {
-    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"m[1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
+    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"[mp][1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
 }
 
 /**
@@ -6617,7 +6640,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
 
-    // The pictures put, by name.
+    // The pictures put, by name and with a photo's credit.
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);
@@ -9199,6 +9222,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 
     $id = (int) $record['id'];
     $notice = '';
@@ -9221,12 +9245,14 @@ function ws_change_write_form($viewer, $action, $record, $values)
             }
 
             $kept = (int) db_value("SELECT id FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "' ORDER BY id LIMIT 1");
+            // HTML is printed as such only from an answer stored as it.
+            $html = !empty($field['rich']) && pg_form_answer_is_rich($answer, '', true);
 
             if ($kept > 0) {
-                db("UPDATE form_data SET data = '" . e($answer) . "' WHERE id = '" . $kept . "' LIMIT 1");
+                db("UPDATE form_data SET data = '" . e($answer) . "'" . ($html ? ", type = 'html'" : '') . " WHERE id = '" . $kept . "' LIMIT 1");
             } else {
                 db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', 'standard')");
+                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . ($html ? 'html' : 'standard') . "')");
             }
         }
 

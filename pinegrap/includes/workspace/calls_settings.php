@@ -361,9 +361,9 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
                 <div data-ws-calls-more' . ($settings['on'] ? '' : ' hidden') . '>
                     <h3 class="pg-group-label mt-5 mb-3">' . h(lang('Background effects')) . '</h3>
                     <div class="pg-set-switch-row px-0 pt-0">
-                        <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ws_calls_background">' . h(lang('Blur and remove the background of one\'s own camera')) . '</label>
+                        <span class="pg-set-fold-text" id="ws_calls_background_text"><label class="pg-field-label mb-0" for="ws_calls_background">' . h(lang('Blur and remove the background of one\'s own camera')) . '</label>
                             <span class="pg-set-fold-line" id="ws_calls_background-help">' . h($background_help) . '</span></span>
-                        <input type="checkbox" class="pg-switch" name="ws_calls_background" value="1" id="ws_calls_background" aria-describedby="ws_calls_background-help"' . (!empty($settings['background']) ? ' checked' : '') . '>
+                        <input type="checkbox" class="pg-switch" name="ws_calls_background" value="1" id="ws_calls_background" aria-describedby="ws_calls_background-help"' . (!empty($settings['background']) ? ' checked' : '') . ' data-pg-feedback-in="ws_calls_background_text">
                     </div>
                     <h3 class="pg-group-label mt-5 mb-3">' . h(lang('Connection (STUN)')) . '</h3>
                     <div class="mb-5">

@@ -240,3 +240,16 @@ function test_ws_change_picture_asks_a_person_where_an_upload_is_deleted()
 		pg_assert_contains('ws_change_deletes_upload($change)', pg_test_function_source($name), $name . ' asks it too');
 	}
 }
+
+// A flow's assistant's card does not show these rows, so it tells
+// what those say of the press.
+function test_workspace_change_picture_told_on_a_jobs_card()
+{
+	$entry = array('fields' => array(array('name' => 'files', 'to' => 'photo: a.png'), array('name' => 'old_file', 'to' => 'b.jpg is deleted.'), array('name' => 'file_closed', 'to' => 'Visitors do not see it.')));
+	pg_assert_same(array('b.jpg is deleted.', 'Visitors do not see it.'), ws_cp_told($entry));
+	pg_assert_same(array(), ws_cp_told(null));
+
+	foreach (array('ws_assist_card_change_row', 'ws_assist_diff_data') as $name) {
+		pg_assert_contains('ws_cp_told($entry)', pg_test_function_source($name), $name);
+	}
+}

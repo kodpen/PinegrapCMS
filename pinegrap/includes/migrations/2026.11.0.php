@@ -429,7 +429,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_note_via();       // 11.0.440
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
-	upgrade_2026_11_0_ws_site_keepers();        // 11.0.NNN
+	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
 
 }
 
@@ -15979,7 +15979,7 @@ function upgrade_2026_11_0_booking_without_staff() {
 
 }
 
-// 11.0.NNN - The Site keeper's record (includes/workspace/site_keeper.php).
+// 11.0.443 - The Site keeper's record (includes/workspace/site_keeper.php).
 // living is 1 on the keeper the site has and NULL on one that ended, so the
 // unique key lets one in and keeps every ended one. permission and report
 // are JSON, NULL until they are given; share is in percent.

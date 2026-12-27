@@ -18,6 +18,7 @@ description: An assistant gives a stored post (kinds form, record_new) or a stor
 ## What does the card say?
 - The old and the new file side by side with their names: `changePictures()` in `workspace.js`, `fileChange()` in `pg_assistant_cards.js` (`pictures()` there draws what the assistant made). A picture of another site is named, never loaded.
 - What happens to the old file: one from the library stays; a visitor's upload is deleted, as on the screen, and then the change cannot be undone, which the undo says.
+- The card of a flow's assistant's job and its "See the difference" say the same (`ws_cp_told()`); until then they said nothing of a deleted upload.
 - A file in a folder closed to visitors: they will not see it; the folder stays closed. Tried: the file's address sends a visitor to the login before and after it is put on a public post (2026-12-26).
 - The `og:image:*` tags that describe the old picture leave with it, named on the card; every other tag stays.
 

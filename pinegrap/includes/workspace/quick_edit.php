@@ -473,7 +473,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     // Typed, bounded, checked by the kind's rules and laid against the record
     // as it is now; a field that already holds the value is left out, so a
     // save that changes nothing is refused here.
-    $input = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id);
+    $input = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[[0-9]+\]: /', '', (string) $input['error']));
@@ -989,7 +989,7 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
         return $fail(ws_quick_create_missing_error($type, ($field !== null) ? (string) $field[2] : $name));
     }
 
-    $input = ws_changes_input(array($change), (int) $viewer['id'], (int) $channel_id);
+    $input = ws_changes_input(array($change), (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[[0-9]+\]: /', '', (string) $input['error']));

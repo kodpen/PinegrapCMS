@@ -2134,6 +2134,7 @@ function ws_ai_step($row)
     // change or a drawing that is not there.
     $held = false;
     $unseen = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
     foreach ($kept as $index => $call) {
         $name = $call['function']['name'];
@@ -2212,7 +2213,8 @@ function ws_ai_step($row)
                         return 'done';
                     }
 
-                    $ran[] = array('tool' => $written['name'], 'result' => ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
+                    $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $written['name'], (array) $written['args'], $steps, $most);
+                    $ran[] = array('tool' => $written['name'], 'result' => ($rules !== '') ? array('rules' => $rules) : ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
                 $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.' . ws_ai_refused_told());
@@ -2328,6 +2330,16 @@ function ws_ai_step($row)
 
             ws_ai_finish_fail($row, ($reason !== '') ? $reason : ws_ai_loop_sentence('undone'));
             return 'done';
+        }
+
+        // The site's own rules for what visitors read come before the first
+        // call that writes it (content_rules.php).
+        $rules = ws_ai_test_site($row) ? '' : ws_content_rules_hold($state, $name, $call['args'], $steps, $most);
+
+        if ($rules !== '') {
+            $state['messages'][] = ws_ai_tool_message($call['id'], null, $rules);
+            $held = true;
+            continue;
         }
 
         // A stop for a permission of the application is kept for the card
@@ -5819,9 +5831,10 @@ function ws_ai_followed_sentence()
  * @param array  $row   ws_ai_requests
  * @param array  $asker ws_ai_viewer() of the person who asked
  * @param string $agent ai | claude
+ * @param bool   $rules Claude asked for the site's content rules (content_rules.php)
  * @return array ok, error, parts, request, message (the row that asked, or null), text
  */
-function ws_ai_briefing($row, $asker, $agent = 'ai')
+function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 {
     $claude = ($agent === 'claude');
     $allowed = $claude ? 'ws_claude_channel_allowed' : 'ws_ai_loop_channel_allowed';
@@ -6173,6 +6186,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts = array_merge($parts, ws_voice_message_told($row, $where, $request_text));
     }
 
+    // Pinegrap AI's are put in by ws_ai_start().
+    if ($claude) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+        $parts = array_merge($parts, array(''), ws_content_rules_brief($request_text, $rules));
+    }
+
     $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
 
     // Pinegrap AI's read_page_as_visitor is a tool; Claude's is a route.
@@ -6307,6 +6326,12 @@ function ws_ai_start($row)
 
     $parts[] = '';
     $language = ws_ai_request_language($request_text, is_array($message));
+    // The site's own rules for what visitors read; a record they name is not
+    // one the conversation named.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules = ws_content_rules_start($request_text);
+    $named = implode("\n", $parts);
+    $parts = array_merge($parts, $rules);
     $parts[] = 'Answer in ' . $language . '.';
 
     $state = array(
@@ -6319,6 +6344,10 @@ function ws_ai_start($row)
         'request'   => $request_text,
         'language'  => $language,
     );
+
+    if ($rules) {
+        $state['content_rules_at'] = -1;
+    }
 
     // A line that goes on with an earlier one (ai_request_asks.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
@@ -6339,8 +6368,8 @@ function ws_ai_start($row)
 
     // The records the conversation names are the ones changes may be
     // proposed for without looking them up first.
-    ws_ai_seen_add($state, implode("\n", $parts));
-    ws_ai_tw_seen($state, implode("\n", $parts));
+    ws_ai_seen_add($state, $named);
+    ws_ai_tw_seen($state, $named);
 
     // A designer may have pages changed from a channel, a task and a note as
     // well. A page the words name comes with the request, already read.
@@ -7933,6 +7962,9 @@ function ws_ai_record_present($asker, $type, $id)
             }
 
             $out['fields'] = $fields;
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $out += ws_plain_fields_told($change_type, $record);
 
             // Who may open a page: one closed to visitors is never read by
             // a search engine, so its search fields are no matter of SEO.

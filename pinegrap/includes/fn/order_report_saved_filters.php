@@ -3,8 +3,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The values an Order Report's saved filters hold, as the person who opens
- * the report may see them, and what a save keeps of them. The form names the
- * saved filter a shown value stands for in its hidden field filter_<n>_kept.
+ * the report may see them, and what a save keeps of them: of a card number
+ * the last four digits, which are also what the report compares. The form
+ * names the saved filter a shown value stands for in its hidden field
+ * filter_<n>_kept.
  *
  * Loaded by view_order_report.php (require_once), not by functions.php.
  *
@@ -19,10 +21,67 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The last four digits of a card number filter's value. One with four digits
+ * or fewer stays as typed, unless $digits_only asks for its digits; one
+ * without a digit always does. A digit of any script counts, as the database
+ * reads them alike. Pure.
+ *
+ * @param mixed $value
+ * @param bool  $digits_only
+ * @return string
+ */
+function pg_order_report_card_number_last_four($value, $digits_only = false): string
+{
+    $value = is_scalar($value) ? (string) $value : '';
+
+    // Text that is not UTF-8 keeps its plain characters alone.
+    if (preg_match('//u', $value) !== 1) {
+        $value = (string) preg_replace('/[^\x00-\x7F]/', '', $value);
+    }
+
+    $count = (int) preg_match_all('/\p{Nd}/u', $value, $digits);
+
+    return (($count > 4) || ($digits_only && ($count > 0))) ? implode('', array_slice($digits[0], -4)) : $value;
+}
+
+/**
+ * Whether an operator compares by size. Pure.
+ *
+ * @param mixed $operator
+ * @return bool
+ */
+function pg_order_report_size_operator($operator): bool
+{
+    return is_string($operator) && (preg_match('/^is (less|greater) than( or equal to)?$/iD', trim($operator)) === 1);
+}
+
+/**
+ * Both sides of a card number filter's comparison: the last four digits, for
+ * everybody. An encrypted number has none that SQL can read. A size
+ * comparison, which only an older report has, keeps what it is given.
+ *
+ * @param string $column   the filter's column
+ * @param mixed  $operator the filter's operator
+ * @param mixed  $value    the value it is compared with
+ * @return array the column and the value
+ */
+function pg_order_report_card_number_operands($column, $operator, $value): array
+{
+    if (pg_order_report_size_operator($operator)) {
+        return array($column, $value);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+    return array('RIGHT(' . pg_order_card_number_sql(null) . ', 4)', pg_order_report_card_number_last_four($value, true));
+}
+
+/**
  * A filter's value as the person may see it: a card number by
- * pg_card_number_for_user(), any other field's as it is. That function takes
- * a leading asterisk for a masked number, so what follows the asterisks is
- * asked about on its own. Pure.
+ * pg_card_number_for_user(), any other field's as it is, and so is a value
+ * of four digits or fewer. That function takes a leading asterisk for a
+ * masked number, so what follows the asterisks is asked about on its own.
+ * Pure.
  *
  * @param mixed      $field the filter's field
  * @param mixed      $value its value
@@ -34,7 +93,7 @@ function pg_order_report_filter_value_shown($field, $value, $user): string
 {
     $value = (string) $value;
 
-    if ($field !== 'card_number') {
+    if (($field !== 'card_number') || (pg_order_report_card_number_last_four($value) === $value)) {
         return $value;
     }
 
@@ -87,7 +146,7 @@ function pg_order_report_filters_kept_html(array $filters): string
  * The value a save stores for a posted filter: the saved one while the row
  * still holds what was shown for it, what was typed otherwise. A report saved
  * by somebody else meanwhile has new ids: its filter shown the same stands in.
- * Pure.
+ * Of a card number no more than its last four digits. Pure.
  *
  * @param array $saved  the report's own filters before the save: id, field, value
  * @param mixed $kept   the posted filter_<n>_kept
@@ -97,20 +156,21 @@ function pg_order_report_filters_kept_html(array $filters): string
  */
 function pg_order_report_filter_value_kept(array $saved, $kept, $field, $posted): string
 {
-    $posted = (string) $posted;
+    $posted = is_scalar($posted) ? (string) $posted : '';
     $value = $posted;
 
-    if (((int) $kept < 1) || ($field !== 'card_number')) {
+    if ($field !== 'card_number') {
         return $posted;
     }
 
-    foreach ($saved as $filter) {
+    foreach ((is_scalar($kept) && ((int) $kept > 0)) ? $saved : array() as $filter) {
         if (($filter['field'] !== 'card_number') || (trim(pg_order_report_filter_value_shown('card_number', $filter['value'], null)) !== trim($posted))) {
             continue;
         }
 
         if ((int) $filter['id'] === (int) $kept) {
-            return (string) $filter['value'];
+            $value = (string) $filter['value'];
+            break;
         }
 
         if ($value === $posted) {
@@ -118,5 +178,5 @@ function pg_order_report_filter_value_kept(array $saved, $kept, $field, $posted)
         }
     }
 
-    return $value;
+    return pg_order_report_card_number_last_four($value);
 }

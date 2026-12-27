@@ -34,3 +34,5 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 
 ## Tests
 - `tests/site_keeper_record_test.php`: the real file over the baseline's columns in SQLite.
+
+Related: docs/memory/workspace/site-keeper-actor.md, docs/memory/workspace/site-keeper-proofs.md
