@@ -99,6 +99,10 @@ function ws_assist_card_pill($state, $outcome, $counts, $made = false)
         return array('label' => lang('Made'), 'tone' => 'teal');
     }
 
+    if (($outcome === 'changed') && ((int) $counts['applied'] === 0) && ((int) ($counts['undone'] ?? 0) > 0)) {
+        return array('label' => lang('Undone'), 'tone' => 'gray');
+    }
+
     if ($outcome === 'changed') {
         return array('label' => lang(array('string' => '{var:1} change{suffix:1} applied', 'vars' => (int) $counts['applied'], 'suffix' => ws_assist_card_plural((int) $counts['applied']))), 'tone' => 'teal');
     }

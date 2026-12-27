@@ -6,7 +6,7 @@ description: An assistant job's closing sentence on its card and in summary and 
 ## What does a finished job say of its changes?
 - `includes/workspace/assist_words.php` (prefix `ws_assist_words_`), loaded where it is used. `ws_assist_words_kept()` keeps the assistant's own words in the job's `config.said` with how many changes stood and were applied then; `ws_assist_words_now()` makes the sentence of them and of the changes as they are; `ws_assist_words_renew()` writes it into `ws_assist_jobs.summary`.
 - It is made again when an answer comes, each time the job settles (a person applies or dismisses, a page design is decided or taken back) and after "Undo" of a record's change. The card and the API read `summary`, so they follow.
-- All applied as the words were written: "Applied 1 change." and the assistant's words. Some waiting: the count alone. Then "Applied 1 of 2 changes.", "None of the proposed changes was applied." or, after "Undo", "1 change undone.".
+- All applied as the words were written: "Applied 1 change." and the assistant's words. Some waiting: the count alone. Then "Applied 1 of 2 changes.", "None of the proposed changes was applied." or, after "Undo", "1 change undone.", where the card's pill reads "Undone" once none is left applied.
 - Words written while a change still waited ("a person must approve it") are out of date once a person applies it, even those that claim it is done. The card and the box's `summary` give the sentence alone (`config.said.short`); the job's `summary` and the box's `answer` keep the words under it, after "Written when it was proposed:", so a report the job wrote is not lost.
 - A proposal a newer one replaced is not counted.
 
