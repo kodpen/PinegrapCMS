@@ -154,6 +154,8 @@ function workspace_mail_room_hidden_test_readers()
 		// Those the conversation of now goes on from, by the kind.
 		'includes/workspace/assistant_talk_continue.php::ws_talk_parts_all' => array('talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talks' => array('talk'),
+		// The person's own talks a message search leaves out, by the kind.
+		'includes/workspace/search_ai.php::ws_search_ai_talks_sql'         => array('talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talk' => array('talk', 'key:folder_id', 'talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
 		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
