@@ -410,6 +410,8 @@ function test_site_keeper_plan_what_an_entry_allows()
 	pg_assert_same('read', ws_keeper_allows($duty, 'order', 'read', array(), $types), 'a kind of no area that is named');
 	pg_assert_same('read', ws_keeper_allows($duty, 'order', 'update', array('status'), $types), 'and never changed');
 	pg_assert_same('off', ws_keeper_allows($duty, 'contact', 'read', array(), $types), 'one that is not');
+	pg_assert_same('off', ws_keeper_allows($duty, 'channel', 'read', array(), $types), 'a channel\'s messages, not named');
+	pg_assert_same('read', ws_keeper_allows(array('reads' => array('channel')) + $duty, 'channel', 'read', array(), $types), 'and named');
 	pg_assert_same('off', ws_keeper_allows(null, 'product', 'read', array(), $types), 'no entry');
 	pg_assert_same(null, ws_keeper_plan_duty($plan, 'b'), 'an entry left out is none');
 	pg_assert_same(null, ws_keeper_plan_duty(null, 'a1'), 'no plan');

@@ -33,6 +33,11 @@ define('WS_KEEPER_PLAN_VERSION', 1);
 define('WS_KEEPER_DUTIES_MAX', 20);
 define('WS_KEEPER_DUTY_TEXT_MAX', 4000);
 define('WS_KEEPER_WAKES_MAX', 3);
+
+/** A duty's key at most: its flow's box is named "d_" and the key, in 32 characters. */
+define('WS_KEEPER_KEY_MAX', 30);
+
+/** What the assistant says it cannot do, and the site's notes, of one entry. */
 define('WS_KEEPER_CANNOT_MAX', 5);
 define('WS_KEEPER_NOTES_MAX', 60);
 
@@ -217,6 +222,20 @@ function ws_keeper_wake($wake)
 }
 
 /**
+ * A duty's key, '' when it is none: a longer one is refused and not cut, as
+ * two cut ones could be the same. Pure.
+ *
+ * @param mixed $key
+ * @return string
+ */
+function ws_keeper_key($key)
+{
+    $key = is_scalar($key) ? (string) $key : '';
+
+    return ((strlen($key) <= WS_KEEPER_KEY_MAX) && preg_match('/^[a-z0-9]+$/D', $key)) ? $key : '';
+}
+
+/**
  * One entry as the plan keeps it: every key there, each value of its kind, a
  * missing or unknown one the least it can be. Pure.
  *
@@ -239,9 +258,8 @@ function ws_keeper_duty($duty)
 
         return array_slice($out, 0, $max);
     };
-    $key = ws_scheduled_draft_line($duty['key'] ?? '', 32);
     $out = array(
-        'key'     => preg_match('/^[a-z0-9]+$/', $key) ? $key : '',
+        'key'     => ws_keeper_key($duty['key'] ?? ''),
         'ready'   => preg_replace('/[^a-z0-9_]/', '', ws_scheduled_draft_line($duty['ready'] ?? '', 32)),
         'text'    => ws_scheduled_draft_text($duty['text'] ?? '', WS_KEEPER_DUTY_TEXT_MAX),
         'name'    => ws_scheduled_draft_line($duty['name'] ?? '', 80),
@@ -321,7 +339,7 @@ function ws_keeper_duty($duty)
  * read or a shape of another version allows nothing. Pure.
  *
  * @param mixed $plan the array, or its JSON
- * @return array|null v, assistant, report_to, duties, tokens_day
+ * @return array|null v, assistant, report_to, report_channel, duties, tokens_day
  */
 function ws_keeper_plan($plan)
 {
@@ -335,6 +353,8 @@ function ws_keeper_plan($plan)
         'v'          => WS_KEEPER_PLAN_VERSION,
         'assistant'  => ws_scheduled_draft_line($plan['assistant'] ?? '', 32),
         'report_to'  => ws_scheduled_draft_addresses(is_array($plan['report_to'] ?? null) ? $plan['report_to'] : array()),
+        // The channel the keeper reports in, 0 for none.
+        'report_channel' => max(0, ws_scheduled_draft_int($plan['report_channel'] ?? 0)),
         'duties'     => array(),
         'tokens_day' => max(0, ws_scheduled_draft_int($plan['tokens_day'] ?? 0)),
     );
@@ -568,9 +588,10 @@ function ws_keeper_duty_settle($duty, $names)
  * @param array   $lists     ws_keeper_lists()
  * @param string  $assistant ai or model:<id>
  * @param mixed   $report_to the addresses the administrator gave
+ * @param int     $channel   the channel they chose for its reports, 0 for none
  * @return array ws_keeper_plan()
  */
-function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to = array())
+function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to = array(), $channel = 0)
 {
     $found = array();
 
@@ -591,7 +612,7 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
         $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
     }
 
-    return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'duties' => $out));
+    return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'report_channel' => $channel, 'duties' => $out));
 }
 
 /**
