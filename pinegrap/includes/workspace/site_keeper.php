@@ -280,14 +280,26 @@ function ws_site_keeper_move($viewer, $to, $now)
     }
 
     // The state it was read in is asked again by the write: of two people
-    // who press at once one moves it.
+    // who press at once one moves it. Its waiting wakes go with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_single_wakes.php');
+    db("START TRANSACTION");
     db_q("UPDATE ws_site_keepers SET state = ?, living = " . (($to === 'ended') ? 'NULL' : '1') . ", ended_at = ?, updated_by = ?, updated_at = ?
         WHERE id = ? AND living = 1 AND state = ?",
         array($to, ($to === 'ended') ? (int) $now : 0, (int) $viewer['id'], (int) $now, $keeper['id'], $from));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
+        db("ROLLBACK");
+
         return array('ok' => false, 'error' => lang('The Site keeper has changed in the meantime. Look again.'));
     }
+
+    if ($to === 'ended') {
+        ws_site_keeper_wakes_drop($keeper['id'], array(), (int) $viewer['id'], $now);
+    } elseif ($to === 'set_up') {
+        ws_site_keeper_wakes_resume($keeper['id'], $now);
+    }
+
+    db("COMMIT");
 
     $said = array(
         'set_up' => lang('the Site keeper was turned on again'),

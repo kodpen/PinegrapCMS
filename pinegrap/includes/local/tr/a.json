@@ -10744,6 +10744,7 @@
     "a value iyzico does not list": "iyzico'nun listesinde olmayan bir değer",
     "a value of a box that is not in the flow": "akışta olmayan bir kutunun değeri",
     "a visit": "bir ziyaret",
+    "a waiting wake of the Site keeper was removed": "Site bekçisinin bekleyen bir uyanması kaldırıldı",
     "a week": "haftalık",
     "a workspace approval link was sent to {var:1} ({var:2}): {var:3}": "{var:1} ({var:2}) adlı kişiye Çalışma Alanı onay bağlantısı gönderildi: {var:3}",
     "a workspace guest link was made for ({var:1})": "çalışma alanında misafir bağlantısı oluşturuldu ({var:1})",

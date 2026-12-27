@@ -1176,6 +1176,11 @@ function ws_flow_anchor_set_status($flow_id, $status)
  */
 function ws_flow_anchor_started_by($kind, $fill)
 {
+    // A single wake of a duty is a time, whatever its start box waits for.
+    if (strpos((string) ($fill['start_key'] ?? ''), 'wake:') === 0) {
+        return 'schedule';
+    }
+
     return (($kind === 'schedule') && ((string) ($fill['event'] ?? '') !== '')) ? 'event' : (string) $kind;
 }
 
