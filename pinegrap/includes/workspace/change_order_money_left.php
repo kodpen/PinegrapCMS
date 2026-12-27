@@ -24,12 +24,34 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * What a cancelled order's money came to.
+ * What is said of an order's money after a cancellation or a refund, by the
+ * order's id, with the way to the order.
+ *
+ * @param int        $order_id
+ * @param array|null $outcome  ws_order_money_left()
+ * @return array|null ws_order_money_left() and link (text, url); null for no such order
+ */
+function ws_order_money_notice($order_id, $outcome = null)
+{
+    $order = ((int) $order_id > 0) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+
+    return (is_array($order) && $order) ? ws_order_money_left($order, $outcome) + array(
+        'link' => array('text' => lang('Open the order'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $order_id),
+    ) : null;
+}
+
+/**
+ * What became of an order's money.
  *
  * @param array      $order   an orders row
- * @param array|null $outcome process_order_cancellation()'s answer, right
- *                            after the cancellation: it knows of a refused
- *                            payment the row cannot tell
+ * @param array|null $outcome of the write just made; null reads a cancelled
+ *                            order as it is now. refund_status ('', refunded,
+ *                            manual_required, failed, pending),
+ *                            payment_by_hand (whether staff give payment
+ *                            money back), refund_refusal (the payment
+ *                            service's words), amount (that money in minor
+ *                            units of the order's currency; left out, what
+ *                            the cancelled order owes)
  * @return array state: '' (nothing was owed), refunded, by_hand, unclear;
  *               mark: a few words for a folded card, '' when nothing is left
  *               to do; lines: plain sentences
@@ -38,7 +60,9 @@ function ws_order_money_left($order, $outcome = null)
 {
     $left = array('state' => '', 'mark' => '', 'lines' => array());
 
-    if ((string) ($order['status'] ?? '') !== 'cancelled') {
+    $cancelled = ((string) ($order['status'] ?? '') === 'cancelled');
+
+    if (!$cancelled && ($outcome === null)) {
         return $left;
     }
 
@@ -46,14 +70,15 @@ function ws_order_money_left($order, $outcome = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
 
-    $status = (string) ($order['refund_status'] ?? ($outcome['refund_status'] ?? ''));
+    $status = (string) ($outcome['refund_status'] ?? ($order['refund_status'] ?? ''));
     $attempt = pg_refund_attempt_open((int) $order['id']);
 
     if (($status === '') && ($attempt === null)) {
         return $left;
     }
 
-    $owed = pg_order_cancel_refund_owed($order);
+    $owed = $cancelled ? pg_order_cancel_refund_owed($order) : array('payment' => 0, 'gift_card' => 0);
+    $owed['payment'] = isset($outcome['amount']) ? max(0, (int) $outcome['amount']) : $owed['payment'];
     // A payment the service gave back leaves the cards' part to staff; the
     // same status after "Mark refund as processed" leaves nothing.
     $cards = ($owed['gift_card'] > 0) && (($status !== 'refunded') || ws_order_money_voided((int) $order['id']));
@@ -136,14 +161,11 @@ function ws_order_money_cancelled($row)
  * What the order an applied change cancelled came to.
  *
  * @param array $row ws_ai_changes
- * @return array|null ws_order_money_left(); null for any other change
+ * @return array|null ws_order_money_notice(); null for any other change
  */
 function ws_order_money_of_change($row)
 {
-    $id = ws_order_money_cancelled($row);
-    $order = ($id > 0) ? db_item("SELECT * FROM orders WHERE id = '" . $id . "'") : null;
-
-    return (is_array($order) && $order) ? ws_order_money_left($order) : null;
+    return ws_order_money_notice(ws_order_money_cancelled($row));
 }
 
 /**
@@ -171,7 +193,7 @@ function ws_order_money_told($rows, $map)
                     'message' => 0,
                     'line'    => $left['mark'],
                     'lines'   => $left['lines'],
-                    'link'    => array('text' => lang('Open the order'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . (int) $row['record_id']),
+                    'link'    => $left['link'],
                     'owed'    => true,
                     'fix'     => false,
                 );

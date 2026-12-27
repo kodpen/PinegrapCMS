@@ -158,8 +158,8 @@ function test_order_money_left_is_told_to_the_assistant()
 function test_order_money_left_goes_with_every_way_a_change_is_written()
 {
 	$write = pg_test_function_source('ws_change_write_order');
-	pg_assert_contains('ws_order_money_left(', $write);
-	pg_assert_true(strpos($write, 'ws_order_money_left(') > strpos($write, 'process_order_cancellation('), 'once the order is cancelled');
+	pg_assert_contains('ws_order_money_notice(', $write);
+	pg_assert_true(strpos($write, 'ws_order_money_notice(') > strpos($write, 'process_order_cancellation('), 'once the order is cancelled');
 	pg_assert_contains('ws_change_notice_lines($done)', pg_test_function_source('ws_change_apply'));
 	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_talk_card'));
 	pg_assert_contains('ws_order_money_state_told($change)', pg_test_function_source('ws_ai_card_change_whole'));
@@ -180,4 +180,17 @@ function test_order_money_left_in_the_api_follows_the_scope()
 		return array(ws_api_change_present($row, $entry, array())["left_to_do"], ws_api_change_present($row, array("hidden" => true) + $entry, array())["left_to_do"]);');
 	pg_assert_contains('NOT refunded automatically', $out[0][0]);
 	pg_assert_same(array(), $out[1]);
+}
+
+// A refund of an order that goes on: its own amount, never what a
+// cancellation would owe.
+function test_order_money_notice_of_a_refund_without_a_cancel()
+{
+	$out = _wcom_run('$GLOBALS["order"]["status"] = "complete"; $GLOBALS["order"]["refund_status"] = ""; $GLOBALS["owed"]["gift_card"] = 2500;
+		return array(ws_order_money_notice(7, array("refund_status" => "manual_required", "payment_by_hand" => true, "amount" => 1500)), ws_order_money_notice(7, array("refund_status" => "refunded", "amount" => 1500)), ws_order_money_notice(7), ws_order_money_notice(0));');
+	pg_assert_same(array('by_hand', '$15.00 to give back by hand', 1), array($out[0]['state'], $out[0]['mark'], count($out[0]['lines'])));
+	pg_assert_same('/pinegrap/view_order.php?id=7', $out[0]['link']['url']);
+	pg_assert_same(array('refunded', ''), array($out[1]['state'], $out[1]['mark']));
+	pg_assert_same(array(), $out[2]['lines'], 'nothing without an outcome');
+	pg_assert_same(null, $out[3]);
 }

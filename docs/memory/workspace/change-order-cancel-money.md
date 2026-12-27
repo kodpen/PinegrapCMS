@@ -11,6 +11,7 @@ module: ecommerce, order_cancel_parts, order_refund_attempts
 
 ## Which function says it?
 - `ws_order_money_left($order, $outcome)` in `includes/workspace/change_order_money_left.php`: `state` ('', refunded, by_hand, unclear), `mark` (the folded card's words, '' when nothing is left to do), `lines`. It keeps no list of its own: `pg_order_refund_waits()`, `pg_order_cancel_refund_owed()`, `pg_order_refund_instruction()`, `pg_order_cancel_parts_lines()`, `pg_refund_attempt_open()`.
+- `ws_order_money_notice($order_id, $outcome)` is the way in: the same with `link`. It serves a refund without a cancel too, given `refund_status`, `payment_by_hand` and `amount`.
 - `$outcome` is the cancel's own answer, given right after it: only that knows of a refused void of a pending payment, and the service's words.
 
 ## Where is it said?

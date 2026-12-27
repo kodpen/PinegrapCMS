@@ -7732,8 +7732,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
         // The order is cancelled whether or not its payment went back.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
-        $left = ws_order_money_left((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $record['id'] . "'"), ($outcome['status'] === 'success') ? $outcome : null);
-        $notice = trim(implode("\n", $left['lines']) . "\n" . $notice);
+        $left = ws_order_money_notice((int) $record['id'], ($outcome['status'] === 'success') ? $outcome : null);
+        $notice = trim(implode("\n", $left['lines'] ?? array()) . "\n" . $notice);
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {
             // False when another request took the order out of cancelled
