@@ -44,12 +44,12 @@ function functions_manifest_load_test_out()
 		// Loaded a family at a time by pg_widget_load() (includes/fn/widget_load.php).
 		'widgets_accessibility', 'widgets_account', 'widgets_ad_region',
 		'widgets_affiliate_sign_up', 'widgets_billing_information', 'widgets_booking',
-		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_comments',
+		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_catalog', 'widgets_comments',
 		'widgets_comments_recent', 'widgets_data_view',
 		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_google_reviews',
 		'widgets_language', 'widgets_menu', 'widgets_order_form', 'widgets_order_preview',
 		'widgets_photo_gallery', 'widgets_shipping_address', 'widgets_shipping_method',
-		'widgets_tag_cloud',
+		'widgets_tag_cloud', 'widgets_wishlist',
 	);
 }
 

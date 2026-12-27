@@ -1053,6 +1053,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_listing') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+                pg_widget_load('catalog');
                 return _render_system_widget_catalog_listing($product_group_id, $tree_json, $sid, $cfg);
             }
 
@@ -1064,6 +1065,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_item_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
+                pg_widget_load('catalog');
                 return pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(
                     _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg), '/^quantity$/'
                 ), '/^quantity$/');
@@ -1221,6 +1223,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_wishlist.php).
             if ($region_type === 'wishlist') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('wishlist');
                 return _render_system_widget_wishlist($tree_json, $sid, $cfg, $mode);
             }
 

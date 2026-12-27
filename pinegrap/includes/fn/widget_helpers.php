@@ -833,3 +833,362 @@ function pg_sw_part_sentence($tag, $class, $name, $text, $token, $props = array(
         pg_sw_part_el('span', '', 'Value', array('_bindings' => array('text' => $token))),
     ));
 }
+
+// ============================================================================
+// A widget's messages node, and what stands under it.
+// ============================================================================
+
+// Universal messages-node injector for system widget trees.
+//   - Pass 1: walks the tree and overrides every messages content node's
+//     formName with the widget's liveform name (per-widget scope).
+//   - Pass 2: if NO messages node exists, auto-prepends one to the first
+//     container (or root if no container). This is a safety net for widget
+//     trees saved before the starter tree shipped with Messages by default
+//     — without it, legacy widgets would never surface server-side errors.
+//
+// Designer-controlled placement still wins: any messages node already in
+// the tree just gets its formName synced; nothing is moved or duplicated.
+function _pg_inject_messages_node(&$tree, $liveform_name = '')
+{
+    if (!is_array($tree)) return;
+
+    $found = false;
+    $walker = function (&$node) use (&$walker, &$found, $liveform_name) {
+        if (!is_array($node)) return;
+        if (isset($node['type']) && $node['type'] === 'content'
+            && isset($node['props']['contentType']) && $node['props']['contentType'] === 'messages') {
+            $found = true;
+            if ($liveform_name !== '') {
+                $node['props']['formName'] = $liveform_name;
+            }
+        }
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as &$_pgc) { $walker($_pgc); }
+            unset($_pgc);
+        }
+    };
+    $walker($tree);
+
+    if (!$found && !empty($tree['children'])) {
+        $msg_node = array(
+            'type'     => 'content',
+            'props'    => array(
+                'contentType' => 'messages',
+                'cssClass'    => '',
+                'formName'    => $liveform_name,
+            ),
+            'children' => array(),
+        );
+        if (is_array($tree['children'][0])
+            && isset($tree['children'][0]['type'])
+            && $tree['children'][0]['type'] === 'container') {
+            $kids = isset($tree['children'][0]['children']) ? $tree['children'][0]['children'] : array();
+            $tree['children'][0]['children'] = array_merge(array($msg_node), $kids);
+        } else {
+            array_unshift($tree['children'], $msg_node);
+        }
+    }
+}
+
+// Walk tree, find the messages content node, and splice a custom_html
+// sibling immediately after it. Used by widgets that need to place
+// dynamic alerts (upsell offers, applied promos, …) inside the widget\'s
+// message area without ENGAGING the designer\'s tree structure. If no
+// messages node is found, prepends the HTML to the first container\'s
+// children as a fallback so it still renders inside the widget body.
+function _pg_inject_html_after_messages(&$tree, $html)
+{
+    if (!is_array($tree) || $html === '') return;
+    $new_node = array(
+        'type'     => 'content',
+        'props'    => array('contentType' => 'custom_html', 'html' => $html, 'cssClass' => ''),
+        'children' => array(),
+    );
+    $done = false;
+    $walk = function (&$node) use (&$walk, $new_node, &$done) {
+        if ($done) return;
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+        foreach ($node['children'] as $i => $child) {
+            if (is_array($child) && isset($child['type']) && $child['type'] === 'content'
+                && isset($child['props']['contentType']) && $child['props']['contentType'] === 'messages') {
+                array_splice($node['children'], $i + 1, 0, array($new_node));
+                $done = true;
+                return;
+            }
+            $walk($node['children'][$i]);
+            if ($done) return;
+        }
+    };
+    $walk($tree);
+    if (!$done && !empty($tree['children']) && is_array($tree['children'][0])
+        && isset($tree['children'][0]['type']) && $tree['children'][0]['type'] === 'container') {
+        $kids = isset($tree['children'][0]['children']) ? $tree['children'][0]['children'] : array();
+        $tree['children'][0]['children'] = array_merge(array($new_node), $kids);
+    }
+}
+
+// ============================================================================
+// The widget of a kind a page carries, and what the shop's two widgets leave to
+// each other.
+// ============================================================================
+
+// Locate the system widget of a given regionType ('catalog_listing' or
+// 'catalog_item_view') placed as a shared_ref on a page's layout tree: of
+// several, the lowest widget id. Returns
+//   array('widget_id'=>int, 'cfg'=>array, 'product_group_id'=>int)
+// or null when the page has no widget of that type, or draws none because the
+// widget's feature is switched off: such a page has no feed, structured data,
+// item of its own or sitemap address from the widget.
+//
+// A page view asks this four times (feed link and structured data, each for
+// both types), and a sitemap or feed build once per page: it reads through
+// pg_sw_page_widgets(), which reads a page's tree and its widgets once per
+// request. A page or widget saved meanwhile is not seen until the next
+// request.
+function _pg_find_system_widget_on_page($page_id, $region_type)
+{
+    $page_id = (int)$page_id;
+    if ($page_id <= 0) return null;
+
+    return _pg_find_drawn_system_widget_in_list(pg_sw_page_widgets($page_id), (string)$region_type);
+}
+
+// _pg_find_system_widget_in_list() for a widget the site draws now: null
+// while the feature it needs is off (pg_sw_feature_off(), whose $features
+// this is). Pure with $features given.
+function _pg_find_drawn_system_widget_in_list($widgets, $region_type, $features = null)
+{
+    return (pg_sw_feature_off($region_type, $features) === '') ? _pg_find_system_widget_in_list($widgets, $region_type) : null;
+}
+
+// The widget of $region_type with the lowest id among $widgets (as
+// pg_sw_page_widgets() lists them: ['id' => sid, 'cfg' => config]), as
+// _pg_find_system_widget_on_page() returns it, or null. Pure.
+function _pg_find_system_widget_in_list($widgets, $region_type)
+{
+    $found = null;
+    foreach (is_array($widgets) ? $widgets : array() as $w) {
+        $wid = isset($w['id']) ? (int)$w['id'] : 0;
+        if ($wid <= 0 || !isset($w['cfg']) || !is_array($w['cfg'])) continue;
+        if (!isset($w['cfg']['regionType']) || $w['cfg']['regionType'] !== $region_type) continue;
+        if ($found !== null && $found['widget_id'] < $wid) continue;
+        $found = array(
+            'widget_id'        => $wid,
+            'cfg'              => $w['cfg'],
+            'product_group_id' => isset($w['cfg']['product_group_id']) ? (int)$w['cfg']['product_group_id'] : 0,
+        );
+    }
+    return $found;
+}
+
+/**
+ * An address a catalog widget found nothing for and left to the other catalog
+ * widget of the page: the list to the product detail, the detail to the list.
+ * When both left it, the address names nothing (pg_sw_item_missing()).
+ *
+ * @param string|false|null $mark the widget's region type; false to clear
+ *                                (get_page_content() before its widget pass);
+ *                                nothing to ask whether both left it
+ * @return bool
+ */
+function pg_sw_catalog_left($mark = null)
+{
+    static $left = array();
+
+    if ($mark === false) {
+        $left = array();
+    } elseif ($mark !== null) {
+        $left[(string) $mark] = true;
+    }
+
+    return isset($left['catalog_listing'], $left['catalog_item_view']);
+}
+
+// Whether a page's catalog_item_view widget writes the Product structured
+// data of a 'catalog detail' page: only when its layout ($content, before the
+// System regions are drawn) has no System region and no comments block. With
+// a real <system> region, or the synthetic one a comments block gets, the
+// classic 'catalog detail' case of get_page_content.php writes it. Pure.
+function _pg_catalog_detail_widget_writes_jsonld($page_type, $content)
+{
+    if ((string) $page_type !== 'catalog detail') return false;
+    $content = (string) $content;
+    return strpos($content, '<system>') === false
+        && strpos($content, '<system ') === false
+        && strpos($content, '<!--pg-comments-block-->') === false;
+}
+
+// ============================================================================
+// A product's words and price where no catalog widget is drawn: the cart, the
+// feeds, the order form and the structured data.
+// ============================================================================
+
+/**
+ * Whether a product is a donation whose amount the visitor types
+ * (selection_type 'donation' with no price): one press from a list would put
+ * a line of 0 in the cart, so a catalog card and a Favourites row offer no
+ * Add to Cart for it and catalog_detail.php sends such a post to the product
+ * page. A donation with a price is added as any product.
+ *
+ * @param array $row products.selection_type, price (minor units)
+ * @return bool
+ */
+function pg_catalog_product_open_amount($row)
+{
+    $type = isset($row['selection_type']) ? (string)$row['selection_type'] : '';
+    $price = isset($row['price']) ? (int)round((float)$row['price']) : 0;
+
+    return ($type === 'donation') && ($price <= 0);
+}
+
+/**
+ * Render a unified "price block" — strike-through original + discounted
+ * value when a product has an active offer, plain price when not.
+ *
+ * Used by every widget that displays a per-product price (catalog_listing
+ * cards, shopping_cart rows, catalog_item_view cross-sell cards). Keeps
+ * the visual consistent across all surfaces:
+ *   • No discount → `<span class="pg-price">₺199.95</span>`
+ *   • Discount    → `<span class="pg-price-original">₺299.95</span>
+ *                    <span class="pg-price-current">₺269.95</span>`
+ *
+ * The associated CSS lives in pg_carousel_layout.css (loaded once per page
+ * by _pg_fancybox_assets_once); designer can override via custom style.
+ *
+ * @param int    $original_cents  Sticker price in cents.
+ * @param int    $effective_cents Price after offers in cents (= original
+ *                                when no discount applies).
+ * @param string $currency_symbol Locale currency symbol (₺, $, €, …).
+ * @param array  $opts            Optional: ['wrap' => true]  → wrap the
+ *                                whole block in a <span class="pg-price-block">.
+ *                                Default: true.
+ * @return string                 Inline HTML.
+ */
+function _pg_format_price_with_discount($original_cents, $effective_cents, $currency_symbol, $opts = array())
+{
+    $wrap   = !isset($opts['wrap']) || !empty($opts['wrap']);
+    $orig_d = ((int)$original_cents) / 100;
+    $eff_d  = ((int)$effective_cents) / 100;
+    $orig_s = pg_visitor_money($orig_d, $currency_symbol);
+    $eff_s  = pg_visitor_money($eff_d, $currency_symbol);
+    $has_d  = ((int)$effective_cents < (int)$original_cents);
+    if ($has_d) {
+        $inner = '<span class="pg-price-original">' . $orig_s . '</span>'
+               . '<span class="pg-price-current">'  . $eff_s  . '</span>';
+    } else {
+        $inner = '<span class="pg-price">' . $eff_s . '</span>';
+    }
+    return $wrap ? '<span class="pg-price-block' . ($has_d ? ' has-discount' : '') . '">' . $inner . '</span>' : $inner;
+}
+
+/**
+ * The stock note of a product's page (^^__out_of_stock_message^^): the
+ * product's own message as inline markup, else the "Out of stock" label
+ * ('' for a product with back order on). Empty while the product is on the
+ * shelf. Pure.
+ *
+ * @param bool   $off_shelf stock is tracked and none is left
+ * @param string $message   products.out_of_stock_message, rich text
+ * @param string $label     __out_of_stock_label, plain text
+ * @return string markup
+ */
+function pg_civ_stock_note($off_shelf, $message, $label)
+{
+    if (!$off_shelf) return '';
+    $note  = _pg_rich_text_to_inline((string)$message);
+    $words = str_replace("\xC2\xA0", ' ', html_entity_decode(strip_tags($note), ENT_QUOTES, 'UTF-8'));
+    return (trim($words) !== '') ? $note : h((string)$label);
+}
+
+// The <option>s of the pick list $f (a field of _pg_cart_item_form_blocks()):
+// a single choice starts with an empty "Select...", the stored value
+// selected.
+function _pg_cart_item_form_options_html($f)
+{
+    $out = $f['multiple'] ? '' : '<option value="">' . h(lang('Select...')) . '</option>';
+    foreach ($f['options'] as $opt) {
+        $out .= '<option value="' . h($opt['value']) . '"' . ($opt['selected'] ? ' selected' : '') . '>' . h($opt['label']) . '</option>';
+    }
+    return $out;
+}
+
+// Best available display title / description for a product row, matching
+// the legacy RSS branch's fallback order (title → short_description →
+// name) and (meta_description → plain-text full_description).
+function _pg_product_rss_title($product)
+{
+    if (!empty($product['title'])) return $product['title'];
+    if (!empty($product['short_description'])) return $product['short_description'];
+    return isset($product['name']) ? $product['name'] : '';
+}
+
+// html_entity_decode() before the caller's h(): descriptions are authored in
+// the rich-text editor and land in the DB already entity-encoded ("y&uuml;ksek").
+// Escaping that directly yields "y&amp;uuml;ksek" in the feed — the reader shows
+// the raw entity. Legacy does the same decode-then-escape round trip.
+function _pg_product_rss_description($product)
+{
+    $raw = '';
+    if (!empty($product['meta_description'])) {
+        $raw = trim($product['meta_description']);
+    } elseif (!empty($product['full_description'])) {
+        $raw = trim(convert_html_to_text($product['full_description']));
+    }
+    if ($raw === '') return '';
+    return html_entity_decode($raw, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
+// ============================================================================
+// The links to the Favourites page and to the shop.
+// ============================================================================
+
+/**
+ * The address of the first page carrying a Favourites widget the visitor
+ * may open, '' when there is none: the My Account link
+ * (^^__my_account_wishlist_url^^). Like the other account links, a page of
+ * the design being drawn comes first, then one of the published design.
+ *
+ * @return string
+ */
+function pg_wishlist_widget_page_url()
+{
+    // page_tree_json arrived with the multi-page editor; before that upgrade
+    // no designed page can carry a widget.
+    if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
+        return '';
+    }
+
+    $name = _pg_sw_open_widget_page_name('wishlist', _pg_sw_preferred_style_ids());
+
+    return ($name === '') ? '' : (defined('PATH') ? PATH : '/') . encode_url_path($name);
+}
+
+/**
+ * Where the empty list's shop link goes: the page the settings name, else
+ * the first designed page carrying a catalog widget the visitor may open,
+ * else the legacy catalog page outside the Recycle Bin. '' when the site has
+ * none: the link drops.
+ *
+ * @param mixed $page_ref cfg shop_page_id
+ * @return string
+ */
+function pg_wishlist_widget_shop_url($page_ref)
+{
+    $url = _pg_member_page_url(is_scalar($page_ref) ? (int)$page_ref : 0);
+
+    if ($url !== '') {
+        return $url;
+    }
+
+    if (!function_exists('pg_multi_page_design_ready') || pg_multi_page_design_ready()) {
+        $name = _pg_sw_open_widget_page_name('catalog_listing');
+
+        if ($name !== '') {
+            return (defined('PATH') ? PATH : '/') . encode_url_path($name);
+        }
+    }
+
+    $legacy = pg_page_type_live_row('catalog', 'page_name');
+
+    return $legacy ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$legacy['page_name']) : '';
+}
