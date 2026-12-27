@@ -1203,6 +1203,12 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
     $of = $agent ? array('claude' => false, 'agent' => (int) $agent['id']) : array('claude' => true);
     $place = ws_ai_answer_place($row);
 
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && !$claimed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        ws_assist_memory_note((int) $row['assist_job_id'], ws_assist_reads_of(array('other'), $place));
+    }
+
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
         return $places[$key] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'asker' => (int) $row['requested_by']) + $of;

@@ -933,6 +933,7 @@
 - timeline-hunt.md: Bug hunt of the Decision Timeline (timeline.php, workspace_timeline.php, startTimeline(), GET /workspace/decisions), 2026-12-08: one fault fixed, what read clean, what was left and why
 - unread-counts-hunt.md: Bug hunt of the Workspace's unread counts against what opening them shows (2026-12-17): messages deleted for oneself, a direct message with a deleted person; what read clean, what was left
 - voice-browser-to-text.md: "Convert to text" for a voice message by the browser's own model (pg_voice_text.js, owner request 2026-10-29): where it shows, Prompt API with audio input, pieces of 30 s, nothing sent or kept
+- watch-reads.md: read_watch, what a flow's assistant job reads of the site's own watchers (alerts, firewall, backups, missing pages, jobs): who gets it, what it tells, what is not counted [decision: here]
 - whatsapp-reply-hunt.md: Bug hunt of Reply by WhatsApp from a Workspace conversation (2026-12-19): Send again after a refused enqueue, long template values, the window's minutes; read clean, issue #17042
 - workflow-table-board.md: Board view of a workflow table (T2, #2994): rows as cards by a status column via the channel board's mountSource(); a move writes the status cell with ws_wtable_row_update()
 - workflow-table-calendar.md: Calendar view of a Data table (#15687): rows as chips on the day of a date column in the Work Calendar's month grid; a chip opens the row drawer, a day's "+" a new row
@@ -1347,6 +1348,7 @@
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
 - workspace-flows-assist-readers.md: Who reads what the flow box "Complete with an assistant" makes, and so which memory records its job is handed: the places, the line on the box, the box that waits for the flow's person [decision: here]
 - workspace-flows-assist-reading.md: What the assistant job of a flow box reads beside records: files, pictures, modules, reports, site, posts, flows, mail, messages; the area each stands under, whose rights hold, sizes
+- workspace-flows-assist-readings.md: What a flow's job may read of the site beside the memory (messages, notes, tasks, files, meetings): what may be told in every place its answer goes to; the warning, the run's line, the box that waits [decision: here]
 - workspace-flows-assist-ready-needs.md: A ready instruction that speaks of one record needs "Over a list": the menu's muted line and offer, the box problem on one job, the one-job system prompt (#14775)
 - workspace-flows-assist-ready.md: "Ready instructions" over the assist box's instruction and the nine flow templates with the box (gallery group "Ready flows with an assistant"): what each does, when one is offered (AB20, #13942)
 - workspace-flows-assist-record-new.md: New records and products of the assistant box (AB27): kinds record_new and product_new, the tool propose_record, published by a person alone, price tier 3, undo, the drawer

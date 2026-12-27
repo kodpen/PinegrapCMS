@@ -269,3 +269,49 @@ function test_booking_deposit_pay_end_leaves_the_hold_of_another_tab()
 	pg_assert_same($hold, $other);
 	pg_assert_same(array(), $own);
 }
+
+// A payment service can send the visitor back twice: the deposit this visit
+// has paid is told again, under the way it was paid with alone.
+function test_booking_deposit_pay_return_sent_twice()
+{
+	$modes = array_values(pg_payment_return_modes());
+
+	foreach (array('iyzipay_threedsecure_return', 'pay_with_iyzico_return', 'paypal_return') as $mode) {
+		pg_assert_true(in_array($mode, $modes, true), $mode . ' is a way back');
+	}
+
+	foreach ($modes as $mode) {
+		$paid = array('mode' => $mode, 'booking_id' => 7, 'page' => 'booking');
+		pg_assert_same($paid, pg_booking_pay_back($paid, $mode), $mode . ' again');
+		pg_assert_same(null, pg_booking_pay_back(null, $mode), $mode . ' with nothing open or paid');
+		pg_assert_same(null, pg_booking_pay_back(array('booking_id' => 0) + $paid, $mode), $mode . ' with no booking');
+
+		foreach (array_diff($modes, array($mode)) as $other) {
+			pg_assert_same(null, pg_booking_pay_back($paid, $other), $mode . ' is not told to ' . $other);
+		}
+	}
+
+	// A deposit paid in place has no way back.
+	pg_assert_same(null, pg_booking_pay_back(array('mode' => '', 'booking_id' => 7, 'page' => ''), ''));
+	pg_assert_same(null, pg_booking_pay_back(array('mode' => 'paypal_return', 'booking_id' => 7), array('paypal_return')));
+
+	$return = pg_test_function_source('pg_booking_pay_return');
+	$back = strpos($return, 'pg_booking_pay_back(');
+	pg_assert_true(($back !== false) && ($back < strpos($return, "lang('The payment could not be found.')")), 'asked before the visitor is told that nothing was found');
+
+	$slots = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_slots.php');
+	pg_assert_true(strpos($slots, 'pg_error_throws(true);') > strpos($slots, 'pg_booking_pay_retry('), 'a refused return or form is an error page, not a bare 500');
+}
+
+// Back from the service with the payment still open, the widget says which
+// time is held.
+function test_booking_deposit_pay_open_payment_names_its_time()
+{
+	$state = pg_test_function_source('pg_booking_pay_state_request');
+	$open = substr($state, 0, (int) strpos($state, 'pg_booking_pay_pending_forget();'));
+	pg_assert_contains("'when' => pg_booking_pay_done_time(\$row", $open);
+
+	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
+	$resume = substr($script, strpos($script, 'Widget.prototype.resume'));
+	pg_assert_contains("summary.hidden = when === '';", $resume, 'no empty box without a time');
+}
