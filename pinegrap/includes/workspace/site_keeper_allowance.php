@@ -515,7 +515,9 @@ function ws_keeper_job_stop($job, $changes, $now, $log = true)
         } elseif ($full) {
             $values = $full;
         } elseif ($allowance['spent']) {
-            $values = array('why' => 'share');
+            // A run a person asked for stands on them, not on the share.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+            $values = ws_keeper_asked_by($job) ? array() : array('why' => 'share');
         }
     }
 

@@ -10,7 +10,7 @@ description: What a person asks of the Site keeper (site_keeper_person.php): "Ru
 
 ## Whose tokens are they?
 - Owner (2026-12-27): what a signed-in person asks counts on that person. The keeper stays who acts, as the rights are the permission's; only the count moves. The request carries `person:<id>` in `mcp_task_note` (`ws_keeper_person_mark()`): `ws_keeper_spent()` leaves it out of the keeper's share, "Use by person" gives it to them. The mark counts on the keeper's rows alone, as an MCP server writes that column too.
-- The share of the day does not hold such a run; the licence's or the key's own limit does, without a mail.
+- The share of the day neither holds such a run nor cuts it (`ws_keeper_job_stop()`); the licence's or the key's own limit does, without a mail.
 
 ## What does the run know?
 - Its context has `by_hand` (who pressed) and `order`; `ws_keeper_asked_by($job)` and `ws_keeper_order_of($job)` read them. Its key is `manual:…`.

@@ -219,14 +219,14 @@ function ws_keeper_held_until($act, $now)
 // ----------------------------------------------------------------------------
 
 /**
- * Where a mail's link leads: the settings pane that has the keeper's row. The
- * panel asks for the sign-in first.
+ * Where a mail's link leads: the keeper's screen, an administrator's alone.
+ * The panel asks for the sign-in first.
  *
  * @return string
  */
 function ws_keeper_report_url()
 {
-    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/settings_workspace_assistants.php';
+    return URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/site_keeper.php';
 }
 
 /**

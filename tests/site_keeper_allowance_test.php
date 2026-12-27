@@ -73,6 +73,9 @@ function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+// Run 61 is one person 7 asked for.
+function ws_flow_run($id) { return array('context' => ((int) $id === 61) ? '{"by_hand":7}' : '{}'); }
+function ws_flow_run_context($run) { return (array) json_decode($run['context'], true); }
 function pg_code_version() { return '1.0'; }
 function pg_extract_archive_claim($parent) { return null; }
 function pg_extract_archive_claimed($claim, $key, $now) { return false; }
@@ -273,6 +276,21 @@ function test_site_keeper_allowance_waits_until_the_day_turns()
 	$said = 'Too little is left of the Site keeper\'s share of the day for this duty. It goes on when the day turns.';
 	pg_assert_same(array(array('', 0), array($said, 1), array($said, 1), array('', 1), array('', 1), array($said, 2), array($said, 2),
 		'Shop: Too little is left of its share of the day\'s tokens, so a duty waits until the day turns'), $out);
+}
+
+// A person's run goes on when the keeper's share ends; its own ceiling and a
+// pause cut it as any other.
+function test_site_keeper_allowance_a_persons_run_goes_past_the_share()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000, 0, time() + 90000); job(time(), 400);
+		$stop = function ($run, $tokens) { return ws_keeper_job_stop(ws_assist_job(job(time(), $tokens, array("run_id" => $run), ($run === 61) ? array("mcp_task_note" => "person:7") : array())), 0, time()); };
+		$out[] = array($stop(61, 10), $stop(62, 10), $stop(61, 900000));
+		keeper(array("state" => "paused")); $out[] = $stop(61, 10);');
+
+	if ($out !== null) {
+		pg_assert_same(array(array('', 'share', 'ceiling'), 'paused'), $out);
+	}
 }
 
 // What a person asks for is not held by the keeper's share and does not count
