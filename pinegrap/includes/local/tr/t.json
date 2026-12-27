@@ -11390,7 +11390,7 @@
     "The unit in the heading \"{var:1}\" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).": "\"{var:1}\" başlığındaki birim bilinmiyor, bu yüzden dosya içe aktarılmadı. Ağırlığı kg, g, lb veya oz; uzunluk, genişlik ve yüksekliği cm, mm veya in olarak yazın, örneğin Weight (kg) veya Length (cm).",
     "The unit in the heading \"{var:1}\" is not known. Name the weight in kg, g, lb or oz, as in Weight (kg).": "\"{var:1}\" başlığındaki birim bilinmiyor. Ağırlığı kg, g, lb veya oz olarak yazın, örneğin Weight (kg).",
     "The units fit for sale go into": "Satılabilir adetlerin gireceği yer",
-    "The units of orders waiting to be sent are taken off.": "Gönderilmeyi bekleyen siparişlerin adetleri düşülür.",
+    "The units of orders not yet sent are taken off.": "Henüz gönderilmemiş siparişlerin adetleri düşülür.",
     "The units still on the shelf.": "Rafta kalan adet.",
     "The university quarter and the northern avenues": "Üniversite semti ve kuzeydeki caddeler",
     "The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.": "Okunmamış e-posta sayısı, Engellenenler görünümü ve bir kişinin klasör yetkileri kendi indeksleri üzerinden okunuyor. Hiçbir kayıt değişmez.",
