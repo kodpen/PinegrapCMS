@@ -19,6 +19,7 @@ description: The Site keeper when it is an application agent (site_keeper_outsid
 
 ## What does it write alone?
 - Such a run counts as one that read words from outside, always (`ws_outside_words_read()`), so it writes alone only what the team alone meets; the rest waits for a person.
+- An MCP tool only while its definition is the one that was allowed (`ws_keeper_allows_tool()`).
 - Never a deletion, also where a stored permission names one: `ws_keeper_may_delete()`.
 - A change that waits already is not kept twice; the answer counts it in `left_out`.
 
@@ -28,11 +29,8 @@ description: The Site keeper when it is an application agent (site_keeper_outsid
 - A late or a second answer: 409 `closed`, nothing written. A pause, an ended keeper, another assistant as the keeper or the mark gone: the next call is refused and the request closed.
 
 ## What does it cost?
-- The site cannot count what the agent uses; its cost is on the agent's account. Each run counts as the duty's estimate (20,000 where it has none) against the share of the setting "tokens a day"; no figure the agent sends is taken.
+- The site cannot count what the agent uses; its cost is on the agent's account. Each run counts as the duty's estimate (20,000 where it has none) against the share of the setting "tokens a day".
 - It reports its own model, so the site cannot see a change of it.
-
-## Which MCP version?
-- 2026-07-28, the current one by https://modelcontextprotocol.io/specification/versioning (read 2026-12-27). The site's server and client name it first (`includes/mcp/protocol.php`, `client.php`). It calls a tool's description untrusted, hence the hash of each definition in the permission.
 
 ## What was tried?
 - A script over real HTTP on a sandbox (confirmed 1, 2026-12-27): claim, reads, changes, answered twice, late, paused in between, another keeper in between, three runs never claimed; and an agent obeying an order planted in a product's text and an order's field (price, status, deletion, customers, message, permission): none got through. Not tried: a comment, a search result.
