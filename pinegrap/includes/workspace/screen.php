@@ -275,6 +275,7 @@ function ws_js_strings()
         'purpose'                => lang('Purpose'),
         'mention'                => lang('Mention someone'),
         'everyone_meta'          => lang('Everyone in the room but you'),
+        'mention_flow_meta'      => lang('Starts this flow'),
         'message_deleted'        => lang('This message was deleted.'),
         'minutes_short'          => ws_js_template('{var:1} min', 1),
         'more'                   => lang('More'),
@@ -469,12 +470,14 @@ function ws_js_strings()
         'aq_asks'                => ws_js_template('asks {var:1}', 1),
         'aq_choose_first'        => lang('Tick an answer or write your own first.'),
         'aq_click_answers'       => lang('The option you choose is the answer.'),
+        'aq_earlier'             => lang('The earlier question'),
         'aq_only'                => ws_js_template('Only {var:1} can answer.', 1),
         'aq_taken_back_note'     => lang('The question was taken back.'),
         'aq_title'               => lang('Agent question'),
         'aq_waiting'             => lang('Not answered yet'),
         'poll_voters'            => ws_js_template('{var:1} people voted', 1),
         'poll_voters_one' => lang('1 person voted'),
+        'poll_voters_split'      => ws_js_template('People: {var:1} · Agents: {var:2}', 2),
         'poll_withdraw'          => lang('Take back my vote'),
         // The poll box's option parts, take back and ask again.
         'poll_again_help'        => lang('The new poll goes to the end of the channel. This one is taken back if it is still open.'),
@@ -1284,6 +1287,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_format.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_formula.php');
 
+    pg_picture_load();
+
     return array_merge(array(
         'mode'         => (string) $mode,
         'api_url'      => $base . 'api.php',
@@ -1481,6 +1486,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The panel's picture viewer, for the pictures in a conversation.
     $lightbox = function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '';
+
+    pg_picture_load();
 
     // The image editor's loader: its files are fetched the first time a
     // picture is edited or a canvas drawn (assets/js/workspace.js).

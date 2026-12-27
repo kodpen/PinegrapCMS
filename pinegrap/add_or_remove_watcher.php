@@ -262,11 +262,20 @@ if ($management == TRUE) {
                 (" . pg_email_address_sql('user_username', $username_or_email_address) . ")
                 OR (" . pg_email_address_sql('user_email', $username_or_email_address) . ")";
         $result = db_q($query) or output_error('Query failed.');
+        $row = mysqli_fetch_assoc($result);
+
+        // On a site that does not say whether an address has an account, a
+        // typed address stays the address that was typed, and a username is
+        // not compared with the addresses on the list.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $address_quiet = pg_account_opening_quiet();
+
+        if ($address_quiet && validate_email_address($username_or_email_address)) {
+            $row = null;
+        }
 
         // If a user was found, then determine if we should add watcher in a certain way.
-        if (mysqli_num_rows($result) > 0) {
-            $row = mysqli_fetch_assoc($result);
-
+        if ($row) {
             $watcher_user_id = $row['user_id'];
 
             // Check if the user is already a watcher, by user id or by a row
@@ -277,7 +286,7 @@ if ($management == TRUE) {
                 WHERE
                     (
                         (user_id = ?)
-                        OR ((" . pg_email_address_sql('email_address', $row['user_email']) . ") AND (email_address != ''))
+                        " . ($address_quiet ? '' : "OR ((" . pg_email_address_sql('email_address', $row['user_email']) . ") AND (email_address != ''))") . "
                     )
                     AND (page_id IN (" . $sql_watch_pages . "))
                     AND (item_id = ?)

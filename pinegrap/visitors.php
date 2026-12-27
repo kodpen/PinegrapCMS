@@ -18,12 +18,27 @@
 
 include('init.php');
 
-$user = validate_user();
-validate_visitors_access($user);
-
 define('PG_VISITORS_SCREEN', true);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/visitors/shell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/visitors/later.php');
+
+// A part the page asks for after it is open is read as JSON, so its refusals
+// are JSON as well: validate_user() would answer with the sign-in page and
+// validate_visitors_access() with an error page.
+$later_part = isset($_GET['later']) ? $_GET['later'] : null;
+
+if (($later_part !== null) && (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN)) {
+    pg_visitors_later_refuse(lang('Your session has expired. Reload the page and sign in again.'), 401);
+}
+
+$user = validate_user();
+
+if (($later_part !== null) && !pg_visitors_later_may($user)) {
+    pg_visitors_later_refuse(lang('Access denied.'), 403);
+}
+
+validate_visitors_access($user);
 
 // The calendar fields send the site's date order; the period reads Y-m-d.
 $request = $_GET;
@@ -36,7 +51,11 @@ foreach (array('from', 'to') as $name) {
 
 $period = pg_visitor_period($request);
 
-$sections = pg_visitors_render_sections($period, $user);
+if ($later_part !== null) {
+    pg_visitors_later_reply($later_part, $period, $user);
+}
+
+$sections = pg_visitors_render_sections($period, $user, pg_visitors_later($period, $_GET));
 
 if ($sections === '') {
     $sections = '<p class="pg-visitors-coming">' . h(lang('The overview\'s sections are on their way; until then the saved reports and the screens in the Visitors menu show the figures.')) . '</p>';
@@ -69,6 +88,6 @@ echo pg_page_shell(array(
     ' . $sections . '
 </main>
 ' . pg_fields_script() . '
-' . ((strpos($sections, 'data-pg-chart') !== false) ? '<script src="' . h($base . '/assets/lib/chartjs/chart.umd.min.js') . '" defer></script>' : '') . '
+' . (((strpos($sections, 'data-pg-chart') !== false) || (strpos($sections, 'data-pg-visitors-later') !== false)) ? '<script src="' . h($base . '/assets/lib/chartjs/chart.umd.min.js') . '" defer></script>' : '') . '
 ' . pg_js_bundle_tags('assets/js/pg_visitors.min.js') . '
 ' . output_footer();

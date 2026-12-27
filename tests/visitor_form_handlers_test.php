@@ -85,7 +85,7 @@ function test_reservation_and_watcher_forms_take_one_id()
 {
 	$reserve = pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 
-	pg_assert_contains("pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address'));", $reserve, 'reservation fields');
+	pg_assert_contains("pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address', 'waiting_kind'));", $reserve, 'reservation fields');
 	pg_assert_contains("new liveform('reserve_calendar_event', \$_POST['calendar_event_id'] ?? 0);", $reserve, 'reservation form entry');
 	pg_assert_contains("get_calendar_event(\$calendar_event_id, \$recurrence_number) ?: array('published' => 0, 'name' => '');", $reserve, 'an unknown event stops as an unpublished one');
 

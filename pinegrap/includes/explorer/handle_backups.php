@@ -544,13 +544,22 @@ function pg_explorer_handle_backup_upload($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Sorry, that name is not allowed here.')));
     }
 
-    // Sub-folders are created as they are needed, each one re-checked
-    // against the root so a crafted segment cannot walk out.
+    if ((isset($request['data']) == false) || ($request['data'] == '')) {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    // Sub-folders are created as they are needed, once nothing is left to
+    // refuse: each is made only inside a folder that stands under the root.
     $target = $path;
 
     foreach ($segments as $segment) {
 
+        $parent = realpath($target);
         $target .= '/' . $segment;
+
+        if (($parent === false) || (strpos($parent, $root) !== 0)) {
+            respond(array('status' => 'error', 'message' => lang('Sorry, that name is not allowed here.')));
+        }
 
         if ((is_dir($target) == false) && (@mkdir($target, 0755) == false)) {
             respond(array('status' => 'error', 'message' => lang('The file could not be written to the file system.')));
@@ -561,10 +570,6 @@ function pg_explorer_handle_backup_upload($type, $request, $user)
 
     if (($resolved === false) || (strpos($resolved, $root) !== 0)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, that name is not allowed here.')));
-    }
-
-    if ((isset($request['data']) == false) || ($request['data'] == '')) {
-        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
     $destination = $resolved . '/' . $file_name;

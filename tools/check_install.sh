@@ -29,14 +29,20 @@
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
 #
+# With SITE_SMOKE=1 the site of the first run is walked before the second: its
+# own pages, as a visitor, a buyer, a customer and the administrator
+# (site_smoke() below, tools/site_smoke.php).
+#
 # With DESIGN_DATABASE set to a second, empty database of the same user it also
-# installs a new site with a design template there (design_install() below).
+# installs a new site with a design template there (design_install() below) and
+# with SITE_SMOKE=1 opens its pages too.
 #
 # CI runs it once per database server (.github/workflows/install-check.yml),
-# the panel smoke and the design template on one of them each.
+# the panel smoke and the design template on one of them each, the site smoke
+# on both.
 # Locally: start a server, create an empty database and a user for it, then
 #
-#   PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
+#   PANEL_SMOKE=1 SITE_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
 #   DB_DATABASE=pinegrap bash tools/check_install.sh [starter] [port]
 #
 # starter defaults to english_default, port to 8000. It overwrites
@@ -76,7 +82,15 @@ cleanup() {
 
 trap cleanup EXIT
 
-php -S "127.0.0.1:$PORT" -t "$ROOT" > "$WORK/server.log" 2>&1 &
+# What PHP would hand to the host's mail program lands in a file here.
+printf '#!/bin/sh\ncat >> "%s/mail.txt"\n' "$WORK" > "$WORK/sendmail"
+chmod +x "$WORK/sendmail"
+
+# The router stands in for the web server's rewrite rules, which give the
+# site's addresses to pinegrap/router.php. opcache looks at each file on every
+# request: by default it would keep a config.php for two seconds, and an
+# installation that starts right after a walk would meet the site before it.
+php -d opcache.revalidate_freq=0 -d "sendmail_path=$WORK/sendmail" -S "127.0.0.1:$PORT" -t "$ROOT" "$ROOT/tools/sandbox_router.php" > "$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 
 for _ in $(seq 1 30); do
@@ -445,7 +459,31 @@ panel_smoke() {
 	echo "OK (panel smoke): the dashboard and $count menu addresses opened without a fatal error."
 }
 
+# The site smoke: one walk of tools/site_smoke.php over the pages of the site
+# that is installed now. It places no order and sends no mail.
+site_smoke() {
+	rm -f "$WORK/mail.txt"
+
+	DB_DATABASE="$DATABASE" php "$ROOT/tools/site_smoke.php" "$1" "$BASE_URL" "$WORK/server.log" "$WEB_ROOT/data/temp/php_errors.log" || return 1
+
+	if [ -s "$WORK/mail.txt" ]; then
+		echo "FAIL (site smoke, $1): the walk sent a mail:" >&2
+		head -20 "$WORK/mail.txt" >&2
+		return 1
+	fi
+}
+
 install_once install
+
+# While the starter site is there: the installations after it replace it. A
+# failure is counted and the installations are still checked.
+SITE_FAILURES=0
+
+if [ "${SITE_SMOKE:-}" = "1" ]; then
+	site_smoke walk || SITE_FAILURES=$((SITE_FAILURES + 1))
+	site_smoke system || SITE_FAILURES=$((SITE_FAILURES + 1))
+fi
+
 installs_have_one_shape
 upgrade_earlier_site
 restore_old_backup
@@ -458,4 +496,13 @@ fi
 
 if [ -n "${DESIGN_DATABASE:-}" ]; then
 	design_install
+
+	if [ "${SITE_SMOKE:-}" = "1" ]; then
+		site_smoke designer || SITE_FAILURES=$((SITE_FAILURES + 1))
+	fi
+fi
+
+if [ "$SITE_FAILURES" -gt 0 ]; then
+	echo "FAIL: $SITE_FAILURES walks of the site's pages failed (FAIL (site smoke) above)." >&2
+	exit 1
 fi

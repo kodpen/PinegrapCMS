@@ -1860,7 +1860,7 @@ function ws_template_from_channel($viewer, $channel)
         $message = ws_message($channel['pinned_message_id']);
 
         if ($message && ((int) $message['deleted_at'] === 0) && ((int) $message['channel_id'] === (int) $channel['id'])) {
-            $pinned = (string) $message['body'];
+            $pinned = (string) ws_rows_as_read($viewer, array($message))[0]['body'];
         }
     }
 

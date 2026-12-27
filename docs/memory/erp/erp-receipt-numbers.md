@@ -29,8 +29,8 @@ description: "A receipt and a payment take a number from the document series (PG
 - The receipt's own screen (heading), the Workspace's receipt tag and its search, ERP Export's receipts file (last column) and the Accountant pack's "Receipts and payments".
 - API and MCP: `number` on a receipt and as a filter of `GET /erp/receipts`; the two receipt webhooks and the flow's start values.
 
-## What can the printed receipt build on?
-- `erp_receipt($id)` returns `full_number`, empty for an old one: its paper then says the date and the way of paying. `reversal_id` above 0: the paper keeps the number and says cancelled. A bounced cheque's paper says the cheque was returned unpaid, with the date.
+## Where is it printed?
+- On the receipt's own paper, with Print, E-mail and PDF on its screen: `erp-receipt-paper.md`.
 
 Tests: `tests/erp_receipt_numbers_test.php`.
 

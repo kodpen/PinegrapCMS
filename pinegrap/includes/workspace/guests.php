@@ -1469,7 +1469,7 @@ function ws_guest_agent_apps()
                 $claude_facts = $facts;
             } elseif (((int) $row['app_id'] > 0) && !isset($apps[(int) $row['app_id']])) {
                 $name = trim((string) $row['name']);
-                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent')) + $facts;
+                $apps[(int) $row['app_id']] = array('name' => ($name !== '') ? $name : '@' . $row['handle'], 'tag' => '@' . $row['handle'], 'badge' => lang('AI agent'), 'by_answer' => ($row['kind'] === 'model')) + $facts;
             }
         }
     }
@@ -1944,6 +1944,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     // carries nothing of the message, so only kept lines are read further.
     $traces = ws_message_delete_traces_map(array_filter($rows, function ($row) { return (int) $row['deleted_at'] > 0; }));
     $rows = array_values(array_filter($rows, function ($row) use ($traces) { return ws_guest_row_shown($row, $traces) !== ''; }));
+    $rows = ws_titles_as_read(array('id' => 0, 'guest_id' => $guest_id), $rows, 'body');
     $kept = array_values(array_filter($rows, function ($row) { return (int) $row['deleted_at'] === 0; }));
 
     $all_ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
@@ -1972,6 +1973,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
 
     // MCP agents' answers are kept in their askers' names (mcp_agent.php).
     $mcp = function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map($all_ids) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+    $models = ws_answer_models_map(array_column(array_filter($rows, function ($row) {
+        return ($row['sender_kind'] === 'app');
+    }), 'id'));
     $staff_rows = array_filter($kept, function ($row) { return $row['sender_kind'] !== 'guest'; });
     $refs = ws_guest_refs(array_map(function ($row) { return (string) $row['body']; }, $staff_rows));
     $checks = function_exists('ws_checks_map') ? ws_checks_map($ids) : array();
@@ -2003,7 +2008,9 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
     $canvases = (!empty($file_ids) && function_exists('ws_canvas_message_states')) ? ws_canvas_message_states($file_ids) : array();
     $pages = array();
 
-    if (!empty($file_ids) && function_exists('pg_file_versions_ready') && pg_file_versions_ready()) {
+    pg_picture_load();
+
+    if (!empty($file_ids) && pg_file_versions_ready()) {
         $pages = array_flip(array_map('intval', (array) db_values("SELECT DISTINCT file_id FROM file_versions
             WHERE file_id IN (" . implode(',', array_map('intval', $file_ids)) . ") AND format = 'html'")));
     }
@@ -2046,7 +2053,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
         } elseif ($agent) {
             $sender = array('name' => $agent_apps[(int) $row['sender_id']]['name']) + ws_app_sender((int) $row['sender_id']);
             $badge = $agent_apps[(int) $row['sender_id']]['badge'];
-            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => (string) $agent_apps[(int) $row['sender_id']]['model']);
+            // A model assistant's answer names the model that wrote it, not
+            // the one set today.
+            $facts = array('role' => (string) $agent_apps[(int) $row['sender_id']]['role'], 'model' => !empty($agent_apps[(int) $row['sender_id']]['by_answer'])
+                ? (string) ($models[$id] ?? '') : (string) $agent_apps[(int) $row['sender_id']]['model']);
         } else {
             $sender = $staff ? ($people[(int) $row['sender_id']] ?? null) : ws_guest_sender((int) $row['sender_id']);
         }
@@ -2120,7 +2130,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
             $quoted_mcp = is_array($quoted) && function_exists('ws_mcp_agent_answers_map') ? ws_mcp_agent_answers_map(array((int) $quoted['id'])) : array();
 
             if (ws_guest_quote_reached($quoted, $channel_id, $floor, array_keys($agent_apps), !empty($quoted_mcp))) {
-                $quoted_body = (string) $quoted['body'];
+                $quoted_body = (string) ws_titles_as_read(array('id' => 0, 'guest_id' => $guest_id), array($quoted), 'body')[0]['body'];
 
                 if (!empty($quoted_mcp)) {
                     $quoted_view = ws_mcp_agent_answer_view(current($quoted_mcp), $quoted_body);
@@ -2231,7 +2241,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80, $span = array(), &
  * @param array $poll  ws_polls_map() entry
  * @param bool  $agent the poll's message is an agent's
  * @param int   $now
- * @return array id, readonly, withdrawn, multiple, anonymous, closed, closes, voters, voted, options
+ * @return array id, readonly, withdrawn, question, multiple, anonymous, closed, closes, voters, voted, options
  */
 function ws_guest_poll_view($poll, $agent, $now)
 {
@@ -2261,11 +2271,15 @@ function ws_guest_poll_view($poll, $agent, $now)
         // An agent's question is the team's to answer (ws_guest_vote()).
         'readonly'  => (bool) $agent || $withdrawn,
         'withdrawn' => $withdrawn,
+        // An agent question is called a question (ws_poll_withdrawn_text()).
+        'question'  => !empty($poll['agent_question']),
         'multiple'  => !empty($poll['multiple']),
         'anonymous' => !empty($poll['anonymous']),
         'closed'    => $closed,
         'closes'    => (string) ($poll['closes'] ?? ''),
         'voters'    => (int) ($poll['voters'] ?? 0),
+        // Not all of them people: the count is said without the word.
+        'agents_voted' => (int) ($poll['agent_voters'] ?? 0) > 0,
         'voted'     => !empty($poll['voted']),
         'options'   => $options,
     );
@@ -3078,10 +3092,12 @@ function ws_guest_page_strings()
         'page_full_screen' => lang('Full screen'),
         'poll_voters'  => ws_js_template('{var:1} people voted', 1),
         'poll_voters_one' => lang('1 person voted'),
+        'poll_voters_all' => ws_js_template('{var:1} voted', 1),
         'poll_closed'  => lang('The poll is closed.'),
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),
         'poll_taken_back' => lang('The asker took this poll back.'),
+        'question_taken_back' => lang('The question was taken back.'),
         'poll_other'   => lang('Write your own answer'),
         'poll_other_shown' => lang('Your words are shown to everyone without your name.'),
         'approval'     => lang('Approval request'),

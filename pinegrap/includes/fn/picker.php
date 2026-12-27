@@ -85,6 +85,8 @@ function pg_picker_kinds()
 
     $file = array('source' => 'files', 'types' => array(), 'public' => false, 'design' => true, 'archived' => true, 'value' => 'id', 'role' => 3, 'tree' => true, 'pictures' => false, 'upload' => true);
 
+    pg_picture_load();
+
     $kinds = array(
         'file' => $file,
         'image' => array_merge($file, array('types' => pg_picker_image_types(), 'value' => 'name', 'pictures' => true)),
@@ -100,8 +102,8 @@ function pg_picker_kinds()
         'office_picture' => array_merge($file, array('types' => array('png', 'jpg', 'jpeg', 'gif'), 'pictures' => true)),
         // The designer's "From a document" start (designer_document.php).
         'document' => array_merge($file, array('types' => array('docx', 'md', 'txt'), 'role' => 2)),
-        'canvas_video' => array_merge($file, array('types' => function_exists('pg_image_editor_clip_types') ? pg_image_editor_clip_types() : array('mp4', 'm4v', 'webm'))),
-        'canvas_sound' => array_merge($file, array('types' => function_exists('pg_image_editor_sound_types') ? pg_image_editor_sound_types() : array('mp3', 'm4a', 'aac', 'wav', 'ogg', 'oga', 'opus'))),
+        'canvas_video' => array_merge($file, array('types' => pg_image_editor_clip_types())),
+        'canvas_sound' => array_merge($file, array('types' => pg_image_editor_sound_types())),
         'page' => array('source' => 'pages', 'types' => array(), 'public' => false, 'design' => false, 'archived' => true, 'forms' => false, 'access' => 'edit', 'value' => 'id', 'role' => 3, 'tree' => true, 'pictures' => false, 'upload' => false),
     );
 
@@ -1418,6 +1420,8 @@ function pg_picker_where_for($kind, $user, $folder = null)
     if ($kind['source'] === 'pages') {
         return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
 
     // A language's picture of a Design Canvas file is never offered.
     return '(' . pg_picker_files_where(

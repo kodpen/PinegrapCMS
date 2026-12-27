@@ -9,7 +9,7 @@ module: returns_stock, returns_stock_form, bundles
 - The contents are those of the sale (`order_item_components`), never today's set. Once a line has rows they are its contents, so a marketplace that takes the components away changes no return.
 - `pg_return_stock_parts_write()` writes them in the transaction that moves the stock: "Mark the Goods Received", the card "Goods in Stock", the counter sale's return, the API's `receive` and `stock`.
 - Kept plus fit is never above `quantity` (`pg_return_stock_check()`, screens and API alike); whole numbers.
-- `kept_amount` is 0 until something values a kept part. The suggested refund and the return invoice do not read the rows: staff type the amount.
+- `kept_amount` is what the kept units take off the refund and the return invoice: [[order-returns-set-kept-amount]].
 
 ## When is nothing written?
 - A set whose return was not asked or was left empty has no rows: 0 kept is written only when it was said.

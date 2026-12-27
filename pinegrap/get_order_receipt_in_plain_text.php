@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
 function get_order_receipt_in_plain_text($order_id)
 {
@@ -62,6 +63,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     // The member number under a membership's line and a subscription that
     // will not renew.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
 
     // A text that may hold HTML, as the e-mail prints it. A rich text (a
@@ -102,6 +104,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     $result = db_q($query, array((string) $order_id)) or output_error('Query failed.');
 
     $ship_tos = array();
+    $order_forms = pg_order_form_parts($order_id);
 
     // foreach ship to, add ship to to array
     while ($row = mysqli_fetch_assoc($result)) {
@@ -437,6 +440,14 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                     $pieces_without = pg_product_form_pieces_without_text($form_quantity_type, $quantity, $number_of_forms);
                     $output_forms .= ($pieces_without !== '') ? $pieces_without . "\n\n" : '';
+                }
+
+                // The forms of a bundle's products, after the line's own.
+                foreach (pg_order_line_part_forms($order_forms, $order_item_id, false) as $part_form) {
+                    $output_forms .=
+                        $part_form['legend'] . ':' . "\n" .
+                        rtrim($plain_text('<table>' . get_submitted_product_form_content_with_form_fields($order_item_id, $part_form['piece'], $part_form['part']) . '</table>')) . "\n\n" .
+                        (($part_form['without'] !== '') ? $part_form['without'] . "\n\n" : '');
                 }
                 
                 // if product is not a recurring product or if start date is less than or equal to the order date and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -1132,6 +1143,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_applied_gift_cards .
         $output_payment_information .
         $output_auto_registration .
-        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '') .
+        (($receipt_notes['withdrawal_url'] !== '') ? "\n\n" . pg_withdrawal_mail_line($receipt_notes['withdrawal_url'], 'plain_text') : '');
 }
 ?>

@@ -212,12 +212,17 @@ function ws_canvas_ai_drawing_tools($tool)
  */
 function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = array())
 {
-    $told = ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context);
-
     // A request with a page is the Studio's, a note's aside.
-    if (isset($told['error']) && ((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ((int) ($row['note_id'] ?? 0) === 0)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
-        $told['error'] = pg_picture_drawing_3d_said($told['error']);
+        $told = pg_picture_drawing_3d_run($row, $state, $name, $args, $context);
+
+        // A draft's row is the run's own.
+        if ($name !== 'draw_3d') {
+            pg_design_ai_work_tool($row, $name, $args, $told);
+        }
+    } else {
+        $told = ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context);
     }
 
     return is_array($told) ? array_diff_key($told, array('code' => 1, 'field' => 1, 'wait' => 1)) : $told;

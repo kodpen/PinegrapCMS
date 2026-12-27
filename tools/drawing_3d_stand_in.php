@@ -16,6 +16,7 @@
  *
  * Usage:  php tools/drawing_3d_stand_in.php [--port=8443] [--slow=<seconds>]
  *             [--away | --off | --used | --site-used | --refuse]
+ *             [--used-after=<drafts>]
  *
  *   --slow    seconds until a drawing is done (without it a draft takes 1,
  *             a final 3, a turn or a loop 12)
@@ -24,6 +25,7 @@
  *   --used    the licence's drawings of the day are used up
  *   --site-used  this site's share of them is
  *   --refuse  every recipe is refused
+ *   --used-after  they are used up once it has drawn this many drafts
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,7 +40,7 @@ if (PHP_SAPI !== 'cli') {
 /**
  * A fresh stand-in.
  *
- * @param array $options slow, away, off, used, site-used, refuse
+ * @param array $options slow, away, off, used, site-used, refuse, used-after
  * @return array
  */
 function drawing_3d_stand_in_new(array $options = array())
@@ -65,6 +67,11 @@ function drawing_3d_stand_in_new(array $options = array())
 function drawing_3d_stand_in_answer(array &$server, $method, $path, array $headers, $body, $now)
 {
 	$options = $server['options'];
+
+	if (isset($options['used-after']) && ($server['used']['draft'] >= $options['used-after'])) {
+		$options['used'] = true;
+	}
+
 	$json = function ($status, $data, array $more = array()) {
 		return array('status' => $status, 'headers' => $more, 'body' => json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'content_type' => ($status < 400) ? 'application/json' : 'application/problem+json');
 	};
@@ -561,11 +568,15 @@ function drawing_3d_stand_in_serve($port, array $options)
 }
 
 if (isset($argv[0]) && (realpath($argv[0]) === __FILE__)) {
-	$given = getopt('', array('port:', 'slow:', 'away', 'off', 'used', 'site-used', 'refuse'));
+	$given = getopt('', array('port:', 'slow:', 'away', 'off', 'used', 'site-used', 'refuse', 'used-after:'));
 	$options = array_fill_keys(array_intersect(array('away', 'off', 'used', 'site-used', 'refuse'), array_keys($given)), true);
 
 	if (isset($given['slow'])) {
 		$options['slow'] = max(0, (int) $given['slow']);
+	}
+
+	if (isset($given['used-after'])) {
+		$options['used-after'] = max(0, (int) $given['used-after']);
 	}
 
 	$options['film'] = true;

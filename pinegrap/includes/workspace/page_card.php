@@ -68,11 +68,13 @@ function ws_page_card_state($rows, $may_undo)
  * @param bool       $may_undo   may the reader write in the channel
  * @param array|null $viewer     given: the tables the canvas uses, as the
  *                               reader sees them (ws_canvas_tables_card())
+ * @param array|null $read       what a page of messages read for its cards
+ *                               (ws_canvas_cards_read()); null reads it here
  * @return array|null
  */
-function ws_page_card($message_id, $file_id, $may_undo, $viewer = null)
+function ws_page_card($message_id, $file_id, $may_undo, $viewer = null, $read = null)
 {
-    $state = ws_page_card_state(ws_page_versions($file_id), $may_undo);
+    $state = ws_page_card_state(is_array($read) ? ($read['pages'][(int) $file_id] ?? array()) : ws_page_versions($file_id), $may_undo);
 
     if (!$state) {
         return null;
@@ -83,7 +85,7 @@ function ws_page_card($message_id, $file_id, $may_undo, $viewer = null)
     $state['sandbox'] = pg_guarded_frame_panel_sandbox('script');
 
     if (is_array($viewer) && function_exists('ws_canvas_tables_card')) {
-        $state += ws_canvas_tables_card($viewer, array('id' => (int) $message_id), $may_undo);
+        $state += ws_canvas_tables_card($viewer, array('id' => (int) $message_id), $may_undo, $read);
     }
 
     return $state;
@@ -113,6 +115,8 @@ function ws_page_source($message, $version)
             $picked = $row;
         }
     }
+
+    pg_picture_load();
 
     $html = $picked ? @file_get_contents(pg_file_versions_path($picked), false, null, 0, PG_GUARDED_FRAME_MAX_BYTES + 1) : false;
 
@@ -164,6 +168,9 @@ function ws_page_undo($viewer, $message, $version, $check_only = false)
     }
 
     $before = $rows[count($rows) - 2];
+
+    pg_picture_load();
+
     $html = @file_get_contents(pg_file_versions_path($before));
     $by = ws_page_version_by($before['doc_json'] ?? '');
 

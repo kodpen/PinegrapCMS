@@ -8,7 +8,7 @@ module: order_files
 - "1042 – Front.pdf": the order's number and the field's name as View Order prints it, in the letters of every script (#20282). `get_file.php` sends it as `filename*=UTF-8''…` beside an ASCII `filename` (`pg_http_content_disposition()`, a dash becomes "-", any other letter "_"). The stored name and the address stay. Symptom before: a Japanese name came down as `file.pdf`, a second logo as `logo[1].pdf`.
 - Several files of one field are numbered through the whole order (another line, another piece); a file deleted since keeps its number, so a name never moves to another file. Capitals and extension make no other name (`pg_order_files_named()`, pure).
 - A cart's file has no order number and keeps its stored name.
-- `pg_order_file_download_name()` runs inside `get_file.php`, which has no `functions.php`: what it calls stays plain PHP.
+- `pg_order_file_download_name()` runs inside `get_file.php`, which has no `functions.php`: what it calls stays plain PHP. Symptom until #20184: staff got a 500 on every file of an order, as the line's title asked `pg_schema_has()`; a test runs it without a page's functions.
 
 ## How does the shop take every file at once?
 - "Download files (n)" in View Order's toolbar opens `order_files.php?id=`: one zip, a folder a line ("1 – Business cards"; the line's place as View Order lists them).

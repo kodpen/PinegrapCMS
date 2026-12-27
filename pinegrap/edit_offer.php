@@ -22,6 +22,14 @@
 // "offer_editor"), so this file only draws the screen.
 
 include('init.php');
+
+// The product lists' search (data-pg-source) answers in JSON, a refusal too,
+// to whoever may open the screen (validate_ecommerce_access()).
+if (($_GET['request'] ?? '') === 'products') {
+    require_once('edit_offer_f.php');
+    pg_product_choice_answer(defined('USER_MANAGE_ECOMMERCE') && (USER_MANAGE_ECOMMERCE === true), '_pg_offer_product_search');
+}
+
 $user = validate_user();
 validate_ecommerce_access($user);
 require_once('edit_offer_f.php');
@@ -46,9 +54,15 @@ if (!$is_new) {
     // Posted back with the offer, so a save writes Enabled only when the
     // switch was moved here (_pg_offer_enabled_kept()).
     $state['offer']['enabled_was'] = $state['offer']['enabled'];
+    // And the digest of each part, for the parts nobody changes here.
+    $state['opened'] = _pg_offer_opened(_pg_offer_validate($state)['clean']);
 } else {
     $state = _pg_offer_new_state($duplicate_of);
 }
+
+// The products on the page are the ones the offer names; the lists search the
+// others. A new offer's gift template starts with the first by name.
+$first_product_id = $is_new ? _pg_offer_first_product_id() : 0;
 
 // Everything offer_editor.js needs, handed over once as JSON. The script
 // cannot call lang(), so every string it shows is translated here.
@@ -56,7 +70,8 @@ $editor = array(
     'token'            => $_SESSION['software']['token'],
     'state'            => $state,
     'context'          => _pg_offer_editor_context($state),
-    'products'         => _pg_offer_products(),
+    'products'         => _pg_offer_products(array_merge(_pg_offer_named_product_ids($state), array($first_product_id))),
+    'first_product'    => $first_product_id,
     'shipping_methods' => _pg_offer_shipping_methods(),
     'product_groups'   => _pg_offer_product_groups_with_reach(),
     'contact_groups'   => _pg_offer_contact_groups(),

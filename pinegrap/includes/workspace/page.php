@@ -165,14 +165,36 @@ function ws_page_versions_pruned($rows)
  */
 function ws_page_versions($file_id)
 {
-    if (((int) $file_id <= 0) || !pg_file_versions_ready()) {
-        return array();
+    return ws_page_versions_map(array($file_id))[(int) $file_id] ?? array();
+}
+
+/**
+ * The versions of several pages, in one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => rows oldest first; a file that is no page is left out
+ */
+function ws_page_versions_map($file_ids)
+{
+    pg_picture_load();
+
+    $ids = array_unique(array_filter(array_map('intval', (array) $file_ids), function ($id) {
+        return $id > 0;
+    }));
+    $map = array();
+
+    if (!$ids || !pg_file_versions_ready()) {
+        return $map;
     }
 
-    $rows = db_items("SELECT version_id, version_no, doc_json, size, user_id, source, created_at, stored_name
-        FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND format = 'html' ORDER BY version_no");
+    foreach ((array) db_items("SELECT file_id, version_id, version_no, doc_json, size, user_id, source, created_at, stored_name
+        FROM file_versions WHERE file_id IN (" . implode(',', $ids) . ") AND format = 'html' ORDER BY file_id, version_no") as $row) {
+        $file_id = (int) $row['file_id'];
+        unset($row['file_id']);
+        $map[$file_id][] = $row;
+    }
 
-    return is_array($rows) ? $rows : array();
+    return $map;
 }
 
 /**
@@ -183,6 +205,8 @@ function ws_page_versions($file_id)
  */
 function ws_page_is_page($file_id)
 {
+    pg_picture_load();
+
     return ((int) $file_id > 0) && pg_file_versions_ready()
         && ((int) db_value("SELECT COUNT(*) FROM file_versions WHERE file_id = '" . (int) $file_id . "' AND format = 'html'") > 0);
 }
@@ -200,6 +224,8 @@ function ws_page_is_page($file_id)
  */
 function ws_page_version_add($file_id, $html, $agent, $user_id, $libraries = array(), $source = 'agent')
 {
+    pg_picture_load();
+
     $dir = pg_file_versions_dir();
 
     if (!is_dir($dir) && !@mkdir($dir, 0755, true) && !is_dir($dir)) {
@@ -239,6 +265,8 @@ function ws_page_versions_prune($file_id)
 {
     $rows = ws_page_versions($file_id);
     $ids = ws_page_versions_pruned($rows);
+
+    pg_picture_load();
 
     foreach ($rows as $row) {
         if (in_array((int) $row['version_id'], $ids, true)) {

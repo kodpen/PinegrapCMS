@@ -156,7 +156,8 @@ pg_page_shell([
             <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . lang('Button Bar') . '">
                 ' . (erp_audit_ready() ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_audit.php?' . h(http_build_query($query + array('format' => 'csv'))) . '"><i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>' . lang('Download as CSV') . '</a>' . pg_list_excel_link('erp_audit.php?' . http_build_query($query + array('format' => 'csv'))) : '') . '
                 ' . (!empty($query) ? '<a class="btn btn-sm btn-outline theme-secondary" href="erp_audit.php">' . lang('Clear filters') . '</a>' : '') . '
-                <div class="pg-toolbar-grow pg-text-meta">' . lang('Newest first; the lines one action wrote are shown together.') . '</div>
+                <div class="pg-toolbar-grow pg-text-meta">' . lang('Newest first; the lines one action wrote are shown together.')
+                    . (erp_can_open_receipt() ? '' : ' ' . lang('Amounts and names of receipts, payments and tills are shown to those who may open them.')) . '</div>
             </nav>
 
             <form method="get" action="erp_audit.php" class="card pg-card my-7" role="search">

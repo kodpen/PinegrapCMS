@@ -448,6 +448,9 @@
                                                 <?php if ($item['preorder_label']): ?>
                                                 <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
                                                 <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -1418,6 +1421,9 @@
                                                 <?php endif ?>
                                                 <?php if ($item['preorder_label']): ?>
                                                 <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
+                                                <?php if ($item['customer_quantity_label']): ?>
+                                                <div class="customer_quantity_label"><?=h($item['customer_quantity_label'])?></div>
                                                 <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>

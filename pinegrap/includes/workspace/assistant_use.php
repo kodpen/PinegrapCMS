@@ -407,9 +407,11 @@ function ws_assistant_use_cap_html()
     return '
                 <div class="ws-use-cap">
                     <input type="hidden" name="ws_use_card" value="1">
-                    <label class="pg-field-label" for="ws_talk_max_tokens">' . h(lang('Largest context a person may set')) . '</label>
-                    <span class="pg-input pg-input-sm w-auto"><input type="text" inputmode="numeric" name="ws_talk_max_tokens" id="ws_talk_max_tokens" value="' . (($cap > 0) ? (int) $cap : '') . '" size="10" aria-describedby="ws_talk_max_tokens-help"><span class="pg-input-end">' . h(lang('tokens')) . '</span></span>
-                    <div class="pg-field-help" id="ws_talk_max_tokens-help">' . h(lang('Empty: each assistant\'s own ceiling. A person\'s talk is compressed by itself at no more than this.')) . '</div>
+                    <div class="row"><div class="md:col-6">
+                        <label class="pg-field-label" for="ws_talk_max_tokens">' . h(lang('Largest context a person may set')) . '</label>
+                        <span class="pg-input pg-input-sm"><input type="text" inputmode="numeric" name="ws_talk_max_tokens" id="ws_talk_max_tokens" value="' . (($cap > 0) ? (int) $cap : '') . '" size="10" aria-describedby="ws_talk_max_tokens-help"><span class="pg-input-end">' . h(lang('tokens')) . '</span></span>
+                        <div class="pg-field-help" id="ws_talk_max_tokens-help">' . h(lang('Empty: each assistant\'s own ceiling. A person\'s talk is compressed by itself at no more than this.')) . '</div>
+                    </div></div>
                 </div>';
 }
 

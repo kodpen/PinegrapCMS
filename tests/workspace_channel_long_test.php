@@ -261,10 +261,11 @@ function db_items($sql) {
 		// 501 to 1000 in the private channel 5, but for 700; the rest in 1.
 		$channel = (($id > 500) && ($id !== 700)) ? 5 : 1;
 		if ((isset($before[1]) && ($id >= (int) $before[1])) || (($channel === 5) && (strpos($sql, "NOT IN (5)") !== false))) { continue; }
-		$rows[] = array("id" => $id, "channel_id" => $channel);
+		$rows[] = array("id" => $id, "channel_id" => $channel, "body" => "a");
 	}
 	return $rows;
 }
+function ws_rows_as_read($viewer, $rows) { return $rows; }
 require $pg_dir . "/includes/workspace/messages.php";
 $found = ws_message_readable_rows(array("id" => 7), "body LIKE \'%a%\'", 50);
 echo json_encode(array(count($found), $found[0]["id"], $found[1]["id"], $found[0]["_channel"]["id"], count($asked), strpos($asked[0], "NOT IN") === false));');

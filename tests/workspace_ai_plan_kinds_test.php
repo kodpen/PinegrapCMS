@@ -226,7 +226,7 @@ function test_ws_ai_pk_own_talk_only()
 	}
 
 	pg_assert_same('', ws_ai_pk_place_refusal(array('task_id' => 5), 'plan_item'), 'a plan item is proposed anywhere');
-	pg_assert_contains('ws_ai_pk_place_refusal($row, $type)', pg_test_function_source('ws_ai_propose_change'), 'asked when it is proposed');
+	pg_assert_contains('ws_ai_pk_place_refusal($row, $type)', pg_test_function_source('ws_ai_propose_refusal'), 'asked when it is proposed');
 }
 
 // A person's own plan of 10:00-11:30 with two steps, as

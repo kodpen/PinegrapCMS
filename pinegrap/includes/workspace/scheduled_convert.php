@@ -192,7 +192,8 @@ function ws_scheduled_convert_due($limit = WS_FLOW_CONVERT_BATCH)
 /**
  * The flow an action is converted into, drawn as its creator sees it, and
  * what the flow refuses in it (ws_flow_problems()): nothing when it can be
- * converted.
+ * converted. An action that completes a submitted form is not converted: a
+ * person picks the channel its box asks in.
  *
  * @param array $row ws_scheduled()
  * @return array graph, left (what the flow keeps otherwise, in sentences), problems
@@ -205,7 +206,15 @@ function ws_scheduled_convert_drawing($row)
     $made = ws_flow_graph_from_scheduled(ws_scheduled_form_data($viewer, $row), ws_scheduled_money_metrics(), (int) $row['id']);
     $graph = ws_flow_graph_normalize($made['graph']);
 
-    return array('graph' => $graph, 'left' => $made['left'], 'problems' => is_array($graph) ? ws_flow_problems($graph) : array());
+    $problems = is_array($graph) ? ws_flow_problems($graph) : array();
+
+    // Its box would have no channel to ask in and fail at every start; as an
+    // action it asks in its own channel (ws_scheduled_ask()).
+    if (ws_scheduled_completes_any($row)) {
+        $problems[] = array('node' => '', 'text' => ws_change_form_scheduled_refusal());
+    }
+
+    return array('graph' => $graph, 'left' => $made['left'], 'problems' => $problems);
 }
 
 /**

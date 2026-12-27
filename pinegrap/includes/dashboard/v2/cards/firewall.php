@@ -130,10 +130,11 @@ function pg_dashboard_v2_firewall_scan()
     }
 
     // "By hand only" in Site Settings › Maintenance scan stops the scheduled
-    // Security Scan too: the card says so, as the scan's head does.
+    // Security Scan too, and so does a job nothing runs: the card says so, as
+    // the scan's head does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_scan.php');
 
-    if (!$running && (pg_maintenance_scan_stored_state()['schedule'] === 'manual')) {
+    if (!$running && ((pg_maintenance_scan_stored_state()['schedule'] === 'manual') || !pg_maintenance_scan_kept_by(pg_cron_job_standing_now('maintenance_scan_job')))) {
         $line .= ' · ' . lang('No scheduled scan');
     }
 

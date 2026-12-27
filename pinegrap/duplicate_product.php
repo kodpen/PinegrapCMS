@@ -61,6 +61,9 @@ if (pg_pb_variant_group_id($id) && $new_product_id) {
             AND product_group IN (SELECT id FROM product_groups WHERE display_type = 'select')");
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+pg_tag_cloud_follow_products($new_product_id);
+
 pg_product_announce_created(array($new_product_id));
 
 $old_product_name = db_value("SELECT name FROM products WHERE id = '" . escape($_GET['id']) . "'");

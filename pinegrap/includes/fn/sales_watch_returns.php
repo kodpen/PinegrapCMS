@@ -366,6 +366,8 @@ function pg_sales_watch_returns_read($now)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     foreach ((array) db_items(
         "SELECT
             order_items.product_id,
@@ -378,7 +380,7 @@ function pg_sales_watch_returns_read($now)
             AND (orders.order_date <= '" . $recent . "')
             AND (orders.status IN ('complete', 'exported'))
             AND (orders.type <> 'local')
-            AND (order_items.product_id > 0)
+            AND (order_items.product_id > 0)" . pg_order_own_sale_sql() . "
         GROUP BY order_items.product_id, recent") as $row) {
 
         $id = (int) $row['product_id'];

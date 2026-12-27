@@ -2449,6 +2449,7 @@ function get_system_status_checks()
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
         'Detail Date Filters'      => 'Date filters',
+        'Regions of Closed Pages'  => 'Closed pages',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2461,6 +2462,7 @@ function get_system_status_checks()
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
         'Return Period'            => 'Return period',
+        'Withdrawal Online'        => 'Withdrawal online',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2504,6 +2506,8 @@ function get_system_status_checks()
         'e-Fatura Threshold',
         'Object Storage',
         'Detail Date Filters',
+        'Regions of Closed Pages',
+        'Workspace Memory',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
@@ -2515,6 +2519,7 @@ function get_system_status_checks()
         'Taxed Gift Cards',
         'Form Choices',
         'Return Period',
+        'Withdrawal Online',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5429,6 +5434,21 @@ function get_system_status_checks()
                 pg_settings_link('commerce', 'pgset-store')
             );
         }
+
+        // Withdrawal online (includes/fn/withdrawal_online.php): a tile only
+        // for a shop in the EU that sells online and has it off.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+        if (pg_withdrawal_online_wanted()) {
+            $output .= $makeIcon(
+                'bi-file-earmark-x',
+                'fg-warning',
+                'Withdrawal Online',
+                'Your shop is in the EU and sells online. Since 19 June 2026 EU law asks such a shop to let buyers withdraw from an order online. Turn on "Withdrawal online" in E-Commerce and paste its sentence into your terms.',
+                lang('Off'),
+                pg_settings_link('commerce', 'pgset-withdrawal')
+            );
+        }
     }
 
     // Notices that wait a day (includes/fn/campaign_profile_start.php)
@@ -5496,6 +5516,54 @@ function get_system_status_checks()
             '',
             $detail_dates['rows']
         );
+    }
+
+    // System regions that name a page not open to everybody
+    // (includes/fn/region_right_status.php)
+    //
+    // A grey tile, not scored: the region keeps to the named page's folder,
+    // and only the site knows whether everybody was to see it. Its rows lead
+    // to the named pages; nothing here changes who may see them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/region_right_status.php');
+
+    $closed_regions = pg_region_right_status();
+
+    if ($closed_regions !== null) {
+        $output .= $makeIcon(
+            'bi-eye-slash',
+            'fg-secondary',
+            'Regions of Closed Pages',
+            'A System region that shows another page is empty for a visitor who may not open that page. These pages are not open to everyone, so a visitor who is not signed in sees nothing in their regions. A page everyone should see belongs in a public folder.',
+            ($closed_regions['count'] === 1) ? lang('1 page') : lang(array('string' => '{var:1} pages', 'vars' => pg_format_number($closed_regions['count'], 0))),
+            '',
+            $closed_regions['rows']
+        );
+    }
+
+    // Workspace memory records that hold what memory does not keep
+    // (includes/fn/memory_secret_status.php)
+    //
+    // Reported, not scored, and only numbers: neither a record's title nor
+    // whose it is. Nothing here changes a record.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_secret_status.php');
+
+        $memory_secrets = pg_memory_secret_status();
+
+        if ($memory_secrets !== null) {
+            $output .= $makeIcon(
+                'bi-journal-x',
+                'fg-warning',
+                'Workspace Memory',
+                'These memory records hold something that looks like a password, a key, a card number, or in a shared memory an e-mail address or a phone number. They stay readable, and the next change of their words is saved only without it. Take it out, and change a password that stood there.',
+                $memory_secrets['more']
+                    ? lang(array('string' => 'At least {var:1}', 'vars' => pg_format_number($memory_secrets['count'], 0)))
+                    : lang(array('string' => '{var:1} records', 'vars' => pg_format_number($memory_secrets['count'], 0))),
+                '',
+                $memory_secrets['rows']
+            );
+        }
     }
 
     // The fallback carrier, when the site names one.

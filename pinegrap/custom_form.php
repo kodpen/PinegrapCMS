@@ -1347,6 +1347,9 @@ if ($liveform->check_form_errors() == false) {
         && pg_account_opening_form_quiet($submitter_email_address);
     $account_by_mail = $account_one_answer || pg_form_account_in_kiosk($_SESSION);
 
+    // The account the record is stored with.
+    $record_user_id = $user_id;
+
     if ($account_one_answer) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_account_opening_note();
     }
@@ -1421,11 +1424,16 @@ if ($liveform->check_form_errors() == false) {
             }
 
             // Update the submitter for the submitted form, so it matches
-            // the user we just created.
-            db(
-                "UPDATE forms
-                SET user_id = '$user_id'
-                WHERE id = '$form_id'");
+            // the user we just created. Where every address is answered alike
+            // the record names no new account: the link of its e-mail gives
+            // it to the account (includes/fn/form_record_account.php).
+            if (!$account_one_answer) {
+                $record_user_id = $user_id;
+                db(
+                    "UPDATE forms
+                    SET user_id = '$user_id'
+                    WHERE id = '$form_id'");
+            }
 
         // Otherwise a user was found, so remember that. A typed e-mail address
         // is not proof of being that user, so the submission is not bound to
@@ -1466,6 +1474,8 @@ if ($liveform->check_form_errors() == false) {
     ), array(
         'user_id'             => $user_id,
         'contact_id'          => $contact_id,
+        // The account a fee gives to, where the record does not name it.
+        'gives_account'       => ((int) $record_user_id !== (int) $user_id) ? (int) $user_id : 0,
         'email'               => $submitter_email_address,
         'connect'             => ($connect_to_contact != 'false'),
         'for_someone_else'    => $contact_for_someone_else,
@@ -1554,7 +1564,9 @@ if ($liveform->check_form_errors() == false) {
 
     // The note of every address is the same from here on.
     if ($account_one_answer) {
-        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_account_opening_hand_over($_SESSION['software']['custom_form_auto_registration'][$form_id]);
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_account_opening_hand_over(
+            $_SESSION['software']['custom_form_auto_registration'][$form_id],
+            array((int) $form_id => (int) $record_user_id));
 
     // An account opened in kiosk mode is handed over by e-mail alone.
     } else if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
@@ -1599,7 +1611,7 @@ if ($liveform->check_form_errors() == false) {
     // are valid for this submitted form until it was submitted.
     if (
         ($watcher_page_id != 0)
-        && ($user_id)
+        && ($record_user_id)
         && ($liveform->get_field_value('watcher') == 1)
         && ($watcher_page = db_item(
             "SELECT
@@ -1633,7 +1645,7 @@ if ($liveform->check_form_errors() == false) {
                 item_id,
                 item_type)
              VALUES (
-                '$user_id',
+                '$record_user_id',
                 '$watcher_page_id',
                 '$form_id',
                 'submitted_form')");

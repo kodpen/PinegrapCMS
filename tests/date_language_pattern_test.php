@@ -142,3 +142,22 @@ function test_date_language_helpers_use_the_pattern()
 		pg_assert_same(false, strpos($core, $fixed), 'core.php builds no date pattern of its own: ' . $fixed);
 	}
 }
+
+// The kept map is that of the software language alone: a held language gets
+// its own names, and the software's come back after it.
+function test_date_names_follow_a_held_language()
+{
+	$before = pg_date_names(true);
+	pg_assert_same($before, pg_date_names(true), 'the same map again');
+	pg_assert_same(lang('May'), $before['May'], 'long May');
+	$short = pg_short_month_names();
+	$names = pg_date_names(false);
+	pg_assert_same($short['May'], $names['May'], 'short May');
+
+	$other = (pg_software_language_spoken() === 'de') ? 'tr' : 'de';
+	$held = pg_tr_hold_language($other, function () {
+		return pg_date_names(true);
+	});
+	pg_assert_same(($other === 'de') ? 'Dezember' : 'Aralık', $held['December'], 'the held language');
+	pg_assert_same($before, pg_date_names(true), 'the software language again');
+}

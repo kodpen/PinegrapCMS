@@ -312,6 +312,32 @@ window.pgSettingsKeepDrawer = function (drawer, button) {
     return !(button && /_(delete|remove|archive)$/.test(String(button.name || '')));
 };
 
+// Whether a link pressed in the Site Settings dialog takes the page away:
+// another screen or another site does, a fragment of the page the dialog
+// stands on (`here`, its address) does not, nor does an address the browser
+// hands to something else (mailto:, tel:, javascript:). Pure.
+window.pgSettingsLinkLeaves = function (href, here) {
+    href = String(href || '').trim();
+
+    if (!href || (href.charAt(0) === '#')) {
+        return false;
+    }
+
+    var to;
+
+    try {
+        to = new URL(href, here);
+    } catch (error) {
+        return false;
+    }
+
+    if ((to.protocol !== 'http:') && (to.protocol !== 'https:')) {
+        return false;
+    }
+
+    return !to.hash || (to.href.split('#')[0] !== String(here).split('#')[0]);
+};
+
 // A lead from a Site Settings pane to a service's page of Connections: an
 // address of connections.php carrying from=<category>/<card>[/<drawer>]
 // (pg_connections_lead_url()). Answers the card it names and, for a lead that
@@ -14671,6 +14697,8 @@ var pgSettingsModal = (function () {
     var busy = 0;               // requests in flight
     var seq = 0;                // the pane request that is allowed to paint
     var leaving = false;        // a close the operator has already agreed to
+    var parted = 0;             // when a link that leaves the page was let through
+    var answered = null;        // the link pressed again after the leave question
     var pending = '';           // a card to scroll to once the pane is in
     var address = null;         // the page's own fragment while the dialog holds the address
 
@@ -14679,7 +14707,10 @@ var pgSettingsModal = (function () {
     function working() { return busy > 0; }
 
     // For the page's leave question (assets/js/pg_form_keeper.js).
-    function unsaved() { return dirty; }
+    // Not on the way out through a link that was asked about here, or whose
+    // fields are kept: the browser would ask a second time. For a moment
+    // only, as the link may have turned out to be a download.
+    function unsaved() { return dirty && ((Date.now() - parted) > 5000); }
 
     // .dialog.pg-sm -- the box the sidebar, the pane and the drawer
     // state all live on: the <dialog> itself. querySelector() looks at
@@ -14985,10 +15016,12 @@ var pgSettingsModal = (function () {
                 : null;
         });
 
-        // A lead to a service's page of Connections leaves in the same tab:
-        // what the pane holds unsaved and the drawers open are kept for the
-        // trip, and the lead names the drawer it sat in. A click that opens
-        // another tab leaves this one as it is.
+        // A link that leaves in the same tab. A lead to a service's page of
+        // Connections names the drawer it sat in, and what the pane holds
+        // unsaved and the drawers open are kept for the trip. Any other one
+        // would drop unsaved fields, so it is asked about first, and pressed
+        // again after a yes for the handlers that wait for its click. A click
+        // that opens another tab leaves this one as it is.
         el.addEventListener('click', function (event) {
 
             var link = (event.target && event.target.closest) ? event.target.closest('a[href]') : null;
@@ -15002,12 +15035,34 @@ var pgSettingsModal = (function () {
             var open = cardDrawer();
             var lead = window.pgSettingsLead(link.getAttribute('href'), (open && open.contains(link)) ? open.id : '');
 
-            if (!lead) {
-                return;
+            if (link !== answered) {
+
+                // What was typed a moment ago counts too.
+                look();
+
+                if (dirty && (lead ? leavesBehind() : drops(link))) {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    askAway().then(function (agreed) {
+                        if (agreed) {
+                            answered = link;
+                            link.click();
+                            answered = null;
+                        }
+                    });
+
+                    return;
+                }
             }
 
-            link.setAttribute('href', lead.href);
-            keepForLead(lead);
+            if (lead) {
+                link.setAttribute('href', lead.href);
+
+                if (keepForLead(lead)) {
+                    parted = Date.now();
+                }
+            }
         });
 
         // Closing with unsaved changes is the one thing worth interrupting for.
@@ -15682,23 +15737,57 @@ var pgSettingsModal = (function () {
      * its own words there instead of the closing ones.
      *
      * @param {boolean} [switching] true when another category is about to load
+     * @param {boolean} [parting] true when another screen is
      */
-    function ask(switching) {
+    function ask(switching, parting) {
 
-        var message = say(switching ? 'switch' : 'leave');
+        var message = say(parting ? 'part' : (switching ? 'switch' : 'leave'));
 
         if (typeof window.pgConfirm === 'function') {
 
             return window.pgConfirm({
                 title: say('leavetitle'),
                 message: message,
-                confirmText: say(switching ? 'switchdiscard' : 'discard'),
+                confirmText: say(parting ? 'partdiscard' : (switching ? 'switchdiscard' : 'discard')),
                 cancelText: say('stay'),
                 variant: 'warning'
             });
         }
 
         return Promise.resolve(window.confirm(message));
+    }
+
+
+    /**
+     * The same question before a link takes the page to another screen. A yes
+     * also answers the browser's own question (unsaved()).
+     */
+    function askAway() {
+
+        return ask(false, true).then(function (agreed) {
+
+            if (agreed) {
+                parted = Date.now();
+            }
+
+            return agreed;
+        });
+    }
+
+
+    /**
+     * Would this link drop what the pane holds? Not one the dialog answers
+     * itself, which asks in choose(), and not a file. The Ecommerce pane sends
+     * its own leads to a new address even from the page they lead to.
+     */
+    function drops(link) {
+
+        if (link.hasAttribute('download') || asked(link)) {
+            return false;
+        }
+
+        return link.hasAttribute('data-pg-commerce-lead')
+            || window.pgSettingsLinkLeaves(link.getAttribute('href'), window.location.href);
     }
 
 
@@ -16032,22 +16121,26 @@ var pgSettingsModal = (function () {
 
         window.clearTimeout(reviewing);
 
-        reviewing = window.setTimeout(function () {
+        reviewing = window.setTimeout(look, 120);
+    }
 
-            if (!held) {
-                return;
-            }
 
-            if (sweep() && !warned) {
-                warned = true;
-                notice(filledSentence(), true);
-            }
+    function look() {
 
-            controls().forEach(keep);
+        window.clearTimeout(reviewing);
 
-            setDirty(touched && (snapshot() !== baseline));
+        if (!held) {
+            return;
+        }
 
-        }, 120);
+        if (sweep() && !warned) {
+            warned = true;
+            notice(filledSentence(), true);
+        }
+
+        controls().forEach(keep);
+
+        setDirty(touched && (snapshot() !== baseline));
     }
 
 
@@ -17191,11 +17284,43 @@ window.pgCodeEditorReady = function (markup, done) {
 
 
     /**
+     * Whether a lead to Connections may keep this field: a button, a password,
+     * a key or a token never, nor a code field, whose text the editor holds,
+     * not the hidden textarea.
+     */
+    function mayKeep(control, name) {
+
+        return !(control.disabled || /^(submit|button|reset|image)$/.test(control.type)
+            || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))
+            || ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')));
+    }
+
+
+    /**
+     * Does the pane hold a changed field a lead to Connections cannot keep?
+     * One without a name (a picker's own box) is never saved, so not counted.
+     */
+    function leavesBehind() {
+
+        var some = false;
+
+        eachField(function (control, name) {
+            some = some || ((name !== '') && !control.disabled && !/^(submit|button|reset|image)$/.test(control.type)
+                && !mayKeep(control, name) && (keptValue(control) !== null));
+        });
+
+        return some;
+    }
+
+
+    /**
      * Keep what the pane holds unsaved, and the drawers open, while a lead
      * takes the operator to a service's page of Connections; paint() puts it
      * back when the pane comes again (putBackKept()). Never a password, a key
      * or a token (pgSettingsKeptSecret()), and in sessionStorage only: it
      * goes with the tab.
+     *
+     * @return {boolean} false when the browser would not store it
      */
     function keepForLead(lead) {
 
@@ -17209,13 +17334,7 @@ window.pgCodeEditorReady = function (markup, done) {
 
         eachField(function (control, name, index) {
 
-            if (control.disabled || /^(submit|button|reset|image)$/.test(control.type)
-                || window.pgSettingsKeptSecret(name, control.type, control.getAttribute('autocomplete'))) {
-                return;
-            }
-
-            // A code field's editor holds its text, not the hidden textarea.
-            if ((control.tagName === 'TEXTAREA') && (control.style.display === 'none')) {
+            if (!mayKeep(control, name)) {
                 return;
             }
 
@@ -17234,7 +17353,10 @@ window.pgCodeEditorReady = function (markup, done) {
             }
         } catch (error) {
             // No store (a private window): the pane comes back as saved.
+            return false;
         }
+
+        return true;
     }
 
 
@@ -17450,7 +17572,16 @@ window.pgCodeEditorReady = function (markup, done) {
 
         // A card that left for a page of Connections opens that page.
         if (section && away[String(section)]) {
-            window.location.assign(away[String(section)]);
+
+            if (dirty) {
+                askAway().then(function (agreed) {
+                    if (agreed) {
+                        window.location.assign(away[String(section)]);
+                    }
+                });
+            } else {
+                window.location.assign(away[String(section)]);
+            }
 
             return;
         }

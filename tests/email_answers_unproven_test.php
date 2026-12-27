@@ -68,6 +68,27 @@ function test_email_unproven_sign_up_yes_waits_behind_a_refusal()
 	pg_assert_same(array(3 => '0 unasked'), $seen['contacts'], 'a refusal whose contact is gone holds too');
 }
 
+// An answer given before a reset of the encryption key stands under the mark
+// of the old key.
+function test_email_unproven_an_answer_outlives_a_key_reset()
+{
+	$seen = _email_unproven_run(array(), array(array('logged_before_reset', 'refused', 'unsubscribe'), array('refused_since', 3, 500), array('refused_since', 3, 5000)));
+
+	if ($seen === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	pg_assert_same(array(true, true), $seen['answers'][1] ?? $seen, 'a refusal given for the address elsewhere');
+	pg_assert_same(array(false, false), $seen['answers'][2], 'one from before the moment asked about');
+
+	$seen = _email_unproven_run(array(), array(array('logged_before_reset', 'refused', 'signup', 9), array('refused_since', 3, 500)));
+	pg_assert_same(array(false, false), $seen['answers'][1], 'one nobody has proven counts for no other contact');
+
+	$seen = _email_unproven_run(array(1 => 0, 3 => 0), array(array('logged_before_reset', 'pending', 'account_unproven', 5, 3), array('prove')));
+	pg_assert_same(array(1 => '1', 3 => '1'), $seen['contacts'], 'a yes that waits is applied at the proof');
+}
+
 // Proven and not, yes and no, through the save that writes an address.
 function test_email_unproven_refusal_of_a_visitor()
 {

@@ -577,7 +577,10 @@ function mailchimp_sync_orders() {
 
     // Get placed orders that have not been synced with MailChimp yet and have not generated a
     // MailChimp error in the past. A cancelled order is no purchase: it was sent as one and
-    // counted in the customer's total spent.
+    // counted in the customer's total spent. An order that follows another is no new purchase
+    // for Mailchimp's automations; its amount is in the customer's total spent.
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
 
     $orders = db_items("
         SELECT
@@ -606,7 +609,7 @@ function mailchimp_sync_orders() {
         WHERE
             mailchimp_sync_timestamp = '0'
             AND mailchimp_sync_error = '0'
-            AND " . pg_mailchimp_order_status_sql() . "
+            AND " . pg_mailchimp_order_status_sql() . pg_order_own_sale_sql() . "
             $sql_date_filter
         ORDER BY order_date, order_number
         $sql_limit");
@@ -748,7 +751,7 @@ function mailchimp_sync_orders() {
         // in: each is read in base, the store's currency in Mailchimp. A
         // refund is no money spent.
         $all_time = db_item("
-            SELECT COUNT(*) AS number_of_orders, SUM(" . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . ") AS total FROM orders
+            SELECT SUM(CASE WHEN 1 = 1" . pg_order_own_sale_sql() . " THEN 1 ELSE 0 END) AS number_of_orders, SUM(" . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . ") AS total FROM orders
             WHERE " . pg_mailchimp_order_status_sql() . " AND $sql_filter");
 
         $mailchimp_order['customer']['orders_count'] = (int) $all_time['number_of_orders'];

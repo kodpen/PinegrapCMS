@@ -60,6 +60,7 @@ $db->exec("INSERT INTO products_images_xref VALUES (1, \'back.jpg\'), (3, \'gone
 $db->exec("INSERT INTO product_groups_images_xref VALUES (3, \'side.jpg\'), (3, \'gone.jpg\')");
 $db->exec("INSERT INTO order_items VALUES (10, 1), (10, 3), (10, 3), (10, 2), (10, 4), (11, 6)");
 $queries = 0;
+function pg_schema_has() { return false; }
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
@@ -154,6 +155,7 @@ function test_shop_deleted_pictures_code_loop()
 	$code = '<b>^^image_loop_start^^<img src="^^image_url^^" alt="^^image_alt^^">^^image_loop_end^^</b>';
 
 	pg_assert_same('<b><img src="/a.jpg" alt="Tea"><img src="/b.jpg" alt="Tea"></b>', pg_shop_code_with_pictures($code, array('', '/a.jpg', '/b.jpg'), 'Tea'));
+	pg_assert_same('<b><img src="/a.jpg" alt="Tea"><img src="/b.jpg" alt="5 &lt; 6"></b>', pg_shop_code_with_pictures($code, array('/a.jpg', '/b.jpg'), 'Tea', array('b.jpg' => '5 < 6')), 'a picture\'s own alt text');
 	pg_assert_same('', pg_shop_code_with_pictures($code, array(''), 'Tea'), 'without a picture the code is not printed');
 	pg_assert_same('<p>Plain</p>', pg_shop_code_with_pictures('<p>Plain</p>', array(), ''));
 	pg_assert_same('^^image_loop_end^^^^image_url^^^^image_loop_start^^', pg_shop_code_with_pictures('^^image_loop_end^^^^image_url^^^^image_loop_start^^', array('/a.jpg'), ''));
@@ -200,7 +202,7 @@ function test_shop_deleted_pictures_pages_ask_before_they_draw()
 		array('includes/fn/widgets_wishlist.php', 'pg_shop_rows_pictures($rows)', 'pg_wishlist_widget_html($tree', 1),
 		array('includes/fn/collections.php', 'foreach (pg_shop_rows_pictures(db_items(', 'pg_coll_ref_product_fields($row', 1),
 		array('includes/fn/cart_held.php', "pg_shop_rows_pictures(\$rows, 'product_id')", "pg_product_picture_url(\$row['image_name'], \$path)", 1),
-		array('includes/api/resources/products.php', '$here = pg_product_pictures_read(', "pg_product_picture_shown(\$row['file_name'], \$here)", 1),
+		array('includes/api/resources/products.php', '$here = pg_product_pictures_read(', "pg_product_picture_shown(\$name, \$here)", 1),
 		array('includes/api/resources/product_groups.php', '$here     = pg_product_pictures_read($pictures);', 'pg_product_picture_shown($name, $here)', 1),
 	) as $page) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $page[0]);

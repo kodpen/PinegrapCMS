@@ -41,6 +41,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 // The pages, the tree view and the proposals.
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 
+// Who reads a proposal.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_calls.php');
+
+// What pg_design_ai_proposals_open() reads of a design_proposals row.
+define('API_DESIGN_PROPOSAL_PLACE', 'id, request_id, requested_by, agent, app_id, channel_id, message_id');
+
 // A clean 503 on a site that has not taken the upgrade, instead of a failed
 // query.
 function api_design_ready() {
@@ -182,16 +188,46 @@ function api_design_schedule_columns() {
 
 }
 
-// What api_design_page_present() reads, for the list and for a page just made.
+// What api_design_page_present() reads, for the list and for a page just made;
+// pending_proposals is added by api_design_pages_pending().
 function api_design_page_select() {
 
 	$framework = (function_exists('waf_table_has_column') && waf_table_has_column('style', 'style_framework')) ? 'style.style_framework' : "'bootstrap5' AS style_framework";
 
 	return "SELECT page.page_id, page.page_name, page.page_title, page.page_folder, page.page_style,
-			page.page_timestamp, " . api_design_schedule_columns() . " style.style_name, " . $framework . ",
-			(SELECT COUNT(*) FROM design_proposals WHERE design_proposals.page_id = page.page_id AND design_proposals.status = 'pending' AND design_proposals.agent <> 'editor') AS pending_proposals
+			page.page_timestamp, " . api_design_schedule_columns() . " style.style_name, " . $framework . "
 		FROM page
 		INNER JOIN style ON page.page_style = style.style_id";
+
+}
+
+// The rows of api_design_page_select() with pending_proposals: the waiting
+// proposals of each page the caller reads, as GET /design/pages/{id}/proposals
+// lists them.
+function api_design_pages_pending($rows) {
+
+	$counts = array();
+
+	$ids = array_map('intval', array_column($rows, 'page_id'));
+
+	if ($ids) {
+
+		foreach (pg_design_ai_proposals_open(api_design_reader(), api_rows("SELECT page_id, " . API_DESIGN_PROPOSAL_PLACE . " FROM design_proposals
+			WHERE page_id IN (" . implode(',', $ids) . ") AND status = 'pending' AND " . PG_DESIGN_AI_ROWS)) as $row) {
+
+			$counts[(int)$row['page_id']] = (isset($counts[(int)$row['page_id']]) ? $counts[(int)$row['page_id']] : 0) + 1;
+
+		}
+
+	}
+
+	foreach ($rows as $i => $row) {
+
+		$rows[$i]['pending_proposals'] = isset($counts[(int)$row['page_id']]) ? $counts[(int)$row['page_id']] : 0;
+
+	}
+
+	return $rows;
 
 }
 
@@ -261,7 +297,7 @@ function api_design_pages_list($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (api_design_pages_pending($rows) as $row) {
 
 		$out[] = api_design_page_present($row);
 
@@ -844,7 +880,7 @@ function api_design_pages_create($params) {
 
 	$row = api_row(api_design_page_select() . " WHERE page.page_id = '" . $page_id . "' LIMIT 1");
 
-	api_ok(api_design_page_present($row), 201);
+	api_ok(api_design_page_present(api_design_pages_pending(array($row))[0]), 201);
 
 }
 
@@ -865,6 +901,7 @@ function api_design_view_present($page, $tree, $view, $format) {
 		'root_id'      => (string)$view['root_id'],
 		'hash'         => pg_design_ai_hash($tree),
 		'css'          => (string)$view['css'],
+		'css_hash'     => (string)$view['css_hash'],
 		'islands'      => (int)$view['islands'],
 		'cut'          => (bool)$view['cut'],
 		'html'         => ($format === 'outline') ? '' : (string)$view['html'],
@@ -933,6 +970,7 @@ function api_design_view_schema() {
 		'root_id'      => 'string',
 		'hash'         => 'string',
 		'css'          => 'string',
+		'css_hash'     => 'string',
 		'islands'      => 'integer',
 		'cut'          => 'boolean',
 		'html'         => 'string',
@@ -988,9 +1026,47 @@ function api_design_pages_get($params) {
 
 }
 
+// Who asks for a proposal, as the Studio's gate takes it
+// (includes/fn/designer_ai_calls.php): the application's owner, beside them the
+// application itself. A device session and an OAuth connection share one
+// application row between all the people signed in through it, so each of them
+// is that person alone.
+function api_design_reader() {
+
+	$app = api_current_app();
+
+	return api_design_user_of($app['owner']) + array('app_id' => (api_current_device() === null) ? (int)$app['id'] : 0);
+
+}
+
+// A proposal the caller reads, or the answer of an id that is not there.
+function api_design_proposal_or_fail($id) {
+
+	$row = pg_design_ai_proposal($id);
+
+	if (!$row || !pg_design_ai_proposal_open(api_design_reader(), $row)) {
+
+		api_fail_not_found(lang('Proposal'));
+
+	}
+
+	return $row;
+
+}
+
+// The words of the request behind it (summary, the message it stands under)
+// are left out for who does not read them (pg_design_ai_words_open()).
 function api_design_proposal_out($row) {
 
 	$out = pg_design_ai_proposal_present($row, true);
+
+	if (!pg_design_ai_words_open(api_design_reader(), $row, pg_design_ai_request((int)$row['request_id']))) {
+
+		$out['summary'] = '';
+
+		$row['message_id'] = 0;
+
+	}
 
 	return array(
 		'id'         => $out['id'],
@@ -1096,6 +1172,14 @@ function api_design_proposals_create($params) {
 
 	$owner_id = isset($app['owner']['id']) ? (int)$app['owner']['id'] : 0;
 
+	$replaces = isset($params['replaces']) ? (int)$params['replaces'] : 0;
+
+	if (($replaces > 0) && !api_design_proposal_replaceable(pg_design_ai_proposal($replaces), $request, (int)$page['page_id'])) {
+
+		api_fail_validation(lang('replaces names a proposal of the same request and page that still waits.'), 'replaces');
+
+	}
+
 	// The page as the caller read it: operations written against an older
 	// page would land on other elements than the ones it meant.
 	if (isset($params['hash']) && ((string)$params['hash'] !== '')) {
@@ -1105,6 +1189,14 @@ function api_design_proposals_create($params) {
 		if ($base && !hash_equals(pg_design_ai_hash($base), (string)$params['hash'])) {
 
 			api_fail(409, 'design_page_changed', lang('The page has changed since it was read. Read it again and repeat the change.'), 'hash');
+
+		}
+
+		// Who sends the hash of the page as it is now read its CSS with it.
+		if ($base) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_css.php');
+			$params['ops'] = pg_design_ai_css_ops_read($params['ops'], $base);
 
 		}
 
@@ -1157,7 +1249,47 @@ function api_design_proposals_create($params) {
 
 	}
 
-	api_ok(api_design_proposal_out(pg_design_ai_proposal($created['id'])), 201);
+	if ($replaces > 0) {
+
+		// Applied or set aside in the meantime, it stays as it was decided.
+		db_q("UPDATE design_proposals SET status = 'dismissed', error = ?, decided_at = ? WHERE id = ? AND status = 'pending'", array(lang('Replaced'), time(), $replaces));
+
+	}
+
+	$look = null;
+
+	// A workspace request's proposal is looked at, in the rounds of looking
+	// and mending the request has.
+	if ($request) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
+		$look = ws_design_look_claude($request, (int)$created['id'], (int)$page['page_id'], (array)$params['ops']);
+
+	}
+
+	api_ok(array_merge(api_design_proposal_out(pg_design_ai_proposal($created['id'])), array(
+		'look'     => $look ? $look['look'] : '',
+		'warnings' => $look ? $look['warnings'] : array()
+	)), 201);
+
+}
+
+// May this proposal's place be taken by another one of the request: its own,
+// for the same page, and nobody has decided on it. Pure.
+function api_design_proposal_replaceable($row, $request, $page_id) {
+
+	return is_array($row) && is_array($request)
+		&& ((int)$row['request_id'] === (int)$request['id'])
+		&& ((int)$row['page_id'] === (int)$page_id)
+		&& ((string)$row['status'] === 'pending');
+
+}
+
+// What POST /design/pages/{id}/proposals answers: the proposal, and the look
+// taken at it for a workspace request.
+function api_design_proposal_made_schema() {
+
+	return api_design_proposal_schema() + array('look' => 'string', 'warnings' => 'string[]');
 
 }
 
@@ -1306,6 +1438,11 @@ function api_design_proposal_fail($check, $field) {
 			api_fail(422, 'design_text_not_found', $message, $field);
 			break;
 
+		// The page's CSS is not the one the css operation was written for.
+		case 'design_page_changed':
+			api_fail(409, 'design_page_changed', $message, $field);
+			break;
+
 		case 'design_op_invalid':
 			api_fail(422, 'design_op_invalid', $message, $field);
 			break;
@@ -1325,7 +1462,7 @@ function api_design_proposal_fail($check, $field) {
 // validation_failed for any other.
 function api_design_proposal_code($code) {
 
-	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_text_not_found', 'design_op_invalid', 'design_page_invalid'), true) ? $code : 'validation_failed';
+	return in_array($code, array('design_node_unknown', 'design_keep_inside', 'design_text_not_found', 'design_op_invalid', 'design_page_invalid', 'design_page_changed'), true) ? $code : 'validation_failed';
 
 }
 
@@ -1345,7 +1482,29 @@ function api_design_proposals_list($params) {
 
 	$out = array();
 
-	foreach (api_rows("SELECT * FROM design_proposals WHERE " . $where . " ORDER BY id DESC LIMIT 50") as $row) {
+	$reader = api_design_reader();
+
+	$ids = array();
+
+	$below = 0;
+
+	// The 50 are counted among the ones the caller reads, so older rows are
+	// looked at until they are full.
+	do {
+
+		$rows = api_rows("SELECT " . API_DESIGN_PROPOSAL_PLACE . " FROM design_proposals WHERE " . $where . (($below > 0) ? " AND id < '" . $below . "'" : '') . " ORDER BY id DESC LIMIT 200");
+
+		foreach (pg_design_ai_proposals_open($reader, $rows) as $row) {
+
+			$ids[] = (int)$row['id'];
+
+		}
+
+		$below = $rows ? (int)$rows[count($rows) - 1]['id'] : 0;
+
+	} while ((count($ids) < 50) && (count($rows) === 200));
+
+	foreach ($ids ? api_rows("SELECT * FROM design_proposals WHERE id IN (" . implode(',', array_slice($ids, 0, 50)) . ") ORDER BY id DESC") : array() as $row) {
 
 		$out[] = api_design_proposal_out($row);
 
@@ -1359,13 +1518,7 @@ function api_design_proposals_get($params) {
 
 	api_design_ready();
 
-	$row = pg_design_ai_proposal($params['id']);
-
-	if (!$row) {
-
-		api_fail_not_found(lang('Proposal'));
-
-	}
+	$row = api_design_proposal_or_fail($params['id']);
 
 	api_ok(api_design_proposal_out($row));
 
@@ -1379,13 +1532,7 @@ function api_design_proposals_apply($params) {
 
 	api_design_ready();
 
-	$row = pg_design_ai_proposal($params['id']);
-
-	if (!$row) {
-
-		api_fail_not_found(lang('Proposal'));
-
-	}
+	$row = api_design_proposal_or_fail($params['id']);
 
 	$app = api_design_designer_or_fail(lang('Only designers can apply a page change.'));
 
@@ -1563,7 +1710,7 @@ function api_design_pages_update($params) {
 
 	$row = api_row(api_design_page_select() . " WHERE page.page_id = '" . (int)$page['page_id'] . "' LIMIT 1");
 
-	api_ok(api_design_page_present($row));
+	api_ok(api_design_page_present(api_design_pages_pending(array($row))[0]));
 
 }
 
@@ -1766,7 +1913,7 @@ function api_design_revisions_restore($params) {
 
 	$row = api_row(api_design_page_select() . " WHERE page.page_id = '" . (int)$page['page_id'] . "' LIMIT 1");
 
-	api_ok(api_design_restore_present(api_design_page_present($row), $revision['revision_no'], $revision_no, $changed, $warnings));
+	api_ok(api_design_restore_present(api_design_page_present(api_design_pages_pending(array($row))[0]), $revision['revision_no'], $revision_no, $changed, $warnings));
 
 }
 

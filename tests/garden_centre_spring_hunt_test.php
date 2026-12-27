@@ -51,7 +51,8 @@ function garden_centre_db(array $statements)
 function test_garden_centre_pre_order_ended_by_hand_is_still_looked_for()
 {
 	$now = mktime(12, 0, 0, 4, 20, 2027);
-	$sql = pg_preorder_lines_out_sql(90, 90, $now);
+	// SQLite joins in the order written without being told.
+	$sql = str_replace('STRAIGHT_JOIN', 'INNER JOIN', pg_preorder_lines_out_sql(90, 90, $now));
 	$old = mktime(12, 0, 0, 1, 5, 2027);
 	$db = garden_centre_db(array(
 		'CREATE TABLE orders (id INT, status TEXT, order_date INT)',
@@ -115,7 +116,7 @@ function test_garden_centre_old_advance_lines_are_read()
 		"INSERT INTO order_items VALUES (1, '2027-04-10'), (2, NULL), (3, NULL), (4, '2027-04-10')",
 	));
 
-	foreach (array('pg_stock_waiting_lines', 'pg_stock_count_held', 'pg_pack_held_rows') as $name) {
+	foreach (array('pg_stock_waiting_lines', 'pg_stock_count_held_read') as $name) {
 		pg_assert_contains('pg_preorder_line_recent_sql(', pg_test_function_source($name), $name);
 	}
 

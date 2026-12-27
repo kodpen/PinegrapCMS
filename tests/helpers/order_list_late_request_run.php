@@ -3,13 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Asks the real Orders screen (view_orders.php) for the late counts of its
- * quick filters as one signed-in user, through the real validate_user() and
+ * quick filters, or the late figures of its list, as one signed-in user, through the real validate_user() and
  * validate_ecommerce_access(), and prints JSON: what came back and how many
  * times the orders were counted. The user row is what the database holds at that request.
  *
- * Usage: php order_list_late_request_run.php <role> <yes|no> <1|0>
+ * Usage: php order_list_late_request_run.php <role> <yes|no> <1|0> <counts|figures>
  *        the role, the Commerce right, whether the session keeps a list the
- *        user drew before
+ *        user drew before, and what is asked for
  *
  * Not a test file: tests/order_list_late_counts_test.php runs it as a process
  * of its own, because it stands in for init.php and the database.
@@ -30,6 +30,8 @@ ini_set('display_errors', '1');
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('ERP_ENABLED', false);
 define('PG_TEST_RUNNER', true);
+define('BASE_CURRENCY_CODE', 'USD');
+define('BASE_CURRENCY_SYMBOL', '$');
 
 require __DIR__ . '/source_reader.php';
 
@@ -39,13 +41,13 @@ $_SESSION = array('sessionuserid' => 5, 'sessionusername' => 'shop', 'software' 
 
 if ($argv[3] === '1') {
 	$_SESSION['software']['list_tabs']['view_orders']['kdrawn'] = array(
-		'status' => 'any', 'type' => 'any', 'quick' => '',
+		'status' => 'any', 'type' => 'any', 'quick' => ($argv[4] === 'figures') ? 'to_ship' : '',
 		'start_month' => 1, 'start_day' => 1, 'start_year' => 2020,
 		'stop_month' => 12, 'stop_day' => 31, 'stop_year' => 2025,
 	);
 }
 
-$_GET = array('counts' => '1', 'list_tab' => 'drawn');
+$_GET = array($argv[4] => '1', 'list_tab' => 'drawn');
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_SERVER['SCRIPT_NAME'] = '/pinegrap/view_orders.php';
 
@@ -59,7 +61,7 @@ function db_items($sql)
 
 	$GLOBALS['late_queries']++;
 
-	return array(array('bucket' => '', 'in_status' => 1, 'in_type' => 1, 'awaiting' => 0, 'proof' => 0, 'stage' => 4, 'n' => 7143, 'total' => 0, 'refunded' => 0, 'other_currency' => 0));
+	return array(array('bucket' => '2025-03', 'in_status' => 1, 'in_type' => 1, 'awaiting' => 0, 'proof' => 0, 'stage' => 4, 'n' => 7143, 'total' => 0, 'refunded' => 0, 'other_currency' => 0));
 }
 function db_item($sql) { return array(); }
 function db_value($sql) { return ''; }
@@ -89,7 +91,7 @@ class liveform
 	public function __construct($name) { }
 }
 
-foreach (array('cash_on_delivery', 'customer_values', 'ecommerce', 'list_tab', 'order_currency', 'order_list', 'preorder', 'returns', 'shipping', 'stock_locations', 'stock_web', 'transfer_payment_known') as $late_module) {
+foreach (array('cash_on_delivery', 'customer_values', 'ecommerce', 'list_tab', 'order_currency', 'order_list', 'preorder', 'returns', 'shipping', 'site_time_sql', 'stock_locations', 'stock_web', 'transfer_payment_known') as $late_module) {
 	require PG_FUNCTIONS_DIR . '/includes/fn/' . $late_module . '.php';
 }
 

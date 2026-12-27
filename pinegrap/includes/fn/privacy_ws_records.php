@@ -700,7 +700,9 @@ function _pg_privacy_ws_message_emptied(array $message, array $ids)
  * cannot be told from other people's: a kind is said only where the site has
  * such a record. E-mails already sent are always said.
  *
- * @param array $scope  with ws_change_ids and flow_run_ids
+ * @param array $scope  with ws_change_ids, flow_run_ids, user_ids and, where
+ *                      the person's own conversations were counted,
+ *                      ws_conversations
  * @return string[]  keys of pg_privacy_ws_left_texts()
  */
 function pg_privacy_ws_left(array $scope)
@@ -741,9 +743,42 @@ function pg_privacy_ws_left(array $scope)
         $left[] = 'jobs';
     }
 
+    // Conversations found as the person's are named under "Where the name
+    // may still stand"; here the site's others.
+    if (empty($scope['ws_conversations']) && pg_schema_has('ws_mail_conversations') && db_value("SELECT id FROM ws_mail_conversations LIMIT 1")) {
+        $left[] = 'talks';
+    }
+
+    if (_pg_privacy_ws_notes_or_board((array) ($scope['user_ids'] ?? array()))) {
+        $left[] = 'notes';
+    }
+
     $left[] = 'mail';
 
     return $left;
+}
+
+/**
+ * Whether the site has a note that stays, which is any but the notes the
+ * erasure deletes with the person's accounts, or a card on a channel's board.
+ *
+ * @param int[] $user_ids  the erased accounts
+ * @return bool
+ */
+function _pg_privacy_ws_notes_or_board(array $user_ids)
+{
+    if (pg_schema_has('ws_tasks', 'channel_id') && db_value("SELECT id FROM ws_tasks WHERE channel_id > 0 LIMIT 1")) {
+        return true;
+    }
+
+    if (!pg_schema_has('ws_notes')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+    $own = _pg_privacy_own_notes_here($user_ids);
+
+    return (bool) db_value("SELECT id FROM ws_notes" . (($own === '') ? '' : " WHERE NOT (" . $own . ")") . " LIMIT 1");
 }
 
 /**
@@ -798,6 +833,8 @@ function pg_privacy_ws_left_texts()
         'bulk' => lang('A bulk change that also reached other records keeps its reason and the value it gave to all of them.'),
         'runs' => lang(array('string' => 'The results of ended flow runs may still hold the name. They are deleted {var:1} days after the run ends.', 'vars' => array($days))),
         'jobs' => lang('The notes assistants kept while they worked may still hold the name.'),
+        'talks' => lang('E-mail, SMS and WhatsApp conversations stay in the Workspace as they are, with the name, the address or number and what was written.'),
+        'notes' => lang('Customer notes and other notes staff keep in the Workspace, and the cards on the boards of its channels, stay as they are, imported ones too. They are not searched for the name or the address: look through My Notes and the boards by hand.'),
         'mail' => lang('E-mails that were already sent stay with their recipients.'),
     );
 }

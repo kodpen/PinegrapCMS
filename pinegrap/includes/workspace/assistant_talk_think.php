@@ -15,9 +15,11 @@
  * its brief instead: "the person asked for deep thought"
  * (ws_talk_think_told()).
  *
- * Only an assistant whose way to think longer is known takes the mark
- * (ws_talk_think_offered()); for any other the toggle is drawn disabled
- * with a tip and a mark sent anyway is dropped.
+ * A model assistant's calls carry the setting its provider's own page names
+ * for it (the mark think of ws_model_providers()). Only an assistant whose
+ * way to think longer is known takes the mark (ws_talk_think_offered()); for
+ * any other the toggle is drawn disabled with a tip that says why, and a
+ * mark sent anyway is dropped.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,14 +33,27 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Whether a talk's assistant takes "Think deeply": Pinegrap AI through its
- * gateway, Claude through a line of its brief. Pure.
+ * gateway, Claude through a line of its brief, a model assistant where its
+ * provider's row names a setting for it (ws_model_providers(), think).
  *
- * @param string $key ai | claude
+ * @param string $key ai | claude | model:<id>
  * @return bool
  */
 function ws_talk_think_offered($key)
 {
-    return in_array((string) $key, array('ai', 'claude'), true);
+    if (in_array((string) $key, array('ai', 'claude'), true)) {
+        return true;
+    }
+
+    $row = (strpos((string) $key, 'model:') === 0) ? (ws_talk_model_rows()[(string) $key] ?? null) : null;
+
+    if (!$row) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+
+    return (bool) ws_model_marks((string) ($row['provider'] ?? ''))['think'];
 }
 
 /**
@@ -80,6 +95,26 @@ function ws_talk_think_keep($message_id, $user_id, $on)
 }
 
 /**
+ * Takes the mark off a request whose model refused the setting: it was
+ * answered without it, and its foot must not say "Thought deeply".
+ *
+ * @param int $request_id 0 for a call that answers no request
+ * @return void
+ */
+function ws_talk_think_drop($request_id)
+{
+    if (((int) $request_id <= 0) || !ws_talk_think_of(array('id' => (int) $request_id))) {
+        return;
+    }
+
+    ws_talk_work_file_change((int) $request_id, function ($file) {
+        unset($file['think']);
+
+        return $file;
+    });
+}
+
+/**
  * Whether a request was asked with the mark.
  *
  * @param array $row ws_ai_requests: id
@@ -87,9 +122,11 @@ function ws_talk_think_keep($message_id, $user_id, $on)
  */
 function ws_talk_think_of($row)
 {
-    if (((int) ($row['id'] ?? 0) <= 0) || !function_exists('ws_talk_work_file')) {
+    if ((int) ($row['id'] ?? 0) <= 0) {
         return false;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 
     $file = ws_talk_work_file((int) $row['id']);
 
@@ -115,8 +152,10 @@ function ws_talk_think_told($on)
 }
 
 /**
- * The request being answered now asks for deep thought: set by
- * ws_ai_step() around one step, read by ws_ai_http() for its header.
+ * The request being answered now asks for deep thought: set around one step
+ * by ws_ai_kick() for Pinegrap AI and by ws_model_agent_steps() for a model
+ * assistant, read by ws_ai_http() for its header and by ws_model_http() for
+ * the provider's own setting.
  *
  * @param bool|null $set true or false to set it, null to read it
  * @return bool
@@ -134,8 +173,8 @@ function ws_ai_thinking($set = null)
 
 /**
  * The headers a call to Pinegrap AI adds for the mark. A model assistant's
- * call goes to its own API and never gets here: model-assistants names no
- * thinking parameter of a provider, so none takes the mark. Pure.
+ * call goes to its own API with the provider's own setting instead
+ * (ws_model_payload()). Pure.
  *
  * @param bool $on
  * @return string[]
@@ -146,9 +185,10 @@ function ws_ai_think_headers($on)
 }
 
 /**
- * The answer lines whose request was asked with the mark: thought is set
- * on each, for the foot "Thought deeply", whichever assistant or agent
- * answered. One query for the page of lines.
+ * What an answer's foot says of how it was asked: thought for a request
+ * with the mark ("Thought deeply"), whichever assistant or agent answered,
+ * and model, the one a model assistant's answer was written by. One query
+ * for the page of lines.
  *
  * @param array[] $out ws_talk_view_lines()'s lines
  * @return array[] the same lines
@@ -167,11 +207,24 @@ function ws_talk_think_marks($out)
         return $out;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_answer_model.php');
+
     $thought = array();
+    $models = array();
 
     foreach ((array) db_items("SELECT id, reply_message_id FROM ws_ai_requests WHERE reply_message_id IN ('" . implode("','", $ids) . "')") as $row) {
         if (ws_talk_think_of($row)) {
             $thought[(int) $row['reply_message_id']] = true;
+        }
+
+        $models[(int) $row['reply_message_id']] = ws_answer_model_of((int) $row['id']);
+    }
+
+    foreach ($out as $index => $line) {
+        $model = (empty($line['mine']) && empty($line['quiet'])) ? (string) ($models[(int) ($line['id'] ?? 0)] ?? '') : '';
+
+        if ($model !== '') {
+            $out[$index]['model'] = $model;
         }
     }
 

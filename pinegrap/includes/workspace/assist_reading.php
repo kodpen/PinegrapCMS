@@ -66,7 +66,7 @@ function ws_assist_reading_rows()
             'page_info'      => array('pages', 'folders', 'menus'),
             'redirects'      => array('short_links'),
             'comments'       => array('comments'),
-            'files'          => array('files'),
+            'files'          => array('files', 'artifacts'),
             'products'       => array('products', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
             'own:orders'     => array('orders', 'returns', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards'),
             'own:store'      => array('shipping_methods', 'zones', 'tax_zones', 'countries', 'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
@@ -345,9 +345,10 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
     // Read again: a person who left the team after the gate reads nothing.
-    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
     $asked = ws_assist_reading_row($row);
 
     if (!$actor) {

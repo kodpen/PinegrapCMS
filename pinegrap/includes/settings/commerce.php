@@ -160,7 +160,7 @@ $low_stock_row = (pg_schema_has('config_text') || pg_product_stock_threshold_fix
     : '';
 
 // What a customer may do with an order from their account
-// (includes/fn/customer_order_switches.php): two config_text rows, saved only
+// (includes/fn/customer_order_switches.php): config_text rows, saved only
 // when drawn (customer_order_switches_card). The return period
 // (includes/fn/return_period.php) follows them, with a mark of its own.
 $customer_order_rows = '';
@@ -170,6 +170,7 @@ if (pg_schema_has('config_text')) {
                     <input type="hidden" name="customer_order_switches_card" value="1"/>'
         . pg_commerce_settings_switch('customer_returns', pg_customer_returns_on(), lang('Customers can ask for a return from their account'), lang('The order page offers it once the goods have left, until the return period ends. You answer each request on Returns.'))
         . pg_commerce_settings_switch('customer_order_cancel', pg_customer_cancel_on(), lang('Customers can cancel an order that has not shipped'), lang('Only while nothing of the order has been handed over, used or begun. You can cancel an order from the panel either way.'))
+        . pg_commerce_settings_switch('return_exchange_delivery', trim((string) pg_config_text('return_exchange_delivery')) === '1', lang('Charge the delivery of an exchange order'), lang('Off, what you send in exchange for a return is delivered free. On, it costs what the checkout charges for that delivery.'))
         . pg_return_period_settings_html();
 }
 
@@ -812,6 +813,31 @@ if (pg_schema_has('config_text')) {
             </div>
         </div>
     </div>') + pg_commerce_fold_state($commerce_on, pg_order_proof_reminder_line($order_proof_reminder), pg_commerce_fold_pill(true, $order_proof_reminder['on']));
+}
+
+// ── Withdrawal online ──
+// The online right of withdrawal (includes/fn/withdrawal_online.php): a
+// config_text row, drawn once its tables exist and saved only when drawn
+// (withdrawal_online_card).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+
+if (pg_schema_has('config_text') && pg_withdrawals_ready()) {
+    $withdrawal_online = (pg_config_text('withdrawal_online') === '1');
+    $withdrawal_days = pg_return_period()['legal'];
+
+    $commerce_parts['withdrawal'] = array('html' => '
+    <div id="pgset-withdrawal" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Withdrawal online') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_withdrawal_online_fields_html($withdrawal_online, $withdrawal_days) . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_withdrawal_online_line($withdrawal_online, $withdrawal_days),
+        pg_commerce_fold_pill(true, $withdrawal_online && ($withdrawal_days > 0)), $withdrawal_online && ($withdrawal_days <= 0));
 }
 
 // ── Affiliate Program ──

@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * ws_ai_tools() and the gates it asks, copied under the prefix awt_: what a
@@ -53,12 +54,6 @@ function assistant_windows_load()
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
 
-	$copied = array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
-		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
-		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
-		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
-		'ws_assistant_window_of', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -75,7 +70,11 @@ function assistant_windows_load()
 		'ws_bulk_guide'                => 'return "";',
 		'ws_record_ai_kinds'           => 'return array();',
 		'ws_ai_channel_request_words'  => 'return "";',
+		'ws_message'                   => 'return null;',
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
+		// Which memory a window reads: tests/assistant_memory_test.php.
+		'ws_assistant_memory_place'    => 'return array();',
+		'ws_assistant_memory_reach'    => 'return array();',
 		// A flow's job whose box leaves every area open; a tool that is none
 		// of its own goes on to the windows' list.
 		'ws_assist_job'                => 'return array("id" => 4, "actor_id" => 3, "assistant" => "ai");',
@@ -88,7 +87,7 @@ function assistant_windows_load()
 	foreach (array('ws_ai_request_proposes', 'ws_ai_talk_holds', 'ws_mail_ready', 'ws_mail_ai_scope_held', 'ws_search_ai_scope_held', 'ws_runs_ai_scope_held', 'ws_flows_ready', 'ws_can_schedule', 'ws_changes_ready',
 		'ws_scheduled_draft_ready', 'pg_file_versions_ready', 'ws_assistant_writer', 'pg_design_ai_ready', 'pg_design_ai_user_may', 'ws_design_ai', 'ws_ai_vision',
 		'ws_bulk_ready', 'ws_voice_speech_ready', 'ws_change_allowed', 'ws_personal_plans_ready', 'ws_ai_screen_watching', 'ws_ai_feedback_shown', 'ws_ai_channel_asked',
-		'ws_ai_loop_channel_allowed', 'pg_drawing_3d_offered', 'ws_can_read_channel', 'ws_report_ai_erp_on') as $yes) {
+		'ws_ai_loop_channel_allowed', 'pg_drawing_3d_offered', 'ws_can_read_channel', 'ws_report_ai_erp_on', 'ws_memory_ready', 'ws_assistant_memory_any') as $yes) {
 		$answers[$yes] = 'return true;';
 	}
 
@@ -96,17 +95,22 @@ function assistant_windows_load()
 		$answers[$no] = 'return false;';
 	}
 
+	$copied = pg_test_functions_followed(array('ws_ai_tools', 'ws_mail_ai_offered', 'ws_search_ai_offered', 'ws_runs_ai_base_offered', 'ws_runs_ai_flows_offered', 'ws_runs_ai_waiting_offered',
+		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
+		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
+		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools',
+		'ws_assistant_memory_tools'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function awt_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	$names = array_merge($copied, array_keys($answers));
+	$names = array_merge(array_keys($copied), array_keys($answers));
 
 	// Calls and definitions alone: a name in a string stays, and so does the
 	// function_exists() that asks for it.
@@ -116,9 +120,9 @@ function assistant_windows_load()
 	define('AWT_KEY', 'key');
 
 	$GLOBALS['awt_channels'] = array(
-		5 => array('id' => 5, 'kind' => 'channel', 'created_by' => 4),
+		5 => array('id' => 5, 'kind' => 'public', 'created_by' => 4),
 		6 => array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3),
-		7 => array('id' => 7, 'kind' => 'dm', 'created_by' => 4),
+		7 => array('id' => 7, 'kind' => 'direct', 'created_by' => 4),
 	);
 
 	eval($code);
@@ -295,9 +299,9 @@ function test_assistant_windows_offered()
 		pg_assert_same($names, assistant_windows_names(ws_assistant_window_tools(awt_ws_ai_tools($row), $kind)), $kind . ' loses nothing at the list');
 	}
 
-	// A direct message is a channel.
+	// A direct message is a channel that keeps its recordings on the site.
 	pg_assert_same(
-		assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])),
+		array_values(array_diff(assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])), array('send_voice_message'))),
 		assistant_windows_names(awt_ws_ai_tools(array('channel_id' => 7) + assistant_windows_rows()['channel']))
 	);
 }

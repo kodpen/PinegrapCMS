@@ -12,7 +12,7 @@ description: MA0 proposal (2026-11-13, open on #9081): the one Sends list reads 
 - sid = id * 8 + the branch's number (1 to 6): a whole number, unique across branches, so the keyset and the selection resolver (`pg_list_table_selected_ids()`) work as they are.
 - The period is always set (24 hours, 7 days by default, 30, 90 days) and sits in every branch's own WHERE on an indexed time (`created_at`, `created_timestamp`, `start_at`), so a batch sorts only the period's rows. Its bound values lead the source's `params`: `from` comes first in the SQL.
 - A campaign row opens to its recipients in a fold read by a second call, as the audit trail's changes (`ui/audit-log-paging.md`): `email_recipients` by campaign with the bounce record per address, or the SMS queue by reference prefix (gone after the sweep; the campaign's counts stay).
-- The tiles count with indexed queries: queued and sending on `idx_due`, failed and outcome unknown, sent in 24 hours from the queues; a campaign's waiting recipients count as queued.
+- The tiles count with indexed queries: queued and sending on `idx_due`, failed and outcome unknown, sent in 24 hours from the queues (`email_recipients` keeps no sent time, so the tile says "Campaign e-mails are not counted"); a campaign's waiting recipients count as queued.
 
 ## Which states and sources would show?
 - One State filter mapped per branch: Queued, Sending, Sent, Delivered and Read (WhatsApp only), Failed, Blocked (e-mail), Outcome unknown (SMS, WhatsApp); campaigns Draft, Scheduled, Sending, Paused, Completed, Cancelled.

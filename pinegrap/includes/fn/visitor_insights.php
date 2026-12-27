@@ -319,7 +319,8 @@ function pg_vitals_device_options()
  */
 function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
 {
-    $site = pg_vitals_site($window['from'], $window['to'], $device);
+    $figures = pg_vitals_site_and_days($window['from'], $window['to'], $device);
+    $site = $figures['site'];
     $labels = pg_vitals_metric_labels();
 
     if ($site['views'] <= 0) {
@@ -374,7 +375,7 @@ function pg_visitor_speed_section(array $window, $device = '', $order = 'lcp')
 
     return pg_visitor_insight_tiles($tiles) . '
     <div class="pg-visitors-grid">
-        ' . pg_visitor_speed_trend($window, $device) . '
+        ' . pg_visitor_speed_trend($figures['days']) . '
         ' . pg_visitor_insight_card(lang('Slowest pages'), $headings, $rows, lang('No page was measured in this period.'), '', array('limit' => PG_VISITORS_LIST_ROWS)) . '
     </div>';
 }
@@ -411,14 +412,11 @@ function pg_visitor_speed_content_rows(array $pages)
  * Google's good limit as a dashed line, each day's INP, CLS and measured
  * views under its point. '' with fewer than two days.
  *
- * @param array  $window pg_visitor_insight_window()
- * @param string $device '' or a width class
+ * @param array $trend the days of pg_vitals_site_and_days()
  * @return string
  */
-function pg_visitor_speed_trend(array $window, $device = '')
+function pg_visitor_speed_trend(array $trend)
 {
-    $trend = pg_vitals_trend($window['from'], $window['to'], $device);
-
     if (count($trend) < 2) {
         return '';
     }

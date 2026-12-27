@@ -22,7 +22,7 @@ Sandbox, 2026-12-25 (issue #20816, PR #20846), before -> after. "Full" is 60 ord
 - A card that has something to show asks its own fixed few: journey, order rhythm, tax exemption, feedback, scores; about 19 together.
 
 ## What was asked once a row?
-- The contact group ticks: two queries a group. Now `pg_contact_form_group_states()` makes two reads in all, and a User's own groups are one read in `pg_contact_form_groups()`.
+- The contact group ticks: two queries a group. Now `pg_contact_form_group_states()` makes two reads in all, and a User's own groups are one read (`pg_contact_group_rights_of()`).
 - Whose a booking is: one to three a person. Now `pg_contact_bookings_contact_ids()`: one read for the addresses, one for the accounts, one a phone number of the contact.
 - Whether an account of the contact has panel work: two an account, asked by three cards. Now `pg_lead_journey_contact_accounts()`, read once by `edit_contact.php` and handed to them.
 - A User's right on the folder of each form in the journey: about six a form. Now `pg_lead_journey_editable_folders()`, two reads.

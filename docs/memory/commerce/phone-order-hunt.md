@@ -21,7 +21,7 @@ module: privacy, session_install
 - The Orders list finds an order by phone, billing address and parcel number. A return, a payment at the counter and a change after the order were not walked again: `order-changed-by-shop-hunt.md`, `offline-payment-hunt.md`.
 
 ## What was left?
-- Contract and pre-information accepted by staff are kept as the buyer's acceptance with the clerk's IP and browser: issue #20751.
+- Contract and pre-information accepted by staff: mended, the copy says that staff gave it (`order-documents-given-by-staff.md`).
 - A cart staff leave and its ad conversion row: mended, `staff-filled-cart.md`. The clerk is still reminded of a test cart of their own.
 - An order typed without "Log in as User" is the clerk's own: with "Update my contact info" ticked it renames the clerk's contact.
 

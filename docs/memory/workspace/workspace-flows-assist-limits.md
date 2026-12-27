@@ -18,7 +18,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 - Most changes is held to what the site's day has left: `ws_assist_changes_cap()` counts every change since midnight of a job that is not a trial against the site's `changes_day` (`ws_assist_changes_cap_of()` pure), in `ws_assist_start()` and in the advance.
 - A trial uses none of the day: `ws_assist_changes_day_sql()` (pure) joins `ws_assist_jobs`, counts `COALESCE(j.trial, 0) = 0`. Its stale rows made jobs hit "This job has reached its limit of N changes" early (#14443, PR #14475).
 - Pinegrap AI's day: a job of Pinegrap AI also stops between records (why `tokens`) once the flows used the site's `ai_share` (`workspace-flows-assist-site-card.md`).
-- Token budget: `ws_step_assist_tokens_budget()` fixed into the job's `config.token_budget` when written; compared with the job's tokens between records, so one job of one request is held only by the counters.
+- Token budget: `ws_step_assist_tokens_budget()` fixed into the job's `config.token_budget` when written; compared between records, so a one-request job is held only by the counters. Tries share it.
 - Longest time: the job's `config.time` (advance, hourly look); turns: `ws_assist_turns()`.
 
 ## Skip this time or Queue this run?

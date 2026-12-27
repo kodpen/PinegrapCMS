@@ -29,6 +29,7 @@ if (!validate_erp_access($user)
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 // The Currency box keeps a stored code taken off the list since (erp_invoice_form_keep_currency()).
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_form.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_expense');
@@ -93,6 +94,7 @@ if (!$_POST) {
             $liveform->assign_field_value('tax_amount', erp_expense_tax_only($existing) ? '' : erp_money_input((int) $existing['tax_amount'], $currency));
             $liveform->assign_field_value('tax_only', erp_expense_tax_only($existing) ? '1' : '');
             $liveform->assign_field_value('tax_deductible', ((int) $existing['tax_deductible'] === 1) ? '1' : '');
+            $liveform->assign_field_value('on_behalf', erp_on_behalf_marked($existing) ? '1' : '');
             $liveform->assign_field_value('currency', $currency);
             $liveform->assign_field_value('exchange_rate', ($currency !== $base) ? erp_fx_rate_out((float) $existing['exchange_rate']) : '');
             $liveform->assign_field_value('pay', '0');
@@ -105,6 +107,7 @@ if (!$_POST) {
             $liveform->assign_field_value('expense_date', prepare_form_data_for_output(date('Y-m-d'), 'date'));
             $liveform->assign_field_value('includes_tax', '1');
             $liveform->assign_field_value('tax_deductible', erp_expense_category_deductible(is_array($last) ? (int) $last['category_id'] : 0) ? '1' : '');
+            $liveform->assign_field_value('on_behalf', erp_on_behalf_category(is_array($last) ? (int) $last['category_id'] : 0) ? '1' : '');
             $liveform->assign_field_value('tax_rate', erp_quantity_text(erp_default_tax_rate()));
             $liveform->assign_field_value('currency', $base);
             $liveform->assign_field_value('pay', $can_cash ? '1' : '0');
@@ -126,10 +129,13 @@ if (!$_POST) {
     }
 
     $category_options = array(lang('Choose a category') => '');
-    // What "Tax taken back" starts from for each category, for a new expense.
+    // What "Tax taken back" and "Paid on the customer's behalf" start from
+    // for each category, for a new expense.
     $category_deductible = array();
+    $category_on_behalf = array();
     foreach (erp_expense_categories() as $category) {
         $category_deductible[(int) $category['id']] = !isset($category['tax_deductible']) || ((int) $category['tax_deductible'] === 1);
+        $category_on_behalf[(int) $category['id']] = erp_on_behalf_marked($category);
         // A category that was switched off stays on the expense it already holds.
         if (((int) $category['is_active'] !== 1) && (!is_array($existing) || ((int) $existing['category_id'] !== (int) $category['id']))) {
             continue;
@@ -232,6 +238,13 @@ if (!$_POST) {
 
     // The figures: to type for an expense still to pay, to read for a paid
     // one, whose amount is what left the till.
+    $with_on_behalf = erp_on_behalf_ready('erp_expenses');
+    $on_behalf_switch = $with_on_behalf
+        ? $liveform->output_field(array('type' => 'checkbox', 'id' => 'on_behalf', 'name' => 'on_behalf', 'value' => '1', 'class' => 'pg-switch no-bs', 'data-pg-on-behalf-for' => 'tax_deductible', 'aria-describedby' => 'on_behalf_help')) . '
+                                    <label for="on_behalf">' . h(lang('Paid on the customer\'s behalf')) . '</label>'
+        : '';
+    $on_behalf_help = $with_on_behalf ? '<div class="form-text" id="on_behalf_help">' . h(erp_on_behalf_help()) . '</div>' : '';
+
     if ($paid) {
         $paid_currency = strtoupper((string) $existing['currency']);
         $output_money_card = '
@@ -241,7 +254,11 @@ if (!$_POST) {
                         <div class="d-flex align-items-center gap-3">
                             ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
                             <label for="tax_deductible">' . lang('Tax taken back') . '</label>
+                        </div>' . ($with_on_behalf ? '
+                        <div class="d-flex align-items-center gap-3 mt-5">
+                            ' . $on_behalf_switch . '
                         </div>
+                        ' . $on_behalf_help : '') . '
                     </div>
                 </div>';
         $output_figures = '
@@ -283,8 +300,14 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'tax_deductible', 'name' => 'tax_deductible', 'value' => '1', 'class' => 'pg-switch no-bs')) . '
                                     <label for="tax_deductible">' . lang('Tax taken back') . '</label>
                                 </div>
-                            </div>
+                            </div>' . ($with_on_behalf ? '
+                            <div class="col-12 md:col-6 my-3">
+                                <div class="d-flex align-items-center gap-3 mb-3">
+                                    ' . $on_behalf_switch . '
+                                </div>
+                            </div>' : '') . '
                         </div>
+                        ' . $on_behalf_help . '
                         <div class="form-text" data-tax-only="off">' . h(lang(array(
                             'string' => 'Leave the {var:1} amount empty to have it worked out from the rate; type it when the receipt prints it, so the books carry the same figure. Switch off "Tax taken back" for a receipt whose tax cannot be deducted: it then counts as cost.',
                             'vars' => erp_tax_label('tax'),
@@ -690,15 +713,38 @@ if (!$_POST) {
         toggleRepeat();
     }
 
-    // A new expense starts from the "Tax taken back" of its category; the
-    // operator can still change it, and a written expense keeps its own.
+    // A new expense starts from the two switches of its category; the
+    // operator can still change them, and a written expense keeps its own.
     var categorySelect = document.getElementById("category_id");
     var deductibleBox = document.getElementById("tax_deductible");
     var categoryDeductible = ' . (is_array($existing) ? 'null' : json_encode((object) $category_deductible)) . ';
+    var behalfBox = document.getElementById("on_behalf");
+    var categoryOnBehalf = ' . json_encode((object) $category_on_behalf) . ';
+    // Set by hand, now or before a refused save, the mark stays with
+    // whatever category is chosen next.
+    var behalfByHand = !!behalfBox && !!categorySelect && behalfBox.checked !== !!categoryOnBehalf[categorySelect.value];
+    if (behalfBox) {
+        behalfBox.addEventListener("change", function (event) {
+            if (event.isTrusted) {
+                behalfByHand = true;
+            }
+        });
+    }
     if (categorySelect && deductibleBox && categoryDeductible) {
         categorySelect.addEventListener("change", function () {
-            if (Object.prototype.hasOwnProperty.call(categoryDeductible, categorySelect.value)) {
-                deductibleBox.checked = !!categoryDeductible[categorySelect.value];
+            if (!Object.prototype.hasOwnProperty.call(categoryDeductible, categorySelect.value)) {
+                return;
+            }
+            var takenBack = !!categoryDeductible[categorySelect.value];
+            // Held off by the mark, it is what the switch goes back to.
+            if (deductibleBox.disabled) {
+                deductibleBox.setAttribute("data-was-on", takenBack ? "1" : "0");
+            } else {
+                deductibleBox.checked = takenBack;
+            }
+            if (behalfBox && !behalfByHand) {
+                behalfBox.checked = !!categoryOnBehalf[categorySelect.value];
+                behalfBox.dispatchEvent(new Event("change"));
             }
         });
     }
@@ -707,7 +753,7 @@ if (!$_POST) {
     taxOnly();
     payment();
 })();
-</script>
+</script>' . erp_on_behalf_pair_script() . '
 ' .
     output_footer();
 
@@ -726,7 +772,7 @@ if (!$_POST) {
     // not given: (int) read an array category or till as record 1 and paid
     // from it, (string) wrote "Array" into the supplier and the description.
     pg_request_single_values(array('expense_date', 'category_id', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'currency', 'exchange_rate',
-        'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'pay', 'cash_account_id', 'payment_method', 'paid_date', 'due_date',
+        'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'on_behalf', 'pay', 'cash_account_id', 'payment_method', 'paid_date', 'due_date',
         'repeat', 'repeat_every', 'repeat_due_days', 'repeat_end', 'repeat_pay', 'submit_save'));
 
     $liveform->add_fields_to_session();
@@ -856,7 +902,7 @@ if (!$_POST) {
         'cash_account_id' => (int) $liveform->get_field_value('cash_account_id'),
         'payment_method' => (string) $liveform->get_field_value('payment_method'),
         'paid_date' => ($paid_date !== '') ? $paid_date : $expense_date,
-    ), (int) $user['id'], $id);
+    ) + (erp_on_behalf_ready('erp_expenses') ? array('on_behalf' => ((string) $liveform->get_field_value('on_behalf') !== '')) : array()), (int) $user['id'], $id);
 
     if (!$result['success']) {
         $liveform->mark_error(($result['field'] !== '') ? $result['field'] : '_error', h($result['error']));

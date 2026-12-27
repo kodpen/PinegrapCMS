@@ -32,7 +32,9 @@ function test_shipment_lookup_retry_after_ends_with_the_window()
 function test_shipment_lookup_page_sends_computed_retry_after()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/track_shipment.php');
+	$lookup = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/guest_order_lookup.php');
 
-	pg_assert_same(1, preg_match('/Retry-After: \' \. pg_shipment_lookup_retry_after\(time\(\)\)/', $source));
+	pg_assert_same(1, preg_match('/Retry-After: \' \. \$lookup\[\'retry_after\'\]/', $source));
+	pg_assert_same(1, preg_match('/\'retry_after\' => pg_shipment_lookup_retry_after\(time\(\)\)/', $lookup));
 	pg_assert_same(0, preg_match('/Retry-After: \' \. PG_SHIPMENT_LOOKUP_WINDOW/', $source));
 }

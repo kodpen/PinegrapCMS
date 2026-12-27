@@ -722,7 +722,7 @@ function ws_ai_outside_fill($user_id, $device_id, $id, $fields, $rehearse = fals
         return array_merge($out, array('code' => 'refused', 'error' => $checked['error']));
     }
 
-    $out['told'] = ws_claude_fill_present(array('fields' => count($checked['fields']), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure']));
+    $out['told'] = ws_claude_fill_present(array('fields' => count($checked['fields']), 'written' => ($checked['error'] === '') ? ws_ai_fill_written(ws_ai_fill_look_of($id), $checked['fields']) : array(), 'not_written' => $checked['refused'], 'unsure' => $checked['unsure']));
 
     $busy = lang('Another application\'s values already wait for the person in the Assistant column. Try again once they have decided.');
 

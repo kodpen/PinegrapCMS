@@ -718,18 +718,20 @@ function ws_digest_settings_card_html($v, $admin)
                         <div><label class="pg-text-2" for="ws_digest_on">' . h(lang('Write a daily digest')) . '</label>
                         <div class="pg-field-help m-0" id="ws_digest_on-help">' . h(lang('A few lines on what waits today, written into a channel and shown on the dashboard.')) . '</div></div>
                     </div>
-                    <div>
-                        <label class="pg-field-label" for="ws_digest_writer">' . h(lang('Written by')) . '</label>
-                        ' . $select('ws_digest_writer', 'ws_digest_writer', $options, $writers ? '' : 'ws_digest_writer-help') . $writer_help . '
-                    </div>
-                    <div>
-                        <label class="pg-field-label" for="ws_digest_hour">' . h(lang('Hour')) . '</label>
-                        ' . $select('ws_digest_hour', 'ws_digest_hour', $hours) . '
-                    </div>
-                    <div>
-                        <label class="pg-field-label" for="ws_digest_channel">' . h(lang('Channel')) . '</label>
-                        ' . $select('ws_digest_channel', 'ws_digest_channel', $channels, 'ws_digest_channel-help') . '
-                        <div class="pg-field-help" id="ws_digest_channel-help">' . h(lang('Everybody who reads the channel sees the digest.')) . '</div>
+                    <div class="row g-4">
+                        <div class="md:col-6">
+                            <label class="pg-field-label" for="ws_digest_writer">' . h(lang('Written by')) . '</label>
+                            ' . $select('ws_digest_writer', 'ws_digest_writer', $options, $writers ? '' : 'ws_digest_writer-help') . $writer_help . '
+                        </div>
+                        <div class="md:col-6">
+                            <label class="pg-field-label" for="ws_digest_hour">' . h(lang('Hour')) . '</label>
+                            ' . $select('ws_digest_hour', 'ws_digest_hour', $hours) . '
+                        </div>
+                        <div class="md:col-6">
+                            <label class="pg-field-label" for="ws_digest_channel">' . h(lang('Channel')) . '</label>
+                            ' . $select('ws_digest_channel', 'ws_digest_channel', $channels, 'ws_digest_channel-help') . '
+                            <div class="pg-field-help" id="ws_digest_channel-help">' . h(lang('Everybody who reads the channel sees the digest.')) . '</div>
+                        </div>
                     </div>'
                     . (($topics !== '') ? '
                     <fieldset id="ws_digest_topic">

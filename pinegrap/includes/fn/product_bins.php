@@ -227,6 +227,7 @@ function pg_bin_field_html($location_id, $value, $classes, $help = '')
     return '<div class="' . h($classes) . '">
                 <label for="' . $id . '" class="form-label">' . lang('Shelf') . '</label>
                 <input type="text" name="product_bin[' . (int) $location_id . ']" id="' . $id . '" class="form-control" maxlength="' . PG_BIN_MAX . '" placeholder="A-03-2" autocomplete="off" value="' . h($value) . '" />
+                <input type="hidden" name="product_bin_was[' . (int) $location_id . ']" value="' . h($value) . '" />
                 ' . $help . '
             </div>';
 }

@@ -202,6 +202,13 @@ function pg_required_product_error($name)
         return h(pg_base_move_sale_text());
     }
 
+    // The required product is a ticket that needs its date first.
+    $refusal = pg_line_quantity_refusal_take();
+
+    if ($refusal !== '') {
+        return lang(array('string' => '{var:1} requires another product.', 'vars' => array(h($name)))) . ' ' . pg_line_quantity_refusal_html($refusal);
+    }
+
     return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
 }
 
@@ -445,7 +452,7 @@ function pg_cart_priced_as($order_id)
     $market = pg_market_cart($order_id);
     $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $move = pg_base_move_now();
-    $now = pg_cart_priced_key($market, $base, defined('USER_ID') ? (int) USER_ID : 0, $move);
+    $now = pg_cart_priced_key($market, $base, pg_buyer()['id'], $move);
     $before = $_SESSION['ecommerce']['priced_as'][$order_id] ?? null;
     $_SESSION['ecommerce']['priced_as'] = array($order_id => $now);
 

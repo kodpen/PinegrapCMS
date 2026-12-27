@@ -39,6 +39,8 @@ define('PG_OFFICE_PPTX_SLIDE_PICTURES', 24 * 1024 * 1024);
  */
 function pg_office_pptx_slides_drawn($path)
 {
+    pg_picture_load();
+
     $read = pg_image_editor_design_read($path, null);
 
     if (($read['error'] !== '') || !$read['pages']) {
@@ -177,6 +179,8 @@ function pg_office_pptx_slide_pictures($path, $slide, $stamp = null)
     if (is_string($stamp) && ($stamp !== '') && !hash_equals(pg_office_pptx_stamp($path), $stamp)) {
         return array('ok' => true, 'error' => '', 'pictures' => array(), 'lost' => 0, 'changed' => true);
     }
+
+    pg_picture_load();
 
     $read = pg_image_editor_design_read($path, array($n));
 

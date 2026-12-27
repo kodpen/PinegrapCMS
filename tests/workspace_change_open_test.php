@@ -162,6 +162,7 @@ namespace {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
 	require_once(__DIR__ . '/helpers/source_reader.php');
+	require_once(__DIR__ . '/helpers/function_text.php');
 
 	/**
 	 * The site the tests ask about. People: 1 administrator, 2 manager, 3 and
@@ -184,15 +185,9 @@ namespace {
 		}
 
 		if (!function_exists('PgChangeOpen\ws_change_readers_open')) {
-			$source = 'namespace PgChangeOpen; ';
-			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
-			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
+			$own = array_keys(pg_test_functions_of_file('includes/workspace/change_open.php'));
 
-			foreach (array_merge($found[1], array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_rights_kept', 'pg_folder_rights_drop', 'pg_folder_rights_id', 'pg_folder_rights_of', 'pg_folder_rights_parent', 'pg_folder_rights_way_up', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')) as $function) {
-				$source .= pg_test_function_source($function) . "\n";
-			}
-
-			eval($source);
+			pg_test_functions_define(array_merge($own, array('ws_change_in_folder', 'ws_change_decision_named', 'ws_change_sees', 'ws_change_sees_many', 'ws_change_place_reached', 'ws_change_calendar_access', 'ws_bulk_reached', 'ws_bulk_match', 'pg_folder_rights_kept', 'pg_folder_rights_drop', 'pg_folder_rights_id', 'pg_folder_rights_of', 'pg_folder_rights_parent', 'pg_folder_rights_way_up', 'pg_folder_edit_access', 'ws_task_whole_kept', 'ws_change_calendar_event_dates_keep')), 'PgChangeOpen');
 		}
 
 		$db = new SQLite3(':memory:');

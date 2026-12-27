@@ -19,11 +19,11 @@ module: backup_restore
 - Tables that versions after the backup's create (`pg_restore_newer_tables()` reads the migration files) are named apart, as expected.
 - "Restore it anyway" posts `restore_accept` with that restore's id, so it holds for that restore only.
 - Then `pg_restore_fill_missing()` makes the missing tables of the backup's own version, empty, from the site's: no upgrade creates them and every page would answer "Query failed".
-- An empty database is not asked: a warning step says the end could not be checked.
+- An empty database is not asked, unless the backup's list shows a fault: a warning step says the end could not be checked.
 
 ## Are half-copied files/ and layouts/ noticed?
 - Yes, when a file the backup's `files` table (or a page with `layout_modified`) names is on the site but not in the backup's folder: the same question, also for a whole dump. Without the folder at all the site's files are kept.
-- Not noticed: a single file cut short, or a file the site does not have either (confirmed 2, 2026-12-26). A ZIP has checksums for each.
+- A file cut short, or one the site does not have either, is noticed by the backup's own list (`backup-file-list.md`); an older backup has none and is not checked. A ZIP has checksums for each.
 
 ## What if `user` or `page` is missing?
 - A backup without one of the eleven core tables is refused before the swap (`pg_restore_core_error()`).

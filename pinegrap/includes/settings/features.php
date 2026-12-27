@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/features_modules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/features_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');
+pg_picture_load();
 
 // ── Modules ──
 //

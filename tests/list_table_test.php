@@ -656,3 +656,24 @@ function pg_test_php_files_of_lists()
 
 	return $files;
 }
+
+// 'next_where' may cost more over a whole list, so a count never gets it; a
+// selection narrows the condition it is handed, so an export keeps its rows.
+function test_list_table_next_where_is_for_reading_on_alone()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
+		return;
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/list_table_next_where_run.php') . ' 2>&1', $lines);
+	$asked = json_decode(implode("\n", $lines), true);
+
+	pg_assert_true(is_array($asked), implode("\n", $lines));
+	pg_assert_contains('SLOW', $asked['first'], 'the count keeps the condition as it stands');
+	pg_assert_contains('QUICK', $asked['next'], 'the next rows ask the other form');
+	pg_assert_same(false, strpos($asked['next'], 'SLOW'), 'and it alone');
+	pg_assert_contains('SLOW', $asked['searched'], 'a search keeps it as it stands');
+	pg_assert_contains('QUICK', $asked['picked'], 'a selection reads on in the other form');
+	pg_assert_contains('thing.id IN (4, 5)', $asked['picked'], 'and keeps its rows');
+}

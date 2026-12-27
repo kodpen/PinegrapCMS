@@ -1628,6 +1628,10 @@ function ws_claude_drafts_map($viewer, $message_ids)
             'task_id'     => (int) $row['task_id'],
             'task_number' => ((int) $row['task_id'] > 0) ? ws_task_number($row['task_id']) : '',
             'decided_by'  => $stuck ? '' : (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
+            // Set aside by nobody: another card opened the task, or a later
+            // answer corrected it (change_twins.php, change_new.php).
+            'closed'      => (($row['status'] === 'dismissed') && ((int) $row['decided_by'] === 0))
+                ? (((int) $row['task_id'] > 0) ? lang('Done by another card') : lang('Replaced')) : '',
             'can_decide'  => ws_claude_draft_open($row, $now) && !empty($can_post[$channel_id]),
         );
     }
@@ -1819,6 +1823,9 @@ function ws_claude_draft_accept($viewer, $draft_id)
 
     ws_message_touch($draft['message_id']);
     ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    ws_change_twins_done(ws_change_twin_draft(array('task_id' => (int) $result['task_id'],
+        'requested_by' => (int) db_value("SELECT requested_by FROM ws_ai_requests WHERE id = '" . (int) $draft['request_id'] . "'")) + $draft));
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
 }
@@ -2233,6 +2240,10 @@ Work through the queue:
       steps you took with POST /workspace/claude/requests/{id}/work (read,
       search, report with its key, proposal): they are the work list under
       your answer, and a report read gives it the button to that report.
+      When only that person can tell you something that changes what you would
+      do in their talk, ask before you make anything, once a job, with
+      POST /workspace/claude/requests/{id}/questions: it ends the request
+      instead of an answer, and what they chose comes in a new one's brief.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
@@ -2246,7 +2257,8 @@ Work through the queue:
       and edit with message_id). When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
-      undo before they save; first read its picture with
+      undo before they save and whose answer says what the canvas refused and
+      what is to be mended; first read its picture with
       GET /workspace/claude/requests/{id}/canvas-picture and look at it, so
       text and shapes stay clear of a photo's subject, and say in your answer
       what you saw and where you put things. A free photo for either is found with
@@ -2270,9 +2282,15 @@ Work through the queue:
       "changes": [{"type": "...", "action": "update|create|delete|add|remove|invoice",
       "id": ID, "fields": {"field": "new value"}, "product_ids": [ids],
       "reason": "..."}], at most 10, with every field the request asks for.
+      Read your own cards first: the same answer sent with X-Dry-Run: true
+      writes nothing and gives them as "cards"; put right what is wrong there.
       action is update when left out; create takes no id, delete and invoice no
-      fields, add and remove product_ids instead of fields. The kinds, their actions and fields:
-        product (update, create, delete): name, title, short_description,
+      fields, add and remove product_ids instead of fields. In your text name a
+      field by its label, as change-types gives it and the card shows it, never
+      by its key, and give the value the card will write. A field the record does
+      not have: ask the person which one they mean and propose nothing for it.
+      The kinds, their actions and fields:
+        product (update, create, delete): name, title, product_name,
           full_description, details, meta_description, meta_keywords, keywords,
           brand, gtin, mpn, google_product_category, price (minor units, as
           GET /products gives it), enabled, taxable, tax_rate (a number such as 20,
@@ -2281,7 +2299,9 @@ Work through the queue:
           and height (each a figure with the unit the person gave, such as "300 g",
           "0.5 lb", "30 cm" or "12 in"; a bare number is read as pounds and
           inches), track_stock, backorder, out_of_stock_message,
-          minimum_quantity, maximum_quantity, reward_points, order_receipt_message,
+          minimum_quantity, maximum_quantity, maximum_quantity_scope (0 counts one
+          order, 1 the customer's earlier orders too), maximum_quantity_days (count
+          earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
@@ -2329,9 +2349,11 @@ Work through the queue:
           add_comment_only_for_submit_form_update, product_form, form_name,
           form_label_column_width and form_quantity_type.
           name is the Product ID / SKU, the shop's own short code, which no two
-          products share; short_description is the Product Name, which customers
-          see: a name, never a sentence (that goes into full_description). Asked
-          to rename a product, change name and short_description both where both
+          products share; product_name is the Product Name, which customers
+          see: a name, never a sentence (that goes into full_description). A
+          product has no short description: asked for one, ask whether the
+          Product Name, the Full Description or the Details is meant. Asked to
+          rename a product, change name and product_name both where both
           hold the old name. images are files already on the site, a picture
           drawn in the person's talk by the name it was given, or a canvas once
           it is saved into Files; nothing is fetched from another site. Asked
@@ -2342,7 +2364,8 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes,
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv): status (incomplete|complete|exported|cancelled), notes
+          (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
           with it; true when left out), po_number, custom_field_1,
@@ -2354,7 +2377,12 @@ Work through the queue:
           as aras or ups, a name, or left out), ship_date (YYYY-MM-DD, not
           after today; today when left out). Only an order not cancelled or
           incomplete with no tracking number yet; the customer gets the
-          shipping e-mail where the shop sends one.
+          shipping e-mail where the shop sends one. Its documents take no field
+          and the ERP's right: invoice, edocument (sends the invoice to the
+          provider), waybill (a paper delivery note; address_id where it ships
+          to several), unbill (cancels the invoice of a cancelled order),
+          return_inv (returns what is left of a cancelled or fully refunded
+          one's). No e-Delivery Note is sent: propose the paper one.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,
@@ -2380,7 +2408,10 @@ Work through the queue:
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
           list of objects as POST /erp/quotes takes them: product_id,
-          description, quantity, unit, unit_price in minor units, discount_rate,
+          description, quantity, unit, unit_price in minor units or
+          unit_price_exact, the price as text with a point and at most four
+          decimals ("0.085"), for one finer than a minor unit (both only for
+          the same price), discount_rate,
           tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf
           (true: paid on the customer's behalf and passed on, without tax); a
           line with a product_id takes the product's name, VAT rate and
@@ -2408,9 +2439,12 @@ Work through the queue:
           comments_login (signed-in visitors only). A deleted page goes to the
           Recycle Bin; the home page and the pages the shop and the account area
           need are not deleted.
-        form (update): complete, answers - a submitted form (a #form tag); answers
-          is an object of field name => new answer for its text fields (text box,
-          text area, e-mail address), only the ones to change.
+        form (update, reply, contact): complete, answers - a submitted form (a
+          #form tag); answers is an object of field name => new answer for its
+          text fields (text box, text area, e-mail address), only the ones to
+          change. reply e-mails its sender message, plain text. contact ties it
+          to the contact it is from: contact, one contact id with its e-mail
+          address; where several have it, ask which, then add chosen true.
         file (update, delete): description, folder_id (moves it), content (the
           whole new text of a text file - Markdown, plain text, CSV and the like).
           Its name is its address and is not changed. A deleted file goes to the
@@ -2502,7 +2536,9 @@ Work through the queue:
       described there and in GET /openapi; a 422 names the operation to fix. Keep
       data-pg on every element you keep, leave it off new ones; styling that
       classes cannot express goes into one {"op": "css"} for the page. Never
-      write <script>, event handlers, frames or forms. The page is not changed
+      write <script>, event handlers, frames or forms. The answer's "look" says
+      what a check found ("warnings"): mend it at once, sending the page's whole
+      list of operations with "replaces": the proposal's id. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
       a request from the editor is answered in one or two sentences on what you
       propose. When it also asks to change the site's records or for tasks (a
@@ -2618,6 +2654,7 @@ function ws_claude_js_strings()
         'change_dismissed'      => ws_js_template('Set aside by {var:1}', 1),
         'change_applied_agent'  => ws_js_template('Applied at once by {var:1} · {var:2}', 2),
         'change_undo'           => lang('Undo'),
+        'change_found_fix'      => lang('Fix what is found'),
         'change_undo_ask'       => lang('Put the record back as it was before this change?'),
         'change_undone'         => ws_js_template('Undone by {var:1} · {var:2}', 2),
         'change_undo_done'      => lang('The change was undone.'),

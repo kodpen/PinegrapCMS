@@ -9,7 +9,7 @@ module: translate, widgets_account
 - Symptom before (#9052): signed out on `/en/hesabim` (private folder) the visitor landed on `/giris?send_to=%2Fen%2Fhesabim`, the Turkish sign-in page; the account menu's Log Out ended on `/cikis?logged_out=true` in Turkish.
 
 ## How does a redirect keep it now?
-- A designed page named by a redirect starts at `_pg_sw_page_base()` (`includes/fn/widgets_account.php`): `LANGUAGE_PATH` when defined (the router's prefix, or `pg_lang` read by `init.php`), else `PATH`. Used by `pg_sw_sign_in_url()` and `pg_sw_screen_page_url()`.
+- A designed page named by a redirect starts at `_pg_sw_page_base()` (`includes/fn/widget_helpers.php`): `LANGUAGE_PATH` when defined (the router's prefix, or `pg_lang` read by `init.php`), else `PATH`. Used by `pg_sw_sign_in_url()` and `pg_sw_screen_page_url()`.
 - A software script the page sends its visitor to gets `pg_lang=<code>` from `pg_tr_script_url($url)` (`includes/fn/translate.php`; source language: unchanged). `init.php` then defines the language for the script, and `pg_tr_redirect_hook()` gives the script's own redirect to a page the language's directory.
 
 ## Which addresses carry it?

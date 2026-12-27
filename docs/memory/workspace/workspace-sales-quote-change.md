@@ -10,7 +10,7 @@ description: A sales quote added from a change card (kind erp_quote, PR #1705): 
 
 ## Which fields?
 - `account_id` (ids of one `erp_account`), `issue_date`, `valid_until`, `currency` (code 3), `lines` (kind `erp_lines`, [100, 255]), `notes` (long 5000). `ws_change_create_check()` needs one account and lines.
-- `erp_lines` (`ws_change_erp_lines()`, pure): a list of objects with the fields of POST /erp/quotes lines (`ws_change_erp_line_fields()`), read as `erp_api_lines_in()` reads them: unit_price whole minor units (no point, comma or exponent), rates 0-100, quantity default 1. A line with a product_id may leave description and tax_rate out; any other needs both. Refusals name `lines[i].field` in the API's words (`ws_change_value_refusal()` returns the validator's sentence).
+- `erp_lines` (`ws_change_erp_lines()`, pure): a list of objects with the fields of POST /erp/quotes lines (`ws_change_erp_line_fields()`), read as `erp_api_lines_in()` reads them: unit_price and unit_price_exact (`erp/erp-api-fine-unit-price.md`), rates 0-100, quantity default 1. A line with a product_id may leave description and tax_rate out; any other needs both. Refusals name `lines[i].field` in the API's words (`ws_change_value_refusal()` returns the validator's sentence).
 - Read back from `line_data` by `ws_change_erp_lines_from_built()` (unit_code is unit; the campaign rate is not carried). An `ids` field with a column reads as a list of one.
 
 ## What happens when it is proposed?

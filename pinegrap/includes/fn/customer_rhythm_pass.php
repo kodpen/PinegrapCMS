@@ -143,7 +143,8 @@ function pg_customer_rhythm_pass_state_new($started)
 
 /**
  * Adds a page of orders and their lines to the walk: only orders that count
- * (pg_customer_value_order_counts()) of a placed customer. Marketplace
+ * (pg_customer_value_order_counts()) of a placed customer, and none that
+ * follows another: nobody came back to buy it. Marketplace
  * orders are kept with their mark, as they count for a product's rhythm
  * only. An order without an address goes where pg_customer_value_place()
  * puts it, and keeps a mark too: it alone does not show that its customer's
@@ -158,6 +159,7 @@ function pg_customer_rhythm_pass_state_new($started)
  */
 function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items, $base = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $base = ($base === null) ? (defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '') : (string) $base;
 
     foreach ($orders as $order) {
@@ -165,7 +167,7 @@ function pg_customer_rhythm_pass_add_rows(&$state, $orders, $items, $base = null
         $state['id'] = (int) $order['id'];
         $state['done']++;
 
-        if (!pg_customer_value_order_counts($order)) {
+        if (!pg_customer_value_order_counts($order) || !pg_order_is_own_sale($order)) {
             continue;
         }
 
@@ -1086,7 +1088,7 @@ function pg_customer_rhythm_job_run($budget = PG_CUSTOMER_RHYTHM_TICK_SECONDS, $
     if ($state['phase'] === 'walk') {
         $present = array();
 
-        foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+        foreach (array('follows_kind', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
             if (pg_schema_has('orders', $column)) {
                 $present[] = $column;
             }

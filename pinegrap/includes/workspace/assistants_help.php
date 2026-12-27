@@ -122,8 +122,13 @@ function ws_assistants_guide_steps($key)
                     'link'  => $access,
                 ),
                 array(
-                    'title' => lang('Add the agent'),
-                    'text'  => lang('Press Add an agent, choose Works through an application or Runs on a model, and give it a handle.')
+                    'title' => lang('Runs on a model'),
+                    'text'  => lang('Press Add an assistant, choose the provider, connect its key in Connections and choose a model. The application it writes through is made with it.')
+                        . ' ' . lang('Then run its test: once it passes, the assistant window opens for it too.'),
+                ),
+                array(
+                    'title' => lang('Works through an application'),
+                    'text'  => lang('Press Add an agent, choose its application and give it a handle.')
                         . ' ' . lang('An application agent waits on its queue or is knocked at an address: poll suits a session that stays open; push starts a new run on each knock.'),
                 ),
                 array(
@@ -187,7 +192,7 @@ function ws_assistants_guide_steps($key)
                     'text'  => lang(array(
                         'string' => 'The text of an assistant\'s answer to a voice message is sent to the speech service, and the sound made from it is kept beside the answer as a voice message. Answers longer than {var:1} characters are spoken up to the sentence that fits.',
                         'vars'   => defined('WS_VOICE_SPEECH_MAX_CHARS') ? WS_VOICE_SPEECH_MAX_CHARS : 1500,
-                    )),
+                    )) . ' ' . lang('The words of a voice message you ask for in your own talk with an assistant go to it too, and nothing else of that talk: your own recordings stay on the site.'),
                 ),
             );
 

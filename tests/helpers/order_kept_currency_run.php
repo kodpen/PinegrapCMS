@@ -92,7 +92,6 @@ if (!empty($case['pages'])) {
 
 	// The three functions alone, in a namespace whose stubs stand for what they
 	// call beside the currency.
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php'));
 	$code = 'namespace OrderPages;
 	function pg_return_load($id) { return array("id" => $id, "order_id" => $id, "items" => array()); }
 	function pg_order_mail_address($order_id) { return "buyer@example.test"; }
@@ -103,19 +102,15 @@ if (!empty($case['pages'])) {
 	function pg_return_counter_received($order) { return null; }
 	function pg_return_refund_payment_left($total) { return $total; }
 	function pg_order_gift_card_owed($order_id) { return 0; }
-	function pg_order_discount_order_lines($lines) { return $lines; }
-	function pg_order_money_step($order_id) { return 1; }
-	function pg_return_refunded_quantities() { return array(); }
-	function pg_return_refund_estimate() { return 55648; }
+	function pg_return_refund_quantities($return) { return array(); }
+	function pg_return_kept_of_return($order_id, $return_id) { return array("amount" => 0, "whole" => array(), "parts" => array()); }
+	function pg_return_refund_figures($return_id, $order, $quantities) { return array("estimate" => 55648, "lines" => array(), "step" => 1, "source" => null, "map" => null, "erp" => false); }
 	function pg_payment_provider_without_keys($order) { return ""; }
 	';
 
-	foreach (array('pg_return_money_text', 'pg_return_mail_context', 'pg_return_refund_plan') as $name) {
-		$at = strpos($source, 'function ' . $name . '(');
-		$code .= substr($source, $at, strpos($source, "\n}\n", $at) + 3 - $at);
-	}
-
 	eval($code);
+	require_once(__DIR__ . '/function_text.php');
+	pg_test_functions_define(array('includes/fn/returns.php' => array('pg_return_money_text', 'pg_return_mail_context', 'pg_return_refund_plan')), 'OrderPages');
 
 	foreach (array_keys($case['orders']) as $id) {
 		$queries = array();

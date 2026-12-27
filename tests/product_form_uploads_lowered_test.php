@@ -50,6 +50,7 @@ function test_product_form_uploads_lowered_quantity_takes_the_texts_too()
 	$body = pg_test_function_source('pg_pfu_drop_units_above');
 
 	pg_assert_contains('DELETE FROM form_data', $body);
-	pg_assert_contains('quantity_number >', $body);
+	pg_assert_contains('pg_pfu_units_above_where(', $body);
+	pg_assert_contains('quantity_number >', pg_pfu_units_above_where(7, 2));
 	pg_assert_false(strpos($body, 'file_id > 0'), 'the text of a piece no longer ordered stays on the line');
 }

@@ -76,7 +76,7 @@ function ws_change_does_something($type, $fields, $list)
 
 /**
  * What an update still needs beside the fields it holds, for the kinds
- * whose moves take two fields. Pinegrap AI names one field a call, so the
+ * whose moves take two fields. A call may give one field alone, so the
  * first of a pair is kept until the second comes. Pure.
  *
  * @param string   $type
@@ -112,6 +112,10 @@ function ws_change_waits_for($type, $names)
         // Whether the customer is told of a booking's move.
         'booking' => array(
             'notify' => array(array('staff_id', 'start_at')),
+        ),
+        // The person's choice between two contacts of a submission.
+        'form' => array(
+            'chosen' => array(array('contact')),
         ),
     );
     $waits = array();

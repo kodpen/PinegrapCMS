@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+
 /**
  * The destination types, as the list names them.
  *
@@ -97,10 +99,12 @@ function pg_short_link_quick_page_lists(array $pages, array $catalog, array $det
  * of the short link screen: pages, catalog and catalog detail pages,
  * product groups and products, none in the Recycle Bin. A link that still
  * points at one in the bin keeps it, but its cell stays text. Files are
- * not listed: the File cell searches them (kind file).
+ * not listed: the File cell searches them (kind file), and so does the
+ * Product cell in a long catalogue.
  *
  * @return array 'pages', 'group_pages', 'product_pages', 'groups',
- *               'products' (value => label), 'page_types'
+ *               'products' (value => label), 'product_source'
+ *               (pg_short_link_product_source()), 'page_types'
  *               (page id => 'catalog' or 'catalog detail')
  */
 function pg_short_link_quick_choices()
@@ -116,10 +120,13 @@ function pg_short_link_quick_choices()
     $catalog = array_merge((array) get_page_options('', 'catalog', 'edit', false), pg_picker_widget_page_ids($kinds['page_catalog']));
     $detail = array_merge((array) get_page_options('', 'catalog detail', 'edit', false), pg_picker_widget_page_ids($kinds['page_catalog_detail']));
 
+    $product_source = pg_short_link_product_source();
+
     $read = array(
         'pages' => $pages,
         'groups' => pg_short_link_quick_pairs(pg_short_link_form_product_group_options(array())),
-        'products' => pg_short_link_quick_pairs(get_product_options(false)),
+        'products' => ($product_source === '') ? pg_short_link_quick_pairs(get_product_options(false)) : array(),
+        'product_source' => $product_source,
     ) + pg_short_link_quick_page_lists($pages, array_values($catalog), array_values($detail));
 
     return $read;
@@ -146,6 +153,8 @@ function pg_short_link_quick_edit_columns(array $choices, $answers, $name_max, $
         $types = array_diff_key($types, array_flip(pg_short_link_form_shop_types()));
     }
 
+    $product_source = (string) ($choices['product_source'] ?? '');
+
     $columns = array(
         'name' => array('type' => 'text', 'label' => lang('Name'), 'max' => (int) $name_max, 'required' => true),
         'destination_type' => array('type' => 'select', 'label' => lang('Destination Type'), 'options' => $types),
@@ -153,7 +162,9 @@ function pg_short_link_quick_edit_columns(array $choices, $answers, $name_max, $
         'group_page_id' => array('type' => 'select', 'label' => lang('Page'), 'options' => $choices['group_pages'] ?? array()),
         'product_page_id' => array('type' => 'select', 'label' => lang('Catalog Detail Page'), 'options' => $choices['product_pages'] ?? array()),
         'product_group_id' => array('type' => 'select', 'label' => lang('Product Group'), 'options' => $choices['groups'] ?? array()),
-        'product_id' => array('type' => 'select', 'label' => lang('Product'), 'options' => $choices['products'] ?? array()),
+        'product_id' => ($product_source !== '')
+            ? array('type' => 'search', 'label' => lang('Product'), 'source' => $product_source, 'required' => true)
+            : array('type' => 'select', 'label' => lang('Product'), 'options' => $choices['products'] ?? array()),
         'url' => array('type' => 'text', 'label' => lang('Destination URL'), 'max' => (int) $url_max, 'required' => true),
         'file_id' => array('type' => 'search', 'label' => lang('File'), 'source' => pg_file_picker_source('file'), 'required' => true),
         'tracking_code' => array('type' => 'text', 'label' => lang('Tracking Code'), 'max' => pg_short_link_form_tracking_code_max()),
@@ -253,8 +264,8 @@ function pg_short_link_quick_field($column, array $link)
  * for the link, or when its stored choice is not offered (a page, group or
  * product in the Recycle Bin or out of the user's folders), so the list
  * never shows a picker that cannot hold the stored value. A searching
- * cell (the file) carries its stored choice's name instead; a file that no
- * longer exists has none, and its cell stays text. Pure.
+ * cell (the file, a product) carries its stored choice's name instead; one
+ * that no longer exists has none, and its cell stays text. Pure.
  *
  * @param string $column
  * @param array  $link
@@ -409,6 +420,11 @@ function pg_short_link_list_sql($ids)
             page.page_folder AS folder_id,
             product_groups.address_name AS product_group_address_name,
             products.address_name AS product_address_name,
+            products.name AS product_name,
+            products.short_description AS product_short_description,
+            products.enabled AS product_enabled,
+            products.price AS product_price,
+            " . (pg_catalog_bin_ready() ? "products.recycled" : "'0'") . " AS product_recycled,
             files.name AS file_name,
             short_links.tracking_code,
             short_links.url,
@@ -499,12 +515,23 @@ function pg_short_link_list_cells(array $short_link, array $quick_edit)
     // with 301 (pg_short_link_status()).
     $answer = pg_short_link_answer_label(pg_short_link_status($short_link));
     $id = (int) $short_link['id'];
-    // The file cell searches, so it carries the name its field opens with.
-    $file_text = (($type === 'file') && ((string) ($short_link['file_name'] ?? '') !== ''))
-        ? (string) $short_link['file_name'] . (($binned !== '') ? ' [' . lang('IN RECYCLE BIN') . ']' : '')
-        : '';
-    $cell = function ($column, $html) use ($short_link, $quick_edit, $file_text) {
-        return pg_list_cell($html, 'align-middle', pg_short_link_quick_attributes($column, $short_link, $quick_edit, ($column === 'destination') ? $file_text : ''));
+    // A cell that searches carries the name its field opens with; a file or a
+    // product that is gone has none.
+    $target_text = '';
+
+    if (($type === 'file') && ((string) ($short_link['file_name'] ?? '') !== '')) {
+        $target_text = (string) $short_link['file_name'] . (($binned !== '') ? ' [' . lang('IN RECYCLE BIN') . ']' : '');
+    } elseif (($type === 'product') && isset($short_link['product_name'])) {
+        $target_text = pg_product_choice_text(array(
+            'name' => $short_link['product_name'],
+            'short_description' => $short_link['product_short_description'],
+            'enabled' => $short_link['product_enabled'],
+            'price' => $short_link['product_price'],
+        ), (string) $short_link['product_recycled'] === '1');
+    }
+
+    $cell = function ($column, $html) use ($short_link, $quick_edit, $target_text) {
+        return pg_list_cell($html, 'align-middle', pg_short_link_quick_attributes($column, $short_link, $quick_edit, ($column === 'destination') ? $target_text : ''));
     };
 
     $cells = array(

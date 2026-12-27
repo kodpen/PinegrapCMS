@@ -81,7 +81,7 @@ function test_install_encryption_key()
 
 	$installer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains("\$install_encryption_key = pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', generate_encryption_key());", $installer, 'the helper chooses the key');
+	pg_assert_contains("\$install_encryption_key = pg_install_encryption_key(\$install_new_site_language, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '', (\$install_site_key !== '') ? \$install_site_key : generate_encryption_key());", $installer, 'the helper chooses the key');
 	pg_assert_contains('}, $install_encryption_key);', $installer, 'the installer writes it');
 }
 

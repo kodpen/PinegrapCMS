@@ -20,10 +20,18 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 
-// The text of one method of the channel screen in workspace.js, or ''.
+// The channel's screen: workspace.js with the poll parts it shares with a
+// talk (pg_question_stack.js).
+function workspace_poll_question_box_test_source()
+{
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_question_stack.js')
+		. "\n" . (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+}
+
+// The text of one method of the channel screen, or ''.
 function workspace_poll_question_box_test_method($name)
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = workspace_poll_question_box_test_source();
 
 	if (!preg_match('/\n        (' . preg_quote($name, '/') . ': function \([^)]*\) \{\n.*?\n        \}),\n/s', $source, $match)) {
 		return '';
@@ -206,7 +214,7 @@ function test_workspace_poll_question_picture_of_message()
 // the large picture opens the viewer on it, the options' pictures after it.
 function test_workspace_poll_question_picture_drawn_once()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = workspace_poll_question_box_test_source();
 
 	pg_assert_true(strpos($source, 'if (message.file && !self.pollQuestionPicture(message)) {') !== false, 'the file card leaves out the question\'s picture');
 	pg_assert_true(strpos(workspace_poll_question_box_test_method('pollPictureList'), 'images.push({ src: question.src, alt: question.alt, caption: question.alt });') !== false, 'the question\'s picture comes first in the viewer');
@@ -280,7 +288,7 @@ function test_workspace_poll_pictures_start_of_listed()
 // number as a placeholder; pollPictures() opens the distinct list.
 function test_workspace_poll_pictures_count_mark()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = workspace_poll_question_box_test_source();
 	$figure = workspace_poll_question_box_test_method('pollQuestionFigure');
 	$pictures = workspace_poll_question_box_test_method('pollPictures');
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');

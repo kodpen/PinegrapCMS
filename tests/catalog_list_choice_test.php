@@ -50,7 +50,8 @@ function test_catalog_list_choice_card_draws_five_dots_and_the_rest()
 	pg_assert_same(107, $cards['product107']['own']);
 	pg_assert_same(202, $cards['product202']['own']);
 	pg_assert_contains('role="radiogroup" aria-label="Colour"', $cards['group1']['html']);
-	pg_assert_contains('data-pg-picture-of="/p-101.jpg"', $cards['group1']['html']);
+	pg_assert_contains('data-pg-picture-of="/p-101.jpg" data-pg-picture-text="Red &quot;mug&quot;"', $cards['group1']['html'], 'the picture brings its alt text');
+	pg_assert_contains('data-pg-picture-of="/p-102.jpg">', $cards['group1']['html'], 'one without a text is as it was');
 	pg_assert_contains('<img data-pg-card-picture data-pg-bind', $cards['group1']['html']);
 }
 

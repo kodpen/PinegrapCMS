@@ -57,6 +57,7 @@ function e($text) { return addslashes($text); }
 function db($sql) { if (preg_match("/SET status = '([a-z]+)'/", $sql, $m)) { $GLOBALS['row']['status'] = $m[1]; } return true; }
 function db_q($sql, $params = array()) { if (strpos($sql, 'SET snapshot') !== false) { $GLOBALS['row']['snapshot'] = $params[0]; } return true; }
 function db_item($sql) { return $GLOBALS['row']; }
+function ws_change_deletes_upload($row) { return false; }
 function db_value($sql) { return $GLOBALS['row']['snapshot']; }
 function ws_changes_ready() { return true; }
 function ws_change_types() { return array('thing' => array('tag' => 'thing', 'fields' => array(), 'choices' => array(
@@ -69,6 +70,10 @@ function thing_said($set, $facts) { return $set ? 'Told: ' . $facts['told'] : 'N
 function ws_change_write_thing($viewer, $action, $record, $values) { $GLOBALS['did'][] = 'write'; return array('ok' => empty($GLOBALS['fails']), 'error' => 'no', 'id' => 7); }
 function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
+function ws_order_document_is($type, $action) { return false; }
+function ws_change_row_asks_always($change, $types = null) { return false; }
+function ws_change_standing_leave($change, $types = null) { return null; }
+function ws_agent_undo_asked($change, $types = null) { return false; }
 function ws_change_erp_readonly_refusal($viewer, $type) { return ''; }
 function ws_channel($id) { return array('id' => $id); }
 function ws_can_post_channel($viewer, $channel) { return true; }
@@ -277,19 +282,22 @@ function test_workspace_change_choices_only_the_press_hands_them_on()
 	$handed = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS)) as $file) {
-		if ($file->getExtension() !== 'php') {
+		// "Allow for good" (standing_leave.php) is a press as well.
+		if (($file->getExtension() !== 'php') || ($file->getFilename() === 'standing_leave.php')) {
 			continue;
 		}
 
 		$source = (string) file_get_contents($file->getPathname());
 
-		// A call with a fourth argument, or any reading of the press's own.
-		if ((strpos($source, 'ws_change_apply(') !== false) && preg_match('/(?<!function )ws_change_apply\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+(?:,(?:[^(),]|\((?:[^()]|\([^()]*\))*\))+){3}\)/', $source)) {
+		// A call with a fourth argument: a press on a card, and a press on a
+		// step of a chain, which names the chain as well.
+		if ((strpos($source, 'ws_change_apply(') !== false) && preg_match('/(?<!function )ws_change_apply\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+(?:,(?:[^(),]|\((?:[^()]|\([^()]*\))*\))+){3,}\)/', $source)) {
 			$handed[] = $file->getFilename();
 		}
 	}
 
-	pg_assert_same(array('actions.php'), $handed, 'the assistant\'s, the tier\'s, the leave\'s, the job\'s, the flow\'s and the API\'s calls give none');
+	sort($handed);
+	pg_assert_same(array('actions.php', 'change_chain_apply.php'), $handed, 'the assistant\'s, the tier\'s, the leave\'s, the job\'s, the flow\'s and the API\'s calls give none');
 
 	$cards = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 	$start = strpos($cards, 'function ws_talk_decide_all(');

@@ -298,7 +298,7 @@ function pg_design_ai_browser_tree($user, $id, $tree_json)
     }
 
     $tree = pg_design_ai_tree((string) $tree_json);
-    $result = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops'])) : array('ok' => false);
+    $result = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_kept($row, pg_design_ai_ops_in($row['ops']), $tree)) : array('ok' => false);
 
     if (empty($result['ok'])) {
         return array('ok' => false, 'error' => lang('The proposal no longer fits the page as it is now; ask again.'), 'tree' => null);

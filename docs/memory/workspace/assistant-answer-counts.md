@@ -9,12 +9,12 @@ description: Pinegrap AI's answer held against the proposals that are kept (AA1)
 - A flow's job keeps one new record (`task:create:new`); the asker's own status and quiet hours are one each.
 
 ## When are two records one card?
-- `ws_ai_new_once()`, when the answer is written: all fields equal, or the same task from both `propose_task` and `propose_change` (same title, same people), is one, and what named the second names the first. Two equal ones the person asked for: `again` true. The same work for another person is not equal.
+- `ws_ai_new_once()`, when the answer is written: all fields equal, or the same task from both `propose_task` and `propose_change` (same title, same people), is one, and what named the second names the first. Two equal ones the person asked for: `again` true. The same work for another person is not equal. A bulk change whose every row stands on a card of its own is left out; equal cards of two answers: `assistant-one-job-one-card.md`.
 - The nudge "call propose_task" is not given when a new task is proposed already: it made the pair.
 
 ## How are the words checked?
 - `answer` says in `proposals` how many proposals its words name. `ws_ai_new_settle()` checks every proposal on its own: one that cannot be kept is left out and never takes the others with it. When something is left out, more is said than kept, or all was refused, the model is told once (`cards_nudged`) and answers again.
-- What still differs the server writes under the words (`ws_ai_new_line()`): "Not proposed: …" with the reason, "No proposal stands under this answer.", "Proposals under this answer: 3".
+- What still differs the server writes under the words (`ws_ai_new_line()`): "Not proposed: …" with the reason, "No proposal stands under this answer.", and with no other reason "Not everything this answer names stands under it.". No line counts the cards: the person sees them.
 - Counts only, never words: an answer comes in any language. `ws_ai_claims_done()` and `ws_ai_asks_for_task()` read words and stay what they were, a nudge.
 - The last turn and an answer closed for the allowance go the same way (`ws_ai_new_agreed()`), a long answer is cut before the line.
 - A proposal refused or cut off (arguments that are no JSON) holds back an answer of the same turn (`ws_ai_holds_answer()`).

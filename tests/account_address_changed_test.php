@@ -168,7 +168,7 @@ function test_account_address_every_writer_is_a_door()
 	}
 
 	sort($writers);
-	pg_assert_same(array('affiliate_sign_up_form.php', 'email_preferences.php', 'includes/fn/user_list_edit.php', 'includes/fn/user_write.php', 'includes/workspace/changes.php'), $writers, 'the doors');
+	pg_assert_same(array('affiliate_sign_up_form.php', 'email_preferences.php', 'includes/fn/account_address_link.php', 'includes/fn/user_list_edit.php', 'includes/fn/user_write.php', 'includes/workspace/changes.php'), $writers, 'the doors');
 
 	foreach (array('includes/fn/privacy.php', 'import_users.php', 'includes/import/write_user.php') as $silent) {
 		pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $silent), 'pg_account_address_changed('), $silent . ' is silent');

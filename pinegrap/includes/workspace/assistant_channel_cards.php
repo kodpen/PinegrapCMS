@@ -384,7 +384,7 @@ function ws_ai_made_of($viewer, $row)
     $documents = ws_talk_result_cards(array(1 => array('documents' => (array) ($file['documents'] ?? array()))))[1]['documents'];
 
     // The looks at what is still there for this reader (ai_look_rounds.php).
-    $looks = ($member && !empty($file['looks'])) ? ws_ai_made_looks($file['looks'], (int) $row['channel_id'], $on_task ? array_keys($files) : null) : array();
+    $looks = ($member && !empty($file['looks'])) ? ws_ai_made_looks($file['looks'], (int) $row['channel_id'], $on_task ? array_keys($files) : null, !$on_task || $mine) : array();
 
     if (!$pictures && !$videos && !$documents && !$designs && !$pages && !$lines && !$looks) {
         return null;
@@ -432,13 +432,16 @@ function ws_ai_made_of($viewer, $row)
 /**
  * What the looks of a request came to, of the canvases a reader may still
  * see: on a task the files they see, in a channel those of its messages.
+ * The pages it proposed to change stand on the answer's own cards in a
+ * channel; on a task only who asked is shown them.
  *
  * @param array      $looks
  * @param int        $channel_id
- * @param int[]|null $seen the files a task's reader sees, null in a channel
+ * @param int[]|null $seen  the files a task's reader sees, null in a channel
+ * @param bool       $pages the looks at pages too
  * @return array[] ws_look_row()'s
  */
-function ws_ai_made_looks($looks, $channel_id, $seen)
+function ws_ai_made_looks($looks, $channel_id, $seen, $pages)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
 
@@ -446,17 +449,13 @@ function ws_ai_made_looks($looks, $channel_id, $seen)
         return (strncmp((string) $thing, 'canvas:', 7) === 0) ? (int) substr((string) $thing, 7) : 0;
     }, array_keys((array) ($looks['things'] ?? array()))));
 
-    if (!$ids) {
-        return array();
-    }
-
-    if ($seen === null) {
+    if ($ids && ($seen === null)) {
         $seen = array_column((array) db_items("SELECT file_id FROM ws_messages WHERE channel_id = '" . (int) $channel_id . "' AND deleted_at = 0 AND file_id IN (" . implode(',', $ids) . ")"), 'file_id');
     }
 
-    $seen = array_map('intval', $seen);
-    $looks['things'] = array_filter($looks['things'], function ($thing) use ($seen) {
-        return in_array((int) substr((string) $thing, 7), $seen, true);
+    $seen = array_map('intval', (array) $seen);
+    $looks['things'] = array_filter((array) ($looks['things'] ?? array()), function ($thing) use ($seen, $pages) {
+        return (strncmp((string) $thing, 'pages:', 6) === 0) ? $pages : in_array((int) substr((string) $thing, 7), $seen, true);
     }, ARRAY_FILTER_USE_KEY);
 
     return ws_look_summary($looks);

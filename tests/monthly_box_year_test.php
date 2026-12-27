@@ -56,7 +56,7 @@ function monthly_box_year_test_answers()
 function test_monthly_box_renewal_carries_the_answers()
 {
 	$pdo = monthly_box_year_test_answers();
-	$copy = $pdo->prepare(pg_subscription_renewal_answers_sql());
+	$copy = $pdo->prepare(pg_subscription_renewal_answers_sql(false));
 	$copy->execute(pg_subscription_renewal_answers_params(array('id' => '9001', 'ship_to_id' => '31'), 502, 41, 9101));
 
 	pg_assert_same(array(
@@ -68,12 +68,12 @@ function test_monthly_box_renewal_carries_the_answers()
 		FROM form_data WHERE order_id = 502 ORDER BY id")->fetchAll(PDO::FETCH_COLUMN), 'the line\'s and the recipient\'s, no other\'s');
 
 	$pdo = monthly_box_year_test_answers();
-	$copy = $pdo->prepare(pg_subscription_renewal_answers_sql());
+	$copy = $pdo->prepare(pg_subscription_renewal_answers_sql(false));
 	$copy->execute(pg_subscription_renewal_answers_params(array('id' => '9002', 'ship_to_id' => '0'), 503, 0, 9102));
 	pg_assert_same(array('Filter'), $pdo->query('SELECT data FROM form_data WHERE order_id = 503')->fetchAll(PDO::FETCH_COLUMN), 'a line without a recipient');
 
 	$write = monthly_box_year_test_order_write();
-	$copied = strpos($write, 'db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id))');
+	$copied = strpos($write, 'db_q(pg_subscription_renewal_answers_sql(pg_schema_has(\'form_data\', \'part_product_id\')), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id))');
 	pg_assert_true($copied !== false, 'the order is written with them');
 	pg_assert_true($copied < strpos($write, 'pg_order_complete($order_id'), 'before the receipt and the webhooks read the order');
 }

@@ -881,7 +881,7 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
     }
 
     // The draft takes a model call of its own, and the answer one more.
-    if ((int) ($row['ai_steps'] ?? 0) > WS_AI_MAX_STEPS - 3) {
+    if ((int) ($row['ai_steps'] ?? 0) - (int) ($state['aside_turns'] ?? 0) > WS_AI_MAX_STEPS - 3) {
         return array('error' => 'There is no time left to draft it. Answer that it can be built by hand as a flow on the Flows canvas.');
     }
 

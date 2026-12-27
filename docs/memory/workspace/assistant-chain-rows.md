@@ -1,6 +1,6 @@
 ---
 name: assistant-chain-rows
-description: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain
+description: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
 ---
 
 ## How does a row say it belongs to a chain?
@@ -19,11 +19,7 @@ description: A chain of proposed changes in ws_ai_changes: chain_id and chain_po
 ## What does other code do to a chain's rows?
 - An assistant job's new proposal for a record (`ws_assist_replaced_ids()`): the steps of one chain never replace each other, though they are on one record; a chain that would lose one waiting step loses all its waiting steps.
 - The sweep of a change stuck in `applying` (`ws_change_sweep_stuck()`) and a new record that is gone (`ws_change_new_decided()`) turn the row `failed`: the chain reads `stopped` there.
-- Dismissing one row sets that step aside alone. Closing a job's card dismisses all its pending rows, so whole chains.
-- Deleting a channel's rows (`ws_threads_purge()`) takes whole chains; a contact merge moves `record_id` only. The lists and API answers show the rows singly, without the two columns.
+- One row is neither applied nor dismissed by itself: every path but the chain's own is refused (`assistant-chain-apply.md`).
+- Deleting a channel's rows (`ws_threads_purge()`) takes whole chains; a contact merge moves `record_id` only. The lists and API answers show the steps singly, without a button (`assistant-chain-card.md`).
 
-## What must refuse a chain's row before chains are proposed?
-- These apply a `pending` row one by one and know no order: `ws_change_apply()` from a card's Apply, `ws_agent_apply_within_tier()`, a talk's leave for one job (`assistant_talk_leave.php`), "Apply all" (`ws_assist_decide_all()`), `ws_assist_decide_apply()` and `ws_assist_decide_close()`.
-- No row has a chain until a chain can be proposed, so none of them meets one yet.
-
-Related: docs/memory/workspace/workspace-record-changes.md, docs/memory/workspace/agent-risk-tiers.md, docs/memory/workspace/workspace-flows-assist-answers.md
+Related: docs/memory/workspace/assistant-chain-apply.md, docs/memory/workspace/workspace-record-changes.md, docs/memory/workspace/agent-risk-tiers.md, docs/memory/workspace/workspace-flows-assist-answers.md

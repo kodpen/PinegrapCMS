@@ -24,7 +24,7 @@ module: booking_move
 ## How are the free times found?
 - Claude: `GET /bookings/slots?booking=&day=`. Pinegrap AI: `read_module` kind `booking_times`, the same route run for the asker (`api_bookings_slots_for()`): `from` the day, `of_id` the booking, or `search` a service's id for a new one. Its starts are told in the site's zone (`ws_booking_move_times_told()`), as `start_at` takes them.
 - A `datetime` field of any kind also takes a moment with its offset ("…Z") and keeps the site's local time (`ws_change_local_moment()`); of an hour the clocks repeat, the one the site would not read back is refused.
-- Pinegrap AI names one field a call: a hand-over whose hour is taken waits for `start_at` (`ws_booking_move_half()`), `notify` alone waits for the move.
+- Pinegrap AI gives both in one call (`fields`); given one field alone, a hand-over whose hour is taken waits for `start_at` (`ws_booking_move_half()`), `notify` alone waits for the move.
 
 Test: `tests/workspace_change_booking_move_test.php`.
 

@@ -859,7 +859,6 @@ function pg_look_examples_talk_samples($now)
         'library'    => false,
         'reactions'  => array(),
         'commands'   => pg_assistant_panel_commands(),
-        'previous'   => null,
     );
 
     $cards = array(
@@ -885,6 +884,8 @@ function pg_look_examples_talk_samples($now)
     $answer['designs'][0]['left'] = ws_look_said('canvas', array(array('kind' => 'tall', 'layer' => 'l1', 'name' => lang('Headline'), 'words' => '', 'scene' => null, 'other' => '', 'other_name' => '', 'by' => 12)), 1);
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    // Its player without a file: the look alone.
+    $answer['voices'] = array(array('message_id' => 0, 'name' => '', 'url' => '', 'text' => lang('The mug is ready for the winter campaign: a picture, a banner, a short video and the plan, and two changes to the product.')));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     // Two homes for posts: "Save as a draft post" opens a menu of them.
@@ -912,6 +913,8 @@ function pg_look_examples_talk_samples($now)
     $asked['cards'] = array(
         pg_design_ai_talk_card($page, false, '', $base . 'design_examples.php') + array('asks' => ''),
         $change(6, '', array(array('label' => lang('Site name'), 'from' => lang('Mug shop'), 'to' => lang('Winter mug shop'))), array('type' => 'setting', 'type_label' => lang('Site Settings'), 'icon' => 'bi-gear', 'action_label' => '', 'alone' => true)),
+        // Asked every time, and taken back for 7 days.
+        $change(8, lang('Ceramic mug'), array(array('label' => lang('On sale'), 'from' => lang('No'), 'to' => lang('Yes'))), array('alone' => true, 'takes_back' => true, 'words' => ws_change_asks_words(), 'for_good' => array('text' => lang('Allow for good'), 'help' => lang(array('string' => 'Allowed for good, {var:1} puts products on and off sale in your own work without asking.', 'vars' => 'Pinegrap AI'))))),
         $change(7, lang('Remind late payers'), array(array('label' => lang('Runs'), 'from' => '', 'to' => lang('Every day'))), array('type' => 'flow', 'type_label' => lang('Flow'), 'icon' => 'bi-diagram-3', 'action' => 'draft', 'action_label' => '', 'can_apply' => false, 'draft' => array('can_dismiss' => true))),
         ws_talk_task_card($task) + array('asks' => ''),
         pg_design_ai_talk_card(array('id' => 2, 'status' => 'applied', 'applied_to' => 'page', 'summary' => lang('The banner links to the winter mugs.'), 'ops_count' => 1) + $page, true, pg_short_time_text($now - 20, 'time'), '', true, 'Pinegrap') + array('asks' => ''),
@@ -1069,6 +1072,7 @@ function pg_look_examples_picture_tiles_pattern()
         . '<div class="pg-pics-menu-head"><b>desk-lamp-side.jpg</b><small>' . h(str_replace(array('{w}', '{h}'), array('4000', '3000'), lang('{w} × {h} px'))) . ' · 2.8 MB · JPEG</small></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-star" aria-hidden="true"></i><span>' . h(lang('Make cover')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-eye" aria-hidden="true"></i><span>' . h(lang('View')) . '</span></button>'
+        . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-card-text" aria-hidden="true"></i><span>' . h(lang('Alt text')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-pencil" aria-hidden="true"></i><span>' . h(lang('Edit in Artifact Canvas')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-lightning-charge" aria-hidden="true"></i><span>' . h(lang('Optimize')) . '</span><span class="pg-pics-menu-note">' . h(lang('not yet')) . '</span></button>'
@@ -1080,6 +1084,13 @@ function pg_look_examples_picture_tiles_pattern()
         . '<button type="button" class="menu-item" role="menuitem"><i class="bi bi-folder2-open" aria-hidden="true"></i><span>' . h(lang('Show in File Manager')) . '</span></button>'
         . '<div class="menu-divider" role="separator"></div>'
         . '<button type="button" class="menu-item fg-emphasis-danger" role="menuitem"><i class="bi bi-x-lg" aria-hidden="true"></i><span>' . h(lang('Remove from product')) . '</span></button>'
+        . '</div>'
+        // The sheet its Alt text opens.
+        . '<div class="menu show pg-pics-menu pg-pics-menu-example pg-pics-vsheet mt-3" role="group" aria-label="' . h(lang('Alt text')) . '">'
+        . '<h5 class="pg-title-status pg-pics-vsheet-title">' . h(lang('Alt text')) . '</h5><p class="pg-pics-vsheet-sub">desk-lamp-side.jpg</p>'
+        . '<textarea class="pg-input" rows="3" maxlength="255" aria-label="' . h(lang('Alt text')) . '"></textarea>'
+        . '<p class="pg-field-help mb-0">' . h(lang('Says what the picture shows to people who cannot see it and to search engines.')) . '</p>'
+        . '<div class="pg-pics-vsheet-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Done')) . '</button></div>'
         . '</div></div>'
         . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
         . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'
@@ -2143,8 +2154,9 @@ function pg_look_examples_figure_grid_pattern()
     return array(
         'id'      => 'pattern-figure-grid',
         'title'   => lang('Figure grid'),
-        'classes' => array('.pg-figure-grid', '.pg-figure-grid-cell', '.pg-figure-label', '.pg-figure-value', '.pg-figure-note', '.pg-figure-grid-chart', '.pg-figure-grid-bars', '.pg-figure-grid-axis', '.pg-figure-grid-sub', '.pg-figure-grid-rows', '.pg-figure-grid-row', '.pg-figure-grid-row-link', '.pg-figure-grid-foot'),
+        'classes' => array('.pg-figure-grid', '.pg-figure-grid-cell', '.pg-figure-label', '.pg-figure-value', '.pg-figure-late', '.pg-figure-note', '.pg-figure-grid-chart', '.pg-figure-grid-bars', '.pg-figure-grid-axis', '.pg-figure-grid-sub', '.pg-figure-grid-rows', '.pg-figure-grid-row', '.pg-figure-grid-row-link', '.pg-figure-grid-foot'),
         'html'    => '<div class="card">' . pg_product_insights_card_html($data, 0, '&#8378;', $now) . '</div>'
+            . '<div class="pg-look-line"><div><div class="pg-figure-label">' . h(lang('Orders')) . '</div><div class="pg-figure-value"><span class="pg-figure-late"><span class="spinner-border" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Loading...')) . '</span></span></div></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From Edit Product\'s Performance card: the figures as cells of the card, four across and two on a phone, a change line under the value (up teal, down rose), then a bar chart, rows of icon, text and count, and a foot.')) . '</p>',
     );
 }

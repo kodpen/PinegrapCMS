@@ -126,6 +126,7 @@ put('ws_profiles', array('user_id' => 4, 'excluded' => 1));
 foreach (array(1 => 'public', 2 => 'private', 3 => 'private') as $id => $kind) { put('ws_channels', array('id' => $id, 'kind' => $kind, 'name' => 'channel' . $id, 'created_by' => 5)); }
 foreach (array(1, 2) as $id) { put('ws_channel_members', array('channel_id' => 2, 'user_id' => $id, 'role' => 'member', 'notify' => 'all')); }
 
+function pg_picture_load() {}
 foreach (array('workspace_mail_gate', 'name_search', 'ws_task_bin') as $module) { require PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'; }
 require PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 
@@ -279,7 +280,8 @@ foreach (array(2, 3, 4, 5, 99) as $id) { ws_question_reads($id, 2, $held); }
 $out['held'] = count(preg_grep('/ws_profiles|FROM user /', $asked));
 
 // Of three approvals a box of a flow waits on one.
-table('ws_flow_run_steps', 'id run_id', 'node_id status wait_event wait_key');
+table('ws_flow_run_steps', 'id run_id pass', 'node_id status wait_event wait_key');
+table('ws_flow_runs', 'id version_id');
 put('ws_flow_run_steps', array('id' => 1, 'run_id' => 4, 'status' => 'waiting', 'wait_event' => WS_FLOW_APPROVAL_WAIT, 'wait_key' => ws_flow_approval_key(12)));
 ws_approval_answers_asked(array(11, 12, 13), $waited);
 $out['waited'] = $waited;
@@ -417,12 +419,18 @@ $GLOBALS['pdo']->exec('ALTER TABLE user ADD COLUMN user_disabled_at INTEGER DEFA
 put('user', array('user_id' => 6, 'user_role' => 0, 'user_username' => 'person6', 'user_disabled_at' => 5));
 table('api_apps', 'id owner_user_id', 'name');
 put('api_apps', array('id' => 78, 'name' => 'Stock'));
+db('DROP TABLE ws_tasks');
+table('ws_tasks', 'id channel_id creator_id department_id deleted_at', 'title description status priority start_date due_date delegate');
+table('ws_task_assignees', 'task_id user_id assigned_at');
+// The second is of a channel two people read, the third of a channel nobody
+// is in with one person on it, the fourth is in the bin.
+foreach (array(1 => 1, 2 => 2, 3 => 3, 4 => 1) as $id => $channel) { put('ws_tasks', array('id' => $id, 'channel_id' => $channel, 'creator_id' => 3, 'title' => 'Tagged task ' . $id, 'status' => 'todo', 'priority' => 'normal', 'deleted_at' => ($id === 4) ? 5 : 0)); }
+put('ws_task_assignees', array('task_id' => 3, 'user_id' => 5, 'assigned_at' => 1));
 require_once PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php';
 foreach (array('api_claude', 'request_place', 'api_requests_read', 'agent_wait') as $file) { require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'; }
 // Eight kinds in turn: a reply, a recording, a group of files, an
 // application's words, messages that waited, those whose head was deleted, a
 // reply to a deleted message, and one in a channel the asker does not read.
-// A record tagged in messages that waited is still read for each request.
 function requests($count) {
 	$ids = array();
 	for ($n = 0; $n < $count; $n++) {
@@ -430,12 +438,12 @@ function requests($count) {
 		$note = '';
 		$parent = in_array($kind, array(0, 6), true) ? message(array('body' => 'Asked <@user:' . (($n % 5) + 1) . '> **before**', 'file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'old.mp3', 'deleted_at' => ($kind === 6) ? 5 : 0)) : 0;
 		if ($parent) { put('ws_voice', array('file_id' => $parent + 5000, 'status' => 'done', 'transcript' => 'Old words ' . $parent)); }
-		$values = array('body' => 'Ask ' . $n . ' <@user:' . (($n % 3) + 1) . '>' . (in_array($kind, array(4, 5), true) ? '' : ' <#channel:' . (($n % 3) + 1) . '>'), 'parent_id' => $parent, 'channel_id' => ($kind === 7) ? 3 : 1);
+		$values = array('body' => 'Ask ' . $n . ' <@user:' . (($n % 3) + 1) . '>' . ' <#channel:' . (($n % 3) + 1) . '> <#task:' . (($n % 4) + 1) . '>', 'parent_id' => $parent, 'channel_id' => ($kind === 7) ? 3 : 1);
 		if ($kind === 1) { $values += array('file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'voice.mp3'); }
 		if ($kind === 2) { $values += array('file_id' => $GLOBALS['next'] + 5001, 'file_name' => 'one.png', 'file_group' => $GLOBALS['next'] + 1); }
 		if ($kind === 3) { $values += array('sender_kind' => 'app', 'sender_id' => 78); }
-		$first = in_array($kind, array(4, 5), true) ? message(array('body' => 'First <@user:2>')) : 0;
-		$middle = ($kind === 5) ? message(array('body' => 'Second')) : 0;
+		$first = in_array($kind, array(4, 5), true) ? message(array('body' => 'First <@user:2> <#channel:2> <#task:3>')) : 0;
+		$middle = ($kind === 5) ? message(array('body' => 'Second <#task:1>', 'sender_kind' => 'app', 'sender_id' => 78)) : 0;
 		$id = message($values + array('deleted_at' => ($kind === 5) ? 5 : 0));
 		if ($kind === 1) { put('ws_voice', array('file_id' => $id + 5000, 'status' => 'done', 'transcript' => 'Words ' . $id)); }
 		if ($kind === 2) { message(array('file_id' => $id + 6000, 'file_name' => 'two.pdf', 'file_group' => $id)); message(array('file_id' => $id + 7000, 'file_name' => 'gone.pdf', 'file_group' => $id, 'deleted_at' => 5)); }
@@ -496,6 +504,7 @@ PHP
 		pg_assert_contains('Words', $given[1]['transcript'] ?? '', $who . ': the recording\'s words');
 		pg_assert_same(array('one.png', 'two.pdf'), array_column($given[2]['files'] ?? array(), 'name'), $who . ': the group without its deleted file');
 		pg_assert_contains('First', $given[4]['text'] ?? '', $who . ': the messages that waited');
+		pg_assert_same($who === 'person', strpos($given[5]['text'] ?? '', 'Tagged task 1') !== false, $who . ': the title of a tagged task goes by the scope');
 		pg_assert_contains('Second', $given[5]['text'] ?? '', $who . ': a deleted one hands on to the next');
 		pg_assert_same(null, $given[6]['reply_to_id'] ?? null, $who . ': a deleted message is not answered');
 		pg_assert_same('', $given[7]['body'] ?? null, $who . ': a closed place gives no words');
@@ -569,12 +578,13 @@ foreach (array('api_claude', 'request_place', 'api_requests_read', 'agent_wait')
 $last = 0;
 // Channel 1 is open, 2 has two members, 4 lets no agent be asked; the asker
 // of each task is on it. One in eight is answered, one is in the bin.
-function requests_on_tasks($count) {
+// $askers ask in turn, and see different channels and tasks.
+function requests_on_tasks($count, $askers = array(1, 2, 5, 6)) {
 	$ids = array();
 	for ($n = 0; $n < $count; $n++) {
 		$task = ++$GLOBALS['last'];
-		$asker = array(1, 2, 5, 6)[$n % 4];
-		put('ws_tasks', array('id' => $task, 'channel_id' => array(1, 1, 2, 4, 1)[$n % 5], 'creator_id' => $asker, 'title' => 'Task ' . $task, 'description' => 'Of <@user:' . (($n % 5) + 1) . '> in <#channel:2>', 'status' => 'todo', 'priority' => 'normal', 'delegate' => ($n % 2) ? 'agent:1' : '', 'deleted_at' => ($n % 8 === 6) ? 5 : 0));
+		$asker = $askers[$n % count($askers)];
+		put('ws_tasks', array('id' => $task, 'channel_id' => array(1, 1, 2, 4, 1)[$n % 5], 'creator_id' => $asker, 'title' => 'Task ' . $task, 'description' => 'Of <@user:' . (($n % 5) + 1) . '> in <#channel:2> <#channel:3> after <#task:' . max(1, $task - 3) . '>', 'status' => 'todo', 'priority' => 'normal', 'delegate' => ($n % 2) ? 'agent:1' : '', 'deleted_at' => ($n % 8 === 6) ? 5 : 0));
 		foreach (array(2, 5) as $person) { put('ws_task_assignees', array('task_id' => $task, 'user_id' => $person, 'assigned_at' => $person)); }
 		for ($note = 1; $note <= ($n % 3) * 7; $note++) {
 			put('ws_task_notes', array('id' => ($task * 100) + $note, 'task_id' => $task, 'sender_kind' => 'user', 'sender_id' => ($note % 5) + 1, 'body' => 'Note ' . $note . ' <#channel:2>', 'created_at' => 1000 + intdiv($note, 2), 'deleted_at' => ($note === 5) ? 9 : 0));
@@ -590,6 +600,12 @@ $viewer = ws_viewer(pg_load_user_row(1));
 $listed = function ($rows) use ($viewer) { return ws_api_requests_present($viewer, $rows, ws_request_places($rows, null, true), true); };
 $listed(requests_on_tasks(8));
 foreach (array(8, 24) as $count) { $rows = requests_on_tasks($count); $asked = array(); $listed($rows); $out['asked'][$count] = $asked; }
+foreach (array(1 => array(1), 4 => array(1, 2, 5, 6)) as $count => $askers) {
+	$rows = requests_on_tasks(8, $askers);
+	$asked = array();
+	$listed($rows);
+	$out['askers'][$count] = array_values(array_filter($asked, function ($query) { return (bool) preg_match('/FROM (ws_channels|ws_tasks|ws_task_assignees|ws_channel_members) /', $query); }));
+}
 $rows = requests_on_tasks(24);
 $together = $listed($rows);
 $out['store'] = ws_rows_ahead_store();
@@ -610,6 +626,7 @@ PHP
 	}
 
 	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(count((array) ($run['askers'][1] ?? array('none'))), count((array) ($run['askers'][4] ?? array())), 'the tagged records of four askers read as those of one');
 	pg_assert_same(count((array) ($run['asked'][8] ?? array('none'))), count((array) ($run['asked'][24] ?? array())), 'as many queries for 48 requests as for 16');
 	pg_assert_same(array(), $run['other'] ?? array(), 'each task as it is alone');
 	pg_assert_same(array(), $run['brief'] ?? array(), 'the words an assistant\'s brief says');
@@ -676,4 +693,166 @@ PHP
 	}
 
 	pg_assert_same(array(array(), array()), $run['kept'] ?? null, 'nothing read is kept');
+}
+
+/**
+ * The cards of live pages and joined canvases: the world of the tests above
+ * with tables bound to them. Tables: 1 is person 1's own, 2 theirs and
+ * shared with 2, 3 lives in channel 2, 4 is person 5's and shared with
+ * channel 2, 5 is in the bin, 6 belongs to an account that is gone and is
+ * shared with 2, 7 is not there.
+ *
+ * @param string $scenario fills $out
+ * @return array|null
+ */
+function workspace_messages_read_together_test_cards($scenario)
+{
+	return workspace_messages_read_together_test_run(<<<'PHP'
+require PG_FUNCTIONS_DIR . '/includes/fn/data_tables.php';
+table('ws_wtables', 'id user_id channel_id deleted_at deleted_by row_count revision created_at updated_at next_number card_message_id', 'name description');
+table('ws_wtable_columns', 'id table_id'); table('ws_wtable_rows', 'id table_id'); table('ws_wtable_row_bin', 'id table_id row_id', 'links');
+table('ws_wtable_shares', 'id table_id target_id created_by created_at', 'target_type level');
+table('ws_canvas_tables', 'id message_id table_id bound_by_id created_at', 'access bound_by_kind');
+foreach (array(1 => array(1, 0, 0), 2 => array(1, 0, 0), 3 => array(1, 2, 0), 4 => array(5, 0, 0), 5 => array(1, 0, 9), 6 => array(99, 0, 0)) as $id => $of) {
+	put('ws_wtables', array('id' => $id, 'user_id' => $of[0], 'channel_id' => $of[1], 'deleted_at' => $of[2], 'name' => 'Table ' . $id));
+}
+foreach (array(array(2, 'user', 2, 'edit'), array(4, 'channel', 2, 'view'), array(6, 'user', 2, 'edit')) as $n => $share) {
+	put('ws_wtable_shares', array('id' => $n + 1, 'table_id' => $share[0], 'target_type' => $share[1], 'target_id' => $share[2], 'level' => $share[3]));
+}
+// A picture is a drawing while its newest version has a document.
+function pg_image_editor_canvas_open_doc($id, $stored = null) {
+	$stored = ($stored === null) ? (string) db_value("SELECT name FROM files WHERE id = " . (int) $id) : $stored;
+	return (($stored !== '') && (string) db_value("SELECT doc_json FROM file_versions WHERE file_id = " . (int) $id . " ORDER BY version_no DESC LIMIT 1") !== '') ? new stdClass() : null;
+}
+function drawn_file($id, $name, $versions) {
+	put('files', array('id' => $id, 'name' => $id . '-' . $name, 'size' => 10));
+	$page = substr($name, -5) === '.html';
+	for ($n = 1; $n <= $versions; $n++) {
+		put('file_versions', array('version_id' => $id * 10 + $n, 'file_id' => $id, 'version_no' => $n, 'source' => ($n === 3) ? 'restore' : 'agent', 'user_id' => 5, 'format' => $page ? 'html' : 'png', 'created_at' => 1700000000 + $id + $n, 'doc_json' => '{"page":1,"by":{"id":1,"kind":"ai","handle":"maker' . $n . '"}}'));
+	}
+}
+// In turn: a page, a page with a drawing beside it, a page whose file is
+// gone, an .html that is no page; with $drawings also a drawing with a page.
+function cards_of($count, $channel = 1, $drawings = false) {
+	$ids = array();
+	for ($n = 0; $n < $count; $n++) {
+		$state = $n % ($drawings ? 5 : 4);
+		$file = $GLOBALS['next'] * 2 + 20001;
+		$name = ($state === 4) ? 'canvas.png' : 'page.html';
+		$ids[] = $id = message(array('channel_id' => $channel, 'file_id' => $file, 'file_name' => $name));
+		if ($state !== 2) { drawn_file($file, $name, ($state === 3) ? 0 : 1 + $n % 3); }
+		if (in_array($state, array(1, 4), true)) {
+			drawn_file($file + 1, ($state === 1) ? 'canvas.png' : 'page.html', 2);
+			put('ws_canvas_parts', array('message_id' => $id, 'part' => ($state === 1) ? 'drawing' : 'page', 'file_id' => $file + 1));
+		}
+		foreach (array(1, 2, 3, 4, 5, 6, 7) as $table) { put('ws_canvas_tables', array('id' => $id * 10 + $table, 'message_id' => $id, 'table_id' => $table, 'access' => ($table % 2) ? 'read' : 'write')); }
+	}
+	return db_items('SELECT * FROM ws_messages WHERE id IN (' . implode(',', $ids) . ') ORDER BY id');
+}
+// The names of the tables each card shows, '-' for one that shows nameless.
+function tables_shown($payloads) {
+	$shown = array();
+	foreach ($payloads as $payload) {
+		$page = $payload['file']['joined']['page'] ?? ($payload['file']['page'] ?? null);
+		if ($page !== null) { $shown[] = implode(',', array_map(function ($table) { return ($table['reached'] !== ($table['name'] !== '')) ? '?' : ($table['reached'] ? (string) $table['id'] : '-'); }, $page['tables'])); }
+	}
+	return $shown;
+}
+PHP
+	. "\n" . $scenario);
+}
+
+function test_workspace_messages_read_together_page_cards_no_query_a_card()
+{
+	$run = workspace_messages_read_together_test_cards(<<<'PHP'
+$viewer = ws_viewer(pg_load_user_row(2));
+ws_message_payloads($viewer, cards_of(4));
+foreach (array(4, 40) as $count) {
+	$rows = cards_of($count);
+	$asked = array();
+	$drawn = ws_message_payloads($viewer, $rows);
+	$out['asked'][$count] = $asked;
+	$out['cards'][$count] = count(tables_shown($drawn));
+}
+$rows = cards_of(40, 1, true);
+$asked = array();
+ws_message_payloads($viewer, $rows);
+$out['documents'] = count(preg_grep('/^SELECT doc_json/', $asked));
+$out['with drawings'] = count($asked);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(array(4 => 2, 40 => 20), $run['cards'] ?? null, 'the cards of the pages and the joined canvases');
+	pg_assert_same(count($run['asked'][4] ?? array('none')), count($run['asked'][40] ?? array()), 'as many queries for 40 messages as for 4');
+	// A drawing's document may be megabytes: one at a time, and once a card.
+	pg_assert_same(8, $run['documents'] ?? null, 'the document of each canvas whose own file is its drawing, once');
+	pg_assert_same(count($run['asked'][40] ?? array()) + 8, $run['with drawings'] ?? null, 'and nothing else for it');
+}
+
+// What a card shows of its tables is each reader's own, whoever was asked
+// before them in the same request, and asked again for every page of cards.
+function test_workspace_messages_read_together_page_cards_keep_each_readers_rights()
+{
+	$run = workspace_messages_read_together_test_cards(<<<'PHP'
+$rows = cards_of(10, 1, true);
+foreach (array(1, 5, 2, 3, 4, 0, 2, 5, 1) as $turn => $id) {
+	$viewer = $id ? ws_viewer(pg_load_user_row($id)) : (array('id' => 0, 'guest_id' => 6, 'member' => false) + ws_rights(array('id' => 0)));
+	$together = ws_message_payloads($viewer, $rows);
+	$alone = array();
+	foreach ($rows as $row) { $alone = array_merge($alone, ws_message_payloads($viewer, array($row))); }
+	$out['shown'][] = array($id, array_values(array_unique(tables_shown($together))), count(tables_shown($together)));
+	$out['same'][] = json_encode($together) === json_encode($alone);
+	// Each table asked by itself says the same.
+	$one = array();
+	foreach (array(1, 2, 3, 4, 5, 6, 7) as $table) { $one[] = ws_wtable_for($viewer, $table) ? $table : '-'; }
+	$out['one'][] = implode(',', $one);
+	$card = $together[1]['file']['joined'];
+	$out['write'][$id] = array($card['can_restore'], $card['page']['can_bind']);
+}
+$out['card'] = $card;
+$out['own drawing'] = $together[4]['file']['joined'];
+$out['gone'] = array($together[2]['file'], $together[2]['file_gone']['name']);
+$out['no page'] = array($together[3]['file']['page'], $together[3]['file']['joined']);
+// Taken away between two pages of cards: the next one shows it.
+$viewer = ws_viewer(pg_load_user_row(2));
+db('DELETE FROM ws_wtable_shares WHERE table_id = 2');
+$out['taken away'] = array_values(array_unique(tables_shown(ws_message_payloads($viewer, $rows))));
+// What was read says nothing of a table: it is one not reached.
+$read = array('bindings' => array(5 => array(array('table_id' => 1, 'access' => 'read'))), 'tables' => array(), 'shares' => array());
+$out['not read'] = ws_canvas_tables_card(ws_viewer(pg_load_user_row(1)), array('id' => 5), true, $read)['tables'];
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	$reached = array(1 => '1,2,3,4,-,-,-', 2 => '-,2,3,4,-,-,-', 5 => '-,-,-,4,-,-,-', 3 => '-,-,-,-,-,-,-', 4 => '-,-,-,-,-,-,-', 0 => '-,-,-,-,-,-,-');
+
+	pg_assert_same('', (string) ($run['error'] ?? ''), 'runs');
+	pg_assert_same(9, count($run['shown'] ?? array()), 'every turn');
+
+	foreach ($run['shown'] ?? array() as $turn => $shown) {
+		pg_assert_same(array($reached[$shown[0]]), $shown[1], 'turn ' . $turn . ', reader ' . $shown[0] . ': the tables they reach by name, the others nameless');
+		pg_assert_same(6, $shown[2], 'turn ' . $turn . ': on every card');
+		pg_assert_same($reached[$shown[0]], $run['one'][$turn] ?? null, 'turn ' . $turn . ': as each table is asked by itself');
+		pg_assert_same(true, $run['same'][$turn] ?? null, 'turn ' . $turn . ': drawn as each message alone');
+	}
+
+	pg_assert_same(array(true, true), $run['write'][2] ?? null, 'a member may put a version back');
+	pg_assert_same(array(false, false), $run['write'][3] ?? null, 'nobody without the right');
+	pg_assert_same(array('-,-,3,4,-,-,-'), $run['taken away'] ?? null, 'a share taken away is gone from the next page of cards');
+	pg_assert_same(array(array('id' => 1, 'name' => '', 'access' => 'read', 'reached' => false)), $run['not read'] ?? null, 'a table that was not read is not named');
+
+	$versions = array_map(function ($row) { return $row['part'] . $row['version'] . $row['by'] . ($row['current'] ? '!' : ''); }, $run['card']['versions'] ?? array());
+	pg_assert_same(array('drawing2maker2!', 'drawing1maker1', 'page2maker2!', 'page1maker1'), $versions, 'the versions of both parts, newest first');
+	pg_assert_same(array(2, 'maker1', 'maker2'), array($run['card']['page']['version'] ?? null, $run['card']['page']['by'] ?? null, $run['card']['page']['edited_by'] ?? null), 'the page part');
+	pg_assert_same(array(2, 2), array($run['own drawing']['drawing']['version'] ?? null, $run['own drawing']['page']['version'] ?? null), 'a drawing with a page beside it');
+	pg_assert_same(array(null, 'page.html'), $run['gone'] ?? null, 'a page whose file is gone');
+	pg_assert_same(array(null, null), $run['no page'] ?? null, 'an .html that is no page');
 }

@@ -17,7 +17,7 @@ module: booking_mail_profiles, booking_messages, design_template_booking, bookin
 - Two saves at one moment: one `GET_LOCK` for all four actions; the second waits, then finds the first one's profile and sends by it.
 
 ## In which language does the customer read it?
-- The built-in words follow the reader: `pg_booking_mail_words_read()` gives the words of the language spoken now while the stored text is still the built-in one of the site's language or English. A text the site wrote stays as written ([[translation-automatic-mails]]).
+- The built-in words follow the reader: `pg_booking_mail_words_read()` gives the words of the language spoken now while the stored text is still the built-in one of the site's language or English, also the one without the room's line ([[booking-resources-told]]). A text the site wrote stays as written ([[translation-automatic-mails]]).
 - The customer's own move or cancel: the language of their page. A staff member's: the booking's last mail or deposit order (`pg_booking_guest_language()`). The refresh of a waiting mail knows it by its link or its built-in subject.
 
 ## Who knows what will go?

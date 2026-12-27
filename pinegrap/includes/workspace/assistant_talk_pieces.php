@@ -267,6 +267,8 @@ function ws_talk_piece_doc_put($id, $json)
 {
     $path = ws_talk_piece_doc_path($id);
 
+    pg_picture_load();
+
     return (is_dir(dirname($path)) || @mkdir(dirname($path), 0755, true) || is_dir(dirname($path))) && pg_image_editor_put($path, $json);
 }
 
@@ -474,7 +476,9 @@ function ws_talk_pieces_sweep($user_id, $now)
  */
 function ws_talk_piece_picture($user_id, $row, $file_id)
 {
-    $newest = function_exists('pg_file_versions_newest') ? pg_file_versions_newest((int) $file_id) : null;
+    pg_picture_load();
+
+    $newest = pg_file_versions_newest((int) $file_id);
 
     if (!$newest) {
         return;
@@ -811,12 +815,37 @@ function ws_talk_piece_video_keep($user_id, $piece, $path)
    --------------------------------------------------------------------------- */
 
 /**
+ * The pieces asked since the talk's last New conversation: only they are
+ * told of in its work list. One asked before it is still drawn, for the
+ * conversation it was asked in.
+ *
+ * @param array[] $pieces
+ * @param int     $channel_id the talk; 0 for a task's, which are all told of
+ * @return array[]
+ */
+function ws_talk_pieces_since($pieces, $channel_id)
+{
+    $floor = ((int) $channel_id > 0) ? ws_channel_floor((int) $channel_id) : 0;
+
+    if (($floor <= 0) || !$pieces) {
+        return $pieces;
+    }
+
+    $since = array_map('intval', (array) db_values("SELECT id FROM ws_ai_requests WHERE message_id > '" . $floor . "' AND id IN ("
+        . implode(',', array_map('intval', array_column($pieces, 'request'))) . ")"));
+
+    return array_filter($pieces, function ($piece) use ($since) {
+        return in_array((int) $piece['request'], $since, true);
+    });
+}
+
+/**
  * What the talk's poll (assistant_talk_sync) says of the person's pieces:
  * the asking tab's word on the piece it draws (how far, or that it failed)
  * kept first, the pieces past their day ended, the server's videos carried
- * on for a few seconds, then the work list's lines and the pieces this tab
- * may take. Reads no table; with no piece of the person it reads one
- * missing file.
+ * on for a few seconds, then the work list's lines (ws_talk_pieces_since())
+ * and the pieces this tab may take. Reads no table until a piece of the talk
+ * waits; with no piece of the person it reads one missing file.
  *
  * @param int   $user_id
  * @param int   $channel_id the talk; 0 for a task's
@@ -861,7 +890,7 @@ function ws_talk_pieces_sync($user_id, $channel_id, $drawing, $task_id = 0)
 
     return array(
         'waiting' => true,
-        'rows'    => ws_talk_piece_rows($talk, $channel_id, $now, $mine),
+        'rows'    => ws_talk_piece_rows(ws_talk_pieces_since($talk, $channel_id), $channel_id, $now, $mine),
         'offered' => ws_talk_pieces_offered($talk, $channel_id, $now, $mine),
     );
 }
@@ -955,6 +984,8 @@ function ws_talk_piece_open($user_id, $id)
     if (!$piece || ($piece['way'] !== 'tab') || ((int) $piece['tab_at'] !== $now)) {
         return null;
     }
+
+    pg_picture_load();
 
     // A task's picture is no file until it is drawn: its document waits.
     if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] === 0)) {

@@ -69,6 +69,7 @@ function _sdMayEdit() { return true; }
 function _blockDuplicateWithToast() { return false; }
 function _sdCoVarFinish() {}
 function _sdPasteSpot() { return spot; }
+function _cfAdoptAdded() { return false; }
 function _sdPartFailed() { failed++; }
 function _sdPartLoaded(name) { return name === 'overrides' && loaded; }
 function _sdPartLoad(name) {
@@ -292,16 +293,18 @@ JS
 }
 
 // The other copy paths take the same step right after the copy is in its
-// tree: the Duplicate rows of the canvas and Overview menus (inline
-// handlers) and Alt+Drag in handleDrop().
+// tree: the Duplicate rows of the canvas and Overview menus
+// (_sdDuplicateNodes()) and Alt+Drag in handleDrop().
 function test_designer_component_copies_every_copy_path_takes_new_ids()
 {
 	$core = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 
-	pg_assert_true(strpos($core, "owner.parent.children.splice(idx + 1, 0, cloned);\n                        _sdCoCopyFields(cloned, owner.sid);") !== false,
-		'the canvas menu\'s Duplicate gives the copy its own field ids');
-	pg_assert_true(strpos($core, "owner.parent.children.splice(owner.parent.children.indexOf(tgt) + 1, 0, cl);\n                    _sdCoCopyFields(cl, owner.sid);") !== false,
-		'the Overview menu\'s Duplicate too');
+	pg_assert_same(2, substr_count($core, "handler: function() { _sdDuplicateNodes(targets); }"), 'the Duplicate rows of the canvas and Overview menus go one way');
+	$at = strpos($core, "\n    function _sdDuplicateNodes(");
+	$fn = ($at === false) ? '' : substr($core, $at, strpos($core, "\n    }\n", $at) - $at);
+	$put = strpos($fn, '.children.splice(');
+	$copy = strpos($fn, '_sdCoCopyFields(m.clone, m.owner.sid);');
+	pg_assert_true($put !== false && $copy !== false && $copy > $put, 'it gives each copy its own field ids once it is in place');
 
 	$at = strpos($core, "\n    function handleDrop(");
 	$end = ($at === false) ? false : strpos($core, "\n    }\n", $at);

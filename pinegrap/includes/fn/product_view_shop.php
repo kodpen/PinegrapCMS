@@ -82,10 +82,11 @@ function pg_product_view_slugs($names)
  * @param string $base          the site's root
  * @return array pictures (attribute id => product id => option id => address)
  *               and views (attribute id => slug, title, options (option id => label, in the shop's order))
+ *               and texts (product id => address => alt text, of the pictures that have one)
  */
 function pg_product_view_read($product_ids, $attribute_ids, $base)
 {
-    $none = array('pictures' => array(), 'views' => array());
+    $none = array('pictures' => array(), 'views' => array(), 'texts' => array());
     $product_ids = array_unique(array_filter(array_map('intval', $product_ids)));
 
     if (!$product_ids || !$attribute_ids) {
@@ -107,14 +108,21 @@ function pg_product_view_read($product_ids, $attribute_ids, $base)
     $rows = pg_product_rows_pictures_shown($rows);
     $rows = pg_product_attribute_open_pictures($rows, pg_product_pictures_open(array_column($rows, 'image_name')));
     $found = array();
+    $texts = array();
 
     foreach ($rows as $row) {
         if ($row['image_name'] !== '') {
-            $found[(int) $row['attribute_id']][(int) $row['product_id']][(int) $row['option_id']] = pg_file_page_address($row['image_name'], $base);
+            $address = pg_file_page_address($row['image_name'], $base);
+            $text = pg_shop_picture_text($row['product_id'], $row['image_name']);
+            $found[(int) $row['attribute_id']][(int) $row['product_id']][(int) $row['option_id']] = $address;
+
+            if ($text !== '') {
+                $texts[(int) $row['product_id']][$address] = $text;
+            }
         }
     }
 
-    return $found ? array('pictures' => $found, 'views' => pg_product_view_names()) : $none;
+    return $found ? array('pictures' => $found, 'views' => pg_product_view_names(), 'texts' => $texts) : $none;
 }
 
 /**
@@ -262,7 +270,7 @@ function pg_product_view_assets()
     $once['product_view'] = true;
 
     // bump v on every change of the script
-    return pg_product_view_styles() . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '/assets/js/pg_product_view.js?v=1"></script>';
+    return pg_product_view_styles() . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '/assets/js/pg_product_view.js?v=2"></script>';
 }
 
 /**
@@ -498,7 +506,7 @@ function pg_product_view_list_draw($view, $body, $tools, $picks)
         }
     }
 
-    $drawn = preg_replace_callback('~<img data-pg-view-card="([a-z]+-\d+)"((?:[^>"\']++|"[^"]*"|\'[^\']*\')*+)>~i', function ($m) use ($view, $shown, $switched, $opens, $hover) {
+    $drawn = preg_replace_callback('~<img data-pg-view-card="([a-z]+-\d+)"((?:[^>"\']++|"[^"]*"|\'[^\']*\')*+)>~i', function ($m) use ($view, $shown, $switched, $opens, $hover, $read) {
         $card = $shown[$m[1]] ?? null;
         $rest = $m[2];
 
@@ -514,7 +522,8 @@ function pg_product_view_list_draw($view, $body, $tools, $picks)
         }
 
         return '<img' . (isset($switched[$card['id']]) ? ' data-pg-view-pictures="' . pg_product_view_json($switched[$card['id']]) . '"' : '')
-            . (isset($hover[$card['id']]) ? ' data-pg-view-hover="' . h($hover[$card['id']]) . '"' : '') . $rest . '>';
+            . (isset($hover[$card['id']]) ? ' data-pg-view-hover="' . h($hover[$card['id']]) . '"' : '')
+            . (isset($read['texts'][$card['id']]) ? ' data-pg-view-texts="' . pg_product_view_json($read['texts'][$card['id']]) . '"' : '') . $rest . '>';
     }, $body);
     $body = is_string($drawn) ? $drawn : $body;
 
@@ -586,7 +595,7 @@ function pg_product_view_page($html, $product_ids, $now, $base, $match, $address
 {
     $ways = pg_product_view_ways(false);
     $product_ids = array_values(array_map('intval', $product_ids));
-    $read = ($ways && $product_ids) ? pg_product_view_read($product_ids, array_keys($ways), $base) : array('pictures' => array());
+    $read = ($ways && $product_ids) ? pg_product_view_read($product_ids, array_keys($ways), $base) : array('pictures' => array(), 'texts' => array());
     $controls = '';
     $of = array();
 
@@ -623,7 +632,7 @@ function pg_product_view_page($html, $product_ids, $now, $base, $match, $address
     $with = array_values(array_intersect($product_ids, array_keys($of)));
 
     return pg_product_view_assets() . substr_replace($html, '<div class="pg-views" data-pg-view-page="'
-        . pg_product_view_json(array('now' => (int) $now, 'first' => $with[0], 'of' => $of)) . '">' . $controls . '</div>', $image ? $image[1] : $gallery, 0);
+        . pg_product_view_json(array('now' => (int) $now, 'first' => $with[0], 'of' => $of) + ($read['texts'] ? array('texts' => $read['texts']) : array())) . '">' . $controls . '</div>', $image ? $image[1] : $gallery, 0);
 }
 
 /**

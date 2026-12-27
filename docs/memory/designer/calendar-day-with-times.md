@@ -21,7 +21,7 @@ module: widgets_calendar_day
 
 ## What does an entry say of its places?
 - `pg_sw_calendar_occurrence_details()` reads many dates in a few queries, `pg_sw_calendar_place_values()` answers by the event page's gates: "12 left", "Full" (no places, or its product out of stock), "Closed" once its sale has closed (neither full nor bookable), nothing for one that takes no reservations, has no limit or is over. Never `get_calendar_event()` a row.
-- The ticket kind the event page offers decides (`commerce/event-ticket-kinds.md`). Whatever else closes a date joins in `pg_sw_calendar_place_values()`, its columns in the details' first query: nowhere else.
+- The first ticket kind that can still be bought on the date decides, so "Full" means every kind is (`commerce/event-ticket-kinds-site.md`). Whatever else closes a date joins in `pg_sw_calendar_place_values()`, its columns in the details' first query: nowhere else.
 - Tokens, in every view: `__event_places_text`, `__event_is_full`, `__event_is_bookable`, `__event_began_earlier` (one that began before the day: the layout writes its range in place of an hour). The bare number is `__event_spots_left`.
 - "Full" has a key of its own, `Full (no places left)`: `Full` alone is "Tam" in Turkish.
 

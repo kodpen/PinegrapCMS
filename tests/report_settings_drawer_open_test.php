@@ -86,7 +86,7 @@ console.log(JSON.stringify(cases.map(function (one) {
 	var drawer = {getAttribute: function () { return one[0]; }};
 	var document = {
 		readyState: 'complete',
-		querySelector: function () { return one[0] === null ? null : drawer; },
+		querySelector: function (selector) { return selector.indexOf("dialog") !== 0 ? null : one[0] === null ? null : drawer; },
 		getElementById: function () { return null; }
 	};
 	var window = {

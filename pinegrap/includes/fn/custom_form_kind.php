@@ -57,6 +57,8 @@ function pg_cf_rating_shapes()
  *         pictures are the options' markup, the answer the option's text.
  * video:  array('is' => 'video'), on a text box: the address of a YouTube or
  *         Vimeo video (record_video_update.php).
+ * number: array('is' => 'number'), on a text box: a control drawn as a number
+ *         box, set and taken off by the design save (pg_cf_rules_number_box()).
  * updated: array('is' => 'updated', 'after' => field name), on a date and
  *         time: when the record was updated; it counts when it is later than
  *         the field named, '' for none (record_video_update.php).
@@ -105,12 +107,34 @@ function pg_cf_kind_clean($kind, $type = '')
     if ($kind['is'] === 'video') {
         return ($type === '' || $type === 'text box') ? array('is' => 'video') : null;
     }
+    if ($kind['is'] === 'number') {
+        return ($type === '' || $type === 'text box') ? array('is' => 'number') : null;
+    }
     if ($kind['is'] === 'updated') {
         if ($type !== '' && $type !== 'date and time') return null;
         return array('is' => 'updated',
             'after' => pg_cf_clean_field_name((isset($kind['after']) && is_string($kind['after'])) ? $kind['after'] : ''));
     }
     return null;
+}
+
+/**
+ * A control's rules with the kind its <input type> says: a number box is
+ * stored as a text box, so the kind `number` is all that tells it from a
+ * phone or a postcode. A control that is no number box loses that kind. Pure.
+ *
+ * @param array  $rules      the control's `_cf.rules`
+ * @param string $input_type the input's type in lower case, '' for no input
+ * @return array
+ */
+function pg_cf_rules_number_box($rules, $input_type)
+{
+    if ($input_type === 'number') {
+        $rules['kind'] = array('is' => 'number');
+    } elseif (isset($rules['kind']) && is_array($rules['kind']) && isset($rules['kind']['is']) && $rules['kind']['is'] === 'number') {
+        unset($rules['kind']);
+    }
+    return $rules;
 }
 
 // The most options a ranking has: each is a place and a pick list.

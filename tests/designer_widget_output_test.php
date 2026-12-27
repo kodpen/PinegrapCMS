@@ -158,7 +158,7 @@ function test_designer_widget_output_carousel_links_named()
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	pg_assert_same(0, substr_count($js, 'aria-label="Slide '), 'no English slide label in the variant chooser');
-	pg_assert_same(3, substr_count($js, "aria-label=\"' + escAttr(imageLabel(i, gallery.length)) + '\""), 'the variant chooser names the same three');
+	pg_assert_same(3, preg_match_all('/aria-label="\' \+ escAttr\((?:texts\[i\] \|\| )?imageLabel\(i, gallery\.length\)\) \+ \'"/', $js), 'the variant chooser names the same three, a picture by its alt text first');
 
 	$catalog = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
 	pg_assert_contains("'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),", $catalog, 'the words reach the script');
@@ -169,6 +169,6 @@ function test_designer_widget_output_carousel_links_named()
 function test_designer_widget_output_fluid_alias_on_widgets()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_contains('$out = $email ? pg_sw_finish_widget_html($out, $scope)', $source);
-	pg_assert_contains(': pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));', $source);
+	pg_assert_contains('$out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));', $source);
+	pg_assert_contains('if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));', $source);
 }

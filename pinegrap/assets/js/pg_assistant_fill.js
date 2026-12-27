@@ -2182,8 +2182,44 @@
         };
     }
 
+    // A value the server has just drawn, into the same field of the open
+    // page (pg_record_follow.js): told by the fresh page's own field, so a
+    // price or a date comes in the form the server writes it. Answers a
+    // promise of '' or why the field did not take it.
+    function put(el, fresh) {
+        var type = typeOf(el);
+        var value = fresh.value;
+
+        if (type === "checkbox") {
+            value = fresh.checked;
+        } else if (type === "radio") {
+            // Of a group only the one that is on now is pressed.
+            return fresh.checked ? restore({el: el, els: [el], type: type}, el.value) : Promise.resolve("");
+        } else if (fresh.options) {
+            var chosen = Array.prototype.filter.call(fresh.options, function (option) {
+                return option.selected;
+            }).map(function (option) {
+                return [option.value, option.textContent];
+            });
+
+            value = (type === "multi") ? chosen : (chosen[0] || null);
+        } else if (type === "picker") {
+            var box = fresh.closest("[data-pg-picker-field]");
+            var meta = box ? box.querySelector(".pg-pfield-meta") : null;
+            var kept = box ? box.querySelector("input[type='hidden']") : null;
+
+            value = [kept ? kept.value : "", fresh.value, meta ? meta.textContent : ""];
+        } else if ((type === "") || el.hasAttribute("data-pg-date-selects")) {
+            return Promise.resolve("shut");
+        }
+
+        return restore({el: el, els: [el], type: type}, value);
+    }
+
     window.pgAssistantFill = {
         form: form,
+        put: put,
+        still: still,
         under: under,
         outside: outside,
         // This loading of the page, the first part of each look's id, and

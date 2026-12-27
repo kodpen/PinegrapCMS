@@ -37,6 +37,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/sale_flag_gate.php');
+
 // The offer screen's loader is the one reading of the seven offer tables, and
 // the API reuses it rather than restating the joins. The file holds only
 // function definitions and a guarded constant, so it is safe to include from
@@ -664,6 +666,8 @@ function api_offers_get($params) {
 // incomplete - switching it on does not make it do anything at checkout, and
 // the answer's incomplete flag says so.
 function api_offers_update($params) {
+
+	api_sale_flag_stop($params);
 
 	api_offer_library();
 

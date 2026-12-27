@@ -144,7 +144,9 @@ function test_ws_ai_store_kinds_are_wired()
 {
 	pg_assert_contains('ws_ai_store_kinds()', pg_test_function_source('ws_change_types'), 'ws_change_types() adds the kinds');
 	pg_assert_contains('ws_ai_store_check(', pg_test_function_source('ws_change_check'), 'ws_change_check() checks them');
-	pg_assert_contains('ws_ai_store_scope_refusal(', pg_test_function_source('ws_ai_propose_change'), 'propose_change asks the application\'s permission');
+	pg_assert_contains('ws_ai_store_scope_refusal(', pg_test_function_source('ws_ai_propose_refusal'), 'propose_change asks the application\'s permission');
+	pg_assert_contains('ws_ai_propose_refusal(', pg_test_function_source('ws_ai_propose_change'), 'for a change');
+	pg_assert_contains('ws_ai_propose_refusal(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php'), 'and for each step of a chain');
 	pg_assert_true(function_exists('ws_change_write_return') && function_exists('ws_change_write_gift_card'), 'each kind has its writer');
 }
 

@@ -19,7 +19,8 @@ module: pack
 - "Missing from this parcel: Strawberries × 1" in a box above the lines (`pg_pack_slip_missing()`, #20422); the lines keep the units still to send. Before, the customer read two and found one. Gone once the pack is finished or the missing units are refunded.
 
 ## What does it say of goods not in the shop yet?
-- "Not in this parcel: …" under a pre-order not out yet and under back-ordered pieces (`pick-pack-line-state.md`).
+- The quantity is what goes into this parcel (36 of 60), a line with nothing in it stands with 0, and "Not in this parcel: …" names the rest (`pick-pack-line-state.md`). The slip of a further parcel lists that parcel alone (`pg_pack_slip_parcel()`, `pick-pack-parcels.md`).
+- The whole quantity stays where nothing of the address is here yet, on a marketplace's order and on cash on delivery.
 
 ## Where is the button?
 - "Print Packing Slip" (`pg_pack_slip_button()`), quiet, above an open address on Pack, outside `#pack`, which the last scan empties; a printer icon on a wave's Addresses rows still in the wave. Only where the rule says yes, for who sees orders too. It opens the slip in a window of its own, as the order screen's button.

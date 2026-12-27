@@ -19,6 +19,8 @@ module: assistant_panel
 - Never: what the watch does not read, a file, password, hidden, disabled or read-only field, a code field, a list's search, filters and rows, a toolbar's field, a form sent by GET, a field whose inline script sends its form.
 - A value that is not among the choices read is let through and told to the model as unsure: another field may bring the choice. Rich text passes `pg_sanitize_rich_text()` (staff).
 
+- Its answer names what is written by the screen's labels, and a name the screen has not is refused with the nearest (`workspace-change-field-labels.md`).
+
 ## On which screens is nothing filled?
 - `ws_ai_fill_screen_closed()`: the list `ws_ai_fill_screens_closed()`, a name that speaks of a user, role, permission, password, key, sign-in, firewall, session, payment or backup, and every category of Site Settings but those in `ws_ai_fill_settings_open()`; a new category is closed until named there. A new security screen goes on the list. In the settings window the open category counts, not the screen under it.
 - The list goes with the fill, and the browser checks it, the secret marks and the keys again before it writes.

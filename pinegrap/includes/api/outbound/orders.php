@@ -274,7 +274,12 @@ function mp_import_claimed($account, $package, $map_id) {
 
 	// Before the status below, so a receiver hears of the order before an
 	// order.shipped or order.delivered of the same pass.
-	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status']);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$tax = pg_order_tax((int)$order_id);
+
+	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status'],
+		array('tax_number' => $tax['tax_number'], 'tax_office' => $tax['tax_office']));
 
 	mp_order_shop_off_tell($account, $order_id);
 

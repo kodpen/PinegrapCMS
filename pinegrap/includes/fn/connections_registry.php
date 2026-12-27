@@ -553,6 +553,8 @@ function pg_connections_registry()
         return $rows;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
     $rows = array(
         // Payments. The card gateways keep their config columns, and are
         // connected while one takes the cards with its keys stored; Stripe,

@@ -37,6 +37,8 @@ function _widget_cal_list($source, $children, $props = array())
 	return _widget_cal_node('loop_area', array('source' => $source) + $props, $children);
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // One event as _pg_sw_calendar_event_values() gives it.
 function _widget_cal_event($title, $time = '', $url = '')
 {
@@ -117,7 +119,7 @@ function test_widget_lists_calendar_sources()
 	pg_assert_true(!isset(pg_sw_kind_lists('form_item_view')['calendar.days']), 'no grid in a form view');
 
 	// Every row carries exactly its source's tokens.
-	$rows = _widget_cal_october(array('2026-10-05' => array(_widget_cal_event('A'))));
+	$rows = _widget_cal_october(array('2026-10-05' => array(_widget_cal_event('A', '', '/e?id=1'))));
 	foreach (array('calendar.weekdays' => 0, 'calendar.weeks' => 0, 'calendar.days' => 0, 'calendar.events' => 20261005) as $source => $key) {
 		$tokens = array();
 		foreach ($sources[$source]['tokens'] as $pair) $tokens[] = $pair[0];
@@ -156,7 +158,9 @@ function test_widget_lists_calendar_rows()
 	$fifth = $rows['calendar.days'][2][0];
 	pg_assert_same(array('20261005', '5', '', '', '2'), array($fifth['__day_key'], $fifth['__day_number'], $fifth['__day_is_outside'], $fifth['__day_is_today'], $fifth['__day_event_count']));
 	pg_assert_same('1', $rows['calendar.days'][5][0]['__day_is_today'], 'Monday 26 October is today');
-	pg_assert_same(array('/e?id=1', '#'), array($rows['calendar.events'][20261005][0]['__event_url'], $rows['calendar.events'][20261005][1]['__event_url']));
+	pg_assert_same(array('/e?id=1', ''), array($rows['calendar.events'][20261005][0]['__event_url'], $rows['calendar.events'][20261005][1]['__event_url']));
+	pg_assert_true(!isset($rows['calendar.events'][20261005][0]['unlinked']), 'an event with a page is linked');
+	pg_assert_same(array('__event_url', '__event_ical_url'), $rows['calendar.events'][20261005][1]['unlinked'], 'one without is text');
 
 	pg_assert_same(lang('Mon'), $rows['calendar.weekdays'][0][0]['__weekday_short']);
 	pg_assert_same(lang('Sunday'), $rows['calendar.weekdays'][0][6]['__weekday_name']);
@@ -192,9 +196,28 @@ function test_widget_lists_calendar_grid_end_to_end()
 	pg_assert_same(array('28', '29', '30', '1', '2', '3', '4', '5', '6'), array_slice($nums, 0, 9));
 	pg_assert_same(array('Tom &amp; Jerry', 'B', 'C'), _widget_cal_texts($out, 'evl'), 'events in their days, escaped once');
 	pg_assert_true(strpos($out, 'href="/e?id=1&amp;recurrence_number=2"') !== false, 'the event link');
+	pg_assert_same(2, substr_count($out, '<span class="evl">'), 'an event without a page is text');
+	pg_assert_same(false, strpos($out, 'href="#"') !== false || strpos($out, 'href=""') !== false, 'and no link leads nowhere');
 	pg_assert_same(35, substr_count($out, 'class="evs"'), 'a day without events keeps its box');
 	preg_match_all('/\bid="([^"]+)"/', $out, $ids);
 	pg_assert_same(count($ids[1]), count(array_unique($ids[1])), 'every id distinct');
+}
+
+// The event loop's rows on a site without an event page: every link to the
+// event, or to its .ics file, is text before the rows are filled, a design's
+// own HTML too.
+function test_widget_calendar_event_loop_without_a_page()
+{
+	$rows = pg_test_function_source('_render_system_widget_calendar_view');
+	pg_assert_contains("if (\$link_base === '') {", $rows, 'the whole template at once');
+	pg_assert_contains("pg_sw_lists_unlink(\$loop_template, '^^' . \$name . '^^')", $rows, 'both addresses');
+	pg_assert_same(false, strpos($rows, "= '#'"), 'no address is made up');
+
+	$html = '<h3><a href="^^__event_url^^" class="link-body-emphasis" data-pg-bind="href:event_url">^^__event_title^^</a></h3>'
+		. '<p><a class="own" target="_blank" href="^^__event_url^^&amp;from=own"><b>^^__event_title^^</b></a> <a href="^^__event_ical_url^^">.ics</a> <a href="/rules">Rules</a></p>';
+	foreach (pg_sw_calendar_event_addresses() as $name) $html = pg_sw_lists_unlink($html, '^^' . $name . '^^');
+	pg_assert_same('<h3><span class="link-body-emphasis">Talk</span></h3><p><span class="own"><b>Talk</b></span> <span>.ics</span> <a href="/rules">Rules</a></p>',
+		_pg_sw_fill_tokens($html, array('__event_title' => 'Talk', '__event_url' => '', '__event_ical_url' => '')));
 }
 
 // A day's own design: the number only inside the month, a word on an

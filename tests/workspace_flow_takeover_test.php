@@ -165,7 +165,8 @@ function test_workspace_flow_takeover_earlier_runs()
 	pg_assert_true(strpos($access, 'ws_flow_run_before_owner(') < strpos($access, 'ws_flow_run_access_from('), 'before the access is given');
 
 	// A box of theirs would act in the name of the account that is gone.
-	pg_assert_contains('ws_flow_run_before_owner(', pg_test_function_source('ws_flow_step_mend_check'));
+	pg_assert_contains('ws_flow_run_before_owner(', pg_test_function_source('ws_flow_run_mend_refusal'));
+	pg_assert_contains('ws_flow_run_mend_refusal(', pg_test_function_source('ws_flow_step_mend_check'));
 	pg_assert_contains("r.actor_id = '\" . (int) \$flow['owner_id']", pg_test_function_source('ws_flow_runs_again_check'));
 
 	// Every read that asks the access brings the column it is decided by.

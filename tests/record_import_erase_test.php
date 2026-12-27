@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting_imports.php');
 
 /**
  * Writes a run of three changes (records 11, 12, 13), a line left out and
@@ -176,6 +177,31 @@ function test_record_import_preview_before_an_erasure_is_outdated()
 
 	$erase = pg_test_function_source('pg_record_import_erase');
 	pg_assert_true(strpos($erase, "record_imports/erased'") < strpos($erase, 'pg_record_import_erase_run('), 'marked before the first file is read');
+}
+
+// The previews end before the erasure writes, and hold no record when its
+// entry counts: the number is taken first and handed on.
+function test_record_import_erase_counts_the_previews_that_end_first()
+{
+	eval('namespace PgRecordImportEraseHold;
+		class runs { public static $kept = array(array("preview", 11), array("done", 11), array("done", 12)); }
+		function pg_privacy_imports_mark($emails) { return array(); }
+		function pg_list_run_erase($emails, $apply) { return 0; }
+		function pg_record_import_tokens() { return runs::$kept; }
+		function pg_record_import_erase($ids, $apply) {
+			$held = count(array_filter(runs::$kept, function ($run) use ($ids) { return in_array($run[1], $ids, true); }));
+			runs::$kept = $apply ? array_filter(runs::$kept, function ($run) { return $run[0] !== "preview"; }) : runs::$kept;
+			return $held;
+		}
+		' . pg_test_function_source('pg_privacy_imports_hold'));
+
+	$scope = array('emails' => array(), 'plain_emails' => array(), 'revision_form_ids' => array(11));
+	$held = \PgRecordImportEraseHold\pg_privacy_imports_hold($scope);
+	pg_assert_same(array('record_imports' => 2), $held['tables'], 'the preview and the confirmed run');
+	pg_assert_same(1, \PgRecordImportEraseHold\pg_record_import_erase(array(11), false), 'the preview is over');
+
+	$held = \PgRecordImportEraseHold\pg_privacy_imports_hold(array('revision_form_ids' => array(99)) + $scope);
+	pg_assert_same(array(), $held['tables'], 'none holds the record');
 }
 
 function test_record_import_erase_is_an_entry_of_the_erasure()

@@ -1014,13 +1014,19 @@ function pg_order_line_refunded_sql($line = 'l')
  * service refused clears, and a return closed after its refund keeps).
  *
  * @param string $line  the order_items row's alias in the query
- * @param string $which '' for all, 'paid' for the returns refunded with money,
+ * @param string $which '' for all, 'paid' for the returns refunded with money or
+ *                      exchanged for another order,
  *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
 function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+    $amount = array();
+
+    if ($which !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $amount = array('paid' => ' AND NOT ' . pg_return_only_recorded_sql('rt'), 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'));
+    }
 
     return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
 }
@@ -1170,20 +1176,6 @@ function pg_order_list_clip_html($html, $title)
 function pg_order_list_customer_html($text)
 {
     return pg_order_list_clip_html(h((string) $text), (string) $text);
-}
-
-/**
- * A product's name (products.short_description) as plain text, unescaped. An
- * old name may carry a text editor's markup, which goes; any other "<" is
- * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
- * would drop it with everything after it. Pure.
- *
- * @param string|null $title
- * @return string
- */
-function pg_product_title_text($title)
-{
-    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
 }
 
 /**
@@ -1397,6 +1389,11 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * awaiting payment, as its badge says, and to ship
  * (pg_order_payment_waits_sql()).
  *
+ * A shipped quantity below the line's own says more than a parcel does: units
+ * of it are left to send, and its address is neither shipped nor delivered.
+ * Beside a parcel that left it is to ship only while a unit of the rest is in
+ * the shop (pg_units_rest_here_sql()): it comes back once the goods come in.
+ *
  * An address with only advance orders, whose products are not out yet, is not
  * to ship: the pick waves and the automatic label leave it out by the same
  * condition (pg_preorder_address_waits_sql()). An order with another address
@@ -1423,9 +1420,10 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * @param bool|null $refunds_known order_refunds.notes and the returns exist;
  *                               null asks the schema for each
  * @param bool|null $preorder_known pg_preorder_address_ready(), read when null
+ * @param bool|null $taken_known as for pg_units_rest_here_sql()
  * @return string '' for All or an unknown code
  */
-function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null, $preorder_known = null)
+function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $short_known = null, $cod_on = null, $on_account_known = null, $refunds_known = null, $preorder_known = null, $taken_known = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
@@ -1463,12 +1461,13 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
-    // The addresses a parcel left for are read once as a set, not once a line.
+    // The addresses a parcel left for are read once as a set, not once a line,
+    // and speak for a line with no quantity typed.
     // An address with nothing gone and nothing left to send (every unit
     // refunded first) is on neither side: the others speak for the order.
     // CASE keeps the order of the questions: joined by AND, the server asked
     // the refunds and the pre-orders of every line before its parcels.
-    $unsent = "a.quantity > a.shipped_quantity AND CASE WHEN (a.order_id, a.ship_to_id) IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ") THEN 0 ";
+    $unsent = "a.quantity > a.shipped_quantity AND CASE WHEN a.show_shipped_quantity = 0 AND a.shipped_quantity = 0 AND (a.order_id, a.ship_to_id) IN (SELECT p.order_id, p.ship_to_id FROM shipping_tracking_numbers AS p WHERE " . $gone . ") THEN 0 ";
     $waits = $unsent . "WHEN " . $left('a') . " THEN 1 ELSE 0 END = 1";
     $unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 
@@ -1488,6 +1487,10 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
             $preorder_known = ($preorder_known === null) ? pg_preorder_address_ready() : (bool) $preorder_known;
             $advance = $preorder_known ? ' AND NOT ' . pg_preorder_address_waits_sql($today, pg_order_item_active_sql('order_items'), 'a.ship_to_id') : '';
 
+            // Few lines have a quantity typed below their own: their parcels
+            // are looked up one by one.
+            $unsent .= "WHEN (a.show_shipped_quantity <> 0 OR a.shipped_quantity > 0) AND EXISTS (SELECT 1 FROM shipping_tracking_numbers AS p WHERE p.order_id = a.order_id AND p.ship_to_id = a.ship_to_id AND " . $gone . ")"
+                . " AND NOT " . pg_units_rest_here_sql('a', $today, $taken_known, $preorder_known) . " THEN 0 ";
             $placed = "(orders.status IN ('complete', 'exported')) AND NOT " . $awaiting_sql(pg_order_payment_waits_sql($cod_on, $on_account_known));
 
             if ((string) $quick === 'to_ship_line') {
@@ -1552,14 +1555,14 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
         ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1" . $made_good . " ELSE 2 END) " . $parcel . $numbered . ") = 1)"
         : '(1 = 0)';
     // A quantity typed on the line, of which units are left, keeps its
-    // address from being delivered; a returned address is one all the same.
+    // address from being shipped or delivered, whatever parcel went; a
+    // returned address is one all the same.
     $typed = ($end === 'delivered') ? "(a.show_shipped_quantity <> 0 OR a.shipped_quantity > 0)" : '(1 = 0)';
     $every_line_sent = "NOT EXISTS (SELECT 1 FROM order_items AS l WHERE l.order_id = a.order_id AND l.ship_to_id = a.ship_to_id AND " . $left('l') . ")";
 
     return "(SELECT MAX(CASE"
         . " WHEN NOT " . $typed . " AND " . $ended . " THEN 1"
-        . " WHEN a.quantity > a.shipped_quantity AND NOT " . $went . " AND " . $left('a') . " THEN 3"
-        . " WHEN " . $typed . " AND " . $left('a') . " THEN 2"
+        . " WHEN a.quantity > a.shipped_quantity AND (" . $typed . " OR NOT " . $went . ") AND " . $left('a') . " THEN 3"
         . " WHEN " . $typed . " AND " . $ended . " THEN 1"
         . " WHEN " . $went . " OR (a.shipped_quantity > 0 AND " . $every_line_sent . ") THEN 2"
         . " ELSE 0 END)"
@@ -1616,7 +1619,7 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
     $returns = $asks ? pg_returns_ready() : true;
     $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
     $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
-        ? str_replace('rt.refunded_at > 0', 'rt.refunded_at > 0 AND rt.refund_amount = 0', $returned)
+        ? pg_order_line_returned_sql('order_items', 'recorded')
         : '0';
 
     return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"
@@ -2029,15 +2032,16 @@ function pg_order_list_product_sql($product_id, $active, $bundles = false)
  * @param bool   $ready   order_item_components exists
  * @return string
  */
-function pg_order_list_bundle_name_sql($pattern, $ready)
+function pg_order_list_bundle_name_sql($pattern, $ready, $titled = false)
 {
     if (!$ready) {
         return '';
     }
 
     return ' OR (order_items.id IN (SELECT order_item_components.order_item_id FROM order_item_components'
-        . ' INNER JOIN products ON products.id = order_item_components.product_id'
-        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')))';
+        . ($titled ? ' LEFT' : ' INNER') . ' JOIN products ON products.id = order_item_components.product_id'
+        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')'
+        . ($titled ? ' OR (order_item_components.product_title LIKE ' . $pattern . ')' : '') . '))';
 }
 
 /**

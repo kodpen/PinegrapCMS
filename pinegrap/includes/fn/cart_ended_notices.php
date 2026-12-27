@@ -152,7 +152,7 @@ function pg_cart_list_price_moves(array $seen, array $lines)
  */
 function pg_cart_list_prices_look($order_id)
 {
-    $priced_as = md5(serialize(array(pg_market_cart($order_id), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', defined('USER_ID') ? (int) USER_ID : 0)));
+    $priced_as = md5(serialize(array(pg_market_cart($order_id), defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_buyer()['id'])));
     $member_prices = pg_erp_member_prices();
     $lines = array();
     $prices = array();

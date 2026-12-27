@@ -167,6 +167,7 @@ function erp_api_purchase_order_line_present($line, $position, $progress, $sku, 
         'quantity' => (float) ($line['quantity'] ?? 0),
         'unit' => (string) ($line['unit_code'] ?? ''),
         'unit_price' => api_money($line['unit_price'] ?? 0),
+        'unit_price_exact' => erp_price_exact($line, 'unit_price'),
         'discount_rate' => (float) ($line['discount_rate'] ?? 0),
         'discount_amount' => api_money($line['discount_amount'] ?? 0),
         'tax_rate' => (float) ($line['tax_rate'] ?? 0),
@@ -291,6 +292,7 @@ function erp_api_purchase_order_schema()
             'quantity' => 'number',
             'unit' => 'string',
             'unit_price' => 'integer',
+            'unit_price_exact' => 'string',
             'discount_rate' => 'number',
             'discount_amount' => 'integer',
             'tax_rate' => 'number',
@@ -502,12 +504,13 @@ function erp_api_purchase_order_in($params, $order)
 
     // A line sent back with its key stays the line it was, so the drafts made
     // from the order keep counting against it. A new order gives the keys.
-    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key', 'purchase') : erp_purchase_order_lines($order);
+    $stored = empty($order) ? array() : erp_purchase_order_lines($order);
+    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key', 'purchase', $stored) : $stored;
 
     // Filled here as the save fills it, so a dry run comes to the same total.
-    $lines = erp_on_behalf_fill_lines($lines, empty($order) ? array() : erp_purchase_order_lines($order));
+    $lines = erp_on_behalf_fill_lines($lines, $stored);
 
-    if ($sent('lines') && !empty($order) && (($unknown = erp_api_purchase_order_unknown_key($lines, erp_purchase_order_lines($order))) >= 0)) {
+    if ($sent('lines') && !empty($order) && (($unknown = erp_api_purchase_order_unknown_key($lines, $stored)) >= 0)) {
         $field = 'lines[' . $unknown . '].key';
         api_fail_validation(lang(array('string' => '{var:1} is not the key of a purchase order line.', 'vars' => $field)), $field);
     }

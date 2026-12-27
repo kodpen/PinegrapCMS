@@ -174,3 +174,26 @@ function test_order_files_customers_own_name_is_kept_and_shown()
 	pg_assert_contains('見本.pdf', pg_pfu_order_answer_html('file.pdf', 'backend', '見本.pdf'));
 	pg_assert_same(false, strpos(pg_pfu_order_answer_html('file.pdf', 'print', '見本.pdf'), '見本'), 'a print names the file alone');
 }
+
+// get_file.php reads an order's files with neither functions.php nor core.php
+// loaded: a function of theirs asked here answered the staff's click on a
+// buyer's file with an error page.
+function test_order_files_are_read_without_the_functions_of_a_page()
+{
+	$code = '<?php error_reporting(E_ALL); define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+		function db_value($sql) { return (strpos($sql, "SHOW COLUMNS") === 0) ? "column" : ""; }
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function db_items($sql) {
+			if (strpos($sql, "FROM form_data") === false) return array(array("id" => 7, "product_name" => "SET", "short_description" => "Breakfast set"));
+			$row = array("order_item_id" => 7, "part_product_id" => 0, "part_code" => null, "part_title" => null, "file_id" => 5, "data" => "a.png", "answer_name" => "artwork", "field_name" => "artwork", "stored_id" => 5, "file_name" => "a.png", "attachment" => 1, "folder_id" => 1);
+			return array($row, array("part_product_id" => 9, "part_code" => "CUP") + $row, array("part_product_id" => 88) + $row, array("part_product_id" => 89, "part_title" => "Blue mug") + $row);
+		}
+		require PG_FUNCTIONS_DIR . "/includes/fn/order_files.php";
+		echo json_encode(array_column(pg_order_file_rows(1), "field_name"), JSON_UNESCAPED_UNICODE);';
+	$file = tempnam(sys_get_temp_dir(), 'pgof');
+	file_put_contents($file, $code);
+	$answer = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1');
+	unlink($file);
+
+	pg_assert_same('["artwork","CUP – artwork","A removed product – artwork","Blue mug – artwork"]', $answer);
+}

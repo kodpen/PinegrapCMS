@@ -105,18 +105,19 @@ function e($text) { return addslashes($text); }
 function escape_like($text) { return addcslashes($text, '\\%_'); }
 function respond($answer) { echo json_encode($answer); exit; }
 function pg_explorer_file_row($id) { return array('id' => $id, 'name' => 'guide.pdf', 'folder' => 1); }
-function pg_picture_tr_is_picture($id) { return false; }
 function pg_explorer_folder_visible($folder, $folders) { return true; }
 function check_edit_access($folder) { return (int) $folder === 1; }
 function validate_calendars_access($user, $quiet) { return false; }
 function validate_calendar_event_access($id) { return false; }
 function validate_contacts_access($user, $quiet) { return false; }
 function get_items_user_can_edit($kind, $id) { return array(4); }
+function pg_widget_load($family) { }
 function pg_gal_file_is_photo($file) { return false; }
 function pg_fv_pages_listing_file($file) { return array(); }
 function pg_geo_sort_by_label($rows, $key) { uasort($rows, function ($a, $b) use ($key) { return strcmp($a[$key], $b[$key]); }); return array_values($rows); }
 function db_q($sql, $values) { return false; }
 function pg_schema_has($table, $column = null) { return true; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 
 function db_items($sql) {

@@ -201,6 +201,8 @@ function ws_api_pages_create($params)
 
     $agent = ws_api_canvas_agent($channel, lang('A live page is made here only by an agent of the channel.'));
 
+    pg_picture_load();
+
     // The versions mark the file as a page: without the table there is none.
     if (!pg_file_versions_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));

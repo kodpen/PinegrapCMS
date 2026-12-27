@@ -93,6 +93,10 @@ function pg_form_reply_out_sql($alias = 'comments')
  * when it is an answer, so the greater of the two is the later word and an
  * odd one is an answer; of one second the answer wins.
  *
+ * The index is named: every comment on a page has the item id 0, so on a
+ * site whose comments are nearly all on pages the server takes the index for
+ * worthless and walks the comments of the whole site for each submission.
+ *
  * @param string    $forms_alias the forms table's name or alias in the query
  * @param bool|null $requests    the site keeps support requests; null asks
  * @return string a parenthesised SQL condition
@@ -102,7 +106,7 @@ function pg_form_answered_sql($forms_alias = 'forms', $requests = null)
     $f = pg_form_reply_alias($forms_alias, 'forms');
     $answer = "((answer_comment.created_user_id > 0)"
         . " AND (answer_comment.created_user_id <> $f.user_id))";
-    $newest = " FROM comments AS answer_comment"
+    $newest = " FROM comments AS answer_comment FORCE INDEX (item_id)"
         . " WHERE (answer_comment.item_type = 'submitted_form')"
         . " AND (answer_comment.item_id = $f.id)"
         . " AND (answer_comment.published = '1')"

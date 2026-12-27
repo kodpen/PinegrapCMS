@@ -14,6 +14,7 @@ module: ecommerce
 - A document with a part of a unit left the stock as it was and nobody was told why. The Stock card now gives the reason, and issuing an invoice or a return warns by product with the way to a stock count (`erp_stock_fraction_warnings()`). Not said for an order's documents (the order moved the stock) or a product without stock tracking. A whole figure (240 m²) does move it, and is named too (`erp/erp-stock-measure-notice.md`).
 - The card refund by lines cut what was left on a line to whole pieces: after a return of 0.38 of 2, 1.62 could be refunded as 1 only, 0.62 not at all. Such a line gets a text box, its rest as the maximum and a price for it (`erp_order_refund_fraction()`); a line of whole pieces is as before.
 - The panel's quote, the invoice drawer and the return screen print the unit beside the quantity (`erp_quantity_unit_html()`); the invoice screen, the papers and the customer's quote page followed (#19488, `erp/erp-line-unit-shown.md`).
+- A purchase of 24.35 kg taken back left a wrong average cost (#19490): `erp/erp-stock-part-taken-back-cost.md`.
 
 ## What was read clean?
 - On a sandbox, Turkish and English: 24.35 kg bought, 1.62 kg and 0.385 kg sold with their line totals and VAT; a return of 0.38; Profit and loss by product adds the kilos up (3.24) with their net sales and cost.
@@ -22,7 +23,6 @@ module: ecommerce
 ## What was left?
 - The till's quantity box drops the comma, `0,385` asks for 385 (#19486); a designed cart drops 1.5 without a word (#19487).
 - Stock Planning rounds each sale, so 0.385 kg counts as nothing (#19489).
-- Taking back a purchase of 24.35 kg leaves a wrong average cost (#19490, a decision).
 - A refund of a part of an order sends the buyer no e-mail (#19492, a decision).
 
 Tests: `tests/erp_editor_quantity_test.php`, `tests/erp_stock_fraction_test.php`, `tests/erp_line_unit_shown_test.php`, `tests/erp_order_refund_test.php`, `tests/erp_money_test.php`.

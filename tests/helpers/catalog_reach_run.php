@@ -134,7 +134,7 @@ namespace {
 	require $source . '/includes/authentication.php';
 	eval(catalog_reach_run_source($fn . 'page_cache.php', array('pg_page_cache_held_lock', 'pg_page_cache_lock', 'pg_page_cache_write', 'pg_page_cache_unlock')));
 	eval(catalog_reach_run_source($fn . 'seo.php', array('pg_page_tree_json')));
-	eval(catalog_reach_run_source($fn . 'widgets.php', array('pg_sw_widget_page_index', 'pg_sw_page_widgets', 'pg_sw_page_widget', 'pg_sw_tree_shared_ids')));
+	eval(catalog_reach_run_source($fn . 'widget_helpers.php', array('pg_sw_widget_page_index', 'pg_sw_page_widgets', 'pg_sw_page_widget', 'pg_sw_tree_shared_ids')));
 	eval(catalog_reach_run_source($fn . 'widgets_catalog.php', array('_pg_catalog_group_subtree_ids')));
 	eval(catalog_reach_run_source($fn . 'product_feeds.php', array('pg_product_feed_catalog_roots')));
 }

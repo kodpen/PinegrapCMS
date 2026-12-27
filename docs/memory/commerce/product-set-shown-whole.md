@@ -14,7 +14,7 @@ module: bundles, returns_stock, returns_stock_form
 ## What does a return's screen say of a set?
 - The contents as sold (`order_item_components`), under the line's name at every status, never today's contents of the set (`pg_return_stock_contents_text()`).
 - In "Goods in Stock" each part has two boxes: units fit for sale (`part_<line>_<product>`) and "Kept by the buyer" (`kept_<line>_<product>`). Kept units go into no stock, neither for sale nor to a location closed to sale; the two together may not pass the units of the return.
-- The suggested refund does not change with a kept part: staff type the amount.
+- A kept part lowers the suggested refund and the return invoice: [[order-returns-set-kept-amount]].
 
 ## Where is a kept part stored?
 - In `order_return_item_parts`, a row for each part ([[order-returns-set-parts]]).

@@ -21,6 +21,9 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/guest_order_lookup.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_page.php');
 
 if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
     output_error(lang('This page is not available.'), 404);
@@ -37,6 +40,7 @@ initialize_token();
 $number_typed = '';
 $email_typed = '';
 $answer = '';
+$withdraw_url = pg_withdrawal_online_on() ? pg_withdrawal_page_url() : '';
 
 if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
 
@@ -58,33 +62,27 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
         http_response_code(403);
         $answer = '<p class="pg-track-note pg-track-error">' . h(pg_session_refusal_message($_COOKIE)) . '</p>';
 
-    // Counted once the request is known to come from this page.
-    } elseif (pg_shipment_lookup_throttled()) {
-        http_response_code(429);
-        header('Retry-After: ' . pg_shipment_lookup_retry_after(time()));
-        $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many requests from your address. Please wait a moment and try again.')) . '</p>';
-
     } else {
-        $email = pg_shipment_lookup_email($email_typed);
+        $lookup = pg_guest_order_lookup($number_typed, $email_typed);
 
-        // Refused before the lookup, so a right pair says nothing either.
-        $retry_after = pg_shipment_lookup_email_locked($email);
-
-        if ($retry_after > 0) {
+        if ($lookup['retry_after'] > 0) {
             http_response_code(429);
-            header('Retry-After: ' . $retry_after);
-            $answer = '<p class="pg-track-note pg-track-error">' . h(lang('Too many unsuccessful lookups with this e-mail address. Please use the tracking link in your shipping e-mail, or sign in and open your order page.')) . '</p>';
+            header('Retry-After: ' . $lookup['retry_after']);
+        }
 
-        } else {
-            $parcels = pg_shipment_lookup(pg_shipment_lookup_order_number($number_typed), $email);
+        $answer = ($lookup['order_id'] > 0)
+            ? pg_shipment_lookup_result_html(pg_shipment_lookup($lookup['order_id']))
+            : '<p class="pg-track-note pg-track-error">' . h($lookup['error']) . '</p>';
 
-            if ($parcels === null) {
-                pg_shipment_lookup_email_failed($email);
+        // The order found opens there without typing the two again: that
+        // page asks the same lookup.
+        if (($lookup['order_id'] > 0) && ($withdraw_url !== '')) {
+            $withdraw_url = pg_withdrawal_order_url($lookup['order_id']);
+
+            if ($withdraw_url !== '') {
+                $_SESSION['software']['withdrawals'] = pg_withdrawal_session_with(
+                    pg_withdrawal_session($_SESSION['software']['withdrawals'] ?? null, time()), 'orders', $lookup['order_id'], time());
             }
-
-            $answer = ($parcels === null)
-                ? '<p class="pg-track-note pg-track-error">' . h(lang('No order was found with this order number and e-mail address.')) . '</p>'
-                : pg_shipment_lookup_result_html($parcels);
         }
     }
 }
@@ -92,4 +90,5 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
 session_write_close();
 
 echo pg_shipment_lookup_page_html($number_typed, $email_typed, $answer, lang(array('info' => true)),
-    pg_shipment_lookup_home(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING, PATH, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : ''));
+    pg_shipment_lookup_home(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING, PATH, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : ''),
+    ($withdraw_url !== '') ? '<p class="pg-track-withdraw"><a href="' . h($withdraw_url) . '">' . h(pg_withdrawal_online_label()) . '</a></p>' : '');

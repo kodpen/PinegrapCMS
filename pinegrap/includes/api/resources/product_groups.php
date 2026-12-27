@@ -444,6 +444,8 @@ function api_product_groups_get($params) {
 
 function api_product_groups_update($params) {
 
+	api_sale_flag_stop($params);
+
 	api_seo_library();
 
 	$id = (int)$params['id'];
@@ -792,6 +794,8 @@ function api_product_group_parent_or_fail($params) {
 // that will be resolved to the wrong one sooner or later.
 function api_product_groups_create($params) {
 
+	api_sale_flag_stop($params, true);
+
 	$app = api_current_app();
 
 	$name = trim((string)$params['name']);
@@ -1035,6 +1039,8 @@ function api_product_group_variant_images($sku, $raw) {
 // words and ids of its options and price rules read against this shop. What
 // it names and the shop has not is made with it (pg_variant_whole_write()).
 function api_product_groups_variant_sets_create($params) {
+
+	api_sale_flag_stop($params, true);
 
 	$app = api_current_app();
 
@@ -1436,7 +1442,8 @@ function api_product_groups_products($params) {
 		api_exec("UPDATE product_groups SET user = '" . (int)$app['owner']['id'] . "', timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "' LIMIT 1");
 
-		api_product_group_clouds($id);
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+		pg_tag_cloud_follow_products(array_merge($to_add, $to_remove));
 
 		log_activity(lang(array(
 			'string' => 'Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).',

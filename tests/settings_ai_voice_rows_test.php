@@ -233,6 +233,7 @@ function test_settings_ai_voice_rows_voice_parts()
 
 	// The speech switch's other sentences stand in the guide.
 	pg_assert_contains(h(lang('The answer\'s text is sent to the speech service; the sound is kept beside the answer.')), $html, 'one line');
+	pg_assert_contains(h(lang('The words of a voice message you ask for in your own talk with an assistant go there too.')), $html, 'and what else goes there');
 	$steps = ws_assistants_guide_steps('ws-voice');
 	pg_assert_same(lang('Spoken answers'), $steps[count($steps) - 1]['title'], 'the guide says the rest');
 }

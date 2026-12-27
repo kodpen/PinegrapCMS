@@ -426,7 +426,7 @@ function test_api_returns_write_functions_answer_a_code()
 
 	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
 	pg_assert_same(4, substr_count($refund, ', $log_user);'), 'each log line of asking for a refund');
-	pg_assert_same(4, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it');
+	pg_assert_same(5, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it, the one of a return that paid an exchange order among them');
 }
 
 // The goods' stock: receive may carry it, stock needs it and a return whose

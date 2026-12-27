@@ -305,7 +305,8 @@ function test_product_form_uploads_cart_action_paths()
 	$file_branch = strpos($src, "if (\$f_type === 'file upload')");
 	pg_assert_true(($file_branch !== false) && ($file_branch < strpos($src, 'DELETE FROM form_data')), 'an upload is rewritten as text before its own branch');
 	pg_assert_contains('pg_pfu_cart_save(', $src);
-	pg_assert_contains('pg_pfu_drop_units_above($iid, $q)', $src, 'a lowered quantity keeps its files');
+	pg_assert_contains('pg_cart_line_quantity_write($oid, $iid, $q, ', $src, 'a lowered quantity keeps its files');
+	pg_assert_contains('pg_pfu_drop_units_above((int) $order_item_id, (int) $quantity);', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'));
 
 	$cart = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
 	pg_assert_same(1, preg_match('/class="pg-cart-update-form"/', $cart));

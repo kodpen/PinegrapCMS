@@ -86,13 +86,14 @@ function test_a_waiting_code_is_not_spoken_of()
 }
 
 // The help says what the limit counts: one order, or each recipient of it
-// where one order can go to several; never a customer's orders together.
+// where one order can go to several; the switch under it adds the customer's
+// earlier orders.
 function test_max_quantity_says_it_counts_for_one_order()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
 	$field = substr($source, (int) strpos($source, 'id="maximum_quantity"'), 700);
 
 	pg_assert_true(strpos($field, "ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient')") !== false, 'the condition');
-	pg_assert_true(strpos($field, "? lang('Counted for each recipient of one order, not for a customer over several orders.')") !== false, 'several recipients');
-	pg_assert_true(strpos($field, ": lang('Counted for one order, not for a customer over several orders.')") !== false, 'one recipient');
+	pg_assert_true(strpos($field, "? lang('Counted for each recipient of one order, unless the switch below is on.')") !== false, 'several recipients');
+	pg_assert_true(strpos($field, ": lang('Counted for one order, unless the switch below is on.')") !== false, 'one recipient');
 }

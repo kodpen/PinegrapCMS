@@ -9,7 +9,7 @@ module: designer_ai_permission, assistant_panel
 - It runs Pinegrap AI's loop with the same tools and refusals: the open canvas alone, steps the person can undo, a page change as a proposal.
 
 ## What does it need in the Studio?
-- Its own application must hold `design:read` and `design:write` (`pg_design_ai_app()`). The Studio's question "Give the permission?" is for Pinegrap AI and Claude; a model assistant's permissions are given in Application Access.
+- Its own application must hold `design:read` and `design:write` (`pg_assistant_permission_app()`). A lacking one is given from the Studio's picker, as Claude's and Pinegrap AI's is, by the same people and through `pg_assistant_permission_give()` (`assistant-permission-card.md`); a closed application is not given any there.
 - `@handle` at the start of a request chooses it (`namedAgent()` in `designer_ai.js`). A proposal is stored under its own tag, not under Pinegrap AI's.
 
 ## What of an assistant whose model reads no pictures?

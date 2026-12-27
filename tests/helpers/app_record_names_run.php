@@ -175,20 +175,17 @@ function ws_people($ids)
 }
 
 foreach (array('access', 'frame', 'groups', 'customer', 'refs', 'render', 'commands', 'channel_icons', 'agent_channel', 'app_handles', 'mcp', 'direct', 'assistant_talk',
-	'messages', 'message_refs', 'threads', 'palette', 'search_words', 'timeline', 'voice', 'ai_plan_kinds', 'change_names', 'change_scopes') as $file) {
+	'messages', 'message_refs', 'threads', 'approvals', 'palette', 'search_words', 'timeline', 'voice', 'ai_plan_kinds', 'change_names', 'change_scopes') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
 
 // The rest of these files brings the whole catalogue of kinds.
-foreach (array('changes' => array('ws_change_field', 'ws_changes_ready'), 'ai' => array('ws_ai_type_scope'),
-	'scheduled' => array('ws_scheduled_ready', 'ws_scheduled_decode', 'ws_scheduled_change_said')) as $file => $functions) {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
-
-	foreach ($functions as $function) {
-		preg_match('/^function ' . $function . '\(.*?^}$/ms', $source, $code);
-		eval($code[0]);
-	}
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/workspace/changes.php' => array('ws_change_field', 'ws_changes_ready'),
+	'includes/workspace/ai.php' => array('ws_ai_type_scope'),
+	'includes/workspace/scheduled.php' => array('ws_scheduled_ready', 'ws_scheduled_decode', 'ws_scheduled_change_said'),
+));
 
 $person = array('id' => 1, 'role' => 0, 'member' => true, 'ecommerce' => true, 'contacts' => true);
 $out = array();

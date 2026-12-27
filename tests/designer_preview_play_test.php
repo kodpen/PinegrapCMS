@@ -98,3 +98,14 @@ function test_preview_play_harness_is_one_script()
 	}
 	pg_assert_same(array('tags' => 1, 'parses' => true), $answer);
 }
+
+// The "Preview as" bar stands over the hotspots button: on a narrow window
+// its sheet rises from the lower edge, where the button is.
+function test_preview_play_hotspots_button_stays_under_the_preview_as_bar()
+{
+	$bar = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/style_designer_previewas.js');
+
+	pg_assert_same(1, preg_match('/#pg-pva\{position:fixed;z-index:(\d+);/', $bar, $over), 'the layer of the bar');
+	pg_assert_same(1, preg_match('/left:12px;bottom:12px;z-index:(\d+);/', _test_preview_play_js_function('_sdPreviewPlayHarness'), $under), 'the layer of the button');
+	pg_assert_true((int) $under[1] < (int) $over[1], 'the button lies under the bar');
+}

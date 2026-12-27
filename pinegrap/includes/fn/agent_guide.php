@@ -140,6 +140,8 @@ function pg_agent_guide_module_on($module) {
 			return defined('ERP_ENABLED') && (ERP_ENABLED == true);
 
 		case 'drawing_3d':
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
 			return pg_drawing_3d_offered();
 
 	}
@@ -211,7 +213,7 @@ function pg_agent_guide_route_ids($routes, $scopes) {
 
 	foreach ((array)$routes as $route) {
 
-		if (isset($route['id'], $route['scope']) && api_has_scope($scopes, (string)$route['scope'])) {
+		if (isset($route['id'], $route['scope']) && api_has_scope($scopes, api_route_scope($route, $scopes))) {
 
 			$ids[] = (string)$route['id'];
 

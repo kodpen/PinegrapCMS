@@ -44,6 +44,14 @@
         rejected: ['bi-x-circle-fill', 'apv_has_rejected']
     };
 
+    // Where the e-mail to somebody outside the team stands, when it has not
+    // gone: it waits for Send, could not be handed over, or never goes.
+    var MAILS = {
+        waiting: ['bi-envelope-exclamation', 'apv_mail_waiting'],
+        failed: ['bi-envelope-x', 'apv_mail_failed'],
+        not_sent: ['bi-envelope-slash', 'apv_mail_not_sent']
+    };
+
     var OUTCOMES = {
         approved: 'bi-patch-check-fill fg-success',
         rejected: 'bi-patch-exclamation-fill fg-danger',
@@ -92,7 +100,7 @@
         }
 
         function person(item, who) {
-            var state = STATES[who.decision] || STATES.pending;
+            var state = MAILS[who.mail] || STATES[who.decision] || STATES.pending;
             var row = el('div', 'ws-task-approvals-person ws-approval-' + who.decision);
             var face = h.avatar(who);
 

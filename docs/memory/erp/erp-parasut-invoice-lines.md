@@ -4,8 +4,8 @@ description: How an ERP invoice's lines go to Paraşüt, how Paraşüt takes VAT
 ---
 
 ## How does a line go to Paraşüt?
-- `erp_edoc_parasut_invoice_payload()` (includes/erp/edoc/parasut.php): `quantity`, `unit_price` (VAT-exclusive, kurus as two decimals), `vat_rate`, `description`, the product (erp-parasut-driver.md) and the withholding rate. Paraşüt takes no VAT amount: it computes the VAT itself.
-- Discount: the typed rate as `percentage` when it is the line's only discount, else `amount` = `discount_amount`. A campaign rate then a typed rate is no single rate (#945).
+- `erp_edoc_parasut_invoice_payload()` (includes/erp/edoc/parasut.php): `quantity`, `unit_price` (VAT-exclusive, kurus as two decimals), `vat_rate`, `description`, the product (erp-parasut-driver.md) and the withholding rate. Paraşüt computes the VAT itself. 0.085: `erp-fine-unit-price-services.md`.
+- Discount: the typed rate as `percentage` when it is the only one, else `amount` = `discount_amount`. A campaign rate then a typed rate is no single rate (#945).
 
 ## Why must Paraşüt's total equal the ERP's?
 - Its `net_total` must equal `grand_total` (`erp_edoc_parasut_total_check()`), else the record is deleted and nothing is issued. Since #955 the refusal also gives Paraşüt's before-VAT, VAT and withheld totals.

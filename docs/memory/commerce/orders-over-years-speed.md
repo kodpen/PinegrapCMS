@@ -29,7 +29,7 @@ module: order_list, order_list_figures
 - One month: 1.8, now 1.4; by delivered date 11.9, now 3.9. MySQL 8.0: `shop-prs-trial-mysql8-orders.md`.
 
 ## What stays slow, and why?
-- The counts of the quick filters: the parcels' state of every order, about 13 s over six years; no index is missing. Over many orders they come after the page (`orders-over-years-late-counts.md`). A list of To ship, Shipped, Delivered or proofs needs that walk for its own total and stays at about 17 s.
+- The counts of the quick filters: the parcels' state of every order, about 13 s over six years; no index is missing. Over many orders they come after the page (`orders-over-years-late-counts.md`). So do the figures of a list of To ship, Shipped, Delivered or proofs, which need that walk (`orders-over-years-late-figures.md`).
 - The search box is not part of this: `list_table_rows` reads the rows and then their number, each over every order of the dates: 6 to 9 s over a year, 51 s over six years.
 
 ## What must a change keep?

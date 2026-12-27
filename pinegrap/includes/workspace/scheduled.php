@@ -587,9 +587,11 @@ function ws_scheduled_record_types()
         // A form's answers, a product's pictures, options, prices by market,
         // zones, stock and shelves by location, a bundle's contents and the
         // values of its Submit Form are sets, not one value to wait on. What
-        // only a kind's card sets (`card`) is not offered either.
+        // only a kind's card sets (`card`) is not offered either. The staff's note
+        // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
+                && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -1115,7 +1117,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, array_diff_key($info['fields'], array_flip($info['card'] ?? array()))),
+            'fields'  => $describe($type, ws_scheduled_change_fields($info['fields'], $info['card'] ?? array())),
         );
     }
 
@@ -1149,6 +1151,24 @@ function ws_scheduled_js_config($viewer, $flows = false)
 }
 
 // ─── Reading what was sent ──────────────────────────────────────────────
+
+/**
+ * The fields a flow or a scheduled action may look at and write: not those
+ * only the kind's card sets, nor the picture of a post or a page
+ * (change_picture.php): what happens to the old file and whether visitors
+ * see the new one is read on the card. Nor the staff's note of an order: it
+ * holds people's words, which a run would write over unread. Pure.
+ *
+ * @param array    $fields name => field
+ * @param string[] $card   the kind's `card`
+ * @return array the same without them
+ */
+function ws_scheduled_change_fields($fields, $card = array())
+{
+    return array_filter(array_diff_key((array) $fields, array('staff_note' => true), array_flip((array) $card)), function ($field) {
+        return !in_array($field[0], array('record_files', 'page_picture'), true);
+    });
+}
 
 /**
  * Checks and tidies a scheduled action as the form sends it.
@@ -1230,6 +1250,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
         return $fail($action['error'], 'action');
     }
 
+    if (ws_scheduled_completes_form($action['action'])) {
+        return $fail(ws_change_form_scheduled_refusal(), 'action');
+    }
+
     // What follows, by how the action went. The one "then" of 5.81 is a
     // follow-up done when it went well.
     $given = $data['follow'] ?? null;
@@ -1266,6 +1290,10 @@ function ws_scheduled_input($viewer, $data, $existing = null)
 
         if (!$checked['ok']) {
             return $fail($checked['error'], 'follow');
+        }
+
+        if (ws_scheduled_completes_form($checked['action'])) {
+            return $fail(ws_change_form_scheduled_refusal(), 'follow');
         }
 
         $follow[] = array('on' => $on, 'do' => $checked['action']);
@@ -2261,6 +2289,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.
                 unset($allowed['remove_sender']);
+                $allowed = ws_scheduled_change_fields($allowed);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
@@ -2966,7 +2995,7 @@ function ws_scheduled_action_text($viewer, $action)
                 return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days']), 'suffix' => array('', ((int) $action['days'] === 1) ? '' : 's')));
             }
 
-            return lang(array('string' => 'Check that {var:1} answers', 'vars' => $action['url']))
+            return lang(array('string' => 'Check that {var:1} answers', 'vars' => ws_scheduled_page($action['url'])))
                 . (((string) ($action['contains'] ?? '') !== '') ? ' · ' . lang(array('string' => 'with “{var:1}” on it', 'vars' => $action['contains'])) : '')
                 . (((int) ($action['max_ms'] ?? 0) > 0) ? ' · ' . lang(array('string' => 'within {var:1} ms', 'vars' => (int) $action['max_ms'])) : '');
 
@@ -3051,6 +3080,19 @@ function ws_scheduled_host($url)
 }
 
 /**
+ * The page a web check asks for, for the words: its host and path. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_scheduled_page($url)
+{
+    $url = (string) preg_replace('/[?#].*$/s', '', (string) $url);
+
+    return (string) preg_replace('#^([a-z][a-z0-9+.-]*://)[^/]*@#i', '$1', $url);
+}
+
+/**
  * The words of a state.
  *
  * @return array state => label
@@ -3123,6 +3165,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
     $note = (((int) $row['note_id'] > 0) && function_exists('ws_note')) ? ws_note($row['note_id']) : null;
     $last = null;
+    $waits = ws_scheduled_waits($row);
 
     if ((int) $row['last_run_at'] > 0) {
         $last = db_item("SELECT status, detail, finished_at FROM ws_scheduled_runs
@@ -3133,7 +3176,8 @@ function ws_scheduled_present($viewer, $row, $full = false)
         'id'          => (int) $row['id'],
         'name'        => (string) $row['name'],
         'status'      => (string) $row['status'],
-        'status_label' => $states[$row['status']] ?? $row['status'],
+        'status_label' => $waits ? lang('Waits for a person') : ($states[$row['status']] ?? $row['status']),
+        'waits'       => $waits,
         'next'        => (((string) $row['status'] === 'active') && ((int) $row['next_run_at'] > 0)) ? ws_scheduled_moment($row['next_run_at']) : '',
         'when'        => $time ? ws_scheduled_rule_text($viewer, $time) : ($trigger_only ? ws_scheduled_rule_text($viewer, ws_scheduled_event_rule($row)) : ''),
         'joins'       => (($event = ws_scheduled_event_rule($row)) !== null) && ($event['type'] === 'join'),
@@ -3769,6 +3813,11 @@ function ws_scheduled_set_status($viewer, $row, $to)
             updated_by = '" . (int) $viewer['id'] . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "'");
 
+    // A cancelled action asks nothing any more.
+    if (($to === 'cancelled') && ws_scheduled_waits($row)) {
+        ws_approval_settle(ws_scheduled_asked_open($row['id']), 'withdrawn', (int) $viewer['id']);
+    }
+
     if (($to === 'cancelled') && ws_scheduled_chains_ready()) {
         db("UPDATE ws_scheduled_queue SET status = 'dropped' WHERE action_id = '" . (int) $row['id'] . "' AND status = 'waiting'");
     }
@@ -4353,7 +4402,7 @@ function ws_scheduled_run_end($run_id, $status, $steps, $message_id, $finished)
  *
  * @param int   $id
  * @param bool  $by_hand run at once, whatever its time
- * @param array $context trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
+ * @param array $context approved (a person's press on what it asked for, scheduled_ask.php); trigger, depth, source_action_id, source_run_id (a start from a chain); start_key (a flow's anchor run now from its canvas, or started from the queue); queue_id (the queue row it was taken from), run_id (the run that row began before)
  * @return string ran | skipped | failed | '' (not run: somebody else has it)
  */
 function ws_scheduled_execute($id, $by_hand = false, $context = array())
@@ -4361,7 +4410,12 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $now = time();
     $triggered = !empty($context['trigger']);
 
-    if ($by_hand) {
+    // The press on the request it left (ws_scheduled_asked_settled()).
+    $approved = !empty($context['approved']);
+
+    if ($approved) {
+        $claim = " AND status IN ('active', 'paused', 'failed', 'done')";
+    } elseif ($by_hand) {
         $claim = " AND status IN ('active', 'paused', 'failed')";
     } elseif ($triggered) {
         $claim = " AND status = 'active'";
@@ -4400,6 +4454,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $status = 'done';
     $posted = 0;
     $flow_run = 0;
+    $waits = false;
     $viewer = ws_change_viewer_for_id($row['created_by']);
 
     // What placeholders and follow-ups read: this action, and the run that
@@ -4461,7 +4516,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $status = 'failed';
         $steps[] = array('step' => 'rules', 'ok' => false, 'text' => lang('The one who wrote it is no longer on the staff.'));
     } else {
-        $hold = ws_scheduled_rules_hold($viewer, $row['rules'], $row);
+        $hold = ws_scheduled_rules_hold($viewer, $approved ? ws_scheduled_rules_at_press($row['rules']) : $row['rules'], $approved ? ws_scheduled_before_asking($row) : $row);
         $outcome = 'done';
 
         if (!$hold['ok']) {
@@ -4475,15 +4530,18 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
             // canvas names the run's start key (ws_flow_run_now()).
             $done = (((int) ($row['flow_id'] ?? 0) > 0) && function_exists('ws_flow_anchor_start'))
                 ? ws_flow_anchor_start($viewer, $row, $fill + array('by_hand' => $by_hand, 'by_user' => (int) ($context['by_user'] ?? 0), 'start_key' => (string) ($context['start_key'] ?? '')))
-                : ws_scheduled_do($viewer, $row, $row['action'], $fill);
+                : ws_scheduled_do_or_ask($viewer, $row, $row['action'], $fill, -1, $approved);
             $flow_run = (int) ($done['run_id'] ?? 0);
             $steps[] = array('step' => 'action', 'ok' => $done['ok'], 'text' => $done['text']);
             $posted = (int) $done['message_id'];
             $outcome = $done['ok'] ? 'done' : 'failed';
             $fill['result'] = $done['text'];
+            $waits = !empty($done['waits']);
 
             if (!$done['ok']) {
                 $status = 'failed';
+            } elseif ($waits) {
+                $status = 'skipped';
             } elseif (ws_scheduled_flow_run_left($flow_run)) {
                 $status = 'skipped';
                 $outcome = 'skipped';
@@ -4493,15 +4551,17 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $fill['status'] = ws_scheduled_run_label($outcome);
 
         // The follow-ups whose outcome matches, in their order. One that
-        // fails after an action that went well makes the run a failure.
-        foreach ((array) $row['follow'] as $item) {
+        // fails after an action that went well makes the run a failure. An
+        // action that waits for a person has no outcome yet: they follow the
+        // press.
+        foreach ($waits ? array() : array_values((array) $row['follow']) as $place => $item) {
             $on = (string) ($item['on'] ?? 'done');
 
             if (($on !== 'always') && ($on !== $outcome)) {
                 continue;
             }
 
-            $then = ws_scheduled_do($viewer, $row, $item['do'], $fill);
+            $then = ws_scheduled_do_or_ask($viewer, $row, $item['do'], $fill, $place, false);
             $steps[] = array('step' => 'follow', 'ok' => $then['ok'], 'text' => $then['text']);
 
             if (!$then['ok'] && ($status === 'done')) {
@@ -4530,7 +4590,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     // flow's run ends (ws_flow_anchor_run_ended()), and so does one taken
     // again whose flow was started already.
     if ((($flow_run === 0) && !($resumed && ($status === 'done'))) || !ws_scheduled_anchor_converted($row)) {
-        ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news($row, $run_id, $status, $by_hand));
+        ws_scheduled_report($row, $status, $steps, !$waits && ws_scheduled_run_news($row, $run_id, $status, $by_hand));
     }
 
     return ($status === 'done') ? 'ran' : $status;
@@ -4896,6 +4956,97 @@ function ws_scheduled_compare($current, $operator, $value, $kind)
 // ─── Doing ──────────────────────────────────────────────────────────────
 
 /**
+ * Does one step of an action, or asks the person who set the action up to
+ * approve it where it completes a submitted form (scheduled_ask.php).
+ *
+ * @param array $viewer   the creator
+ * @param array $row
+ * @param array $action
+ * @param array $context  ws_scheduled_do()
+ * @param int   $place    -1 for the action's own step, else the follow-up's place
+ * @param bool  $approved that person has approved the step
+ * @return array ws_scheduled_do(); waits where a person is asked
+ */
+function ws_scheduled_do_or_ask($viewer, $row, $action, $context, $place, $approved)
+{
+    if (!ws_scheduled_completes_form($action)) {
+        return ws_scheduled_do($viewer, $row, $action, $context);
+    }
+
+    if ($approved) {
+        return ws_scheduled_do($viewer, $row, array('approved' => true) + $action, $context);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_ask($viewer, $row, $action, $place);
+}
+
+/**
+ * Does the action wait for a person's answer?
+ *
+ * @param array $row decoded
+ * @return bool
+ */
+function ws_scheduled_waits($row)
+{
+    if (!ws_scheduled_completes_any($row)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+    return ws_scheduled_asked_open($row['id']) !== null;
+}
+
+/**
+ * Whether a step of the action, its own or a follow-up, completes a
+ * submitted form. Pure.
+ *
+ * @param array $row
+ * @return bool
+ */
+function ws_scheduled_completes_any($row)
+{
+    foreach (array_merge(array((array) ($row['action'] ?? array())), array_column((array) ($row['follow'] ?? array()), 'do')) as $action) {
+        if (ws_scheduled_completes_form($action)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The conditions asked again when a person approves what an action asked for:
+ * those about records and counts. Its days and hours say when it may run by
+ * itself, and held when it asked. Pure.
+ *
+ * @param array $rules
+ * @return array
+ */
+function ws_scheduled_rules_at_press($rules)
+{
+    return array_values(array_filter((array) $rules, function ($rule) {
+        return !in_array($rule['type'] ?? '', array('workday', 'weekdays', 'hours'), true);
+    }));
+}
+
+/**
+ * The action with its last run read as the last one that did not only ask or
+ * skip: a count "since the last run" would else begin at the asking.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_scheduled_before_asking($row)
+{
+    return array('last_run_at' => (int) db_value("SELECT MAX(finished_at) FROM ws_scheduled_runs
+        WHERE action_id = '" . (int) $row['id'] . "' AND status <> 'skipped' AND finished_at > 0
+            AND started_at < '" . (int) $row['running_at'] . "'")) + $row;
+}
+
+/**
  * Does one action.
  *
  * @param array $viewer  the creator
@@ -4959,7 +5110,7 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 $data = is_array($action['data'] ?? null) ? $action['data'] : array();
                 $marketing = !empty($action['marketing']);
                 $body = ws_flow_mail_in_language($action, function () use ($page, $data) {
-                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, $data);
+                    return (string) get_page_content((int) $page['page_id'], '', '', 'preview', true, array('email_sent' => true) + (array) $data);
                 });
                 $format = 'html';
 
@@ -4981,6 +5132,14 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             if (!empty($fields)) {
                 $subject = replace_variables(array('content' => $subject, 'fields' => $fields, 'format' => 'plain_text'));
                 $body = replace_variables(array('content' => $body, 'fields' => $fields, 'format' => $format));
+            }
+
+            if ((string) ($action['withdrawal_url'] ?? '') !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+                $withdrawal_url = (string) $action['withdrawal_url'];
+                $body = pg_mail_body_ended($body, $format, ws_flow_mail_in_language($action, function () use ($withdrawal_url, $format) {
+                    return pg_withdrawal_mail_line($withdrawal_url, $format);
+                }));
             }
 
             // A flow's box hands its mail to the queue under the flow's id,
@@ -5570,14 +5729,28 @@ function ws_scheduled_webhook($viewer, $row, $action, $context)
     if (!$answer['ok']) {
         // Without a status nothing says that the receiver refused it: it may
         // have taken the call and answered late.
+        $refused = ws_scheduled_redirect((int) $answer['status'])
+            ? 'the webhook {var:1} did not take it: {var:2} sends the call on to another address, which is not followed. Enter that final address instead.'
+            : 'the webhook {var:1} did not take it: {var:2}';
         $text = ($answer['status'] > 0)
-            ? lang(array('string' => 'the webhook {var:1} did not take it: {var:2}', 'vars' => array($host, 'HTTP ' . $answer['status'])))
+            ? lang(array('string' => $refused, 'vars' => array($host, 'HTTP ' . $answer['status'])))
             : lang(array('string' => 'no answer from the webhook {var:1}: {var:2}', 'vars' => array($host, api_http_failure_text($answer, true))));
 
         return array('ok' => false, 'text' => $text, 'message_id' => 0, 'data' => $data);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'webhook {var:1} called (HTTP {var:2}, {var:3} ms)', 'vars' => array($host, $answer['status'], $answer['duration_ms']))), 'message_id' => 0, 'data' => $data);
+}
+
+/**
+ * Whether an answer sends the caller to another address. Pure.
+ *
+ * @param int $status the HTTP status
+ * @return bool
+ */
+function ws_scheduled_redirect($status)
+{
+    return in_array((int) $status, array(301, 302, 303, 307, 308), true);
 }
 
 /**
@@ -5653,7 +5826,9 @@ function ws_scheduled_web_check($action)
     }
 
     if (!$good) {
-        return $fail(lang(array('string' => '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
+        return $fail(lang(array('string' => ws_scheduled_redirect($status)
+            ? '{var:1} answered HTTP {var:2}, which sends on to another address. Enter that final address, or let a redirect count as an answer.'
+            : '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
     }
 
     if (($contains !== '') && ($status < 300) && (mb_stripos((string) $answer['body'], $contains) === false)) {
@@ -6000,6 +6175,24 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
 }
 
 /**
+ * Whether a checked step completes a submitted form, which no action does by
+ * itself (change_form_complete.php). Pure.
+ *
+ * @param array $action ws_scheduled_action_input()
+ * @return bool
+ */
+function ws_scheduled_completes_form($action)
+{
+    if (((string) ($action['type'] ?? '') !== 'change') || ((string) ($action['record'] ?? '') !== 'form')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ws_change_form_finishes($action['record'] ?? '', $action['action'] ?? 'update', (array) ($action['fields'] ?? array()));
+}
+
+/**
  * A change to a record, through the same checks and writers as a change
  * Claude proposes: checked again as the record is now, written with the
  * creator's rights, and - when the action was written in a channel - kept
@@ -6009,7 +6202,8 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
  *
  * @param array $viewer
  * @param array $row
- * @param array $action record, action, id, fields
+ * @param array $action record, action, id, fields; approved: a person has
+ *                      approved this change (ws_step_change_approved_write())
  * @return array ok, text, message_id
  */
 function ws_scheduled_change($viewer, $row, $action)
@@ -6069,7 +6263,7 @@ function ws_scheduled_change($viewer, $row, $action)
     // the note on a deleted offer) name this action instead (ws_change_source()).
     $GLOBALS['ws_change_log_quiet'] = true;
     ws_change_source(array('kind' => 'scheduled', 'name' => (string) $row['name']));
-    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, true);
+    $done = ws_change_write($viewer, $type, $change['action'], $record, $values, empty($action['approved']) ? true : 'approved');
     ws_change_source(false);
     $GLOBALS['ws_change_log_quiet'] = false;
 

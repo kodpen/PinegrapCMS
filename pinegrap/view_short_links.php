@@ -18,6 +18,13 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_list.php');
+
+// The product choice's search (data-pg-source), here and in the File Manager's
+// short link window, answers in JSON to whoever may open this screen.
+if (($_GET['request'] ?? '') === 'products') {
+    pg_product_choice_answer(defined('USER_ROLE') && pg_short_link_visible(array('role' => USER_ROLE)), 'pg_product_choice_results');
+}
+
 $user = validate_user();
 validate_area_access($user, 'manager');
 

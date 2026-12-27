@@ -54,7 +54,7 @@ function test_mcp_drawing_3d_tools_are_listed_where_it_is_offered()
 	pg_assert_same(array_values(array_diff(array_keys($on), $names)), array_keys($off), 'every other tool stays');
 
 	// Not a word of it in the tools that take a drawing.
-	foreach (array('files_drawings_create' => array('drawing'), 'workspace_channels_canvases_create' => array('drawing', 'operations'), 'workspace_messages_canvas_edit' => array()) as $name => $fields) {
+	foreach (array('files_drawings_create' => array('drawing', 'operations'), 'workspace_channels_canvases_create' => array('drawing', 'operations'), 'workspace_messages_canvas_edit' => array()) as $name => $fields) {
 		pg_assert_same(0, preg_match('/3-?d\b/i', (string) json_encode($off[$name])), $name . ' says nothing of 3D');
 		pg_assert_same(1, preg_match('/3d/i', (string) json_encode($on[$name])), $name . ' names it');
 
@@ -205,11 +205,11 @@ function test_api_canvas_drawing_3d_operations()
 function test_claude_draws_in_3d_in_a_channel()
 {
 	pg_assert_true(in_array('channel', ws_assistant_claude_routes()['workspace.claude.requests.drawing_draft']['kinds'], true));
-	pg_assert_contains("array('talk', 'channel')", pg_test_function_source('ws_api_claude_drawing_request'));
+	pg_assert_contains("array('talk', 'studio', 'channel')", pg_test_function_source('ws_api_claude_drawing_request'));
 	pg_assert_contains('ws_api_is_claude()', pg_test_function_source('ws_api_claude_drawing_request'));
 
 	$text = 'read_3d_guide first; draw_3d; then draw_canvas with drawing, read_canvas, edit_canvas or change_canvas';
-	$told = ws_api_claude_drawing_routed($text, 57, true);
+	$told = ws_api_claude_drawing_routed($text, 57, 'channel');
 
 	foreach (array('GET /workspace/claude/requests/57/3d-guide', 'POST /workspace/claude/requests/57/3d-drafts', 'POST /workspace/channels/{id}/canvases', 'GET /workspace/messages/{id}/canvas', 'POST /workspace/messages/{id}/canvas') as $route) {
 		pg_assert_contains($route, $told);

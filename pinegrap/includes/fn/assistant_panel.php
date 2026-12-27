@@ -339,7 +339,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, pictures, avatar, think
+ * @return array[] key, name, pictures, avatar, think, think_tip
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -355,6 +355,8 @@ function pg_assistant_panel_assistants($assistants)
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
+                // A model assistant spends its own provider's tokens.
+                'think_tip' => (ws_talk_model_id($key) > 0) ? lang('Think deeply: the answer takes longer and uses more tokens of its provider.') : '',
             );
         }
     }
@@ -374,6 +376,9 @@ function pg_assistant_panel_words()
         'field'      => lang('Ask the assistant'),
         'send'       => lang('Send'),
         'stop'       => lang('Stop'),
+        // The card of a voice message the person asked for.
+        'voice'      => lang('Voice message'),
+        'voice_text' => lang('What it says'),
         'hint'       => lang('Only you see this · type / for commands'),
         // Not "About", whose Turkish is a site's "About us".
         'about'      => lang('Asking about'),
@@ -399,7 +404,7 @@ function pg_assistant_panel_words()
         // The writing box's "Think deeply" toggle and an answer's foot.
         'think'      => lang('Think deeply'),
         'think_tip'  => lang('Think deeply: the answer takes longer and uses more of the day\'s allowance.'),
-        'think_none' => lang('This assistant cannot be asked to think deeply yet.'),
+        'think_none' => lang('This assistant\'s provider names no setting for deep thought, so it cannot be asked for here.'),
         'thought'    => lang('Thought deeply'),
         'from_device'  => lang('From this device'),
         'from_manager' => lang('From the file manager'),
@@ -438,7 +443,7 @@ function pg_assistant_panel_words()
         'close'         => lang('Close'),
         // The leave card of a job (assistant_talk_leave.php) and "Go on".
         'leave_ask'     => lang('May the assistant apply this job\'s steps without asking?'),
-        'leave_line'    => lang('Steps that cannot be undone are still asked one by one.'),
+        'leave_line'    => lang('Steps that cannot be undone, a product\'s "on sale" and an offer\'s status are still asked one by one.'),
         'leave_job'     => lang('For this job'),
         'leave_once'    => lang('This time'),
         'leave_no'      => lang('No'),
@@ -446,6 +451,8 @@ function pg_assistant_panel_words()
         'leave_back'    => lang('Take it back'),
         'leave_taken'   => lang('Leave taken back for this job'),
         'go_on'         => lang('Go on'),
+        // Under an applied card (change_after_look.php).
+        'found_fix'     => lang('Fix what is found'),
         // Compare's window where the card is a list of records.
         'rows_title'    => lang('All rows'),
         // A picture's card (assistant_talk_picture.php).
@@ -579,14 +586,11 @@ function pg_assistant_panel_pick($assistants, $asked)
  * when "Show earlier" is pressed (before_id): the assistants, the newest
  * lines of the person's talk (none before its first line: nothing is made
  * until then), whether a request of it is open, the about line and the
- * words.
+ * words. floor is the talk's last New conversation: an answer with another
+ * one than the screen drew says that a new one began in another window.
  *
  * @param array $user    validate_user()
- * With past, the lines of the conversations before the last New
- * conversation (the fold above its mark row), before_id paging them.
- *
- * @param array $user    validate_user()
- * @param array $request kind, id, view (the screen's source), assistant, before_id, past
+ * @param array $request kind, id, view (the screen's source), assistant, before_id
  * @return array a respond() answer
  */
 function pg_assistant_talk_open($user, $request)
@@ -616,12 +620,6 @@ function pg_assistant_talk_open($user, $request)
 
     $talk = ws_talk_find($viewer, $key);
 
-    if (!empty($request['past'])) {
-        $past = $talk ? ws_talk_past_page($viewer, $talk, max(0, (int) ($request['before_id'] ?? 0))) : array('lines' => array(), 'earlier' => false);
-
-        return array('status' => 'success', 'data' => array('assistant' => $key, 'lines' => $past['lines'], 'earlier' => $past['earlier']));
-    }
-
     if ($closed !== '') {
         // Drawn in the writing box's place.
         $data['closed'] = $closed;
@@ -633,6 +631,7 @@ function pg_assistant_talk_open($user, $request)
     $data['assistant'] = $key;
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
+    $data['floor'] = $talk ? ws_channel_floor((int) $talk['id']) : 0;
     $open = $talk ? ws_talk_open_requests($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());
@@ -646,6 +645,8 @@ function pg_assistant_talk_open($user, $request)
     if ($talk && ws_talk_questions_on()) {
         $data['questions'] = pg_assistant_talk_questions($viewer, $talk);
     }
+
+    $data = pg_assistant_talk_questions_kit($data);
 
     // Shown, the talk is read: the Workspace row's unread dot goes.
     if ($talk && ((int) ($request['before_id'] ?? 0) <= 0)) {
@@ -686,7 +687,6 @@ function pg_assistant_talk_open($user, $request)
         }
 
         $data['commands'] = pg_assistant_panel_commands();
-        $data['previous'] = $talk ? pg_assistant_panel_previous($viewer, $talk) : null;
         $data['context'] = pg_assistant_panel_context($talk, $viewer, $key, pg_assistant_panel_screen_tokens($about, (string) ($request['view'] ?? '')) + ws_talk_screen_view_tokens($request));
     }
 
@@ -704,7 +704,8 @@ function pg_assistant_talk_open($user, $request)
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (dashboard, workspace or canvas, else the
  *                       panel), place_screen, place_kind, place_id, continues (the
- *                       answered request "Go on" takes up), canvas (the canvas's outline),
+ *                       answered request "Go on" takes up), canvas (the canvas's outline), canvas_live
+ *                       (1 from a canvas that takes operations while the assistant works),
  *                       think (1 while "Think deeply" is on)
  * @return array a respond() answer: message_id, ai, claude
  */
@@ -758,6 +759,13 @@ function pg_assistant_talk_send($user, $request)
         }
     }
 
+    // What was found on the answer's applied cards goes with the line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+
+    if (($claim !== 0) && ws_after_look_open(ws_talk_work_file($continues))) {
+        $request['body'] = lang('Fix what is found');
+    }
+
     $sent = ws_handle_action('ws_send', array(
         'channel_id'   => $opened['channel_id'],
         // Notes on the canvas and no message: how many it carries.
@@ -783,7 +791,7 @@ function pg_assistant_talk_send($user, $request)
     $made = $sent['data'] ?? array();
 
     if ($claim !== 0) {
-        ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim);
+        ws_after_look_carry($continues, ws_talk_job_continue($talk, $continues, $first, (int) ($made['message_id'] ?? 0), $claim));
     }
 
     ws_talk_canvas_keep((int) ($made['message_id'] ?? 0), (int) $viewer['id'], $canvas['outline']);
@@ -821,7 +829,15 @@ function pg_assistant_talk_canvas($request)
         return array('ok' => true, 'outline' => null, 'error' => '');
     }
 
-    return ws_talk_canvas_check($request['canvas'] ?? null);
+    $checked = ws_talk_canvas_check($request['canvas'] ?? null);
+
+    // This canvas takes operations while the assistant works
+    // (canvas_live.php); one opened before that existed does not say so.
+    if ($checked['ok'] && $checked['outline'] && !empty($request['canvas_live'])) {
+        $checked['outline']['live'] = true;
+    }
+
+    return $checked;
 }
 
 /**
@@ -875,7 +891,7 @@ function pg_assistant_panel_library($user)
  *
  * @param array $user    validate_user()
  * @param array $request assistant, body, place (workspace or canvas, else the panel),
- *                       place_screen, place_kind, place_id, canvas (the canvas's outline),
+ *                       place_screen, place_kind, place_id, canvas (the canvas's outline), canvas_live,
  *                       think (1 while "Think deeply" is on);
  *                       file_id, or the file as the form part "file"
  * @return array a respond() answer: message_id, ai, claude
@@ -977,7 +993,7 @@ function pg_assistant_talk_again($given)
  * @param array $request assistant, after_id, kind, id, view; drawing (the
  *                       piece this tab draws: piece, done, failed); look
  *                       (the screen's text, answering a look)
- * @return array a respond() answer: lines, running, work, held, pieces; again (the lines its again names, read once more)
+ * @return array a respond() answer: lines, floor, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
  *               look waits for the screen's text)
  */
@@ -1011,6 +1027,7 @@ function pg_assistant_talk_sync($user, $request)
     $pieces = ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], $request['drawing'] ?? null);
     $data = array(
         'lines'   => $lines,
+        'floor'   => ws_channel_floor((int) $talk['id']),
         'running' => (count($open) > 0) || $pieces['waiting'] || (count($lines) < count($read)),
         // Nothing but its pieces keeps the talk read: a new line may be asked.
         'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
@@ -1033,12 +1050,21 @@ function pg_assistant_talk_sync($user, $request)
             WHERE channel_id = '" . (int) $talk['id'] . "' AND id IN (" . implode(',', $again) . ") ORDER BY id"));
     }
 
+    $data = pg_assistant_talk_questions_kit($data);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
     // An assistant's look at the screen waits for its text: the column
     // sends it with its next sync, which answers the look (ai_screen.php).
     if (ws_ai_screen_sync((int) $viewer['id'], $request)) {
         $data['look'] = true;
+    }
+
+    // The operations an open canvas of this person may take now.
+    if ($open) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+        $asks = ws_canvas_live_asks($open);
+        $data += $asks ? array('canvas_asks' => $asks) : array();
     }
 
     if (!$data['running']) {
@@ -1074,6 +1100,24 @@ function pg_assistant_talk_piece($user, $request)
 
     return $piece ? array('status' => 'success', 'data' => array('piece' => $piece))
         : array('status' => 'error', 'message' => lang('This piece is drawn elsewhere or no longer waits.'));
+}
+
+/**
+ * assistant_talk_canvas: the open canvas takes the operations an assistant
+ * left for it, says what it did with them, or that it was closed
+ * (canvas_live.php).
+ *
+ * @param array $user    validate_user()
+ * @param array $request ws_canvas_live_action()'s
+ * @return array a respond() answer
+ */
+function pg_assistant_talk_canvas_live($user, $request)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+    $told = ws_canvas_live_action(ws_viewer($user), $request);
+
+    return ($told !== null) ? array('status' => 'success', 'data' => $told)
+        : array('status' => 'error', 'message' => lang('These changes were taken by another canvas or no longer wait.'));
 }
 
 /**
@@ -1177,7 +1221,8 @@ function pg_assistant_panel_lasts($viewer, $assistants)
  * @param array $request assistant, change_id, decision (apply, dismiss,
  *                       undo, open); or message_id, all, decision (apply, dismiss)
  * @return array a respond() answer: card and bulk (after open also flow_url,
- *               flow_id, notes and left), or cards, bulk and sentence
+ *               flow_id, notes and left), or cards, bulk and sentence; others
+ *               (the answers whose cards closed with it: id, cards, bulk)
  */
 function pg_assistant_talk_decide($user, $request)
 {
@@ -1200,7 +1245,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_decide_all($viewer, $talk, (int) ($request['message_id'] ?? 0), $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence']) + $job())
+            ? array('status' => 'success', 'data' => array('cards' => $done['cards'], 'bulk' => $done['bulk'], 'sentence' => $done['sentence'], 'others' => $done['others']) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1212,7 +1257,7 @@ function pg_assistant_talk_decide($user, $request)
         $done = ws_talk_task_decide($viewer, $talk, $task, $decision);
 
         return $done['ok']
-            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk'))) + $job())
+            ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others'))) + $job())
             : array('status' => 'error', 'message' => $done['error']);
     }
 
@@ -1239,7 +1284,7 @@ function pg_assistant_talk_decide($user, $request)
     return $done['ok']
         // A design proposal's decision answers no row: the row the
         // answer's changes keep stays as it is.
-        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
+        ? array('status' => 'success', 'data' => array_intersect_key($done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes'))) + $job())
         : array('status' => 'error', 'message' => $done['error']);
 }
 
@@ -1292,6 +1337,28 @@ function pg_assistant_talk_questions($viewer, $talk, $known = null)
 }
 
 /**
+ * An answer of the talk with what draws its questions: the script and its
+ * words, only where a question waits or a line is an answered one's
+ * (assets/js/pg_assistant_questions.js). The talk fetches the script with
+ * the first of either.
+ *
+ * @param array $data lines, questions
+ * @return array $data, with questions_kit (scripts, words) where one is drawn
+ */
+function pg_assistant_talk_questions_kit($data)
+{
+    if (empty($data['questions']['items']) && !array_filter(array_column((array) ($data['lines'] ?? array()), 'answer'))) {
+        return $data;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions_screen.php');
+
+    $data['questions_kit'] = array('scripts' => pg_js_bundle_urls('assets/js/pg_assistant_questions.min.js'), 'words' => ws_talk_questions_words());
+
+    return $data;
+}
+
+/**
  * assistant_talk_answers: the answers to the questions an assistant asked
  * before a job, all in one call (ws_talk_questions_send()).
  *
@@ -1330,35 +1397,28 @@ function pg_assistant_talk_answers($user, $request)
 }
 
 /**
- * How long the top bar trusts what it learned of the site's registered
- * agents, in seconds: the question costs a query, asked once a session in
- * that time rather than on every screen.
- */
-if (!defined('PG_ASSISTANT_PANEL_AGENTS_TTL')) {
-    define('PG_ASSISTANT_PANEL_AGENTS_TTL', 600);
-}
-
-/**
  * Is the top bar's "Ask the assistant" button drawn? For a member of the
  * Workspace who may use the assistants (ws_user_may_use_assistants(), asked
  * for the person ws_rights() names) while the site has an assistant
  * switched on: Pinegrap AI or Claude with its application (the config row
- * init.php has already read), or a registered agent. The column itself asks
+ * init.php has already read), or a model assistant the column lists
+ * (pg_assistant_panel_models()). An application agent is not one of them:
+ * nobody talks with it here. The column itself asks
  * pg_assistant_panel_shown() on top of it.
  *
  * @param array|null $rights ws_rights() of the person, null without the Workspace
  * @param array|null $config the config row
- * @param bool       $agents the site has an active registered agent
+ * @param bool       $models pg_assistant_panel_models()
  * @return bool
  */
-function pg_assistant_panel_offered($rights, $config, $agents)
+function pg_assistant_panel_offered($rights, $config, $models)
 {
     if (empty($rights['member'])) {
         return false;
     }
 
     // "May use assistants" switched off: no button and no account menu row.
-    if (isset($rights['id']) && function_exists('ws_user_may_use_assistants') && !ws_user_may_use_assistants((int) $rights['id'])) {
+    if (isset($rights['id']) && (!function_exists('ws_user_may_use_assistants') || !ws_user_may_use_assistants((int) $rights['id']))) {
         return false;
     }
 
@@ -1370,35 +1430,20 @@ function pg_assistant_panel_offered($rights, $config, $agents)
         }
     }
 
-    return (bool) $agents;
+    return (bool) $models;
 }
 
 /**
- * Whether the site has an active registered agent, as the session last
- * learned it: asked again once PG_ASSISTANT_PANEL_AGENTS_TTL has gone by, so a
- * screen load normally runs no query for it. A missing table answers no.
+ * Is there a model assistant to talk with: the list the column draws
+ * (ws_talk_assistants()), so the button is never drawn over an empty column
+ * nor left out over a full one. No query while no model assistant passed
+ * its test, one after that (ws_talk_model_rows()).
  *
  * @return bool
  */
-function pg_assistant_panel_agents()
+function pg_assistant_panel_models()
 {
-    $now = time();
-    $kept = $_SESSION['pg_assistant_panel_agents'] ?? null;
-
-    if (is_array($kept) && isset($kept[0], $kept[1]) && ((int) $kept[0] > $now - PG_ASSISTANT_PANEL_AGENTS_TTL) && ((int) $kept[0] <= $now)) {
-        return (bool) $kept[1];
-    }
-
-    // Raw and silent: the db() helpers treat a failed query as fatal, and a
-    // site before the agent registry has no table.
-    $result = @mysqli_query(db::$con, "SELECT 1 FROM ws_agents WHERE kind IN ('app', 'model') AND status = 'active' LIMIT 1");
-    $agents = ($result && (mysqli_num_rows($result) > 0));
-
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        $_SESSION['pg_assistant_panel_agents'] = array($now, $agents ? 1 : 0);
-    }
-
-    return $agents;
+    return (bool) ws_talk_model_rows();
 }
 
 /**
@@ -1503,6 +1548,46 @@ function pg_assistant_panel_subject_of($kind, $id)
 function pg_assistant_panel_subject($kind, $id)
 {
     pg_assistant_panel_subject_pair(pg_assistant_panel_subject_of($kind, $id), true);
+}
+
+/**
+ * The attributes of a form that shows one record: when an assistant changes
+ * the record while the screen is open, its fields take the new values, or a
+ * line says that it changed (assets/js/pg_record_follow.js). Pure.
+ *
+ * @param string $kind  the record's kind as its tag names it, e.g. 'product'
+ * @param int    $id
+ * @param bool   $typed the form is drawn with what a refused save posted, so
+ *                      nothing is written over it
+ * @return string attributes with a leading space, '' for no record
+ */
+function pg_record_form_attributes($kind, $id, $typed = false)
+{
+    if (!preg_match('/^[a-z][a-z_]{0,29}$/', (string) $kind) || ((int) $id <= 0)) {
+        return '';
+    }
+
+    return ' data-pg-records="' . $kind . ':' . (int) $id . '"' . ($typed ? ' data-pg-records-typed' : '');
+}
+
+/**
+ * When a record was last saved and by whom, on the screen of a form that
+ * joined (pg_record_form_attributes()): exchanged once the record was saved
+ * again, and not because the time told from now reads otherwise.
+ *
+ * @param mixed  $timestamp Unix seconds; 0 for a record that has none
+ * @param string $username  '' when not known
+ * @return string HTML
+ */
+function pg_record_saved_html($timestamp, $username)
+{
+    $timestamp = (int) $timestamp;
+
+    return '<span id="record_saved_' . $timestamp . '" data-pg-records-part="saved">'
+        . (($timestamp > 0)
+            ? '<span data-pg-records-time>' . get_relative_time(array('timestamp' => $timestamp)) . '</span>' . (((string) $username !== '') ? ' ' . h($username) : '')
+            : '&mdash;')
+        . '</span>';
 }
 
 /**

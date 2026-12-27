@@ -166,6 +166,7 @@ function erp_order_flow_state($order_id)
     $order_id = (int) $order_id;
     $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
+            " . (pg_schema_has('orders', 'follows_kind') ? 'follows_kind' : "'' AS follows_kind") . ",
             payment_method, transaction_id, refunded_amount, refund_status, tax,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
@@ -259,6 +260,11 @@ function erp_order_flow_state($order_id)
                 'string' => 'Placed before {var:1}, the day the books start, so it is not waiting for an invoice.',
                 'vars' => array(prepare_form_data_for_output(erp_books_start_date(), 'date', false)),
             )));
+        }
+
+        // Goods sent again: the order can be invoiced here, by hand.
+        if (erp_order_kept_out($order, 0) === 'sent_again') {
+            $step['facts'][] = array('text' => lang('Goods sent again at no price, so the order is not waiting for an invoice; its parcel goes with a delivery note.'));
         }
 
         // The buyer's gaps, said before the number is spent: issuing checks
@@ -790,7 +796,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             'label' => lang('Record the refund'),
             'icon' => 'bi-box-arrow-up',
             'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed'] . '&currency=' . rawurlencode($money['currency'])
-                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $order)) . '&back_order=' . $order_id
+                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $money['refunds'], $order)) . '&back_order=' . $order_id
                 . '&description=' . rawurlencode(lang(array('string' => 'Refund for order {var:1}', 'vars' => (string) $order['order_number'])))
         );
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out_currency($money['owed'], $money['currency'])));
@@ -833,14 +839,16 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
 /**
  * The method the payment form opens with for an order's refund: the one its
  * money came in with. The form takes one, so of several receipts it is the
- * method most of the money came in with, of two alike the later receipt's.
- * Only an order no receipt is tied to goes by its own payment method. Pure.
+ * method with the most money still to give back, what was paid back by it
+ * taken off; of two alike the later receipt's. Only an order no receipt is
+ * tied to goes by its own payment method. Pure.
  *
  * @param array $receipts erp_order_flow_money()'s
+ * @param array $refunds  erp_order_flow_money()'s
  * @param array $order    transaction_id, payment_method
  * @return string one of erp_cash_payment_methods()
  */
-function erp_order_flow_refund_method(array $receipts, $order)
+function erp_order_flow_refund_method(array $receipts, array $refunds, $order)
 {
     $methods = array();
 
@@ -850,6 +858,14 @@ function erp_order_flow_refund_method(array $receipts, $order)
         if (($method !== '') && ((int) $receipt['amount_base'] > 0)) {
             $sum = $methods[$method] ?? array(0, '');
             $methods[$method] = array($sum[0] + (int) $receipt['amount_base'], max($sum[1], (string) $receipt['doc_date']));
+        }
+    }
+
+    foreach ($refunds as $refund) {
+        $method = (string) ($refund['payment_method'] ?? '');
+
+        if (isset($methods[$method])) {
+            $methods[$method][0] -= (int) $refund['amount_base'];
         }
     }
 
@@ -910,7 +926,11 @@ function erp_order_flow_money($order, $invoice)
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
-    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
+    // What a return paid of an exchange order is not owed back here.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice);
+
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
     $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
@@ -1174,7 +1194,9 @@ function erp_order_flow_actions()
  * @param string $action   A key of erp_order_flow_actions(), with the record
  *                         it is about after a colon when the card named one
  * @param int    $user_id
- * @return array ['success' => bool, 'messages' => string[], 'error' => string]
+ * @return array ['success' => bool, 'messages' => string[], 'error' => string],
+ *               and of a document written or changed 'made' => its type
+ *               (invoice, waybill) and id
  */
 function erp_order_flow_run($order_id, $action, $user_id = 0)
 {
@@ -1182,6 +1204,14 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
 
     if ($state === null) {
         return array('success' => false, 'messages' => array(), 'error' => lang('Order not found.'), 'error_key' => erp_notice_key('order_missing'));
+    }
+
+    // The return invoice of everything still left, which the card leaves to
+    // the return form: offered where the card names that form.
+    if ($action === 'invoice_return') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
+
+        return erp_order_flow_return_rest($state, (int) $user_id);
     }
 
     // Only what the screen offered: a stale page cannot run a step that has
@@ -1227,7 +1257,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 $messages[] = $written;
             }
 
-            return array('success' => true, 'error' => '', 'messages' => $messages);
+            return array('success' => true, 'error' => '', 'messages' => $messages, 'made' => array('type' => 'invoice', 'id' => (int) $result['invoice_id']));
 
         case 'invoice_outside':
         case 'invoice_outside_undo':
@@ -1269,10 +1299,11 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             if ($written !== '') {
                 $messages[] = $written;
             }
-            return array('success' => true, 'error' => '', 'messages' => $messages);
+            return array('success' => true, 'error' => '', 'messages' => $messages, 'made' => array('type' => 'waybill', 'id' => (int) $result['waybill_id']));
 
         case 'ewaybill':
-            $result = erp_waybill_addresses_send(((int) $target_id > 0) ? (int) $target_id : (int) $state['waybill']['id'], (int) $user_id);
+            $target_id = ((int) $target_id > 0) ? (int) $target_id : (int) $state['waybill']['id'];
+            $result = erp_waybill_addresses_send($target_id, (int) $user_id);
             break;
 
         case 'invoice_cancel':
@@ -1330,7 +1361,7 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 return array('success' => false, 'messages' => array(), 'error' => (string) $result['error']);
             }
             log_activity(pg_log_lang(array('string' => 'erp invoice for cancelled order ({var:1}) was cancelled', 'vars' => (string) $state['order']['order_number'])));
-            return array('success' => true, 'error' => '', 'messages' => array_values(array_filter(array((string) $provider_cancel['message'], lang('The invoice has been cancelled.')))));
+            return array('success' => true, 'error' => '', 'messages' => array_values(array_filter(array((string) $provider_cancel['message'], lang('The invoice has been cancelled.')))), 'made' => array('type' => 'invoice', 'id' => $cancel_id));
 
         default:
             return array('success' => false, 'messages' => array(), 'error' => lang('This step is not available for the order any more; the screen has been refreshed.'));
@@ -1340,7 +1371,8 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
         return array('success' => false, 'messages' => array(), 'error' => (string) $result['error']);
     }
 
-    return array('success' => true, 'error' => '', 'messages' => array_filter(array((string) ($result['message'] ?? ''))));
+    return array('success' => true, 'error' => '', 'messages' => array_filter(array((string) ($result['message'] ?? ''))),
+        'made' => ($action === 'ewaybill') ? array('type' => 'waybill', 'id' => (int) $target_id) : array('type' => 'invoice', 'id' => $invoice_id));
 }
 
 /**

@@ -5,9 +5,9 @@ description: ERP profit and loss rows: the Excel workbook's first sheet says eve
 
 ## What does the workbook's first sheet hold?
 - Every row the statement of `erp_profit.php` draws, in its order, words and figures, and none that the screen leaves out: `erp_profit_summary_rows()`. A row added to the statement is added there too; `tests/erp_profit_workbook_test.php` compares the two.
-- Rows drawn small on the screen (Gift cards sold, the parts of Goods lost, the expense categories) and the estimated part of the cost start with four spaces: they open the row above, outside the sum. The margins are the third column.
-- Only in the workbook: the period's dates, the counts of lines without a cost at the end, By month's Goods lost column when nothing was lost.
-- Gift cards sold is `pg_gift_card_sales_between()` for the report's days, as on the screen; a refund does not lower it. Until #19897 the workbook lacked it, and wrote rows of 0.00.
+- Rows drawn small on the screen (Gift cards sold, the parts of Goods lost and Goods sent again, the expense categories) and the estimated part of the cost start with four spaces: they open the row above, outside the sum. The margins are the third column.
+- Only in the workbook: the period's dates, the counts of lines without a cost at the end, By month's columns of those two when empty.
+- Gift cards sold is `pg_gift_card_sales_between()` for the report's days, as on the screen; a refund does not lower it.
 - Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss.
 
 ## What does a unit refunded before sending cost?

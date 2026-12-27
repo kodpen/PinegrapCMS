@@ -301,6 +301,8 @@ function pg_install_samples_poster_write($kind, $language, $folder_id, $photo, $
         return false;
     }
 
+    pg_picture_load();
+
     // Kept as the file's first version, so the Artifact Canvas opens the
     // poster with its layers and its words enter the translation store.
     pg_image_editor_canvas_keep($id, json_decode(json_encode($doc)), $user_id, 'new', true);

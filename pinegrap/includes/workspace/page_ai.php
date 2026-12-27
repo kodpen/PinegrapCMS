@@ -354,6 +354,8 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $
     $by = ws_canvas_ai_by(ws_model_running(), $by);
     $known = implode(', ', array_keys(ws_page_libraries()));
 
+    pg_picture_load();
+
     if ($name === 'make_live_page') {
         $html = $args['html'] ?? null;
         $error = ws_page_html_error($html);

@@ -268,9 +268,10 @@ $output_figures = '
         <tbody>
             <tr><th scope="row" class="fg-secondary fw-normal">' . lang('Net') . '</th><td class="text-end">' . $money($expense['net_amount']) . '</td></tr>
             <tr><th scope="row" class="fg-secondary fw-normal">' . h(erp_tax_label('tax')) . ' ' . h(erp_percent_text((float) $expense['tax_rate'])) . '</th><td class="text-end">' . $money($expense['tax_amount'])
-                . '<div class="small fg-secondary">' . (((int) $expense['tax_deductible'] === 1) ? lang('taken back') : lang('not taken back: counts as cost')) . '</div>'
+                . '<div class="small fg-secondary">' . (((int) $expense['tax_deductible'] === 1) ? lang('taken back') : (erp_on_behalf_marked($expense) ? h(lang('not taken back: the customer pays it back')) : lang('not taken back: counts as cost'))) . '</div>'
                 . (erp_expense_tax_only($expense) ? '<div class="small fg-secondary">' . h(erp_vat_import_label()) . '</div>' : '') . '</td></tr>
-            <tr class="fw-bold"><th scope="row">' . lang('Total') . '</th><td class="text-end">' . $money($expense['total_amount']) . '</td></tr>
+            <tr class="fw-bold"><th scope="row">' . lang('Total') . '</th><td class="text-end">' . $money($expense['total_amount'])
+                . (erp_on_behalf_marked($expense) ? '<div class="small fw-normal fg-secondary">' . h(lang('Paid on the customer\'s behalf')) . '</div>' : '') . '</td></tr>
             ' . ($foreign ? '<tr><th scope="row" class="fg-secondary fw-normal">' . h(lang(array('string' => 'In {var:1}', 'vars' => $base))) . '</th><td class="text-end">' . h(erp_money_out((int) $expense['total_base']))
                 . '<div class="small fg-secondary">' . h(lang(array('string' => 'at {var:1}', 'vars' => erp_fx_rate_text((float) $expense['exchange_rate'])))) . '</div></td></tr>' : '') . '
         </tbody>
@@ -412,7 +413,7 @@ if ($kept !== null) {
                         <input type="hidden" name="id" value="' . $id . '" />
                         <input type="hidden" name="erp_action" value="replace" />
                         <div class="d-flex flex-wrap align-items-center gap-3">
-                            <input class="form-control form-control-sm w-auto flex-fill" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
+                            <input class="form-control form-control-sm w-auto flex-fill min-w-0" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
                             <button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Take the new file in place of this one? The earlier file stays with the expense.')) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Replace') . '</button>
                         </div>
                         <div class="form-text">' . lang('For a blurred picture or the wrong page. The earlier file is not deleted; it stays listed with the expense.') . ' ' . h(lang(array('string' => 'Up to {var:1} MB.', 'vars' => erp_upload_mb_text(erp_upload_max_bytes(ERP_EXPENSE_FILE_MAX_BYTES))))) . '</div>
@@ -430,7 +431,7 @@ if ($kept !== null) {
             <input type="hidden" name="erp_action" value="attach" />
             <label for="receipt_file" class="form-label">' . lang('A picture or a PDF of the receipt') . '</label>
             <div class="d-flex flex-wrap align-items-center gap-3">
-                <input class="form-control form-control-sm w-auto flex-fill" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
+                <input class="form-control form-control-sm w-auto flex-fill min-w-0" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
                 <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-upload" aria-hidden="true"></i>' . lang('Keep') . '</button>
             </div>
             <div class="form-text">' . h(lang(array('string' => 'At most {var:1} MB. On a phone the camera can take it.', 'vars' => erp_upload_mb_text(erp_upload_max_bytes(ERP_EXPENSE_FILE_MAX_BYTES))))) . '</div>

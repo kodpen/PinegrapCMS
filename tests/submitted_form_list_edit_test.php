@@ -126,7 +126,7 @@ function test_submitted_form_complete_is_shared()
 	$list = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 	$complete = substr($list, strpos($list, 'function pg_submitted_form_complete('));
 	$complete = substr($complete, 0, strpos($complete, "\n}\n"));
-	$order = array("['complete']", 'pg_submitted_form_quick_missing(', 'pg_record_revision_before(', "complete = '1'", 'pg_record_revision_after(', 'pg_submitted_form_completed_actions(');
+	$order = array("['complete']", 'pg_submitted_form_complete_missing(', 'pg_record_revision_before(', "complete = '1'", 'pg_record_revision_after(', 'pg_submitted_form_completed_actions(');
 	$last = -1;
 
 	foreach ($order as $call) {

@@ -49,7 +49,7 @@ function api_openapi_operation_description($route) {
 
 	if ($route['scope'] !== '') {
 
-		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . $route['scope'] . ' scope.';
+		$description .= (($description !== '') ? ' ' : '') . 'Requires the ' . implode(' or the ', array_merge(array($route['scope']), isset($route['also_scopes']) ? (array)$route['also_scopes'] : array())) . ' scope.';
 
 	}
 
@@ -60,6 +60,37 @@ function api_openapi_operation_description($route) {
 	}
 
 	return $description;
+
+}
+
+// The headers that say who is shopping, for a storefront route of any verb.
+// Pure.
+function api_openapi_shopper_headers($route) {
+
+	$told = array();
+
+	if (!empty($route['cart_token'])) {
+
+		$told['Pinegrap-Cart-Token'] = array(false, 'The cart_token of POST /storefront/cart, beside the application\'s own credentials: the guest whose cart it is. Not needed with a customer token, which opens the customer\'s own cart. With both, the guest\'s cart becomes the customer\'s and this token ends.');
+		$told['Pinegrap-Customer-Token'] = array(false, 'The customer_token of POST /storefront/customer/sign-in: the customer whose cart it is.');
+
+	}
+
+	if (!empty($route['customer_token'])) {
+
+		$told['Pinegrap-Customer-Token'] = array(true, 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.');
+
+	}
+
+	$headers = array();
+
+	foreach ($told as $name => $header) {
+
+		$headers[] = array('name' => $name, 'in' => 'header', 'required' => $header[0], 'description' => $header[1], 'schema' => array('type' => 'string'));
+
+	}
+
+	return $headers;
 
 }
 
@@ -298,20 +329,8 @@ function api_openapi_build() {
 					'name'        => 'Pinegrap-Shopper-Address',
 					'in'          => 'header',
 					'required'    => false,
-					'description' => 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
+					'description' => ($route['id'] === 'storefront.cart.create') ? 'The shopper\'s own public IP address, one address. Needed with an Idempotency-Key when no customer token is sent: the key counts for this address, so two shoppers behind one address need a key each.' : 'The shopper\'s own IP address. A front end that serves many shoppers from one address sends it on every call; without it all of them share the limits of the address the call came from. One public address, anything else counts as none. It is used for these limits only.',
 					'schema'      => array('type' => 'string', 'maxLength' => 45)
-				);
-
-			}
-
-			if (!empty($route['customer_token'])) {
-
-				$operation['parameters'][] = array(
-					'name'        => 'Pinegrap-Customer-Token',
-					'in'          => 'header',
-					'required'    => true,
-					'description' => 'The customer_token of POST /storefront/customer/sign-in, beside the application\'s own credentials: who is shopping. Without it the answer is 401 customer_token_required.',
-					'schema'      => array('type' => 'string')
 				);
 
 			}
@@ -339,6 +358,12 @@ function api_openapi_build() {
 				);
 
 			}
+
+		}
+
+		foreach (api_openapi_shopper_headers($route) as $header) {
+
+			$operation['parameters'][] = $header;
 
 		}
 
@@ -1089,6 +1114,7 @@ function api_openapi_objects()
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
         'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
+        'OrderAnswerPart' => 'api_order_answer_part_schema',
         'OrderShipment' => 'api_order_shipment_schema',
         'OrderAnswers' => 'api_order_answers_schema',
         'OrderPayment' => 'api_order_payment_schema',
@@ -1274,6 +1300,7 @@ function api_openapi_objects()
         'DesignView'     => 'api_design_view_schema',
         'DesignOutlineItem' => 'api_design_outline_item_schema',
         'DesignProposal' => 'api_design_proposal_schema',
+        'DesignProposalMade' => 'api_design_proposal_made_schema',
         'DesignSearch'   => 'api_design_search_schema',
         'DesignSearchPlace' => 'api_design_search_place_schema',
         'DesignRevision' => 'api_design_revision_schema',
@@ -1297,6 +1324,8 @@ function api_openapi_objects()
         'StorefrontProof' => 'api_storefront_proof_schema',
         'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
+        'StorefrontCart' => 'api_storefront_cart_schema',
+        'StorefrontShippingMethod' => 'api_storefront_shipping_method_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',

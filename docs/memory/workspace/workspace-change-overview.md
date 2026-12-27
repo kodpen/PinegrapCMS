@@ -12,10 +12,12 @@ description: The workspace-change-* files as a whole: which file answers which q
 - Which person reads the values on a card: `workspace-change-readers.md`.
 - With which scope an application is given a name: `workspace-change-scopes.md`.
 - How a card, a decision and an undo call their record: `workspace-change-names.md`; what a channel is told of each field: `workspace-channel-told-changes.md`.
+- Which label names a field, on the card and in an assistant's words: `workspace-change-field-labels.md`.
 - A name that holds a "<": `workspace-change-card-names.md`.
 - A field with no stored value, a late approval: `workspace-change-moves.md`.
 - Weights and sizes: `workspace-change-measures.md`. Text limits against the columns: `workspace-change-text-limits.md`.
 - A repeating calendar event moved to another day: `workspace-change-event-moved.md`.
+- A submitted form marked complete: `workspace-change-form-complete.md`.
 
 ## Where is the code?
 - `includes/workspace/changes.php` (kinds, check, write, card), `change_names.php` (people), `change_scopes.php` (applications), `proposals.php`, `api_proposals.php`, `bulk.php`.

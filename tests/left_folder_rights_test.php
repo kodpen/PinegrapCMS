@@ -80,6 +80,23 @@ function test_left_folder_rights_typed_end()
 	pg_assert_same('error', $typed['dialog']['held']['10000-01-01'][0]);
 }
 
+// The access dialog checks the whole request before its first write.
+function test_left_folder_rights_a_refused_request_writes_nothing()
+{
+	$order = left_folder_rights_test_run()['order'];
+	$refused = array('error: Access denied', 0, '1 2099-01-01');
+
+	foreach (array('', 'public', 'guest', 'registration', 'membership', 'private') as $access) {
+		pg_assert_same($refused, $order['both'][$access], 'the type beside the rights: ' . $access);
+		pg_assert_same(array('success', 1, '1 2099-01-01'), $order['type'][$access], 'the type alone: ' . $access);
+		pg_assert_same(array('success', 1, '2 '), $order['manager'][$access], 'a manager, both: ' . $access);
+	}
+
+	pg_assert_same($refused, $order['rights'], 'the rights alone');
+	pg_assert_same($refused, $order['none'], 'an empty list of rights');
+	pg_assert_same(array('error: Invalid request.', 0, '1 2099-01-01'), $order['unknown'], 'a type that does not exist');
+}
+
 // A new writer of folder rights is added here with where its end date comes
 // from: typed (pg_folder_right_end()), counted (9999-12-30 at the latest) or
 // none.

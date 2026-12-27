@@ -20,14 +20,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The rows' keys in reading order: Claude, Pinegrap AI, Daily digest,
- * Agents, Use by person, MCP servers, Voice, Canvas templates, Assistant jobs
- * in flows. A key is its card's id without pgset-.
+ * Agents, Use by person, MCP servers, Voice, Canvas templates, Changes
+ * without asking, Assistant jobs in flows. A key is its card's id without pgset-.
  *
  * @return string[]
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-assist');
+    return array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
 }
 
 /**
@@ -56,6 +56,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Canvas templates'), 'icon' => 'bi-easel', 'tone' => '');
         case 'ws-assist':
             return array('name' => lang('Assistant jobs in flows'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
+        case 'ws-standing':
+            return array('name' => lang('Changes without asking'), 'icon' => 'bi-check2-circle', 'tone' => 'pg-tone-teal');
         default:
             return array('name' => lang('Use by person'), 'icon' => 'bi-people', 'tone' => 'pg-tone-blue');
     }

@@ -31,6 +31,14 @@ function api_webhook_event_payloads() {
 
 	$order_sample = array('id' => 1042, 'order_number' => '100318');
 
+	// pg_order_tax()
+	$tax = array(
+		'tax_number' => array('string', 'The tax number the order goes by: its own, else its contact\'s; empty for none.'),
+		'tax_office' => array('string', 'The tax office of that number; empty for none.')
+	);
+
+	$tax_sample = array('tax_number' => '1234567890', 'tax_office' => 'Kadıköy');
+
 	$parcels = array(
 		'parcels'               => array('object[]', 'The address\'s numbered parcels: number, carrier (a key, null when not known), carrier_name, tracking_url, status, shipped_at and delivered_at (UTC, null when not known), as GET /orders/{id} gives them.'),
 		'tracking_numbers_text' => array('string', 'The address\'s tracking numbers joined into one text.'),
@@ -259,8 +267,8 @@ function api_webhook_event_payloads() {
 		'order.created' => array(
 			'fields' => $order + array(
 				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
-			),
-			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.')
+			) + $tax,
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.') + $tax_sample
 		),
 
 		'order.status_changed' => array(
@@ -293,11 +301,12 @@ function api_webhook_event_payloads() {
 				'ship_to_id' => array('integer', 'The shipping address whose parcel was checked.'),
 				'wave_id'    => array('integer', 'The pick wave the address was in, 0 for none.'),
 				'packer_id'  => array('integer', 'The user who scanned the last unit.'),
-				'units'      => array('integer', 'The units the address wants.'),
+				'units'      => array('integer', 'The units of this parcel.'),
 				'scanned'    => array('integer', 'The units scanned into the box.'),
-				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.')
+				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.'),
+				'ships_later' => array('integer', 'The units of the address that were not in the shop when the parcel was packed and go in another one, 0 for none.')
 			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array())
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array(), 'ships_later' => 0)
 		),
 
 		'order.pack_short' => array(
@@ -337,7 +346,7 @@ function api_webhook_event_payloads() {
 			'sample' => $return_sample('refunded') + array('amount' => 34900, 'refund_method' => 'driver', 'unclear' => false)
 		),
 
-		'marketplace.order.imported'  => array('fields' => $marketplace, 'sample' => $marketplace_sample('Created')),
+		'marketplace.order.imported'  => array('fields' => $marketplace + $tax, 'sample' => $marketplace_sample('Created') + $tax_sample),
 		'marketplace.order.cancelled' => array('fields' => $marketplace, 'sample' => $marketplace_sample('Cancelled')),
 
 		'marketplace.order.shipped' => array(

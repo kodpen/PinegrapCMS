@@ -25,6 +25,7 @@ foreach (array('fiscal_year', 'numbering', 'numbering_start', 'edoc/service') as
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/' . $erp_fiscal_year_numbers_file . '.php');
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
 /**
@@ -117,8 +118,12 @@ function test_erp_fiscal_year_numbers_of_a_shop_in_january_are_as_before()
 			pg_assert_same(array('shown' => $year, 'row' => $year), erp_number_years($style, $date, 101), $style . ' on ' . $date);
 		}
 
-		pg_assert_same((int) date('Y'), erp_number_years($style, '', 101)['row'], $style . ' without a date is today');
-		pg_assert_same((int) date('Y'), erp_number_years($style, '0000-00-00', 101)['row'], $style . ' with an empty date is today');
+		list($year, $without, $empty) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($style) {
+			return array((int) date('Y'), erp_number_years($style, '', 101)['row'], erp_number_years($style, '0000-00-00', 101)['row']);
+		});
+
+		pg_assert_same($year, $without, $style . ' without a date is today');
+		pg_assert_same($year, $empty, $style . ' with an empty date is today');
 	}
 
 	pg_assert_same(

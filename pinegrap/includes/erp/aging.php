@@ -234,7 +234,7 @@ function erp_aging_open_base($open, $total, $total_base, $step)
  * @param string $direction  'sales' (receivables), 'purchase' (payables) or '' for both
  * @param string $as_of      Y-m-d
  * @param array  $filters    account_id (int), account_ids (int[]), overdue (bool), on_road (bool:
- *                           only those kept from overdue), due_within
+ *                           only those kept from overdue), overdue_or_on_road (bool: both), due_within
  *                           (int days ahead, 0 = off), bucket (key)
  * @return array
  */
@@ -289,6 +289,9 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
             continue;
         }
         if (!empty($filters['on_road']) && ($row['on_road'] === 0)) {
+            continue;
+        }
+        if (!empty($filters['overdue_or_on_road']) && ($days <= 0) && ($row['on_road'] === 0)) {
             continue;
         }
         if (($due_within > 0) && (($days > 0) || (-$days > $due_within))) {
@@ -522,7 +525,8 @@ function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_o
  * @param string $direction   'sales' or 'purchase'
  * @param string $as_of       Y-m-d
  * @param int    $account_id  0 = every account
- * @return array  erp_aging_by_account()
+ * @return array  erp_aging_by_account(), each account with its 'label'
+ *                (erp_aging_labelled())
  */
 function erp_aging_report($direction, $as_of, $account_id = 0)
 {
@@ -535,8 +539,48 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
         }
     }
 
-    return erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of),
+    $folded = erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of),
         erp_held_deposit_sums(erp_held_deposit_rows(array_column($rows, 'account_id'), $direction, erp_aging_as_of($as_of))));
+    $folded['accounts'] = erp_aging_labelled($folded['accounts']);
+
+    return $folded;
+}
+
+/**
+ * The accounts of a report with the name each is shown by: its title, and
+ * for two of them with one name which is which, in the words of the forms'
+ * account lists (erp_account_list_labels()).
+ *
+ * @param array $accounts  erp_aging_by_account()['accounts'], or a part of it
+ * @return array  the same, each with 'label' (plain text)
+ */
+function erp_aging_labelled($accounts)
+{
+    $labels = erp_account_list_labels($accounts);
+    $shared = array();
+
+    foreach ($accounts as $account_id => $account) {
+        if ($labels[$account_id] !== $account['title']) {
+            $shared[] = (int) $account_id;
+        }
+    }
+
+    // Read for the names that repeat alone: most reports have none.
+    if ($shared) {
+        $details = $accounts;
+
+        foreach ((array) db_items("SELECT id, tax_number, city FROM erp_accounts WHERE id IN (" . implode(',', $shared) . ")") as $row) {
+            $details[(int) $row['id']] += array('tax_number' => $row['tax_number'], 'city' => $row['city']);
+        }
+
+        $labels = erp_account_list_labels($details);
+    }
+
+    foreach ($labels as $account_id => $label) {
+        $accounts[$account_id]['label'] = $label;
+    }
+
+    return $accounts;
 }
 
 /**
@@ -624,13 +668,17 @@ function erp_aging_by_account($rows, $unallocated = array(), $deposits = array()
  * @param string $direction  'sales' or 'purchase'
  * @param string $as_of      Y-m-d
  * @param int    $top        How many overdue accounts to list
+ * @param array|null $all    erp_aging_invoices('', $as_of), for a caller that asks for both
+ *                           directions; null reads them
  * @return array  erp_aging_summary_fold()
  */
-function erp_aging_summary($direction, $as_of, $top = 5)
+function erp_aging_summary($direction, $as_of, $top = 5, $all = null)
 {
     // Both directions: a sale and a purchase of one account stand in one
     // ledger, which says what money is unallocated.
-    $all = erp_aging_invoices('', $as_of);
+    if ($all === null) {
+        $all = erp_aging_invoices('', $as_of);
+    }
 
     $account_ids = array_column(array_filter($all, function ($row) use ($direction) {
         return ((string) $row['direction'] === (string) $direction) && ((int) $row['days'] > 0);
@@ -772,7 +820,7 @@ function erp_aging_cash_split(array $tills, $base, $fx)
  * Amounts are written the way the generic invoice export writes them, so a
  * spreadsheet reads both files the same way.
  *
- * @param array $folded  From erp_aging_by_account()
+ * @param array $folded  From erp_aging_report()
  * @return array  ['columns' => [...], 'rows' => [[...], ...]]
  */
 function erp_aging_csv($folded)
@@ -784,9 +832,9 @@ function erp_aging_csv($folded)
     $rows = array();
 
     foreach ($folded['accounts'] as $account) {
-        // The title can come from a storefront billing name: kept as text
+        // The name can come from a storefront billing name: kept as text
         // in a spreadsheet. Amounts are not guarded, they can be negative.
-        $row = array(pg_csv_formula_guard($account['title']), (int) $account['count']);
+        $row = array(pg_csv_formula_guard($account['label']), (int) $account['count']);
         foreach (array_keys($buckets) as $key) {
             $row[] = erp_export_amount($account['buckets'][$key], $profile);
         }

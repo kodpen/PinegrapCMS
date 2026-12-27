@@ -31,8 +31,13 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 $liveform = new liveform('view_order');
+
+// What was answered on each line, its own form's and its parts'.
+$order_forms = pg_order_form_parts($id);
 
 // The payment period, number of payments and start date columns only when
 // the order has a recurring line: otherwise they are three empty cells on
@@ -166,7 +171,7 @@ $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
 $order_type = $row['type'];
 $order_invoice_id = (ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id')) ? (int) $row['erp_invoice_id'] : 0;
-$contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
+$order_tax = pg_order_tax_joined($row);
 // The reverse charge of a VAT id VIES confirmed at checkout ('' for none,
 // and for an order whose every line was delivered in the seller's country).
 $order_vat_row = $row;
@@ -182,7 +187,6 @@ if ($order_vat_note === '') {
 }
 
 $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
-$contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 
 // Read before $row is reused by the later queries. An order put on the
 // customer's account is stored as an offline payment, but no transfer is
@@ -352,17 +356,7 @@ if ($payment_method == 'Credit/Debit Card') {
     
     $expiration_month = $row['expiration_month'];
     $expiration_year = $row['expiration_year'];
-    $card_verification_number = $row['card_verification_number'];
-    
-    // if the card verification number is not already protected,
-    // and the user does not have access to view card data,
-    // then protect it
-    if (
-        (mb_substr($card_verification_number, 0, 1) != '*')
-        && (($user['role'] == 3) && ($user['view_card_data'] == FALSE))
-    ) {
-        $card_verification_number = protect_card_verification_number($card_verification_number);
-    }
+    $card_verification_number = pg_card_verification_number_for_user($row['card_verification_number'], $user);
 }
 // if the billing address has been verified, then output "yes"
 if ($billing_address_verified == '1') {
@@ -686,6 +680,9 @@ $output_order_details = '';
 // The item heading row of the layout without shipping, kept apart so it
 // prints as a <thead> that repeats on every printed page.
 $output_order_details_heading = '';
+// The bundles' components and the gift cards of every line.
+$lines_read = pg_order_view_lines_read($id);
+
 if ($ship_to_exists == true) {
     // get all custom shipping form data for this order
     $query =
@@ -933,7 +930,7 @@ if ($ship_to_exists == true) {
             $shipped_quantity = $order_item['shipped_quantity'];
             $product_id = $order_item['product_id'];
             $short_description = pg_rtl_isolate(h($order_item['short_description']));
-            $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+            $output_contents = pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $order_item['quantity'], false);
 
             // What a bundle was sold with.
             if ($output_contents !== '') {
@@ -1047,10 +1044,7 @@ if ($ship_to_exists == true) {
             $output_gift_cards = '';
             
             // get maximum quantity number, so we can determine how many gift cards there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_gift_cards = $row['number_of_gift_cards'];
+            $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
             
             // if there is a gift card for this order item, then prepare to output gift card data
             if ($number_of_gift_cards > 0) {
@@ -1133,10 +1127,7 @@ if ($ship_to_exists == true) {
             $output_forms = '';
             
             // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
+            $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
             
             // if there is a form for this order item, then prepare to output form
             if ($number_of_forms > 0) {
@@ -1169,6 +1160,19 @@ if ($ship_to_exists == true) {
                 }
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+            }
+
+            // The forms of a bundle's products, after the line's own.
+            foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                $output_forms .=
+                    '<fieldset' . ($output_top_margin ?? '') . '>
+                        <div class="card-header bg-reset border-0 text-uppercase h5 fg-secondary fw-bold">' . h($part_form['legend']) . '</div>
+                        <div style="padding: 0.7em">
+                            <table cellpadding="4" class="order_details table table-bordered w-auto">
+                                ' . get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'print', $part_form['part']) . '
+                            </table>
+                        </div>
+                    </fieldset>' . pg_order_part_without_html($part_form);
             }
             
             $output_form_row = '';
@@ -1323,7 +1327,7 @@ if ($ship_to_exists == true) {
         $recurrence_number = $order_item['recurrence_number'];
         $product_id = $order_item['product_id'];
         $short_description = pg_rtl_isolate(h($order_item['short_description']));
-        $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+        $output_contents = pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $order_item['quantity'], false);
 
         // What a bundle was sold with.
         if ($output_contents !== '') {
@@ -1420,10 +1424,7 @@ if ($ship_to_exists == true) {
         $output_gift_cards = '';
         
         // get maximum quantity number, so we can determine how many gift cards there are for this order item
-        $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-        $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $number_of_gift_cards = $row['number_of_gift_cards'];
+        $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
         
         // if there is a gift card for this order item, then prepare to output gift card data
         if ($number_of_gift_cards > 0) {
@@ -1508,10 +1509,7 @@ if ($ship_to_exists == true) {
         $output_forms = '';
         
         // get maximum quantity number, so we can determine how many product forms there are for this order item
-        $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-        $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $number_of_forms = $row['number_of_forms'];
+        $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
         
         // if there is a form for this order item, then prepare to output form
         if ($number_of_forms > 0) {
@@ -1544,6 +1542,19 @@ if ($ship_to_exists == true) {
             }
 
             $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+        }
+
+        // The forms of a bundle's products, after the line's own.
+        foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+            $output_forms .=
+                '<fieldset' . ($output_top_margin ?? '') . '>
+                    <div class="card-header bg-reset border-0 text-uppercase h5 fg-secondary fw-bold">' . h($part_form['legend']) . '</div>
+                    <div style="padding: 0.7em">
+                        <table cellpadding="4" class="order_details table table-bordered w-auto">
+                            ' . get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'print', $part_form['part']) . '
+                        </table>
+                    </div>
+                </fieldset>' . pg_order_part_without_html($part_form);
         }
         
         $output_form_row = '';
@@ -1830,8 +1841,8 @@ td, th { text-align: right; }
                 ' . ($po_number ? '<div style="margin-top:3px">' . lang('PO Number') . ': ' . h($po_number) . '</div>' : '') . '
                 ' . ($custom_field_1 ? '<div>' . lang('Custom Field') . ' #1: ' . h($custom_field_1) . '</div>' : '') . '
                 ' . ($custom_field_2 ? '<div>' . lang('Custom Field') . ' #2: ' . h($custom_field_2) . '</div>' : '') . '
-                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($contact_tax_number) . '</div>' : '') . '
-                ' . ($contact_tax_office !== '' ? '<div>' . lang('Tax Office') . ': ' . h($contact_tax_office) . '</div>' : '') . '
+                ' . ($order_tax['tax_number'] !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($order_tax['tax_number']) . '</div>' : '') . '
+                ' . ($order_tax['tax_office'] !== '' ? '<div>' . lang('Tax Office') . ': ' . h($order_tax['tax_office']) . '</div>' : '') . '
                 ' . ($order_vat_note !== '' ? '<div style="margin-top:3px">' . h($order_vat_note) . '</div>' : '') . '
             </td>
             ' . ($ship_to_exists && $output_print_shipping !== '' ?

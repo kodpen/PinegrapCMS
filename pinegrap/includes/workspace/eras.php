@@ -63,6 +63,11 @@ function ws_channel_floor($channel_id, $forget = false)
     }
 
     $channel_id = (int) $channel_id;
+    $ahead = ws_row_ahead('channel_floor', $channel_id);
+
+    if ($ahead !== false) {
+        return (int) $ahead;
+    }
 
     if (!isset($cache[$channel_id])) {
         $cache[$channel_id] = (int) db_value("SELECT era_floor FROM ws_channels WHERE id = '" . $channel_id . "'");
@@ -101,6 +106,20 @@ function ws_live_messages_join_sql($channel_column = 'm.channel_id', $message_co
 function ws_message_in_past($message)
 {
     return is_array($message) && ((int) $message['id'] <= ws_channel_floor($message['channel_id']));
+}
+
+/**
+ * Is a message of a person's talk with an assistant before its last New
+ * conversation? Nothing of it is told or opened to an assistant, by its id
+ * neither. An ordinary channel's earlier version is read as before.
+ *
+ * @param array|null $message ws_messages row
+ * @param array|null $channel its channel
+ * @return bool
+ */
+function ws_talk_message_put_away($message, $channel)
+{
+    return is_array($channel) && ws_channel_is_assistant_talk($channel) && ws_message_in_past($message);
 }
 
 /**
@@ -145,11 +164,14 @@ function ws_agent_request_cleared_reason()
  *
  * @param int    $request_id
  * @param string $reason a sentence through lang()
+ * @param bool   $ended  a decision ended it; false for one nobody took up in
+ *                       time, which keeps no closing time, as an app agent's
+ *                       expired request, and which a flow's box may ask again
  * @return bool whether it was open and is now cancelled
  */
-function ws_agent_request_cancel($request_id, $reason)
+function ws_agent_request_cancel($request_id, $reason, $ended = true)
 {
-    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr((string) $reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . time() . "'
+    db("UPDATE ws_ai_requests SET status = 'cancelled', error = '" . e(mb_substr((string) $reason, 0, 250)) . "', ai_state = NULL, answered_at = '" . ($ended ? time() : 0) . "'
         WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')");
 
     if ((int) mysqli_affected_rows(db::$con) <= 0) {

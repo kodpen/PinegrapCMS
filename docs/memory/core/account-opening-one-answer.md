@@ -5,7 +5,7 @@ module: account_opening
 ---
 
 ## What does a form or an order do while the setting is on?
-- `includes/fn/account_opening.php`, loaded by `require_once` where it is asked. The account is opened, the entry or the order belongs to whom it belongs with the setting off, and what it gives is given.
+- `includes/fn/account_opening.php`, loaded by `require_once` where it is asked. The account is opened, the order belongs to whom it belongs with the setting off, and what it gives is given. The form's record names no account until its link is used (`form-record-says-no-account.md`).
 - Nobody is signed in and no cookie is set. The set password link goes by an e-mail of its own after the answer (`pg_account_opening_hand_over()`), never in the sender's copy or the receipt.
 - The session keeps `pg_account_opening_note()` for every address: no address, no account. The page tells it once, as a kiosk's note.
 - The sentence: `pg_account_opening_sentence()`, "If we opened an account for your e-mail address, the link to set your password is in a separate e-mail to that address." In the form's message, the confirmation pages, the sender's copy, the receipt page and the customer's receipt e-mail.

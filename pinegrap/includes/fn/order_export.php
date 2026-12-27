@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -278,7 +279,9 @@ function pg_order_export_ids(array $filter, $order)
  *               (whether there is a recipient), currency (whether the file
  *               names each order's currency), include_tax (whether an order's
  *               prices hold their tax, so the file says which), key_code
- *               (whether an order names its key code), refunded
+ *               (whether an order names its key code), staff_note (whether
+ *               an order has one), tax_number (whether one goes by a tax
+ *               number or a tax office), refunded
  *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
@@ -289,6 +292,8 @@ function pg_order_export_look(array $filter, array $ids)
     $ship_tos = false;
     $include_tax = false;
     $key_code = false;
+    $staff_note = false;
+    $tax_number = false;
     $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
@@ -328,6 +333,18 @@ function pg_order_export_look(array $filter, array $ids)
             $key_code = (bool) array_filter(array_column(db_items("SELECT id, key_code FROM orders WHERE id" . $in . " AND key_code <> '' LIMIT 1"), 'key_code'), 'strlen');
         }
 
+        if (!$staff_note && pg_schema_has('orders', 'staff_note')) {
+            $staff_note = (bool) array_filter(array_column(db_items("SELECT id, staff_note FROM orders WHERE id" . $in . " AND staff_note <> '' LIMIT 1"), 'staff_note'), 'strlen');
+        }
+
+        // Any order that goes by a number or an office (pg_order_tax_joined()).
+        if (!$tax_number) {
+            $tax_number = (bool) array_filter(db_items("SELECT orders.id, " . pg_order_tax_columns_sql() . " FROM orders
+                LEFT JOIN contacts ON orders.contact_id = contacts.id WHERE orders.id" . $in), function ($order) {
+                return implode('', pg_order_tax_joined($order)) !== '';
+            });
+        }
+
         $refunded = $refunded || (bool) pg_order_export_refunded($portion);
     }
 
@@ -338,6 +355,8 @@ function pg_order_export_look(array $filter, array $ids)
         'currency' => $currency,
         'include_tax' => $include_tax,
         'key_code' => $key_code,
+        'staff_note' => $staff_note,
+        'tax_number' => $tax_number,
         'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
@@ -454,12 +473,20 @@ function pg_order_export_orders(array $filter, array $ids)
         $columns[] = 'key_code';
     }
 
+    if (pg_schema_has('orders', 'staff_note')) {
+        $columns[] = 'staff_note';
+    }
+
     // Whether the payment arrived (pg_order_payment_not_arrived()).
     foreach (array('type', 'paid_at') as $column) {
         if (pg_schema_has('orders', $column)) {
             $columns[] = $column;
         }
     }
+
+    // The tax number the order goes by: the contact's columns follow one of
+    // the order's own.
+    $columns[] = 'contact_id, ' . pg_order_tax_columns_sql();
 
     $orders = array_fill_keys($ids, null);
 
@@ -602,7 +629,9 @@ function pg_order_export_tracking(array $filter, array $ids)
 }
 
 /**
- * The answers of several lines' product forms, as rows of the single file.
+ * The answers of several lines' product forms, as rows of the single file:
+ * the line's own form, then under its name that of each product inside a
+ * bundle.
  *
  * @param array  $lines  pg_order_export_lines()
  * @param string $indent the empty cells before the answers
@@ -614,27 +643,40 @@ function pg_order_export_product_forms(array $lines, $indent)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $answers = array();
 
     foreach (db_items(
         "SELECT
             form_data.order_item_id,
+            " . pg_form_data_part_column_sql() . ",
             form_data.quantity_number,
             form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
             form_data.data,
             " . pg_form_answer_text_sql() . ",
-            files.name AS file_name
+            files.name AS file_name,
+            part.id AS part_id, part.name AS part_code, " . pg_order_part_answer_title_sql('part', pg_form_data_part_ready() && pg_order_part_title_ready()) . " AS part_title,
+            " . (pg_schema_has('products', 'recycled') ? 'part.recycled' : '0') . " AS part_recycled
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
+        LEFT JOIN products AS part ON part.id = " . (pg_form_data_part_ready() ? 'form_data.part_product_id' : '0') . "
         WHERE form_data.order_item_id IN (" . implode(',', array_map('intval', array_column($lines, 'id'))) . ")
-        ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
-        $answers[$row['order_item_id']][] = $row;
+        ORDER BY " . pg_form_data_part_order_sql() . "form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
+        $answers[$row['order_item_id']][(int) $row['part_product_id']][] = $row;
     }
 
-    foreach ($answers as $id => $rows) {
-        $answers[$id] = pg_product_form_pieces_csv($rows, $indent);
+    foreach ($answers as $id => $forms) {
+        $answers[$id] = '';
+
+        foreach ($forms as $part => $rows) {
+            $answers[$id] .= (($part > 0) ? pg_order_export_row(array(csv_cell(pg_order_part_form_name(array(
+                    'title' => (string) $rows[0]['part_title'], 'code' => (string) $rows[0]['part_code'],
+                    'gone' => empty($rows[0]['part_id']) || !empty($rows[0]['part_recycled'])), true))), $indent) : '')
+                . pg_product_form_pieces_csv($rows, $indent);
+        }
     }
 
     return $answers;
@@ -711,8 +753,9 @@ function pg_order_export_provider(array $order)
 
 /**
  * The headings of an order's row. The provider, the buyer's note, whether
- * the prices hold their tax and the key code stand after the custom fields,
- * so every other column keeps its place in the file.
+ * the prices hold their tax, the key code and the tax number with its office
+ * stand after the custom fields, so every other column keeps its place in
+ * the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -732,7 +775,9 @@ function pg_order_export_order_headings(array $look)
         array_map('csv_cell', $look['billing']),
         array('payment_provider', 'order_note'),
         !empty($look['include_tax']) ? array('prices_include_tax') : array(),
-        !empty($look['key_code']) ? array('key_code') : array());
+        !empty($look['key_code']) ? array('key_code') : array(),
+        !empty($look['staff_note']) ? array('staff_note') : array(),
+        !empty($look['tax_number']) ? array('tax_number', 'tax_office') : array());
 }
 
 /**
@@ -813,7 +858,9 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
 
     return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])),
         !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array(),
-        !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array());
+        !empty($look['key_code']) ? array(csv_cell($order['key_code'])) : array(),
+        !empty($look['staff_note']) ? array(csv_cell($order['staff_note'])) : array(),
+        !empty($look['tax_number']) ? array_map('csv_cell', array_values(pg_order_tax_joined($order))) : array());
 }
 
 /**

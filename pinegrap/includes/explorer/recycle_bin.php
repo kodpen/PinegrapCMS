@@ -470,6 +470,9 @@ function pg_delete_file_record($file)
 
     pg_cloudflare_note_files(array($file['id']));
     db("DELETE FROM files WHERE id = '" . e($file['id']) . "'");
+
+    pg_picture_load();
+
     pg_file_versions_delete_file($file['id']);
 
     pg_audit_record('delete', 'files', (int) $file['id'], $audit_before);

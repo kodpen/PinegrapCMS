@@ -319,6 +319,8 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
         $doc['layers'][] = array('id' => 'l' . ($i + 1)) + $layer;
     }
 
+    pg_picture_load();
+
     // The document is kept as the file's canvas version, which refuses some
     // documents (a data: address in a text, too long): refused here, before
     // a blank picture is saved that no browser would ever draw.
@@ -436,6 +438,8 @@ function pg_design_ai_picture_precheck($tree, $earlier, $args)
  */
 function pg_design_ai_picture_forget($drawn)
 {
+    pg_picture_load();
+
     pg_picture_drawing_forget((int) ($drawn['file_id'] ?? 0), (string) ($drawn['name'] ?? ''));
 
     if (!empty($drawn['laid'])) {
@@ -520,6 +524,8 @@ function pg_design_ai_picture_draw($user, $page, $tree, $args, $ground = null)
     if ($ground && !$laid) {
         return array('error' => ws_canvas_design3d_lost());
     }
+
+    pg_picture_load();
 
     // Kept as an agent's version: the Artifact Canvas opens it with its
     // layers, and its texts enter the site's translation. A pending one is
@@ -634,6 +640,9 @@ function pg_design_ai_picture_placed_srcs($ops)
 function pg_design_ai_picture_find($name)
 {
     $file = db_item("SELECT files.id, files.timestamp, folder.folder_name FROM files LEFT JOIN folder ON folder.folder_id = files.folder WHERE files.name = '" . e($name) . "' LIMIT 1");
+
+    pg_picture_load();
+
     $newest = ($file && pg_file_versions_ready()) ? pg_file_versions_newest((int) $file['id']) : null;
 
     return $newest ? $file + array('source' => (string) $newest['source'], 'version_no' => (int) $newest['version_no'], 'doc_json' => (string) $newest['doc_json']) : null;
@@ -748,6 +757,8 @@ function pg_design_ai_picture_take($user, $file_id, $version, $picture, $asked =
 
     $refuse = array('ok' => false, 'error' => lang('Invalid request.'));
     $file = db_item("SELECT name, folder FROM files WHERE id = '" . (int) $file_id . "'");
+
+    pg_picture_load();
 
     if (!$file || !pg_file_versions_ready() || (!$asked && !check_edit_access((int) $file['folder']))) {
         return $refuse;

@@ -41,6 +41,7 @@ function test_submitted_form_two_people_sends_its_e_mails_once()
 	pg_assert_contains("AND complete = '0'", $write, 'only an incomplete record is taken');
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
-	$take = strpos($list, 'if (!pg_submitted_form_take_complete($id)) {');
+	$take = strpos($list, '$taken = pg_submitted_form_take_complete($id);');
 	pg_assert_true(($take !== false) && ($take < strpos($list, "pg_submitted_form_completed_actions((int) \$form['page_id']")), 'the list and the designer ask the same');
+	pg_assert_contains("if (\$taken) {\n        pg_form_status_keep(", str_replace("\r\n", "\n", $list), 'and send only what they took');
 }

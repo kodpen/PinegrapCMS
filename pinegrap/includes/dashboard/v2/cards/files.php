@@ -162,6 +162,8 @@ function pg_dashboard_v2_card_files($user, $period, $compare, $parts = array())
 
     $rows = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach (db_items(
         "SELECT files.id, files.name, files.type, files.size, files.timestamp
          FROM files

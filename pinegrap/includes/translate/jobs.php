@@ -56,7 +56,9 @@ function pg_tr_scope_owners($scope)
 
     // One item, opened by its save (pg_tr_owner_auto_saved()).
     if (preg_match('/^(' . implode('|', pg_tr_saved_owner_types()) . '):(\d+)$/', (string) $scope, $m)) {
-        return array(array($m[1], (int) $m[2]));
+        return array_merge(array(array($m[1], (int) $m[2])),
+            // The alt texts of its pictures are read with it.
+            ($m[1] === 'product') ? array(array('product_picture', (int) $m[2])) : array());
     }
 
     // A group of the Translations screen: every owner of its types.

@@ -79,7 +79,8 @@ function pg_email_confirmation_turn($email)
  * Keeps a request in place of an earlier one for the same address. One that
  * is younger than an hour stays.
  *
- * @param string $kind    'sign_up'
+ * @param string $kind    'sign_up', 'address' (a member's new address) or
+ *                        'form_record' (form_record_account.php)
  * @param int    $user_id the account that asks, 0 for a sign-up
  * @param string $email
  * @param array  $data    what the link's page needs

@@ -16,7 +16,7 @@ module: site_push, notify_channels
 - `pg_iys_push()`, after each consent, before its cursor is saved.
 - `erp_accountant_send()`: the monthly run sends while `sent_at` is 0.
 - `erp_overdue_notify_customers()`, after each customer's reminder, and the digest in `erp_overdue_send()` (`includes/erp/notify.php`): `email()` with `queue` sends at once when no mail job runs. The run's claim is a row of `cron_runs`, so it outlives the reconnect.
-- `ws_ai_http()`, after each Pinegrap AI chat call: a slow answer was lost with the idle connection, and a flow's box asked again for hours (`workspace/workspace-flows-ai-box-tries.md`).
+- `ws_ai_http()`, after each chat call of Pinegrap AI or a model assistant: a slow answer was lost with the idle connection, and a flow's box asked again for hours (`workspace/workspace-flows-ai-box-tries.md`). The run holds a file lock beside the named one, which dies with the connection (`workspace/assistant-that-answers.md`).
 - The mail queue, the membership warning and the payment drivers waited before (`database-briefly-unreachable-hunt.md`).
 
 ## What about the campaign job's table lock?

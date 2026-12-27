@@ -706,7 +706,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} mentioned you in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} mentioned you in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-at',
                 'who'   => $actor,
@@ -839,12 +839,13 @@ function ws_inbox_describe($viewer, $row)
         case 'scheduled_notice':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
             $readable = $notice && ((int) $notice['channel_id'] > 0) && ((int) $notice['message_id'] > 0) && ws_can_read_channel($viewer, ws_channel((int) $notice['channel_id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
 
             return array(
                 // A flow's box writes a notice of no action (its text names the
                 // flow).
                 'title' => $notice ? (($notice['name'] !== null) ? (string) $notice['name'] : lang('Flow')) : lang('Scheduled action'),
-                'body'  => $notice ? (string) $notice['text'] : '',
+                'body'  => $notice ? ws_notice_words($viewer, $notice['text']) : '',
                 // With the Workspace off a flow's notice says all it has to
                 // say in the bell and opens nothing: workspace.php is shut.
                 'url'   => !ws_enabled() ? '' : $base . ($readable ? 'workspace.php?channel=' . (int) $notice['channel_id'] . '&message=' . (int) $notice['message_id'] : 'workspace.php'),
@@ -858,7 +859,9 @@ function ws_inbox_describe($viewer, $row)
         case 'flow_finished':
             $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
 
-            return array('body' => $notice ? (string) $notice['text'] : '')
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+
+            return array('body' => $notice ? ws_notice_run_words($viewer, $notice['text'], (int) $row['id']) : '')
                 + (ws_inbox_flow_missed((int) ($row['id'] ?? 0)) ? ws_inbox_flow_missed_line($base) : ws_inbox_flow_run_line(ws_inbox_flow_run((int) ($row['id'] ?? 0)), $base));
 
         // A flow was shared with the person (flow_shares.php): the sentence
@@ -1007,7 +1010,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} asks you in {var:2}', 'vars' => array($asker, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-ui-checks',
                 'who'   => $asker,
@@ -1023,7 +1026,7 @@ function ws_inbox_describe($viewer, $row)
             // An answer from outside names no account; a line that names one
             // is about somebody asked who is gone (gone_work.php).
             if (((string) $row['kind'] === 'approval_answered') && ((int) $row['actor_id'] > 0)) {
-                return ws_gone_approval_describe($row, $base);
+                return ws_gone_approval_describe($viewer, $row, $base);
             }
 
             if (function_exists('ws_approval_inbox_describe')) {
@@ -1117,7 +1120,7 @@ function ws_inbox_describe($viewer, $row)
                 'title' => $place['thread']
                     ? lang(array('string' => '{var:1} asked you to say you read a message in a discussion in {var:2}', 'vars' => array($actor, $channel_name)))
                     : lang(array('string' => '{var:1} asked you to say you read a message in {var:2}', 'vars' => array($actor, $channel_name))),
-                'body'  => $message ? ws_voice_excerpt($viewer, $message, 140) : '',
+                'body'  => $message ? ws_voice_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0], 140) : '',
                 'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
                 'icon'  => 'bi-eye',
                 'who'   => $actor,
@@ -1370,7 +1373,9 @@ function ws_inbox_visible_rows($viewer, $rows)
         }
     }
 
-    if (!empty($hidden)) {
+    // Left out of an answer others read (ws_ai_asker()), a line is still the
+    // person's own, unread.
+    if (!empty($hidden) && !ws_viewer_answers_others($viewer)) {
         db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE read_at = 0 AND id IN (" . implode(',', $hidden) . ")");
 
         // Counted as read in the bell too, so its badge does not keep a
@@ -2152,16 +2157,21 @@ function ws_bell_reader($user_id)
 }
 
 /**
- * The same account as a viewer (ws_viewer()).
+ * The same account as a viewer (ws_viewer()). What an application reads
+ * names a record only with the scope that reads it.
  *
- * @param int $user_id
+ * @param int              $user_id
+ * @param array|null|false $user ws_bell_reader() when the caller has it
  * @return array
  */
-function ws_bell_viewer($user_id)
+function ws_bell_viewer($user_id, $user = false)
 {
-    $user = ws_bell_reader($user_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 
-    return $user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false);
+    $user = ($user === false) ? ws_bell_reader($user_id) : $user;
+
+    return ws_viewer_scoped($user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false),
+        ws_change_reader_scopes());
 }
 
 /**
@@ -2184,7 +2194,7 @@ function ws_bell_lines_ahead($user_id, $inbox_ids, $describe = false)
         $rows[(int) $row['id']] = $row;
     }
 
-    if (!ws_inbox_rows_ahead($reader ? ws_viewer($reader) : ws_rights_for_id($user_id), $rows, $describe)) {
+    if (!ws_inbox_rows_ahead(ws_bell_viewer($user_id, $reader), $rows, $describe)) {
         return false;
     }
 
@@ -2233,6 +2243,8 @@ function ws_bell_describe($inbox_id, $user_id)
         'url'   => $described['url'],
         'kind'  => $kind,
         'icon'  => (string) ($described['icon'] ?? ''),
+        // The row's button when it is not its kind's own, '' otherwise.
+        'button' => (string) ($described['button'] ?? ''),
         'join'  => (string) ($described['join'] ?? ''),
         // A missed call's Call back (ws_call_notice_back_url()).
         'call_back' => (string) ($described['call_back'] ?? ''),
@@ -2271,7 +2283,7 @@ function ws_bell_act_kind($kind, $run_status = '')
 /**
  * The in-place action of a bell row, offered only when the reader may run
  * it: the dry-run checks of the actions it calls (ws_approval_decide_check(),
- * ws_flow_step_mend_check(), ws_task_set_status_check()), so the row never
+ * ws_flow_run_mend_refusal(), ws_task_set_status_check()), so the row never
  * shows a button the action would refuse. An approval that asks for an
  * answer is approved where it was asked, not from the bell.
  *
@@ -2288,12 +2300,20 @@ function ws_bell_act($viewer, $row)
     if ($kind === 'flow_finished') {
         $known = ws_inbox_flow_run((int) $row['id']);
         // A run that did not fail offers nothing: it is not read whole.
-        $run = (is_array($known) && (ws_bell_act_kind($kind, (string) $known['status']) !== '')) ? ws_flow_run((int) $known['id']) : null;
+        $failed = is_array($known) && (ws_bell_act_kind($kind, (string) $known['status']) !== '');
+        $brief = $failed ? ws_row_ahead('flow_run_brief', $known['id']) : null;
+        $run = ($failed && ($brief === false)) ? ws_flow_run((int) $known['id']) : $brief;
     }
 
     switch (ws_bell_act_kind($kind, is_array($run) ? (string) $run['status'] : '')) {
         case 'approve':
             $approval = ws_approval_of_message((int) ($row['message_id'] ?? 0));
+
+            // A closed request is told apart here: the check would read who
+            // closed it, for words this row does not show.
+            if ($approval && (((int) $approval['closed_at'] > 0) || ws_approval_due($approval, time()))) {
+                return null;
+            }
 
             if (!$approval || !ws_approval_decide_check($viewer, $approval, 'approve', '')['ok']) {
                 return null;
@@ -2302,9 +2322,14 @@ function ws_bell_act($viewer, $row)
             return array('kind' => 'approve', 'approval_id' => (int) $approval['id']);
 
         case 'retry':
-            $step = db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $step = ws_row_ahead('flow_run_failed', $run['id']);
+            $step = ($step !== false) ? $step : db_item("SELECT node_id FROM ws_flow_run_steps WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY id DESC LIMIT 1");
+            $flow = ws_row_ahead('flow_brief', $run['flow_id']);
+            $flow = ($flow !== false) ? $flow : ws_flow((int) $run['flow_id']);
 
-            if (!is_array($step) || !ws_flow_step_mend_check($viewer, $run, (string) $step['node_id'])['ok']) {
+            // A box that failed in a run that failed: all that is left of
+            // ws_flow_step_mend_check() is who asks. Its owner alone may.
+            if (!is_array($step) || !is_array($flow) || ((int) $flow['owner_id'] !== (int) $viewer['id']) || ws_flow_run_mend_refusal($viewer, $flow, $run)) {
                 return null;
             }
 

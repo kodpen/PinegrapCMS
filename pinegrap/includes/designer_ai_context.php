@@ -72,7 +72,7 @@ function pg_design_ai_context_tool_kind($name)
         return 'recipes';
     }
 
-    if (in_array($name, array('read_page', 'list_pages', 'find_text'), true) || (strpos($name, 'read_') === 0)) {
+    if (in_array($name, array('read_page', 'list_pages', 'find_text', 'check_design'), true) || (strpos($name, 'read_') === 0)) {
         return 'pages';
     }
 

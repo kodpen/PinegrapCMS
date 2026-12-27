@@ -397,6 +397,8 @@ function pg_drawing_3d_loop_put($id, $bytes, $type, $stem, $folder, $user, $stil
         return array('id' => (int) $row['id'], 'name' => $row['name'], 'url' => PATH . encode_url_path($row['name']));
     }
 
+    pg_picture_load();
+
     $write = function ($name, $bytes, $type) use ($folder, $user) {
         if (pg_upload_name_blocked($name) || !pg_image_editor_put(FILE_DIRECTORY_PATH . '/' . $name, $bytes)) {
             return 0;

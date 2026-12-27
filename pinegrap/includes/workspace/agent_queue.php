@@ -26,6 +26,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_AGENT_KNOCK_CONNECT_TIMEOUT', 5);
 define('WS_AGENT_KNOCK_TIMEOUT', 10);
 
+// The most of a push door's answer that is read, in bytes: only its start is
+// ever shown, and the address may be one the agent gave.
+define('WS_AGENT_KNOCK_ANSWER_MAX', 65536);
+
 /**
  * The value ws_ai_requests.agent holds for a registry agent's request. Pure.
  *
@@ -799,10 +803,11 @@ function ws_agent_asker_named($app_id, $tags, $app_name)
 /**
  * The asking application of a request, named, or null when a person asked.
  *
- * @param array $row ws_ai_requests
+ * @param array      $row  ws_ai_requests
+ * @param array|null $apps id => name of the applications, when read for a list
  * @return array|null app_id, handle, name
  */
-function ws_agent_request_asker_app($row)
+function ws_agent_request_asker_app($row, $apps = null)
 {
     $app_id = ((int) ($row['message_id'] ?? 0) > 0) ? ws_agent_asker_app(ws_message($row['message_id'])) : 0;
 
@@ -811,7 +816,7 @@ function ws_agent_request_asker_app($row)
     }
 
     return ws_agent_asker_named($app_id, function_exists('ws_agent_tags') ? ws_agent_tags() : array(),
-        (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'"));
+        ($apps === null) ? (string) db_value("SELECT name FROM api_apps WHERE id = '" . $app_id . "'") : (string) ($apps[$app_id] ?? ''));
 }
 
 /**
@@ -891,6 +896,59 @@ function ws_agent_answer_text($text, $requested_by, $plain)
    --------------------------------------------------------------------------- */
 
 /**
+ * One POST to a push door's address, for a knock and for the trial knock of
+ * a door an agent sets. The address is checked on every call and cURL is
+ * pinned to the one that was checked, so a name that leads into the site's
+ * own network, now or later, is not called; no redirect is followed.
+ *
+ * @param string   $url
+ * @param string   $body
+ * @param string[] $headers
+ * @return array status (0 for no answer), body, error (a sentence, '' when the door answered)
+ */
+function ws_agent_door_call($url, $body, $headers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
+    if (!function_exists('curl_init')) {
+        return array('status' => 0, 'body' => '', 'error' => lang('This server cannot make outgoing HTTPS requests (cURL is missing).'));
+    }
+
+    return ws_agent_door_call_outcome(pg_curl_run('POST', (string) $url, array(
+        'body'            => (string) $body,
+        'headers'         => $headers,
+        'connect_timeout' => WS_AGENT_KNOCK_CONNECT_TIMEOUT,
+        'timeout'         => WS_AGENT_KNOCK_TIMEOUT,
+        'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (workspace-agent)',
+        'check_address'   => true,
+        'cap'             => WS_AGENT_KNOCK_ANSWER_MAX,
+    )));
+}
+
+/**
+ * What a call of a push door came to. An answer cut at the most that is read
+ * is still an answer; an address refused before the call has no cURL error
+ * number and its reason in error. Pure but for lang().
+ *
+ * @param array $answer pg_curl_run()
+ * @return array status, body, error
+ */
+function ws_agent_door_call_outcome($answer)
+{
+    if ((int) ($answer['capped_status'] ?? 0) > 0) {
+        return array('status' => (int) $answer['capped_status'], 'body' => '', 'error' => '');
+    }
+
+    if (((int) $answer['errno'] !== 0) || ((int) $answer['status'] === 0)) {
+        $reason = ((int) $answer['errno'] !== 0) ? (string) $answer['error'] : lang((string) $answer['error']);
+
+        return array('status' => 0, 'body' => '', 'error' => lang(array('string' => 'The push door could not be reached: {var:1}', 'vars' => mb_substr($reason, 0, 150))));
+    }
+
+    return array('status' => (int) $answer['status'], 'body' => (string) $answer['body'], 'error' => '');
+}
+
+/**
  * Knocks an agent's push door for a request: the ids and the site's address,
  * in the form the door's address takes (ws_agent_knock_request()). The outcome goes on the agent's row; a
  * failure is tried again by ws_agent_knocks_retry().
@@ -916,21 +974,12 @@ function ws_agent_knock($agent, $request_id)
 
     if (ws_agent_door_problem('push', (string) $agent['door_url']) !== '') {
         $error = lang('The push door has no valid https address.');
-    } elseif (!function_exists('curl_init')) {
-        $error = lang('This server cannot make outgoing HTTPS requests (cURL is missing).');
     } else {
-        $answer = pg_curl_run('POST', (string) $agent['door_url'], array(
-            'body'            => $knock['body'],
-            'headers'         => $knock['headers'],
-            'connect_timeout' => WS_AGENT_KNOCK_CONNECT_TIMEOUT,
-            'timeout'         => WS_AGENT_KNOCK_TIMEOUT,
-            'user_agent'      => 'Pinegrap/' . (defined('VERSION') ? VERSION : '') . ' (workspace-agent)',
-        ));
+        $answer = ws_agent_door_call((string) $agent['door_url'], $knock['body'], $knock['headers']);
+        $error = $answer['error'];
 
-        if ((int) $answer['errno'] !== 0) {
-            $error = lang(array('string' => 'The push door could not be reached: {var:1}', 'vars' => mb_substr((string) $answer['error'], 0, 150)));
-        } elseif (((int) $answer['status'] < 200) || ((int) $answer['status'] >= 300)) {
-            $error = ws_agent_knock_refusal((int) $answer['status'], (string) ($answer['body'] ?? ''), $knock['routine']);
+        if (($error === '') && (($answer['status'] < 200) || ($answer['status'] >= 300))) {
+            $error = ws_agent_knock_refusal($answer['status'], $answer['body'], $knock['routine']);
         }
     }
 
@@ -1583,7 +1632,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $message = ws_message($row['message_id']);
 
         if ($message && ((int) $message['deleted_at'] === 0)) {
-            $request = ws_plain_text($asker, (string) $message['body']);
+            $request = ws_plain_text($asker, (string) ws_rows_as_read($asker, array($message))[0]['body']);
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
         }
 
@@ -1643,13 +1692,18 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines);
+        $lines = array_merge($lines, $voice_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {
         $lines[] = '';
         $lines = array_merge($lines, $answered_lines);
     }
+
+    // The open polls among these messages the agent may vote in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $asking_ids = !empty($waited) ? array_column($waited, 'message_id') : ($asking ? array((int) $asking['id']) : array());
+    $lines = array_merge($lines, ws_poll_agent_brief_lines(ws_poll_agent_open($agent, $asking_ids)));
 
     // Asked from a talk line written with "Think deeply" on
     // (assistant_talk_think.php).

@@ -52,6 +52,21 @@ function pg_audience_ready()
 }
 
 /**
+ * The site's name for a contact's membership number, for a panel list. A new
+ * site is set up with the English "Member ID" in its settings: that one, or
+ * none, is said in the panel's language. Pure but for the translation.
+ *
+ * @param mixed $label MEMBER_ID_LABEL
+ * @return string
+ */
+function pg_member_id_label($label)
+{
+    $label = is_string($label) ? trim($label) : '';
+
+    return (($label === '') || ($label === 'Member ID')) ? lang('Member ID') : $label;
+}
+
+/**
  * The contact columns the "Contact field" condition may read, named as the
  * contact form names them: contacts.title is the job title, member_id
  * carries the site's own member ID label.
@@ -60,8 +75,6 @@ function pg_audience_ready()
  */
 function pg_audience_contact_fields()
 {
-    $member_id_label = (defined('MEMBER_ID_LABEL') && is_string(MEMBER_ID_LABEL)) ? trim(MEMBER_ID_LABEL) : '';
-
     return array(
         'company' => lang('Company'),
         'title' => lang('Job Title'),
@@ -72,7 +85,7 @@ function pg_audience_contact_fields()
         'home_zip_code' => lang('Home Zip Code'),
         'salutation' => lang('Salutation'),
         'website' => lang('Website'),
-        'member_id' => ($member_id_label !== '') ? $member_id_label : lang('Member ID'),
+        'member_id' => pg_member_id_label(defined('MEMBER_ID_LABEL') ? MEMBER_ID_LABEL : ''),
     );
 }
 
@@ -592,6 +605,10 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
     // A finished order: a cart is no purchase and a cancelled order is none
     // either, as customer value and customer rhythm read them.
     $complete = "orders.status IN ('complete', 'exported') AND orders.contact_id <> 0";
+    // An order that follows another is no purchase more: how many and how
+    // lately leave it out, the amount spent and the products do not.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $sales = $complete . pg_order_own_sale_sql();
 
     switch ($c['key']) {
         case 'country':
@@ -666,7 +683,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return "(" . $member . " AND contacts.expiration_date >= ? AND contacts.expiration_date <= ?)";
 
         case 'customer':
-            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete, $op === 'yes', array(), $params);
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $sales, $op === 'yes', array(), $params);
 
         case 'order_count':
         case 'order_total':
@@ -674,7 +691,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             // base units at its rate (includes/fn/order_currency.php), less
             // what was refunded, as the Customers Report counts it.
             $measure = ($c['key'] === 'order_count') ? 'COUNT(*)' : 'SUM(' . pg_order_base_sql(pg_customer_value_order_amount_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . ')';
-            $grouped = "SELECT orders.contact_id FROM orders WHERE " . $complete . " GROUP BY orders.contact_id HAVING " . $measure;
+            $grouped = "SELECT orders.contact_id FROM orders WHERE " . (($c['key'] === 'order_count') ? $sales : $complete) . " GROUP BY orders.contact_id HAVING " . $measure;
 
             if ($op === 'gte') {
                 if ($value === 0) {
@@ -699,7 +716,7 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return pg_audience_sql_in($grouped . ' > ?', false);
 
         case 'last_order':
-            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $complete . " AND orders.order_date >= ?", $op === 'within', array($since), $params);
+            return pg_audience_sql_did("SELECT orders.contact_id FROM orders WHERE " . $sales . " AND orders.order_date >= ?", $op === 'within', array($since), $params);
 
         case 'bought_product':
         case 'bought_product_group':

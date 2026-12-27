@@ -14,7 +14,7 @@ module: picker
 
 ## What happens to a stored page the list used to keep?
 - The `keep` arguments went (`keep_page_id`, `$keep_next_page_id`, the short link form's `keep.page_id`): the field shows the stored page however it is (archived, binned, a role 3 user's closed folder, gone) and posts it unchanged (`page-form-page-fields.md`, `picker-field.md`). The saves keep their checks (`commerce/short-link-recycle-bin.md`).
-- The File Manager window caches the product lists only; a link with a page always asks for its own fields (`shortLinkTargetMissing()`).
+- The File Manager window caches the product group list, and the product list of a short catalogue (`product-choice-search.md`); a link with a page always asks for its own fields (`shortLinkTargetMissing()`).
 
 - Product builder Custom Form (`page_custom_form`) and e-mail campaign profile Custom Form (`page_form`) and Page (`page_view`), #8824. Their hidden inputs carry `collapse-if-selected` and `data-bs-target` through `value_attributes`: `backend.src.js` opens and closes the section for `input.collapse-if-selected` as for a select. The Body Preview frame loads `data-base` plus the picked name; the Custom Form's fields are read from `input[name="submit_form_custom_form_page_id"]`.
 - New campaign's Page (`page_view`, MA5b #9426; `campaign-content-step.md`).

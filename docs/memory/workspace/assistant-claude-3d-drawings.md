@@ -5,9 +5,9 @@ description: Claude draws in 3D on the open Artifact Canvas, a talk's design and
 
 ## What can a person ask of Claude?
 - The same as of Pinegrap AI in the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the price on its tag" (`assistant-canvas-3d-drawings.md`). Claude reads the guide, draws drafts, looks at them and places one; the full size follows by itself and "Undo" takes it back.
-- For a request of a talk, from an open canvas or not; a design of the talk by `message_id` (`assistant-design-3d-drawings.md`). In a channel: `api/api-3d-channel-canvas.md`.
+- For a request of a talk, from an open canvas or not; a design of the talk by `message_id` (`assistant-design-3d-drawings.md`). In a channel: `api/api-3d-channel-canvas.md`; for a page in the Studio: `designer/studio-assistant-3d-drawings.md`.
 
-## Which routes are there? (`includes/workspace/api_claude_drawing3d.php`)
+## Which routes are there? (`api_claude_drawing3d.php`, `…_answers.php`)
 - `GET /workspace/claude/requests/{id}/3d-guide`: `text`, the guide with the two nearest examples; `part=movement`; `layer` (a layer or d1): its `scene` and places.
 - `POST …/3d-drafts`: `as` with `scene`, or `from` with `change`; `turning` and `seconds` as in `draw_3d` (every field of the tool is a field of the route, held by a test); `scene` and `change` are JSON written as a text, since an empty `{}` read as JSON becomes `[]` and is refused. One call answers the name (d1), `n`, the things' places, free sides, `room`, `notes` and the picture's address. `state` running: sent again with `from` alone.
 - `GET …/3d-drafts/{n}/picture`: the draft's look, a JPEG of at most 1024 px, `Cache-Control: private, no-store`.

@@ -57,7 +57,7 @@ function workspace_change_scopes_test_no_record()
 {
 	return array(
 		// Amounts, sizes, places and counts.
-		'minimum_quantity', 'maximum_quantity', 'default_quantity', 'quantity', 'reward_points', 'bundle_discount_bp', 'primary_weight_points',
+		'minimum_quantity', 'maximum_quantity', 'maximum_quantity_scope', 'maximum_quantity_days', 'default_quantity', 'quantity', 'reward_points', 'bundle_discount_bp', 'primary_weight_points',
 		'secondary_weight_points', 'preparation_time', 'start_days', 'number_of_payments', 'form_label_column_width', 'handling_days', 'transit_days',
 		'transit_adjustment_days', 'sort_order', 'days', 'transition_duration', 'interval', 'width', 'height', 'delay', 'frequency', 'open_scroll',
 		'estimate_minutes', 'remind_minutes', 'minutes', 'work_limit', 'todo_limit', 'doing_limit', 'waiting_limit', 'decimals', 'color', 'position',
@@ -161,7 +161,8 @@ function test_workspace_change_scopes_every_value()
 {
 	$all = workspace_change_scopes_test_all();
 	$known = ws_change_named_kinds();
-	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'));
+	$samples = array('market_prices' => array(41 => 1250), 'sale_values' => array(array('form_field_id' => 41, 'value' => 'x')), 'lines' => array('41 x 2'),
+		'record_files' => array('cover' => array('id' => 41, 'name' => 'a.jpg')), 'page_picture' => array('tags' => array(array('name' => 'og:image', 'content' => 'https://example.com/a.jpg')), 'file' => 41, 'name' => 'a.jpg'));
 
 	foreach (workspace_change_scopes_test_kinds() as $type => $entry) {
 		foreach ($entry['fields'] as $name => $field) {

@@ -101,6 +101,13 @@ function api_file_select() {
 // smaller on the way in. It is kept nowhere, so every other answer says null.
 function api_file_present($row, $shrunk = null) {
 
+	// A list reads the kinds of its page at once (api_files_present_rows()).
+	if (!array_key_exists('artifact_kind', $row)) {
+
+		$row = api_files_with_artifacts(array($row))[0];
+
+	}
+
 	return array(
 		'id'          => (int)$row['id'],
 		'name'        => $row['name'],
@@ -118,8 +125,79 @@ function api_file_present($row, $shrunk = null) {
 		// only a designer or an administrator may remove one.
 		'design'      => ((int)$row['design'] === 1),
 		'uploaded_at'      => api_time($row['timestamp']),
-		'uploaded_at_unix' => (int)$row['timestamp']
+		'uploaded_at_unix' => (int)$row['timestamp'],
+		// Made in the Artifact Canvas: its kind, and the panel's address that
+		// opens it there, where the panel asks the reader's own rights.
+		'artifact'      => ($row['artifact_kind'] !== null),
+		'artifact_kind' => $row['artifact_kind'],
+		'canvas_url'    => ($row['artifact_kind'] === null) ? null
+			: URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int)$row['id'] . '&canvas=1'
 	);
+
+}
+
+// The rows with artifact_kind on each: the kind, or null for a file that is
+// no artifact. One query for all of them.
+function api_files_with_artifacts($rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+
+	$kinds = pg_artifact_kinds_of(array_column($rows, 'id'));
+
+	foreach ($rows as $index => $row) {
+
+		$rows[$index]['artifact_kind'] = isset($kinds[(int)$row['id']]) ? $kinds[(int)$row['id']] : null;
+
+	}
+
+	return $rows;
+
+}
+
+// One page of the list, as it is answered.
+function api_files_present_rows($rows) {
+
+	$out = array();
+
+	foreach (api_files_with_artifacts($rows) as $row) {
+
+		$out[] = api_file_present($row);
+
+	}
+
+	return $out;
+
+}
+
+// The conditions of the artifact and artifact_kind filters, as the File
+// Manager's Artifacts view reads them (includes/fn/explorer_artifacts.php).
+function api_files_artifact_where($params) {
+
+	$where = array();
+
+	if (!isset($params['artifact']) && !isset($params['artifact_kind'])) {
+
+		return $where;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/explorer_artifacts.php');
+
+	if (isset($params['artifact'])) {
+
+		$artifacts = pg_artifacts_where_sql('files.id');
+
+		$where[] = $params['artifact'] ? $artifacts : 'NOT (' . $artifacts . ')';
+
+	}
+
+	if (isset($params['artifact_kind'])) {
+
+		$where[] = pg_artifacts_where_sql('files.id', $params['artifact_kind']);
+
+	}
+
+	return $where;
 
 }
 
@@ -173,6 +251,8 @@ function api_files_list($params) {
 		$where[] = "(files.name LIKE '%" . $term . "%' OR files.description LIKE '%" . $term . "%')";
 
 	}
+
+	$where = array_merge($where, api_files_artifact_where($params));
 
 	$cursor_clause = '';
 
@@ -229,15 +309,7 @@ function api_files_list($params) {
 
 	}
 
-	$out = array();
-
-	foreach ($rows as $row) {
-
-		$out[] = api_file_present($row);
-
-	}
-
-	api_ok_list($out, $limit, $next_cursor, $total);
+	api_ok_list(api_files_present_rows($rows), $limit, $next_cursor, $total);
 
 }
 
@@ -1040,7 +1112,10 @@ function api_file_schema() {
 		'shrunk'      => 'boolean?',
 		'design'      => 'boolean',
 		'uploaded_at'      => 'datetime?',
-		'uploaded_at_unix' => 'integer'
+		'uploaded_at_unix' => 'integer',
+		'artifact'      => 'boolean',
+		'artifact_kind' => 'string?',
+		'canvas_url'    => 'string?'
 	);
 
 }

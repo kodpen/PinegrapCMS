@@ -51,7 +51,8 @@
     // the File Manager's own: only on a file the person may edit (facts.edit),
     // greyed on a picture kept as an address. Optimize turns into the
     // inactive "Optimized" once done; Scale down shows only above the shop's
-    // ceiling. The phone sheet adds the two moves where there is room.
+    // ceiling. The phone sheet adds the two moves where there is room. Alt
+    // text is on a product's pictures alone (facts.alts).
     function entries(facts, place, phone, ceiling) {
         var state = (facts && facts.state) || 'file';
         var index = place.index || 0;
@@ -72,6 +73,10 @@
 
         if (state !== 'gone') {
             out.push('view');
+        }
+
+        if (facts && facts.alts) {
+            out.push('alt');
         }
 
         if (state === 'address') {
@@ -177,6 +182,12 @@
         return (!sw || (sw.checked && !sw.disabled)) ? 'product' : '';
     }
 
+    /* What a tile posts of its alt text: '' while it stands as the screen
+       was opened with it, so a save changes only the texts changed here. */
+    function altPosted(name, alt, was) {
+        return (alt === was) ? '' : JSON.stringify({ name: name, alt: alt });
+    }
+
     /* A variant row's strip on the product screen: the names of its
        pictures in order, the first its cover. Each returns a new list. */
 
@@ -245,7 +256,7 @@
     }
 
     var pure = {
-        kindLabel: kindLabel, entries: entries, engineTypes: ENGINE_TYPES, factsLine: factsLine, said: said, uploadProfile: uploadProfile,
+        kindLabel: kindLabel, entries: entries, engineTypes: ENGINE_TYPES, factsLine: factsLine, said: said, uploadProfile: uploadProfile, altPosted: altPosted,
         variantMove: variantMove, variantToggle: variantToggle, variantBring: variantBring, variantSheet: variantSheet
     };
     var doc = root.document;
@@ -262,6 +273,7 @@
         earlier: 'bi-arrow-left',
         later: 'bi-arrow-right',
         view: 'bi-eye',
+        alt: 'bi-card-text',
         replace: 'bi-arrow-left-right',
         files: 'bi-folder2-open',
         remove: 'bi-x-lg',
@@ -303,6 +315,8 @@
             type: tile.getAttribute('data-pg-type') || '',
             optimized: tile.getAttribute('data-pg-opt') === '1',
             edit: tile.getAttribute('data-pg-edit') === '1',
+            alts: tile.hasAttribute('data-pg-alt'),
+            alt: tile.getAttribute('data-pg-alt') || '',
             name: name,
             host: host
         };
@@ -324,7 +338,7 @@
 
         doc.removeEventListener('pointerdown', outside, true);
         root.removeEventListener('keydown', keys, true);
-        root.removeEventListener('resize', closeQuietly);
+        root.removeEventListener('resize', closeOnResize);
         root.removeEventListener('scroll', closeOnScroll, true);
 
         was.menu.remove();
@@ -340,8 +354,11 @@
         }
     }
 
-    function closeQuietly() {
-        close(false);
+    // A phone's keyboard resizes the screen as it opens for a text field.
+    function closeOnResize() {
+        if (current && !(current.field && current.phone)) {
+            close(false);
+        }
     }
 
     // A scroll inside the menu (a long sheet) keeps it open.
@@ -363,6 +380,11 @@
             return;
         }
 
+        // The keys that write and move the caret stay the field's.
+        if (current.field && ['Escape', 'Tab'].indexOf(event.key) === -1) {
+            return;
+        }
+
         var list = items();
         var at = list.indexOf(doc.activeElement);
         var to = -1;
@@ -374,6 +396,11 @@
                 close(true);
                 return;
             case 'Tab':
+                // From the text to its button and back; past either the
+                // focus goes to the opener.
+                if (current.field && list[at + (event.shiftKey ? -1 : 1)]) {
+                    return;
+                }
                 // A sheet gives the focus back to its plus, so the next Tab
                 // goes on along the variant row.
                 if (current.sheet) {
@@ -477,7 +504,7 @@
 
             var words = (key === 'scale') ? label(key).replace('{px}', opts.ceiling || 0) : label(key);
             var inner = '<i class="bi ' + ICONS[key] + '" aria-hidden="true"></i><span>' + esc(words) + '</span>'
-                + ((key === 'optimize' && !greyed) ? '<span class="pg-pics-menu-note">' + esc(label('not_yet')) + '</span>' : '');
+                + (((key === 'optimize' && !greyed) || (key === 'alt' && !facts.alt)) ? '<span class="pg-pics-menu-note">' + esc(label('not_yet')) + '</span>' : '');
 
             // Opened beside the product screen, so nothing typed on it is lost.
             if (key === 'files' || (key === 'edit' && !greyed)) {
@@ -543,7 +570,7 @@
         // On the window's capture phase: Bootstrap binds its .menu keys on
         // the document's, and would move the focus a second time.
         root.addEventListener('keydown', keys, true);
-        root.addEventListener('resize', closeQuietly);
+        root.addEventListener('resize', closeOnResize);
         root.addEventListener('scroll', closeOnScroll, true);
 
         var first = menu.querySelector('.menu-item');
@@ -664,7 +691,7 @@
 
         doc.addEventListener('pointerdown', outside, true);
         root.addEventListener('keydown', keys, true);
-        root.addEventListener('resize', closeQuietly);
+        root.addEventListener('resize', closeOnResize);
         root.addEventListener('scroll', closeOnScroll, true);
 
         var first = (opts.one && menu.querySelector('.is-on')) || menu.querySelector('[data-pg-sheet-item]');
@@ -674,5 +701,72 @@
         }
     }
 
-    root.pgPicsMenu = { pure: pure, open: open, sheet: sheet, close: close, readFacts: readFacts };
+    /**
+     * Opens a picture's alt text in a sheet of its own.
+     *
+     * opts: opener (the tile's dots), tile, name (the line under the title),
+     * value, max (letters), label(key) ('alt', 'alt_help', 'alt_done') and
+     * change(value), called as it is typed, so closing it in any way keeps it.
+     */
+    function text(opts) {
+        close(false);
+
+        var phone = !!(root.matchMedia && root.matchMedia('(max-width: 575.98px)').matches);
+        var menu = doc.createElement('div');
+        var scrim = null;
+
+        menu.className = 'menu show pg-pics-menu pg-pics-vsheet' + (phone ? ' pg-pics-menu-sheet' : '');
+        menu.setAttribute('role', 'dialog');
+        menu.setAttribute('aria-label', opts.label('alt') + ': ' + opts.name);
+        menu.innerHTML = '<h3 class="pg-title-status pg-pics-vsheet-title">' + esc(opts.label('alt')) + '</h3>'
+            + '<p class="pg-pics-vsheet-sub text-break">' + esc(opts.name) + '</p>'
+            + '<textarea class="pg-input" rows="3" maxlength="' + opts.max + '" data-pg-sheet-item aria-label="' + esc(opts.label('alt')) + '" aria-describedby="pg_pics_alt_help"></textarea>'
+            + '<p class="pg-field-help mb-0" id="pg_pics_alt_help">' + esc(opts.label('alt_help')) + '</p>'
+            + '<div class="pg-pics-vsheet-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item>' + esc(opts.label('alt_done')) + '</button></div>';
+
+        if (phone) {
+            scrim = doc.createElement('div');
+            scrim.className = 'pg-pics-menu-scrim';
+            doc.body.appendChild(scrim);
+            doc.documentElement.classList.add('pg-pics-menu-open');
+        }
+
+        doc.body.appendChild(menu);
+
+        if (!phone) {
+            place(menu, opts.opener, null);
+        }
+
+        current = { menu: menu, scrim: scrim, tile: opts.tile, opener: opts.opener, phone: phone, sheet: true, field: true };
+        opts.tile.classList.add('is-menu');
+        opts.opener.setAttribute('aria-expanded', 'true');
+
+        var field = menu.querySelector('textarea');
+
+        field.value = opts.value;
+        field.addEventListener('input', function () {
+            opts.change(field.value);
+        });
+        // One line is stored: Enter is done, but for the one that ends a
+        // word of an input method.
+        field.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' && !event.isComposing) {
+                event.preventDefault();
+                close(true);
+            }
+        });
+        menu.querySelector('button').addEventListener('click', function () {
+            close(true);
+        });
+
+        doc.addEventListener('pointerdown', outside, true);
+        root.addEventListener('keydown', keys, true);
+        root.addEventListener('resize', closeOnResize);
+        root.addEventListener('scroll', closeOnScroll, true);
+
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+    }
+
+    root.pgPicsMenu = { pure: pure, open: open, sheet: sheet, text: text, close: close, readFacts: readFacts };
 }(typeof window !== 'undefined' ? window : this));

@@ -8,7 +8,7 @@ description: Which dates an ERP bank statement may be written in: with separator
 - 20260923 is a date only where the row has no other date. Croatian names are left out: listopad is October there and November in Polish and Czech, as which it is read.
 
 ## What decides day, month or year first?
-- The whole column: [[erp-bank-statement-column-guess]].
+- The whole column, and what holds dates with points: [[erp-bank-statement-column-guess]].
 
 Tests: `tests/erp_bank_side_test.php`.
 

@@ -685,9 +685,10 @@ function pg_booking_widget_data()
         $staff[$index]['name'] = ($name !== '') ? $name : lang('Staff member');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
     $services = array();
 
-    foreach ((array) db_items("SELECT * FROM booking_services WHERE enabled = 1 AND length_minutes > 0 ORDER BY sort_order, name, id") as $service) {
+    foreach ((array) db_items("SELECT booking_services.*" . pg_booking_service_needs_sql() . " FROM booking_services WHERE enabled = 1 AND length_minutes > 0 ORDER BY sort_order, name, id") as $service) {
         if (pg_booking_staff_for($staff, (int) $service['id'])) {
             $services[] = $service;
         }
@@ -1131,7 +1132,8 @@ function pg_booking_release_session_hold($now)
         pg_booking_pay_pending_forget();
     }
 
-    db_q("DELETE FROM bookings WHERE id = ? AND status = 'held'", array($id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    db_q(pg_booking_delete_sql("id = ? AND status = 'held'"), array($id));
 }
 
 /**
@@ -1226,7 +1228,7 @@ function pg_booking_slots_request($request, $now)
         $from = $first->getTimestamp() - 86400;
         $until = $first->modify('+1 month')->getTimestamp() + 86400;
 
-        return array('ok' => true, 'days' => pg_booking_month_days($service, $staff, $month, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy));
+        return array('ok' => true, 'days' => pg_booking_month_days(pg_booking_service_at($service, $from, $until, $now), $staff, $month, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy));
     }
 
     $day = ($action === 'day') ? (isset($request['day']) ? $request['day'] : '') : '';
@@ -1251,7 +1253,7 @@ function pg_booking_slots_request($request, $now)
     $midnight = new DateTime($day . ' 00:00:00', $zone);
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
-    $times = pg_booking_day_times($service, $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy);
+    $times = pg_booking_day_times(pg_booking_service_at($service, $from, $until, $now), $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy);
 
     if ($action === 'day') {
         $list = array();
@@ -1316,7 +1318,7 @@ function pg_booking_widget_offered($service, $staff, $start, $now, $policy)
     $from = $midnight->getTimestamp() - 86400;
     $until = $midnight->modify('+1 day')->getTimestamp() + 86400;
 
-    foreach (pg_booking_day_times($service, $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy) as $time) {
+    foreach (pg_booking_day_times(pg_booking_service_at($service, $from, $until, $now), $staff, $day, pg_booking_busy_between($staff, $from, $until, $now), $now, $policy) as $time) {
         if ($time['start'] === (int) $start) {
             return true;
         }

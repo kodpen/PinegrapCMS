@@ -271,7 +271,7 @@ function pg_order_page_list_advanced(array $state, $order_date_type)
         $where .= ' AND (' . $like('order_items.product_name', $value('product_name'))
             . ' OR (order_items.product_id IN (SELECT products.id FROM products WHERE ' . $like('products.short_description', $value('product_name')) . '))'
             . (pg_order_line_title_ready() ? ' OR ' . $like('order_items.product_title', $value('product_name')) : '')
-            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components')) . ')';
+            . pg_order_list_bundle_name_sql("'" . escape(pg_list_like_pattern($value('product_name'))) . "'", pg_schema_has('order_item_components'), pg_order_part_title_ready()) . ')';
         $joins['order_items'] = ' LEFT JOIN order_items ON orders.id = order_items.order_id';
     }
 
@@ -948,6 +948,7 @@ function pg_order_page_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_orders',
+        'records' => 'order',
         'columns' => pg_order_page_list_columns($filter['profit_on'], $quick_edit),
         'from' => $from,
         'where' => str_replace('?', "' ? '", $where),

@@ -9,8 +9,8 @@ module: ecommerce
 - A line an offer placed (`order_items.added_by_offer` 1, an 'add product' gift) keeps the offer's quantity. The gift-line pass of `apply_offers_to_cart()` writes `add_product_quantity` back on every cart pass (`offer-gift-lines.md`).
 
 ## Does Max. Quantity count for the order or for each recipient? (#19238)
-- For each recipient. Architect (2026-12-24): each recipient of an order gets the limit of its own, because a shop that sends gifts means "at most 1 a parcel"; nothing adds up the lines of a product. A limit per customer is an offer's (`offer-same-customer.md`).
-- The product screen always says under Max. Quantity what the limit counts: "Counted for one order, not for a customer over several orders.", and "Counted for each recipient of one order, …" where the shop ships to several recipients (`ECOMMERCE_SHIPPING` on, `ECOMMERCE_RECIPIENT_MODE` `multi-recipient`).
+- For each recipient. Architect (2026-12-24): each recipient of an order gets the limit of its own, because a shop that sends gifts means "at most 1 a parcel"; nothing adds up the lines of a product, unless its limit counts the customer's earlier orders (`customer-quantity-limit.md`).
+- The product screen always says under Max. Quantity what the limit counts: "Counted for one order, unless the switch below is on.", and "Counted for each recipient of one order, …" where the shop ships to several recipients (`ECOMMERCE_SHIPPING` on, `ECOMMERCE_RECIPIENT_MODE` `multi-recipient`).
 
 ## What was the symptom? (#15468)
 - An offer giving 1 unit of a product whose minimum quantity is 2: the legacy cart's Checkout ran `apply_offers_to_cart()` and then `check_quantity()`, which raised the free line to 2 at the gift price, so the shopper got a second unit free. `submit_order.php` runs `check_quantity()` with no offer pass, so the next cart pass put 1 back and every checkout bounced on "we require a minimum quantity". A gift above a product's maximum bounced the same way.

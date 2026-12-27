@@ -162,7 +162,9 @@ wait_for_installer
 say "The install service without an administrator"
 STATE="$(install_service_state)"
 [ "$STATE" = "exited 0" ] || fail "the install service is '$STATE', expected 'exited 0' when no administrator is given"
-"${COMPOSE[@]}" logs --no-color install 2>&1 | grep -q "nothing is installed here" || fail "the install service did not say that the installation is left to the browser"
+# The log is read to its end first: grep -q ends at the match, and pipefail
+# would take the cut off docker compose for a failure.
+{ INSTALL_LOG="$("${COMPOSE[@]}" logs --no-color install 2>&1)" && grep -q "nothing is installed here" <<< "$INSTALL_LOG"; } || fail "the install service did not say that the installation is left to the browser"
 echo "OK: nothing installed; the installation screen is left to the browser."
 
 say "What the image took from pinegrap/data/"

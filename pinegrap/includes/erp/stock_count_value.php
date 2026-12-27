@@ -31,13 +31,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
  */
 function erp_stock_count_value($cost, $diff, $currency)
 {
-    $avg_cost = is_array($cost) ? (int) ($cost['avg_cost'] ?? 0) : 0;
+    $average = is_array($cost) ? erp_price_exact($cost, 'avg_cost') : '0';
 
-    if ($avg_cost <= 0) {
+    if (erp_price_millionths($average) <= 0) {
         return null;
     }
 
-    return (int) pg_round_to_step((int) round($avg_cost * (int) $diff), pg_currency_minor_step($currency));
+    return (int) pg_round_to_step((int) erp_price_line_total($average, (int) $diff), pg_currency_minor_step($currency));
 }
 
 /**
@@ -47,7 +47,7 @@ function erp_stock_count_value($cost, $diff, $currency)
  * from it are no loss of the shop's.
  *
  * @param int $count_id
- * @return array product id => row with avg_cost, as erp_stock_cost() gives it
+ * @return array product id => row with the columns of avg_cost, as erp_stock_cost() gives it
  */
 function erp_stock_count_costs($count_id)
 {
@@ -59,7 +59,7 @@ function erp_stock_count_costs($count_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
-    foreach ((array) db_items("SELECT c.product_id, c.avg_cost
+    foreach ((array) db_items("SELECT c.product_id, " . pg_stock_cost_columns('avg_cost', 'c') . "
         FROM erp_stock_count_items i
         INNER JOIN erp_product_costs c ON c.product_id = i.product_id
         WHERE i.count_id = '" . (int) $count_id . "' AND NOT " . pg_stock_supplier_held_where('c.product_id')) as $row) {

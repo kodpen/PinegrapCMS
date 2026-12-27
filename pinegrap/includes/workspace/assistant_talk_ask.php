@@ -38,11 +38,11 @@ if (!defined('WS_TALK_PLACE_MAX')) {
 
 /**
  * Whether a talk draws the questions its assistant asks before a job
- * (assistant_talk_questions.php). While it is off the tool is not offered,
- * no round is read and nothing is sent.
+ * (assistant_talk_questions.php). Defined false before this file is
+ * read, the tool is not offered, no round is read and nothing is sent.
  */
 if (!defined('WS_TALK_QUESTIONS')) {
-    define('WS_TALK_QUESTIONS', false);
+    define('WS_TALK_QUESTIONS', true);
 }
 
 /**

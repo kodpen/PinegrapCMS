@@ -98,6 +98,19 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	pg_assert_same(array(array(), '1/36', 1), $out['again'], 'it is written once');
 	pg_assert_same('1/60', $out['typed'], 'a typed quantity stands');
 
+	// Four lines: 36 of 60 in, a pre-order with nothing in, a back order with
+	// nothing in, all in.
+	pg_assert_same(array(7 => 36, 10 => 0), $out['mixed label'], 'the label: the pre-order is not in the box, the back order may be');
+	pg_assert_same(array(7 => 36, 10 => 0), $out['mixed written'], 'the pre-order has not left, of the back order the stock says nothing');
+	pg_assert_same(array(7 => '1/36', 8 => '0/0', 9 => '0/0', 10 => '1/0', 11 => '0/0'), $out['mixed lines'], 'nothing is written on the back order');
+	pg_assert_same(array(array(36, 24), array(0, 10), array(4, 0)), array($out['mixed units'][7], $out['mixed units'][10], $out['mixed units'][11]), 'the pre-order still waits for its goods, the back order went with the parcel');
+	pg_assert_same(array(10 => 0), $out['mixed next label'], 'the 24 that came in go with the next label, a typed 0 stands');
+	pg_assert_same(array(7 => 36), $out['mixed after the day'], 'a pre-order whose day has come is a back order');
+
+	pg_assert_same(false, $out['alone']['pre-order'][0], 'nothing of the address can have left: no mark');
+	pg_assert_same(array(true, array(array('id' => 11, 'shipped_quantity' => 4))), $out['alone']['back order'], 'goes whole');
+	pg_assert_same(array(true, array(array('id' => 10, 'shipped_quantity' => 10))), $out['alone']['after the day'], 'goes whole');
+
 	foreach ($out['none'] as $name => $answers) {
 		pg_assert_same(array(array(), array()), $answers, $name . ': as the order says');
 	}

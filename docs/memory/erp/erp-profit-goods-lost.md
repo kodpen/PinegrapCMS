@@ -5,7 +5,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 
 ## What counts as goods lost?
 - Architect (2026-12-25): a row under the cost of goods; the gross and the net profit fall by it, in past months too, as it is read and never booked.
-- Returns: the units said not fit, thrown away or at a location closed to sale, in the month the goods were received. The figure is Returns' "Lost on unfit goods" (`commerce/returns-goods-report.md`). A set's part the buyer kept is no loss.
+- Returns: the units said not fit, thrown away or at a location closed to sale, in the month the goods were received. The figure is Returns' "Lost on unfit goods" (`commerce/returns-goods-report.md`). A set's part the buyer kept is no loss: its cost stays with the sale, since the return invoice takes back neither.
 - Returns refunded without the goods (`commerce/order-returns-without-goods.md`): every unit, in the month of the refund; a part of its own (`not_back`; API `without_goods`, `without_goods_in_cogs`).
 - Stock counts: the net difference of each applied count, in the month it was applied (`erp-stock-count-value.md`). Pieces found lower the row, so it can be below zero.
 - Short picks: moves of the stock history with the reason `count`, written only by a pack closed short (`commerce/pick-pack-short-count.md`). An ERP count writes `erp`.
@@ -13,6 +13,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 - Nothing before the day the books start.
 
 ## When is a returned unit not counted?
+- When its order was sent again at no price: `erp-profit-goods-sent-again.md`.
 - While the cost of goods still holds it: the sale is in the report (its invoice stands, or "Count orders without an invoice" is on) and no return invoice took the unit back. Counted as well, its cost came off the profit twice.
 - `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. Returns received before the period are read too, for the orders something was taken back of: without them February's report gave January's unit to February's return. The row's part names both figures; the API gives `returns_in_cogs`.
 

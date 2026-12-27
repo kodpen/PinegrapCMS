@@ -26,4 +26,5 @@ description: Compare's change reader (pg_compare_changes.js, PgCompareChanges): 
 
 ## How fast, and where is it tested?
 - About 3 ms on the 1,539-node fixture (Node 22, median of 25, `designer-performance.md`), equal or reordered. It runs only when Compare's Look tab opens; the editor's open and edit do not load it.
-- `tests/designer_compare_changes_test.php` (Node): states, every kind, editor props, entities, rows, places, texts, ids, the big fixture.
+- `tests/designer_compare_changes_test.php` (Node).
+- Sentences of one kind only: `options-text-without-codes.md`.

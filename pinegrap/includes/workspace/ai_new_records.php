@@ -5,8 +5,8 @@
  * Workspace - Pinegrap AI: the new records of one answer, and the words of
  * an answer against the proposals that are kept under it.
  *
- * propose_change sets one field a call, so a call has to say which new record
- * it goes on: `new`, a name the model gives it (change_new.php) or the number
+ * A new record may be put together in several calls, so a call has to say which
+ * one it goes on: `new`, a name the model gives it (change_new.php) or the number
  * the tool answered. propose_task proposes a whole task, under a name of the
  * same list. Before an answer is written every proposal is checked on its own
  * (ws_ai_new_settle()): one that cannot be kept is left out and never takes
@@ -90,6 +90,25 @@ function ws_ai_new_names($proposals, $before = null)
 }
 
 /**
+ * Whether the proposed changes hold one of a kind, alone or as a step of a
+ * chain. Pure.
+ *
+ * @param array  $changes the answer's changes
+ * @param string $type    a key of ws_change_types()
+ * @return bool
+ */
+function ws_ai_changes_have($changes, $type)
+{
+    foreach ((array) $changes as $change) {
+        if (in_array((string) $type, array_column((array) ($change['chain'] ?? array($change)), 'type'), true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A number no new record of the answer has as its name. Pure.
  *
  * @param array $names ws_ai_new_names()
@@ -107,7 +126,7 @@ function ws_ai_new_free($names)
 }
 
 /**
- * Which new record a call that sets one field goes on. The name decides; a
+ * Which new record a call goes on, by the field that leads it. The name decides; a
  * call without one goes on the only record it can mean, begins another one
  * when it gives a record's own name (its title) anew, and is sent back when
  * two records could be meant: a guess would write one record's value into
@@ -300,8 +319,10 @@ function ws_ai_new_take_out(&$state, $name)
         foreach ((array) ($state['proposals'][$list] ?? array()) as $key => $one) {
             if ((string) ($one['new'] ?? '') === (string) $name) {
                 unset($state['proposals'][$list][$key]);
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
 
-                return array('ok' => true, 'note' => 'new:' . $name . ' is taken out of the answer: no card is drawn for it.');
+                return array('ok' => true, 'note' => 'new:' . $name . ' is taken out of the answer: no card is drawn for it.'
+                    . ws_change_twins_left_told($state, ($list === 'tasks') ? 'draft:' . $name : $key));
             }
         }
     }
@@ -462,7 +483,7 @@ function ws_ai_new_settles($row)
  * @param array $row   the request
  * @param array $state
  * @return array proposals, left (name, why, said: why as the person reads
- *               it), twins, cards (how many proposals stand under the answer)
+ *               it, stays: the waiting cards it leaves as they are), twins, cards (how many proposals stand under the answer)
  */
 function ws_ai_new_settle($row, $state)
 {
@@ -476,6 +497,12 @@ function ws_ai_new_settle($row, $state)
         $twins = $once['twins'];
         $names = array();
         $kept = array();
+        $rows = array();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+
+        foreach (ws_ai_drafts_input($proposals['tasks'])['rows'] as $at => $task) {
+            $rows['task ' . $at] = array('requested_by' => (int) $row['requested_by'], 'again' => !empty($task['again'])) + ws_change_twin_draft(array('task_id' => 0) + $task);
+        }
 
         foreach ($proposals['tasks'] as $task) {
             if ((string) ($task['new'] ?? '') !== '') {
@@ -488,21 +515,33 @@ function ws_ai_new_settle($row, $state)
 
             if (!$checked['ok']) {
                 $why = preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
-                $left[] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array()));
+                $left[$key] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
                 continue;
             }
 
             $kept[$key] = $change;
+            $rows[$key] = ws_change_twin_row($checked['rows'][0], $row);
 
             if ((string) ($change['new'] ?? '') !== '') {
                 $names[(string) $change['new']] = (string) $change['type'];
             }
         }
 
+        // A bulk change whose every row stands on a card of its own.
+        foreach (ws_change_twins_whole($rows) as $key) {
+            unset($kept[$key]);
+            $twins++;
+        }
+
         $proposals['changes'] = $kept;
+
+        // What it would have taken the place of stays (change_twins.php).
+        foreach ($left as $key => $one) {
+            $left[$key]['stays'] = ws_change_twins_left_told(array('proposals' => $proposals) + $state, $key);
+        }
     }
 
-    return array('proposals' => $proposals, 'left' => $left, 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
+    return array('proposals' => $proposals, 'left' => array_values($left), 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
 }
 
 /**
@@ -524,13 +563,17 @@ function ws_ai_new_cards($proposals)
 
 /**
  * What a proposal is called to the person: its kind and the name it gives the
- * record. Pure but for ws_change_types().
+ * record.
  *
  * @param array $change
  * @return string
  */
 function ws_ai_new_called($change)
 {
+    if (isset($change['chain'])) {
+        return lang(array('string' => '{var:1} steps applied in order', 'vars' => count((array) $change['chain'])));
+    }
+
     $kind = ws_change_types()[(string) $change['type']] ?? array();
     $names = array();
 
@@ -543,7 +586,8 @@ function ws_ai_new_called($change)
     }
 
     $label = (string) ($kind['label'] ?? $change['type']);
-    $name = $names ? ws_change_record_name((string) $change['type'], $names) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $name = ws_change_card_name((string) $change['type'], ws_change_is_submission($change['type']) ? $names + (array) ($change['fields'] ?? array()) : $names);
 
     return ($name !== '') ? $label . ' “' . mb_substr($name, 0, 80) . '”' : $label;
 }
@@ -554,10 +598,18 @@ function ws_ai_new_called($change)
  *
  * @param string $why
  * @param array  $kind a kind of ws_change_types()
+ * @param string $type its name
  * @return string
  */
-function ws_ai_new_labelled($why, $kind)
+function ws_ai_new_labelled($why, $kind, $type = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    // A field an assistant knows by another name, first.
+    foreach (ws_change_fields_renamed()[$type] ?? array() as $key => $name) {
+        $why = preg_replace('/(?<![\w.])' . preg_quote($name, '/') . '(?![\w.:])/u', $key, $why);
+    }
+
     foreach ((array) ($kind['fields'] ?? array()) + (array) ($kind['create'] ?? array()) as $name => $field) {
         if ((strpos((string) $name, '_') !== false) || in_array($name, (array) ($kind['required'] ?? array()), true)) {
             $why = preg_replace('/(?<![\w.])' . preg_quote((string) $name, '/') . '(?![\w.:])/u', str_replace(array('\\', '$'), array('\\\\', '\\$'), (string) $field[2]), $why);
@@ -583,7 +635,7 @@ function ws_ai_new_told($said, $settled, $refused)
     $lines = array();
 
     foreach ($settled['left'] as $one) {
-        $lines[] = '- ' . $one['name'] . ' is not kept: ' . $one['why'];
+        $lines[] = '- ' . $one['name'] . ' is not kept: ' . $one['why'] . ($one['stays'] ?? '');
     }
 
     if (!$lines && !(($said !== null) && ((int) $said > $cards)) && !(($said === null) && $refused && ($cards === 0))) {
@@ -619,8 +671,10 @@ function ws_ai_new_line($said, $settled, $refused, $over)
 
     if (($cards === 0) && ($lines || (($said !== null) ? ((int) $said > 0) : $refused))) {
         array_unshift($lines, lang('No proposal stands under this answer.'));
-    } elseif (($cards > 0) && ($said !== null) && ((int) $said > $cards)) {
-        array_unshift($lines, lang(array('string' => 'Proposals under this answer: {var:1}', 'vars' => $cards)));
+    } elseif (($cards > 0) && ($said !== null) && !$lines && ((int) $said > $cards + (int) ($settled['twins'] ?? 0))) {
+        // What is not kept has no name here: the words are not to be taken
+        // for the cards, and the cards are counted by whoever sees them.
+        $lines[] = lang('Not everything this answer names stands under it.');
     }
 
     if ((int) $over > 0) {
@@ -691,6 +745,8 @@ function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null)
  */
 function ws_ai_new_final_told($settled, $refused)
 {
+    $stays = implode('', array_column($settled['left'], 'stays'));
+
     if ((int) $settled['cards'] > 0) {
         $names = array();
 
@@ -703,8 +759,8 @@ function ws_ai_new_final_told($settled, $refused)
         }
 
         return ' ' . (int) $settled['cards'] . ' proposals are shown under your answer and nothing else' . ($names ? ': ' . implode(', ', $names) : '')
-            . '. Say that you propose them, never that they are done, and name no other card.';
+            . '. Say that you propose them, never that they are done, and name no other card.' . $stays;
     }
 
-    return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' : '';
+    return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' . $stays : '';
 }

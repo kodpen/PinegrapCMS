@@ -94,6 +94,18 @@ function ws_approval($approval_id)
 }
 
 /**
+ * Whether a scheduled action asks in this request (scheduled_ask.php): its
+ * record is the action, which no reader is shown as a record. Pure.
+ *
+ * @param array|null $approval
+ * @return bool
+ */
+function ws_approval_scheduled($approval)
+{
+    return is_array($approval) && (strpos((string) ($approval['record_type'] ?? ''), 'scheduled') === 0);
+}
+
+/**
  * The request a message carries, if any.
  *
  * @param int $message_id
@@ -236,6 +248,25 @@ function ws_approval_eligible($channel, $user_ids)
 }
 
 /**
+ * The people an approval box asking in a channel may name, for its list: the
+ * channel's members who could be asked (ws_approval_eligible()), read by
+ * somebody who reads the channel; null when they do not.
+ *
+ * @param array      $viewer
+ * @param array|null $channel
+ * @return int[]|null
+ */
+function ws_approval_choices($viewer, $channel)
+{
+    if (!$channel || !ws_can_read_channel($viewer, $channel)) {
+        return null;
+    }
+
+    return ws_approval_eligible($channel, array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
+        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at, user_id")));
+}
+
+/**
  * The answers given to one request, per person, in the order they were asked.
  *
  * @param int $approval_id
@@ -301,6 +332,12 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
         $record_type = ws_approval_record_of(ws_tokens($text), $record_id);
     }
 
+    // A change of a kind no tag names (ws_step_change_ask()).
+    if (($record_type === '') && !empty($data['change'][0]) && ((int) $data['change'][1] > 0)) {
+        list($record_type, $record_id) = $data['change'];
+    }
+
+    $record = ws_approval_record(array('title' => $title, 'record_type' => $record_type, 'record_id' => $record_id));
     $now = time();
 
     // A deadline less than a day away was just told to the people asked:
@@ -330,14 +367,17 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
     }
 
     // People outside the team get their links by e-mail (approval_guests.php).
+    // An application's request keeps them until a person of the staff presses
+    // Send on its card.
     $links = array();
+    $mails_wait = !empty($checked['guests']) && (((int) $app_id > 0) || $unattended);
 
     if (!empty($checked['guests'])) {
         $approval = ws_approval($approval_id);
 
         foreach ($checked['guests'] as $guest) {
-            $link = ws_approval_guest_add($viewer, $approval, $guest);
-            $links[] = array('name' => (string) $guest['name'], 'sent' => $link['sent']);
+            $link = ws_approval_guest_add($viewer, $approval, $guest, $mails_wait);
+            $links[] = array('name' => (string) $guest['name'], 'sent' => $link['sent'] || ($mails_wait && $link['ok']));
         }
     }
 
@@ -347,6 +387,12 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
         if (($app_id > 0) || ((int) $user_id !== (int) $viewer['id'])) {
             ws_notify($user_id, 'approval_requested', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $sent['message_id'], 'actor_id' => (int) $viewer['id']));
         }
+    }
+
+    // The person the application acts for reads that e-mails wait for Send;
+    // asked to approve as well, they read it in that line.
+    if ($mails_wait && !in_array((int) $viewer['id'], array_map('intval', $checked['approvers']), true)) {
+        ws_notify((int) $viewer['id'], 'approval_requested', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $sent['message_id'], 'actor_id' => (int) $viewer['id']));
     }
 
     // Announced for public channels only, the way their messages are.
@@ -364,8 +410,8 @@ function ws_approval_create($viewer, $channel, $data, $app_id = 0, $strict = tru
                 return array('name' => (string) $guest['name']);
             }, $checked['guests']),
             'closes_at'   => (int) $checked['closes_at'],
-            'record_type' => $record_type,
-            'record_id'   => $record_id,
+            'record_type' => $record['record_type'],
+            'record_id'   => $record['record_id'],
             'created_by'  => (int) $viewer['id'],
             'app_id'      => (int) $app_id,
         ));
@@ -508,6 +554,71 @@ function ws_approval_input($viewer, $channel, $data, $strict = true, $app_id = 0
 }
 
 /**
+ * Rows with a stored text that may hold the title of a request to approve a
+ * change, that text as this reader is given it (ws_app_texts_as_read()).
+ * Taken before the text is cut short.
+ *
+ * @param array   $viewer
+ * @param array[] $rows
+ * @param string  $field
+ * @return array[]
+ */
+function ws_titles_as_read($viewer, $rows, $field = 'title')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+    // The message a text stands in: its request is known by it. A request's
+    // own row names its message, a message's row is one.
+    $places = array_map(function ($row) use ($field) {
+        return array((int) ($row[($field === 'title') ? 'message_id' : 'id'] ?? 0), (int) ($row['channel_id'] ?? 0));
+    }, in_array($field, array('title', 'body'), true) ? (array) $rows : array());
+
+    foreach (ws_app_texts_as_read(array_filter(array_map(function ($row) use ($field) {
+        return $row[$field] ?? null;
+    }, (array) $rows), 'is_string'), $viewer['record_scopes'] ?? null, $viewer, $places) as $key => $text) {
+        $rows[$key][$field] = $text;
+    }
+
+    return $rows;
+}
+
+/**
+ * The record a request tells of. One that asks for a change keeps the
+ * record of a kind no tag names too, for who may read its title
+ * (title_readers.php): that one is told to nobody.
+ *
+ * @param array $row ws_approvals row
+ * @return array record_type ('' for none), record_id
+ */
+function ws_approval_record($row)
+{
+    $type = (string) $row['record_type'];
+
+    if (($type !== '') && ($type !== 'task') && ($type !== 'plan')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+
+        if (!in_array($type, ws_record_type_keys(), true) || ((ws_app_title_place((string) $row['title'])[0] ?? -1) === 0
+            && ((string) (ws_change_types()[$type]['tag'] ?? 'none') === ''))) {
+            $type = '';
+        }
+    }
+
+    return array('record_type' => $type, 'record_id' => ($type !== '') ? (int) $row['record_id'] : 0);
+}
+
+/**
+ * A request's row as its card is made from: with the record it tells of; one
+ * a scheduled action asks in keeps the action (ws_approval_scheduled()).
+ *
+ * @param array $row ws_approvals row
+ * @return array
+ */
+function ws_approval_shown_row($row)
+{
+    return (ws_approval_scheduled($row) ? array() : ws_approval_record($row)) + $row;
+}
+
+/**
  * The record a request is about, from the tags of its text: the first
  * record of the site; without one, the first task or plan item. Pure.
  *
@@ -560,7 +671,9 @@ function ws_approvals_map($message_ids, $viewer)
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_approvals WHERE message_id IN (" . implode(',', $message_ids) . ")");
+    $rows = ws_titles_as_read($viewer, array_map(function ($row) {
+        return ws_approval_shown_row($row);
+    }, (array) db_items("SELECT * FROM ws_approvals WHERE message_id IN (" . implode(',', $message_ids) . ")")));
 
     if (empty($rows)) {
         return array();
@@ -574,7 +687,7 @@ function ws_approvals_map($message_ids, $viewer)
         $ids[] = (int) $row['id'];
         $user_ids[] = (int) $row['created_by'];
 
-        if ($row['record_type'] !== '') {
+        if (($row['record_type'] !== '') && !ws_approval_scheduled($row)) {
             $tokens[] = array('sigil' => '#', 'type' => (string) $row['record_type'], 'id' => (int) $row['record_id']);
         }
     }
@@ -594,6 +707,19 @@ function ws_approvals_map($message_ids, $viewer)
         foreach ((array) db_items("SELECT * FROM ws_approval_guests WHERE approval_id IN (" . implode(',', $ids) . ") ORDER BY id") as $row) {
             $outsiders[(int) $row['approval_id']][] = $row;
         }
+    }
+
+    // The messages of the requests with an e-mail never sent, in one read.
+    $unsent_messages = array();
+
+    foreach ($rows as $row) {
+        if (in_array(0, array_map('intval', array_column($outsiders[(int) $row['id']] ?? array(), 'sent_at')), true)) {
+            $unsent_messages[] = (int) $row['message_id'];
+        }
+    }
+
+    if ($unsent_messages) {
+        $unsent_messages = array_column((array) db_items("SELECT * FROM ws_messages WHERE id IN (" . implode(',', $unsent_messages) . ")"), null, 'id');
     }
 
     $agent_entries = function_exists('ws_approval_agents_card') ? ws_approval_agents_card($ids) : array();
@@ -644,13 +770,19 @@ function ws_approvals_map($message_ids, $viewer)
             );
         }
 
+        // Whether an e-mail that has not gone waits for Send or never goes.
+        $message = $unsent_messages[(int) $row['message_id']] ?? null;
+        $ended = !$message || ws_approval_guests_ended($row, $message);
+        $waiting = $message ? ws_approval_guests_waiting($outsiders[$approval_id], $ended) : array();
+
         // Their address and where an answer came from are for staff alone.
         foreach ($outsiders[$approval_id] ?? array() as $answer) {
             $decision = (string) $answer['decision'];
             $counts[$decision] = ($counts[$decision] ?? 0) + 1;
             $audit = '';
+            $mail = ws_approval_guest_mail_state($answer, $ended);
 
-            if ($staff) {
+            if ($staff && ($mail === 'sent')) {
                 $audit = ($decision === 'pending')
                     ? lang(array('string' => 'link sent {var:1}, valid until {var:2}', 'vars' => array(ws_time_label($answer['sent_at']), pg_short_time_text((int) $answer['expires_at']))))
                     : lang(array('string' => 'answered through the link {var:1}… from {var:2}', 'vars' => array((string) $answer['decided_hint'], (string) $answer['decided_ip'])));
@@ -667,10 +799,12 @@ function ws_approvals_map($message_ids, $viewer)
                 'tone'        => function_exists('pg_avatar_tone') ? pg_avatar_tone('', 'approval-guest' . (int) $answer['id']) : 0,
                 'email'       => $staff ? pg_privacy_shown_address($answer['email'], 'words') : '',
                 'audit'       => $audit,
+                // sent | waiting (for Send) | failed | not_sent
+                'mail'        => $mail,
                 'decision'    => $decision,
                 'note'        => (string) $answer['note'],
                 'time'        => ((int) $answer['decided_at'] > 0) ? ws_time_label($answer['decided_at']) : '',
-                'can_resend'  => $answerable && $can_post && ($decision === 'pending') && ws_approval_can_ask_guests($viewer),
+                'can_resend'  => $answerable && $can_post && ($decision === 'pending') && ((int) $answer['sent_at'] > 0) && ws_approval_can_ask_guests($viewer),
             );
         }
 
@@ -709,6 +843,9 @@ function ws_approvals_map($message_ids, $viewer)
             'record'      => $record,
             'people'      => $list,
             'counts'      => $counts,
+            // The e-mails to people outside the team that wait for Send.
+            'mails'       => ($waiting && !$guest)
+                ? ws_approval_guests_mails($row, $waiting, $message, $staff, $can_post && ws_approval_can_ask_guests($viewer)) : null,
             'mine'        => $mine,
             'can_decide'  => $answerable && $can_post && ($mine === 'pending'),
             'can_withdraw' => $answerable && !$guest && ((int) $row['created_by'] === (int) $viewer['id']) && ($channel !== null) && ws_can_read_channel($viewer, $channel),
@@ -717,8 +854,8 @@ function ws_approvals_map($message_ids, $viewer)
             'result_id'   => (int) $row['result_message_id'],
             'answer'      => (string) ($asked[$approval_id]['answer'] ?? 'none'),
             'answer_label' => (string) ($asked[$approval_id]['label'] ?? ''),
-            // The change of their own flow, whole: for its owner alone.
-            'change'      => ($open && !$guest && isset($waited[$approval_id]) && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
+            // The change of their own flow or scheduled action, whole: for its owner alone.
+            'change'      => ($open && !$guest && (isset($waited[$approval_id]) || ws_approval_scheduled($row)) && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
         );
     }
 
@@ -823,6 +960,40 @@ function ws_approval_answer_values($people)
 }
 
 /**
+ * The boxes of flows waiting on these requests, the oldest first, each with
+ * the version its run follows. What a list read ahead answers for its own.
+ *
+ * @param int[] $approval_ids
+ * @return array approval id => rows (run_id, node_id, pass, version_id)
+ */
+function ws_approval_waits($approval_ids)
+{
+    $out = array();
+    $keys = array();
+
+    foreach ((array) $approval_ids as $approval_id) {
+        $ahead = ws_row_ahead('approval_waits', $approval_id);
+
+        if ($ahead !== false) {
+            $out[(int) $approval_id] = $ahead;
+        } elseif ((int) $approval_id > 0) {
+            $keys[] = "'" . e('approval:' . (int) $approval_id) . "'";
+        }
+    }
+
+    if ($keys && defined('WS_FLOW_APPROVAL_WAIT')) {
+        foreach ((array) db_items("SELECT s.run_id, s.node_id, s.pass, s.wait_key, r.version_id FROM ws_flow_run_steps s
+            LEFT JOIN ws_flow_runs r ON r.id = s.run_id
+            WHERE s.status = 'waiting' AND s.wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND s.wait_key IN (" . implode(', ', array_unique($keys)) . ")
+            ORDER BY s.id") as $row) {
+            $out[(int) substr((string) $row['wait_key'], 9)][] = $row;
+        }
+    }
+
+    return array_filter($out);
+}
+
+/**
  * What a request asks with an approval, from the approval box of a flow
  * waiting on it (its `answer` and `answer_label`); a request asked by a
  * person, a scheduled action or another box asks for none.
@@ -834,36 +1005,29 @@ function ws_approval_answer_values($people)
  */
 function ws_approval_answers_asked($approval_ids, &$waited = array())
 {
-    $keys = array();
     $waited = array();
 
-    foreach ((array) $approval_ids as $approval_id) {
-        if ((int) $approval_id > 0) {
-            $keys[] = "'" . e('approval:' . (int) $approval_id) . "'";
-        }
-    }
-
-    if (empty($keys) || !function_exists('ws_flow_run_graph') || !defined('WS_FLOW_APPROVAL_WAIT')) {
+    if (!function_exists('ws_flow_run_graph')) {
         return array();
     }
 
-    $rows = db_items("SELECT run_id, node_id, wait_key FROM ws_flow_run_steps
-        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key IN (" . implode(', ', array_unique($keys)) . ")");
     $out = array();
 
-    foreach (is_array($rows) ? $rows : array() as $row) {
-        $waited[(int) substr((string) $row['wait_key'], 9)] = true;
-        $run = ws_flow_run($row['run_id']);
-        $node = $run ? ws_flow_graph_node(ws_flow_run_graph($run), $row['node_id']) : null;
+    foreach (ws_approval_waits($approval_ids) as $approval_id => $rows) {
+        $waited[$approval_id] = true;
 
-        if (!$node || ((string) $node['kind'] !== 'approval')) {
-            continue;
-        }
+        foreach ($rows as $row) {
+            $node = ws_flow_graph_node(ws_flow_run_graph($row), $row['node_id']);
 
-        $config = ws_step_config_normalize('approval', (array) ($node['config'] ?? array()));
+            if (!$node || ((string) $node['kind'] !== 'approval')) {
+                continue;
+            }
 
-        if ($config['answer'] !== 'none') {
-            $out[(int) substr((string) $row['wait_key'], 9)] = array('answer' => $config['answer'], 'label' => $config['answer_label']);
+            $config = ws_step_config_normalize('approval', (array) ($node['config'] ?? array()));
+
+            if ($config['answer'] !== 'none') {
+                $out[$approval_id] = array('answer' => $config['answer'], 'label' => $config['answer_label']);
+            }
         }
     }
 
@@ -891,15 +1055,22 @@ function ws_approval_decide_check($viewer, $approval, $decision, $note = null)
     }
 
     if ((int) $approval['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => false);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'expired' => false);
     }
 
     if (ws_approval_due($approval, time())) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => true);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'expired' => true);
     }
 
-    $answer = db_item("SELECT decision FROM ws_approval_people
-        WHERE approval_id = '" . (int) $approval['id'] . "' AND user_id = '" . (int) $viewer['id'] . "'");
+    $answers = ws_row_ahead('approval_answers', $approval['id']);
+
+    if ($answers !== false) {
+        $answer = ws_approval_answers_keyed($answers)['user:' . (int) $viewer['id']] ?? null;
+        $answer = ($answer !== null) ? array('decision' => $answer) : null;
+    } else {
+        $answer = db_item("SELECT decision FROM ws_approval_people
+            WHERE approval_id = '" . (int) $approval['id'] . "' AND user_id = '" . (int) $viewer['id'] . "'");
+    }
 
     if (!is_array($answer)) {
         return array('ok' => false, 'error' => lang('You were not asked to approve this.'), 'expired' => false);
@@ -980,7 +1151,10 @@ function ws_approval_decide($viewer, $approval, $decision, $note = '')
     }
 
     // Answered: their own line asks no more, while the others are waited for.
-    if (function_exists('ws_inbox_settled')) {
+    // The person whose application asks people outside the team keeps it until
+    // the e-mails are sent.
+    if (function_exists('ws_inbox_settled') && !(((int) $approval['created_by'] === (int) $viewer['id'])
+        && array_filter(array_column(ws_approval_answers((int) $approval['id']), 'mail_waits')))) {
         ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], array((int) $viewer['id']));
     }
 
@@ -1000,6 +1174,12 @@ function ws_approval_decide($viewer, $approval, $decision, $note = '')
  */
 function ws_approval_decisions($approval_id)
 {
+    $ahead = ws_row_ahead('approval_answers', $approval_id);
+
+    if ($ahead !== false) {
+        return ws_approval_answers_keyed($ahead);
+    }
+
     $out = array();
 
     foreach (ws_approval_people($approval_id) as $row) {
@@ -1084,7 +1264,7 @@ function ws_approval_evaluate($approval, $actor_id = 0)
 function ws_approval_close_check($viewer, $approval)
 {
     if ((int) $approval['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => false);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'refusal' => 'closed', 'expired' => false);
     }
 
     $channel = ws_channel($approval['channel_id']);
@@ -1098,7 +1278,7 @@ function ws_approval_close_check($viewer, $approval)
     }
 
     if (ws_approval_due($approval, time())) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => true);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'refusal' => 'closed', 'expired' => true);
     }
 
     return array('ok' => true, 'error' => '', 'refusal' => '', 'expired' => false);
@@ -1186,7 +1366,7 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
     // of the team by name, somebody from outside by the name staff gave them.
     $name = function ($row) use ($people) {
         if (isset($row['approval_guest'])) {
-            return lang(array('string' => '{var:1} (customer)', 'vars' => (string) $row['name']));
+            return lang(array('string' => (ws_approval_guest_mail_state($row, true) === 'not_sent') ? '{var:1} (customer, not sent)' : '{var:1} (customer)', 'vars' => (string) $row['name']));
         }
 
         if (isset($row['approval_agent'])) {
@@ -1336,10 +1516,16 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
             'message_id'  => (int) $approval['message_id'],
             'title'       => $title,
             'status'      => (string) $outcome,
-            'record_type' => (string) $approval['record_type'],
-            'record_id'   => (int) $approval['record_id'],
+            'record_type' => ws_approval_record($approval)['record_type'],
+            'record_id'   => ws_approval_record($approval)['record_id'],
             'actor_id'    => (int) $actor_id,
         ));
+    }
+
+    // A scheduled action's: a yes runs it now (scheduled_ask.php).
+    if (ws_approval_scheduled($approval)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+        ws_scheduled_asked_settled($approval, $outcome, (int) $actor_id);
     }
 
     // A waiting content change asked in this request: a designer's yes
@@ -1549,7 +1735,7 @@ function ws_approvals_waiting($viewer, $limit = 5)
         return array();
     }
 
-    $rows = (array) db_items(ws_approvals_waiting_sql((int) $viewer['id'], time()));
+    $rows = ws_titles_as_read($viewer, (array) db_items(ws_approvals_waiting_sql((int) $viewer['id'], time())));
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php';
     $out = array();
@@ -1584,27 +1770,71 @@ function ws_approvals_waiting($viewer, $limit = 5)
 }
 
 /**
+ * The answers to these requests as they are stored, in the order they were
+ * given: of the team, of people outside it and of agents.
+ *
+ * @param int[] $approval_ids
+ * @return array approval id => rows (approval_id, who, user_id, guest_id, name, decision, decided_at,
+ *               mail_waits: 1 while a guest's e-mail waits for Send, 2 when
+ *               it could not be handed over)
+ */
+function ws_approval_answer_rows($approval_ids)
+{
+    $of = " WHERE approval_id IN (" . implode(',', array_map('intval', (array) $approval_ids)) . ")";
+    $reads = array("SELECT approval_id, 'user' AS who, user_id, 0 AS guest_id, '' AS name, decision, decided_at, 0 AS mail_waits FROM ws_approval_people" . $of);
+
+    if (ws_approval_guests_ready()) {
+        $reads[] = "SELECT approval_id, 'guest', 0, id, name, decision, decided_at, CASE WHEN decision <> 'pending' OR email NOT LIKE '%@%' THEN 0 WHEN sent_at = 0 THEN 1 WHEN expires_at = 0 THEN 2 ELSE 0 END FROM ws_approval_guests" . $of;
+    }
+
+    if (ws_approval_agents_ready()) {
+        $reads[] = "SELECT approval_id, 'agent', 0, 0, agent, decision, decided_at, 0 FROM ws_approval_agents" . $of;
+    }
+
+    $out = array();
+
+    foreach ((array) db_items(implode(' UNION ALL ', $reads) . ' ORDER BY approval_id, decided_at, user_id, name') as $row) {
+        $out[(int) $row['approval_id']][] = $row;
+    }
+
+    return $out;
+}
+
+/**
+ * The decisions of ws_approval_answer_rows() under the keys of
+ * ws_approval_decisions(). Pure.
+ *
+ * @param array[] $rows one request's
+ * @return array key => pending | approved | rejected
+ */
+function ws_approval_answers_keyed($rows)
+{
+    $out = array();
+    $columns = array('user' => 'user_id', 'guest' => 'guest_id', 'agent' => 'name');
+
+    foreach ($rows as $row) {
+        $out[$row['who'] . ':' . $row[$columns[$row['who']]]] = (string) $row['decision'];
+    }
+
+    return $out;
+}
+
+/**
  * Everybody a request was put to and what each answered, named as the
  * channel's decision names them: the team, people outside it, agents. One
  * read, as the inbox and the bell ask it for each of their lines.
  *
  * @param int $approval_id
- * @return array[] user_id (0 for nobody of the team), name, decision
+ * @return array[] user_id (0 for nobody of the team), name, decision, mail_waits
  */
 function ws_approval_answers($approval_id)
 {
-    $of = " WHERE approval_id = '" . (int) $approval_id . "'";
-    $reads = array("SELECT 'user' AS who, user_id, '' AS name, decision, decided_at FROM ws_approval_people" . $of);
+    $rows = ws_row_ahead('approval_answers', $approval_id);
 
-    if (ws_approval_guests_ready()) {
-        $reads[] = "SELECT 'guest', 0, name, decision, decided_at FROM ws_approval_guests" . $of;
+    if ($rows === false) {
+        $rows = ws_approval_answer_rows(array($approval_id))[(int) $approval_id] ?? array();
     }
 
-    if (ws_approval_agents_ready()) {
-        $reads[] = "SELECT 'agent', 0, agent, decision, decided_at FROM ws_approval_agents" . $of;
-    }
-
-    $rows = (array) db_items(implode(' UNION ALL ', $reads) . ' ORDER BY decided_at, user_id, name');
     $people = ws_people(array_column($rows, 'user_id'));
     $out = array();
 
@@ -1620,7 +1850,7 @@ function ws_approval_answers($approval_id)
             $name = ws_approval_agent_label($name);
         }
 
-        $out[] = array('user_id' => $user_id, 'name' => $name, 'decision' => (string) $row['decision']);
+        $out[] = array('user_id' => $user_id, 'name' => $name, 'decision' => (string) $row['decision'], 'mail_waits' => (int) ($row['mail_waits'] ?? 0));
     }
 
     return $out;
@@ -1689,6 +1919,39 @@ function ws_approval_ended_said($approval, $answers, $reader_id, $closer = '')
 }
 
 /**
+ * What an answer to a closed request, or its closing, is refused with: that
+ * it is closed, and why. Names are given only to a reader of its channel;
+ * an agent, a guest or anybody else is told the outcome alone.
+ *
+ * @param array      $approval outcome, closed_at, closed_by, created_by; one
+ *                             past its deadline and not yet settled expired
+ * @param array|null $viewer
+ * @return string
+ */
+function ws_approval_closed_error($approval, $viewer = null)
+{
+    $outcome = ((int) $approval['closed_at'] > 0) ? (string) ($approval['outcome'] ?? '') : 'expired';
+    $reasons = array(
+        'approved'  => 'It was approved.',
+        'rejected'  => 'It was rejected.',
+        'expired'   => 'The deadline passed before it was decided.',
+        'withdrawn' => 'It was closed before it was decided.',
+    );
+    $reason = isset($reasons[$outcome]) ? lang($reasons[$outcome]) : '';
+
+    if (($outcome !== 'expired') && ($reason !== '') && is_array($viewer) && ws_can_read_channel($viewer, ws_channel($approval['channel_id']))) {
+        $closer = ((int) ($approval['closed_by'] ?? 0) > 0) ? ws_person_name($approval['closed_by']) : '';
+        $answers = ($outcome === 'withdrawn') ? array() : ws_approval_answers($approval['id']);
+
+        if (($outcome === 'withdrawn') || !empty($answers)) {
+            $reason = ws_approval_ended_said($approval, $answers, (int) $viewer['id'], $closer);
+        }
+    }
+
+    return trim(lang('The approval request is closed.') . ' ' . $reason);
+}
+
+/**
  * An inbox row about a request, as a sentence (notify.php). settled: it asks
  * its reader for nothing, as the request is closed or they answered already;
  * the bell draws no "Approve" for it.
@@ -1702,7 +1965,7 @@ function ws_approval_ended_said($approval, $answers, $reader_id, $closer = '')
 function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 {
     $approval = ws_approval_of_message((int) $row['message_id']);
-    $title = $approval ? (string) $approval['title'] : '';
+    $title = $approval ? (string) ws_titles_as_read($viewer, array($approval))[0]['title'] : '';
     $url = $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'];
 
     // Settled meanwhile: a request or its reminder says how it ended, below,
@@ -1710,6 +1973,8 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     $asked = in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
     $settled = $asked && $approval && ((int) $approval['closed_at'] > 0);
     $answers = ($approval && ($asked || ((string) $row['kind'] === 'approval_decided'))) ? ws_approval_answers((int) $approval['id']) : array();
+    // How many e-mails to people outside the team wait for Send.
+    $mails = count(array_keys(array_column($answers, 'mail_waits'), 1, true));
 
     // Answered by the reader while others are still asked: the line says what
     // they answered and who is waited for.
@@ -1724,7 +1989,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
             return array(
                 'title'   => lang(array('string' => ($answer === 'approved') ? 'You approved: {var:1}' : 'You rejected: {var:1}', 'vars' => $title)),
-                'body'    => $waiting ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $waiting))) : lang('The others still have to answer.'),
+                'body'    => ($mails > 0) ? lang('The e-mails to the customers wait for a person of the staff to send them.') : ($waiting ? lang(array('string' => 'Still waiting for: {var:1}', 'vars' => implode(', ', $waiting))) : lang('The others still have to answer.')),
                 'url'     => $url,
                 'icon'    => ($answer === 'approved') ? 'bi-patch-check' : 'bi-patch-exclamation',
                 'settled' => true,
@@ -1738,12 +2003,35 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
         ? ws_step_change_asked_whole($viewer, $approval) : '';
     $asks = ($change !== '') ? ((mb_strlen($change) > 300) ? rtrim(mb_substr($change, 0, 299)) . '…' : $change) : $title;
 
+    // E-mails of an application's request to people outside the team wait for
+    // Send: the person it acts for reads so, in the line that asks them to
+    // approve when they are asked too.
+    $failed = in_array(2, array_column($answers, 'mail_waits'), true);
+    $asked_too = in_array((int) $viewer['id'], array_column($answers, 'user_id'), true);
+
+    if (($row['kind'] === 'approval_requested') && !$settled && $approval && !$asked_too && ((int) $row['actor_id'] === (int) $viewer['id'])) {
+        return array(
+            'title'   => ($mails > 0)
+                ? lang(array('string' => 'E-mails wait for your Send: {var:1}', 'vars' => $title))
+                : ($failed ? lang(array('string' => 'An e-mail could not be sent: {var:1}', 'vars' => $title)) : lang(array('string' => 'The e-mails were sent: {var:1}', 'vars' => $title))),
+            'body'    => ($mails > 0) ? lang('An application asks customers to approve. Read the e-mail in the channel, then press Send.') : '',
+            'url'     => $url,
+            'icon'    => ($mails > 0) ? 'bi-envelope-exclamation' : ($failed ? 'bi-envelope-x' : 'bi-envelope-check'),
+            'button'  => 'show',
+            'settled' => ($mails === 0) && !$failed,
+        );
+    }
+
+    if ($mails > 0) {
+        $asks .= ' · ' . lang('The e-mails to the customers wait for a person of the staff to send them.');
+    }
+
     if (($row['kind'] === 'approval_requested') && !$settled) {
         // A request in the person's own name that asks them (a flow's MCP
         // box asks its owner to approve a call, steps.php).
         return array(
             'title' => ((int) $row['actor_id'] === (int) $viewer['id'])
-                ? lang('One of your flows asks you to approve')
+                ? (ws_approval_scheduled($approval) ? lang('One of your scheduled actions asks you to approve') : lang('One of your flows asks you to approve'))
                 : lang(array('string' => '{var:1} asks you to approve', 'vars' => $actor)),
             'body'  => $asks,
             'url'   => $url,
@@ -1755,11 +2043,12 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     // (approval_guests.php): the one who did by the time the row was written,
     // not whoever answered after it.
     if ($row['kind'] === 'approval_answered') {
-        $answer = ($approval && function_exists('ws_approval_guests_ready') && ws_approval_guests_ready())
+        $ahead = ws_row_ahead('approval_answered', $row['id'] ?? 0);
+        $answer = ($approval && ($ahead === false) && function_exists('ws_approval_guests_ready') && ws_approval_guests_ready())
             ? db_item("SELECT name, decision FROM ws_approval_guests WHERE approval_id = '" . (int) $approval['id'] . "' AND decision <> 'pending'
                 AND decided_at <= '" . (int) ($row['created_at'] ?? time()) . "'
                 ORDER BY decided_at DESC, id DESC LIMIT 1")
-            : null;
+            : (($ahead !== false) ? $ahead : null);
         $who = is_array($answer) ? (string) $answer['name'] : '';
         $refused = is_array($answer) && ((string) $answer['decision'] === 'rejected');
 
@@ -1831,6 +2120,7 @@ function ws_approvals_js_strings()
         'apv_closes_on'      => ws_js_template('until {var:1}', 1),
         'apv_closed_on'      => ws_js_template('Closed {var:1}', 1),
         'apv_pending'        => lang('Waiting'),
+        'apv_unanswered'     => lang('Not answered'),
         'apv_approved'       => lang('Approved'),
         'apv_rejected'       => lang('Rejected'),
         'apv_has_approved'   => lang('Has approved'),

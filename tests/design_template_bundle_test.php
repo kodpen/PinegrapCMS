@@ -102,6 +102,7 @@ function design_template_bundle_test_load()
 		. 'function db_item($sql) { return \PgTestTplBundle::item($sql); }'
 		. 'function db_items($sql) { return \PgTestTplBundle::items($sql); }'
 		. 'function db($sql) { \PgTestTplBundle::write($sql); }'
+		. 'function pg_tag_cloud_follow_products($product_ids) {}'
 		. 'function mysqli_insert_id($con) { return \PgTestTplBundle::$last_id; }'
 		. 'function pg_schema_has($table, $column = "") { return true; }'
 		. 'function pg_pb_zones() { return array(); }'

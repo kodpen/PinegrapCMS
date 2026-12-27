@@ -80,7 +80,7 @@ function test_event_waiting_list_one_request_per_address_and_date()
 	$source = pg_test_function_source('pg_stock_notify_event_request');
 	pg_assert_contains("pg_stock_notify_waiting_where('event', \$event_id, \$date)", $source, 'the date\'s waiting rows');
 	pg_assert_contains("OR (user_id = '", $source, 'or the account\'s');
-	pg_assert_contains('VALUES (0, ', $source, 'kept with product_id 0');
+	pg_assert_contains("VALUES ('\" . \$kind . \"', '\" . \$event_id", $source, 'kept with the event and the kind waited for, 0 for any');
 }
 
 // A product's notice never reads an event's requests, nor the reverse.
@@ -90,7 +90,7 @@ function test_event_waiting_list_product_and_event_apart()
 	$event = pg_stock_notify_waiting_where('event', 12, 4);
 
 	pg_assert_same("(stock_notify.product_id = '40') AND (stock_notify.sent_at = 0)", $product, 'a product: its own id');
-	pg_assert_same("(stock_notify.product_id = 0) AND (stock_notify.calendar_event_id = '12') AND (stock_notify.recurrence_number = '4') AND (stock_notify.sent_at = 0)", $event, 'an event: product_id 0, the event and its date');
+	pg_assert_same("(stock_notify.calendar_event_id = '12') AND (stock_notify.recurrence_number = '4') AND (stock_notify.sent_at = 0)", $event, 'an event: the event and its date, whatever kind is waited for');
 	pg_assert_same('', pg_stock_notify_waiting_where('product', 0), 'product 0 would be the events\' rows');
 	pg_assert_same('', pg_stock_notify_waiting_where('event', 0, 0), 'no event');
 	pg_assert_same('', pg_stock_notify_waiting_where('other', 5), 'anything else');
@@ -312,7 +312,7 @@ PHP;
 // and never a product's rows.
 function test_event_waiting_list_forgotten_with_the_event()
 {
-	pg_assert_same("DELETE FROM stock_notify WHERE calendar_event_id = '12' AND product_id = 0", pg_stock_notify_forget_sql('calendar_event_id', 12), 'the event\'s waiting rows only');
+	pg_assert_same("DELETE FROM stock_notify WHERE calendar_event_id = '12'", pg_stock_notify_forget_sql('calendar_event_id', 12), 'the event\'s waiting rows only');
 	pg_assert_same('', pg_stock_notify_forget_sql('calendar_event_id', 0), 'no event');
 	pg_assert_same("DELETE FROM stock_notify WHERE product_id = '40'", pg_stock_notify_forget_sql('product_id', 40), 'a product as before');
 	pg_assert_contains("pg_stock_notify_forget('calendar_event_id'", pg_test_function_source('pg_stock_notify_forget_event'), 'the event\'s forget');

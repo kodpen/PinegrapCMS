@@ -654,15 +654,19 @@ function erp_quote_template_delete($template_id, $user_id, $readonly)
 
 /**
  * The line list POST /erp/quotes takes, read as template lines: the same
- * fields, unit as unit_code, unit_price in minor units. Empty rows are
- * dropped; at least one line has to stay.
+ * fields, unit as unit_code, the price as erp_line_price_sent() reads it, 0
+ * when left out. Empty rows are dropped; at least one line has to stay. A line
+ * whose unit_price came alone says so in price_alone, for
+ * erp_line_prices_keep(), which takes it out.
  *
  * @param mixed $raw  The lines parameter
- * @return array ['lines' => stored lines, 'error' => string, 'field' => string]
+ * @return array ['lines' => lines, 'error' => string, 'field' => string]
  */
 function erp_quote_template_lines_from_api($raw)
 {
-    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
+
+    $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'unit_price_exact', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
     $numbers = array('quantity', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_rate');
     $fail = function ($message, $field) {
         return array('lines' => array(), 'typed' => array(), 'error' => $message, 'field' => $field);
@@ -695,10 +699,10 @@ function erp_quote_template_lines_from_api($raw)
             return $fail(lang(array('string' => '{var:1} must be a whole number.', 'vars' => $field . '.product_id')), $field . '.product_id');
         }
 
-        $price = $line['unit_price'] ?? 0;
+        $price = erp_line_price_sent((isset($line['unit_price']) || isset($line['unit_price_exact'])) ? $line : array('unit_price' => 0), $field);
 
-        if (is_bool($price) || !is_numeric($price) || (strpos((string) $price, '.') !== false) || (strpos((string) $price, ',') !== false)) {
-            return $fail(lang(array('string' => '{var:1} must be a whole number of minor units, with no decimal separator.', 'vars' => $field . '.unit_price')), $field . '.unit_price');
+        if ($price['error'] !== '') {
+            return $fail($price['error'], $price['field']);
         }
 
         foreach (array('description', 'unit', 'withholding_code') as $name) {
@@ -719,13 +723,12 @@ function erp_quote_template_lines_from_api($raw)
             'description' => mb_substr(trim((string) ($line['description'] ?? '')), 0, 255),
             'quantity' => (isset($line['quantity']) && ($line['quantity'] !== '')) ? (float) $line['quantity'] : 1.0,
             'unit_code' => strtoupper(mb_substr(trim((string) ($line['unit'] ?? '')), 0, 10)),
-            'unit_price' => (int) $price,
             'discount_rate' => $line['discount_rate'] ?? 0,
             'tax_rate' => $line['tax_rate'] ?? 0,
             'tax2_rate' => $line['tax2_rate'] ?? 0,
             'withholding_code' => mb_substr(trim((string) ($line['withholding_code'] ?? '')), 0, 10),
             'withholding_rate' => $line['withholding_rate'] ?? 0,
-        ) + (array_key_exists('on_behalf', $line) ? array('on_behalf' => $line['on_behalf']) : array()));
+        ) + erp_line_price_keys($price['price']) + (array_key_exists('on_behalf', $line) ? array('on_behalf' => $line['on_behalf']) : array()));
 
         $refusal = ($stored === null) ? null : erp_quote_template_line_refusal($stored, $index + 1);
         if ($refusal !== null) {
@@ -733,7 +736,7 @@ function erp_quote_template_lines_from_api($raw)
         }
 
         if ($stored !== null) {
-            $lines[] = $stored;
+            $lines[] = $stored + array('price_alone' => $price['alone']);
             $typed[$index] = $line;
         }
     }

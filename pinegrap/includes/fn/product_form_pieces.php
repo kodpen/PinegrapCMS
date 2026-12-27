@@ -288,26 +288,32 @@ function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quan
         return 0;
     }
 
-    $answered = ($answered !== null)
-        ? (int) ($answered[(int) $order_item_id] ?? 0)
-        : (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
+    if ($answered === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $answered = array((int) $order_item_id => db_value("SELECT MAX(quantity_number) FROM form_data WHERE (order_item_id = '" . (int) $order_item_id . "')" . pg_form_data_part_sql(0)));
+    }
+
+    $answered = (int) ($answered[(int) $order_item_id] ?? 0);
 
     return ($answered > 0) ? pg_product_form_pieces($form_quantity_type, $quantity, $answered) : 0;
 }
 
 /**
- * The last piece answered of every line of an order that has answers.
+ * The last piece answered of the own form of every line of an order that has
+ * answers; what the parts of a bundle answered is pg_order_form_parts().
  *
  * @param int|string $order_id
  * @return array order item id => piece
  */
 function pg_product_form_order_answered($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     return array_map('intval', array_column((array) db_items(
         "SELECT form_data.order_item_id, MAX(form_data.quantity_number) AS piece
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
-        WHERE order_items.order_id = '" . (int) $order_id . "'
+        WHERE order_items.order_id = '" . (int) $order_id . "'" . pg_form_data_part_sql(0) . "
         GROUP BY form_data.order_item_id"), 'piece', 'order_item_id'));
 }
 

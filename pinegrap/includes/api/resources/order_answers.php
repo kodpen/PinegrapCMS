@@ -534,7 +534,7 @@ function api_orders_answers_update($params) {
 
 // The answer of the correction: how many answers it changed, 0 when they
 // already read as sent, and the piece's answers as GET /orders/{id} gives
-// them. Pure.
+// them, without those about a bundle's products, whose pieces count apart. Pure.
 function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers) {
 
 	return array(
@@ -543,7 +543,7 @@ function api_order_answers_present($order_id, $item_id, $unit, $changed, $answer
 		'unit'          => (int)$unit,
 		'changed'       => (int)$changed,
 		'answers'       => array_values(array_filter($answers, function ($answer) use ($unit) {
-			return $answer['unit'] === (int)$unit;
+			return ($answer['unit'] === (int)$unit) && empty($answer['part']);
 		}))
 	);
 

@@ -13,7 +13,7 @@ description: What Pinegrap AI and the model assistants read beyond the asking ch
 - AR7: no assistant tool; `GET /workspace/polls/{id}` ([[workspace-polls-api]]), four reads kept off MCP ([[api-mcp-no-tool-routes]]), short links ([[short-link-api]]).
 
 ## Who reaches which conversation?
-- Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_channel_allowed()` (a channel closed to Pinegrap AI or a private one nobody opened stays closed), `ws_ai_loop_channel_allowed()` (a model assistant only where it was added) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
+- Only through its channel (`ws_mail_ai_channel_reached()`): not a box's own room (kind `mailbox`, a box kept in no channel), `ws_ai_loop_channel_told()` (a channel closed to Pinegrap AI or a private one nobody opened to it stays closed, for a model assistant too, which must also have been added: `model-assistant-reads-the-site.md`) and `ws_can_read_channel()` for the asker. Stricter than the API route, which reads a room too.
 - A conversation out of reach answers "There is no such conversation, or the person who asked may not read it here." alone.
 
 ## What does list_mail answer?

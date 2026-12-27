@@ -130,14 +130,21 @@ function erp_books_start_save($date)
  * Why an order without an invoice is not waiting for one, '' when it is.
  * Pure.
  *
- * @param array $order       orders row: order_date, erp_invoiced_outside (absent: not marked)
+ * @param array $order       orders row: order_date, erp_invoiced_outside (absent: not marked),
+ *                           follows_kind (absent: a sale)
  * @param int   $start_time  erp_books_start_time(), 0 for none
- * @return string  '' | 'invoiced_outside' | 'before_books'
+ * @return string  '' | 'invoiced_outside' | 'sent_again' | 'before_books'
  */
 function erp_order_kept_out($order, $start_time)
 {
     if ((int) ($order['erp_invoiced_outside'] ?? 0) === 1) {
         return 'invoiced_outside';
+    }
+
+    // Goods sent again at no price are no sale: their delivery note is the
+    // paper that goes with them.
+    if (strpos((string) ($order['follows_kind'] ?? ''), 'resend_') === 0) {
+        return 'sent_again';
     }
 
     if (((int) $start_time > 0) && isset($order['order_date']) && ((int) $order['order_date'] < (int) $start_time)) {
@@ -165,11 +172,13 @@ function erp_order_to_invoice($order, $start_time)
 /**
  * What the SQL conditions below are written from.
  *
- * @return array ['start' => erp_books_start_time(), 'outside' => erp_invoiced_outside_ready()]
+ * @return array ['start' => erp_books_start_time(), 'outside' => erp_invoiced_outside_ready(),
+ *                'resent' => whether an order names the kind it follows another by]
  */
 function erp_order_kept_out_facts()
 {
-    return array('start' => erp_books_start_time(erp_books_start_date()), 'outside' => erp_invoiced_outside_ready());
+    return array('start' => erp_books_start_time(erp_books_start_date()), 'outside' => erp_invoiced_outside_ready(),
+        'resent' => pg_schema_has('orders', 'follows_kind'));
 }
 
 /**
@@ -185,6 +194,20 @@ function erp_order_outside_sql($table = 'orders', $facts = null)
     $facts = $facts ?? erp_order_kept_out_facts();
 
     return !empty($facts['outside']) ? '(' . $table . '.erp_invoiced_outside = 1)' : '(1 = 0)';
+}
+
+/**
+ * "Goods of another order sent again at no price" as a condition.
+ *
+ * @param string     $table
+ * @param array|null $facts  erp_order_kept_out_facts()
+ * @return string
+ */
+function erp_order_sent_again_sql($table = 'orders', $facts = null)
+{
+    $facts = $facts ?? erp_order_kept_out_facts();
+
+    return !empty($facts['resent']) ? "(SUBSTR(" . $table . ".follows_kind, 1, 7) = 'resend_')" : '(1 = 0)';
 }
 
 /**
@@ -205,7 +228,9 @@ function erp_order_before_books_sql($table = 'orders', $facts = null)
  * The SQL twin of erp_order_to_invoice(), and of the two groups it leaves
  * out: the finished sales with no invoice here that are still to be invoiced
  * ('waiting'), that were placed before the books start ('before') or that
- * were invoiced outside Pinegrap ('outside'). An order is in one of them.
+ * were invoiced outside Pinegrap ('outside'). An order is in one of them,
+ * goods sent again in none unless they were marked: nobody waits for their
+ * invoice.
  *
  * @param string     $group  'waiting' | 'before' | 'outside'
  * @param string     $table
@@ -223,7 +248,7 @@ function erp_order_to_invoice_sql($group = 'waiting', $table = 'orders', $facts 
         return '(' . $open . ' AND ' . $outside . ')';
     }
 
-    return '(' . $open . ' AND NOT ' . $outside . ' AND ' . (($group === 'before') ? '' : 'NOT ') . $before . ')';
+    return '(' . $open . ' AND NOT ' . $outside . ' AND NOT ' . erp_order_sent_again_sql($table, $facts) . ' AND ' . (($group === 'before') ? '' : 'NOT ') . $before . ')';
 }
 
 /**

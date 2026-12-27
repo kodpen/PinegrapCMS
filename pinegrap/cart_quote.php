@@ -95,6 +95,8 @@ if ($view['state'] === 'open') {
         $card .= '<p class="pg-cart-quote-meta">' . h(lang(array('string' => '{var:1} products of this cart quote cannot be ordered now and are left out.', 'vars' => (int) $view['skipped']))) . '</p>';
     }
 
+    $card .= $view['dates'];
+
     if ($view['lines']) {
         $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '">'
             . get_token_field()

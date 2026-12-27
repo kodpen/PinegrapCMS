@@ -7,7 +7,7 @@ description: What an assistant makes from the Page Design Studio's Assistant tab
 - A canvas (with free photos), a video of one, a document and a live page, by Pinegrap AI and by Claude (Claude makes no video anywhere, `../api/api-makes-media.md`).
 - Pinegrap AI's tools are the talk's own, run as in the talk (`ws_ai_studio_as_talk()`), and come only through `load_tools`: "canvas", "picture" (a video), "document", "live_page". A page request without them is sent 33 tools as before.
 - A picture for the page itself stays `draw_picture`, `place_photo` or `draw_illustration`; `find_photos` is one tool for both.
-- The canvas tools name no 3D draft there (`from_studio` in the row): `draw_3d` of the Studio draws for the page.
+- The canvas tools name no 3D draft there (`from_studio` in the row): a draft of the Studio is for the page (`../designer/studio-assistant-3d-drawings.md`).
 
 ## Where does it stand?
 - The file lies in the folder of the person's own talk with that assistant. The card is the talk's (`pgAssistantCards.under()`), under the request's card and never in it, for the person who asked alone; the panel and the Workspace show it under the same line. "Open" and "Send to channel" open a new tab.

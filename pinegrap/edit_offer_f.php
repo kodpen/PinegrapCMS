@@ -26,6 +26,8 @@
 // offer screens) keeps reading the same tables in the same shape, so nothing
 // in this file is needed at checkout time.
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
+
 // An offer with no explicit end runs until this date. The list and the editor
 // show such an offer as open-ended instead of printing the year 2099.
 if (!defined('PG_OFFER_OPEN_END_DATE')) {
@@ -270,12 +272,23 @@ function _pg_offer_action_icon($type)
 //
 // Products in the Recycle Bin stay on the list, flagged: an offer that already
 // names one still has to say which product it is, and its editor keeps the
-// choice; offer_editor.js does not offer them for a new choice.
-function _pg_offer_products()
+// choice; the search of its product lists (_pg_offer_product_search()) does
+// not offer them for a new choice.
+//
+// $ids: only these products; the editor's page carries no more than the
+// offer names.
+function _pg_offer_products($ids = null)
 {
+    if (is_array($ids)) {
+        $ids = array_unique(array_filter(array_map('intval', $ids)));
+        if (!$ids) {
+            return array();
+        }
+    }
     $rows = db_items(
         "SELECT id, name, short_description, enabled, price, " . (pg_catalog_bin_ready() ? "recycled" : "'0' AS recycled") . "
-        FROM products
+        FROM products" . (is_array($ids) ? "
+        WHERE id IN (" . implode(',', $ids) . ")" : "") . "
         ORDER BY short_description, name");
     $products = array();
     if ($rows) {
@@ -290,6 +303,48 @@ function _pg_offer_products()
         }
     }
     return $products;
+}
+
+// The products an offer's state names, in its conditions and its results.
+function _pg_offer_named_product_ids($state)
+{
+    $ids = array();
+    foreach ((array) $state['conditions'] as $condition) {
+        if ($condition['type'] == 'products') {
+            $ids = array_merge($ids, $condition['product_ids']);
+        }
+    }
+    foreach ((array) $state['actions'] as $action) {
+        $ids[] = $action['product_id'];
+    }
+    return array_values(array_unique(array_filter(array_map('intval', $ids))));
+}
+
+// The first product of the list by name, which the "Buy X, get Y free"
+// template of a new offer starts with; 0 in an empty catalogue.
+function _pg_offer_first_product_id()
+{
+    return (int) db_value(
+        "SELECT id FROM products
+        WHERE 1" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY short_description, name
+        LIMIT 1");
+}
+
+// What a product list of the editor finds for the typed text
+// (pg_product_choice_ids()). 'text' is the line the list shows; the rest is
+// what the editor keeps of a product it names (_pg_offer_products()).
+function _pg_offer_product_search($q)
+{
+    $ids = pg_product_choice_ids($q);
+    // Read back by name, put in the order found.
+    $found = array_fill_keys($ids, null);
+    foreach (_pg_offer_products($ids) as $product) {
+        $product['text'] = $product['label'] . (($product['code'] !== '') ? ' · ' . $product['code'] : '')
+            . ($product['enabled'] ? '' : ' [' . lang('DISABLED') . ']');
+        $found[$product['id']] = $product;
+    }
+    return array_values(array_filter($found));
 }
 
 // Product groups are the catalogue's own categories, and they nest. The label
@@ -1401,6 +1456,52 @@ function _pg_offer_enabled_kept($enabled, $enabled_was, $stored_status)
     return ($stored_status === 'enabled') ? 1 : 0;
 }
 
+// The parts of an offer a save writes, each as a short digest of what it
+// holds: the editor keeps the digests of the offer it opened with and posts
+// them back (state.opened). $clean is _pg_offer_validate()'s, so a stored
+// offer and a posted one are compared as they would be written. The period
+// goes with its dates, the scope with its switch; the conditions are one
+// part and so are the results.
+function _pg_offer_opened($clean)
+{
+    $offer = $clean['offer'];
+    $parts = array(
+        'code' => $offer['code'], 'description' => $offer['description'], 'enabled' => $offer['enabled'], 'require_code' => $offer['require_code'],
+        'dates' => array($offer['start_date'], $offer['end_date']), 'only_apply_best_offer' => $offer['only_apply_best_offer'],
+        'scope' => array($offer['scope'], $offer['multiple_recipients']), 'upsell' => $offer['upsell'],
+        'conditions' => $clean['conditions'], 'actions' => $clean['actions']);
+
+    return array_map(function ($part) {
+        return substr(md5(encode_json($part)), 0, 12);
+    }, $parts);
+}
+
+// The posted offer with the parts nobody changed in the editor as they are
+// stored now, so a save of a screen opened before a change does not take the
+// change back. A post without the digests is written as it came.
+function _pg_offer_keep_unchanged($request, $stored)
+{
+    $opened = $request['opened'] ?? null;
+    if (!is_array($opened) || !$stored) {
+        return $request;
+    }
+    $posted = _pg_offer_opened(_pg_offer_validate($request)['clean']);
+    $fields = array('dates' => array('period', 'start_date', 'end_date'), 'scope' => array('scope', 'multiple_recipients'));
+    foreach ($posted as $part => $digest) {
+        if (($opened[$part] ?? null) !== $digest) {
+            continue;
+        }
+        if (($part == 'conditions') || ($part == 'actions')) {
+            $request[$part] = $stored[$part];
+            continue;
+        }
+        foreach ($fields[$part] ?? array($part) as $field) {
+            $request['offer'][$field] = $stored['offer'][$field];
+        }
+    }
+    return $request;
+}
+
 // Writes the whole offer. Child rows go first, the offer row last, so a
 // request that dies half way leaves at most an unused rule or action row
 // (the cleanup action removes those) and never an offer pointing at a rule
@@ -2411,6 +2512,7 @@ function pg_offer_editor_handle($request)
             break;
 
         case 'offer_save':
+            $request = _pg_offer_keep_unchanged($request, _pg_offer_load((int) ($request['offer']['id'] ?? 0)));
             $checked = _pg_offer_validate($request);
             $checked['errors'] += _pg_offer_thousandth_errors($request);
             if (!$checked['errors']) {

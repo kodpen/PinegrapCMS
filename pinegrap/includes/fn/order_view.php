@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
@@ -237,9 +238,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 
     foreach ($components as $component) {
         $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
-        $name = isset($component['catalog_id'])
-            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
-            : lang('A removed product');
+        $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
         $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
@@ -248,18 +247,47 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 }
 
 /**
- * pg_order_view_contents_fact() of a stored order line.
+ * What an order screen asks of every line it draws, read once for the whole
+ * order: the components of its bundles and how many gift cards each line has.
+ * Its product forms are pg_order_form_parts()'s.
  *
- * @param int  $order_item_id
- * @param int  $quantity
- * @param bool $stock
- * @return string
+ * @param int $order_id
+ * @return array components (order_items.id => pg_pick_pack_bundle_components()
+ *               rows) and gift_cards (order_items.id => the highest piece
+ *               number); a line with none is left out of each
  */
-function pg_order_view_contents($order_item_id, $quantity, $stock = true)
+function pg_order_view_lines_read($order_id)
 {
-    $components = pg_pick_pack_bundle_components(array((int) $order_item_id));
+    $ids = array_map('intval', (array) db_values("SELECT id FROM order_items WHERE order_id = '" . (int) $order_id . "'"));
 
-    return pg_order_view_contents_fact($components[(int) $order_item_id] ?? array(), $quantity, $stock);
+    return array(
+        'components' => pg_pick_pack_bundle_components($ids),
+        'gift_cards' => pg_order_view_gift_card_pieces($ids),
+    );
+}
+
+/**
+ * The highest gift card piece stored for each of these order lines.
+ *
+ * @param int[] $order_item_ids
+ * @return array order_items.id => quantity_number; a line with no row is
+ *               left out
+ */
+function pg_order_view_gift_card_pieces(array $order_item_ids)
+{
+    $ids = array_filter(array_map('intval', $order_item_ids));
+    $pieces = array();
+
+    if (!$ids) {
+        return $pieces;
+    }
+
+    foreach ((array) db_items("SELECT order_item_id, MAX(quantity_number) AS pieces FROM order_item_gift_cards
+        WHERE order_item_id IN (" . implode(',', $ids) . ") GROUP BY order_item_id") as $row) {
+        $pieces[(int) $row['order_item_id']] = $row['pieces'];
+    }
+
+    return $pieces;
 }
 
 /**
@@ -911,7 +939,7 @@ function pg_order_history_next_page_form($page_id)
  * @param string $status         orders.status
  * @param int    $stock_returned the units the cancel put back
  *                               (pg_order_stock_returned_units())
- * @param bool   $refunded       its money went back in full
+ * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
  * @return string
  */
@@ -924,7 +952,7 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     // Money that went back in full is not taken again by a restore
     // (pg_order_refunded_in_full()): the button stays, disabled, with why.
     if ($refunded) {
-        $why = pg_order_restore_refunded_message();
+        $why = is_string($refunded) ? $refunded : pg_order_restore_refunded_message();
 
         return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }
@@ -1219,10 +1247,11 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 /**
  * How far one address of an order has gone, by its parcels and shipped
  * quantities: 'returned' when the carrier is bringing back, or brought back,
- * every parcel of it; 'delivered' when every parcel is delivered and no
- * quantity is left to ship; 'shipped' when it has a parcel that left the shop
- * or every line's shipped quantity is full; 'partial' when some shipped quantity is above
- * zero; else 'none'.
+ * every parcel of it; 'partial' when a quantity is left to ship and a parcel
+ * left the shop or some shipped quantity is above zero, 'none' when nothing
+ * did; with nothing left to ship 'delivered' when every parcel is delivered,
+ * 'shipped' when a parcel left or every line's shipped quantity is full. So a
+ * shipped quantity below the line's own says more than a parcel does.
  *
  * The ship and delivery date are not read: checkout writes its estimates
  * into the columns staff type real days into, so a date alone proves nothing.
@@ -1260,15 +1289,15 @@ function pg_order_view_address_shipping(array $address)
 
     list($begun, $left_to_ship) = pg_order_view_address_units($address, $gone);
 
-    if ($all_delivered && !$left_to_ship) {
-        return 'delivered';
+    if (!$gone && !$begun) {
+        return 'none';
     }
 
-    if ($gone || ($begun && !$left_to_ship)) {
-        return 'shipped';
+    if ($left_to_ship) {
+        return 'partial';
     }
 
-    return $begun ? 'partial' : 'none';
+    return $all_delivered ? 'delivered' : 'shipped';
 }
 
 /**
@@ -1339,7 +1368,9 @@ function pg_order_status_pill($status)
  *                          its payment is not recorded)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
  * @param string $today     Y-m-d; no pill reads it, a date proves nothing
- * @return array order, payment, shipping, addresses (ship_to_id => pill)
+ * @return array order, payment, shipping, addresses (ship_to_id => pill),
+ *               states: the words of pg_order_view_address_shipping() behind
+ *               the last two, shipping (null without a pill) and addresses
  */
 function pg_order_view_states(array $order, array $addresses, $today)
 {
@@ -1405,12 +1436,15 @@ function pg_order_view_states(array $order, array $addresses, $today)
     );
 
     $address_pills = array();
+    $address_states = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     $settled = 0;
+    $owed = false;
     foreach ($addresses as $ship_to_id => $address) {
         $address = is_array($address) ? $address : array();
         $state = pg_order_view_address_shipping($address);
         $address_pills[$ship_to_id] = $words[$state];
+        $address_states[$ship_to_id] = $state;
 
         // Nothing went to it and nothing is left to send: every unit was
         // refunded first. The other addresses speak for the order.
@@ -1420,6 +1454,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
         }
 
         $count[$state]++;
+        // A parcel that came back is the address's word; the units still to
+        // send keep the order from reading as shipped.
+        $owed = $owed || (($state === 'returned') && pg_order_view_address_units($address, true)[1]);
     }
 
     $shipping = null;
@@ -1430,15 +1467,15 @@ function pg_order_view_states(array $order, array $addresses, $today)
     }
     if ($all > 0) {
         if ($count['delivered'] === $all) {
-            $shipping = $words['delivered'];
+            $shipping = 'delivered';
         } elseif ($count['returned'] === $all) {
-            $shipping = $words['returned'];
-        } elseif ($count['delivered'] + $count['shipped'] + $count['returned'] === $all) {
-            $shipping = $words['shipped'];
+            $shipping = 'returned';
+        } elseif (!$owed && ($count['delivered'] + $count['shipped'] + $count['returned'] === $all)) {
+            $shipping = 'shipped';
         } elseif ($count['none'] < $all) {
-            $shipping = $words['partial'];
+            $shipping = 'partial';
         } else {
-            $shipping = $words['none'];
+            $shipping = 'none';
         }
 
         // A cancelled order names its shipping only when some of it left.
@@ -1450,8 +1487,9 @@ function pg_order_view_states(array $order, array $addresses, $today)
     return array(
         'order' => $order_pill,
         'payment' => $payment,
-        'shipping' => $shipping,
+        'shipping' => ($shipping === null) ? null : $words[$shipping],
         'addresses' => $address_pills,
+        'states' => array('shipping' => $shipping, 'addresses' => $address_states),
     );
 }
 
@@ -1656,6 +1694,7 @@ function pg_order_view_orders_count_text($count)
 
 /**
  * The contact's orders that are not incomplete, this one counted: one query.
+ * One that follows another is no order more.
  *
  * @param mixed $contact_id orders.contact_id
  * @return int 0 for no contact
@@ -1668,7 +1707,9 @@ function pg_order_view_contact_orders_count($contact_id)
         return 0;
     }
 
-    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'" . pg_order_own_sale_sql());
 }
 
 /**

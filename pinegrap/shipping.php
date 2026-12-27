@@ -1537,6 +1537,7 @@ function get_shipping_realtime_rate($properties) {
             // If we are updating a recipient with this real-time rate, rather than just calculating
             // a rate for the list of methods on the shipping method screen, then prepare a
             // description of packages for admin to view on view order screen.
+            // Plain text: the order's screens escape it.
 
             if ($ship_to_id) {
 
@@ -1549,7 +1550,7 @@ function get_shipping_realtime_rate($properties) {
 
                     $description .=
                         $package['container']['name'] .
-                        ' (' . prepare_amount($package['rate'] / 100) . ', ';
+                        ' (' . pg_order_log_money($package['rate']) . ', ';
 
                     foreach ($package['items'] as $item_key => $item) {
 
@@ -1568,7 +1569,7 @@ function get_shipping_realtime_rate($properties) {
 
                     $description .=
                         $package['items'][0]['name'] .
-                        ' (' . prepare_amount($package['rate'] / 100) . ')';
+                        ' (' . pg_order_log_money($package['rate']) . ')';
                 }
             }
         }
@@ -1578,7 +1579,7 @@ function get_shipping_realtime_rate($properties) {
 
     log_activity(pg_log_lang(array(
         'string' => 'Real-time shipping rate calculation: total rate {var:1}, order ID {var:2}, ship to ID {var:3}, service {var:4}, state {var:5}, zip code {var:6}, error {var:7}. Packages: {var:8}',
-        'vars' => array(prepare_amount($rate / 100), $_SESSION['ecommerce']['order_id'] ?? '', $ship_to_id, get_shipping_service_name($service), $state, $zip_code, $error, print_r($packages, true)))));
+        'vars' => array(pg_order_log_money($rate), $_SESSION['ecommerce']['order_id'] ?? '', $ship_to_id, get_shipping_service_name($service), $state, $zip_code, $error, print_r($packages, true)))));
 
     if ($error) {
         return false;

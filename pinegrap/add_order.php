@@ -106,10 +106,15 @@ if ($request === 'search_products') {
          ORDER BY " . pg_product_search_order_sql($q) . "short_description, name
          LIMIT 10"
     );
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    pg_event_ticket_only(array_column((array) $rows, 'id'));
     $results = array();
     $exempt = local_sale_tax_exempt();
     $include = pg_prices_include_tax();
-    foreach ((array) $rows as $row) {
+    $stocks = local_sale_products_stock(array_filter((array) $rows, function ($row) {
+        return (int) $row['inventory'] === 1;
+    }));
+    foreach ((array) $rows as $key => $row) {
         $rate = $exempt ? 0.0 : local_sale_line_rate($row);
         $price = pg_price_without_tax(pg_local_order_round($row['price']), pg_local_order_untaxed_rate($row, $exempt, $include), pg_local_order_step());
         $results[] = array(
@@ -118,8 +123,8 @@ if ($request === 'search_products') {
             'short_description' => (string) $row['short_description'],
             'inventory' => (int) $row['inventory'],
             // What the till may sell: the default location's units on a
-            // site with stock locations (local_sale_product_stock()).
-            'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
+            // site with stock locations (local_sale_products_stock()).
+            'inventory_quantity' => $stocks[$key] ?? 0,
             // Sold past its stock (local_sale_stock_error()).
             'backorder' => (int) $row['backorder'],
             'price_text' => local_sale_money_text(pg_local_order_unit_shown($price, $rate, $include, local_sale_prices_net())),
@@ -127,6 +132,8 @@ if ($request === 'search_products') {
             'refusal' => local_sale_product_refusal($row),
             // Why the Bundle card cannot add it, '' when it can.
             'component_refusal' => (($component = pg_bundle_component_problem($row)) !== '') ? lang($component) : '',
+            // What the Bundle card says of a ticket it can add.
+            'component_note' => pg_event_ticket_part_note($row['id']),
         );
     }
     add_order_json(array('results' => $results));
@@ -222,7 +229,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'cart_separate', 'tax_exempt', 'separate', 'credit_seen', 'limit_seen', 'item_id', 'barcode', 'product_id', 'quantity', 'list', 'list_key', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -251,6 +258,18 @@ if ($action !== '') {
         case 'add_item':
         case 'add_to_cart':
             $res = local_sale_add_item((string) ($_POST['barcode'] ?? ''), (int) ($_POST['product_id'] ?? 0), $_POST['quantity'] ?? '1');
+            break;
+
+        // The pasted list: read back alone, or put on the cart.
+        case 'read_list':
+        case 'add_list':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_list.php');
+
+            if ($action === 'read_list') {
+                add_order_json(pg_counter_list_check($_POST['list'] ?? ''));
+            }
+
+            $res = pg_counter_list_add($_POST['list'] ?? '', (string) ($_POST['list_key'] ?? ''));
             break;
 
         case 'set_qty':
@@ -304,6 +323,7 @@ if ($action !== '') {
                 'shown_total' => (string) ($_POST['shown_total'] ?? ''),
                 // A form without the script has no second press to ask for.
                 'credit_seen' => $ajax ? (string) ($_POST['credit_seen'] ?? '') : true,
+                'limit_seen' => $ajax ? (string) ($_POST['limit_seen'] ?? '') : true,
             ));
             break;
 
@@ -322,6 +342,9 @@ if ($action !== '') {
 
     if ($ajax) {
         $payload = local_sale_payload($user, $res, in_array($action, array('set_customer', 'clear_customer', 'quick_account', 'complete', 'complete_order'), true));
+        if (isset($res['list'])) {
+            $payload['list'] = $res['list'];
+        }
         if ($action === 'issue_invoice') {
             $payload['recent'] = local_sale_render_recent($user);
         }
@@ -386,6 +409,7 @@ $config = array(
     'customer' => local_sale_customer(),
     'taxExempt' => $tax_exempt,
     'credit' => local_sale_credit_note($user, $totals),
+    'limit' => local_sale_limit_note($order_id),
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
@@ -498,7 +522,10 @@ echo
                     <div class="card pg-sale-entry">
                         <div class="card-body">
                             <div class="pg-sale-field">
-                                <label class="form-label" for="pg_sale_product">' . lang('Product') . '</label>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <label class="form-label" for="pg_sale_product">' . lang('Product') . '</label>
+                                    <button type="button" class="pg-button pg-button-ghost pg-button-sm no-submit" style="margin-block:-6px 0" id="pg_sale_list_btn"><i class="bi bi-clipboard-check" aria-hidden="true"></i>' . lang('Paste a list') . '</button>
+                                </div>
                                 <div class="pg-sale-ig form-control" id="pg_sale_product_group">
                                     <span class="pg-sale-ig-icon" aria-hidden="true"><i class="bi bi-upc-scan"></i></span>
                                     <input type="text" id="pg_sale_product" autocomplete="off" spellcheck="false"
@@ -604,6 +631,24 @@ echo
                             <dt><kbd>Esc</kbd></dt><dd>' . lang('Close the results') . '</dd>
                             <dt><kbd>Enter</kbd></dt><dd>' . lang('Start a new sale once one is complete') . '</dd>
                         </dl>
+                    </div>
+        </dialog>
+
+        <dialog class="dialog pg-dialog-centered" id="pg_sale_list" aria-labelledby="pg_sale_list_title">
+                    <div class="dialog-header">
+                        <h5 class="dialog-title" id="pg_sale_list_title">' . lang('Add a list of products') . '</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+                    </div>
+                    <div class="dialog-body">
+                        <label class="form-label" for="pg_sale_list_text">' . lang('Codes and quantities') . '</label>
+                        <textarea class="form-control font-monospace" id="pg_sale_list_text" rows="8" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="pg_sale_list_help"></textarea>
+                        <div class="form-text" id="pg_sale_list_help">' . h(lang(array('string' => 'One line for each product: its code or barcode, then its quantity, for example: AB-1200; 3. A list copied from a sheet works too. A quantity left out is 1.'))) . '</div>
+                        <div class="mt-5" id="pg_sale_list_result" role="status" tabindex="-1" style="outline:0"></div>
+                    </div>
+                    <div class="dialog-footer">
+                        <button type="button" class="pg-button pg-button-ghost no-submit" data-bs-dismiss="dialog">' . lang('Cancel') . '</button>
+                        <button type="button" class="pg-button pg-button-fill no-submit" id="pg_sale_list_check">' . lang('Check the list') . '</button>
+                        <button type="button" class="pg-button pg-button-fill no-submit" id="pg_sale_list_add" hidden>' . lang('Add to cart') . '</button>
                     </div>
         </dialog>
 

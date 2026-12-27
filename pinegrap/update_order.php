@@ -228,6 +228,7 @@ function update_order($request, $locked = false) {
                     ship_date = '" . e($recipient_request['ship_date']) . "',
                     delivery_date = '" . e($recipient_request['delivery_date']) . "'
                 WHERE id = '" . e($recipient['id']) . "'");
+            pg_shop_off_delivery_changed();
 
             $recipient['ship_date'] = $recipient_request['ship_date'];
             $recipient['delivery_date'] = $recipient_request['delivery_date'];
@@ -529,9 +530,12 @@ function update_order($request, $locked = false) {
                 pg_stock_pickup_mail_fields($shipped_ids));
         };
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',
             'order_id' => (int) $order['id'],
+            'ending' => pg_withdrawal_shipping_mail_ending((int) $order['id']),
             'contact_id' => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
             'fields' => $fields,

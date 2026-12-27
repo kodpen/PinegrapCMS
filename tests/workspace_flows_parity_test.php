@@ -1166,6 +1166,11 @@ function workspace_flows_parity_record_types()
 		return trim($kind, " '");
 	}, explode(',', $list[1])) : array();
 
+	// The columns dropped: one in_array() list over the field's column.
+	$unread = preg_match('/in_array\(\$field\[3\] \?\? \'\', array\(([^)]*)\)/', $source, $list) ? array_map(function ($column) {
+		return trim($column, " '");
+	}, explode(',', $list[1])) : array();
+
 	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || empty($dropped)) {
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
@@ -1183,7 +1188,7 @@ function workspace_flows_parity_record_types()
 		$out[$type] = array();
 
 		foreach (array_diff_key($info['fields'], array_flip($info['card'] ?? array())) as $name => $field) {
-			if (!in_array($field[0], $dropped, true)) {
+			if (!in_array($field[0], $dropped, true) && !in_array($field[3] ?? '', $unread, true)) {
 				$out[$type][$name] = $field;
 			}
 		}
@@ -2357,7 +2362,7 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid proof_required primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class on_behalf'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid proof_required primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class on_behalf maximum_quantity_scope maximum_quantity_days'), 3, 'condition box: a field of a product'),
 			array(workspace_flows_parity_prefixed('product', 'recurring recurring_schedule_editable_by_customer start_days number_of_payments payment_period gift_card gift_card_email_subject gift_card_email_format gift_card_email_body gift_card_email_page_id required_product_id commissionable commission_rate_limit order_receipt_bcc_email_address email_page_id email_bcc contact_group_id submit_form submit_form_custom_form_page_id submit_form_create submit_form_update submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type'), 3, 'condition box: a sale setting of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
 			array(array('product.withdrawal_exempt'), 3, 'condition box: why a product has no right of withdrawal'),
@@ -2402,12 +2407,14 @@ function workspace_flows_parity_table()
 			array(array('lead'), 3, 'lead box (steps.php): a submitted form\'s customer into a channel, reused or opened with the New customer template'),
 		),
 		'step_options' => array(
+			array(array('change.approved'), 'form', 'no setting: ws_step_change_approved_write() adds it to the change a person has just approved'),
 			array(array('post.channel_id'), 3, 'post box: a channel, or the channel joined (-1)'),
 			array(array('post.body'), 3, 'post box: the message'),
 			array(workspace_flows_parity_prefixed('email', 'to subject body'), 3, 'email box: addresses, subject, text'),
 			array(array('email.page_id'), 3, 'email box: a site page as HTML (get_page_content()), its title the subject when empty'),
 			array(array('email.marketing'), 3, 'email box to the record\'s person with purpose marketing (flow_mail_person.php): consent checked, unsubscribe link and headers'),
 			array(array('email.sender', 'email.fields', 'email.data'), 3, 'email box as a campaign (flow_mail_campaign.php): its own From, Reply-to and BCC, ^^fields^^ from the start values and the contact, the run\'s record for a page\'s PHP'),
+			array(array('email.withdrawal_url'), 3, 'email box to an order\'s buyer after a shipment or a delivery (withdrawal_links.php): the link to withdraw from the order online, at the end of the text'),
 			array(array('email.language'), 3, 'email box to a sales quote\'s customer (flow_quote_person.php): the language the software\'s own words around the text are in'),
 			array(workspace_flows_parity_prefixed('notify', 'user_ids text'), 3, 'notify box: people, text'),
 			array(workspace_flows_parity_prefixed('task', 'title description priority channel_id assignees due_in'), 3, 'task box: title, text, priority, channel, people, due in days'),
@@ -2447,6 +2454,8 @@ function workspace_flows_parity_table()
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
+			array(array('form.files', 'page.share_image'), 'form', 'no step takes them (ws_scheduled_change_fields()): the card of a picture says what happens to the old file and whether visitors see the new one'),
+			array(array('order.staff_note'), 'form', 'no step takes it (ws_scheduled_change_fields()) and no condition reads it: the staff\'s own words, which a run would write over unread'),
 			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
@@ -2526,6 +2535,7 @@ function workspace_flows_parity_table()
 			array(array('ws_scheduled_execute($scheduled[\'id\']) in includes/workspace/actions.php ws_handle_action case \'ws_scheduled_run_now\''), 3, 'the anchor runs on ws_scheduled_execute() until converted: Run now'),
 			array(array('ws_scheduled_execute($anchor[\'id\']) in includes/workspace/flow_anchors.php ws_flow_run_now'), 3, 'time start box: Run now on the canvas of a live flow that starts at a time, by hand through its anchor, the client\'s token its start key'),
 			array(array('ws_scheduled_execute((int) $row[\'id\']) in includes/workspace/scheduled_messages.php ws_scheduled_message_send_now'), 'form', 'a scheduled message sent now, from the panel or the API: scheduled messages are not moved into Flows'),
+			array(array('ws_scheduled_execute((int) $row[\'id\']) in includes/workspace/scheduled_ask.php ws_scheduled_asked_settled'), 3, 'change box that completes a submission: the box asks the owner and writes once approved'),
 			array(array('ws_scheduled_execute((int) $id) in includes/workspace/scheduled.php ws_scheduled_run'), 3, 'driver: each anchor whose time has come'),
 			array(array('ws_scheduled_execute((int) $target[\'id\']) in includes/workspace/scheduled.php ws_scheduled_queue_take'), 3, 'start box, event and join trigger boxes: the waiting starts, taken in turn'),
 			array(array('ws_events_process() in includes/workspace/scheduled.php ws_scheduled_run', 'ws_events_start((int) $row[\'id\']) in includes/workspace/watch.php ws_events_process'), 3, 'event trigger box: the events kept (pg_event_record(), ws_event()) taken in on each run, each starting the actions that wait on it'),

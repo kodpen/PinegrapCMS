@@ -20,7 +20,7 @@ module: order_completion
 
 ## What does every door write into orders.legal_acceptance?
 - Without a checkout (fee, deposit, a submission typed in by staff, renewal, counter sale, API, marketplace): `pg_order_no_document_shown_json()`, no type and `"shown": false`.
-- The checkout: at the redirect to a payment service; finished without one, at its completion (`pg_order_complete_keep_language()`), the accepted types. A row that says none was shown takes the types a later checkout had accepted.
+- The checkout: at the redirect to a payment service; finished without one, at its completion (`pg_order_complete_keep_language()`), the accepted types. A row that says none was shown takes the types a later checkout had accepted. `"source":"panel"`: staff ticked (order-documents-given-by-staff.md).
 - A door that opens a cart (`initialize_order()`, "order again", `pg_local_order_open()`) writes nothing: the door that completes it does.
 - `pg_lang` is null where nothing wrote the column before: read as the site's own language, and an e-mail about no order goes on to the account's language (`../core/outside-mails-language.md`).
 - `tests/order_says_documents_shown_test.php` finds the doors in the source; a new one fails until it is listed with what it writes.

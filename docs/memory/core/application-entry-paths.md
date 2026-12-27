@@ -11,7 +11,7 @@ module: application_programs
 ## Which paths enter a completed record?
 - Every staff path that completes a record, and the site form. Architect (2026-12-19, agent channel message 4431): records typed in by staff on Add Submitted Form or imported never reached the review list, so they enter too (#16964).
 - The site form: `custom_form.php`.
-- Edit's "Convert Complete", the list's Status and the designer's Publish: `pg_submitted_form_completed_actions()` (`includes/fn/submitted_form_list_edit.php`).
+- Edit's "Convert Complete", the list's Status, the designer's Publish and an assistant's change that completes the record: `pg_submitted_form_completed_actions()` (`includes/fn/submitted_form_list_edit.php`).
 - Add Submitted Form's "Save and Complete", the Site API's create of a completed submission (`includes/api/resources/forms.php`) and the designer's new record saved complete (`includes/fn/record_new.php`): `pg_submitted_form_create()` (`includes/fn/submitted_form_writes.php`), after every answer and signature is stored.
 - Import Submitted Forms (`import_submitted_forms.php`): a row whose status column reads complete (`pg_submitted_form_import_complete()` is `'1'`, or no status column), after its answers are stored. A row imported incomplete does not enter.
 - A record saved for later ("Save for later", an incomplete import row, an API create with `complete` false) enters only when it is completed later through one of the paths above.

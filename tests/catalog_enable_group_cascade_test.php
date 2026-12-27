@@ -88,7 +88,7 @@ function test_catalog_enable_status_switch_cascades_and_skips_the_bin()
 	pg_assert_contains("get_product_groups(array('id' => \$id, 'live' => true))", $source);
 	pg_assert_contains("pg_catalog_bin_live_sql('products')", $source);
 	pg_assert_contains('pg_marketplace_product_changed((int) $product[\'id\'])', $source);
-	pg_assert_contains('pg_pb_sync_tag_cloud_keywords(', $source);
+	pg_assert_contains('pg_tag_cloud_follow_products(', $source);
 }
 
 // A selected product the group's cascade already wrote is not written again;

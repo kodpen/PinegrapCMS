@@ -171,6 +171,7 @@ function pg_comment_mail_item_name($page_id, $item_type, $item_id)
     }
 
     $title_field = (isset($view['cfg']['title_field']) && is_scalar($view['cfg']['title_field'])) ? $view['cfg']['title_field'] : '';
+    pg_widget_load('comments');
     $rows = db_items(pg_comments_recent_titles_sql(array((int) $item_id), array($title_field)));
 
     return pg_comment_mail_line(pg_comments_recent_title($view['cfg'], $rows, '', '', ''));

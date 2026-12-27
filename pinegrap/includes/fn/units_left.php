@@ -68,12 +68,19 @@ function pg_units_parcel_carries($to_send, $sent, array $parts, $packed = null)
  * next parcel carries. None for a counter sale, a marketplace's order or one
  * paid at the door: their parcels go as the order says.
  *
+ * Of a line that took nothing the figure says nothing about the parcel: back
+ * orders are sent from goods the stock never counted. Such a line goes whole,
+ * unless it was sold on pre-order and its product is not out yet
+ * (pg_preorder_line_waits_sql()), which has not left, or its pack counted it.
+ *
  * @param int  $ship_to_id
  * @param bool $left the parcel left already: a line with a shipped quantity
  *                   is not asked, any other is read as it stood before
+ * @param array|null $units the order's lines (pg_orders_units_to_send()), for
+ *                   a screen that read them; null reads them now
  * @return array order_items.id => units, only the lines that are short
  */
-function pg_units_parcel_short($ship_to_id, $left = false)
+function pg_units_parcel_short($ship_to_id, $left = false, $units = null)
 {
     $ship_to_id = (int) $ship_to_id;
 
@@ -93,9 +100,10 @@ function pg_units_parcel_short($ship_to_id, $left = false)
     }
 
     $lines = array();
+    $advance = pg_preorder_address_ready() ? pg_preorder_line_waits_sql(pg_preorder_today()) : '0';
 
     foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity,
-            order_items.stock_taken AS taken, products.inventory AS tracked
+            order_items.stock_taken AS taken, products.inventory AS tracked, " . $advance . " AS advance
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.ship_to_id = '" . $ship_to_id . "')" . pg_order_item_active_sql() . "
@@ -120,9 +128,10 @@ function pg_units_parcel_short($ship_to_id, $left = false)
         }
     }
 
-    $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
+    $units = is_array($units) ? $units : (pg_orders_units_to_send(array($order_id))[$order_id] ?? array());
     $asked = array();
     $short = array();
+    $whole = array();
 
     foreach ($lines as $id => $line) {
         $state = $units[$id] ?? array('ordered' => 0, 'refunded' => 0, 'sent' => 0, 'to_send' => 0);
@@ -139,6 +148,27 @@ function pg_units_parcel_short($ship_to_id, $left = false)
 
         if ($carries !== null) {
             $short[$id] = $carries;
+
+            if (($carries === 0) && !$typed && empty($line['advance'])) {
+                $whole[$id] = true;
+            }
+        }
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $parcels = pg_pack_parcels($ship_to_id);
+
+    if ($parcels) {
+        $next = pg_pack_parcels_next($parcels, array_map(function ($units) {
+            return $units[1];
+        }, $asked));
+
+        // The parcel that leaves next is a packed one: it carries what its
+        // pack counted, whatever came in since.
+        if ($next > 0) {
+            return array_filter($parcels['packs'][$next], function ($units, $id) use ($asked) {
+                return isset($asked[$id]) && ($units < $asked[$id][0]);
+            }, ARRAY_FILTER_USE_BOTH);
         }
     }
 
@@ -149,7 +179,7 @@ function pg_units_parcel_short($ship_to_id, $left = false)
         $short[$id] = pg_units_parcel_carries($asked[$id][0], $asked[$id][1], $lines[$id]['parts'], $in_box);
     }
 
-    return array_filter($short, 'is_int');
+    return array_filter(array_diff_key($short, array_diff_key($whole, $packed)), 'is_int');
 }
 
 /**
@@ -167,7 +197,14 @@ function pg_units_parcel_packed($ship_to_id, array $lines, array $asked)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php');
 
-    $status = pg_schema_has('order_packs') ? db_value("SELECT status FROM order_packs WHERE ship_to_id = '" . (int) $ship_to_id . "'") : null;
+    $packs = pg_schema_has('order_packs') ? (pg_pack_rows(array($ship_to_id))[(int) $ship_to_id] ?? array()) : array();
+
+    // Every packed parcel left, and the rest is in no box yet.
+    if (pg_pack_rows_rest($packs) && !pg_pack_rows_unfinished($packs)) {
+        return array();
+    }
+
+    $status = $packs ? (pg_pack_rows_unfinished($packs) ?: end($packs))['status'] : null;
     $left_out = array();
 
     if ((int) $status === PG_PACK_SHORT) {
@@ -259,6 +296,12 @@ function pg_units_left_new($order_id, $ship_to_id, array $before, array $after)
         return array();
     }
 
+    $packed = pg_units_left_packed($order_id, $ship_to_id, $before, $new);
+
+    if ($packed !== null) {
+        return $packed;
+    }
+
     $first = $before ? array() : pg_units_left_record($order_id, $ship_to_id);
 
     // A label bought before a line was counted is on the box counted then.
@@ -277,8 +320,6 @@ function pg_units_left_new($order_id, $ship_to_id, array $before, array $after)
     $added = array();
 
     foreach ($marks as $id => $mark) {
-        // What the parcel's pack counted of the line goes here once a parcel
-        // has a pack of its own.
         $carries = (int) ($short[$id] ?? $units[$id]['to_send'] ?? 0);
 
         if ($carries > 0) {
@@ -291,6 +332,88 @@ function pg_units_left_new($order_id, $ship_to_id, array $before, array $after)
     }, array_combine(array_keys($added), array_keys($added))), true, true);
 
     return array_intersect_key($added, $written);
+}
+
+/**
+ * Records what the packs of an address that leaves in several parcels counted,
+ * once those parcels left (pg_pack_parcels_leaving()). A line gets the units
+ * its pack holds on top of those that left before; one with a quantity that a
+ * person typed, and that is not what the packs before it hold, keeps it.
+ *
+ * @param int   $order_id
+ * @param int   $ship_to_id
+ * @param array $before pg_units_parcels_left() before the write
+ * @param array $new    those that left with it
+ * @return array|null as pg_units_left_new(); null when no pack says what left
+ */
+function pg_units_left_packed($order_id, $ship_to_id, array $before, array $new)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+
+    if (!db_value("SELECT id FROM orders WHERE (id = '" . (int) $order_id . "') AND (status IN ('complete', 'exported'))")) {
+        return null;
+    }
+
+    $parcels = pg_pack_parcels($ship_to_id);
+
+    if (!$parcels) {
+        return null;
+    }
+
+    $lines = array_column((array) db_items("SELECT id, shipped_quantity, show_shipped_quantity FROM order_items
+        WHERE ship_to_id = '" . (int) $ship_to_id . "'"), null, 'id');
+    $wanted = array();
+    $sent = array();
+    $typed = array();
+
+    foreach ($parcels['units'] as $id => $units) {
+        $wanted[$id] = $units['ordered'] - $units['refunded'];
+        $typed[$id] = !empty($lines[$id]['show_shipped_quantity']) || ((int) ($lines[$id]['shipped_quantity'] ?? 0) > 0);
+        // A parcel made a line without a quantity read as sent whole.
+        $sent[$id] = $typed[$id] ? (int) $lines[$id]['shipped_quantity'] : ($before ? $wanted[$id] : 0);
+    }
+
+    $leaving = pg_pack_parcels_leaving($parcels, $sent, array_keys($before), array_keys($new));
+
+    if ($leaving === null) {
+        return null;
+    }
+
+    $marks = pg_units_left_marks($order_id, $ship_to_id);
+    $first = array();
+    $further = array();
+
+    foreach ($wanted as $id => $all) {
+        $units = 0;
+        $had = $parcels['apart'][$id] ?? 0;
+
+        foreach ($leaving['packs'] as $pack) {
+            $units += $parcels['packs'][$pack][$id] ?? 0;
+        }
+
+        foreach ($leaving['gone'] as $pack) {
+            $had += $parcels['packs'][$pack][$id] ?? 0;
+        }
+
+        $now = min($all, $sent[$id] + $units);
+
+        if (!$typed[$id]) {
+            if ($leaving['packs'] && ($now < $all)) {
+                $first[$id] = $now;
+            }
+        } elseif (($now > $sent[$id]) && (isset($marks[$id]) || ($sent[$id] === $had))) {
+            $further[$id] = $now;
+        }
+    }
+
+    pg_units_left_write($order_id, $first);
+    $written = pg_units_left_write($order_id, $further, true, true);
+
+    foreach ($written as $id => $units) {
+        $written[$id] = $units - $sent[$id];
+    }
+
+    return $written;
 }
 
 /**
@@ -390,13 +513,14 @@ function pg_units_left_saved_text($units)
  * door that calls the address shipped counts no line above it
  * (pg_shipping_full_items(), pg_shipping_sent_items()).
  *
- * @param array $items      order_items rows: id, shipped_quantity
- * @param int   $ship_to_id
+ * @param array      $items      order_items rows: id, shipped_quantity
+ * @param int        $ship_to_id
+ * @param array|null $units      as pg_units_parcel_short() takes them
  * @return array
  */
-function pg_units_held_lines(array $items, $ship_to_id)
+function pg_units_held_lines(array $items, $ship_to_id, $units = null)
 {
-    $short = pg_units_parcel_short($ship_to_id);
+    $short = pg_units_parcel_short($ship_to_id, false, $units);
 
     foreach ($items as $i => $item) {
         if (isset($short[(int) $item['id']])) {

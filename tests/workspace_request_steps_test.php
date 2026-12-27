@@ -64,7 +64,7 @@ function workspace_request_steps_run($scenario)
 		'agent_wait.php'   => array('ws_agent_waited_of'),
 		'agent_shown.php'  => array('ws_agent_request_parse'),
 		'assistant_talk_told.php' => array('ws_talk_asker_reads'),
-		'ai.php'           => array('ws_ai_step', 'ws_ai_viewer', 'ws_ai_owner', 'ws_ai_save', 'ws_ai_finish_fail', 'ws_ai_turn_order', 'ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_switched_off'),
+		'ai.php'           => array('ws_ai_step', 'ws_ai_request_turns', 'ws_ai_viewer', 'ws_ai_owner', 'ws_ai_save', 'ws_ai_finish_fail', 'ws_ai_turn_order', 'ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_switched_off'),
 		'./access.php'     => array('ws_talk_model_rows', 'ws_talk_model_id', 'ws_talk_closed_reason', 'ws_talk_closed_sentence', 'ws_assistants_off_note'),
 		'model_agents.php' => array('ws_model_running', 'ws_model_run_as', 'ws_model_channel_allowed'),
 		'delegation.php'   => array('ws_task_delegation_told'),
@@ -289,7 +289,7 @@ CREATE TABLE ws_note_groups (id INT, user_id INT, locked INT);
 CREATE TABLE ws_tasks (id INT, title TEXT, creator_id INT, channel_id INT, department_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
 INSERT INTO ws_tasks (id, title, creator_id, channel_id) VALUES (30, 'Paint the door', 2, 10);
 CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
-CREATE TABLE ws_agents (id INT, app_id INT, kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', handle TEXT DEFAULT 'zed', name TEXT DEFAULT 'Zed', avatar TEXT DEFAULT '');
+CREATE TABLE ws_agents (id INT, app_id INT, kind TEXT DEFAULT 'model', status TEXT DEFAULT 'active', handle TEXT DEFAULT 'zed', name TEXT DEFAULT 'Zed', avatar TEXT DEFAULT '', provider TEXT DEFAULT 'custom');
 INSERT INTO ws_agents (id, app_id) VALUES (3, 5);
 CREATE TABLE ws_model_tests (assistant TEXT);
 INSERT INTO ws_model_tests VALUES ('model:3');
@@ -362,7 +362,7 @@ function workspace_request_steps_closings()
 		'a note\'s PIN set'       => array('note', "INSERT INTO ws_note_locks VALUES (2, 'hash', 5, 0, 0)", $note),
 		'a note\'s share taken'   => array('note', 'DELETE FROM ws_note_shares', $note),
 		'a task\'s channel left'  => array('task', 'DELETE FROM ws_channel_members WHERE user_id = 1', 'The task could not be found, or the person who asked may no longer see it.'),
-		'a task\'s channel closed to it' => array('task', 'UPDATE ws_channels SET ai_access = 2 WHERE id = 10', 'Pinegrap AI may not be asked in the channel of this task.'),
+		'a task\'s channel closed to it' => array('task', 'UPDATE ws_channels SET ai_access = 2 WHERE id = 10', 'sentence task_channel'),
 		'a job\'s person gone'    => array('job', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
 		'the digest\'s person gone' => array('digest', 'INSERT INTO ws_profiles VALUES (1, 1)', $person),
 		'a model\'s talk, the right taken' => array('model talk', 'UPDATE user SET use_assistants = 0 WHERE user_id = 1', $channel),
@@ -717,6 +717,10 @@ function ws_step_row_kinds() { return array(); }
 function ws_step_url_refusal() { return ''; }
 function ws_scheduled_action_text() { return 'Writes there.'; }
 function ws_flow_hours_try($answer) { return $answer; }
+function ws_step_person_check($check, $owner, $graph, $node, $by_agent, $channel_id) { return $check; }
+function ws_flow_run_by_agent($context) { return false; }
+function ws_flow_run_context($run) { return array(); }
+function ws_flow_run_channel_id($run) { return 0; }
 $flow = function ($home) { return array('id' => 40, 'owner_id' => 4, 'channel_id' => $home, 'draft_rev' => 1, 'access' => 'edit', 'graph' => array('nodes' => array(array('id' => 'm', 'kind' => 'message', 'config' => array())))); };
 $_SESSION = array('sessionuserid' => 4, 'software' => array('ws_audit' => array(13 => 1)));
 $ask = function () use ($flow) {
@@ -797,6 +801,7 @@ function test_workspace_request_steps_a_proposal_follows_its_note()
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
 	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_change_whole'));
 	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));
+	$own .= workspace_request_steps_functions('change_fields.php', array('ws_change_card_row_told'));
 	$own .= workspace_request_steps_functions('notes.php', array('ws_note_for'));
 	preg_match_all('/(?<!function )\b((?:ws|pg|api)_[a-z0-9_]+)\(/', $own, $called);
 	$run = workspace_request_steps_run('$own = ' . var_export($own, true) . "; \$called = " . var_export(array_values(array_unique($called[1])), true) . ";\n" . <<<'PHP'
@@ -809,6 +814,7 @@ function ws_changes_ready() { return true; }
 function ws_change_types() { return array('note' => array('label' => 'Note', 'right' => '', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 255, 'Title', 'title')), 'actions' => array('update'))); }
 function ws_change_new_cards($rows) { return array('rows' => $rows, 'named' => array()); }
 function ws_ai_mk_is($spec) { return false; }
+function ws_ai_money_card($type, $fields) { return $fields; }
 function ws_ai_bk_scopes() { return array(); }
 function ws_ai_dk_card($row) { return array('rows' => array(), 'action' => '', 'note' => ''); }
 function ws_ai_bk_card($row) { return array('rows' => array(), 'warning' => ''); }
@@ -829,6 +835,7 @@ function ws_ai_tw_warning() { return ''; }
 function ws_ai_setting_renamed() { return ''; }
 function ws_change_decision_numbered() { return true; }
 function ws_change_cards_told($rows, $out) { return $out; }
+function ws_after_look_told($viewer_id, $rows, $out) { return $out; }
 function ws_api_change_fields_present($row, $action, $entry) { return $entry['fields']; }
 function ws_note_lock_name($viewer, $note) { return $note['title']; }
 function ws_ai_card_handle_parse($handle) { return array('letter' => 'c', 'id' => (int) substr($handle, 1), 'n' => 0); }
@@ -1012,7 +1019,7 @@ function test_workspace_request_steps_caches_follow_the_round()
 		'ws_wtable_link_table_read' => 'ws_person_key(', 'ws_change_person' => 'ws_person_key(', 'ws_note_lock_has' => 'ws_person_asks', 'ws_thread_row_key' => 'ws_person_asks', 'ws_thread' => 'ws_thread_row_key(', 'ws_threads_hold' => 'ws_thread_row_key(', 'ws_threads_read' => 'ws_person_key(',
 		'ws_talk_assistant_on' => 'ws_person_asks', 'ws_channel_has_staff' => 'ws_person_asks', 'ws_flow_share_cache' => 'ws_person_asks', 'ws_flow_share_owner_kind' => 'ws_person_asks', 'ws_wtable_home_channel' => 'ws_person_asks',
 		'ws_wtable_owner_present' => 'ws_person_asks', 'pg_folder_access_tree' => 'ws_person_asks', 'get_access_control_type' => 'ws_person_asks',
-		'ws_talk_model_rows' => 'ws_person_asks',
+		'ws_talk_model_rows' => 'ws_person_asks', 'pg_contact_group_rights_kept' => 'ws_person_asks',
 	) as $function => $key) {
 		pg_assert_contains($key, pg_test_function_source($function), $function);
 	}

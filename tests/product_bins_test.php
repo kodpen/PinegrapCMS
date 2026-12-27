@@ -118,7 +118,8 @@ function test_product_bins_stock_card_rows()
 	pg_assert_same(2, substr_count($before, 'name="stock_location['), 'the counts stay');
 
 	$one = pg_bin_field_html(0, 'A"1', 'col-12 pg-field-span-3', '<div class="form-text">help</div>');
-	pg_assert_same(1, substr_count($one, '<input '), 'one box without locations');
+	pg_assert_same(1, substr_count($one, '<input type="text"'), 'one box without locations');
+	pg_assert_same(1, substr_count($one, 'name="product_bin_was[0]" value="A&quot;1"'), 'and what it opened with');
 	pg_assert_contains('name="product_bin[0]"', $one, 'at location 0');
 	pg_assert_contains('value="A&quot;1"', $one, 'escaped');
 	pg_assert_contains('>' . lang('Shelf') . '</label>', $one, 'labelled Shelf');

@@ -38,9 +38,10 @@ function ws_person_name($id) { return ws_people(array($id))[(int) $id]["name"] ?
 function ws_approval_guests_ready() { return true; }
 function ws_approval_agents_ready() { return true; }
 function ws_approval_agent_label($value) { return "@" . $value; }
+function ws_row_ahead($kind, $id) { return false; }
 $look = array(); $reads = 0;
 function ws_approval_of_message($id) { global $look; return $look["approval"]; }
-function db_items($sql) { global $look, $reads; $reads++; $rows = array(); foreach ($look["answers"] as $who => $decision) { $rows[] = array("who" => is_int($who) ? "user" : ((strpos($who, "agent") === 0) ? "agent" : "guest"), "user_id" => is_int($who) ? (string) $who : "0", "name" => is_int($who) ? "" : $who, "decision" => $decision, "decided_at" => "0"); } return $rows; }
+function db_items($sql) { global $look, $reads; $reads++; $rows = array(); foreach ($look["answers"] as $who => $decision) { $rows[] = array("approval_id" => (string) $look["approval"]["id"], "who" => is_int($who) ? "user" : ((strpos($who, "agent") === 0) ? "agent" : "guest"), "user_id" => is_int($who) ? (string) $who : "0", "name" => is_int($who) ? "" : $who, "decision" => $decision, "decided_at" => "0"); } return $rows; }
 eval("?>" . str_replace("function ws_approval_of_message(", "function ws_approval_of_message_file(", (string) file_get_contents($pg_dir . "/includes/workspace/approvals.php")));
 $out = array();
 foreach (json_decode(' . var_export(json_encode($looks), true) . ', true) as $name => $given) {

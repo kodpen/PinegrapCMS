@@ -1591,6 +1591,7 @@ function pg_product_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_products',
+        'records' => 'product',
         'columns' => pg_product_list_columns($view, $quick_edit),
         'from' => 'products',
         'joins' => pg_product_list_joins(),

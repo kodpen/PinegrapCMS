@@ -72,7 +72,7 @@ function test_product_group_form_edit_save_scoped_to_listed_members()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 
-	pg_assert_contains('<input type="hidden" name="listed_product_ids" value="\' . h(implode(\',\', array_map(\'intval\', $selected_products))) . \'" />', $source, 'the listed members are posted back');
+	pg_assert_contains('<input type="hidden" name="listed_product_ids" value="\' . h(implode(\',\', $listed_product_ids)) . \'" />', $source, 'the listed members are posted back');
 	pg_assert_contains("pg_product_group_form_member_rows(isset(\$_POST['listed_product_ids']) ? \$_POST['listed_product_ids'] : null, ", $source, 'the save splits the rows by the list');
 	pg_assert_true(strpos($source, '"DELETE FROM products_groups_xref WHERE product_group = ?"' . "\n") === false, 'no group-wide delete');
 }

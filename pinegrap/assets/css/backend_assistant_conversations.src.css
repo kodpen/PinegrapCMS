@@ -1,0 +1,189 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The list "Conversations" of a person's talk with an assistant and one of
+ * them read (assets/js/pg_assistant_conversations.js), in the talk's place
+ * in the panel's column, the Artifact Canvas's tab and the Page Design
+ * Studio's tab, which gives the look's colours its own values
+ * (style_designer.css). Joined to backend.min.css after
+ * backend_assistant_context.src.css (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+/* The talk's own parts make room; the head and a card about another screen
+   stay. */
+.is-past:has(> .pg-assistant-past) > :is(.pg-assistant-context, .pg-assistant-about, .pg-assistant-talk, .pg-assistant-foot, .pgie-ascope) {
+  display: none;
+}
+/* Without a head of the talk's own the button ends the Context row. */
+.pg-assistant-context.has-past {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+.pg-assistant-context.has-past > * {
+  flex: 1 0 100%;
+}
+.pg-assistant-context.has-past > .pg-assistant-context-row {
+  flex: 1 1 0;
+}
+.pg-assistant-context.has-past > .pg-icon-button {
+  flex: none;
+}
+
+.pg-assistant-past {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.pg-assistant-past-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 8px 10px;
+}
+.pg-assistant-past-heads {
+  flex: 1;
+  min-width: 0;
+}
+.pg-assistant-past-title {
+  margin: 0;
+  overflow: hidden;
+  outline: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-assistant-past-heads > .pg-text-meta {
+  margin: 0;
+}
+.pg-assistant-past-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pg-assistant-past-body[hidden],
+.pg-assistant-past-foot[hidden],
+.pg-assistant-past-heads > [hidden] {
+  display: none;
+}
+.pg-assistant-past-group {
+  margin: 14px 8px 4px;
+}
+.pg-assistant-past-wait,
+.pg-assistant-past-none {
+  margin: 0;
+  padding: 16px 8px;
+}
+.pg-assistant-past-body > .pg-assistant-earlier {
+  display: block;
+  margin: 8px auto;
+}
+
+/* A row: the button that opens it, then its "…". */
+.pg-assistant-past-row {
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px 0 0;
+}
+.pg-assistant-past-open {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  color: var(--pg-fg-body);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pg-assistant-past-open:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.pg-assistant-past-open > .pg-assistant-face {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+}
+.pg-assistant-past-menu {
+  position: relative;
+  flex: none;
+}
+.pg-assistant-past-menu > .menu {
+  position: absolute;
+  inset: 100% 0 auto auto;
+  z-index: 2;
+}
+.pg-assistant-past-name {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 0 6px 8px;
+}
+.pg-assistant-past-name > .pg-input {
+  width: 100%;
+}
+.pg-assistant-past-problem {
+  margin: 4px 0 0;
+  color: var(--pg-danger-fg-emphasis);
+}
+
+/* One of them read: the talk's own lines, its cards and files as they were,
+   nothing on them to press but an address. */
+.pg-assistant-past-log {
+  min-height: 0;
+  padding: 0 8px;
+  --pg-assistant-gap: 10px;
+}
+.pg-assistant-past-log .pg-assistant-line {
+  padding-top: 0;
+  margin-top: var(--pg-assistant-gap);
+}
+.pg-assistant-past-card {
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: var(--pg-text-2);
+  overflow-wrap: anywhere;
+}
+.pg-assistant-past-card > ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.pg-assistant-past-card > p {
+  margin: 6px 0 0;
+}
+.pg-assistant-past-card > summary {
+  font-weight: var(--pg-weight-strong);
+  cursor: pointer;
+}
+.pg-assistant-past-picture {
+  display: block;
+  margin-top: 8px;
+}
+.pg-assistant-past-picture > img {
+  display: block;
+  max-width: 100%;
+  max-height: 240px;
+  border-radius: 12px;
+}
+.pg-assistant-past-foot {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 10px 16px 14px;
+  box-shadow: inset 0 1px 0 var(--pg-border-color);
+}

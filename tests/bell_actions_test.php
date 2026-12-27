@@ -55,8 +55,11 @@ function test_bell_actions_need_the_right()
 	$act = bell_actions_part($notify, 'function ws_bell_act($viewer, $row)');
 	$row_act = bell_actions_part($notify, 'function ws_bell_row_act($inbox_id, $user_id)');
 
+	$mend = pg_test_function_source('ws_flow_step_mend_check');
 	pg_assert_contains("if (!\$approval || !ws_approval_decide_check(\$viewer, \$approval, 'approve', '')['ok']) {\n                return null;", $act, 'approve: the person was asked and has not answered');
-	pg_assert_contains("if (!is_array(\$step) || !ws_flow_step_mend_check(\$viewer, \$run, (string) \$step['node_id'])['ok']) {\n                return null;", $act, 'retry: only the flow\'s owner');
+	pg_assert_contains("if (!is_array(\$step) || !is_array(\$flow) || ((int) \$flow['owner_id'] !== (int) \$viewer['id']) || ws_flow_run_mend_refusal(\$viewer, \$flow, \$run)) {\n                return null;", $act, 'retry: only the flow\'s owner');
+	pg_assert_contains("ws_flow_run_mend_refusal(\$viewer, ws_flow(\$run['flow_id']), \$run)", $mend, 'as the action itself asks');
+	pg_assert_contains("AND status = 'failed' ORDER BY id DESC LIMIT 1", $act, 'a box that failed');
 	pg_assert_contains("if (!\$task || ((string) \$task['status'] === 'done') || !ws_can_see_task(\$viewer, \$task) || !ws_task_set_status_check(\$viewer, \$task, 'done')['ok']) {\n                return null;", $act, 'done: a task the person may change');
 
 	// The reader's own row, which they may see.

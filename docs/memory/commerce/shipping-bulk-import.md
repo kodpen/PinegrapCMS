@@ -8,7 +8,7 @@ description: Bulk "mark shipped" on the order list and the tracking-number CSV u
 - Every line's `shipped_quantity` = what the shop holds of it (`parcel-carries-what-is-here.md`), no `tracking_numbers` key, so the list is untouched.
 - Only the addresses that still have a line to ship are sent (`pg_shipping_bulk_mark_request()`): an address shipped in full before keeps its ship date and is not named in the shipping e-mail again.
 - No parcel row is written, so a marked order still counts as unshipped for the customer's cancel gate (`order-cancel-shipping-gate.md`) and no `order.shipped` webhook goes out (it needs a new number).
-- Skipped and counted (`pg_shipping_bulk_mark_skip()`): cancelled, incomplete, no address, an order with a number its customer was told of (`pg_order_ship_mark_has_told()`), and one shipped in full (`shipped_in_full`): a second click mails nobody again.
+- Skipped and counted (`pg_shipping_bulk_mark_skip()`): cancelled, incomplete, no address, an order with a number its customer was told of (`pg_order_ship_mark_has_told()`), one shipped in full (`shipped_in_full`), goods not in (`mark-skips-what-is-not-in.md`).
 
 ## What does the CSV upload accept?
 - `import_shipments.php`, linked from the order list's toolbar; gate `validate_ecommerce_access()` + token. Columns `order_number,number,carrier` (carrier optional, header optional); 1 MB and 2,000 rows at most. Reading the file (separator, mark, encoding): `shipping-import-file-reading.md`.

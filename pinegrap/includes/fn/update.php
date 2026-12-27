@@ -6065,6 +6065,11 @@ function pg_update_backup_dump_unit($file, $table, array $tables)
 
     $settings = pg_backup_dump_settings();
 
+    if ($table === 'config_text') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
+        pg_site_key_check_renew();
+    }
+
     if ($table !== '') {
         $settings['include-tables'] = array($table);
         $settings['skip-triggers'] = true;

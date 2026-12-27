@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
 // Every route of the core and of the modules, as tools for a caller holding
 // every scope they use, on a site with every module on; an application
-// agent's own routes too, which only its own key is offered.
+// agent's own routes and Claude's too, which only their own keys are offered.
 function mcp_tool_budget_test_tools()
 {
 	static $tools = null;
@@ -55,7 +55,7 @@ function mcp_tool_budget_test_tools()
 
 		$tools = array();
 
-		foreach (pg_mcp_routes_for($all, array_keys($scopes), true, true, $modules) as $route) {
+		foreach (pg_mcp_routes_for($all, array_keys($scopes), 'both', true, $modules) as $route) {
 			$tool = pg_mcp_tool_from_route($route);
 
 			// The guide line depends on the modules a site runs, read once a

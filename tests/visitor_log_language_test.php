@@ -155,12 +155,12 @@ function visitor_log_language_allowed()
 			'validate_email_access' => $gate,
 		),
 		'includes/fn/connect.php' => array('pg_connect_finish' => $panel, 'pg_connect_paste' => $panel),
-		'includes/fn/ecommerce.php' => array('pg_order_gift_card_short_paid' => $panel, 'pg_order_quick_update' => $panel),
+		'includes/fn/ecommerce.php' => array('pg_order_quick_update' => $panel),
 		'includes/fn/files.php' => array('pg_top_folder_named' => $panel),
 		'includes/fn/mail.php' => array('pg_auto_campaigns_write' => 'worded while pg_tr_suspend() holds'),
 		'includes/fn/membership_activation.php' => array('pg_membership_activation_staff' => $panel),
 		'includes/fn/order_status.php' => array('pg_order_export_done' => 'the order export of the panel and ShipWorks'),
-		'includes/workspace/approval_guests.php' => array('ws_approval_guest_add' => $panel, 'ws_approval_guest_resend' => $panel, 'ws_approval_guest_mail' => $panel),
+		'includes/workspace/approval_guests.php' => array('ws_approval_guest_add' => $panel, 'ws_approval_guest_resend' => $panel, 'ws_approval_guest_mail' => $panel, 'ws_approval_guests_send' => $panel),
 	);
 }
 

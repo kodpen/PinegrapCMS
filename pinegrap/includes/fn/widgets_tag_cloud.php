@@ -273,7 +273,7 @@ function pg_tcw_merge_keywords(array $counts, array $lists, $limit = 25)
 function pg_tcw_widget_search_page($name)
 {
     $name = trim((string)$name);
-    if ($name === '' || !function_exists('pg_sw_widget_page_index')) return null;
+    if ($name === '') return null;
     $page = db_item("SELECT page_id, page_name FROM page WHERE page_name = '" . e($name) . "'"
         . pg_tcw_on_site_page_sql(pg_page_off_site_folder_ids()) . " LIMIT 1");
     if (!is_array($page)) return null;
@@ -305,7 +305,8 @@ function pg_tcw_widget_search_page($name)
  * product groups themselves, as the classic search results page's
  * keyword sync (update_tag_cloud_keywords_for_search_results_page_product_group())
  * collects them: product groups shown as a selection that have a variant on
- * sale, and the enabled products of the groups shown for browsing.
+ * sale, and the enabled products of the groups shown for browsing (of the
+ * set itself when the widget is set to one).
  *
  * @param array $cfg the Search Results widget's settings
  * @return array rows (keyword, count)
@@ -322,27 +323,22 @@ function pg_tcw_widget_keywords($cfg)
     if ($scope !== 'pages' && defined('ECOMMERCE') && ECOMMERCE) {
         $group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
         if ($group_id <= 0) $group_id = (int)db_value("SELECT id FROM product_groups WHERE parent_id = '0' LIMIT 1");
-        $select = array();
-        $browse = array();
-        foreach ((array)get_product_groups_in_product_group_tree($group_id) as $group) {
-            if ($group['display_type'] === 'browse') $browse[] = (int)$group['id'];
-            else $select[] = (int)$group['id'];
-        }
-        if ($select) {
+        $groups = pg_tag_cloud_groups($group_id);
+        if ($groups['sets']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
             foreach ((array)db_items(
                 "SELECT keywords FROM product_groups
-                 WHERE display_type = 'select' AND id IN (" . implode(',', $select) . ")
+                 WHERE display_type = 'select' AND id IN (" . implode(',', $groups['sets']) . ")
                    AND " . pg_catalog_set_on_sale_sql() . pg_catalog_bin_live_sql('product_groups')) as $row) {
                 $lists[] = (string)$row['keywords'];
             }
         }
-        if ($browse) {
+        if ($groups['holders']) {
             foreach ((array)db_items(
                 "SELECT DISTINCT products.id, products.keywords FROM products_groups_xref
                  INNER JOIN products ON products.id = products_groups_xref.product
                  WHERE products.enabled = '1'
-                   AND products_groups_xref.product_group IN (" . implode(',', $browse) . ")") as $row) {
+                   AND products_groups_xref.product_group IN (" . implode(',', $groups['holders']) . ")") as $row) {
                 $lists[] = (string)$row['keywords'];
             }
         }

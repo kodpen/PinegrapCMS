@@ -1015,6 +1015,7 @@ function pg_course_first_orders(array $ids, $folder_id)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $rows = array();
 
     foreach (pg_course_first_orders_sources(implode(',', array_map('intval', $ids)), pg_schema_has('orders', 'type')) as $source) {
@@ -1028,7 +1029,7 @@ function pg_course_first_orders(array $ids, $folder_id)
                 " . $source['where'] . "
                 AND (orders.status IN ('complete', 'exported'))
                 AND (products.grant_private_access = '1')
-                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
+                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_gave_sql() . pg_order_item_active_sql() . pg_preorder_access_open_sql() . "
             GROUP BY " . $source['account']);
 
         $rows = array_merge($rows, is_array($found) ? $found : array());

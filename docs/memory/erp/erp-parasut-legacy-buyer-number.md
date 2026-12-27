@@ -5,7 +5,7 @@ module: parasut
 ---
 
 ## How is the number read?
-- `_parasut_order_identity()`: the field `PARASUT_TC_IN_FIELD` names (`custom_field_1/2` on the order, `tax_number` on the linked contact), through `parasut_order_identity_number()`.
+- `_parasut_order_identity()`: the field `PARASUT_TC_IN_FIELD` names (`custom_field_1/2` on the order, or `tax_number`: the number the order goes by, `commerce/order-own-tax-number-papers.md`), through `parasut_order_identity_number()`.
 - A buyer whose billing country is TR (none given: the store's, `erp_account_country()`) goes as digits only: spaces, dashes, dots and a `TR` prefix are dropped. A buyer abroad keeps the number as typed (trimmed): a foreign VAT id is not a VKN.
 - The digits go to the `e_invoice_inboxes?filter[vkn]=` lookup (`_parasut_resolve_edoc_kind()`) and to the card's `tax_number` (`parasut_order_contact_attributes()`, whose 11-digit person test now counts digits).
 

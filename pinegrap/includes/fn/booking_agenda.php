@@ -634,9 +634,10 @@ function pg_booking_offered_staff($staff, $scope)
  */
 function pg_booking_agenda_services()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
     $services = array();
 
-    foreach ((array) db_items("SELECT id, name, length_minutes, buffer_before, buffer_after, price, enabled FROM booking_services ORDER BY sort_order, name, id") as $row) {
+    foreach ((array) db_items("SELECT id, name, length_minutes, buffer_before, buffer_after, price, enabled" . pg_booking_service_needs_sql() . " FROM booking_services ORDER BY sort_order, name, id") as $row) {
         $services[(int) $row['id']] = $row;
     }
 
@@ -876,7 +877,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0,
             AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
+    return pg_booking_agenda_free_from_rows(pg_booking_service_at($service, $window_from, $window_until, $now, (int) $except), $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
         (int) pg_booking_policy()['step_minutes'], $also);
 }
 
@@ -1174,6 +1175,10 @@ function pg_booking_agenda_status_sets($from, $to)
  * through pg_booking_confirm() instead, which stores the manage token. A
  * booking handed to another customer (pg_booking_customer_replaced()) gets a
  * link of its own in the same UPDATE and leaves the account of the one before.
+ * A request that has no slot (a deposit paid after its hold ran out) has no
+ * room or device either: confirmed, it takes them again with the slot, or is
+ * refused like a start that is taken. Why a write was refused is
+ * pg_booking_agenda_write_errno().
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -1197,12 +1202,28 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
         }
     }
 
-    $result = db_q(
-        "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
-        WHERE id = ? AND status = ?",
-        array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
-    $written = $result && (mysqli_affected_rows(db::$con) === 1);
+    $write = function ($and) use ($booking, $sets, $values) {
+        $result = db_q(
+            "UPDATE bookings
+            SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
+            WHERE id = ? AND status = ?" . $and,
+            array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
+        $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));
+
+        return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
+    };
+
+    if (((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+        $answer = pg_booking_row_write($booking['id'], $write, function ($write) use ($booking, $now) {
+            return pg_booking_resource_own_write($booking['id'], $now, false, $write);
+        });
+    } else {
+        $answer = $write('');
+    }
+
+    pg_booking_agenda_write_errno($answer);
+    $written = ($answer === 'ok');
 
     // What still waits is addressed to the customer before, and would be
     // written again from the booking as it is now.
@@ -1211,6 +1232,26 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
     }
 
     return $written;
+}
+
+/**
+ * The error number of the last refused write of a booking's status, for
+ * pg_booking_agenda_write_error(): the locks given back after the write leave
+ * none on the connection. A room or device that is not free counts as the
+ * start does (1062).
+ *
+ * @param string|null $answer what a write answered, to be kept; null to read
+ * @return int
+ */
+function pg_booking_agenda_write_errno($answer = null)
+{
+    static $errno = 0;
+
+    if ($answer !== null) {
+        $errno = ($answer === 'taken') ? 1062 : (($answer === 'error') ? max(1, (int) mysqli_errno(db::$con)) : 0);
+    }
+
+    return $errno;
 }
 
 /**
@@ -1243,7 +1284,7 @@ function pg_booking_agenda_form_stale($posted, $booking)
  * (1062, a request without its slot confirmed), a failed query (any other
  * error number), or no row matched because the booking was changed meanwhile.
  *
- * @param int $errno mysqli_errno() after the write
+ * @param int $errno pg_booking_agenda_write_errno() after the write
  * @return string
  */
 function pg_booking_agenda_write_error($errno)

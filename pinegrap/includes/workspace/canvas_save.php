@@ -31,7 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
  */
 function ws_canvas_save_formats()
 {
-    $formats = function_exists('pg_image_editor_export_formats') ? pg_image_editor_export_formats() : array('jpeg', 'png');
+    pg_picture_load();
+
+    $formats = pg_image_editor_export_formats();
 
     return class_exists('ZipArchive') ? array_merge($formats, array('pptx')) : $formats;
 }
@@ -236,9 +238,7 @@ function ws_canvas_save_write($viewer, $values)
         return array('ok' => false, 'error' => lang('The canvas has no picture to save yet.'), 'id' => 0);
     }
 
-    if (!function_exists('pg_image_editor_canvas_export')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-    }
+    pg_picture_load();
 
     $format = (string) ($values['format'] ?? '');
     $name = ws_canvas_save_name($values['name'] ?? '', (string) $message['file_name'], $format);

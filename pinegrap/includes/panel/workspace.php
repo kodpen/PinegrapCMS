@@ -49,6 +49,12 @@ function pg_panel_ws($request, $action)
         respond(ws_model_test_action($action, $request));
     }
 
+    // The models a provider lists, for a model assistant's form.
+    if ($action === 'ws_model_list') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
+        respond(ws_model_list_action($request));
+    }
+
     // A person's card on their name or picture (person_card.php).
     if (in_array($action, ws_person_card_actions(), true)) {
         respond(ws_person_card_action($action, $request));

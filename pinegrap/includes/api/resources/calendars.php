@@ -276,6 +276,13 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 
 	}
 
+	// Only on the answer to a change that moved the event.
+	if (array_key_exists('reserved_places', $extras)) {
+
+		$out['reserved_places'] = $extras['reserved_places'];
+
+	}
+
 	return $out;
 
 }
@@ -543,7 +550,7 @@ function api_calendar_events_get_for($owner, $params) {
 
 // What api_calendar_event_present() returns, declared for the OpenAPI document.
 // description is added by the single-event endpoint only, reserved_told by a
-// change sent with notify_reserved.
+// change sent with notify_reserved, reserved_places by a change that moves it.
 function api_calendar_event_schema() {
 
 	return array(
@@ -578,8 +585,45 @@ function api_calendar_event_schema() {
 		'updated_at'        => 'datetime?',
 		'updated_at_unix'   => 'integer',
 		'description'       => 'string',
-		'reserved_told'     => 'CalendarReservedTold'
+		'reserved_told'     => 'CalendarReservedTold',
+		'reserved_places'   => 'integer?'
 	);
+
+}
+
+// How many places are reserved on the event's dates still to come: the number
+// the event screen's Delete question says (pg_calendar_event_places_reserved()).
+// Null while the shop is off, since its orders are not read then. Asked before
+// the first write; its file is loaded by the calls that need it alone.
+function api_calendar_event_reserved_places($id) {
+
+	if (defined('ECOMMERCE') && (ECOMMERCE != true)) {
+
+		return null;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+
+	return pg_calendar_event_places_reserved($id);
+
+}
+
+// Whether the columns a change writes give those who reserved another time or
+// place: the start, the end, all day or the location becomes another. Pure.
+function api_calendar_event_moved_by($row, $set) {
+
+	foreach (array('start_time', 'end_time', 'all_day', 'location') as $column) {
+
+		if (isset($set[$column]) && ((string)$set[$column] !== (string)$row[$column])) {
+
+			return true;
+
+		}
+
+	}
+
+	return false;
 
 }
 
@@ -977,7 +1021,8 @@ function api_calendar_event_fields_in($params, $row = null) {
 
 }
 
-function api_calendar_event_answer($id, $status = 200, $told = null) {
+// $more holds what a change adds to the event: reserved_places.
+function api_calendar_event_answer($id, $status = 200, $told = null, $more = array()) {
 
 	$id = (int)$id;
 
@@ -989,7 +1034,7 @@ function api_calendar_event_answer($id, $status = 200, $told = null) {
 
 	}
 
-	$extras = api_calendar_event_extras(array($id));
+	$extras = api_calendar_event_extras(array($id)) + $more;
 
 	if ($told !== null) {
 
@@ -1216,6 +1261,11 @@ function api_calendar_events_update($params) {
 
 	}
 
+	// Said whether or not they are to be told, as the event screen warns.
+	$reserved = api_calendar_event_moved_by($row, $set) ? array('reserved_places' => api_calendar_event_reserved_places($id)) : array();
+
+	$detail += $reserved;
+
 	api_dry_run_stop('updated', 'calendar_event', $detail);
 
 	if (!empty($set)) {
@@ -1307,7 +1357,7 @@ function api_calendar_events_update($params) {
 
 	}
 
-	api_calendar_event_answer($id, 200, $told);
+	api_calendar_event_answer($id, 200, $told, $reserved);
 
 }
 
@@ -1323,7 +1373,10 @@ function api_calendar_events_delete($params) {
 
 	$id = (int)$row['id'];
 
-	api_dry_run_stop('deleted', 'calendar_event', array('id' => $id, 'name' => (string)$row['name']));
+	// Said whether or not they are to be told, as the event screen's question.
+	$reserved_places = api_calendar_event_reserved_places($id);
+
+	api_dry_run_stop('deleted', 'calendar_event', array('id' => $id, 'name' => (string)$row['name'], 'reserved_places' => $reserved_places));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 
@@ -1368,6 +1421,8 @@ function api_calendar_events_delete($params) {
 		$answer['reserved_told'] = api_calendar_reserved_told_present($sent);
 
 	}
+
+	$answer['reserved_places'] = $reserved_places;
 
 	api_ok($answer);
 

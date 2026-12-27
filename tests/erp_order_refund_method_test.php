@@ -4,7 +4,7 @@
  *
  * Tests for the method "Record the refund" opens the payment form with
  * (erp_order_flow_reverse_steps(), includes/erp/order_flow.php): the one the
- * order's money came in with. The step runs on SQLite in a PHP process of its
+ * order's money came in with, less what went back by it. The step runs on SQLite in a PHP process of its
  * own, on a cancelled order whose invoice is cancelled too.
  *
  * @author      Erdal Güral (Kodpen)
@@ -21,14 +21,15 @@ require_once(__DIR__ . '/helpers/php_run.php');
 
 // Order 9 with invoice 5 of 100.00 on account 3. $receipts: method, amount,
 // 'order' (recorded for the order) or 'invoice' (allocated to its invoice).
+// $refunds: method, amount already paid back from the order's card.
 // Returns the method and the amount in the button's link.
-function erp_order_refund_method_test_run(array $receipts, array $order = array(), $status = 'cancelled')
+function erp_order_refund_method_test_run(array $receipts, array $order = array(), $status = 'cancelled', array $refunds = array())
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	return pg_test_php_run('$receipts = ' . var_export($receipts, true) . '; $order = ' . var_export($order + array(
+	return pg_test_php_run('$receipts = ' . var_export($receipts, true) . '; $refunds = ' . var_export($refunds, true) . '; $order = ' . var_export($order + array(
 		'id' => 9, 'order_number' => '1009', 'status' => 'cancelled', 'payment_method' => 'Offline Payment', 'transaction_id' => '', 'refund_status' => '', 'refunded_amount' => 0,
 	), true) . '; $status = ' . var_export($status, true) . ";\n" . <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
@@ -50,6 +51,7 @@ foreach ($receipts as $i => $r) {
 	$pdo->exec("INSERT INTO erp_account_transactions VALUES (" . (70 + $i) . ", 3, 'collection', 'credit', 'collection', $id, {$r[1]}, {$r[1]}, 'USD', '1')");
 	if ($r[2] === 'invoice') { $pdo->exec("INSERT INTO erp_settlements VALUES (" . ($i + 1) . ", 5, " . (70 + $i) . ", 3, '2026-11-1$i', {$r[1]}, {$r[1]}, 0)"); }
 }
+foreach ($refunds as $i => $r) { $pdo->exec("INSERT INTO erp_cash_transactions VALUES (" . (60 + $i) . ", 9, 'out', 'payment', " . (60 + $i) . ", '2026-11-2$i', {$r[1]}, {$r[1]}, 'USD', '1', '{$r[0]}')"); }
 // Without a receipt that names the order, the account's credit stands in.
 if (!$receipts) { $pdo->exec("INSERT INTO erp_account_transactions VALUES (70, 3, 'opening', 'credit', 'opening', 0, 10000, 10000, 'USD', '1')"); }
 function db_items($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -95,9 +97,9 @@ PHP
 	);
 }
 
-function erp_order_refund_method_test_check($expected, array $receipts, $label, array $order = array(), $status = 'cancelled')
+function erp_order_refund_method_test_check($expected, array $receipts, $label, array $order = array(), $status = 'cancelled', array $refunds = array())
 {
-	$run = erp_order_refund_method_test_run($receipts, $order, $status);
+	$run = erp_order_refund_method_test_run($receipts, $order, $status, $refunds);
 
 	if ($run === null) {
 		pg_assert_true(true, 'no SQLite, or PHP cannot be started again here');
@@ -130,4 +132,16 @@ function test_erp_order_refund_of_two_receipts_opens_with_the_larger_ones_method
 	erp_order_refund_method_test_check(array('transfer', 10000), array(array('transfer', 7000, 'order'), array('cash', 3000, 'order')), 'the larger, though older');
 	erp_order_refund_method_test_check(array('cash', 10000), array(array('cash', 3000, 'order'), array('transfer', 4000, 'order'), array('cash', 3000, 'order')), 'added up by method');
 	erp_order_refund_method_test_check(array('card', 10000), array(array('transfer', 5000, 'order'), array('card', 5000, 'order')), 'alike: the later one');
+}
+
+// What went back already counts against the method it went back by, so the
+// next refund opens with the one whose money is still here.
+function test_erp_order_refund_of_the_rest_opens_with_the_method_still_owed()
+{
+	$receipts = array(array('transfer', 7000, 'order'), array('cash', 3000, 'order'));
+
+	erp_order_refund_method_test_check(array('cash', 3000), $receipts, 'the transfer went back', array(), 'cancelled', array(array('transfer', 7000)));
+	erp_order_refund_method_test_check(array('transfer', 7000), $receipts, 'the cash went back', array(), 'cancelled', array(array('cash', 3000)));
+	erp_order_refund_method_test_check(array('cash', 2000), $receipts, 'in two payments', array(), 'cancelled', array(array('transfer', 7000), array('cash', 1000)));
+	erp_order_refund_method_test_check(array('transfer', 6000), array(array('transfer', 10000, 'invoice')), 'part of it handed back in cash', array(), 'paid', array(array('cash', 4000)));
 }

@@ -1123,7 +1123,7 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
 
 /**
  * The units a refund gives back that no refund gave back before, and the
- * units refunded before it. Pure.
+ * units refunded before it.
  *
  * @param array      $lines      order_item_id, quantity
  * @param array      $counts     order item id => screen, paid, recorded: a
@@ -1137,7 +1137,8 @@ function pg_event_tickets_units_counted(array $lines, array $counts)
  */
 function pg_event_tickets_refund_units(array $lines, array $counts, array $quantities, $return = null)
 {
-    $kind = !is_array($return) ? 'screen' : (((int) ($return['amount'] ?? 0) > 0) ? 'paid' : 'recorded');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $kind = pg_return_refund_kind($return);
     $add = array();
 
     foreach ($quantities as $order_item_id => $quantity) {
@@ -1206,8 +1207,13 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         }
     }
 
-    if ($freed && function_exists('pg_stock_notify_event_freed')) {
-        pg_stock_notify_event_freed($freed);
+    if ($freed) {
+        // A kind with a most per date opens without a write of the places.
+        pg_page_cache_mark_dirty();
+
+        if (function_exists('pg_stock_notify_event_freed')) {
+            pg_stock_notify_event_freed($freed);
+        }
     }
 
     return count($freed);
@@ -1384,7 +1390,8 @@ function pg_event_tickets_url($order_id)
  * The tickets mail's body: how many tickets the order holds and one link
  * to them. No QR picture: a ticket's QR is drawn only on its page. Pure.
  *
- * @param array $values name, order_number, count, url
+ * @param array $values name, order_number, count, url, lines (the tickets by
+ *                      kind, pg_event_ticket_order_lines())
  * @return string HTML
  */
 function pg_event_tickets_mail_body(array $values)
@@ -1401,6 +1408,10 @@ function pg_event_tickets_mail_body(array $values)
         'string' => 'Your order #{var:1} holds {var:2} ticket{suffix:1}.',
         'vars'   => array((string) ($values['order_number'] ?? ''), $count),
         'suffix' => ($count === 1) ? '' : 's'))) . '</p>';
+
+    if (!empty($values['lines'])) {
+        $html .= '<p>' . implode('<br>', array_map('h', $values['lines'])) . '</p>';
+    }
 
     $html .= '<p><a href="' . h((string) ($values['url'] ?? '')) . '">' . h(lang('Open your tickets')) . '</a></p>';
 
@@ -1432,6 +1443,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
     // page, else in the site's own, never in the panel's.
     $mail = pg_site_lang(function () use ($order_id, $order_number, $name, $count) {
         $url = pg_event_tickets_url($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
         return ($url === '') ? null : array(
             'subject' => lang(array('string' => 'Your tickets for order #{var:1}', 'vars' => array((string) $order_number))),
@@ -1440,6 +1452,7 @@ function pg_event_tickets_order_mail($order_id, $order_number, $email_address, $
                 'order_number' => $order_number,
                 'count'        => (int) $count,
                 'url'          => $url,
+                'lines'        => pg_event_ticket_order_lines($order_id),
             )),
         );
     }, true);

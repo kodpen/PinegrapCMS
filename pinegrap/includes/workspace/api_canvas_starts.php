@@ -145,6 +145,8 @@ function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
     $doc = $made['doc'];
     $doc->by = (object) $agent;
 
+    pg_picture_load();
+
     if (ws_canvas_doc_json($doc) === '') {
         api_fail_validation(pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)), 'svg');
     }
@@ -169,6 +171,9 @@ function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
 function ws_api_canvas_new_version($viewer, $message, $channel, $params)
 {
     $agent = ws_api_canvas_agent($channel);
+
+    pg_picture_load();
+
     $newest = pg_file_versions_newest((int) $message['file_id']);
     $version = $newest ? (int) $newest['version_no'] : 0;
 

@@ -96,7 +96,16 @@ function test_sender_waits_overdue_digest()
 // reason there was none) was lost.
 function test_sender_waits_pinegrap_ai()
 {
-	_sender_waits_check('includes/workspace/ai.php', '= pg_curl_run($method, WS_AI_ENDPOINT . $path, $options);', 'ws_ai_usage_add($out);');
+	// The wait is one function, for Pinegrap AI's calls and a model
+	// assistant's alike.
+	_sender_waits_check('includes/workspace/ai.php', 'function ws_ai_database_back()', 'function ws_ai_http(');
+
+	$source = pg_test_function_source('ws_ai_http');
+	$call = strpos($source, '= pg_curl_run($method, WS_AI_ENDPOINT . $path, $options);');
+	$mark = strpos($source, 'ws_ai_usage_add($out);', (int) $call);
+
+	pg_assert_true(($call !== false) && ($mark !== false), 'the call and what is written after it');
+	pg_assert_contains('ws_ai_database_back();', substr($source, (int) $call, (int) $mark - (int) $call), 'waits before the mark');
 }
 
 function test_sender_waits_shipping_label()

@@ -530,6 +530,7 @@ function pg_page_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_pages',
+        'records' => 'page',
         'columns' => pg_page_list_columns($view),
         'from' => 'page',
         'joins' => pg_page_list_joins($view),

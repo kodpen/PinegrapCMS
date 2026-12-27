@@ -277,6 +277,8 @@ function pg_explorer_handle_delete_files($type, $request, $user)
     $deleted = 0;
     $errors = array();
 
+    pg_picture_load();
+
     foreach ($ids as $file_id) {
 
         $file_id = (int) $file_id;

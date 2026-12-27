@@ -22,7 +22,7 @@ module: maintenance_settings_fold
 - Chat notifications: the targets' labels (the service's name for one without), at most three then "and N more", or None.
 
 ## Why was it redrawn?
-- Owner (2026-11-21, 2026-11-26): the old settings screens made modern (`plans/settings-tidy-census.md`). The survey left three things here: the cron card's long Setup Instructions, two sets of S3 fields, the sales watch hidden inside Alerts (K2).
+- Owner (2026-11-21, 2026-11-26): the old settings screens made modern (`ui/settings-what-stays.md`). The survey left three things here: the cron card's long Setup Instructions, two sets of S3 fields, the sales watch hidden inside Alerts (K2).
 - Built in the plan settings-maintenance-tidy: the fold and the Sales watch card #11876, Scheduled jobs #11891, the other rows opened #11910; Tools #12604.
 
 ## Why is the sales watch a card of its own?

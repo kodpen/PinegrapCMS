@@ -262,6 +262,23 @@ function pg_order_ship_mark_offered($status, $addresses, $has_parcel, $items)
 }
 
 /**
+ * Whether an address is not offered the mark only because all that is left of
+ * it is not in the shop yet. Pure.
+ *
+ * @param  string $status     as pg_order_ship_mark_offered() takes them
+ * @param  int    $addresses
+ * @param  bool   $has_parcel
+ * @param  array  $items
+ * @return bool
+ */
+function pg_order_ship_mark_not_in($status, $addresses, $has_parcel, $items)
+{
+    $skip = pg_shipping_bulk_mark_skip((string) $status, (int) $addresses, (bool) $has_parcel, pg_shipping_bulk_mark_left($items));
+
+    return pg_order_bulk_ship_refunded($skip, array($items), array()) === 'not_in';
+}
+
+/**
  * Whether any of the parcels told the customer: a number that a carrier
  * label did not put there. A label is bought without a word to the
  * customer, so its address is still marked (and mailed) when it leaves. A
@@ -286,6 +303,19 @@ function pg_order_ship_mark_told($rows)
 }
 
 /**
+ * pg_order_ship_mark_told() over parcels already read; also when every one of
+ * them came back: they leave nothing to mark, the number they had is not told
+ * as one on its way. Pure.
+ *
+ * @param  array $parcels rows of shipping_tracking_numbers: number, source, status
+ * @return bool
+ */
+function pg_order_ship_mark_rows_told(array $parcels)
+{
+    return pg_order_ship_mark_told($parcels) || pg_shipment_parcels_returned($parcels);
+}
+
+/**
  * pg_order_ship_mark_told() over an order's parcels, or over one address's;
  * also when every one of them came back.
  *
@@ -302,9 +332,7 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
         WHERE order_id = '" . (int) $order_id . "'"
         . (((int) $ship_to_id > 0) ? " AND ship_to_id = '" . (int) $ship_to_id . "'" : ''));
 
-    // Parcels that all came back leave nothing to mark: the number they had
-    // is not told as one on its way.
-    return pg_order_ship_mark_told(is_array($rows) ? $rows : array()) || pg_shipment_parcels_returned(is_array($rows) ? $rows : array());
+    return pg_order_ship_mark_rows_told(is_array($rows) ? $rows : array());
 }
 
 /**
@@ -465,48 +493,120 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed
 }
 
 /**
+ * What a mark reads of an order, for all of its addresses or for one.
+ *
+ * @param  int        $order_id
+ * @param  int        $ship_to_id 0 for every address of the order
+ * @param  array|null $units      the order's lines (pg_orders_units_to_send()),
+ *                                for a screen that read them; null reads now
+ * @return array|null status, addresses (how many the order has), recipients,
+ *                    items and parcels (all three by ship_to id), packed
+ *                    (ship_to id => true, those with a pack), units; null
+ *                    when there is no such order
+ */
+function pg_order_ship_marks_read($order_id, $ship_to_id = 0, $units = null)
+{
+    $order_id = (int) $order_id;
+    $status = db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
+
+    if (($status === null) || ($status === false)) {
+        return null;
+    }
+
+    $of = ((int) $ship_to_id > 0) ? " AND ship_to_id = '" . (int) $ship_to_id . "'" : '';
+    $read = array('status' => (string) $status, 'addresses' => 0, 'recipients' => array(), 'items' => array(), 'parcels' => array(), 'packed' => array(), 'units' => $units);
+
+    foreach ((array) db_items("SELECT id, ship_date, delivery_date FROM ship_tos WHERE order_id = '" . $order_id . "'") as $recipient) {
+        $read['recipients'][(int) $recipient['id']] = $recipient;
+        $read['addresses']++;
+    }
+
+    foreach ((array) db_items(
+        "SELECT id, quantity, shipped_quantity, show_shipped_quantity, ship_to_id FROM order_items
+        WHERE order_id = '" . $order_id . "'" . $of) as $item) {
+        $address = (int) $item['ship_to_id'];
+        unset($item['ship_to_id']);
+        $read['items'][$address][] = $item;
+    }
+
+    $source = pg_shipment_rows_ready() ? 'source, status' : "'' AS source";
+
+    foreach ((array) db_items(
+        "SELECT number, " . $source . ", ship_to_id FROM shipping_tracking_numbers
+        WHERE order_id = '" . $order_id . "'" . $of) as $parcel) {
+        $read['parcels'][(int) $parcel['ship_to_id']][] = $parcel;
+    }
+
+    if ($read['recipients'] && pg_schema_has('order_packs')) {
+        foreach ((array) db_values("SELECT ship_to_id FROM order_packs WHERE ship_to_id IN (" . implode(',', array_keys($read['recipients'])) . ")") as $packed) {
+            $read['packed'][(int) $packed] = true;
+        }
+    }
+
+    return $read;
+}
+
+/**
  * What a mark needs of one address, read from the database: the address,
  * its lines (with what was refunded before it was sent), whether it is
  * offered, and the sentence to ask about first when refunded units stand in
  * its packed box. Null when the address is not the
  * order's.
  *
- * @param  int $order_id
- * @param  int $ship_to_id
+ * @param  int        $order_id
+ * @param  int        $ship_to_id
+ * @param  array|null $read       pg_order_ship_marks_read() of a screen that
+ *                                draws every address; null reads it now, as a
+ *                                mark that is written has to
  * @return array|null recipient (with its pack), items, offered, rest
  *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask),
- *                    waits (units that are not in the shop yet and stay
- *                    uncounted, 0 when it is not offered)
+ *                    not_in (it is not offered because all that is left of
+ *                    it is not in the shop yet), waits (units that are not in
+ *                    the shop yet and stay uncounted, 0 when it is neither)
  */
-function pg_order_ship_mark_read($order_id, $ship_to_id)
+function pg_order_ship_mark_read($order_id, $ship_to_id, $read = null)
 {
-    $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
+    $read = is_array($read) ? $read : pg_order_ship_marks_read($order_id, $ship_to_id);
 
-    $status = db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
-    $recipient = db_item("SELECT id, ship_date, delivery_date FROM ship_tos WHERE id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-
-    if (($status === null) || ($status === false) || !is_array($recipient)) {
+    if (!$read || !isset($read['recipients'][$ship_to_id])) {
         return null;
     }
 
-    $items = db_items(
-        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
-        WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
-    $recipient['pack'] = pg_shipping_sent_pack($ship_to_id);
-    $items = pg_shipping_mark_lines(is_array($items) ? $items : array(), $ship_to_id, $recipient['pack']);
-    $addresses = (int) db_value("SELECT COUNT(*) FROM ship_tos WHERE order_id = '" . $order_id . "'");
+    $recipient = $read['recipients'][$ship_to_id];
+    $recipient['pack'] = isset($read['packed'][$ship_to_id]) ? pg_shipping_sent_pack($ship_to_id) : null;
+    $items = pg_shipping_mark_lines($read['items'][$ship_to_id] ?? array(), $ship_to_id, $recipient['pack'], $read['units']);
 
-    $offered = pg_order_ship_mark_offered((string) $status, $addresses, pg_order_ship_mark_has_told($order_id, $ship_to_id), $items);
+    $told = pg_order_ship_mark_rows_told($read['parcels'][$ship_to_id] ?? array());
+    $offered = pg_order_ship_mark_offered($read['status'], $read['addresses'], $told, $items);
+    $not_in = pg_order_ship_mark_not_in($read['status'], $read['addresses'], $told, $items);
+
+    // Nothing refunded before it was sent: no box holds any of it.
+    $refunded = array_sum(array_column($items, 'refunded')) > 0;
 
     return array(
         'recipient' => $recipient,
         'items'     => $items,
         'offered'   => $offered,
         'rest'      => $offered && pg_shipping_mark_rest($items, $recipient['pack']),
-        'waits'     => $offered ? pg_units_waiting(pg_shipping_mark_items($items, $recipient['pack'])) : 0,
-        'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
+        'not_in'    => $not_in,
+        'waits'     => ($offered || $not_in) ? pg_units_waiting(pg_shipping_mark_items($items, $recipient['pack'])) : 0,
+        'ask'       => ($offered && $refunded) ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
+}
+
+/**
+ * Why an address cannot be marked shipped, with the units it waits for where
+ * that is the reason. Plain text, pure but for lang().
+ *
+ * @param  array|null $mark pg_order_ship_mark_read()
+ * @return string
+ */
+function pg_order_ship_mark_refused_text($mark)
+{
+    $text = lang('This shipment can no longer be marked shipped.');
+
+    return !empty($mark['not_in']) ? $text . ' ' . pg_units_waiting_text($mark['waits']) : $text;
 }
 
 /**

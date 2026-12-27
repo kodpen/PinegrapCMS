@@ -141,6 +141,7 @@
                 now: src,
                 next: '',
                 src: src,
+                alt: img.getAttribute('alt'),
                 srcset: img.getAttribute('srcset'),
                 sources: sources(img).map(function (node) { return node.getAttribute('srcset') || ''; })
             };
@@ -159,6 +160,15 @@
         img.setAttribute('src', address);
     }
 
+    // What a picture, or the link that opens it, is called: the text of the
+    // picture it shows now, else what stood there without one.
+    function say(node, name, own, was, text) {
+        var value = own ? was : (text || (node.hasAttribute('data-pg-alt') ? node.getAttribute('data-pg-alt') : was));
+
+        if (value === null) node.removeAttribute(name);
+        else node.setAttribute(name, value);
+    }
+
     // Calls back once the copy the image would show has loaded.
     function load(img, kept, address, done) {
         var box = sources(img).length ? img.parentNode.cloneNode(true) : img.cloneNode(false);
@@ -170,8 +180,9 @@
         write(copy, kept, address);
     }
 
-    function put(img, address, at_once) {
+    function put(img, address, at_once, texts) {
         var kept = base(img);
+        var text = (texts || {})[address] || '';
 
         address = (address === '' || same(address, kept.src)) ? kept.src : address;
         if (kept.now === address) { kept.next = ''; return; }
@@ -184,6 +195,7 @@
             if (!loaded) return;
             kept.now = address;
             write(img, kept, address);
+            say(img, 'alt', address === kept.src, kept.alt, text);
             if (watch) watch.takeRecords();
         }
 
@@ -256,7 +268,7 @@
             set = set || state(scope ? all(scope, '[data-pg-view-control]') : []);
             hover = pick(json(img, 'data-pg-view-pictures'), list, set.now, set.first, false);
         }
-        put(img, hover || '', at_once);
+        put(img, hover || '', at_once, json(img, 'data-pg-view-texts'));
     }
 
     function drawList(scope, at_once) {
@@ -302,16 +314,20 @@
 
     // A picture that is on no slide takes the first one's place, with the
     // address its link opens and its zoom reads.
-    function stand(gallery, address, at_once) {
+    function stand(gallery, address, at_once, texts) {
         var slide = gallery.querySelector('.carousel-item');
         var img = slide ? slide.querySelector('img') : null;
         var full;
 
         if (!img) return;
         full = address || base(img).src;
-        put(img, address, at_once);
+        put(img, address, at_once, texts);
         [near(img, 'a[data-fancybox]'), near(img, '[data-pg-zoom-src]')].forEach(function (node, i) {
-            if (node) node.setAttribute(i ? 'data-pg-zoom-src' : 'href', full);
+            if (!node) return;
+            node.setAttribute(i ? 'data-pg-zoom-src' : 'href', full);
+            if (i || !node.hasAttribute('aria-label')) return;
+            if (node.pgName === undefined) node.pgName = node.getAttribute('aria-label');
+            say(node, 'aria-label', address === '', node.pgName, (texts || {})[address]);
         });
         if (address) front(gallery, address, at_once) || front(gallery, base(img).src, at_once);
     }
@@ -319,6 +335,7 @@
     function drawPage(page, at_once) {
         var data = page.pgData || (page.pgData = json(page, 'data-pg-view-page'));
         var of = (data.of || {})[data.now || data.first] || {};
+        var texts = (data.texts || {})[data.now || data.first] || {};
         var controls = all(page, '[data-pg-view-control]');
         var gallery = outer(page).querySelector('.pg-carousel-wrapper');
         var img = outer(page).querySelector('[data-pg-view-picture]');
@@ -339,7 +356,7 @@
         controls.forEach(function (control) { mark(control, set.now[control.getAttribute('data-pg-view-control')]); });
         address = pick(of, list, set.now, set.first, !!data.now);
 
-        if (img) { put(img, address, at_once); return; }
+        if (img) { put(img, address, at_once, texts); return; }
         if (!gallery) return;
 
         stood = gallery.querySelector('.carousel-item img');
@@ -351,9 +368,9 @@
         }
         if (stood && stood.pgView && stood.pgView.now !== stood.pgView.src && !same(stood.pgView.now, address)) stand(gallery, '', true);
         if (doc.readyState === 'loading' || at_once) {
-            if (!front(gallery, address, true) && doc.readyState !== 'loading') stand(gallery, address, true);
+            if (!front(gallery, address, true) && doc.readyState !== 'loading') stand(gallery, address, true, texts);
         } else if (!front(gallery, address, false)) {
-            stand(gallery, address, false);
+            stand(gallery, address, false, texts);
         }
         data.shown = address;
     }

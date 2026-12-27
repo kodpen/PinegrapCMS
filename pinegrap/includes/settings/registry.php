@@ -201,7 +201,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-analytics' => pg_settings_keywords(lang('visitor, analytics, tracking code, tracking, statistics, google analytics, paid')),
-                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log')),
+                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items')),
                 'pgset-cookies'   => pg_settings_keywords(lang('cookie, cookies, consent, gdpr, kvkk, privacy, cookie policy, banner, notice')),
                 'pgset-interest-score' => pg_settings_keywords(lang('interest score, lead score, hot contacts, lead, scoring, pricing page, half-life')),
                 'pgset-location-database' => pg_settings_keywords(lang('location database, location, country, geo, geolocation, geo ip, ip geolocation, db-ip, geoblocking, visitor location')),
@@ -293,7 +293,7 @@ function pg_settings_categories()
                     . ', ' . lang('microsoft, entra, azure, outlook, office 365, sign in with microsoft, sso')
                     . ', ' . lang('apple, icloud, sign in with apple, services id, team id, key id, p8')),
                 'pgset-captcha'    => pg_settings_keywords(lang('captcha, spam, robot, bot, turnstile, cloudflare, hcaptcha, site key, secret key, stopforumspam, form limits, blocked email')),
-                'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number')),
+                'pgset-membership' => pg_settings_keywords(lang('membership, registration, sign up, signup, approval, verification, member number, account exists, e-mail address, disclose, hide')),
                 'pgset-audit'      => pg_settings_keywords(lang('audit, audit trail, changes, history, retention, kvkk, gdpr, who changed')),
                 'pgset-deletion'   => pg_settings_keywords(lang('bulk delete, mass deletion, delete all, clear log') . ', ' . lang('workspace, bulk changes, assistant, delete in bulk, claude, pinegrap ai')),
                 'pgset-encryption' => pg_settings_keywords(lang('encryption, encryption key, config.php, card number, two-step, secret, openssl')),
@@ -342,6 +342,7 @@ function pg_settings_categories()
                 'pgset-rewards'   => lang('Rewards'),
                 'pgset-reference-price' => lang('Reference price'),
                 'pgset-proofs'    => lang('Proofs'),
+                'pgset-withdrawal' => lang('Withdrawal online'),
                 'pgset-affiliate' => lang('Affiliate programme'),
                 'pgset-referral'  => lang('Referral programme'),
                 'pgset-feeds'     => lang('Product feeds'),
@@ -356,6 +357,7 @@ function pg_settings_categories()
                 'pgset-rewards'   => pg_settings_keywords(lang('reward, points, goal, loyalty, store credit, membership, reward e-mail')),
                 'pgset-reference-price' => pg_settings_keywords(lang('reference price, price before discount, lowest price, 30 days, 10 days, compare-at price, omnibus, price label')),
                 'pgset-proofs'    => pg_settings_keywords(lang('proof, proofs, approval, approve, reminder, made to order, print, engraving')),
+                'pgset-withdrawal' => pg_settings_keywords(lang('withdrawal, right of withdrawal, withdraw, cancellation, consumer law, eu, terms, returns')),
                 'pgset-affiliate' => pg_settings_keywords(lang('affiliate, commission, referral')),
                 'pgset-referral'  => pg_settings_keywords(lang('referral, refer a friend, friend, invite, store credit, reward')),
                 'pgset-feeds'     => pg_settings_keywords(lang('product feed, feed, merchant center, google shopping, openai, chatgpt, shopping agent, jsonl, csv, tsv, xml, rss')),
@@ -420,10 +422,11 @@ function pg_settings_categories()
             'label' => lang('Bookings'),
             'group' => 'selling',
             'icon'  => 'bi-calendar-check',
-            'description' => lang('The services that can be booked, the staff who take them, the booking rules, which booking messages go, the contact for bookings and the booking widget\'s texts.'),
+            'description' => lang('The services that can be booked, the staff who take them, the rooms and equipment they need, the booking rules, which booking messages go, the contact for bookings and the booking widget\'s texts.'),
             'sections' => array(
                 'pgset-booking-services' => lang('Bookable services'),
                 'pgset-booking-staff'    => lang('Staff'),
+                'pgset-booking-resources' => lang('Rooms and equipment'),
                 'pgset-booking-policy'   => lang('Booking rules'),
                 'pgset-booking-messages' => lang('Messages'),
                 'pgset-booking-contact'  => lang('Contact for bookings'),
@@ -432,6 +435,7 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-booking-services' => pg_settings_keywords(lang('booking, appointment, service, duration, length, buffer, price, deposit, reservation')),
                 'pgset-booking-staff'    => pg_settings_keywords(lang('booking, appointment, staff, working hours, opening hours, time off, holiday, day off, schedule')),
+                'pgset-booking-resources' => pg_settings_keywords(lang('booking, appointment, room, device, equipment, resource, table, chair, out of use')),
                 'pgset-booking-policy'   => pg_settings_keywords(lang('booking, appointment, lead time, horizon, cancellation, reschedule, hold, reminder, confirmation')),
                 'pgset-booking-messages' => pg_settings_keywords(lang('booking, appointment, reminder, mail, e-mail, text message, SMS, campaign profile, notification')),
                 'pgset-booking-contact'  => pg_settings_keywords(lang('booking, appointment, contact, phone, telephone, e-mail address, call')),
@@ -440,6 +444,8 @@ function pg_settings_categories()
             'lists' => array(
                 'booking_service' => 2,
                 'booking_staff'   => 3,
+                'booking_resource' => 3,
+                'booking_need'    => 3,
             ),
         ),
 
@@ -600,6 +606,7 @@ function pg_settings_categories()
                 'pgset-ws-mcp'               => lang('MCP servers'),
                 'pgset-ws-canvas-templates'  => lang('Canvas templates'),
                 'pgset-ws-assist'            => lang('Assistant jobs in flows'),
+                'pgset-ws-standing'          => lang('Changes without asking'),
             ),
             'keywords' => array(
                 'pgset-ws-claude'            => pg_settings_keywords(lang('workspace, claude, assistant, routine, key, secret, daily summary, connection')),
@@ -611,6 +618,7 @@ function pg_settings_categories()
                 'pgset-ws-mcp'               => pg_settings_keywords(lang('workspace, mcp, mcp server, tools')),
                 'pgset-ws-canvas-templates'  => pg_settings_keywords(lang('workspace, canvas, template, design, agent, named layers')),
                 'pgset-ws-assist'            => pg_settings_keywords(lang('workspace, flows, assistant jobs, stop all, do not touch, token share, outside assistants')),
+                'pgset-ws-standing'          => pg_settings_keywords(lang('workspace, assistant, without asking, allow for good, permission, product on sale, offer')),
             ),
             'lists' => array(
                 'ws_agent' => 2,
@@ -620,6 +628,9 @@ function pg_settings_categories()
                 // Assistant jobs in flows: its drawer's entries, its area checks.
                 'ws_assist_never' => 1,
                 'ws_assist_outside_areas' => 1,
+                // Changes without asking: assistant and kind, as drawn and as posted.
+                'ws_standing_was' => 2,
+                'ws_standing' => 2,
             ),
         ),
 
@@ -1402,6 +1413,7 @@ function pg_settings_legacy_anchors()
         'visitor_retention_days' => array('privacy', 'pgset-retention'),
         'visitor_ip_days'  => array('privacy',    'pgset-retention'),
         'visitor_summary'  => array('privacy',    'pgset-retention'),
+        'recycle_retention_days' => array('privacy', 'pgset-retention'),
         // The location database's button left Countries and Automatic
         // Language Redirect for a row of its own.
         'geo_db_refresh'   => array('privacy',    'pgset-location-database'),

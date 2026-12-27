@@ -7,10 +7,11 @@
  * every agent brief carries (ids, titles and tags, the pinned entries first,
  * then the newest, then the channel's decision lines, within a size the
  * brief can afford): the agent reads the entries it needs on demand. A
- * record may be filed under a project; a record with channel_id 0 is the
- * general memory the agent channels share, kept by whoever may post in an
- * agent channel. Who marked a message (a person or an application) is read
- * here too.
+ * record may be filed under a project. ws_memory_kind() tells the three kinds
+ * apart: a channel's record, a person's own (user_id), which nobody else
+ * reads, and the general memory (channel_id 0 and user_id 0).
+ * ws_memory_can_read() and ws_memory_can_write() decide all three. Who marked
+ * a message (a person or an application) is read here too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -127,16 +128,40 @@ function ws_memory_project_key($project)
 }
 
 /**
- * Whether a record (or a channel given for one) is the general memory:
- * channel_id 0, in no channel. Pure.
+ * The kind of a record, or of the place given for one: a person's own
+ * (user_id set, whatever the channel), the general memory (in no channel and
+ * nobody's) or a channel's. The one function that tells them apart: a
+ * channel_id of 0 alone says nothing. Pure.
  *
- * @param array|null $row ws_channel_memory, or a channel row (its id)
- * @param string     $key the field holding the channel id
+ * @param array|null $row ws_channel_memory, or a place (a channel row,
+ *                        ws_memory_general_channel(), ws_memory_person_place())
+ * @param string     $key the field holding the channel id: channel_id of a
+ *                        record, id of a place
+ * @return string person | general | channel, '' for no record
+ */
+function ws_memory_kind($row, $key = 'channel_id')
+{
+    if (!is_array($row) || !array_key_exists($key, $row)) {
+        return '';
+    }
+
+    if ((int) ($row['user_id'] ?? 0) > 0) {
+        return 'person';
+    }
+
+    return ((int) $row[$key] === 0) ? 'general' : 'channel';
+}
+
+/**
+ * Whether a record (or a place given for one) is the general memory. Pure.
+ *
+ * @param array|null $row as ws_memory_kind()
+ * @param string     $key as ws_memory_kind()
  * @return bool
  */
 function ws_memory_is_general($row, $key = 'channel_id')
 {
-    return is_array($row) && array_key_exists($key, $row) && ((int) $row[$key] === 0);
+    return ws_memory_kind($row, $key) === 'general';
 }
 
 /**
@@ -148,6 +173,40 @@ function ws_memory_is_general($row, $key = 'channel_id')
 function ws_memory_general_channel()
 {
     return array('id' => 0);
+}
+
+/**
+ * What ws_memory_check() takes for a person's own memory where it takes a
+ * channel. Pure.
+ *
+ * @param int $user_id
+ * @return array id, user_id
+ */
+function ws_memory_person_place($user_id)
+{
+    return array('id' => 0, 'user_id' => (int) $user_id);
+}
+
+/**
+ * Whether a record is kept in this place: the same kind, the same channel
+ * and the same person. Pure.
+ *
+ * @param array $row   ws_channel_memory
+ * @param array $place a channel row, ws_memory_general_channel() or
+ *                     ws_memory_person_place()
+ * @return bool
+ */
+function ws_memory_in_place($row, $place)
+{
+    $kind = ws_memory_kind($row);
+
+    if (($kind === '') || ($kind !== ws_memory_kind($place, 'id'))) {
+        return false;
+    }
+
+    return ($kind === 'person')
+        ? ((int) $row['user_id'] === (int) $place['user_id'])
+        : ((int) $row['channel_id'] === (int) $place['id']);
 }
 
 /**
@@ -229,7 +288,7 @@ function ws_memory_entry_fault($entry, $now)
  * projects with their counts and the reads that list a project. A line that
  * no longer fits is left out whole, never cut, with every line after it,
  * and the count left out closes the digest so the agent knows to read the
- * rest. Pure.
+ * rest. A person's own index stands after the general one. Pure.
  *
  * @param array[] $entries   id, title, tags, pinned, expires_at, updated_at
  * @param array[]  $decisions body, marked_at (newest first)
@@ -245,9 +304,16 @@ function ws_memory_entry_fault($entry, $now)
  *                            all the live records (ws_memory_projects()), when
  *                            the rows given are not all of them; left out, the
  *                            live rows are counted
+ * @param array[]  $person    the asker's own records, as $general; the
+ *                            caller gives them to that person's private
+ *                            window alone
+ * @param string   $reader    what reads a record and finds one, for a
+ *                            reader told beside the index how it is used;
+ *                            '' the workspace.memory routes, each heading
+ *                            naming its own
  * @return string '' when there is nothing to tell
  */
-function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MAX, $decisions_total = null, $general = array(), $across = false, $projects = array())
+function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MAX, $decisions_total = null, $general = array(), $across = false, $projects = array(), $person = array(), $reader = '')
 {
     $given = count((array) $decisions);
     $decisions = array_slice(array_values((array) $decisions), 0, WS_MEMORY_BRIEF_DECISIONS);
@@ -287,7 +353,7 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
     // How many lines open each memory's section with its pinned records.
     $pinned = array();
 
-    foreach (array('general' => $general, 'memory' => $entries) as $key => $rows) {
+    foreach (array('general' => $general, 'person' => $person, 'memory' => $entries) as $key => $rows) {
         $rows = $live($rows);
         $counts = isset($projects[$key]) ? ws_memory_project_counts($projects[$key]) : null;
 
@@ -314,7 +380,7 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         foreach ($rows as $entry) {
             $tags = ws_memory_tags($entry['tags'] ?? array());
             $project = ws_memory_project($entry['project'] ?? '');
-            $line = '- #' . (int) ($entry['id'] ?? 0) . ' ' . (($key === 'general') && ($project !== '') ? $one_line($project) . ': ' : '') . $one_line($entry['title'] ?? '');
+            $line = '- #' . (int) ($entry['id'] ?? 0) . ' ' . (($key !== 'memory') && ($project !== '') ? $one_line($project) . ': ' : '') . $one_line($entry['title'] ?? '');
 
             if ($tags) {
                 $line .= ' [' . implode(', ', $tags) . ']';
@@ -342,13 +408,19 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         return '';
     }
 
-    $read = ' (read an entry with workspace.memory.get, its id without the #):';
-    $by = function ($name, $key, $list, $counts) use ($summed) {
+    $read = ($reader !== '') ? ':' : ' (read an entry with workspace.memory.get, its id without the #):';
+    $by = function ($name, $key, $list = '', $counts = '') use ($summed, $reader) {
+        if ($reader !== '') {
+            return $name . ' by project, ' . (int) ($summed[$key] ?? 0) . ' records:';
+        }
+
         return $name . ' by project, ' . (int) ($summed[$key] ?? 0) . ' records (list a project\'s index with ' . $list . ' and project=<name>, the counts with ' . $counts . ', or find an entry with search=<words>):';
     };
     $headings = array(
-        'general'          => 'General memory, shared by the agent channels' . (isset($summed['general']) ? ', pinned' : '') . $read,
+        'general'          => 'General memory of the site' . (isset($summed['general']) ? ', pinned' : '') . $read,
         'general_projects' => $by('General memory', 'general', 'workspace.memory.general.list', 'workspace.memory.projects'),
+        'person'           => 'The memory of the person who asked, theirs alone' . (isset($summed['person']) ? ', pinned' : '') . $read,
+        'person_projects'  => $by('The memory of the person who asked', 'person'),
         'memory'           => 'Channel memory' . (isset($summed['memory']) ? ', pinned' : '') . $read,
         'memory_projects'  => $by('Channel memory', 'memory', 'workspace.memory.list', 'workspace.memory.projects and channel_id'),
         'decisions' => $across ? 'Decisions in the agent channels (one made in another channel names it first):' : 'Decisions in this channel:',
@@ -357,10 +429,10 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
 
     // Lays the lines out within a budget for them; the closing count is not
     // in it, so a digest that runs past $max is laid out again with less.
-    // The pinned lines of both memories take their room first, so the
+    // The pinned lines of every memory take their room first, so the
     // general memory's unpinned lines, laid out before the channel's, never
     // push a pinned channel record out of the brief; the order stays.
-    $lay = function ($budget) use ($headings, $sections, $pinned, $older, $decisions_list) {
+    $lay = function ($budget) use ($headings, $sections, $pinned, $older, $decisions_list, $reader) {
         $out = array();
         $used = 0;
         $left = 0;
@@ -404,7 +476,9 @@ function ws_memory_digest($entries, $decisions, $now, $max = WS_MEMORY_DIGEST_MA
         // One count closes the digest: the lines the size left out and the
         // older decisions together, or the older decisions alone.
         if ($left > 0) {
-            $out[] = '(' . ($left + $older) . ' more not shown: list them with ' . ($left_general ? 'workspace.memory.general.list, ' : '') . 'workspace.memory.list and ' . $decisions_list . '.)';
+            $out[] = '(' . ($left + $older) . ' more not shown: list them with ' . (($reader !== '')
+                ? ($reader . ' (search or project)' . (!empty($sections['decisions']) ? (', the decisions with ' . $decisions_list) : ''))
+                : (($left_general ? 'workspace.memory.general.list, ' : '') . 'workspace.memory.list and ' . $decisions_list)) . '.)';
         } elseif ($older > 0) {
             $out[] = '(' . $older . ' older decisions not shown: list them with ' . $decisions_list . '.)';
         }
@@ -460,6 +534,37 @@ function ws_memory_project_ready()
 }
 
 /**
+ * Whether ws_channel_memory says whose a record is (user_id) and through
+ * which assistant it was written (step 11.0.437): before it, no person has
+ * a memory of their own.
+ *
+ * @return bool
+ */
+function ws_memory_person_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_memory_project_ready() && pg_schema_has('ws_channel_memory', 'user_id') && pg_schema_has('ws_channel_memory', 'written_via');
+    }
+
+    return $ready;
+}
+
+/**
+ * Leaves every person's own records out of a query over ws_channel_memory:
+ * what each read of the table that is not one person's own list carries, a
+ * list over channel_id 0 above all. '1 = 1' before the column is there.
+ *
+ * @param string $alias the table's alias with its dot, '' for none
+ * @return string
+ */
+function ws_memory_shared_sql($alias = '')
+{
+    return pg_schema_has('ws_channel_memory', 'user_id') ? ($alias . 'user_id = 0') : '1 = 1';
+}
+
+/**
  * Whether one of these agent channels opens the general memory: the keeper
  * may post in it and, where $allowed is given (the application Claude works
  * through), Claude may be asked in it too. Pure but for the callables.
@@ -481,8 +586,10 @@ function ws_memory_general_reached($channels, $can_post, $allowed = null)
 }
 
 /**
- * Whether this person reads and writes the general memory: they may post in
- * an agent channel (the channel memory's rule carried over). An application
+ * Whether this person keeps the general memory: they may post in an agent
+ * channel (the channel memory's rule carried over). Keepers read and write
+ * it beside those ws_memory_can_read() and ws_memory_can_write() let in; the
+ * API's general routes ask this rule alone. An application
  * acts as the person who owns it; the application Claude works through
  * ($claude) only while Claude may be asked in such a channel, as it reads a
  * channel only where it may be asked (ws_api_channel_or_404()).
@@ -516,8 +623,81 @@ function ws_memory_general_can($viewer, $claude = false)
 }
 
 /**
- * Whether this person may read a record: its channel's reader, or for a
- * general record whoever keeps the general memory.
+ * Who reads and who writes the general memory. Read: the team's members who
+ * may use assistants, and whoever keeps it. Written: of those members the
+ * roles from Administrator to Manager, and whoever keeps it. Pure.
+ *
+ * @param bool $member     in the team
+ * @param int  $role       0 administrator, 1 designer, 2 manager, 3 user
+ * @param bool $assistants "May use assistants" is on for them
+ * @param bool $keeps      ws_memory_general_can()
+ * @param bool $write
+ * @return bool
+ */
+function ws_memory_general_verdict($member, $role, $assistants, $keeps, $write)
+{
+    if (!$member) {
+        return false;
+    }
+
+    return $keeps || ($assistants && (!$write || ((int) $role <= 2)));
+}
+
+/**
+ * Whether a person's own record is this reader's: the person it belongs to
+ * and nobody else, whatever their role. A guest has no account (id 0) and
+ * an account that left the team reads nothing here. Pure.
+ *
+ * @param array $viewer
+ * @param int   $user_id whose record it is
+ * @return bool
+ */
+function ws_memory_person_is($viewer, $user_id)
+{
+    return !empty($viewer['member']) && ((int) $user_id > 0) && ((int) ($viewer['id'] ?? 0) === (int) $user_id);
+}
+
+/**
+ * Whether this person reads the general memory, or with $write writes it.
+ *
+ * @param array $viewer
+ * @param bool  $write
+ * @return bool
+ */
+function ws_memory_general_reach($viewer, $write)
+{
+    if (!ws_memory_project_ready() || empty($viewer['member'])) {
+        return false;
+    }
+
+    return ws_memory_general_verdict(true, (int) ($viewer['role'] ?? 3), ws_user_may_use_assistants((int) ($viewer['id'] ?? 0)), ws_memory_general_can($viewer), $write);
+}
+
+/**
+ * Whether assistants may use this person's own memory: their switch "Use my
+ * memory" (ws_profiles.assistant_memory), on until they turn it off. It
+ * holds assistants alone: the person reads their records all the same.
+ *
+ * @param int $user_id
+ * @return bool false before the columns are there
+ */
+function ws_memory_person_on($user_id)
+{
+    if (((int) $user_id <= 0) || !ws_memory_person_ready() || !pg_schema_has('ws_profiles', 'assistant_memory')) {
+        return false;
+    }
+
+    // A person without a profile row never turned it off; a failed read is
+    // no '0', and nothing of theirs is given then.
+    return (string) db_value("SELECT COUNT(*) FROM ws_profiles WHERE user_id = '" . (int) $user_id . "' AND assistant_memory = 0") === '0';
+}
+
+/**
+ * Whether this person may read a record: a channel's by the channel's
+ * readers, a person's own by that person alone, the general memory's by
+ * ws_memory_general_reach(). An application acts as the person who owns it,
+ * and so never reads somebody else's own record. A door whose answer others
+ * read (a channel, a flow's report) leaves persons' records out itself.
  *
  * @param array $viewer
  * @param array $row ws_channel_memory
@@ -525,16 +705,23 @@ function ws_memory_general_can($viewer, $claude = false)
  */
 function ws_memory_can_read($viewer, $row)
 {
-    if (ws_memory_is_general($row)) {
-        return ws_memory_general_can($viewer);
+    switch (ws_memory_kind($row)) {
+        case 'person':
+            return ws_memory_person_is($viewer, $row['user_id']);
+
+        case 'general':
+            return ws_memory_general_reach($viewer, false);
+
+        case 'channel':
+            return ws_can_read_channel($viewer, ws_channel($row['channel_id']));
     }
 
-    return ws_can_read_channel($viewer, ws_channel($row['channel_id']));
+    return false;
 }
 
 /**
- * Whether this person may write into a channel's memory, or with
- * ws_memory_general_channel() into the general memory.
+ * Whether this person may write into a memory: a channel's, the general one
+ * (ws_memory_general_channel()) or a person's own (ws_memory_person_place()).
  *
  * @param array      $viewer
  * @param array|null $channel
@@ -542,34 +729,47 @@ function ws_memory_can_read($viewer, $row)
  */
 function ws_memory_can_write($viewer, $channel)
 {
-    if (ws_memory_is_general($channel, 'id')) {
-        return ws_memory_general_can($viewer);
+    switch (ws_memory_kind($channel, 'id')) {
+        case 'person':
+            return ws_memory_person_is($viewer, $channel['user_id']);
+
+        case 'general':
+            return ws_memory_general_reach($viewer, true);
+
+        case 'channel':
+            return ws_can_post_channel($viewer, $channel);
     }
 
-    return is_array($channel) && ws_can_post_channel($viewer, $channel);
+    return false;
 }
 
 /**
- * The memory a panel action addresses: general=1 the general memory (for
- * whoever keeps it), otherwise the channel of channel_id as
+ * The memory a panel action addresses, for whoever may read it: general=1
+ * the general memory, mine=1 the viewer's own (no person's id is taken from
+ * the request), otherwise the channel of channel_id as
  * ws_action_channel() reads it.
  *
  * @param array $viewer
  * @param array $request
- * @return array|string the channel (ws_memory_general_channel() for the
- *                      general memory), or the refusal
+ * @return array|string a place as ws_memory_check() takes it, or the refusal
  */
 function ws_memory_action_channel($viewer, $request)
 {
-    if (empty($request['general'])) {
+    $mine = !empty($request['mine']);
+
+    if (!$mine && empty($request['general'])) {
         return ws_action_channel($viewer, $request);
     }
 
-    if (!ws_memory_project_ready()) {
+    if ($mine ? !ws_memory_person_ready() : !ws_memory_project_ready()) {
         return lang('The database has to be updated first.');
     }
 
-    return ws_memory_general_can($viewer) ? ws_memory_general_channel() : lang('The general memory is kept by whoever may post in an agent channel.');
+    if ($mine) {
+        return ws_memory_person_is($viewer, $viewer['id'] ?? 0) ? ws_memory_person_place($viewer['id']) : lang('Only a member of the team has a memory of their own.');
+    }
+
+    return ws_memory_general_reach($viewer, false) ? ws_memory_general_channel() : lang('The general memory is read by whoever may use assistants or may post in an agent channel.');
 }
 
 /**
@@ -691,20 +891,22 @@ function ws_memory_row($id)
 }
 
 /**
- * A channel's entries, pinned first and then the newest.
+ * A memory's entries, pinned first and then the newest: a channel's, the
+ * general memory's, or one person's own, which no other list holds.
  *
- * @param int  $channel_id
- * @param bool $expired the expired ones too
+ * @param int  $channel_id 0 for the general memory
+ * @param bool $expired    the expired ones too
+ * @param int  $user_id    whose own memory, 0 for a channel's or the general
  * @return array[]
  */
-function ws_memory_rows($channel_id, $expired = true)
+function ws_memory_rows($channel_id, $expired = true, $user_id = 0)
 {
-    if (!ws_memory_ready()) {
+    if (!ws_memory_ready() || (((int) $user_id > 0) && !ws_memory_person_ready())) {
         return array();
     }
 
     return (array) db_items("SELECT * FROM ws_channel_memory
-        WHERE channel_id = '" . (int) $channel_id . "'"
+        WHERE " . (((int) $user_id > 0) ? ("user_id = '" . (int) $user_id . "'") : ("channel_id = '" . (int) $channel_id . "' AND " . ws_memory_shared_sql()))
         . ($expired ? '' : " AND (expires_at = 0 OR expires_at > '" . time() . "')") . "
         ORDER BY pinned DESC, updated_at DESC, id DESC
         LIMIT 500");
@@ -811,48 +1013,6 @@ function ws_memory_panel_expiry($day, $kept, $current)
 }
 
 /**
- * One part of the Memory tab: a memory's records with their text and the
- * line a row shows, under their project headings (ws_memory_groups()).
- * With a search only the records holding every word, the expired ones too,
- * WS_MEMORY_PANEL_SEARCH at most.
- *
- * @param string   $key        general | channel
- * @param int      $channel_id 0 for the general memory
- * @param bool     $can_post   whoever reads it may write it
- * @param bool     $can_move   its records move to the general memory
- * @param string[] $terms      ws_memory_search_terms(), none for every record
- * @return array key, can_post, can_move, count, more (a search found more
- *               than it shows), groups
- */
-function ws_memory_panel_part($key, $channel_id, $can_post, $can_move = false, $terms = array())
-{
-    $more = false;
-
-    if ($terms) {
-        $page = ws_memory_search_page($channel_id, $terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH));
-        $rows = $page['rows'];
-        $more = $page['more'];
-    } else {
-        $rows = ws_memory_rows($channel_id);
-    }
-
-    $entries = array();
-
-    foreach ($rows as $row) {
-        $entries[] = ws_memory_present($row) + array('first_line' => ws_memory_panel_line($row['text'], $terms));
-    }
-
-    return array(
-        'key'      => $key,
-        'can_post' => (bool) $can_post,
-        'can_move' => (bool) $can_move,
-        'count'    => count($entries),
-        'more'     => $more,
-        'groups'   => ws_memory_groups($entries),
-    );
-}
-
-/**
  * An entry as the panel and the API give it.
  *
  * @param array $row ws_channel_memory
@@ -886,37 +1046,60 @@ function ws_memory_present($row, $text = true)
 }
 
 /**
+ * What whoever may not write into a memory is told. Pure but for lang().
+ *
+ * @param string $kind ws_memory_kind()
+ * @return string
+ */
+function ws_memory_write_refusal($kind)
+{
+    if ($kind === 'person') {
+        return lang('A person\'s own memory is kept by that person alone.');
+    }
+
+    return ($kind === 'general')
+        ? lang('The general memory is written by administrators, designers and managers, and by whoever may post in an agent channel.')
+        : lang('You cannot post in that channel.');
+}
+
+/**
  * What a write of an entry would store, checked: the fields given over the
  * entry as it is (a new one: empty, not pinned, never expiring, no project).
- * Whoever may post in the channel writes its memory, whoever may post in an
- * agent channel the general memory; the panel and the API share this.
+ * ws_memory_can_write() says who may; the entry changed has to be in the
+ * place given; the panel and the API share this.
  *
  * @param array      $viewer
- * @param array      $channel a channel row, or ws_memory_general_channel()
+ * @param array      $channel a channel row, ws_memory_general_channel() or
+ *                            ws_memory_person_place()
  * @param array      $input   title, text, tags (a list or one text), pinned, expires_at (0 never), project
  * @param array|null $current the entry changed, null for a new one
- * @return array ok, error, field, forbidden, values (title, text, tags as text, pinned, expires_at, project)
+ * @return array ok, error, field, forbidden, values (title, text, tags as text,
+ *               pinned, expires_at, project; user_id too for a person's own),
+ *               secret (the kind of thing refused, ws_memory_secret_kind(), '' for none)
  */
 function ws_memory_check($viewer, $channel, $input, $current = null)
 {
-    $fail = function ($error, $field = '', $forbidden = false) {
-        return array('ok' => false, 'error' => $error, 'field' => $field, 'forbidden' => $forbidden, 'values' => array());
+    $fail = function ($error, $field = '', $forbidden = false, $secret = '') {
+        return array('ok' => false, 'error' => $error, 'field' => $field, 'forbidden' => $forbidden, 'values' => array(), 'secret' => $secret);
     };
 
     if (!ws_memory_ready()) {
         return $fail(lang('The database has to be updated first.'));
     }
 
-    $general = ws_memory_is_general($channel, 'id');
+    $kind = ws_memory_kind($channel, 'id');
 
-    if ($general && !ws_memory_project_ready()) {
+    if ((($kind === 'general') && !ws_memory_project_ready()) || (($kind === 'person') && !ws_memory_person_ready())) {
         return $fail(lang('The database has to be updated first.'));
     }
 
     if (!ws_memory_can_write($viewer, $channel)) {
-        return $general
-            ? $fail(lang('The general memory is kept by whoever may post in an agent channel.'), '', true)
-            : $fail(lang('You cannot post in that channel.'), '', true);
+        return $fail(ws_memory_write_refusal($kind), '', true);
+    }
+
+    // An entry is changed where it is kept, never into another memory.
+    if ($current && !ws_memory_in_place($current, $channel)) {
+        return $fail(lang('That memory entry could not be found.'));
     }
 
     if (!ws_memory_project_ready() && array_key_exists('project', (array) $input) && (ws_memory_project($input['project']) !== '')) {
@@ -953,10 +1136,43 @@ function ws_memory_check($viewer, $channel, $input, $current = null)
         return $fail($fault['error'], $fault['field']);
     }
 
+    // Pinning an entry stored before this check, or giving it an expiry,
+    // writes none of its words anew.
+    if (!$current || ws_memory_words_changed($current, $entry)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+
+        $secret = ws_memory_secret_fault($entry, $kind === 'person');
+
+        if ($secret) {
+            return $fail($secret['error'], $secret['field'], false, $secret['kind']);
+        }
+    }
+
     $entry['tags'] = implode(',', $entry['tags']);
     $entry['pinned'] = (int) (bool) $pick('pinned', 0);
 
-    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'values' => $entry);
+    // Whose it is goes with the checked values, so that a person's entry
+    // cannot be saved as a general one.
+    if ($kind === 'person') {
+        $entry['user_id'] = (int) $channel['user_id'];
+    }
+
+    return array('ok' => true, 'error' => '', 'field' => '', 'forbidden' => false, 'values' => $entry, 'secret' => '');
+}
+
+/**
+ * Whether a write changes an entry's title, text, tags or project. Pure.
+ *
+ * @param array $row   ws_channel_memory
+ * @param array $entry title, text, tags (ws_memory_tags() form), project
+ * @return bool
+ */
+function ws_memory_words_changed($row, $entry)
+{
+    return ((string) ($row['title'] ?? '') !== $entry['title'])
+        || (trim(str_replace("\r\n", "\n", (string) ($row['text'] ?? ''))) !== $entry['text'])
+        || (ws_memory_tags((string) ($row['tags'] ?? '')) !== $entry['tags'])
+        || (ws_memory_project($row['project'] ?? '') !== $entry['project']);
 }
 
 /**
@@ -984,18 +1200,28 @@ function ws_memory_unchanged($row, $values, $project)
 }
 
 /**
- * Writes an entry checked by ws_memory_check().
+ * Writes an entry checked by ws_memory_check(). A person's own entry (the
+ * values' user_id) is told to no channel.
  *
- * @param int        $channel_id 0 for the general memory
+ * @param int        $channel_id 0 for the general memory and a person's own
  * @param array      $values  ws_memory_check()['values']
  * @param string     $kind    user | app: who writes
  * @param int        $id      their user or application id
  * @param array|null $current the entry changed, null for a new one
+ * @param string     $via     the assistant that wrote it for them (pinegrap_ai,
+ *                            claude, model), '' when they wrote it themselves
  * @return int the entry's id; an update that changes nothing writes
- *             nothing (no UPDATE, no note, updated_at and updated_by stay)
+ *             nothing (no UPDATE, no note, updated_at and updated_by stay);
+ *             0 for a person's own entry before the columns are there
  */
-function ws_memory_save($channel_id, $values, $kind, $id, $current = null)
+function ws_memory_save($channel_id, $values, $kind, $id, $current = null, $via = '')
 {
+    $user_id = (int) (is_array($current) ? ($current['user_id'] ?? 0) : ($values['user_id'] ?? 0));
+
+    if (($user_id > 0) && !ws_memory_person_ready()) {
+        return 0;
+    }
+
     // A repeated write (an agent sending again after a lost answer) would
     // otherwise move the entry up the brief's index and note the channel.
     if ($current && ws_memory_unchanged($current, $values, ws_memory_project_ready())) {
@@ -1018,11 +1244,22 @@ function ws_memory_save($channel_id, $values, $kind, $id, $current = null)
         project = '" . e(ws_memory_project($values['project'] ?? '')) . "'";
     }
 
+    if (ws_memory_person_ready()) {
+        $set .= ",
+        written_via = '" . e(mb_substr((string) $via, 0, 16)) . "'";
+    }
+
     if ($current) {
         db("UPDATE ws_channel_memory SET " . $set . " WHERE id = '" . (int) $current['id'] . "'");
-        ws_memory_note((int) $current['channel_id'], (int) $current['id'], (string) $values['title'], 'changed', $kind, $id);
+        ws_memory_note_of($current, (string) $values['title'], 'changed', $kind, $id);
 
         return (int) $current['id'];
+    }
+
+    if ($user_id > 0) {
+        $channel_id = 0;
+        $set .= ",
+        user_id = '" . $user_id . "'";
     }
 
     db("INSERT INTO ws_channel_memory SET " . $set . ",
@@ -1034,15 +1271,37 @@ function ws_memory_save($channel_id, $values, $kind, $id, $current = null)
     $new_id = (int) mysqli_insert_id(db::$con);
 
     if ($new_id > 0) {
-        ws_memory_note((int) $channel_id, $new_id, (string) $values['title'], 'added', $kind, $id);
+        ws_memory_note_of(array('id' => $new_id, 'channel_id' => (int) $channel_id, 'user_id' => $user_id), (string) $values['title'], 'added', $kind, $id);
     }
 
     return $new_id;
 }
 
 /**
- * Deletes an entry: whoever may post in its channel, or for a general record
- * whoever may post in an agent channel.
+ * The place a record is kept in, as ws_memory_check() and
+ * ws_memory_can_write() take it; null when its channel is gone.
+ *
+ * @param array $row ws_channel_memory
+ * @return array|null
+ */
+function ws_memory_place($row)
+{
+    switch (ws_memory_kind($row)) {
+        case 'person':
+            return ws_memory_person_place($row['user_id']);
+
+        case 'general':
+            return ws_memory_general_channel();
+
+        case 'channel':
+            return ws_channel($row['channel_id']);
+    }
+
+    return null;
+}
+
+/**
+ * Deletes an entry: whoever may write into the memory it is kept in.
  *
  * @param array      $viewer
  * @param array      $row    ws_channel_memory
@@ -1052,35 +1311,36 @@ function ws_memory_save($channel_id, $values, $kind, $id, $current = null)
  */
 function ws_memory_delete($viewer, $row, $writer = null)
 {
-    if (ws_memory_is_general($row)) {
-        if (!ws_memory_general_can($viewer)) {
-            return array('ok' => false, 'error' => lang('The general memory is kept by whoever may post in an agent channel.'), 'forbidden' => true);
-        }
-    } elseif (!ws_can_post_channel($viewer, ws_channel($row['channel_id']))) {
-        return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'forbidden' => true);
+    if (!ws_memory_can_write($viewer, ws_memory_place($row))) {
+        return array('ok' => false, 'error' => ws_memory_write_refusal(ws_memory_kind($row)), 'forbidden' => true);
     }
 
     db("DELETE FROM ws_channel_memory WHERE id = '" . (int) $row['id'] . "'");
 
     $writer = is_array($writer) ? $writer : array('kind' => 'user', 'id' => (int) $viewer['id']);
-    ws_memory_note((int) $row['channel_id'], (int) $row['id'], (string) $row['title'], 'deleted', (string) $writer['kind'], (int) $writer['id']);
+    ws_memory_note_of($row, (string) $row['title'], 'deleted', (string) $writer['kind'], (int) $writer['id']);
 
     return array('ok' => true, 'error' => '', 'forbidden' => false);
 }
 
 /**
- * Why a channel's record may not move to the general memory, '' when it
+ * Why a channel's record may not move to the general memory, null when it
  * may: a record of an agent channel, moved by whoever may post in that
- * channel and keeps the general memory. Pure.
+ * channel and writes the general memory. A person's own record never moves:
+ * it may hold what nobody else is to read. Pure.
  *
  * @param array|null $row         ws_channel_memory
  * @param array|null $channel     the record's channel
  * @param bool       $can_post    the mover may post in the channel
- * @param bool       $can_general the mover keeps the general memory
+ * @param bool       $can_general the mover writes the general memory
  * @return array|null error, forbidden; null when the move may go
  */
 function ws_memory_move_fault($row, $channel, $can_post, $can_general)
 {
+    if (ws_memory_kind($row) === 'person') {
+        return array('error' => lang('A person\'s own memory entry does not move to the general memory.'), 'forbidden' => false);
+    }
+
     if (!is_array($row) || ws_memory_is_general($row)) {
         return array('error' => lang('This entry is in the general memory already.'), 'forbidden' => false);
     }
@@ -1094,7 +1354,7 @@ function ws_memory_move_fault($row, $channel, $can_post, $can_general)
     }
 
     if (!$can_general) {
-        return array('error' => lang('The general memory is kept by whoever may post in an agent channel.'), 'forbidden' => true);
+        return array('error' => ws_memory_write_refusal('general'), 'forbidden' => true);
     }
 
     return null;
@@ -1105,18 +1365,35 @@ function ws_memory_move_fault($row, $channel, $can_post, $can_general)
  *
  * @param array $viewer
  * @param array $row ws_channel_memory
- * @return array ok, error, forbidden, unavailable (the database not updated yet)
+ * @return array ok, error, forbidden, unavailable (the database not updated
+ *               yet), secret (as ws_memory_check())
  */
 function ws_memory_move_check($viewer, $row)
 {
     if (!ws_memory_project_ready() || !function_exists('ws_agent_channel_ready') || !ws_agent_channel_ready()) {
-        return array('ok' => false, 'error' => lang('The database has to be updated first.'), 'forbidden' => false, 'unavailable' => true);
+        return array('ok' => false, 'error' => lang('The database has to be updated first.'), 'forbidden' => false, 'unavailable' => true, 'secret' => '');
     }
 
-    $channel = is_array($row) && !ws_memory_is_general($row) ? ws_channel($row['channel_id']) : null;
-    $fault = ws_memory_move_fault($row, $channel, is_array($channel) && ws_can_post_channel($viewer, $channel), ws_memory_general_can($viewer));
+    $channel = (ws_memory_kind($row) === 'channel') ? ws_channel($row['channel_id']) : null;
+    $fault = ws_memory_move_fault($row, $channel, is_array($channel) && ws_can_post_channel($viewer, $channel), ws_memory_can_write($viewer, ws_memory_general_channel()));
 
-    return $fault ? array('ok' => false, 'unavailable' => false) + $fault : array('ok' => true, 'error' => '', 'forbidden' => false, 'unavailable' => false);
+    if ($fault) {
+        return array('ok' => false, 'unavailable' => false, 'secret' => '') + $fault;
+    }
+
+    // An entry stored before the check does not reach more readers with what
+    // no memory keeps.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+
+    $secret = ws_memory_secret_fault($row, false);
+
+    return array(
+        'ok'          => !$secret,
+        'error'       => $secret ? $secret['error'] : '',
+        'forbidden'   => false,
+        'unavailable' => false,
+        'secret'      => $secret ? $secret['kind'] : '',
+    );
 }
 
 /**
@@ -1130,12 +1407,18 @@ function ws_memory_move_check($viewer, $row)
  */
 function ws_memory_move_general($row, $kind, $id)
 {
+    // Asked again where it is written: nothing brings a person's own record
+    // before everybody.
+    if (ws_memory_kind($row) !== 'channel') {
+        return;
+    }
+
     db("UPDATE ws_channel_memory SET
         channel_id = 0,
         updated_by_kind = '" . (($kind === 'app') ? 'app' : 'user') . "',
         updated_by_id = '" . (int) $id . "',
         updated_at = '" . time() . "'
-        WHERE id = '" . (int) $row['id'] . "'");
+        WHERE id = '" . (int) $row['id'] . "' AND " . ws_memory_shared_sql());
 
     ws_memory_note(0, (int) $row['id'], (string) $row['title'], 'changed', $kind, $id);
 }
@@ -1271,6 +1554,27 @@ function ws_memory_note_channels($channel_id)
 }
 
 /**
+ * Tells of a record's change where its readers are: its channel, or for the
+ * general memory the agent channels. A person's own record is told to
+ * nobody: its title alone would say what they keep.
+ *
+ * @param array  $row    id, channel_id, user_id
+ * @param string $title
+ * @param string $action added | changed | deleted
+ * @param string $kind   user | app: who changed it
+ * @param int    $id     their user or application id
+ * @return int how many channels were told
+ */
+function ws_memory_note_of($row, $title, $action, $kind, $id)
+{
+    if (!in_array(ws_memory_kind($row), array('channel', 'general'), true)) {
+        return 0;
+    }
+
+    return ws_memory_note((int) $row['channel_id'], (int) $row['id'], $title, $action, $kind, $id);
+}
+
+/**
  * Tells the channel that its memory changed: a system note (drawn as
  * ws-msg-system) naming the entry, the change and who made it. A system
  * message wakes no agent, makes no agent request and is no step of a reply
@@ -1345,74 +1649,10 @@ function ws_memory_sweep($limit = 500)
 }
 
 /**
- * The memory part of an agent's brief for a channel: in an agent channel the
- * index of the general memory first (for an asker who keeps it), then the
- * index of its live entries and its decision lines (ws_memory_digest()),
- * an agent channel's taken from every agent channel the asker may read,
- * the text as the asker reads it.
- *
- * @param array $viewer
- * @param array $channel
- * @return string '' when there is nothing
- */
-function ws_memory_brief($viewer, $channel)
-{
-    if (!$channel) {
-        return '';
-    }
-
-    // An agent channel's brief reads the decisions of every agent channel
-    // the asker may read, each line naming the channel it was made in.
-    $readable = ws_agent_channel_is($channel) ? ws_agent_channel_readable($viewer) : array();
-    $ids = ws_agent_channel_decision_ids($channel, $readable, 'agents');
-    $across = (count($ids) > 1);
-    $named = function ($channel_id) use ($channel, $readable) {
-        return ((int) $channel_id !== (int) $channel['id']) ? (string) ($readable[(int) $channel_id]['name'] ?? '') : '';
-    };
-    $decisions = array();
-    $where = "channel_id IN (" . implode(',', $ids) . ") AND kind = 'decision' AND deleted_at = 0";
-
-    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, channel_id, body, marked_at FROM ws_messages
-        WHERE " . $where . "
-        ORDER BY marked_at DESC, id DESC
-        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS)) as $row) {
-        $decisions[] = array('body' => ws_plain_text($viewer, (string) $row['body']), 'marked_at' => (int) $row['marked_at'], 'channel' => $named($row['channel_id']));
-    }
-
-    $total = (count($decisions) < WS_MEMORY_BRIEF_DECISIONS) ? count($decisions) : (int) db_value("SELECT COUNT(*) FROM ws_messages WHERE " . $where);
-
-    // An answered agent question is a decision with no outcome line
-    // (agent_question.php): question — answer (who), in time order with the rest.
-    if (function_exists('ws_agent_question_decisions')) {
-        $answered = ws_agent_question_decisions($viewer, $channel, WS_MEMORY_BRIEF_DECISIONS, $ids);
-
-        foreach ($answered['lines'] as $index => $line) {
-            $answered['lines'][$index]['channel'] = $named($line['channel_id'] ?? $channel['id']);
-        }
-
-        $decisions = ws_agent_question_decisions_merge($decisions, $answered['lines'], WS_MEMORY_BRIEF_DECISIONS);
-        $total += $answered['total'];
-    }
-
-    $general = ws_memory_brief_general($viewer, $channel) ? ws_memory_rows(0, false) : array();
-    $entries = ws_memory_rows($channel['id'], false);
-
-    // A large memory is told by its projects: counted in the database, as
-    // the rows read stop at 500.
-    $projects = array();
-
-    foreach (array('general' => array($general, 0), 'memory' => array($entries, (int) $channel['id'])) as $key => $part) {
-        if (count($part[0]) > WS_MEMORY_DIGEST_LINES) {
-            $projects[$key] = ws_memory_projects($part[1]);
-        }
-    }
-
-    return ws_memory_digest($entries, $decisions, time(), WS_MEMORY_DIGEST_MAX, $total, $general, $across, $projects);
-}
-
-/**
- * Whether a brief asked in this channel carries the general memory's index:
- * an agent channel, asked by someone who keeps the general memory.
+ * Whether this channel shows the general memory, in the brief of an agent
+ * that is an application and in the Memory tab: an agent channel, asked by someone who keeps the general
+ * memory, while no guest reads along. What an agent answers from its brief
+ * is read by the guest too.
  *
  * @param array $viewer
  * @param array $channel
@@ -1420,11 +1660,29 @@ function ws_memory_brief($viewer, $channel)
  */
 function ws_memory_brief_general($viewer, $channel)
 {
-    return function_exists('ws_agent_channel_is') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);
+    return function_exists('ws_agent_channel_is') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer) && !ws_memory_guests_read($channel);
 }
 
 /**
- * The words of the Memory tab (assets/js/workspace_memory.js).
+ * Whether somebody outside the team reads this channel: a guest's room, a
+ * channel shared with a guest now, or a discussion of either.
+ *
+ * @param array|null $channel
+ * @return bool
+ */
+function ws_memory_guests_read($channel)
+{
+    if (ws_channel_is_guest($channel) || ws_channel_share_open($channel)) {
+        return true;
+    }
+
+    $parent = ws_thread_parent_channel($channel);
+
+    return is_array($parent) && (ws_channel_is_guest($parent) || ws_channel_share_open($parent));
+}
+
+/**
+ * The words of the Memory screen (assets/js/workspace_memory.js).
  *
  * @return array key => text
  */
@@ -1435,9 +1693,8 @@ function ws_memory_js_strings()
         'mem_open'          => lang('Channel memory'),
         'mem_help'          => lang('What the members and the agents of this channel should keep knowing. Agents see the titles and tags in every request and read the entries they need.'),
         'mem_empty'         => lang('Nothing in this channel\'s memory yet.'),
-        'mem_add'           => lang('New entry'),
-        'mem_edit'          => lang('Edit'),
-        'mem_edit_title'    => lang('Edit entry'),
+        'mem_add'           => lang('New record'),
+        'mem_edit_title'    => lang('Memory record'),
         'mem_delete'        => lang('Delete'),
         'mem_delete_ask'    => lang('Delete this memory entry? It cannot be undone.'),
         'mem_title'         => lang('Title'),
@@ -1454,20 +1711,29 @@ function ws_memory_js_strings()
         'mem_saved'         => lang('Saved.'),
         'mem_expired'       => lang('Expired'),
         'mem_pin_mark'      => lang('Pinned'),
-        'mem_by'            => ws_js_template('Written by {var:1}', 1),
-        'mem_changed_by'    => ws_js_template('Changed by {var:1}', 1),
+        'mem_by'            => ws_js_template('Written by {var:1} on {var:2}', 2),
+        'mem_by_via'        => ws_js_template('Written by {var:1} through {var:2} on {var:3}', 3),
+        'mem_changed'       => ws_js_template('changed by {var:1} on {var:2}', 2),
+        'mem_changed_via'   => ws_js_template('changed by {var:1} through {var:2} on {var:3}', 3),
+        'mem_last_via'      => ws_js_template('{var:1}, through {var:2}', 2),
+        'mem_new'           => lang('New'),
         'mem_until'         => ws_js_template('Until {var:1}', 1),
-        'mem_general'       => lang('General memory'),
-        'mem_general_help'  => lang('Shared by every agent channel.'),
-        'mem_general_kept'  => lang('General memory, shared by every agent channel.'),
+        'mem_tab_general'   => lang('General'),
+        'mem_tab_channel'   => lang('This channel'),
+        'mem_tab_person'    => lang('Mine'),
+        'mem_lead_general'  => lang('Every assistant and agent of the site reads this. No passwords, keys or personal details.'),
+        'mem_lead_channel'  => lang('Whoever reads this channel, and its assistants. No passwords, keys or personal details.'),
+        'mem_lead_person'   => lang('Only you and the assistant working for you. No passwords or keys.'),
         'mem_general_empty' => lang('Nothing in the general memory yet.'),
-        'mem_channel'       => lang('This channel\'s memory'),
+        'mem_person_empty'  => lang('Nothing in your memory yet.'),
+        'mem_example'       => lang('For example: We write to customers formally and sign with the shop\'s name.'),
+        'mem_stored'        => ws_js_template('Stored now: {var:1}', 1),
+        'mem_stored_none'   => lang('empty'),
         'mem_project'       => lang('Project'),
-        'mem_project_help'  => lang('Entries are listed under their project. Left empty, under No project.'),
+        'mem_project_help'  => lang('Records are listed under their project. Left empty, under No project.'),
         'mem_no_project'    => lang('No project'),
-        'mem_changed_on'    => ws_js_template('Changed on {var:1}', 1),
         'mem_move'          => lang('Move to the general memory'),
-        'mem_move_ask'      => lang('Move this entry to the general memory? Every agent channel sees it then.'),
+        'mem_move_ask'      => lang('Move this entry to the general memory? Every assistant and agent of the site reads it then.'),
         'mem_moved'         => lang('Moved to the general memory.'),
         'mem_search'        => lang('Search the memory'),
         'mem_search_none'   => lang('No entry holds these words.'),

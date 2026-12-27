@@ -5,7 +5,7 @@ module: widgets_comments_recent
 ---
 
 ## What is it?
-- A mode, not a kind: `regionType 'comments'`, `mode 'recent'`. `pg_sw_widget_kind()` (widgets.php) and twin `_swKindOf()` name it `comments_recent` for the palette, Change type, starters, census, token and flag lists; `_expand_system_widgets()` dispatches on `comments`, whose renderer hands a list to `includes/fn/widgets_comments_recent.php` before reading the drawn page.
+- A mode, not a kind: `regionType 'comments'`, `mode 'recent'`. `pg_sw_widget_kind()` (widget_helpers.php) and twin `_swKindOf()` name it `comments_recent` for the palette, Change type, starters, census, token and flag lists; `_expand_system_widgets()` dispatches on `comments`, whose renderer hands a list to `includes/fn/widgets_comments_recent.php` before reading the drawn page.
 - The newest comments of up to five source pages, each linked to its page; every placement of a row shows the same list. Source pages and who sees which comment: [[comments-widget-recent-gates]]; editor: [[comments-widget-recent-editor]]; statements, cost, cache: [[comments-widget-recent-reads]].
 
 ## Which options does it read?

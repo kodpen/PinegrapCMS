@@ -1471,7 +1471,9 @@ try {
 // Image versions (includes/fn/image_editor.php): once a day the versions of
 // files deleted where no direct call took them along. A tick with nothing
 // due reads one small file.
-if (function_exists('pg_file_versions_sweep_due') && pg_file_versions_sweep_due()) {
+pg_picture_load();
+
+if (pg_file_versions_sweep_due()) {
 
     $file_versions_removed = pg_file_versions_sweep();
 
@@ -1519,7 +1521,8 @@ if (pg_privacy_rules_due()) {
     $privacy_rules_changed = 0;
 
     foreach ($privacy_rules as $privacy_rule_counts) {
-        $privacy_rules_changed += (int) $privacy_rule_counts['changed'];
+        // A rule that counts by kind writes its own line when its pass is through.
+        $privacy_rules_changed += empty($privacy_rule_counts['kinds']) ? (int) $privacy_rule_counts['changed'] : 0;
     }
 
     if ($privacy_rules_changed > 0) {
@@ -1968,6 +1971,27 @@ pg_order_proof_reminders_run(time());
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('withdrawal_receipts');
+try {
+// Receipts of online withdrawals that did not leave
+// (includes/fn/withdrawal_receipt.php). Before the mail pass, which sends
+// what is put into the queue here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
+pg_withdrawal_receipts_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('withdrawal_reminders');
+try {
+// The statements of withdrawal nobody answered ring the bell at 3 and at 10
+// days (includes/fn/withdrawal_staff.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+pg_withdrawals_remind(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('mail_queue');
 try {
 // Queued e-mail (includes/fn/mail_queue.php): password resets, order receipts,
@@ -2318,6 +2342,21 @@ try {
 if (function_exists('waf_ban_shield_refresh')) {
 
     waf_ban_shield_refresh(true);
+
+}
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('waf_upkeep');
+try {
+// The firewall log's period and row cap, and what is kept beside it
+// (waf_upkeep() in waf.php, which init.php has loaded). The firewall's own
+// requests do it only while it is switched on; the period holds either way.
+// A tick with nothing over its period is five indexed queries.
+if (function_exists('waf_upkeep')) {
+
+    waf_upkeep(5);
 
 }
 } catch (Throwable $pg_job_thrown) {

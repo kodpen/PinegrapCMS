@@ -8,10 +8,10 @@ module: picture_drawing_3d, agent_guide_3d
 - `GET /files/drawings/3d-guide` (`files:read`): `text`, the drawing service's guide with the two examples nearest to `for`.
 - `POST /files/drawings/3d-drafts` (`files:write`, rehearsable): `scene`, or `from` (an earlier draft's id, or with `message_id` a canvas's layer, `api-3d-channel-canvas.md`) with `change`, both JSON written as a text, since an empty `{}` read as JSON becomes `[]`. Waits up to 20 seconds; answers `id`, `state`, the places, `board` (the size of a picture made of it), `room`, `notes`, `picture`.
 - `GET …/3d-drafts/{id}`: the same with `reason` and `scene`, the recipe as drawn; a finished one asks nobody. `…/{id}/picture`: its look, a JPEG.
-- `POST /files/drawings` takes `drawing` in place of `file` (`api-file-drawings.md`).
+- `POST /files/drawings` takes `drawing` in place of `file` (`api-file-drawings.md`) and `operations` for what stands on its things (`api-file-drawings-on-a-thing.md`).
 
 ## Whose is a draft?
-- The drawing service names a drawing by its recipe, so two applications with one recipe share it. The id an application is given is that name and an HMAC over the application's id, its owner's and the name (`api_file_drawing_3d_id()`): nothing is stored, and another application's id reads as an unknown one (404; 422 on `from` and `drawing`).
+- The drawing service names a drawing by its recipe, so two applications with one recipe share it. The id an application is given is that name and an HMAC over the application's id, its owner's and the name (`api_file_drawing_3d_id()`): nothing is stored, and another application's id reads as an unknown one (404; 422 on `from` and `drawing`) (confirmed 1, 2026-12-26).
 - Kept two days by the site, a day by the service.
 
 ## What is refused, and with which code?

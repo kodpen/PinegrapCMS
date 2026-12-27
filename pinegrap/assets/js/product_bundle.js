@@ -203,6 +203,16 @@
             item.type = 'button';
             item.className = 'list-group-item list-group-item-action';
             item.textContent = productLabel(product);
+
+            // A ticket of an event keeps the bundle out of every cart.
+            if (product.component_note) {
+                var note = document.createElement('div');
+
+                note.className = 'small fg-secondary';
+                note.textContent = product.component_note;
+                item.appendChild(note);
+            }
+
             item.addEventListener('click', function () {
                 add(product);
                 clearResults();

@@ -293,8 +293,9 @@ function ws_assist_checks_record_sentence($values)
  * asked by ws_change_apply_check() while the job applies its own changes
  * (ws_assist_applying()), never for a person's approval, the deciders'
  * included (ws_assist_decide_apply()). A record with a check not met stays
- * proposed; a new product put on sale and a new record outside the forms
- * its area is narrowed to too.
+ * proposed; a change asked every time (ws_change_asks_always()), a new
+ * product put on sale among them, and a new record outside the forms its
+ * area is narrowed to too.
  *
  * @param array $change ws_ai_changes
  * @return string
@@ -308,6 +309,10 @@ function ws_assist_rn_apply_refusal($change)
 
     if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
         return lang('A new product goes on sale only once a person applies it.');
+    }
+
+    if (ws_change_row_asks_always($change)) {
+        return lang('Only a person applies this change, with the button on its card.');
     }
 
     $job = ws_assist_job((int) $change['assist_job_id']);
@@ -416,6 +421,7 @@ function ws_assist_rn_kinds($types)
             'fields'   => array(
                 'form'    => array('int', array(1, 2147483647), lang('Collection'), 'page_id'),
                 'answers' => array('answers', array(WS_ASSIST_RN_ANSWERS_MAX, 60000), lang('Answers'), '__rn_answers'),
+                'files'   => array('record_files', array(20), lang('Files'), '__rn_files'),
             ),
         ),
         'product_new' => array(
@@ -426,6 +432,7 @@ function ws_assist_rn_kinds($types)
             'actions'  => array('create', 'delete'),
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
+            'asks'     => array('enabled'),
             'fields'   => $product,
         ),
     );
@@ -523,6 +530,8 @@ function ws_assist_rn_record_of($type, $row)
         $row['__rn_answers'][$name] = $data[(int) $field['id']] ?? '';
     }
 
+    $row['__rn_files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
+
     return $row;
 }
 
@@ -617,7 +626,7 @@ function ws_assist_rn_check($viewer, $type, $action, $record, $values)
 
     $prepared = ws_assist_rn_prepare($got, (array) ($values['answers'] ?? array()));
 
-    return is_string($prepared) ? $prepared : '';
+    return is_string($prepared) ? $prepared : ws_cp_files_refusal($viewer, (int) $got['form']['page_id'], $values['files'] ?? array());
 }
 
 /**
@@ -705,7 +714,7 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
         return $fail($prepared);
     }
 
-    $made = pg_rec_new_write($user, $got['form'], $got['fields'], $prepared, false, 'workspace');
+    $made = pg_rec_new_write($user, $got['form'], $got['fields'], $prepared, false, 'workspace', ws_cp_new_files($got['fields'], $values['files'] ?? array()));
 
     return is_array($made) ? array('ok' => true, 'error' => '', 'id' => (int) $made['id']) : $fail(lang('The record could not be made. Please try again.'));
 }
@@ -782,7 +791,8 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
+            'files'   => array('type' => 'object', 'additionalProperties' => array('type' => 'integer'), 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
         ), 'required' => array('type')),
@@ -801,7 +811,7 @@ function ws_assist_rn_tool_args($args)
 {
     $type = (string) ($args['type'] ?? '');
     $values = array();
-    $takes = array('record_new' => array('form', 'answers'), 'product_new' => array('fields'));
+    $takes = array('record_new' => array('form', 'answers', 'files'), 'product_new' => array('fields'));
 
     // A value given in a place the kind does not read.
     foreach (isset($takes[$type]) ? $args : array() as $key => $given) {
@@ -820,6 +830,10 @@ function ws_assist_rn_tool_args($args)
         }
 
         $values = array('form' => (int) $args['form'], 'answers' => $args['answers']);
+
+        if (!empty($args['files'])) {
+            $values['files'] = $args['files'];
+        }
     } elseif ($type === 'product_new') {
         // "product.name" is the name field, as propose_change reads it.
         foreach (is_array($args['fields'] ?? null) ? $args['fields'] : array() as $field => $value) {
@@ -1114,6 +1128,12 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             }
         }
 
+        foreach ($product ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
+            if ((int) ($file['id'] ?? 0) > 0) {
+                $list .= '<tr class="ws-fn-row"><td>' . h((string) $name) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
+            }
+        }
+
         $body = '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h($product ? lang('The product to make') : lang('The record to make')) . '</h6>'
             . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
             . '<tbody>' . $list . '</tbody></table></div>';
@@ -1143,7 +1163,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body .= '<div class="ws-diff-notes">' . $notes . '</div>';
     }
 
-    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('Approve and make')) . '</button>' : '';
+    $foot = !empty($data['may_apply']) ? '<button type="button" class="pg-button pg-button-fill" data-ws-diff="apply"><i class="bi bi-check2" aria-hidden="true"></i>' . h((string) ($data['words']['apply'] ?? lang('Approve and make'))) . '</button>' : '';
     $foot .= ws_assist_diff_correct_html($data);
 
     if (empty($data['may_apply']) && ((string) $change['status'] !== 'pending') && !$made) {
@@ -1153,7 +1173,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $foot .= '<span class="flex-grow-1"></span>';
 
     if (!empty($data['may_dismiss'])) {
-        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h(lang('Dismiss')) . '</button>';
+        $foot .= '<button type="button" class="pg-button pg-button-ghost" data-ws-diff="dismiss">' . h((string) ($data['words']['dismiss'] ?? lang('Dismiss'))) . '</button>';
     }
 
     if ($made && ((string) $data['url'] !== '')) {

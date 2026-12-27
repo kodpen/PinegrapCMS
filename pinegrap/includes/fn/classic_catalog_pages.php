@@ -268,9 +268,11 @@ function pg_catalog_browse_link_numbers($page, $pages)
  * @param int    $page
  * @param int    $pages
  * @param string $address the request address
+ * @param string $name    the address parameter that carries the page number
+ * @param string $anchor  the anchor the links end at, '' for none
  * @return string HTML
  */
-function pg_catalog_browse_links_html($page, $pages, $address)
+function pg_catalog_browse_links_html($page, $pages, $address, $name = 'page_number', $anchor = '')
 {
     if ($pages <= 1) {
         return '';
@@ -279,15 +281,15 @@ function pg_catalog_browse_links_html($page, $pages, $address)
     $parts = explode('?', (string) preg_replace('/#.*$/s', '', (string) $address), 2);
     $parameters = array();
     parse_str($parts[1] ?? '', $parameters);
-    $query = pg_form_list_carry_query($parameters, function ($name) {
-        return in_array($name, array('page_number', 'cart_added'), true);
+    $query = pg_form_list_carry_query($parameters, function ($key) use ($name) {
+        return in_array($key, array($name, 'cart_added'), true);
     });
     // One slash in front: "//name" would lead to another host.
     $path = '/' . ltrim($parts[0], '/');
-    $url = function ($number) use ($path, $query) {
-        $pairs = array_filter(array($query, ($number > 1) ? 'page_number=' . $number : ''), 'strlen');
+    $url = function ($number) use ($path, $query, $name, $anchor) {
+        $pairs = array_filter(array($query, ($number > 1) ? $name . '=' . $number : ''), 'strlen');
 
-        return h($path . ($pairs ? '?' . implode('&', $pairs) : ''));
+        return h($path . ($pairs ? '?' . implode('&', $pairs) : '') . (($anchor !== '') ? '#' . $anchor : ''));
     };
     $links = array();
 

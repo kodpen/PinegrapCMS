@@ -9,6 +9,7 @@ description: The @ and # lists of Workspace writing boxes (drawPicker()): which 
 - `refSearchField()` (a kind select and a search box) draws its own `.ws-picker` under its input; not this list.
 - An agent's role, state dot and usage mark in the list: `agent-state-marks.md`.
 
+- The flows a mention starts in this channel are rows before the people ("Starts this flow"): `workspace-flows-mention-list.md`.
 - An assistant that is not set up is a row of the `@` list too: `assistant-setup-card.md`.
 
 ## Where does a list open?

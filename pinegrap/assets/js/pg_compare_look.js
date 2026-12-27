@@ -275,7 +275,7 @@
     // ── "What changed" ──
     var ICONS = {
         added: 'bi-plus-circle', removed: 'bi-dash-circle', picture: 'bi-image', words: 'bi-fonts',
-        moved_up: 'bi-arrow-up', moved_down: 'bi-arrow-down', moved_into: 'bi-arrow-return-right', moved_top: 'bi-arrow-return-left',
+        moved_up: 'bi-arrow-up', moved_down: 'bi-arrow-down', moved_into: 'bi-arrow-return-right', moved_like: 'bi-arrow-return-right', moved_top: 'bi-arrow-return-left',
         link: 'bi-link-45deg', look: 'bi-palette', other: 'bi-three-dots'
     };
 

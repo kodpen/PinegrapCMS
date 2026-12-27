@@ -109,6 +109,7 @@ function FakeElement(doc, tag, attrs) {
     doc.all.push(this);
 }
 FakeElement.prototype.insertAdjacentHTML = function () {};
+FakeElement.prototype.setCustomValidity = function (m) { this.validationMessage = m; };
 FakeElement.prototype.click = function () { this.ownerDocument.clicked.push(this.getAttribute('data-bs-value')); };
 FakeElement.prototype.focus = function () { this.ownerDocument.activeElement = this; };
 FakeElement.prototype.appendChild = function (c) {
@@ -871,11 +872,22 @@ function main() {
     ndBox.value = 'x';
     ndBox.dispatchEvent({ type: 'change' });
     out.store_date.junk = nd.value;
+    out.unreadable = { date: [nd.validationMessage] };
     ndBox.value = '3/4/2026';
     ndBox.dispatchEvent({ type: 'change' });
+    out.unreadable.date.push(nd.validationMessage);
     out.store_date.typed = [nd.value, md.win.pgDatePicker.get(nd)];
+    ndBox.value = '1/15/2027';
+    ndBox.dispatchEvent({ type: 'change' });
+    out.unreadable.order = [nd.value, ndBox.value, nd.validationMessage];
+    ndBox.value = '';
+    ndBox.dispatchEvent({ type: 'change' });
+    out.unreadable.emptied = nd.validationMessage;
+    ndBox.value = 'x';
+    ndBox.dispatchEvent({ type: 'change' });
     md.win.pgDatePicker.set(nd, '2026-05-06');
     out.store_date.set = [nd.value, ndBox.value];
+    out.unreadable.set = nd.validationMessage;
     // The popup stays inside the dialog: 350 from its left, 300 wide.
     ndBox.getBoundingClientRect = function () { return { left: 350, bottom: 40 }; };
     var popup = ndBox.instance.open();
@@ -920,6 +932,7 @@ function main() {
     ntBox.value = 'abc';
     ntBox.dispatchEvent({ type: 'change' });
     out.store_time.junk = nt.value;
+    out.unreadable.time = nt.validationMessage;
     md.win.pgDateTimeField.set(nt, '13:45');
     out.store_time.set = [nt.value, ntBox.value, md.win.pgDateTimeField.get(nt)];
 
@@ -929,6 +942,7 @@ function main() {
     out.store_hhmm.time = [ht.value, htBox.value];
     htBox.value = 'zz';
     htBox.dispatchEvent({ type: 'change' });
+    out.unreadable.text = ht.validationMessage || '';
     out.store_hhmm.junk = [ht.value, md.win.pgDateTimeField.get(ht)];
 
     var rBox = range.children[1], rOpts = rBox.instance.opts;
@@ -1152,6 +1166,16 @@ function remoteMultiple(out) {
         out.remote_multiple.taken_back = chosen();
         (toggle.listeners['shown.bs.combobox'] || []).forEach(function (f) { f({}); });
         out.remote_multiple.reopened = items();
+        // A screen that hears the answer may leave some of it out.
+        el.addEventListener('pgfields:results', function (e) {
+            out.remote_multiple.heard = e.detail.results.length;
+            e.detail.results = e.detail.results.filter(function (r) { return r.id !== '6'; });
+        });
+        type('ay');
+        r.win.fetched[3].answer({ results: [{ id: '5', text: 'Ayşe' }, { id: '6', text: 'Ayhan' }] });
+        return tick();
+    }).then(function () {
+        out.remote_multiple.left_out = items();
         return out;
     });
 }
@@ -1644,6 +1668,7 @@ function test_pg_fields_combobox_server_search_multiple()
 	pg_assert_same(array('5:selected', '6'), $m['marked'], 'an answer marks the chosen');
 	pg_assert_same(array('7:Mehmet'), $m['taken_back'], 'a second pick takes one back, the other stays');
 	pg_assert_same(array('7:selected'), $m['reopened'], 'opening lists the chosen');
+	pg_assert_same(array(2, array('5')), array($m['heard'], $m['left_out']), 'a listener of pgfields:results reads the answer and may leave some out');
 }
 
 // Bootstrap 6.0.0-alpha.1's Combobox binds a second component to its own
@@ -1695,6 +1720,31 @@ function test_pg_fields_each_field_keeps_its_own_store()
 		$r['store_hhmm'],
 		'data-pg-time="hh:mm" keeps a 24-hour text time; text that is no time posts as typed for the server to refuse'
 	);
+}
+
+function test_pg_fields_a_date_that_cannot_be_read_is_refused()
+{
+	$r = pg_fields_test_result();
+	if (!$r) {
+		return;
+	}
+
+	$date = 'This could not be read. Write it like this: 31/12/' . date('Y');
+
+	pg_assert_same(
+		array(
+			'date' => array($date, ''),
+			'order' => array('', '1/15/2027', $date),
+			'emptied' => '',
+			'set' => '',
+			'time' => 'This could not be read. Write it like this: 5:00 PM',
+			'text' => '',
+		),
+		$r['unreadable'],
+		'a native store that cannot hold what was typed is invalid with the form to write, until the box is read, emptied or set; a text store is left for the server to refuse'
+	);
+	pg_assert_true(strpos(pg_fields_script_tags(), 'data-pg-unreadable-label="' . h(lang(array('string' => 'This could not be read. Write it like this: {var:1}', 'vars' => '{example}'))) . '"') !== false, 'the sentence comes translated');
+	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_datetime.php'), 'data-pg-unreadable-label="') !== false, 'the site page\'s loader prints it too');
 }
 
 function test_pg_fields_date_selects_and_built_fields()

@@ -125,6 +125,9 @@ if ($privacy_erase_done) {
     $liveform->add_notice(lang('The person has been erased. The records below were deleted or kept with their personal fields replaced.'));
 }
 
+$privacy_erase_fediverse = is_array($privacy_erase_result)
+    ? pg_privacy_erase_fediverse_text($privacy_erase_result['work'], $privacy_erase_result['found']['person']['actors'] ?? array()) : '';
+
 if ($privacy_erase_apply && is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'unfinished')) {
     // The sections done so far are erased; the screen reads anew what is left.
     log_activity(pg_log_lang('personal data erasure of a person is not finished'), $_SESSION['sessionusername']);
@@ -184,7 +187,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'address')) {
 
     $privacy_erase_body = '
-            <div class="alert theme-warning">' . h(pg_privacy_erase_left_text($privacy_erase_begun) . ' ' . lang('Type the person\'s e-mail address again to finish it: the address itself is not kept.')) . '</div>';
+            <div class="alert theme-warning">' . h(pg_privacy_erase_left_text($privacy_erase_begun) . ' ' . lang('Type the person\'s e-mail address again to finish it: the address itself is not kept.') . rtrim(' ' . $privacy_erase_fediverse)) . '</div>';
 
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'not_found')) {
 
@@ -199,8 +202,9 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
     $privacy_erase_threads = pg_privacy_thread_notes($privacy_erase_result['threads']);
-    $privacy_erase_body = (($privacy_erase_begun !== null) ? '
-            <div class="alert theme-warning">' . h(pg_privacy_erase_left_text($privacy_erase_begun)) . '</div>' : '')
+    $privacy_erase_said = trim((($privacy_erase_begun !== null) ? pg_privacy_erase_left_text($privacy_erase_begun) . ' ' : '') . $privacy_erase_fediverse);
+    $privacy_erase_body = (($privacy_erase_said !== '') ? '
+            <div class="alert theme-warning">' . h($privacy_erase_said) . '</div>' : '')
         . ($privacy_erase_done ? '' : pg_privacy_erase_cannot_html($privacy_erase_result['work']->cannot));
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {

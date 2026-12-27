@@ -29,6 +29,9 @@ function list_view_export_values_all_stay_text()
 		'marketplace_repricing' => array(
 			'change' => 'the last change holds both prices and the reason beside its moment; a date would drop them',
 		),
+		'view_orders_for_contact' => array(
+			'total' => 'the orders of a contact may be charged in different currencies, which a number would not say',
+		),
 	);
 }
 

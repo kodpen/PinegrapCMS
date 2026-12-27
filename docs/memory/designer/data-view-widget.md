@@ -6,7 +6,7 @@ module: widgets_data_view
 
 ## Where is the kind registered?
 - `pg_sw_type_labels()` and `SW_TYPES` (label "Data", icon `bi-bar-chart-line`), the band's label map, `_swTypeDefaults()` (show rows, kind bar, group none, columns [], where [], limit 0; no table), `_SW_NO_MESSAGES`, the starter in `_buildStarterTree()`, the branch in `_expand_system_widgets()`.
-- Renderer: `_render_system_widget_data_view()` in `includes/fn/widgets_data_view.php` (loaded by `functions.php`); it loads `data_view.php` (`workspace/data-view.md`). The widget's panel: `data-view-widget-panel.md`.
+- Renderer: `_render_system_widget_data_view()` in `includes/fn/widgets_data_view.php` (loaded by `pg_widget_load('data_view')`, `core/widget-files-load.md`); it loads `data_view.php` (`workspace/data-view.md`). The widget's panel: `data-view-widget-panel.md`.
 - `tests/data_view_widget_test.php`.
 
 ## What does the layout hold?

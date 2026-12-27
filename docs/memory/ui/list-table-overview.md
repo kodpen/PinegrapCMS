@@ -24,6 +24,7 @@ module: list_table
 - Server list: copy `view_users.php` with `includes/fn/user_list.php`: a source function that is the gate (null refuses), named in `pg_list_table_definitions()`, first batch from `pg_list_table_page()`.
 - First column the record's name, a link with `data-pg-open`, never hideable; row buttons in an `actions` column, `type="button"`, no form in a row.
 - Bulk buttons: `pg_list_table_html()`'s fourth argument. Server list: hidden `selection` + `list_params`, the endpoint calls `pg_<list>_list_selected_ids()` and refuses over 10,000. Printed list with an old endpoint: `ids_field` (`styles[]`).
+- Follows changes: `open-screen-join.md`.
 
 ## Which filter control does a list take?
 - A filter the server reads is `pg_filter_select()` in the toolbar (`page-button-bar.md`), with `keep` for the search: the default.

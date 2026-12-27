@@ -1229,7 +1229,7 @@ function get_catalog($properties) {
             $output_edit_container_end = '</div></div>';
         }
         
-        return
+        return pg_shop_html_with_texts(
             '<div class="software_catalog">
                 ' . $output_menu_and_search_forms . '
                 <div>
@@ -1246,7 +1246,7 @@ function get_catalog($properties) {
                     ' . $output_back_button . '
                 </div>
                 ' . get_update_currency_form() . '
-            </div>';
+            </div>');
 
     // Otherwise the layout is custom.
     } else {

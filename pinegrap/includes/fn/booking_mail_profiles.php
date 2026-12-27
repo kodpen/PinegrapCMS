@@ -26,14 +26,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The built-in subject and plain-text body of a booking action's e-mail, in
- * the language spoken now. The staff member's and the place's lines, the
- * meeting address and the link drop out when the booking has none. Pure but
- * for lang().
+ * the language spoken now. The staff member's, the room's and the place's
+ * lines, the meeting address and the link drop out when the booking has none.
+ * Pure but for lang().
  *
- * @param string $action one of pg_booking_mail_actions()
+ * @param string $action   one of pg_booking_mail_actions()
+ * @param bool   $resource false gives the text without the room's line, as
+ *                         profiles made before it hold it
  * @return array subject, body
  */
-function pg_booking_mail_words($action)
+function pg_booking_mail_words($action, $resource = true)
 {
     $what = array('^^booking_service^^, ^^booking_date^^');
     $words = array(
@@ -63,6 +65,8 @@ function pg_booking_mail_words($action)
             . $words[$action][1] . "\n\n"
             . $line(lang('Appointment'), 'booking_service')
             . $optional($line(lang('Staff member'), 'booking_staff'))
+            // A cancelled booking has no room.
+            . (($resource && ($action !== 'booking_cancelled')) ? $optional($line(lang('Room or device'), 'booking_resource')) : '')
             . "\n" . $line(lang('Date'), 'booking_date')
             . "\n" . $line(lang('Time'), 'booking_time') . ' (^^booking_zone^^)'
             . $optional($line(lang('Place'), 'booking_place'))
@@ -116,10 +120,10 @@ function pg_booking_mail_words_read($action, array $profile)
         }
 
         $stored = pg_tr_hold_language($code, function () use ($action) {
-            return pg_booking_mail_words($action);
+            return array(trim(pg_booking_mail_words($action)['body']), trim(pg_booking_mail_words($action, false)['body']));
         });
 
-        if ($body === trim($stored['body'])) {
+        if (in_array($body, $stored, true)) {
             return pg_booking_mail_words($action) + $profile;
         }
     }

@@ -11,7 +11,7 @@
  * Pinegrap AI's key narrowed to what that person may delegate
  * (api_effective_scopes(), api_owner_scopes()), the panel rights the
  * report's screen opens to. A report out of their reach is refused in
- * words. A request asked in a channel closed to Pinegrap AI reads none.
+ * words. A request asked where whoever answers may not be asked reads none.
  *
  * Figures only: the rows that name a customer, an account or a visitor's
  * referring address are taken out of the answer (ws_report_ai_figures()).
@@ -460,8 +460,11 @@ function ws_report_ai_request_channel($row)
 }
 
 /**
- * Whether a request's channel lets a report be read: none (a note), or one
- * open to Pinegrap AI and to the model assistant that answers.
+ * Whether a request's channel lets the site be read: none (a note), or one
+ * whoever answers may be asked in (ws_ai_loop_channel_allowed()). A model
+ * assistant's own talk and a private channel its people added it to are
+ * closed to Pinegrap AI but not to it; a channel closed on purpose is
+ * closed to both (ws_model_channel_verdict()).
  *
  * @param array|null $channel
  * @return bool
@@ -472,7 +475,7 @@ function ws_report_ai_channel_passes($channel)
         return true;
     }
 
-    return ws_ai_channel_allowed($channel) && ws_ai_loop_channel_allowed($channel);
+    return ws_ai_loop_channel_allowed($channel);
 }
 
 /**
@@ -484,7 +487,7 @@ function ws_report_ai_channel_passes($channel)
  */
 function ws_report_ai_scopes($owner)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
 }
@@ -615,16 +618,17 @@ function ws_report_ai_plain_routes()
  * (ws_report_ai_runner()): a request of the panel has no application, and
  * none is made up for it. A Workspace row function is given the asker's
  * viewer, refused as the route refuses one who is no member, and the
- * assistant's channel gate (ws_report_ai_channel_passes()) where it reads
+ * assistant's channel gate (ws_ai_loop_channel_told()) where it reads
  * lines of several channels. A handler with no row function runs as it is
  * only when the route is one of ws_report_ai_plain_routes(), else it is
  * refused.
  *
  * @param array $route
  * @param array $owner api_load_owner() of the asker
+ * @param array $asker ws_ai_asker(): where the answer is written
  * @return array
  */
-function ws_report_ai_route_for($route, $owner)
+function ws_report_ai_route_for($route, $owner, $asker)
 {
     api_route_load($route);
 
@@ -641,14 +645,16 @@ function ws_report_ai_route_for($route, $owner)
     }
 
     if (ws_report_ai_runner_takes_viewer($runner)) {
-        $route['handler'] = function ($params) use ($runner, $owner) {
-            $viewer = ws_viewer((array) $owner);
+        $route['handler'] = function ($params) use ($runner, $owner, $asker) {
+            $viewer = array_intersect_key($asker, array('answers_in' => 1)) + ws_viewer((array) $owner);
 
             if (empty($viewer['member'])) {
                 api_fail(403, 'forbidden', 'The person who asked is not a member of the workspace.');
             }
 
-            call_user_func($runner, $viewer, $params, 'ws_report_ai_channel_passes');
+            call_user_func($runner, $viewer, $params, function ($channel) use ($viewer) {
+                return ws_ai_loop_channel_told($channel, $viewer);
+            });
         };
 
         return $route;
@@ -830,14 +836,15 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     } elseif ($key === 'cash_flow') {
         $done = ws_report_ai_cash_flow($owner, $query);
     } else {
-        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner), $query, $scopes);
+        $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes);
     }
 
     if ($done['status'] !== 200) {
         return array('error' => ws_report_ai_refusal($done['status'], $done['body'], $key));
     }
 
-    $figures = ws_report_ai_figures($key, (array) $done['body']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $figures = ws_ai_money_tell(ws_report_ai_figures($key, (array) $done['body']), 'report:' . $key);
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
@@ -850,7 +857,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     return array(
         'report'  => $key,
         'period'  => ws_report_ai_period_read($key, $period, $query),
-        'note'    => 'Money is in minor units (cents) of the currency given.',
+        'note'    => 'Money is written as the site shows it, with its currency: tell it as it is written.',
         'figures' => $figures,
     );
 }

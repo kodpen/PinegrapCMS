@@ -4,7 +4,7 @@ description: View Return and View Order hand the refunded quantities to Return a
 ---
 
 ## How do the refunded quantities reach the return invoice?
-- After a refund View Return, and View Order after a refund by line, go on to `add_erp_return.php?invoice_id=…&back_order=…&refund=<key>`. `erp_return_hand_off_keep()` keeps the quantities per invoice line in the session and gives the key; `erp_return_hand_off_read()` reads them for that invoice only.
+- After a refund View Return, and View Order after a refund by line, go on to `add_erp_return.php?invoice_id=…&back_order=…&refund=<key>`. `erp_return_hand_off_keep()` keeps the quantities per invoice line in the session and gives the key; `erp_return_hand_off_read()` reads them for that invoice only. It keeps the `return_id` too (0: a refund by line), so the paper leaves out what that return's buyer kept.
 - Before (#18544) the address carried `qty[<line>]=<n>` for every line, 15 to 20 characters each. A return of several hundred lines passed what a server takes (IIS 2,048 characters, Apache and nginx about 8 KB): its error page came after the money had gone back. Past `max_input_vars` the last quantities came empty, and a reload after a refused date filled in everything left on the invoice.
 
 ## What do reload and Back do?

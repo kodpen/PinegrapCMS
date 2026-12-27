@@ -618,15 +618,11 @@ function mp_listing_images($product_id, $image_name) {
 
 	}
 
-	// No ORDER BY: products_images_xref has no id and no sort column - it is two
-	// columns and nothing else - so the gallery comes back in whatever order the
-	// rows were written, which is the order they were added. The main image is
-	// already first, and that is the one every marketplace treats as the listing
-	// photo.
-	foreach ((array) db_items("SELECT file_name FROM products_images_xref
-		WHERE product = '" . e((int)$product_id) . "'") as $row) {
+	// The gallery in the shop's order. The main image is already first, and that
+	// is the one every marketplace treats as the listing photo.
+	foreach ((pg_product_more_images(array($product_id))[(int)$product_id] ?? array()) as $name) {
 
-		$name = trim((string)$row['file_name']);
+		$name = trim((string)$name);
 
 		if (($name !== '') && !in_array($name, $names, true)) {
 

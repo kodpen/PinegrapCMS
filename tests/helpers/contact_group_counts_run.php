@@ -88,6 +88,10 @@ $answer['contacts_queries'] = $queries;
 $answer['contacts'] = $counts;
 
 $queries = 0;
+$answer['whole_site'] = pg_contact_group_counts($ids, true);
+$answer['whole_site_queries'] = $queries;
+
+$queries = 0;
 $answer['campaign'] = pg_email_campaign_group_counts($ids);
 $answer['campaign_queries'] = $queries;
 

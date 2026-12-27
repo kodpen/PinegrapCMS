@@ -94,8 +94,7 @@ function test_duplicate_product_copies_everything()
 	pg_assert_contains("pg_ai_fields_copy('product', \$row,", $body);
 	pg_assert_contains("\" . \$extra['columns'] . \"", $body);
 	pg_assert_contains("\" . \$extra['values'] . \"", $body);
-	pg_assert_contains('FROM products_images_xref WHERE product = ', $body);
-	pg_assert_contains('INSERT INTO products_images_xref (product, file_name)', $body);
+	pg_assert_contains('pg_product_images_copy($id, $new_product_id);', $body);
 	pg_assert_contains('pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);', $body);
 	pg_assert_contains('pg_bundle_refresh($new_product_id);', $body);
 	pg_assert_true(strpos($body, '$is_bundle = !empty($row[\'bundle\']);') < strpos($body, 'while ($row = '),
@@ -130,6 +129,16 @@ function test_product_copy_extra_sql_gives_tickets()
 
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => "1' OR '1"), false)['values'], 'only 1 is a mark');
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => '0'), false)['values'], 'no mark stays none');
+}
+
+// What the maximum quantity counts goes with the copy, and only as 0 or 1.
+function test_product_copy_extra_sql_maximum_quantity_scope()
+{
+	$extra = pg_product_copy_extra_sql(array('maximum_quantity_scope' => '1', 'maximum_quantity_days' => '30'), false);
+	pg_assert_same('maximum_quantity_scope, maximum_quantity_days,', $extra['columns']);
+	pg_assert_same("'1', '30',", $extra['values']);
+
+	pg_assert_same("'0', '0',", pg_product_copy_extra_sql(array('maximum_quantity_scope' => "1' OR '1", 'maximum_quantity_days' => 'x'), false)['values']);
 }
 
 // A copy keeps the original's fixed prices in other markets; without them

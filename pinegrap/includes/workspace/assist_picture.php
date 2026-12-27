@@ -460,7 +460,7 @@ function ws_assist_picture_sum($file_id)
  */
 function ws_assist_picture_target($viewer, $file_id)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+    pg_picture_load();
 
     $row = db_item("SELECT id, name, folder, type, design FROM files WHERE id = '" . (int) $file_id . "' LIMIT 1");
 
@@ -906,7 +906,7 @@ function ws_assist_picture_ready($set = null)
  */
 function ws_assist_picture_bytes_of($job_id, $id, $user, $file_id)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
+    pg_picture_load();
 
     $one = ws_assist_picture_list(ws_assist_picture_config($job_id))[$id] ?? null;
 
@@ -1033,9 +1033,7 @@ function ws_assist_picture_as($bytes, $type)
  */
 function ws_assist_picture_file_write($viewer, $record, $sum)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_editor_unkept.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    pg_picture_load();
 
     $id = (int) $record['id'];
     $target = ws_assist_picture_target($viewer, $id);

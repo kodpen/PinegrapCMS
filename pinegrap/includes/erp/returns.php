@@ -107,6 +107,8 @@ function erp_receipt_open_invoices_sql()
  * (orders.prices_include_tax): a part of one gives back its share of what was
  * paid (erp_return_build()).
  *
+ * A return invoice lowered by parts the buyer kept counts with what its units
+ * come to in full (erp_return_kept_natural()).
  * money_step is the smallest unit of the invoice's currency in hundredths
  * (pg_currency_minor_step()), which erp_return_build() works in.
  *
@@ -152,6 +154,12 @@ function erp_returnable_lines($invoice_id)
 
         $lines[$index]['remaining_qty'] = (float) $line['quantity'] - (float) $line['returned_qty'];
         $lines[$index]['money_step'] = $step;
+    }
+
+    if (max(array_column($lines, 'returned_qty') ?: array(0)) > 0.00001) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
+
+        return erp_return_kept_natural($lines);
     }
 
     return $lines;
@@ -831,7 +839,12 @@ function erp_return_grand_total_base($grand_total, $exchange_rate, $invoice, $re
  * credited the account without marking the goods returned would let the same
  * goods come back twice.
  *
- * @param array $data  invoice_id, quantities (line id => qty), issue_date, created_by
+ * What the buyer kept of a returned set is taken off its line
+ * (erp_return_build_kept()).
+ *
+ * @param array $data  invoice_id, quantities (line id => qty), issue_date, created_by,
+ *                     return_id (the order's return it is for, 0 for none; left out,
+ *                     the order's returns are matched with the units)
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
  */
 function erp_invoice_return($data)
@@ -852,8 +865,10 @@ function erp_invoice_return($data)
         return $fail($refusal);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/return_kept.php');
+
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
+    $built = erp_return_build_kept($parent, $parent_lines, (array) ($data['quantities'] ?? array()), $data['return_id'] ?? null);
 
     if ($built['error'] !== '') {
         return $fail($built['error']);
@@ -892,7 +907,7 @@ function erp_invoice_return($data)
     }
 
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
+    $built = erp_return_build_kept($parent, $parent_lines, (array) ($data['quantities'] ?? array()), $data['return_id'] ?? null);
 
     if ($built['error'] !== '') {
         erp_tx_rollback();
@@ -1108,7 +1123,7 @@ function erp_invoice_return($data)
     }
 
     // The goods go back the way the invoice line moved them, if it did.
-    if (!erp_stock_post_return($return_id, $created_by)) {
+    if (!erp_stock_post_return($return_id, $created_by, $built['kept'])) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail($error);

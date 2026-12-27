@@ -12,7 +12,7 @@ description: A picture's menu on the Pictures card (PT3): facts printed with eac
 ## What is in the menu?
 - `assets/js/pg_pics_menu.js` (`window.pgPicsMenu`, no bundle), printed with the card by `pg_pb_render_image_picker()` with the picture viewer (`_pg_lightbox_assets_once()`). It draws; `runPictureMenu()` in `product_builder.js` acts.
 - Opened by the three dots (`.pg-pic-menu`, between the grip's bar and Remove) or a right click on a tile. Head: the name and "W × H px · weight · kind" (`pure.factsLine()`).
-- Entries (`pure.entries()`): Make cover (not on the cover), View (not on a gone file), Replace…, Show in File Manager (only a file), Remove from product; the file actions after View: `picture-tiles-file-actions.md`.
+- Entries (`pure.entries()`): Make cover (not on the cover), View (not on a gone file), Replace…, Show in File Manager (only a file), Remove from product; the file actions after View: `picture-tiles-file-actions.md`. On a product "Alt text" too.
 - Make cover and the moves keep the focus on the tile's dots; Remove is the card's Remove with Undo.
 - View opens `pgLightbox` over the card's pictures (gone ones left out) from this one.
 - Replace… opens the picker for one picture; the new tile takes this tile's place. One already on the product is shaken where it stands and nothing changes. It clears `pickerTarget` first: after a variant strip's Choose from Files the pick otherwise went into that strip and the card's tile stayed.

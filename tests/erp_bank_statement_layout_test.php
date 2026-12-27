@@ -48,7 +48,7 @@ function test_erp_bank_statement_status_column_reads_the_statement()
 	// and how many lines it holds.
 	$mapping = substr($source, (int) strpos($source, "if ((string) \$statement['status'] === 'mapping') {"));
 	$mapping = substr($mapping, 0, (int) strpos($mapping, '$output_body = '));
-	foreach (array("lang('Statement')", "lang('Bank account')", "lang('File')", "lang('Uploaded')", "\$status_line(lang('Lines'), (string) count(\$rows))") as $part) {
+	foreach (array("lang('Statement')", "lang('Bank account')", "lang('File')", "lang('Uploaded')", "\$status_line(lang('Lines'), '<span data-erp-bank-lines=") as $part) {
 		pg_assert_contains($part, $mapping, $part . ' in the statement card');
 	}
 

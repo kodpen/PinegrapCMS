@@ -104,14 +104,19 @@ function ws_ai_feedback_when()
 }
 
 /**
- * What every request to Pinegrap AI is told about reporting to Kodpen; none
- * where the site sends no feedback. Pure.
+ * What every request is told about reporting to Kodpen; none where the site
+ * sends no feedback. Pure but for the model assistant that runs.
  *
  * @param bool $shown ws_ai_feedback_shown()
  * @return string[]
  */
 function ws_ai_feedback_rules($shown)
 {
+    // A model assistant has no such draft (ws_ai_feedback_allowed()).
+    if ($shown && function_exists('ws_model_running') && ws_model_running()) {
+        return array('- A fault of the software or a wish is reported to Kodpen, its maker, by the person, never by you: asked to report something, say that they send it themselves from the account menu at the top right, Help & Support > Feedback.');
+    }
+
     return $shown
         ? array('- A fault of the software or a wish is reported to Kodpen, its maker, by the person, never by you. In their own talk with you, draft it with draft_feedback ' . ws_ai_feedback_when() . ' Anywhere else there is no draft: asked to report something, say that they send it themselves from the account menu at the top right, Help & Support > Feedback.')
         : array();

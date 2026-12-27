@@ -138,13 +138,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // cards it never issues or pieces nobody is asked about.
             $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
         } else {
-            db("UPDATE order_items SET quantity = '$q' WHERE id = '$iid' AND order_id = '$oid'");
-            // The files of the units the line no longer holds go with them.
-            if ($q < (int)$line['quantity']) {
-                pg_pfu_drop_units_above($iid, $q);
-                // So do the gift card recipients of those units.
-                pg_order_item_gift_cards_trim($iid, $q);
-            }
+            pg_cart_line_quantity_write($oid, $iid, $q, $line['quantity']);
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
             if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {
@@ -701,7 +695,7 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
             $quantity_refusal = pg_line_quantity_refusal_take();
             if ($quantity_refusal !== '') {
                 $qa_added = false;
-                $lf->mark_error('quick_add_quantity', h($quantity_refusal));
+                $lf->mark_error('quick_add_quantity', pg_line_quantity_refusal_html($quantity_refusal));
             }
 
             if ($qa_added) {
@@ -737,7 +731,7 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
     $_save_iid = isset($_POST['save_item_id']) ? (int)$_POST['save_item_id'] : 0;
     if ($_save_iid > 0) {
         if (pg_schema_has('order_items', 'saved_for_later')) {
-            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, products.short_description, ship_tos.complete
+            $_save_line = db_item("SELECT order_items.id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.calendar_event_id, products.short_description, ship_tos.complete
                                    FROM order_items
                                    LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
                                    LEFT JOIN products ON products.id = order_items.product_id
@@ -753,7 +747,11 @@ if ((isset($_POST['submit_save_for_later']) || isset($_POST['submit_restore_save
                     // line on the next page, so it stays saved.
                     $_save_unavailable = pg_cart_restore_unavailable($_save_iid);
                     if ($_save_unavailable !== '') {
-                        $lf->mark_error('save_item_id', lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
+                        // A ticket saved without its date says where to choose it.
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+                        $_save_date = ((int)$_save_line['calendar_event_id'] === 0) ? pg_event_ticket_only_refusal($_save_line['product_id'], $_save_unavailable) : '';
+                        $lf->mark_error('save_item_id', ($_save_date !== '') ? pg_event_ticket_only_html($_save_date)
+                            : lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => h($_save_unavailable))), false);
                     } else {
                         pg_cart_restore_line($_save_iid);
                         $lf->add_notice(lang('Item restored to cart.'));

@@ -22,7 +22,8 @@ description: How İşbaşı keeps a product card per item code and reads the wit
 
 ## How does the driver keep the withholding right? (`erp_edoc_isbasi_item_code()`)
 - A withholding line's item code ends in `-T<code>-<rate>`: product 12 with 624 at 20 → `PG-12-T624-20`; a line without a product → `PG-T624-20`. Each withholding has its own card, so the card's withholding is always the line's.
-- Lines without withholding keep `PG-<product id>`, and a line without a product keeps an empty code.
+- A line sent as one piece (a price finer than a hundredth, `erp-fine-unit-price-services.md`) adds `-SUM`: `PG-12-SUM`, `PG-12-SUM-T624-20`.
+- Other lines without withholding keep `PG-<product id>`, and a line without a product keeps an empty code.
 - Before this, a product sold once without withholding and then with it went out without the withholding while the ERP counted it: the e-document and the ERP disagreed on the total.
 
 Related: docs/memory/erp/erp-isbasi-invoice-payload.md, docs/memory/erp/erp-parasut-product-card.md

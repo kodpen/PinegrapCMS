@@ -30,7 +30,7 @@ $output_add_calendar_button = '';
 // if user is a manager or above.
 if ($user['role'] < 3) {
    
-    $output_add_calendar_button = '<a class="btn btn-sm btn-solid theme-primary m-1 " href="add_calendar.php"><span class="bi bi-plus-circle me-3"></span>' . lang(array('string'=>'Create') ) . '</a>';
+    $output_add_calendar_button = '<a class="pg-button pg-button-fill" href="add_calendar.php"><span class="bi bi-plus-circle" aria-hidden="true"></span>' . lang(array('string'=>'Create') ) . '</a>';
 }
 
 // The columns this list sorts by, in the order the table shows them.
@@ -112,6 +112,7 @@ foreach ($calendars as $calendar) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_calendars',
+    'records' => 'calendar',
     'columns' => array(
         'name' => array('heading' => lang('Name')),
         'pages' => array('heading' => lang('Appears on these pages')),

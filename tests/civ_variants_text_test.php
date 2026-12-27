@@ -813,6 +813,27 @@ function test_civ_variants_carousel_of_a_variant_without_pictures()
 	pg_assert_same('/blue.jpg', $run['pick']['parts']['empty']);
 }
 
+// The gallery of a variant takes the alt texts typed for its pictures; a
+// picture without one keeps its number.
+function test_civ_variants_carousel_says_the_alt_texts()
+{
+	$run = civ_variants_text_test_run(array(null, null, null), array(
+		'more' => array(array('tag' => 'div', 'attrs' => array('class' => 'carousel pg-carousel'), 'kids' => array(
+			array('tag' => 'div', 'attrs' => array('class' => 'carousel-inner'), 'kids' => array())))),
+		'picks' => array('72', '71'),
+		'variants' => array(1 => array('gallery' => array('/red.jpg')), 2 => array('gallery' => array('/b1.jpg', '/b2.jpg'), 'picture_texts' => array('A "blue" <mug>', '')))));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	$slides = $run['steps'][0]['pick']['parts']['slides'];
+	pg_assert_contains('alt="A &quot;blue&quot; &lt;mug&gt;"', $slides);
+	pg_assert_same(1, preg_match('/alt="[^"]*2[^"]*2"/', $slides), 'the second is "Image 2 of 2"');
+	pg_assert_false(strpos($run['steps'][1]['pick']['parts']['slides'], 'mug'), 'nor does it stay for the next variant');
+}
+
 // The quantity box of the page, drawn for variant 1 with $max.
 function civ_variants_text_test_quantity_box($max)
 {

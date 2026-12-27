@@ -521,6 +521,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // left as it is.
         $reseal_result = pg_reseal_run((string) $old_encryption_key, (string) $new_encryption_key);
 
+        // Who and when, in the Site Log and in the audit trail; never the key.
+        log_activity(lang('The encryption key was reset'), $_SESSION['sessionusername'] ?? '');
+        pg_audit('rotate', 'settings', 0, array(), array(), lang('Encryption key'));
+
         // The counts go into the save's message; a value that opened but could
         // not be sealed again is named in a warning, as it now reads empty.
         $reseal_summary = pg_encryption_key_reset_summary($reseal_result['areas'], pg_encryption_key_reset_labels());

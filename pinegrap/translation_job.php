@@ -42,6 +42,8 @@ if (pg_tr_ready()) {
 	// The translated Design Canvas pictures this server draws whole, with
 	// nobody in the panel. Only while a row may be waiting (the mark, read
 	// without a query); the drawing code is loaded only then.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
 	if (pg_picture_tr_marked()) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_draw.php');

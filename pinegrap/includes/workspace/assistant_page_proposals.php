@@ -171,6 +171,7 @@ function ws_ai_pages_drop($request_id)
  */
 function ws_ai_task_answer($row, $text, $pages, $options)
 {
+    $text = ws_answer_tags_said($text, (int) $row['requested_by'], (int) $row['channel_id']);
     $count = count($pages) + ws_ai_pages_unplaced((int) $row['id']);
     $asker = ($count > 0) ? ws_ai_viewer((int) $row['requested_by']) : null;
     $placed = ($count > 0) && (ws_ai_page_place_refusal($row, $asker) === '');

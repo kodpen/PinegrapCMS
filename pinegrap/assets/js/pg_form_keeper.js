@@ -385,9 +385,12 @@
     }
 
     // Closed dialogs and folded screens keep their forms; what is not on
-    // screen was put away by the person.
+    // screen was put away by the person. A form may stand empty while its
+    // fields are elsewhere and name it (form="...": an order's staff note).
     function shown(form) {
-        return form.isConnected && (form.getClientRects().length > 0);
+        return form.isConnected && ((form.getClientRects().length > 0) || Array.prototype.some.call(form.elements, function (control) {
+            return !form.contains(control) && (control.getClientRects().length > 0);
+        }));
     }
 
     function changed(form) {

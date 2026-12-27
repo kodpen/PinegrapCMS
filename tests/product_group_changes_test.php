@@ -82,13 +82,13 @@ function test_catalog_group_changes_are_told()
 	pg_assert_contains("pg_product_groups_changed(array(\$id), \$user['id']);", $edit, 'Edit Product Group');
 }
 
-// A bulk change of group rebuilds the search pages that cover the groups, as
-// a paste does: they offer the keywords of the products under them.
-function test_bulk_group_change_rebuilds_search_pages()
+// A bulk change of group lets the tag clouds of the search pages follow the
+// products once all of them are written.
+function test_bulk_group_change_lets_tag_clouds_follow()
 {
 	$bulk = pg_test_group_changes_body('/includes/explorer/handle_products_bulk.php', 'pg_explorer_handle_products_bulk_edit');
-	$read = strpos($bulk, 'pg_catalog_search_pages_for_groups(array($bulk_add_group, $bulk_remove_group))');
+	$follow = strpos($bulk, 'pg_tag_cloud_follow_products($cloud_product_ids);');
 
-	pg_assert_true($read !== false, 'the pages are read');
-	pg_assert_contains("if (\$changed_groups) {\n        pg_catalog_rebuild_search_tag_clouds(\$tag_cloud_pages);", $bulk, 'and rebuilt when a listing changed');
+	pg_assert_contains("if (\$group_changed) {\n            \$cloud_product_ids[] = (int) \$product_id;", $bulk, 'a product whose groups changed is noted');
+	pg_assert_true(($follow !== false) && ($follow > strrpos($bulk, 'DELETE FROM products_groups_xref')), 'after the last write');
 }

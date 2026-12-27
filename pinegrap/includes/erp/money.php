@@ -1102,6 +1102,20 @@ function erp_price_from_units($units, $places)
 }
 
 /**
+ * An exact price as a whole number of millionths, to add up and divide costs
+ * with; erp_price_from_units($number, 6) is the way back. Pure.
+ *
+ * @param string $price
+ * @return int|float  A float where the PHP build's integer is too small
+ */
+function erp_price_millionths($price)
+{
+    $parts = erp_price_parts($price);
+
+    return ($parts === null) ? 0 : ($parts['sign'] . $parts['whole'] . str_pad($parts['fraction'], 6, '0')) + 0;
+}
+
+/**
  * The exact price of a row, from its two columns: the one reader of the pair.
  *
  * The fine column counts only while it rounds to the other one. Every writer

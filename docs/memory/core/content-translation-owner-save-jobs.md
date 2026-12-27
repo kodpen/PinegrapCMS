@@ -11,10 +11,11 @@ module: translate
 
 ## What is read again?
 - `pg_tr_extract_owner()` (`includes/translate/content.php`) reads only that item and replaces only its uses (`pg_tr_store_owner_type()` with `$only`): a product or group by `pg_tr_catalog_owner_segments()`, an offer by its messages, a form by `pg_tr_form_owner_segments()` (title, confirmation message, sender's e-mail subject and plain-text body, field labels, help texts, options). A disabled product, group or offer keeps no uses and opens nothing.
+- A product brings its pictures' alt texts (owner type `product_picture`).
 - The whole catalog and forms are still read by "Scan for new texts" on their group.
 
 ## Which saves open a job?
-- Product: Edit Product, Add Product (each new product, and the set in group mode), the API's product create and update.
+- Product: Edit Product, Add Product (each new product, and the set in group mode), the API's product create and update, and its pictures' alt texts.
 - Product group: Edit Product Group, Add Product Group, the API's create and update.
 - Offer: every save through `_pg_offer_save()` (the offer screen, its list's quick edit, the API's create) and the API's offer update.
 - Form: a page save that writes its form (`pg_cf_reconcile_page_form()`, not read-only), Add Field and Edit Field on a page form.

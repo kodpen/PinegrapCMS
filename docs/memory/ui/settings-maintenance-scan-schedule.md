@@ -25,4 +25,4 @@ module: maintenance_scan, maintenance_scan_pane
 ## Why?
 - Owner (2026-12-13, `workflow/decisions-made-product-228.md`): daily, weekly, monthly or by hand; "Yalnız tarasın ve bildirsin". Plan maintenance-scan MS5 (#15424).
 
-Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan-alert.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.
+Tests: `tests/maintenance_scan_schedule_test.php`. Related: `settings-maintenance-scan-job-off.md` (what the row says when no job runs it), `settings-maintenance-scan-alert.md`, `settings-maintenance-scan.md`, `settings-maintenance-scan-pane.md`, `platform/ops-alerts.md`.

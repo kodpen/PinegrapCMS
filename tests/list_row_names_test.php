@@ -50,8 +50,8 @@ function list_row_names_select($name)
 
 function test_list_row_names_seo_link_name()
 {
-	pg_assert_same(lang('SEO score has not been calculated yet.'), pg_seo_link_name(array('seo_score' => '0', 'seo_analysis_current' => '0', 'seo_checked_at' => '0')));
-	pg_assert_same(lang('SEO Score') . ': 85/100', pg_seo_link_name(array('seo_score' => '85', 'seo_flags' => '0', 'seo_analysis_current' => '1', 'seo_checked_at' => (string) time())));
+	pg_assert_same(lang('SEO score has not been calculated yet.') . ' ' . lang('Click to see the analysis.'), pg_seo_link_name(array('seo_score' => '0', 'seo_analysis_current' => '0', 'seo_checked_at' => '0')));
+	pg_assert_same(lang('SEO Score') . ': 85/100. ' . lang('Click to see the analysis.'), pg_seo_link_name(array('seo_score' => '85', 'seo_flags' => '0', 'seo_analysis_current' => '1', 'seo_checked_at' => (string) time())));
 }
 
 function test_list_row_names_product_row()
@@ -74,7 +74,7 @@ function test_list_row_names_product_row()
 	}
 
 	pg_assert_contains('>MUG &lt;1&gt;</a>', $row['cells']['id']['html'], 'the row\'s link names the product');
-	pg_assert_contains('data-pg-seo-bar="product:12" aria-label="' . h(lang('SEO score has not been calculated yet.')) . '"', $html, 'the SEO link names the score');
+	pg_assert_contains('data-pg-seo-bar="product:12" aria-label="' . h(lang('SEO score has not been calculated yet.') . ' ' . lang('Click to see the analysis.')) . '"', $html, 'the SEO link names the score');
 }
 
 function test_list_row_names_no_image_named()
@@ -111,8 +111,34 @@ function test_list_row_names_order_row()
 function test_list_row_names_page_seo_links()
 {
 	$source = list_row_names_source('includes/fn/list_table.php');
-	pg_assert_contains('aria-label="\' . h(pg_seo_link_name($row)) . \'"', $source, 'the SEO column\'s bar names the record');
+	pg_assert_contains('$name = h(pg_seo_link_name($row));', $source, 'the SEO column\'s link says the score');
 	pg_assert_contains("pg_list_table_seo_cell('page'", list_row_names_source('includes/fn/page_list.php'), 'the pages list uses it');
+}
+
+// A title on the bar inside the link opened a second hover label over the
+// link's own, so the score could not be read.
+function test_list_row_names_seo_cell_has_one_label()
+{
+	$rows = array(
+		'scored' => array('seo_score' => '62', 'seo_flags' => '1', 'seo_checked_at' => '1700000000'),
+		'not scored' => array('seo_score' => '0', 'seo_flags' => '0', 'seo_checked_at' => '0'),
+	);
+
+	foreach ($rows as $state => $row) {
+		$name = h(pg_seo_link_name($row));
+		$html = pg_list_table_seo_cell('page', 7, $row)['html'];
+
+		pg_assert_same(1, substr_count($html, ' title="'), $state . ': one title in the cell');
+		pg_assert_contains(' title="' . $name . '"', $html, $state . ': the link\'s');
+		pg_assert_contains(' aria-label="' . $name . '"', $html, $state . ': its accessible name says the same');
+		pg_assert_contains('no-popover" data-bs-toggle="tooltip"', $html, $state . ': a tooltip, which the keyboard\'s focus opens too');
+
+		$fresh = pg_seo_render_fresh_indicators($row, 'page', 7);
+
+		pg_assert_contains('data-pg-seo-key="page:7" data-pg-seo-name="' . $name . '"', $fresh, $state . ': a fresh bar brings the label');
+		pg_assert_contains('<div class="pg-seo-bar">', $fresh, $state . ': a fresh bar has no title');
+		pg_assert_contains('<div class="pg-seo-bar" title="', pg_seo_render_bar($row), $state . ': a bar without a link keeps its own');
+	}
 }
 
 function test_list_row_names_folder_access_mark()

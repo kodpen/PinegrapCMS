@@ -257,6 +257,7 @@ if (!$_POST) {
 	            </div>
 	            <div class="logbox form-text" role="status"></div>
 	            <div class="form-text">' . lang('Database backups leave out the rows of visit records, page view counts, form item view counts, the firewall, performance and API request logs and the Search Console figures: those tables are backed up empty. The daily visitor summary and the hourly visitor chart are backed up in full; the Search Console figures of the last 90 days are downloaded again after a restore.') . '</div>
+	            <div class="form-text">' . lang('A backup does not hold the site\'s encryption key. Keep the ENCRYPTION_KEY line of data/config.php in a safe place apart from the backups: restored on another server without it, the site comes back, but not what the key keeps, such as stored passwords and marketing refusals of people who are no longer in the contacts.') . '</div>
 	        </div>
 
 	        <div class="row">

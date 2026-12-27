@@ -69,10 +69,9 @@ function pg_product_own_picture_ids_sql($from, $id, $name, $ids = array())
  * The condition a product without a picture of its own meets; of a product
  * group the main picture alone is asked.
  *
- * products_images_xref and files.folder have no index, so the subqueries
- * name nothing of the outer row: the server reads each table once and looks
- * every product up in the result, where a correlated EXISTS would read the
- * whole gallery table again for each product.
+ * The subqueries name nothing of the outer row: the server reads each table
+ * once and looks every product up in the result, where a correlated EXISTS
+ * would read the gallery table again for each product.
  *
  * @param string $table products or product_groups
  * @param int[]  $ids   the records asked for, when the query names them: the

@@ -397,7 +397,7 @@ echo json_encode($out);
 PHP
 	);
 	$closed = 'The application it writes through is not active.';
-	$none = 'It has no application to write through: choose one on its card.';
+	$none = 'It has no application to write through: open it in Site Settings and save it, and one is made.';
 
 	pg_assert_same(array('', $closed, $closed, $none, $none), $got);
 }

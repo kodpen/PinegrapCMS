@@ -887,6 +887,8 @@ function pg_mail_outcome_handlers()
     return array(
         // A mail sent from the Workspace: its item reads sent or Not sent.
         'workspace_mail' => array('function' => 'ws_mail_send_outcome', 'file' => 'includes/workspace/mail_send.php'),
+        // The receipt of an online withdrawal: the statement holds when it left.
+        'withdrawal_receipt' => array('function' => 'pg_withdrawal_receipt_sent', 'file' => 'includes/fn/withdrawal_receipt.php'),
     );
 }
 

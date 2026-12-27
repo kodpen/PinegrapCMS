@@ -159,9 +159,10 @@ function pg_privacy_imports_wait()
  * Before an erasure writes anything: no import that waits or runs brings the
  * person in any more.
  *
- * @param array $scope pg_privacy_erase_scope(): emails, plain_emails
+ * @param array $scope pg_privacy_erase_scope(): emails, plain_emails,
+ *                     revision_form_ids
  * @return array marks, for pg_privacy_imports_let_go(), and tables, the rows
- *               done already by the erasure's entry
+ *               done already by the erasure's entries
  */
 function pg_privacy_imports_hold(array $scope)
 {
@@ -169,17 +170,19 @@ function pg_privacy_imports_hold(array $scope)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
 
     $marks = pg_privacy_imports_mark($scope['plain_emails']);
-    $rows = pg_list_run_erase($scope['emails'], true);
+    $tables = array('list_imports' => pg_list_run_erase($scope['emails'], true));
 
     // The lines still to come leave every plan; the records themselves are
-    // taken out by the entry record_imports.
+    // taken out by the entry record_imports. Counted first: a preview ends
+    // here and holds none of them any more.
     if (pg_record_import_tokens()) {
+        $tables['record_imports'] = pg_record_import_erase($scope['revision_form_ids'], false);
         pg_record_import_erase(array(), true);
     }
 
     return array(
         'marks'  => $marks,
-        'tables' => ($rows > 0) ? array('list_imports' => $rows) : array(),
+        'tables' => array_filter($tables),
     );
 }
 

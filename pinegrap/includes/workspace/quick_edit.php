@@ -162,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'staff_note', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -218,9 +218,9 @@ function ws_quick_edit_js_strings()
         'qc_all_fields'    => lang('All fields'),
         'qc_unticked'      => lang('Left unticked, nobody sees it in the store yet.'),
         'qc_name_help'     => lang('The product\'s own code (SKU): no two products share one.'),
-        // A quantity turns tracking on; so does "Track Inventory" under More
+        // A quantity turns tracking on; so does "Inventory Tracking" under More
         // fields with no quantity, which tracks the stock from 0.
-        'qc_quantity_help' => lang(array('string' => 'Left empty, the stock is not tracked, unless {var:1} is set to Yes: then it is tracked from 0.', 'vars' => array(lang('Track Inventory')))),
+        'qc_quantity_help' => lang(array('string' => 'Left empty, the stock is not tracked, unless {var:1} is set to Yes: then it is tracked from 0.', 'vars' => array(lang('Inventory Tracking')))),
     );
 }
 
@@ -297,7 +297,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones', 'record_files', 'page_picture'), true)
             || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }
@@ -619,7 +619,7 @@ function ws_quick_create_types()
 }
 
 /**
- * Does a kind start switched off, with the "On sale" ("Enabled") tick that
+ * Does a kind start switched off, with the "Enabled" tick that
  * puts it on? A product and a product group do; a contact does not.
  *
  * @param string $type
@@ -912,7 +912,7 @@ function ws_quick_create_choices($form, $viewer)
  * @param array  $viewer
  * @param string $type
  * @return array ok, error, code, title, label, tag, fields, short, required,
- *               picture (what the "On sale" tick says of a product, '' of
+ *               picture (what the "Enabled" tick says of a product, '' of
  *               another kind)
  */
 function ws_quick_create_fields($viewer, $type)
@@ -994,7 +994,7 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
  * Makes a new product, product group or contact from what a person filled
  * in: the drawer's new mode or a confirmed /product or /create card.
  *
- * Off sale (switched off) unless "On sale" ("Enabled") was ticked. Written
+ * Off sale (switched off) unless "Enabled" was ticked. Written
  * by the kind's writer through ws_change_write() - a product by
  * ws_change_write_product() (scored for SEO, product.created), a group by
  * pg_catalog_group_create() (scored, product_group.created) - with the

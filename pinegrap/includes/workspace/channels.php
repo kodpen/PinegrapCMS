@@ -309,6 +309,8 @@ function ws_channel_detail($viewer, $channel)
     $brief['guests'] = function_exists('ws_channel_info_guests') ? ws_channel_info_guests($channel, $brief['can_manage']) : array();
     // The open links to its items, in an agent channel; null elsewhere
     // (share_links.php): the head's share mark and Channel info's Sharing.
+    // The stamp is read first: a link made in between moves the next look's.
+    $brief['share_links_stamp'] = function_exists('ws_share_links_stamp') ? ws_share_links_stamp($channel) : '';
     $brief['share_links'] = function_exists('ws_channel_share_links') ? ws_channel_share_links($viewer, $channel) : null;
     $brief['can_change_kind'] = ws_can_change_channel_kind($viewer, $channel);
     $brief['can_clear'] = ws_can_clear_channel($viewer, $channel);
@@ -341,6 +343,10 @@ function ws_channel_detail($viewer, $channel)
     $agent_rows = function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array();
     $brief['apps'] = function_exists('ws_channel_app_picker') ? ws_channel_app_picker($channel, $agent_rows) : array();
 
+    // The flows a mention by name starts here, for the same picker
+    // (flow_mention.php).
+    $brief['mention_flows'] = function_exists('ws_flow_mention_picker') ? ws_flow_mention_picker($channel) : array();
+
     // The agents "Ask for approval" offers beside the people
     // (approval_agents.php).
     $brief['approval_agents'] = function_exists('ws_approval_agent_choices') ? ws_approval_agent_choices($channel, $agent_rows) : array();
@@ -360,6 +366,7 @@ function ws_channel_detail($viewer, $channel)
         $brief['claude'] = null;
         $brief['ai'] = null;
         $brief['apps'] = array();
+        $brief['mention_flows'] = array();
         $brief['approval_agents'] = array();
     }
     $brief['audit'] = !$membership && ($channel['kind'] === 'private');

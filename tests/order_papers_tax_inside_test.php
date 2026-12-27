@@ -113,8 +113,8 @@ function test_order_papers_tax_inside_return_of_one_piece()
 	pg_assert_same(13800, pg_return_refund_estimate($lines, array(1 => 1), 0, 1, 3800), 'on top, as before');
 	pg_assert_same(11900, pg_return_refund_estimate($lines, array(1 => 1), 0, 1, 3800, array(), 1), 'inside: the price paid');
 	pg_assert_same(11900, pg_return_refund_estimate($lines, array(1 => 1), 0, 1, null, array(), 1), 'the order\'s tax not known');
-	pg_assert_contains('pg_return_refunded_quantities((int) $order[\'id\'], (int) $return[\'id\']), $order[\'prices_include_tax\'] ?? 0)',
-		order_papers_tax_inside_test_source('includes/fn/returns.php'), 'the plan hands the order\'s own mark');
+	pg_assert_contains('$earlier, $order[\'prices_include_tax\'] ?? 0)',
+		order_papers_tax_inside_test_source('includes/fn/returns_kept.php'), 'the plan hands the order\'s own mark');
 }
 
 // Every paper asks the order for its rule; none asks the setting, and no

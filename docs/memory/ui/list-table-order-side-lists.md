@@ -5,7 +5,7 @@ module: commerce_list
 ---
 
 ## Which screens and how are they drawn?
-- `view_product_attributes.php`, `view_cart_quotes.php`, `view_returns.php`, `view_subscriptions.php` (the list; one subscription's page keeps its plain tables), `view_orders_for_contact.php`: printed whole in browser mode (`pg_list_table_printed()`), each in `pg_list_table_printed_lists()` under its own name; sort codes are the column keys; a toolbar search box. Server filters stay (return status, subscription status/dates/customer, the contact).
+- `view_product_attributes.php`, `view_cart_quotes.php`, `view_returns.php`, `view_subscriptions.php` (the list; one subscription's page keeps its plain tables): printed whole in browser mode (`pg_list_table_printed()`), each in `pg_list_table_printed_lists()` under its own name; sort codes are the column keys; a toolbar search box. Server filters stay (return status, subscription status/dates/customer, the contact).
 - The first column opens the record (`data-pg-open`): the attribute's screen, the quote, the return, the subscription, the order. Old open/edit buttons are gone.
 - Cart quotes: New link and Cancel stay submit buttons in an `actions` column inside the page's form. Returns: Approve Selected is the bar's button and posts `returns[]` (`ids_field`); `pg_returns_bulk_approve()` leaves rows not waiting for an answer as they are, so every row is selectable.
 

@@ -19,8 +19,8 @@ module: parasut
 - Paraşüt's page of Connections ("Connect in three steps", Advanced, Disconnect), Default Product/Service ID: `erp-parasut-connect-card.md`; grants, token, owner stamp, refresh: `erp-parasut-connection.md`; a 401 on a cached token: `erp-parasut-legacy-token-401.md`.
 - ERP invoice: Send, Hand to GİB, Ask After the Status, PDF, Cancel: `erp-parasut-driver.md` (the path), `-driver-2.md` (e-Fatura or e-Arşiv, requests), `-invoice-lines.md` (totals check, kurus shift), `-send-failures.md` (no answer, failed job, deleted record), `-sent-cancel.md`.
 - Buyer card: `erp-parasut-final-consumer-card.md` (11111111111); the linked card and ERP › Account sync: `erp-parasut-accounts.md`.
-- An order shipped by E-Shipment: `erp-parasut-shipped-order.md`; invoiced by Create Invoice: `-legacy-invoiced-order.md`; kept ids deleted there: `-stale-kept-ids.md`.
-- Product cards: `erp-parasut-product-card.md`, `-product-card-not-opened.md` (the default product), `-product-card-opening-stock.md`.
+- Shipped by E-Shipment: `erp-parasut-shipped-order.md`; invoiced by Create Invoice: `-legacy-invoiced-order.md`; kept ids deleted there: `-stale-kept-ids.md`.
+- Product cards: `erp-parasut-product-card.md`, `-product-card-not-opened.md` (the default product), `-product-card-opening-stock.md`, `-one-piece-card.md`.
 - Order screen "Create Invoice" and "E-Shipment": `erp-parasut-legacy-order-buttons.md` (when drawn), `-legacy-order-gates.md` and `-gates-limits.md` (statuses, the ERP's invoice, the "Sent" badge), `-legacy-invoice.md`, `-legacy-buyer-card.md`, `-legacy-buyer-number.md`, `-legacy-invoice-shipment.md` (both on one order), `-legacy-stale-ids.md`, `-legacy-press-claim.md` (one lock per order), `-legacy-shipment-stock.md`, `-legacy-shipment-deleted-products.md`.
 - E-commerce › "Parasut E-Invoice Inbox": `erp-parasut-legacy-inbox.md`. Orders › Export for Paraşüt: `-legacy-export-text-cells.md`, `-legacy-export-discount.md`.
 

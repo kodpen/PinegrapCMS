@@ -5,7 +5,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 
 ## Where is the Agents card?
 - Site Settings › Assistants and agents, section `pgset-ws-agents`, the third folded row (`ui/settings-fold-rows.md`): `ws_agents_settings_card()`, one help line (`ui/settings-assistants-help-lines.md`); empty: "No agent yet".
-- Drawers: `pgset-ws-agent-<id>`, "Add an agent" `pgset-ws-agent-0` (role 0 only) (`ws_settings_agent_drawer()`). Old address redirects here (#8931).
+- Drawers: `pgset-ws-agent-<id>`, "Add an assistant" and "Add an agent", both `pgset-ws-agent-0` with the kind chosen by the button (role 0 only; `model-assistant-add.md`) (`ws_settings_agent_drawer()`).
 - Over five agents: five rows, those needing something first, then "Show all N" (`pgset-ws-agents-all`, `ui/settings-assistants-long-lists.md`).
 
 ## How is an agent's row drawn?
@@ -18,7 +18,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 - "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`).
 
 ## What does the form show?
-- Owner (2026-11-11, `workflow/decisions-made-workspace-15.md`): only the chosen kind's fields. Kind first (a new agent; an agent's kind never changes), then handle and name; an application's: application, "Door" as two described choices ([[agent-door-words]]), the push address and token only for a push door; a model's: provider, model, key, the address only for a provider with none of its own (Azure OpenAI, custom).
+- Owner (2026-11-11, `workflow/decisions-made-workspace-15.md`): only the chosen kind's fields. A new agent: kind (never changed later) and how it is reached, then handle and name; an agent's own drawer: who it is first. An application's: application, "Door" as two described choices ([[agent-door-words]]), the push address and token only for a push door; a model's: provider, key, model, the address only for a provider with none of its own (Azure OpenAI, custom).
 - Under a closed "Advanced": status, wake interval, wake note, the monthly token limit (model).
 - Parts carry `data-ws-agent-when="field=value|value"`; `ws_agents_settings_script()` (bound once, delegated, reads a radio group's checked value) toggles `d-none`. The drawer draws `ws_agents_settings_form()`, no `<form>` of its own.
 
@@ -28,11 +28,10 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 - A redraw keeps these names and values (the save and keep-place logic read them).
 
 ## What happens after a save?
-- The dialog keeps the scroll and reopens the agent's drawer ("The agent was saved." toast); after Delete or a new agent's first save it stays shut ([[settings-modal-save-place]]).
+- The dialog keeps the scroll and reopens the agent's drawer ("The agent was saved." toast); after a new model assistant's first save its own drawer opens; after Delete or an application agent it stays shut ([[settings-modal-save-place]]).
 
 ## How is the save checked and written?
 - `ws_agents_settings_input()` reads one agent's fields by bare name. `ws_agents_settings_check()` does every check (registry rules, sealed secrets, key, token limit) and names the refused field; `ws_agents_settings_write()` saves and logs.
-- The save module checks the agent before any write and marks `ws_agent[<id>][<field>]`; Delete, Try and the request rows run after the save (`ws_agents_settings_act()`, `ws_agent_activity_post(..., $request_id, true)`), a refusal a warning.
-- Architect (2026-12-19, agent channel note 39): removed the formless card (own `<form>`, `ws_action`), `ws_agents_settings_post()`, `_old_input()`.
+- The save module checks the agent before any write and marks `ws_agent[<id>][<field>]`; Delete, Try and the request rows run after the save (`ws_agents_settings_act()`, `ws_agent_activity_post(..., $request_id, true)`); a refusal warns.
 
 Tests: `settings_workspace_agents_test.php`, `settings_workspace_agents_look_test.php`.

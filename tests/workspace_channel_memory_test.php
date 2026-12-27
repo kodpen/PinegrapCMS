@@ -438,7 +438,7 @@ function test_workspace_memory_digest_general_first()
 	);
 	$entries = array(array('id' => 1, 'title' => 'Own', 'tags' => array(), 'pinned' => 0, 'expires_at' => 0, 'updated_at' => 10));
 	$decisions = array(array('body' => 'Ship on Friday', 'marked_at' => 20));
-	$general_heading = 'General memory, shared by the agent channels (read an entry with workspace.memory.get, its id without the #):';
+	$general_heading = 'General memory of the site (read an entry with workspace.memory.get, its id without the #):';
 	$heading = 'Channel memory (read an entry with workspace.memory.get, its id without the #):';
 
 	pg_assert_same($general_heading . "\n- #8 House rule\n- #9 Site launch: Release day [ci]\n\n" . $heading . "\n- #1 Own\n\nDecisions in this channel:\n- Ship on Friday",
@@ -519,8 +519,8 @@ function test_workspace_memory_general_routes()
 
 	// The brief reads the general records only for an agent channel's asker who keeps them.
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
-	pg_assert_contains("\$general = ws_memory_brief_general(\$viewer, \$channel) ? ws_memory_rows(0, false) : array();", $source);
-	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);', $source);
+	pg_assert_contains("\$reach['general'] = ws_memory_brief_general(\$viewer, \$channel);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php'));
+	pg_assert_contains('return function_exists(\'ws_agent_channel_is\') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer) && !ws_memory_guests_read($channel);', $source);
 }
 
 function test_workspace_memory_first_line()
@@ -555,35 +555,31 @@ function test_workspace_memory_tab_parts_wiring()
 {
 	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 
-	// The general part comes first, only in an agent channel for whoever keeps it.
-	pg_assert_contains("\$general = !ws_memory_is_general(\$channel, 'id') && ws_memory_brief_general(\$viewer, \$channel);", $actions);
-	pg_assert_contains("\$parts[] = ws_memory_panel_part('general', 0, true, false, \$terms);", $actions);
-	pg_assert_true(strpos($actions, "ws_memory_panel_part('general', 0, true, false, \$terms)") < strpos($actions, "ws_memory_panel_part(ws_memory_is_general(\$channel, 'id') ? 'general' : 'channel'"), 'the general part before the channel\'s');
 	// Moving goes through GM2's check before the write.
 	pg_assert_true(strpos($actions, '$check = ws_memory_move_check($viewer, $row);') < strpos($actions, "ws_memory_move_general(\$row, 'user', \$viewer['id']);"), 'checked before it moves');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 	pg_assert_contains("h.api('ws_memory_move', { id: entry.id })", $script, 'a row moves to the general memory');
-	pg_assert_contains("return general ? { general: 1 } : { channel_id: channel.id };", $script, 'a general record is written with general=1');
-	pg_assert_contains('fields.project = project.value;', $script, 'the form files a record under a project');
+	pg_assert_contains("return (of === 'general') ? { general: 1 } : ((of === 'person') ? { mine: 1 } : { channel_id: channel.id });", $script, 'a record is written into its own memory');
+	pg_assert_contains('sent.project = project.value;', $script, 'the form files a record under a project');
 }
 
-// Outside a channel the general memory is a drawer of the channel screen,
-// listed by ws_memory_list with general=1 alone.
+// Outside a channel the Memory screen is a drawer of the channel screen,
+// open on its General tab.
 function test_workspace_memory_general_drawer_wiring()
 {
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 
 	pg_assert_contains("} else if (query.panel === 'memory') {", $script, 'the More entry\'s address opens it');
 	pg_assert_contains("memory: function () { self.showMemory(); },", $script, 'the list opens it in place');
-	pg_assert_contains("window.PGWsMemory.mount(body, { general: true });", $script, 'the general part alone');
+	pg_assert_contains("window.PGWsMemory.mount(body, null);", $script, 'in no channel');
 
 	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
-	pg_assert_contains("var fields = target(!!channel.general);", $memory, 'listed with general=1');
+	pg_assert_contains("var kind = channel ? 'channel' : 'general';", $memory, 'the General tab first, a channel\'s own inside one');
 	pg_assert_contains("h.api('ws_memory_list', fields)", $memory);
 
 	$nav = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');
-	pg_assert_contains("'memory'        => function_exists('ws_memory_general_can') && ws_memory_general_can(\$viewer),", $nav, 'under the general memory\'s gate');
+	pg_assert_contains("'memory'        => function_exists('ws_memory_general_reach') && ws_memory_general_reach(\$viewer, false),", $nav, 'under the general memory\'s gate');
 }
 
 // An agent channel's brief reads every agent channel's decisions: the heading
@@ -695,7 +691,7 @@ function test_workspace_memory_digest_by_projects()
 	// channel's 40 or fewer records keep their lines.
 	$general = $entries;
 	$own = array(array('id' => 70, 'title' => 'Own', 'tags' => '', 'pinned' => 0, 'expires_at' => 0, 'updated_at' => 1));
-	$general_pinned = 'General memory, shared by the agent channels, pinned (read an entry with workspace.memory.get, its id without the #):';
+	$general_pinned = 'General memory of the site, pinned (read an entry with workspace.memory.get, its id without the #):';
 	$general_by = 'General memory by project, 42 records (list a project\'s index with workspace.memory.general.list and project=<name>, the counts with workspace.memory.projects, or find an entry with search=<words>):';
 	pg_assert_same($general_pinned . "\n- #1 Rules: House rule [ci]\n\n" . $general_by . "\n- Alpha: 20\n- beta: 20\n- Rules: 1\n- (no project): 1\n\nChannel memory (read an entry with workspace.memory.get, its id without the #):\n- #70 Own",
 		ws_memory_digest($own, array(), 100, WS_MEMORY_DIGEST_MAX, null, $general));
@@ -780,7 +776,7 @@ function test_workspace_memory_digest_pinned_lines_fit_first()
 
 	pg_assert_true(mb_strlen($digest) <= $max, 'within ' . $max . ', was ' . mb_strlen($digest));
 	pg_assert_contains($heading . "\n- #1 Never deploy on Friday [rule]", $digest, 'the pinned channel record is in the brief');
-	pg_assert_true(strpos($digest, 'General memory, shared by the agent channels') === 0, 'the general memory still comes first');
+	pg_assert_true(strpos($digest, 'General memory of the site') === 0, 'the general memory still comes first');
 	pg_assert_contains('- #106 Launch: ', $digest, 'the newest general line keeps what is left');
 	pg_assert_false(strpos($digest, '#2 Loose note') !== false, 'an unpinned line waits behind the ones before it');
 	pg_assert_contains('more not shown: list them with workspace.memory.general.list, ', $digest);
@@ -801,8 +797,8 @@ function test_workspace_memory_panel_expiry()
 	pg_assert_same(0, ws_memory_panel_expiry('', true, null));
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
-	pg_assert_contains('fields.expires_kept = (entry && expires.value === expiresStart) ? 1 : 0;', $js, 'the form says when the day was left as it was');
+	pg_assert_contains('sent.expires_kept = (entry && (expires.value === start.expires_at)) ? 1 : 0;', $js, 'the form says when the day was left as it was');
 
-	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$actions = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 	pg_assert_contains("ws_memory_panel_expiry(\$expires, !empty(\$request['expires_kept']), \$current)", $actions, 'the save action keeps it');
 }

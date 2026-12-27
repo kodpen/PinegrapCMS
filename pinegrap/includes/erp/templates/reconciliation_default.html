@@ -17,7 +17,12 @@
              .balance_fc .balance_signed .side .is_debit .is_credit .is_zero
              .sentence .reply_days .reply_by .reply_sentence .opening_balance
              .closing_balance .folded .folded_sentence .has_movements
-  movements  (list) .date .description .debit .credit .balance
+             .has_sums .sums (list: .name .amount .amount_fc .side)
+             sums are set while a deposit to be given back is held: what is
+             owed without the deposits, then each deposit by itself.
+             balance is the ledger's, with the deposits in it.
+  movements  (list) .date .description .debit .credit .balance, and .heading
+             on a line of words and a balance alone
   label      .title .reference .letter_date .as_of .tax_id .account_tax_id .tax_office .to
              .dear .intro .movements .date .description .debit .credit
              .balance .opening_balance .closing_balance .no_movements .agree
@@ -55,6 +60,10 @@
     .balance .v { font-size: 15pt; font-weight: bold; margin-top: 2px; }
     .balance .fc { font-size: 9pt; color: #555; margin-top: 2px; }
     .balance .side { font-size: 9pt; color: #555; margin-top: 2px; }
+    .sums td { padding: 5px 12px 0 0; vertical-align: middle; }
+    .sums td.name { width: 42%; font-size: 9.5pt; }
+    .sums td.amount { font-size: 13pt; font-weight: bold; white-space: nowrap; }
+    .sums td.more { font-size: 9pt; color: #555; }
     .lines { margin-top: 14px; }
     .lines caption { text-align: left; font-size: 8.5pt; color: #666; letter-spacing: 1px; padding: 0 0 4px 0; }
     .lines th { background: #efefef; border-bottom: 1px solid #999; padding: 6px 5px; font-size: 8.5pt; text-align: left; }
@@ -115,11 +124,18 @@
     <p>{{label.dear}}</p>
     <p>{{letter.sentence}}</p>
     <div class="balance">
-        <div class="k">{{label.as_of}} {{letter.as_of}}</div>
+        <div class="k">{{label.as_of}} {{letter.as_of}}</div>{{#letter.has_sums}}
+        <table class="sums">{{#letter.sums}}
+            <tr>
+                <td class="name">{{name}}</td>
+                <td class="amount">{{amount}}</td>
+                <td class="more">{{side}}{{#amount_fc}} &nbsp;{{amount_fc}}{{/amount_fc}}</td>
+            </tr>{{/letter.sums}}
+        </table>{{/letter.has_sums}}{{^letter.has_sums}}
         <div class="v">{{letter.balance}}</div>
         {{#letter.balance_fc}}<div class="fc">{{letter.balance_fc}}</div>{{/letter.balance_fc}}
         {{#letter.is_debit}}<div class="side">{{label.debit}}</div>{{/letter.is_debit}}
-        {{#letter.is_credit}}<div class="side">{{label.credit}}</div>{{/letter.is_credit}}
+        {{#letter.is_credit}}<div class="side">{{label.credit}}</div>{{/letter.is_credit}}{{/letter.has_sums}}
     </div>
     <p>{{label.intro}}</p>
     {{#letter.reply_sentence}}<p>{{letter.reply_sentence}}</p>{{/letter.reply_sentence}}
@@ -142,14 +158,19 @@
             <td colspan="3">{{label.opening_balance}}</td>
             <td class="n">{{letter.opening_balance}}</td>
         </tr>
-        {{#movements}}
+        {{#movements}}{{#heading}}
+        <tr class="sum" style="page-break-after: avoid">
+            <td></td>
+            <td colspan="3">{{description}}</td>
+            <td class="n">{{balance}}</td>
+        </tr>{{/heading}}{{^heading}}
         <tr>
             <td>{{date}}</td>
             <td>{{description}}</td>
             <td class="n">{{debit}}</td>
             <td class="n">{{credit}}</td>
             <td class="n">{{balance}}</td>
-        </tr>
+        </tr>{{/heading}}
         {{/movements}}
         {{^letter.has_movements}}
         <tr><td colspan="5" class="c">{{label.no_movements}}</td></tr>
@@ -163,14 +184,24 @@
 </table>
 {{#letter.folded_sentence}}<div class="folded">{{letter.folded_sentence}}</div>{{/letter.folded_sentence}}
 
-<div class="reply">
+<div class="reply">{{#letter.has_sums}}
+    <table>{{#letter.sums}}
+        <tr>
+            <td colspan="3"><b>{{name}} {{amount}}</b> {{side}}{{#amount_fc}} &nbsp;{{amount_fc}}{{/amount_fc}}</td>
+        </tr>
+        <tr>
+            <td style="width:24%"><span class="box"></span> {{label.agree}}</td>
+            <td style="width:28%"><span class="box"></span> {{label.disagree}}</td>
+            <td>{{label.our_balance}}: <span class="blank">&nbsp;</span></td>
+        </tr>{{/letter.sums}}
+    </table>{{/letter.has_sums}}{{^letter.has_sums}}
     <table>
         <tr>
             <td style="width:34%"><span class="box"></span> {{label.agree}}</td>
             <td style="width:34%"><span class="box"></span> {{label.disagree}}</td>
             <td>{{label.our_balance}}: <span class="blank">&nbsp;</span></td>
         </tr>
-    </table>
+    </table>{{/letter.has_sums}}
     <table class="sign">
         <tr>
             <td><div class="line">{{label.name_date}}</div></td>
