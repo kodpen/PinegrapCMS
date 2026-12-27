@@ -1555,6 +1555,7 @@
     "What is on the walls now, what opens next and what we have shown before. Every opening night is open to all.": "Ce qui est aux murs, ce qui ouvre ensuite et ce que nous avons déjà montré. Chaque vernissage est ouvert à tous.",
     "What is open on this invoice has changed since the page was opened. Look at the amount again.": "Le montant ouvert sur cette facture a changé depuis l’ouverture de la page. Vérifiez de nouveau le montant.",
     "What is open on this invoice is above the largest remainder that may be closed ({var:1}).": "Le montant ouvert sur cette facture dépasse le plus grand reste pouvant être clos ({var:1}).",
+    "What is overdue belongs to an order already paid, and the payment is not recorded on the invoice.": "Le montant en retard concerne une commande déjà payée, et le paiement n’est pas enregistré sur la facture.",
     "What is playing now, what is coming to the stage and what we have shown before. Choose a state or a genre to narrow the list.": "Ce qui se joue, ce qui arrive sur scène et ce que nous avons déjà montré. Choisissez un état ou un genre pour réduire la liste.",
     "What is published": "Ce qui est publié",
     "What is published here is sent to the followers.": "Ce qui est publié ici est envoyé aux abonnés.",
