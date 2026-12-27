@@ -255,7 +255,7 @@ $standard_pages[] = array(
                             $el('nav', 'list-group', lang('Topics'), array(
                                 $help_topic('bi-tag', lang('Rates'), '{{page:rates}}'),
                                 $help_topic('bi-compass', lang('Arriving'), '{{page:arriving}}'),
-                                $help_topic('bi-tools', lang('Services'), '{{page:services}}'),
+                                $help_topic('bi-tools', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), '{{page:services}}'),
                                 $help_topic('bi-clipboard-check', lang('Request a Berth'), '{{page:berth_request}}'),
                                 $help_topic('bi-folder2-open', lang('My Berth Requests'), '{{page:my_requests}}'),
                                 $help_topic('bi-water', lang('Charter Boats'), '{{page:charters}}'),
@@ -768,7 +768,7 @@ $standard_widgets = array(
                             $link(lang('Title'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('href' => '__result_url', 'text' => '__result_title'))),
                         )),
-                        $para(lang('Services'), 'small fw-semibold text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
+                        $para((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'small fw-semibold text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
                         $para(lang('Excerpt'), 'small text-body-secondary mb-0', $bind('__result_excerpt')),
                     )),
                 )),

@@ -572,10 +572,10 @@ function test_workspace_memory_general_drawer_wiring()
 
 	pg_assert_contains("} else if (query.panel === 'memory') {", $script, 'the More entry\'s address opens it');
 	pg_assert_contains("memory: function () { self.showMemory(); },", $script, 'the list opens it in place');
-	pg_assert_contains("window.PGWsMemory.mount(body, null);", $script, 'in no channel');
+	pg_assert_contains('window.PGWsMemory.open(at);', $script, 'as the drawer of the Memory screen');
 
 	$memory = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
-	pg_assert_contains("var kind = channel ? 'channel' : 'general';", $memory, 'the General tab first, a channel\'s own inside one');
+	pg_assert_contains("var kind = (at && at.tab) || (channel ? 'channel' : 'general');", $memory, 'the General tab first, a channel\'s own inside one');
 	pg_assert_contains("h.api('ws_memory_list', fields)", $memory);
 
 	$nav = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/nav.php');

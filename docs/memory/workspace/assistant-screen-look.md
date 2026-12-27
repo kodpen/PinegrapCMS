@@ -27,7 +27,7 @@ module: assistant_panel
 
 ## What is left out?
 - On the Workspace the look brings the text and the picture, no fields to fill (`assistant-screen-workspace.md`). A sandbox needs `PHP_CLI_SERVER_WORKERS`: with one worker the sync waits behind the look, which then ends "late".
-- The Studio gives no text (no `opts.look`): a look there ends "did not answer in time".
+- The Studio answers a look itself (`assistant-screen-studio.md`).
 - No schema; files only.
 
 ## Tests?

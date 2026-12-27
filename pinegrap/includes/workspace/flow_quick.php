@@ -79,7 +79,7 @@ function ws_flow_quick_areas()
             'event:course.completed', 'event:customer.rhythm_stage_changed', 'event:customer.reorder_due', 'event:customer.hot', 'event:customer.returned',
             'event:affiliate.applied', 'event:affiliate.approved')),
         'bookings'      => $area(lang('Reservations'), 'bi-calendar-event', 'site', array('event:booking.created', 'event:booking.confirmed',
-            'event:booking.rescheduled', 'event:booking.cancelled', 'event:booking.completed', 'event:calendar_event.reserved', 'event:ticket.checked_in',
+            'event:booking.rescheduled', 'event:booking.cancelled', 'event:booking.completed', 'event:calendar_event.reserved', 'event:calendar_event.reservation_moved', 'event:calendar_event.reservation_reduced', 'event:calendar_day.closed', 'event:ticket.checked_in',
             'event:queue.joined', 'event:queue.called', 'event:queue.served', 'event:queue.no_show')),
         'volunteers'    => $area(lang('Volunteers'), 'bi-person-raised-hand', 'site', array('event:volunteer.applied', 'event:volunteer.approved',
             'event:shift.signed_up', 'event:shift.unfilled', 'event:volunteer.checked_in', 'event:volunteer.hours_approved')),

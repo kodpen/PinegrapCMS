@@ -275,10 +275,10 @@ function ws_api_requests_refs($viewer, $texts, $read, $people = array())
 
     ws_people($people);
 
-    // Claude's queue holds requests of several places: a tag is named as
+    // Such a key's queue holds requests of several places: a tag is named as
     // everybody may read it; the brief names the place's own.
-    if (ws_api_is_claude()) {
-        $viewer = array('answers_in' => array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true)) + $viewer;
+    if (ws_api_asked_key() !== '') {
+        $viewer = array('answers_in' => ws_api_claude_unnamed_place()) + $viewer;
     }
 
     // Read once for all the requests, by the same reader.

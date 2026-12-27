@@ -696,7 +696,7 @@ $public_pages[] = array(
             $photo('about-reading-room', 1200, 900), lang('The old reading room with its long wooden tables'), false, array(),
             lang('history, who we are, council, public library')),
         $figures_band(),
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $header_in(lang('Free with your card'), lang('What the library offers')),
                 $rise($row($service_tiles, '4')),

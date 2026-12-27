@@ -337,6 +337,8 @@ function ws_assist_fn_kinds()
             ),
             // The page goes to the Recycle Bin like any page.
             'create_reversible' => true,
+            // Each answer is e-mailed there.
+            'tier3'    => array('notify_email'),
         ),
     );
 }
@@ -659,7 +661,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
     $lent = !isset($_SESSION['sessionusername']);
 
     if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+        $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
     // The design's own header and footer go round the form.

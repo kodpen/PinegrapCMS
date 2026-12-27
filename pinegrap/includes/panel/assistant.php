@@ -13,6 +13,7 @@
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *   pg_panel_assistant_talk_short   the short answer under a line written while it works
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_conversations the person's conversations, a page of the list
  *   pg_panel_assistant_conversation one of them opened to read
@@ -108,7 +109,9 @@ function pg_panel_assistant_panel_state($request, $action)
     // Open or shut, the picker's choice and "Watch my screen" when sent.
     $kept = pg_assistant_panel_state_keep($request, (int) $user['id']);
     // Kept for the process that writes an answer too: it cannot read the session.
-    pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
+    if (isset($request['open'])) {
+        pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
+    }
 
     respond(array('status' => 'success', 'data' => $kept));
 }
@@ -202,6 +205,13 @@ function pg_panel_assistant_talk_stop($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_short($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_short(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_decide($request, $action)

@@ -66,6 +66,7 @@ function bell_lines_ahead_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 define('WORKSPACE_ENABLED', 1);
 define('PG_NOTIFICATION_AHEAD', 500);
 $pdo = new PDO('sqlite::memory:');

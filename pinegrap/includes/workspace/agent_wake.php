@@ -276,11 +276,12 @@ function ws_agent_wake_may_make($channel_ids)
  * @param string $kind every | at
  * @param string $note
  * @param int    $due  the time it was due
+ * @param int    $by   the person who set it, 0 for the agent itself
  * @return string JSON
  */
-function ws_agent_wake_state($kind, $note, $due)
+function ws_agent_wake_state($kind, $note, $due, $by = 0)
 {
-    return (string) json_encode(array('wake' => array('kind' => (string) $kind, 'note' => (string) $note, 'due' => (int) $due)), JSON_UNESCAPED_UNICODE);
+    return (string) json_encode(array('wake' => array('kind' => (string) $kind, 'note' => (string) $note, 'due' => (int) $due) + (((int) $by > 0) ? array('by' => (int) $by) : array())), JSON_UNESCAPED_UNICODE);
 }
 
 /**
@@ -288,7 +289,7 @@ function ws_agent_wake_state($kind, $note, $due)
  * Pure.
  *
  * @param array $row ws_ai_requests
- * @return array|null kind, note, due
+ * @return array|null kind, note, due, by (the person who set it, 0 for the agent itself)
  */
 function ws_agent_wake_of($row)
 {
@@ -306,6 +307,7 @@ function ws_agent_wake_of($row)
         'kind' => (string) ($state['wake']['kind'] ?? ''),
         'note' => (string) ($state['wake']['note'] ?? ''),
         'due'  => (int) ($state['wake']['due'] ?? 0),
+        'by'   => (int) ($state['wake']['by'] ?? 0),
     );
 }
 
@@ -392,12 +394,43 @@ function ws_agent_wake_problem($viewer, $channel, $agent)
  *
  * @param int   $agent_id
  * @param array $values ws_agent_wake_values()
+ * @param int   $by         the person who set it, 0 for the agent itself
+ * @param int   $channel_id the channel it was set in, 0 for none
  */
-function ws_agent_wake_save($agent_id, $values)
+function ws_agent_wake_save($agent_id, $values, $by = 0, $channel_id = 0)
 {
+    ws_agent_wake_origin_save($agent_id, $by, $channel_id);
     db("UPDATE ws_agents SET wake_every = '" . (int) $values['wake_every'] . "', wake_next_at = '" . (int) $values['wake_next_at'] . "',
             wake_note = '" . e(mb_substr((string) $values['wake_note'], 0, WS_AGENT_WAKE_NOTE_MAX)) . "', updated_at = '" . time() . "'
         WHERE id = '" . (int) $agent_id . "'");
+}
+
+/**
+ * Keeps who set an agent's schedule and in which channel: a wake of an
+ * agent that works only on what it is asked (api_agent_asked.php) is that
+ * person's, in that channel.
+ *
+ * @param int $agent_id
+ * @param int $by
+ * @param int $channel_id
+ */
+function ws_agent_wake_origin_save($agent_id, $by, $channel_id = 0)
+{
+    pg_config_text_save('ws_agent_wake_origin_' . (int) $agent_id, ((int) $by > 0) ? (int) $by . ':' . (int) $channel_id : '');
+}
+
+/**
+ * Who set an agent's schedule and where, 0 for the agent itself, a schedule
+ * from before it was kept, or no channel.
+ *
+ * @param int $agent_id
+ * @return array by, channel_id
+ */
+function ws_agent_wake_origin($agent_id)
+{
+    $kept = explode(':', (string) pg_config_text('ws_agent_wake_origin_' . (int) $agent_id) . ':0');
+
+    return array('by' => (int) $kept[0], 'channel_id' => (int) $kept[1]);
 }
 
 /**
@@ -439,7 +472,7 @@ function ws_command_wake($viewer, $channel, $text)
     }
 
     $values = ws_agent_wake_values($parsed, time());
-    ws_agent_wake_save((int) $agent['id'], $values);
+    ws_agent_wake_save((int) $agent['id'], $values, (int) $viewer['id'], (int) $channel['id']);
 
     return array('type' => 'done', 'message_id' => ws_agent_wake_system_line($viewer, $channel, $agent, $values));
 }
@@ -558,12 +591,21 @@ function ws_agent_wake_request($agent, $now)
         return 0;
     }
 
-    $state = ws_agent_wake_state(((int) $agent['wake_every'] > 0) ? 'every' : 'at', (string) $agent['wake_note'], (int) $agent['wake_next_at']);
+    $origin = ws_agent_wake_origin($agent['id']);
+    $state = ws_agent_wake_state(((int) $agent['wake_every'] > 0) ? 'every' : 'at', (string) $agent['wake_note'], (int) $agent['wake_next_at'], $origin['by']);
+    $channel_id = ws_agent_wake_channel($channels);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+    // An agent held to what it is asked works in the channel its wake was
+    // set in, while it is still one of that channel's.
+    if (($channel_id === 0) && ($origin['channel_id'] > 0) && ws_agent_asked_only($agent['id']) && ws_api_asked_channel_open($agent['id'], ws_channel($origin['channel_id']))) {
+        $channel_id = $origin['channel_id'];
+    }
 
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
     db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, ai_state, created_at" . $pv_column . ")
-        VALUES ('" . ws_agent_wake_channel($channels) . "', 0, '" . (int) $agent['created_by'] . "', 'queued', '" . e($value) . "', '" . e($state) . "', '" . (int) $now . "'" . $pv_value . ")");
+        VALUES ('" . $channel_id . "', 0, '" . (int) $agent['created_by'] . "', 'queued', '" . e($value) . "', '" . e($state) . "', '" . (int) $now . "'" . $pv_value . ")");
 
     $request_id = (int) mysqli_insert_id(db::$con);
 

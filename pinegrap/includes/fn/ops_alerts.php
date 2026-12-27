@@ -1074,6 +1074,69 @@ function pg_ops_alert_reads_bell($state_read, $subject)
 }
 
 /**
+ * Takes the right to tell a matter now: true once per code and subject in
+ * the code's window, false for everybody else. Who gets true tells it. The
+ * Site keeper's mails ask here too, so there is one rule for once a day.
+ *
+ * @param string $code
+ * @param string $subject what it is about; the state file alone keeps it
+ * @param int    $now
+ * @return bool
+ */
+function pg_ops_alert_claim($code, $subject, $now)
+{
+    $window = pg_ops_alert_window($code);
+
+    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now, $window)) {
+        return false;
+    }
+
+    $key = pg_ops_alert_key($code, $subject);
+    $claimed = true;
+
+    $state = pg_ops_alert_state(function ($state) use ($key, $now, $window, &$claimed) {
+
+        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now, $window)) {
+            $claimed = false;
+            return $state;
+        }
+
+        $state['sent'][$key] = $now;
+
+        return $state;
+    });
+
+    // Not claimed: another process claimed it between the two reads. No
+    // state: the file cannot be kept, and a matter told again is better than
+    // one never told.
+    return ($state === null) || $claimed;
+}
+
+/**
+ * Gives a claim back whose message could not be handed over: the matter is
+ * due again after $wait seconds, not at the next tick and not a day later.
+ * Only the claim taken at $now is given back.
+ *
+ * @param string $code
+ * @param string $subject
+ * @param int    $now  the moment the claim was taken with
+ * @param int    $wait
+ */
+function pg_ops_alert_claim_back($code, $subject, $now, $wait = 3600)
+{
+    $key = pg_ops_alert_key($code, $subject);
+    $stamp = (int) $now - pg_ops_alert_window($code) + (int) $wait;
+
+    pg_ops_alert_state(function ($state) use ($key, $now, $stamp) {
+        if ((int) ($state['sent'][$key] ?? 0) === (int) $now) {
+            $state['sent'][$key] = $stamp;
+        }
+
+        return $state;
+    });
+}
+
+/**
  * Raise an alert: the bell row, the device banners and the e-mail, at most
  * once per code per day - or once per code and subject per day, when a
  * subject is given (a sales channel: the site, a marketplace account, the
@@ -1112,31 +1175,7 @@ function pg_ops_alert($code, $detail = '', $subject = '', $product_id = 0)
         return $result;
     }
 
-    $now = time();
-
-    $window = pg_ops_alert_window($code);
-
-    if (!pg_ops_alert_due(pg_ops_alert_last_sent($code, $subject), $now, $window)) {
-        return $result;
-    }
-
-    $key = pg_ops_alert_key($code, $subject);
-    $claimed = true;
-
-    $state = pg_ops_alert_state(function ($state) use ($key, $now, $window, &$claimed) {
-
-        if (!pg_ops_alert_due(isset($state['sent'][$key]) ? $state['sent'][$key] : 0, $now, $window)) {
-            $claimed = false;
-            return $state;
-        }
-
-        $state['sent'][$key] = $now;
-
-        return $state;
-    });
-
-    // Another process claimed it between the two reads.
-    if (($state !== null) && !$claimed) {
+    if (!pg_ops_alert_claim($code, $subject, time())) {
         return $result;
     }
 

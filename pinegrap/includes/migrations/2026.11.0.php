@@ -430,6 +430,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
+	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
 	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
 
 }
@@ -16006,6 +16007,26 @@ function upgrade_2026_11_0_ws_site_keepers() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The site can keep the record of its Site keeper.'));
+
+}
+
+// 11.0.444 - The conversations with the assistants whose person's account was
+// deleted before a deletion took them along: only counted, for the summary.
+// The Workspace's scheduled job deletes them, a few a run
+// (pg_privacy_own_talks_sweep(), includes/fn/privacy_own_talks.php).
+function upgrade_2026_11_0_talks_of_gone_accounts() {
+
+	if (!install_column_exists('ws_channels', 'assistant')) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+
+	$count = (int) db_value("SELECT COUNT(*) FROM ws_channels WHERE " . pg_privacy_own_talks_gone_sql());
+
+	if ($count > 0) {
+		install_note(lang(array('string' => 'Workspace: the conversations with assistants of deleted accounts are deleted for good by the scheduled job. Conversation spaces found: {var:1}.', 'vars' => $count)));
+	}
 
 }
 

@@ -347,7 +347,7 @@ $mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_pa
     return $mail_box(array(
         $mail_line(lang('Package'), array($span($sample_package, '', lang('Package'), $bind('package')))),
         $mail_line(lang('Ceremony'), array($span($ceremony_choices[0][1], '', lang('Ceremony'), $bind('ceremony')))),
-        $mail_line(lang('Planning'), array($span($sample_service, '', lang('Service'), $bind('service')))),
+        $mail_line(lang('Planning'), array($span($sample_service, '', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('service')))),
         $mail_line(lang('Venue Space'), array($span($sample_space, '', lang('Space'), $bind('space')))),
         $mail_line(lang('Wedding Date'), array($span($sample_date, '', lang('Wedding Date'), $bind('wedding_date')))),
         $mail_line(lang('Season'), array($span($sample_season, '', lang('Season'), $bind('season')))),
@@ -541,7 +541,7 @@ $enquiry_widgets = array(
                                     )),
                                     $el('dl', 'row small mb-0', lang('Details'), array_merge(
                                         $detail(lang('Package'), '', lang('Package'), $bound($sample_package, 'package')),
-                                        $detail(lang('Planning'), '', lang('Service'), $bound($sample_service, 'service')),
+                                        $detail(lang('Planning'), '', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bound($sample_service, 'service')),
                                         $detail(lang('Venue Space'), '', lang('Space'), $bound($sample_space, 'space')),
                                         $detail(lang('Wedding Date'), '', lang('Wedding Date'), $bound($sample_date, 'wedding_date')),
                                         $detail(lang('Season'), '', lang('Season'), $bound($sample_season, 'season')),

@@ -15,7 +15,7 @@ description: A person's memory is never read for an answer in a channel: what of
 ## How is a read marked?
 - `own_memory_read` in the request's work file, beside the plans' `own_plans_read` (`ws_ai_own_marks()`), set where the record is given: `ws_assistant_memory_own_read()`, for `read_memory`, `read_module` and Claude's route. Requests waiting in the talk, later ones and "Go on" in the Studio take it as they take the plans' mark.
 - "Use my memory" turned off changes nothing about lines written before: the mark stays, and titles are looked for all the same.
-- The mark keeps the read alone. What a request that knows a plan may not propose (`ws_ai_own_plans_kept_in()`) stays the plans' own rule.
+- With the mark nothing is written at once where others read (`assistant-writes-at-once.md`). An answer that writes a record of the person's own takes it too.
 
 ## Which titles are looked for?
 - Compared without case (İ, I, ı, i as one letter), emphasis marks and doubled spaces, spaces and marks at the ends ignored.
@@ -34,4 +34,4 @@ description: A person's memory is never read for an answer in a channel: what of
 
 Tests: `tests/assistant_own_memory_stays_test.php`.
 
-Related: assistant-memory-digest.md, assistant-own-plans.md, assistant-talk-cards-read.md
+Related: assistant-writes-at-once.md, assistant-memory-digest.md, assistant-own-plans.md, assistant-talk-cards-read.md

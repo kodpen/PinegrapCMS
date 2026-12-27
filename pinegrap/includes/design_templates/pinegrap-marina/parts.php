@@ -639,7 +639,7 @@ $header = function () use ($el, $link, $icon, $span, $attr) {
     foreach (array(
         array('berths', lang('Berths')),
         array('rates', lang('Rates')),
-        array('services', lang('Services')),
+        array('services', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services'))),
         array('charters', lang('Charters')),
         array('events', lang('Events')),
         array('arriving', lang('Arriving')),
@@ -748,7 +748,7 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $kinds, $b
                     $heading('h2', lang('The Marina'), 'h6 text-uppercase small fw-bold mb-3'),
                     $list(array(
                         $link(lang('About Us'), '{{page:about}}', $plain),
-                        $link(lang('Services'), '{{page:services}}', $plain),
+                        $link((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), '{{page:services}}', $plain),
                         $link(lang('Facilities'), '{{page:facilities}}', $plain),
                         $link(lang('Harbour Map'), '{{page:arriving}}#mn-harbour-map', $plain),
                         $link(lang('Events'), '{{page:events}}', $plain),

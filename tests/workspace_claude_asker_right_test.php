@@ -44,7 +44,12 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. 'function api_route_scope($route, $scopes) { return $route["scope"]; }'
 			. 'function ws_api_claude_read_place($id, $owner, $claimed = false) { $GLOBALS["wcar"]["asked"][] = array($id, $claimed); return array("asker" => $GLOBALS["wcar"]["asker"]); }'
 			. 'const WS_ASSIST_API_PROPOSE_ROUTE = "workspace.assist_jobs.changes.propose"; const WS_ASSIST_API_GET_ROUTE = "workspace.assist_jobs.get";'
-			. 'function ws_claude_only() { return " AND agent = \'claude\'"; }'
+			. 'function ws_api_asked_key() { return $GLOBALS["wcar"]["key"] ?? ($GLOBALS["wcar"]["claude"] ? "claude" : ""); }'
+			. 'function ws_api_asked_agent() { return array("id" => 9); }'
+			. 'function ws_api_asked_run_place($agent, $route, $params, $named) {}'
+			. 'function ws_api_asked_records_stop($route, $named) {}'
+			. 'function ws_api_asked_reader($owner, $asker) { return $owner; }'
+			. 'function ws_ai_agent_where($agent) { return " AND agent = \'" . $agent . "\'"; }'
 			. 'function db_item($sql) { $GLOBALS["wcar"]["sql"] = $sql; $job = $GLOBALS["wcar"]["job"] ?? 0; return $job ? array("assist_job_id" => $job, "note_text" => $GLOBALS["wcar"]["review"] ?? "") : false; }'
 			. 'function db_value($sql) { return $GLOBALS["wcar"]["open"] ?? 0; }'
 			. 'function ws_assist_api_job() { return $GLOBALS["wcar"]["token"] ?? null; }'
@@ -74,7 +79,7 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. ' $given = $GLOBALS["wcar"]["answers"][api_current_app()["owner"]["id"]]; $GLOBALS["wcar"]["as"][] = api_current_app()["owner"]["id"];'
 			. ' $answer = new ApiAnswerCaptured(); $answer->status = $given[0]; $answer->body = ($given[0] < 400) ? array("dry_run" => true) : array("error" => array("code" => "c" . $given[0], "message" => $given[1])); throw $answer; }';
 
-		foreach (array('ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_asker_reads', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed', 'ws_api_claude_job_stop',
+		foreach (array('ws_api_asked_own_route', 'ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_asker_reads', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed', 'ws_api_claude_job_stop',
 			'ws_assist_api_gate', 'ws_assist_api_refuse', 'ws_assist_api_record', 'ws_assist_api_record_routes') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
@@ -234,6 +239,17 @@ function workspace_claude_asker_right_job_read($route, $over)
 		wcar_test\api_current_app(array('id' => 7, 'owner' => array('id' => 1)));
 		wcar_test\api_current_scopes(array('tasks:write', 'orders:write'));
 	}
+}
+
+// An application whose owner sees fewer rows than the person who asked: the
+// owner's rows, with no permission the person does not have.
+function test_workspace_claude_asker_right_an_agent_has_both_limits()
+{
+	$agent = array('key' => 'agent:9', 'request' => 11);
+	$as = array(1, array('tasks:write'));
+
+	pg_assert_same($as, workspace_claude_asker_right_job_read(array('id' => 'products.list', 'path' => '/products'), $agent), 'the owner\'s rows, the permissions of both');
+	pg_assert_same('403 asker_may_not', workspace_claude_asker_right_job_read(array('id' => 'orders.list', 'path' => '/orders', 'scope' => 'orders:write'), $agent), 'one the person does not have');
 }
 
 // The token alone names the request: the job's own open one.
