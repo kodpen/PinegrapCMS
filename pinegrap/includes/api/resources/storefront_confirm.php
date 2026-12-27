@@ -219,7 +219,18 @@ function api_storefront_confirm_place($shopper, $params) {
 
 	}
 
+	// A method or a day the shop closed since it was chosen is asked for again.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+	$closed = (ECOMMERCE_SHIPPING == true) ? pg_cart_checkout_shipping_check($order_id) : array();
+
 	$checkout = api_storefront_checkout_state($order_id, array(), $credit);
+
+	if (!empty($closed)) {
+
+		api_storefront_confirm_refuse('checkout_incomplete', api_storefront_plain(pg_cart_shipping_change_text(reset($closed))), $checkout, 'shipping_method_id');
+
+	}
+
 	$obstacle = api_storefront_confirm_obstacle($checkout, $params['total']);
 
 	if ($obstacle !== null) {

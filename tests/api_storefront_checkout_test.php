@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout_pay.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_confirm.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 
 function _storefront_checkout_run()
