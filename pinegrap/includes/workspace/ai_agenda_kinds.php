@@ -651,7 +651,8 @@ function ws_change_write_booking($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The booking could not be saved.'), 'id' => 0);
         }
 
-        pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+        pg_booking_agenda_audit('create', $written['id'], array(), pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . (int) $written['id'] . "'")));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
     }
