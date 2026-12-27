@@ -25,7 +25,7 @@ module: designer_ai_design
 - A page of another design named alone does not open it: the person names the design.
 
 ## What does the card say?
-- Worked out when the proposal is made and kept in its `steps` (`design`), no column: "Used in the design X, not in the one that is open" beside the page count; "Used in the designs X, Y" for a component both show; "In the design X, not in the one that is open" for a page. The Studio's card and the Workspace's show it.
+- Worked out when the proposal is made and kept in its `steps` (`design`), no column: "Used in the design X, not in the one that is open" beside the page count; "Used in the designs X, Y" for a component both show; "In the design X, not in the one that is open" for a page. The Studio's card, the Workspace's (a line under its head) and the panel conversation's show it.
 
 ## What does it cost?
 - `pg_design_ai_placing_rows()` reads the stored trees a row at a time and keeps the component ids alone: 2 queries (pages, components). The reference match in SQL took 4.6 s on 119 pages. A read that breaks off ends the request, or an unread component would pass for one no design shows.

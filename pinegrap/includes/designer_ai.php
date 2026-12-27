@@ -5977,9 +5977,11 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
 
         $item['asker'] = $name($row['requested_by']);
         $item['decider'] = $name($row['decided_by']);
-        // A page deleted or put in the Recycle Bin since: nothing to open,
-        // apply or take back; the card says so.
-        $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_page((int) $row['page_id']);
+        // A page deleted or put in the Recycle Bin since, or a shared
+        // component deleted: nothing to open, apply or take back; the card
+        // says so.
+        $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_proposal_target($row);
+        $item = array_merge($item, pg_design_ai_ws_component_told($item));
         $item['can_open'] = !$item['gone'] && $designer && ($item['style_id'] > 0) && in_array($item['status'], array('pending', 'applied'), true);
         $item['can_apply'] = !$item['gone'] && $designer && $asker && ($item['status'] === 'pending');
         $item['can_dismiss'] = $designer && $asker && in_array($item['status'], array('pending', 'stale'), true);
@@ -5993,6 +5995,27 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
     }
 
     return $out;
+}
+
+/**
+ * What a channel's card says of a shared component in words of its own: on
+ * how many pages it shows, and that it is gone. Both empty for a page. Pure.
+ *
+ * @param array $item a proposal as pg_design_ai_proposal_present() gives it
+ * @return array pages_told, gone_told
+ */
+function pg_design_ai_ws_component_told($item)
+{
+    if ((int) ($item['component_id'] ?? 0) <= 0) {
+        return array('pages_told' => '', 'gone_told' => '');
+    }
+
+    $pages = (int) ($item['component_pages'] ?? 0);
+
+    return array(
+        'pages_told' => ($pages === 1) ? lang('on 1 page') : str_replace('{n}', (string) $pages, lang('on {n} pages')),
+        'gone_told'  => lang('The shared component was not found.'),
+    );
 }
 
 /**
