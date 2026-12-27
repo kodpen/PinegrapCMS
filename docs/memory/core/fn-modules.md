@@ -730,7 +730,7 @@ description: Generated from the module field of the memory files: each includes/
 - `offline_payment_offer`: [[checkout-page-no-longer]], [[offline-payment-offered]]
 - `older_waiting`: [[dashboard-older-waiting]]
 - `open_cart_tax`: [[open-cart-tax-switches]]
-- `ops_alerts`: [[certificate-chain-key-check]], [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-hunt]], [[ops-alerts-status-chip]], [[ops-alerts-wording]], [[post-quantum-key-exchange-check]]
+- `ops_alerts`: [[certificate-chain-key-check]], [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-hunt]], [[ops-alerts-status-chip]], [[ops-alerts-wording]], [[post-quantum-key-exchange-check]], [[site-keeper-report]]
 - `opt_in_confirmation`: [[opt-in-follows-confirmation]]
 - `order_access_account`: [[bought-access-shown]], [[bought-not-shipped-hunt]], [[counter-sale-order-history]], [[magazine-for-subscribers-hunt]], [[order-access-account]], [[order-access-after-sale]], [[order-receipt-membership-and-renewal]], [[software-licences-year-hunt]]
 - `order_access_paid`: [[access-opens-when-paid]], [[contact-group-joins-when-paid]]
