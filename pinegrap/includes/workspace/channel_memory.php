@@ -1636,7 +1636,7 @@ function ws_memory_sweep($limit = 500)
         return 0;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
     ws_memory_records_sweep(time());
 
     $ids = array_map('intval', (array) db_values("SELECT m.id FROM ws_channel_memory m
