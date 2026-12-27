@@ -1,0 +1,4 @@
+# assets/js/workspace_agent_door.min.js
+
+assets/js/pg_assistant_ask.js
+assets/js/workspace_agent_door.js

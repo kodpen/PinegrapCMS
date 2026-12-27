@@ -8539,7 +8539,7 @@ function api_error_catalogue() {
 		'https_required'           => array(403, 'The site refuses API calls over plain HTTP.'),
 		'ip_not_allowed'           => array(403, 'The address the call came from is not on the application allow list.'),
 		'address_blocked'          => array(403, 'The firewall refused the address the call came from.'),
-		'security_test_required'   => array(403, 'An agent sets its own door only after it has passed the site\'s security test. Until then a person sets it.'),
+		'security_test_required'   => array(403, 'An agent sets its own door only while it holds a passed security test. An administrator starts the test in the agent\'s drawer, or sets the door there.'),
 		'forbidden'                => array(403, 'The call is not allowed for a reason the other codes do not cover.'),
 
 		'not_found'                => array(404, 'No record with that id.'),
