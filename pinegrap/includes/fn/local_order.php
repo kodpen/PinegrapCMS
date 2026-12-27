@@ -394,7 +394,7 @@ function pg_local_order_customer_read($contact_id, $account_id, $separate = fals
     $match_id = 0;
 
     if ($contact_id > 0) {
-        $contact = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
+        $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1");
         if ($contact) {
             $name = pg_contact_heading_name($contact);
             $label = pg_contact_heading_name(array_merge($contact, array('email_address' => '')));
