@@ -226,6 +226,7 @@ function test_assistant_screen_look_column_sends()
 	pg_assert_contains('syncing.look = opts.look() || "";', $talk);
 	pg_assert_contains('later(lookWanted);', $talk);
 
-	$panel = assistant_screen_look_test_source('assets/js/pg_assistant_panel.js');
-	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $panel);
+	$switch = assistant_screen_look_test_source('assets/js/pg_assistant_watch_switch.js');
+	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $switch);
+	pg_assert_contains('look: watch.look', assistant_screen_look_test_source('assets/js/pg_assistant_panel.js'));
 }

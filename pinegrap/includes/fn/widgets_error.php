@@ -68,7 +68,7 @@ function pg_sw_error_page_id()
     // no designed page can carry a widget.
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $page_id;
     $public = function ($folder_id) {
-        return get_access_control_type($folder_id) === 'public';
+        return !pg_page_is_draft($folder_id) && (get_access_control_type($folder_id) === 'public');
     };
     $page_id = pg_sw_error_page_pick(pg_sw_widget_pages('error_page'), $public, pg_sw_home_style_id());
     return $page_id;

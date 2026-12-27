@@ -1465,11 +1465,14 @@ function pg_picture_tr_server_layout($layer, $can)
  * @param callable|null $clips with $frames, the reader of a video clip's
  *                    frames (pg_image_draw_film()); without it a clip is
  *                    left to a browser
+ * @param callable|null $picture a picture layer's address => its local path,
+ *                    '' to leave the document to a browser
+ *                    (pg_picture_tr_server_picture()); a still's alone
  * @return array error ('' | kind | motion | untranslated | a plan's
  *               error), plan, fit (1 when a text did not fit at the
  *               smallest size)
  */
-function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null, $frames = false, $clips = null)
+function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = null, $frames = false, $clips = null, $picture = null)
 {
     $none = array('error' => 'kind', 'plan' => null, 'fit' => 0);
 
@@ -1505,9 +1508,29 @@ function pg_picture_tr_server_plan($doc, $texts, $can, $until = 0.0, $code = nul
         return array('error' => ($why !== '') ? $why : 'text') + $none;
     }
 
-    $plan = $frames ? pg_image_draw_film($fitted['doc'], $can, $until, $clips) : pg_image_draw_plan($fitted['doc'], $can, null, $until);
+    $plan = $frames ? pg_image_draw_film($fitted['doc'], $can, $until, $clips) : pg_image_draw_plan($fitted['doc'], $can, $picture, $until);
 
     return array('error' => $plan['error'], 'plan' => $plan, 'fit' => $fitted['fit']);
+}
+
+/**
+ * The local path of a picture layer's file, when the address names a
+ * picture of this site every visitor may open: asked at each drawing, as a
+ * folder is closed at any time. '' for any other, which leaves the document
+ * to a browser: a closed file, one that is gone, an SVG, another site's
+ * picture. Nothing is fetched from an address.
+ *
+ * @param string $src the layer's
+ * @return string
+ */
+function pg_picture_tr_server_picture($src)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
+    $name = pg_picture_tr_url_name($src, defined('PATH') ? PATH : '/', pg_picture_tr_hosts());
+    $id = ($name !== '') ? (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "' LIMIT 1") : 0;
+
+    return (($id > 0) && pg_file_open_to_everyone($id)) ? (string) pg_file_local_copy($id) : '';
 }
 
 /**
@@ -1555,7 +1578,7 @@ function pg_picture_tr_server_draw_row($row, $can, $until, $fonts = 0.0)
 
     $texts = pg_picture_tr_language_texts($file_id, $language);
     $stamp = pg_picture_tr_stamp($file_id, $language, $live['hash'], $texts);
-    $drawn = pg_picture_tr_server_plan($live['doc'], $texts, $can, $until, $language);
+    $drawn = pg_picture_tr_server_plan($live['doc'], $texts, $can, $until, $language, false, null, 'pg_picture_tr_server_picture');
 
     if ($drawn['error'] !== '') {
         return $drawn['error'];

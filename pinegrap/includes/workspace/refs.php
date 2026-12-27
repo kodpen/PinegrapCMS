@@ -765,7 +765,7 @@ function ws_record_search_scope($kind, $reader)
                 . pg_volunteer_doc_files_sql('files.name');
 
         case 'form':
-            return $folder('page.page_folder');
+            return ($role >= 3) ? ' AND ' . pg_page_judged_folder_sql($reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) $reader['id'])) : '';
 
         case 'user_account':
             return pg_panel_search_scope_sql('user_role', $role, 'user.user_role');
@@ -2591,7 +2591,7 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['form'])) {
-        $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name,
+        $rows = (array) db_items("SELECT f.id, f.page_id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name,
                 (SELECT title_data.data " . ws_form_title_from_sql('f.id') . " LIMIT 1) AS title
             FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
@@ -2599,12 +2599,13 @@ function ws_refs_resolve($viewer, $tokens)
             WHERE f.id IN (" . $in('form') . ")");
 
         $opened = array();
+        $judged = ((int) $viewer['role'] >= 3) ? pg_page_draft_judged_folders() : array();
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
         $tickets = pg_order_made_states(array_column($rows, 'id'));
 
         foreach ($rows as $row) {
-            if ($viewer['forms'] && $folder_open($row['page_folder'])) {
+            if ($viewer['forms'] && $folder_open($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
                 $name = ((string) $row['form_name'] !== '') ? $row['form_name'] : lang('Form');
 
                 list($label, $code) = ws_form_ref_name($name, $row['reference_code'], $row['title']);

@@ -24,7 +24,7 @@ module: accounting_sync_xero
 - Item: pairing `item` (remote_id ItemID, sync_token the code), else `GET /Items?where=Code=="…"`, else made, not tracked as stock. Code is the SKU (`products.name`) when it fits 30 characters, else `pg-<product id>`. Shipping and surcharge lines have no item.
 
 ## What keeps a retry from booking twice?
-- Every write carries `Idempotency-Key` from `pg_accounting_sync_key($row, operation)`: `create`, `void`, `contact`, `item-<id>`, `payout`, `gift-card`, `create-<id>` (`accounting-sync-erp-receipt.md`). Kept 6 minutes by Xero; then pairings and remote_id stop a repeat.
+- Every write carries `Idempotency-Key` from `pg_accounting_sync_key($row, operation)`: `create`, `void`, `contact`, `item-<id>`, `payout`, `gift-card`, `create-<id>` (`accounting-sync-erp-receipt.md`). Kept 6 minutes by Xero; a later try looks first: `xero-late-retry.md`.
 - A refund's credit note id is written to the row (`remote_id`) as soon as it is made; the payout's PaymentID is kept as `sync_token`, so a retry after a failed payout pays out only.
 
 ## How are Xero's limits kept?

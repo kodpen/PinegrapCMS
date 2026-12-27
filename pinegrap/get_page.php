@@ -177,7 +177,8 @@ if (isset($_GET['page']) && $_GET['page'])
 				$form_list_view = db_item("SELECT
                             form_list_view_pages.custom_form_page_id,
                             form_item_view_page.page_name AS form_item_view_page_name,
-                            form_item_view_page.page_folder AS form_item_view_page_folder
+                            form_item_view_page.page_folder AS form_item_view_page_folder,
+                            form_list_view_pages.form_item_view_page_id
                         FROM form_list_view_pages
                         LEFT JOIN page AS form_item_view_page ON form_list_view_pages.form_item_view_page_id = form_item_view_page.page_id
                         WHERE
@@ -204,7 +205,7 @@ if (isset($_GET['page']) && $_GET['page'])
 					// the page that shows it: never drawn at the old name.
 					if (((string) $_GET['r'] === '') && function_exists('pg_record_old_address_record')) {
 						$pg_old_record = pg_record_old_address_record($form_list_view['custom_form_page_id'], $address_name);
-						if ($pg_old_record && ((string) $page_name !== '') && check_view_access($form_list_view['form_item_view_page_folder'], true)) {
+						if ($pg_old_record && ((string) $page_name !== '') && pg_page_view_access($form_list_view['form_item_view_page_id'], $form_list_view['form_item_view_page_folder'], true)) {
 							// A record without a name today is opened by its
 							// code, on the page that shows it.
 							$pg_old_record_page = ((string) $pg_old_record['address_name'] !== '') ? $page_name_before_slash : $page_name;
@@ -337,7 +338,7 @@ if (function_exists('waf_ai_fetch_page')) {
 }
 // Determine if user has edit access to page.
 // We will use this in several places below.
-if (check_edit_access($folder_id) == true)
+if (pg_page_edit_access($page_id, $folder_id) == true)
 {
 	$edit_access = true;
 }
@@ -382,7 +383,7 @@ case 'login':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		send_user_to_login_home();
 	}
@@ -400,7 +401,7 @@ case 'registration entrance':
 	// If the user is already logged in and the user does not have edit access to this page,
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		send_user_to_login_home();
 	}
@@ -410,7 +411,7 @@ case 'membership entrance':
 	// then send user to the login home.  We don't want to send users with edit access to the login home,
 	// because we want to allow them to view this page in order to be able to edit it.
 	// An account without a membership stays: it types its member number here.
-	if ((pg_session_signed_in() == true) && (check_edit_access($folder_id) == false))
+	if ((pg_session_signed_in() == true) && ($edit_access == false))
 	{
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_link.php');
 
@@ -487,7 +488,9 @@ case 'form item view':
 	}
 break;
 }
-$access_control_type = get_access_control_type($folder_id);
+// A draft asks for a sign-in whatever the type of the folder it sits in.
+$pg_page_is_draft = pg_page_is_draft($folder_id);
+$access_control_type = $pg_page_is_draft ? 'private' : get_access_control_type($folder_id);
 // do different things depending on access control type of page. On a page
 // in another language (/en/...) every script it sends the visitor to carries
 // that language (pg_tr_script_url()), and a designed sign-in page is that
@@ -511,6 +514,12 @@ case 'private':
 	else
 	{
 		$access_check = check_private_access($folder_id);
+		// Who views a draft follows the folder it is published to.
+		if ($pg_page_is_draft)
+		{
+			$access_check['access'] = pg_page_view_access($page_id, $folder_id);
+			$access_check['expired'] = $access_check['expired'] && !$access_check['access'];
+		}
 		// If the user's private access to this folder has expired, then log activity and output error.
 		if ($access_check['expired'] == true)
 		{
@@ -559,7 +568,7 @@ case 'membership':
 		exit();
 	}
 	// if user does not have edit rights to this folder, then we need to validate membership
-	if (check_edit_access($folder_id) == false)
+	if ($edit_access == false)
 	{
 		// The signed-in account's own membership, as it was loaded by its
 		// user id (initialize_user()), the way get_file.php reads it. An
@@ -1228,7 +1237,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 									// has edit access to custom form.
 									$custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 									// If user has edit access to custom form, then remember that.
-									if (check_edit_access($custom_form_folder_id) == true)
+									if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true)
 									{
 										$edit_custom_form_access = true;
 									}

@@ -79,7 +79,7 @@ if ($page_id != '') {
     // If the user does not have access to modify the folder that the custom form is in,
     // then output an error.  We validate this here, in addition to when we build the pick
     // list, because the custom form can also be passed in the query string or the post.
-    if (check_edit_access($folder_id) == false) {
+    if (!pg_page_edit_access($page_id, $folder_id)) {
         log_activity(lang('access denied to add a submitted form because user does not have access to modify folder that custom form is in'), $_SESSION['sessionusername']);
         output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
@@ -129,7 +129,7 @@ if ($page_id != '') {
 // the exact same set of fields is displayed and saved.
 $office_use_only_access = (
     ($user['role'] < 3)
-    || (($page_id != '') && (check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+    || (($page_id != '') && pg_page_edit_access($page_id, $folder_id) && ($user['manage_forms'] == TRUE))
 );
 
 if (!$_POST) {

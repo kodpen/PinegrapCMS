@@ -148,7 +148,7 @@ function test_workspace_channel_agents_api_wake_route()
 	pg_assert_same('workspace:write', $route['scope']);
 	pg_assert_true(!empty($route['dry_run']), 'a write rehearses');
 	pg_assert_true(isset($route['mcp']) && ($route['mcp'] === false), 'a person\'s write: no MCP tool');
-	pg_assert_same(array('id', 'agent_id', 'every', 'at', 'off', 'note', 'request'), array_column($route['params'], 'name'), 'the same input as the agent\'s own agent-wake');
+	pg_assert_same(array('id', 'agent_id', 'every', 'at', 'off', 'note', 'request', 'wider'), array_column($route['params'], 'name'), 'the same input as the agent\'s own agent-wake');
 
 	foreach (array('channel_id', 'agent_id', 'message_id', 'handle', 'every', 'next_at', 'note') as $field) {
 		pg_assert_true(array_key_exists($field, $route['returns']), 'declared: ' . $field);

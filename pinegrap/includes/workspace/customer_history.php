@@ -552,7 +552,7 @@ function ws_customer_history_form_rows($viewer, $identity, $before, $limit)
         return array();
     }
 
-    $rows = (array) db_items("SELECT f.id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
+    $rows = (array) db_items("SELECT f.id, f.page_id, f.reference_code, f.submitted_timestamp, f.complete, p.page_folder, c.form_name
         FROM forms f
         LEFT JOIN page p ON p.page_id = f.page_id
         LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
@@ -560,8 +560,10 @@ function ws_customer_history_form_rows($viewer, $identity, $before, $limit)
         ORDER BY f.submitted_timestamp DESC, f.id DESC
         LIMIT " . (max(1, (int) $limit) * 3));
 
+    $judged = $rows ? pg_page_draft_judged_folders() : array();
+
     foreach ($rows as $index => $row) {
-        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) $row['page_folder']);
+        $rows[$index]['open'] = ws_viewer_folder_open($viewer, (int) ($judged[(int) $row['page_id']] ?? $row['page_folder']));
     }
 
     return $rows;

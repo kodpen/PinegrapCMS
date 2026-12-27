@@ -1350,9 +1350,9 @@ function pg_tr_has_column($table, $column)
 
 /**
  * The catalog: every enabled product and product group (the name as the
- * visitor reads it - short_description; name itself is the stock code -
- * descriptions, details, keywords, SEO title and description) and every attribute
- * with its options.
+ * visitor reads it - short_description, and a group's name -
+ * descriptions, details, keywords, SEO title and description) and every
+ * attribute with its options.
  *
  * @return array('owners' => int, 'segments' => int)
  */
@@ -1441,8 +1441,10 @@ function pg_tr_catalog_seo_kinds()
 
 /**
  * The columns of a product or a product group that hold words a visitor
- * reads, in the order the Translations screen lists them. A group has no
- * out of stock message.
+ * reads, in the order the Translations screen lists them. A group's name
+ * is one of them (the tree of groups and the breadcrumb print it); a
+ * product's name is its unique stock code. A group has no out of stock
+ * message.
  *
  * @param string $owner_type product | product_group
  * @return string[]
@@ -1453,6 +1455,8 @@ function pg_tr_catalog_text_fields($owner_type)
 
     if ($owner_type === 'product') {
         $fields[] = 'out_of_stock_message';
+    } else {
+        array_unshift($fields, 'name');
     }
 
     return $fields;
@@ -1491,8 +1495,10 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         return $by_owner;
     }
 
-    // name is the unique stock code of a product and a group; what the
-    // visitor reads as the name is short_description.
+    // A product is shown by its short_description; its name is a unique stock
+    // code and is never offered. A group is shown by both: its card and
+    // heading print short_description (the name where that is empty), the tree
+    // of groups and the breadcrumb print name.
     $tables = array('product' => 'products', 'product_group' => 'product_groups');
 
     if (!isset($tables[$owner_type])) {
@@ -1536,6 +1542,11 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
         foreach ($rows as $row) {
             $position = 0;
             $segments = array();
+
+            // The same words in both boxes are one text.
+            if (isset($row['name'], $row['short_description']) && (pg_tr_normalize($row['name']) === pg_tr_normalize($row['short_description']))) {
+                $row['name'] = '';
+            }
 
             foreach ($fields as $field) {
                 $segments = array_merge($segments, pg_tr_field_segments($field, (string) $row[$field], $position));

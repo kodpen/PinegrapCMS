@@ -253,12 +253,18 @@ function ws_talk_leave_row_may($row, $types = null)
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    if (ws_content_rules_marked($row)) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row)) {
         return false;
     }
 

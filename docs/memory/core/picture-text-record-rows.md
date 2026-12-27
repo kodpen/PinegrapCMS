@@ -1,6 +1,6 @@
 ---
 name: picture-text-record-rows
-description: A saved record, product or product group writes the waiting rows of the pictures in its rich texts and sends their words to translation, as a page save does; which texts are read
+description: A saved record, product or group writes the waiting rows of the pictures in its rich texts and upload fields and sends their words to translation, as a page save does; which texts are read
 module: picture_translation, translate
 ---
 
@@ -14,11 +14,12 @@ module: picture_translation, translate
 
 ## Which texts are read?
 - A record: the rich text areas of the complete record of the form this user saved last (`last_modified_user_id`, stamped by every save), as a caller names the form only. Fields switched out of translation are left out, and so is a form no page draws translated. It is the same read that asks whether a page draws the form (`pg_tr_records_saved_sql()`).
+- Its upload fields too (#22019): a file of Files there that has words, a post's cover, waits from the save on, read by the same query (`file_id`). A file uploaded for the record (`attachment` 1) does not: a language's picture is an ordinary file of the folder, which would open to more people than the upload.
 - A product or group: `full_description` and `details` of an enabled one, taken from the read its translation job made (`pg_picture_tr_item_texts()`); with no job, one read by id.
 - Texts naming no picture of the site ask nothing further.
 
 ## What still waits for the first visit?
-- A picture in a file upload field, a product's own picture (`image_name`), an offer's or a calendar event's text, and the saves the two files above list as not hooked (imports, bulk edits, Workspace changes).
+- A picture uploaded into a record's own upload field, a product's own picture (`image_name`), an offer's or a calendar event's text, and the saves the two files above list as not hooked (imports, bulk edits, a Workspace change that sets no file).
 
 ## Where is it tested?
 - `tests/picture_translation_records_test.php`: both saves on a fake database layer, with "Translate on save" on and off, nobody signed in, no picture.

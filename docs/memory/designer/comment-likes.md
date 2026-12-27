@@ -10,7 +10,7 @@ module: comment_likes
 
 ## Who may like which comment?
 - `pg_comment_like_refusal($facts)` (pure, `includes/fn/comment_likes.php`), in this order: `sign_in` (no account), `not_found` (no comment, a panel reply on no page, or a page or thread the member may not read), `off`, `not_published` (pending or scheduled), `own` (the writer, `created_user_id`); '' = may. Unlike follows the same rule.
-- `pg_comment_like_facts($id)` fills it for the member signed in now: page view access (`check_view_access()`), the thread check a new comment gets (`pg_comment_thread_verify()` with the comment's own thread), page comments on, `liked`, `like_count`.
+- `pg_comment_like_facts($id)` fills it for the member signed in now: page view access (`pg_page_view_access()`), the thread check a new comment gets (`pg_comment_thread_verify()` with the comment's own thread), page comments on, `liked`, `like_count`.
 - `off` unless `pg_comment_likes_page_decision()`: every comments widget the page reaches that draws a thread has the switch on, at least one is there, no classic comments block (`pg_comments_page_facts()['blocks']`) and not a legacy form item view page. Lists of recent comments and the product questions widget are skipped.
 
 ## Which switch turns likes on?

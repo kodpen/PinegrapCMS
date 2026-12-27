@@ -24,7 +24,7 @@ module: assistant_panel
 - A task is a drawer over the page and the column; it changes no width.
 
 ## What differs from the column elsewhere?
-- Its lines carry the place "Workspace" (`data-pg-assistant-place`), which names no screen: no about line and no "Watch my screen". Lines of the panel and of the Workspace stand unfolded in one column (`rows()`).
+- Its lines carry the place "Workspace" (`data-pg-assistant-place`), which names no screen: no about line. "Watch my screen" is there, without the filling of fields (`assistant-screen-workspace.md`). Lines of the panel and of the Workspace stand unfolded in one column (`rows()`).
 
 ## When is a talk read?
 - `assistant_talk_open` (newest page) and an `assistant_talk_sync` that brings lines mark it read (`ws_talk_side_read()`).

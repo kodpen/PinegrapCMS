@@ -462,6 +462,6 @@ function test_workspace_agent_brief_voice_wiring()
 
 	pg_assert_contains('ws_voice_message_brief_lines($asking)', $brief, 'the request');
 	pg_assert_contains("ws_voice_message_brief_lines(\$answered, (int) \$answered['id'])", $brief, 'the message it answers');
-	pg_assert_contains("if ((trim(\$request) !== '') || !empty(\$voice_lines))", $brief, 'a recording without words still gets the request heading');
+	pg_assert_contains("if ((trim(\$request) !== '') || !empty(\$voice_lines) || \$forward_lines)", $brief, 'a recording or a forward without words still gets the request heading');
 	pg_assert_true(strpos($brief, '$voice_lines') < strpos($brief, 'ws_file_group_brief_lines('), 'the words before the files');
 }

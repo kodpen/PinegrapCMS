@@ -300,7 +300,7 @@ function test_workspace_flow_assist_list_registry()
 	$sources = workspace_flow_assist_list_test_source('ws_assist_sources');
 	pg_assert_contains("isset(\$readable['form'])", $sources);
 	pg_assert_contains("isset(\$readable['page'])", $sources);
-	pg_assert_contains('ws_viewer_folder_open($actor, $form[\'page_folder\'])', $sources, 'a form whose page the actor reaches');
+	pg_assert_contains('ws_viewer_folder_open($actor, $judged[(int) $form[\'page_id\']] ?? $form[\'page_folder\'])', $sources, 'a form whose page the actor reaches');
 	pg_assert_contains('pg_recycle_bin_folder_ids()', $sources, 'the Recycle Bin left out');
 	pg_assert_same(2, substr_count($sources, 'ws_assist_source_sql(array('), 'every row made by one maker');
 

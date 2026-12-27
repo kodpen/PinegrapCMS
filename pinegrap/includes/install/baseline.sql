@@ -8847,6 +8847,24 @@ CREATE TABLE `ws_share_links` (
   KEY `idx_channel` (`channel_id`),
   KEY `idx_item` (`kind`,`item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `ws_site_keepers` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `living` tinyint(3) unsigned DEFAULT 1,
+  `state` varchar(16) NOT NULL DEFAULT 'set_up',
+  `assistant` varchar(16) NOT NULL DEFAULT '',
+  `permission` mediumtext DEFAULT NULL,
+  `share` tinyint(3) unsigned NOT NULL DEFAULT 30,
+  `report` text DEFAULT NULL,
+  `allowed_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `allowed_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `ended_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_living` (`living`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_standing_leaves` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,

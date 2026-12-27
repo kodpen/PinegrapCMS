@@ -1810,7 +1810,7 @@ function ws_assist_start($row, $asker)
     // The site's own rules for what visitors read; apart from $brief, whose
     // records may be proposed for (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
-    $rules = ws_content_rules_start($instruction);
+    $rules = ws_content_rules_start($instruction, 'job');
 
     $state = array(
         'messages'    => array(
@@ -2346,7 +2346,7 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
 
-    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change)
+    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)
         || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
     }

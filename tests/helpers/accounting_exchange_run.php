@@ -14,6 +14,14 @@
  *   array('set', table, id, columns)
  *   array('changed', order id)           a cancellation or a restore
  *   array('lose', call, n)               the answer to the nth such write is lost
+ *   array('forget')                      the service's keys run out
+ *   array('refuse_read', status)         the next reading is refused
+ *   array('typed', fields, total, false) an invoice typed into the books by hand;
+ *                                        with false one the same app made
+ *   array('undone', kind)                the last such document voided by hand
+ *   array('erp', id, kind, columns, lines)  an ERP invoice (kind sale or refund), queued
+ *   array('erp_cancel', id, kind)        cancelled, its row put back
+ *   array('again')                       Try again on every failed or waiting row
  *   array('run')                         one pass of the queue
  *   array('books')                       what the books say now
  *   array('rates')                       the rates the Connections page asks for
@@ -55,6 +63,7 @@ foreach (array(
 	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER',
 	'order_return_items' => 'return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 	'order_refunds' => 'id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type, notes, created_at',
+	'erp_accounts' => 'id INTEGER PRIMARY KEY, title, email',
 	'accounting_sync' => 'id INTEGER PRIMARY KEY, service, company, kind, local_table, local_id INTEGER, remote_id DEFAULT \'\', sync_token DEFAULT \'\', status, last_error DEFAULT \'\','
 		. ' attempts INTEGER DEFAULT 0, next_try_at, created_at, updated_at, sent_at, UNIQUE (service, company, kind, local_table, local_id)',
 ) as $table => $columns) {
@@ -88,6 +97,8 @@ function pg_accounting_sync_order_currency($order, $base) { return 'USD'; }
 function pg_order_money_step($order) { return 1; }
 function erp_base_currency() { return 'USD'; }
 
+function pg_accounting_sync_xero_erp_invoice($id) { return $GLOBALS['erp'][$id] ?? null; }
+
 function pg_accounting_sync_xero_order($order_id)
 {
 	$order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -111,11 +122,12 @@ foreach (array('accounting_sync', 'accounting_sync_xero', 'accounting_sync_quick
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
 	$source = str_replace(array('mysqli_fetch_assoc($result)', 'mysqli_affected_rows(db::$con)'), array('$result->fetch(PDO::FETCH_ASSOC)', '$result->rowCount()'), $source);
 	$source = preg_replace("#^\s*require_once\(PG_FUNCTIONS_DIR \. '/includes/fn/accounting_sync\w*\.php'\);$#m", '', $source);
-	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|order_currency|xero_order))\(#m', 'function own_$1(', $source));
+	eval('?>' . preg_replace('#^function (pg_accounting_sync_(target|order_currency|xero_order|xero_erp_invoice))\(#m', 'function own_$1(', $source));
 }
 
 $books = new books_stand_in();
 $lines = array();
+$erp = array();
 $target = array('service' => $service, 'company' => 'org');
 $context = array('target' => $target, 'connection_id' => 1, 'tenant_id' => 'org', 'environment' => 'production', 'realm_id' => '99', 'us' => true,
 	'accounts' => array('income' => array('id' => 'income'), 'clearing' => array('id' => 'clearing'), 'bank' => array('id' => 'bank'), 'gift_card' => array('id' => 'cards')));
@@ -165,6 +177,31 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 			$books->lost = $id;
 			$books->lost_after = $step[2] ?? 1;
 			break;
+		case 'forget':
+			$books->forget();
+			break;
+		case 'refuse_read':
+			$books->read_refused = $id;
+			break;
+		case 'typed':
+			$books->typed($id, $step[2], $step[3] ?? true);
+			break;
+		case 'undone':
+			$books->undone($id);
+			break;
+		case 'erp':
+			$erp[$id] = array('invoice' => $step[3] + array('id' => $id, 'status' => 'issued', 'order_id' => 0, 'account_id' => 4, 'account_title' => 'Shop', 'account_email' => '-',
+				'issue_date' => '2026-01-02', 'due_date' => '0000-00-00', 'currency' => 'USD'), 'lines' => $step[4]);
+			pg_accounting_sync_write($target, $step[2], 'erp_invoices', $id);
+			break;
+		case 'erp_cancel':
+			$erp[$id]['invoice']['status'] = 'cancelled';
+			pg_accounting_sync_again($target, $step[2], 'erp_invoices', $id);
+			db_q("UPDATE accounting_sync SET updated_at = created_at + 60 WHERE local_table = 'erp_invoices'");
+			break;
+		case 'again':
+			db_q("UPDATE accounting_sync SET status = 'waiting', attempts = 0, updated_at = created_at + 60 WHERE status IN ('waiting', 'failed')");
+			break;
 		case 'rates':
 			$out[] = $GLOBALS['rates_asked'] = pg_accounting_sync_exchange_first_ids(array_column(db_items("SELECT local_id FROM accounting_sync WHERE kind = 'refund' AND local_table = 'orders'"), 'local_id'));
 			break;
@@ -183,7 +220,9 @@ foreach (json_decode((string) $argv[2], true) as $step) {
 					return array('type' => $record['type'], 'total' => $record['total'], 'tax' => $record['tax'], 'lines' => $record['lines'], 'text' => $record['text']);
 				}, $live)),
 				'rows' => array_column(db_items("SELECT kind || ' ' || local_table || ' ' || local_id AS name, status || ' ' || last_error AS state FROM accounting_sync WHERE status IS NOT NULL AND kind IN ('sale', 'payment', 'refund')"), 'state', 'name'),
-				'lost' => ($books->lost === ''), 'calls' => $books->calls);
+				'lost' => ($books->lost === ''), 'calls' => $books->calls, 'lists' => $books->lists,
+				'payments' => array_values(array_map(function ($record) { return $record['total']; }, array_filter($books->records, function ($record) { return $record['live'] && ($record['type'] === 'Payment'); }))),
+				'references' => array_values(array_map(function ($record) { return $record['fields']['Reference'] ?? ''; }, $live)));
 			break;
 	}
 }

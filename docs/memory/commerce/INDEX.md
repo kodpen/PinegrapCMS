@@ -446,6 +446,7 @@
 - event-tickets-waiting-list-requests.md: The event waiting list's request (who may ask, the line, the answers) and the mail when a place frees (pg_stock_notify_event_freed(), claim, queue)
 - event-tickets-waiting-list.md: Event tickets TK4: a cancelled order's places back (tickets on), taken again on restore; the waiting list of a full date in stock_notify (11.0.248), its line, request, send and the product/event split [decision: here]
 - event-tickets.md: Event tickets, start here: QR ticket per place, door check-in, places back on cancel, waiting list; which file holds what, T1 to T15 with PRs, decisions, left out [decision: decisions-made-product-64.md, decisions-made-schema-25.md, decisions-made-schema-29.md, decisions-made-schema-30.md]
+- event-visitors-by-kind.md: The report Visitors by kind (Calendars): pieces sold, refunded and people checked in by kind for a month of visits, which month a piece counts in, a series, the rights, CSV and API
 - exchange-rates-update.md: Update Exchange Rates (button and scheduled job) writes one Site Log line with the count, and a success notice only when a rate was written
 - explorer-handlers-hunt.md: The bug hunt of the File Manager's short link and folder settings handlers (2026-12-10, #14815): the two faults fixed, what was read clean, what was left open
 - express-order-bundle-part-forms.md: Both Express Orders ask the product forms of a set's parts: where each form is drawn, how often, which posted field is taken, how an answer keeps its part, what it costs
@@ -743,6 +744,7 @@
 - order-follows-counts.md: What a cancel or a return takes back from an exchange order or an order sent again (Send again), and which figures leave such an order out as no new sale: the one function and its SQL twin
 - order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left
 - order-form-posted-quantity.md: The order form's drop-down layout refuses quantity 0; a donation falls back to the default quantity
+- order-form-share-picture.md: Where the share picture (og:image) of an Order Form page comes from: the product group of the drawn form, else of the page's own settings; the same reading for a Catalog page without its region
 - order-gift-card-owed.md: The gift card part an order owes back is what the cards gave (applied_gift_cards.amount) less gift card returns, never gift_card_discount; pg_order_gift_card_owed*() and the ERP settlement (#10260)
 - order-history-next-page-notice.md: Which form carries the Reorder / Retrieve notice of the order history to the retrieve order next page, a designer page with a cart or express order widget included (pg_order_history_notice_form())
 - order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589) [decision: here]

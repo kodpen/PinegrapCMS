@@ -2050,7 +2050,7 @@ function _pg_acct_staff_url($staff_page_id)
     if (!is_array($staff) || (string)$staff['page_name'] === '') return '';
     if (function_exists('pg_recycle_bin_folder_ids')
         && in_array((int)$staff['page_folder'], array_map('intval', (array)pg_recycle_bin_folder_ids()), true)) return '';
-    if (!pg_preview_as_view_access($staff['page_folder'])) return '';
+    if (!pg_preview_as_page_view_access($staff_page_id, $staff['page_folder'])) return '';
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$staff['page_name']);
 }
 
@@ -2462,7 +2462,7 @@ function pg_acct_part($section)
     if ($section === 'bookings') {
         $item = pg_sw_part_el('div', 'list-group-item', lang('Booking'), array(), array(
             pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', lang('Heading'), array(), array(
-                $bound('span', 'fw-semibold', lang('Service'), '__booking_service'),
+                $bound('span', 'fw-semibold', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), '__booking_service'),
                 $bound('span', 'badge text-bg-warning', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'warning')),
                 $bound('span', 'badge text-bg-success', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'success')),
                 $bound('span', 'badge text-bg-secondary', lang('Status'), '__booking_status_label', $when('__booking_tone', 'eq', 'secondary')),

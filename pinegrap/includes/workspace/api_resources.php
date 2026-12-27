@@ -35,14 +35,20 @@ define('WS_API_FILE_CONTENT_MAX', 1048576);
  */
 function ws_api_viewer()
 {
-    static $viewer = null;
+    static $viewers = array();
 
-    if ($viewer === null) {
-        $app = api_current_app();
+    // By person: a write of Claude's is rehearsed as the one who asked
+    // (ws_api_claude_asker_stop()).
+    $owner = (array) (api_current_app()['owner'] ?? array());
+    $key = (int) ($owner['id'] ?? 0);
+
+    if (!isset($viewers[$key])) {
         // Records are named by the application's scopes, not by its owner's
         // rights alone (change_scopes.php).
-        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
+        $viewers[$key] = ws_api_reader(ws_viewer($owner));
     }
+
+    $viewer = $viewers[$key];
 
     if (!$viewer['member']) {
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
@@ -1628,17 +1634,7 @@ function ws_api_message_schema()
         'table_card'     => 'WorkspaceMessageTableCard?',
         'checks'         => 'WorkspaceMessageCheck[]',
         'mail'           => 'WorkspaceMessageMail?',
-        'forwards'       => array(array(
-            'source_message_id'   => 'integer?',
-            'source_channel_id'   => 'integer?',
-            'source_channel_name' => 'string?',
-            'can_open'            => 'boolean',
-            'sender'              => 'WorkspaceMessageSender?',
-            'outside'             => 'boolean',
-            'text'                => 'string',
-            'file_name'           => 'string',
-            'created_at'          => 'datetime?',
-        )),
+        'forwards'       => array(ws_api_message_forward_schema()),
         'via'         => 'WorkspaceMessageVia?',
         'link_preview'   => 'WorkspaceMessageLinkPreview?',
         'feedback'       => 'WorkspaceMessageFeedback?',
@@ -1939,6 +1935,9 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         return array();
     }
 
+    // The copy of a change's decision names its record as the decision does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $rows = isset($viewer['record_scopes']) ? ws_forward_told_as_read($viewer, $rows) : $rows;
     $tokens = array();
     $senders = array();
     $sources = array();
@@ -1981,15 +1980,6 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
-        // The copy of a change's decision names its record as the decision does.
-        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
-        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
-
-        if ($read[0] !== $read[1]) {
-            $words['text'] = $read[1];
-            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
-        }
-
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2035,6 +2025,22 @@ function ws_api_message_forward_item($row, $channel, $alive, $sender, $text)
         'text'                => (string) $text,
         'file_name'           => (string) $row['file_name'],
         'created_at'          => api_time($row['source_created_at']),
+    );
+}
+
+// What ws_api_message_forward_item() returns.
+function ws_api_message_forward_schema()
+{
+    return array(
+        'source_message_id'   => 'integer?',
+        'source_channel_id'   => 'integer?',
+        'source_channel_name' => 'string?',
+        'can_open'            => 'boolean',
+        'sender'              => 'WorkspaceMessageSender?',
+        'outside'             => 'boolean',
+        'text'                => 'string',
+        'file_name'           => 'string',
+        'created_at'          => 'datetime?',
     );
 }
 
@@ -7926,6 +7932,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
     if (($type === 'scheduled') || ($type === 'flow')) {
         foreach ((array) ($entry['fields'] ?? array()) as $item) {
             $out[] = array('name' => (string) $item['name'], 'label' => (string) $item['label'], 'from_shown' => null, 'to_shown' => (string) $item['to']);
+        }
+
+        return $out;
+    }
+
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        foreach (ws_erp_payment_told($fields) as $item) {
+            $out[] = array('name' => $item['name'], 'label' => $item['label'], 'from_shown' => null, 'to_shown' => $item['to']);
         }
 
         return $out;

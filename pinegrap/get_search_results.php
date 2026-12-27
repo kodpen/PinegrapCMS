@@ -126,6 +126,9 @@ function get_search_results($properties) {
             $catalog_items = pg_shop_rows_pictures($catalog_items);
         }
 
+        // Who may view each page found below.
+        $may_view = pg_page_view_checker(true);
+
         // If the search type is simple, then get results in that way.
         if (SEARCH_TYPE == 'simple') {
 
@@ -160,7 +163,7 @@ function get_search_results($properties) {
             foreach ($featured_items as $key => $item) {
                 // If the visitor does not have view access to the page,
                 // then remove page from the array and continue to next one.
-                if (!check_view_access($item['folder_id'], true)) {
+                if (!$may_view($key, $item['folder_id'])) {
                     unset($featured_items[$key]);
                     continue;
                 }
@@ -192,7 +195,7 @@ function get_search_results($properties) {
                 // only understood "private" folders, so the name, title and description of a
                 // page in a membership folder were published to a visitor who is not a
                 // member.
-                if (check_view_access($row['page_folder'], true)) {
+                if ($may_view($row['page_id'], $row['page_folder'])) {
                     // store page name and title
                     $pages_info[$row['page_id']] = array(
                         'name' => $row['page_name'],
@@ -231,7 +234,7 @@ function get_search_results($properties) {
                 $page_meta_description = $row['page_meta_description'];
 
                 // Same access check as the two result sets above.
-                if (check_view_access($page_folder, true)) {
+                if ($may_view($this_page_id, $page_folder)) {
                     // if this page is not already in the primary or pages arrays then add it
                     if ((array_key_exists($this_page_id, $featured_items) == FALSE) && (array_key_exists($this_page_id, $pages) == FALSE)) {
                         // store page name and title
@@ -287,7 +290,7 @@ function get_search_results($properties) {
                 // Testing for private folders alone let comments on membership
                 // pages count towards the ranking, which told an anonymous
                 // visitor whether a word appears in them.
-                if (check_view_access($comment['page_folder'], true)) {
+                if ($may_view($comment['page_id'], $comment['page_folder'])) {
                     // increment rating depending on how many times the query is found (case-insensitive)
                     $increment_value = mb_substr_count(mb_strtolower($comment['name']), mb_strtolower($query));
                     $increment_value = $increment_value + mb_substr_count(mb_strtolower($comment['message']), mb_strtolower($query));
@@ -352,6 +355,18 @@ function get_search_results($properties) {
                     (USER_LOGGED_IN == false)
                     || (USER_ROLE == 3)
                 ) {
+                    // Who may view a draft is asked page by page.
+                    $draft_folder_id = pg_page_draft_folder_id(false);
+                    $viewable_drafts = array();
+
+                    if (($draft_folder_id > 0) && USER_LOGGED_IN && in_array($draft_folder_id, $folders)) {
+                        foreach (db_items("SELECT page_id FROM page WHERE page_folder = '$draft_folder_id'") as $draft) {
+                            if ($may_view($draft['page_id'], $draft_folder_id)) {
+                                $viewable_drafts[] = (int) $draft['page_id'];
+                            }
+                        }
+                    }
+
                     // Loop through folders in order to remove ones that visitor does not have access to.
                     foreach ($folders as $key => $folder_id) {
                         if (check_view_access($folder_id, $always_grant_access_for_registration_and_guest = true) == false) {
@@ -378,6 +393,14 @@ function get_search_results($properties) {
                     }
 
                     $sql_where_folders .= "(search_items.folder_id = '" . $folder_id . "')";
+
+                    if (isset($draft_folder_id) && ($folder_id == $draft_folder_id)) {
+                        $sql_where_folders .= " AND (search_items.page_id = 0)";
+                    }
+                }
+
+                if (!empty($viewable_drafts)) {
+                    $sql_where_folders .= " OR ((search_items.folder_id = '$draft_folder_id') AND (search_items.page_id IN (" . implode(', ', $viewable_drafts) . ")))";
                 }
 
                 $sql_where_folders .= ")";

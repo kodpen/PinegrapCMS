@@ -1,0 +1,970 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's plan: one entry a duty, saying what the duty
+ * reads, changes, wakes on and reports. It is made of the parts of the
+ * "Complete with an assistant" flow box (assist_areas.php, assist_outside.php),
+ * the change catalogue (ws_change_types()) and the scheduler's rules, and
+ * holds no list of its own of any of them. This file is the plan's shape, the
+ * check of an assistant's answer against the site's lists, the cut to what
+ * the person who allows it holds, the estimate, and the difference of two
+ * plans. What a plan does not name is not allowed: a missing area is off, a
+ * kind of record outside the areas is not read.
+ *
+ * Nothing here reads the database or the clock; site_keeper_plan_ask.php
+ * asks the assistant and reads the site's lists. A caller loads this file
+ * itself.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The shape of a plan; one of another version is no plan. */
+define('WS_KEEPER_PLAN_VERSION', 1);
+
+/** What a plan and an entry hold at most. */
+define('WS_KEEPER_DUTIES_MAX', 20);
+define('WS_KEEPER_DUTY_TEXT_MAX', 4000);
+define('WS_KEEPER_WAKES_MAX', 3);
+define('WS_KEEPER_CANNOT_MAX', 5);
+define('WS_KEEPER_NOTES_MAX', 60);
+
+/** Tokens a run: the least counted, and the guess when the assistant gives none (the most is the box's). */
+define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
+define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
+
+/** Runs a day an event is counted for when the assistant gives none, and the most. */
+define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
+define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
+
+/**
+ * May a keeper delete records of a kind, once the permission names it? Only
+ * the site's own keeper (Pinegrap AI, a model assistant), never an outside
+ * agent, and only what goes to the Recycle Bin: a deletion for good is
+ * refused for everybody. Asked again at a run, as a site may lose its bin.
+ *
+ * @param string        $assistant ai, model:<id>, or an outside one
+ * @param string        $type
+ * @param callable|null $bin_of    ws_change_bin_of() by default
+ * @return bool
+ */
+function ws_keeper_may_delete($assistant, $type, $bin_of = null)
+{
+    if (!preg_match('/^(ai|model:[1-9][0-9]*)$/', (string) $assistant)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+    return call_user_func($bin_of ?? 'ws_change_bin_of', (string) $type) === 'site';
+}
+
+/**
+ * What no permission ever holds, by topic, with its words. Pure but for
+ * lang().
+ *
+ * @return array topic => label
+ */
+function ws_keeper_never_topics()
+{
+    return array(
+        'keeper'   => lang('The keeper\'s own permission, share, report addresses and security test'),
+        'people'   => lang('People\'s accounts, roles and rights'),
+        'secrets'  => lang('Keys, secrets and passwords'),
+        'licence'  => lang('The licence'),
+        'settings' => lang('Site settings, the firewall and security'),
+        'updates'  => lang('Software updates'),
+        'backups'  => lang('Backups'),
+        'sites'    => lang('Another site'),
+        'deletion' => lang('A deletion for good, and any deletion by an outside agent'),
+        'payments' => lang('Buying or paying outside the site'),
+    );
+}
+
+/**
+ * The topic of ws_keeper_never_topics() a kind of record falls under, '' for
+ * none. Pure.
+ *
+ * @param string $type
+ * @return string
+ */
+function ws_keeper_never_of($type)
+{
+    $kinds = array('user' => 'people', 'user_account' => 'people', 'setting' => 'settings');
+
+    return $kinds[(string) $type] ?? '';
+}
+
+/**
+ * The tier 3 changes a permission may name, read from the areas' kinds and
+ * the catalogue with the tier the job's gate asks (ws_assist_change_tier()):
+ * "product.update.price", or "<kind>.<action>" where the whole action is
+ * tier 3. Left out: what a person decides every time (ws_change_asks_fields(),
+ * a submission's status), a field that holds an e-mail address, since a
+ * keeper adds no recipient, what no permission holds, and a deletion that
+ * ws_keeper_may_delete() refuses. Pure but for the catalogue and the bin.
+ *
+ * @param string        $assistant
+ * @param array|null    $types  ws_change_types()
+ * @param callable|null $bin_of ws_change_bin_of() by default
+ * @return array name => type, action, field, area, label
+ */
+function ws_keeper_tier3_names($assistant, $types = null, $bin_of = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    $types = ($types === null) ? ws_change_types() : $types;
+    $out = array();
+
+    foreach (ws_assist_area_rows() as $area => $row) {
+        foreach ($row['ready'] ? $row['kinds'] : array() as $type => $actions) {
+            if (!isset($types[$type]) || (ws_keeper_never_of($type) !== '')) {
+                continue;
+            }
+
+            $kind = $types[$type];
+
+            if (in_array('delete', (array) $kind['actions'], true) && ws_keeper_may_delete($assistant, $type, $bin_of)) {
+                $actions[] = 'delete';
+            }
+
+            foreach ($actions as $action) {
+                if (ws_assist_change_tier($type, $action, array(), $types) >= WS_TIER_IRREVERSIBLE) {
+                    $out[$type . '.' . $action] = array('type' => $type, 'action' => $action, 'field' => '', 'area' => $area, 'label' => (string) $kind['label'] . (($action === 'delete') ? ' · ' . lang('Delete') : ''));
+                    continue;
+                }
+
+                $fields = (array) ($kind['fields'] ?? array()) + (($action === 'create') ? (array) ($kind['create'] ?? array()) : array());
+
+                foreach ($fields as $field => $spec) {
+                    if ((ws_assist_change_tier($type, $action, array($field), $types) < WS_TIER_IRREVERSIBLE)
+                        || in_array($field, ws_change_asks_fields($type, $types), true) || ws_change_form_waits($type, $action, array($field))
+                        || (strpos((string) $field, 'email') !== false)) {
+                        continue;
+                    }
+
+                    $out[$type . '.' . $action . '.' . $field] = array('type' => $type, 'action' => $action, 'field' => (string) $field, 'area' => $area,
+                        'label' => $kind['label'] . ' · ' . ($spec[2] ?? $field));
+                }
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * How often a duty may wake: the scheduler's rhythms less the single one,
+ * which the keeper sets by itself, and the yearly one. Pure but for the
+ * labels.
+ *
+ * @return string[]
+ */
+function ws_keeper_repeats()
+{
+    return array_values(array_diff(array_keys(ws_scheduled_repeats()), array('none', 'yearly')));
+}
+
+/**
+ * A wake as the plan keeps it, null when it is none: a repeating time (the
+ * scheduler's rule without its first day, which is set as the permission is
+ * given) or something that happens on the site. Pure.
+ *
+ * @param mixed $wake
+ * @return array|null
+ */
+function ws_keeper_wake($wake)
+{
+    $wake = is_array($wake) ? $wake : array();
+    $type = is_string($wake['type'] ?? null) ? $wake['type'] : '';
+    $number = function ($key) use ($wake) {
+        return max(0, ws_scheduled_draft_int($wake[$key] ?? 0));
+    };
+
+    if ($type === 'event') {
+        $event = is_string($wake['event'] ?? null) ? $wake['event'] : '';
+
+        return preg_match('/^[a-z][a-z0-9_.]{0,63}$/', $event) ? array('type' => 'event', 'event' => $event, 'status' => ws_scheduled_draft_line($wake['status'] ?? '', 32),
+            'page_id' => $number('page_id'), 'channel_id' => $number('channel_id')) : null;
+    }
+
+    $repeat = is_string($wake['repeat'] ?? null) ? $wake['repeat'] : '';
+
+    if (($type !== 'at') || !in_array($repeat, ws_keeper_repeats(), true)) {
+        return null;
+    }
+
+    $bounds = array('minutes' => array(WS_SCHEDULED_MIN_MINUTES, 720), 'hourly' => array(1, 24), 'weekly' => array(1, 52), 'workdays' => array(1, 1));
+    $bounds = $bounds[$repeat] ?? array(1, 365);
+    $out = array('type' => 'at', 'repeat' => $repeat, 'every' => max($bounds[0], min($bounds[1], $number('every'))));
+    $steps = in_array($repeat, array('minutes', 'hourly'), true);
+    $out['time'] = ws_scheduled_draft_clock($wake['time'] ?? '', $steps ? '00:00' : '09:00');
+
+    if ($repeat === 'weekly') {
+        $out['days'] = ws_scheduled_draft_days($wake['days'] ?? array()) ?: array(1);
+    } elseif ($repeat === 'monthly') {
+        $out['day'] = max(1, min(31, $number('day')));
+    }
+
+    return $out;
+}
+
+/**
+ * One entry as the plan keeps it: every key there, each value of its kind, a
+ * missing or unknown one the least it can be. Pure.
+ *
+ * @param mixed $duty
+ * @return array
+ */
+function ws_keeper_duty($duty)
+{
+    $duty = is_array($duty) ? $duty : array();
+    $list = function ($key, $max, $length) use ($duty) {
+        $out = array();
+
+        foreach (is_array($duty[$key] ?? null) ? $duty[$key] : array() as $value) {
+            $value = ws_scheduled_draft_line($value, $length);
+
+            if (($value !== '') && !in_array($value, $out, true)) {
+                $out[] = $value;
+            }
+        }
+
+        return array_slice($out, 0, $max);
+    };
+    $key = ws_scheduled_draft_line($duty['key'] ?? '', 32);
+    $out = array(
+        'key'     => preg_match('/^[a-z0-9]+$/', $key) ? $key : '',
+        'ready'   => preg_replace('/[^a-z0-9_]/', '', ws_scheduled_draft_line($duty['ready'] ?? '', 32)),
+        'text'    => ws_scheduled_draft_text($duty['text'] ?? '', WS_KEEPER_DUTY_TEXT_MAX),
+        'name'    => ws_scheduled_draft_line($duty['name'] ?? '', 80),
+        'does'    => ws_scheduled_draft_line($duty['does'] ?? '', 500),
+        'can'     => (($duty['can'] ?? null) === true),
+        'cannot'  => $list('cannot', WS_KEEPER_CANNOT_MAX, 200),
+        'notes'   => array(),
+        'wakes'   => array(),
+        'areas'   => array(),
+        'scope'   => ws_assist_scope_normalize($duty['scope'] ?? null),
+        'publish' => (($duty['publish'] ?? null) === true),
+        'tier3'   => $list('tier3', 100, 120),
+        'reads'   => $list('reads', 50, 32),
+        'because' => array(),
+        'web'     => ws_assist_outside_web_normalize($duty['web'] ?? null),
+        'web_search' => (($duty['web_search'] ?? null) === true),
+        'mcp'     => array(),
+        'report'  => (($duty['report'] ?? '') === 'at_once') ? 'at_once' : 'summary',
+        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_RUN_TOKENS_GUESS)),
+        'guess'      => (($duty['guess'] ?? true) !== false),
+        'events_day' => max(1, min(WS_KEEPER_EVENTS_DAY_MAX, ws_scheduled_draft_int($duty['events_day'] ?? 0) ?: WS_KEEPER_EVENTS_DAY_GUESS)),
+        'runs_day'   => max(0, ws_scheduled_draft_int($duty['runs_day'] ?? 0)),
+        'tokens_day' => max(0, ws_scheduled_draft_int($duty['tokens_day'] ?? 0)),
+        'fits'       => (($duty['fits'] ?? true) !== false),
+    );
+
+    foreach (is_array($duty['wakes'] ?? null) ? $duty['wakes'] : array() as $wake) {
+        $wake = ws_keeper_wake($wake);
+
+        if (($wake !== null) && !in_array($wake, $out['wakes'], true) && (count($out['wakes']) < WS_KEEPER_WAKES_MAX)) {
+            $out['wakes'][] = $wake;
+        }
+    }
+
+    foreach (ws_assist_area_rows() as $area => $row) {
+        $level = is_string($duty['areas'][$area] ?? null) ? $duty['areas'][$area] : 'off';
+
+        if ($row['ready'] && ($level !== 'off') && in_array($level, ws_assist_area_levels($area), true)) {
+            $out['areas'][$area] = $level;
+        }
+    }
+
+    foreach (is_array($duty['because'] ?? null) ? $duty['because'] : array() as $about => $words) {
+        $words = ws_scheduled_draft_line($words, 200);
+
+        if ($words !== '') {
+            $out['because'][(string) $about] = $words;
+        }
+    }
+
+    foreach (is_array($duty['notes'] ?? null) ? $duty['notes'] : array() as $note) {
+        if (is_array($note) && is_string($note['code'] ?? null) && (count($out['notes']) < WS_KEEPER_NOTES_MAX)) {
+            $out['notes'][] = array('code' => substr($note['code'], 0, 20), 'about' => ws_scheduled_draft_line($note['about'] ?? '', 120));
+        }
+    }
+
+    foreach (is_array($duty['mcp'] ?? null) ? $duty['mcp'] : array() as $server) {
+        $id = is_array($server) ? ws_scheduled_draft_int($server['id'] ?? 0) : 0;
+        $tools = array();
+
+        foreach ((($id > 0) && is_array($server['tools'] ?? null)) ? $server['tools'] : array() as $name => $hash) {
+            if (is_string($hash) && ($hash !== '')) {
+                $tools[(string) $name] = $hash;
+            }
+        }
+
+        if (!empty($tools) && (count($out['mcp']) < WS_ASSIST_OUTSIDE_MCP_MAX)) {
+            $out['mcp'][] = array('id' => $id, 'name' => ws_scheduled_draft_line($server['name'] ?? '', 120), 'tools' => $tools);
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A plan as it was stored, or null when it is none: a text that cannot be
+ * read or a shape of another version allows nothing. Pure.
+ *
+ * @param mixed $plan the array, or its JSON
+ * @return array|null v, assistant, report_to, duties, tokens_day
+ */
+function ws_keeper_plan($plan)
+{
+    $plan = is_string($plan) ? json_decode($plan, true) : $plan;
+
+    if (!is_array($plan) || (ws_scheduled_draft_int($plan['v'] ?? 0) !== WS_KEEPER_PLAN_VERSION) || !is_array($plan['duties'] ?? null)) {
+        return null;
+    }
+
+    $out = array(
+        'v'          => WS_KEEPER_PLAN_VERSION,
+        'assistant'  => ws_scheduled_draft_line($plan['assistant'] ?? '', 32),
+        'report_to'  => ws_scheduled_draft_addresses(is_array($plan['report_to'] ?? null) ? $plan['report_to'] : array()),
+        'duties'     => array(),
+        'tokens_day' => max(0, ws_scheduled_draft_int($plan['tokens_day'] ?? 0)),
+    );
+    $keys = array();
+
+    foreach (array_slice($plan['duties'], 0, WS_KEEPER_DUTIES_MAX) as $duty) {
+        $duty = ws_keeper_duty($duty);
+
+        // An entry is found by its key: one without, or a second of the
+        // same, is no entry.
+        if (($duty['key'] !== '') && !isset($keys[$duty['key']])) {
+            $keys[$duty['key']] = true;
+            $out['duties'][] = $duty;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The entry of a duty with the plan's assistant, null when the plan has none
+ * or leaves it out. Pure.
+ *
+ * @param array|null $plan ws_keeper_plan()
+ * @param string     $key
+ * @return array|null
+ */
+function ws_keeper_plan_duty($plan, $key)
+{
+    foreach ((array) ($plan['duties'] ?? array()) as $duty) {
+        if (($duty['key'] === (string) $key) && $duty['can']) {
+            return $duty + array('assistant' => $plan['assistant']);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * What an entry allows of a record's kind or a change: the area's level; a
+ * kind in no area only when it is named under reads; a tier 3 field only by
+ * its name, else the change is not allowed. Publishing, "Do not touch" and
+ * narrowing are the gate's own lines (ws_assist_gate_answer()). Pure but for
+ * the catalogue and the bin.
+ *
+ * @param array|null $duty   ws_keeper_plan_duty()
+ * @param string     $type
+ * @param string     $action read, or the change's action
+ * @param string[]   $fields the names of the fields a change writes
+ * @param array|null $types  ws_change_types()
+ * @param callable|null $bin_of ws_change_bin_of() by default
+ * @return string off | read | propose | apply
+ */
+function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = null, $bin_of = null)
+{
+    if (!is_array($duty) || empty($duty['can']) || (ws_keeper_never_of($type) !== '')) {
+        return 'off';
+    }
+
+    $area = ws_assist_area_of($type, 'read');
+    $read = ($area === '') ? (in_array((string) $type, $duty['reads'], true) ? 'read' : 'off') : (isset($duty['areas'][$area]) ? 'read' : 'off');
+    $changes = ws_assist_area_of($type, $action);
+
+    if (((string) $action === 'read') || ($read === 'off') || ($changes === '')
+        || (((string) $action === 'delete') && !ws_keeper_may_delete($duty['assistant'] ?? '', $type, $bin_of))) {
+        return $read;
+    }
+
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    if (ws_assist_change_tier($type, $action, $fields, $types) >= WS_TIER_IRREVERSIBLE) {
+        $named = in_array($type . '.' . $action, $duty['tier3'], true);
+
+        if (!$named && (ws_assist_change_tier($type, $action, array(), $types) >= WS_TIER_IRREVERSIBLE)) {
+            return 'read';
+        }
+
+        foreach ($named ? array() : (array) $fields as $field) {
+            if ((ws_assist_change_tier($type, $action, array($field), $types) >= WS_TIER_IRREVERSIBLE) && !in_array($type . '.' . $action . '.' . $field, $duty['tier3'], true)) {
+                return 'read';
+            }
+        }
+    }
+
+    return (string) ($duty['areas'][$changes] ?? 'off');
+}
+
+/**
+ * Does an entry allow a tool of an MCP server as the server describes it now?
+ * A tool that came later, or whose definition changed since a person allowed
+ * it, is outside the permission. Pure.
+ *
+ * @param array|null $duty      ws_keeper_plan_duty()
+ * @param int        $server_id
+ * @param array      $tool      its definition (ws_mcp_tools())
+ * @return bool
+ */
+function ws_keeper_allows_tool($duty, $server_id, $tool)
+{
+    foreach ((array) ($duty['mcp'] ?? array()) as $server) {
+        if ($server['id'] === (int) $server_id) {
+            return hash_equals((string) ($server['tools'][(string) ($tool['name'] ?? '')] ?? ''), ws_keeper_tool_hash($tool));
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The mark of an MCP tool's definition, whatever the order of its keys. Pure.
+ *
+ * @param array $tool ws_mcp_tools()
+ * @return string
+ */
+function ws_keeper_tool_hash($tool)
+{
+    $sort = function ($value) use (&$sort) {
+        if (is_array($value)) {
+            $value = array_map($sort, $value);
+
+            if (array_keys($value) !== range(0, count($value) - 1)) {
+                ksort($value);
+            }
+        }
+
+        return $value;
+    };
+
+    return hash('sha256', (string) json_encode($sort((array) $tool), JSON_PARTIAL_OUTPUT_ON_ERROR));
+}
+
+/**
+ * An entry's part of the settings of the assistant box
+ * (ws_step_assist_normalize()): every area by name, as the box gives a
+ * missing one its own default. Pure.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array areas, scope, tier3, publish, web, web_search, mcp
+ */
+function ws_keeper_duty_box($duty)
+{
+    $areas = array();
+
+    foreach (array_keys(ws_assist_area_rows()) as $area) {
+        $areas[$area] = $duty['can'] ? (string) ($duty['areas'][$area] ?? 'off') : 'off';
+    }
+
+    return array(
+        'areas'      => $areas,
+        'scope'      => $duty['scope'],
+        'tier3'      => $duty['can'] && !empty($duty['tier3']),
+        'publish'    => $duty['can'] && $duty['publish'],
+        'web'        => $duty['can'] ? $duty['web'] : array(),
+        'web_search' => $duty['can'] && $duty['web_search'],
+        'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+    );
+}
+
+/**
+ * Do these words stand in the duty's text, whole words, whatever their case
+ * and spacing? Pure.
+ *
+ * @param mixed  $words
+ * @param string $text
+ * @return bool
+ */
+function ws_keeper_words_stand($words, $text)
+{
+    $fold = function ($value) {
+        return trim(mb_strtolower((string) preg_replace('/\s+/u', ' ', (string) $value)));
+    };
+    $words = is_string($words) ? $fold($words) : '';
+
+    return (mb_strlen($words) >= 3) && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($words, '/') . '(?![\p{L}\p{N}])/u', $fold($text)) === 1);
+}
+
+/**
+ * An entry once its levels are final: a tier 3 name, a publication, a
+ * narrowing or quoted words whose area no longer changes anything go, and a
+ * duty that never wakes or has nothing to look at cannot be done. Pure.
+ *
+ * @param array $duty  ws_keeper_duty()
+ * @param array $names ws_keeper_tier3_names()
+ * @return array
+ */
+function ws_keeper_duty_settle($duty, $names)
+{
+    $changes = array_keys(array_filter($duty['areas'], function ($level) {
+        return in_array($level, array('propose', 'apply'), true);
+    }));
+
+    foreach ($duty['tier3'] as $at => $name) {
+        if (!isset($names[$name]) || !in_array($names[$name]['area'], $changes, true)) {
+            $duty['notes'][] = array('code' => 'idle', 'about' => $name);
+            unset($duty['tier3'][$at]);
+        }
+    }
+
+    $duty['tier3'] = array_values($duty['tier3']);
+
+    if ($duty['publish'] && (($duty['areas']['page_new'] ?? '') !== 'apply')) {
+        $duty['publish'] = false;
+        $duty['notes'][] = array('code' => 'idle', 'about' => 'publish');
+    }
+
+    $duty['scope'] = array_intersect_key($duty['scope'], array_flip($changes));
+    $duty['because'] = array_intersect_key($duty['because'], array_flip(array_merge(array_keys($duty['areas'], 'apply', true), $duty['tier3'], $duty['publish'] ? array('publish') : array())));
+
+    if ($duty['can'] && empty($duty['wakes'])) {
+        $duty['can'] = false;
+        $duty['notes'][] = array('code' => 'no_wake', 'about' => '');
+    }
+
+    if ($duty['can'] && empty($duty['areas']) && empty($duty['reads']) && empty($duty['web']) && empty($duty['mcp']) && !$duty['web_search']) {
+        $duty['can'] = false;
+        $duty['notes'][] = array('code' => 'nothing', 'about' => '');
+    }
+
+    return $duty;
+}
+
+/**
+ * The assistant's answer as a plan: each value looked up in the site's lists,
+ * what is not there left out and noted on the duty's card. "Applies", a
+ * publication and a tier 3 change stand only where the answer quotes the
+ * duty's own words for them. The duties' texts are the administrator's,
+ * never the answer's. Pure.
+ *
+ * @param mixed   $answer    ws_keeper_ask_parse()
+ * @param array[] $duties    key, text, ready
+ * @param array   $lists     ws_keeper_lists()
+ * @param string  $assistant ai or model:<id>
+ * @param mixed   $report_to the addresses the administrator gave
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to = array())
+{
+    $found = array();
+
+    foreach (is_array($answer['duties'] ?? null) ? $answer['duties'] : array() as $entry) {
+        $number = is_array($entry) ? ws_scheduled_draft_int($entry['duty'] ?? 0) : 0;
+
+        if (($number > 0) && !isset($found[$number])) {
+            $found[$number] = $entry;
+        }
+    }
+
+    $out = array();
+
+    foreach (array_values((array) $duties) as $at => $duty) {
+        $entry = $found[$at + 1] ?? null;
+        $checked = ($entry === null) ? array('notes' => array(array('code' => 'silent', 'about' => ''))) : ws_keeper_duty_check($entry, (string) ($duty['text'] ?? ''), $lists);
+        $checked = array('key' => $duty['key'] ?? '', 'text' => $duty['text'] ?? '', 'ready' => $duty['ready'] ?? '') + $checked;
+        $out[] = ($entry === null) ? $checked : ws_keeper_duty_settle(ws_keeper_duty($checked), $lists['tier3']);
+    }
+
+    return ws_keeper_plan(array('v' => WS_KEEPER_PLAN_VERSION, 'assistant' => $assistant, 'report_to' => $report_to, 'duties' => $out));
+}
+
+/**
+ * One duty of the answer against the site's lists. Pure.
+ *
+ * @param array  $entry
+ * @param string $text  the duty's words
+ * @param array  $lists ws_keeper_lists()
+ * @return array what ws_keeper_duty() takes, without key, text and ready
+ */
+function ws_keeper_duty_check($entry, $text, $lists)
+{
+    $notes = array();
+    $note = function ($code, $about = '') use (&$notes) {
+        $line = array('code' => $code, 'about' => ws_scheduled_draft_line($about, 120));
+
+        if (!in_array($line, $notes, true)) {
+            $notes[] = $line;
+        }
+    };
+    $many = function ($key) use ($entry) {
+        return is_array($entry[$key] ?? null) ? array_slice($entry[$key], 0, 200, true) : array();
+    };
+    $because = array();
+    $areas = array();
+
+    // The areas: no higher than the site lets an assistant go, "Applies"
+    // only where the duty's words ask it to act.
+    foreach ($many('areas') as $area => $given) {
+        $level = is_array($given) ? ($given['level'] ?? '') : $given;
+        $words = is_array($given) ? ($given['words'] ?? '') : '';
+        $most = $lists['areas'][$area] ?? null;
+
+        if (($most === null) || !in_array($level, ws_assist_levels(), true)) {
+            $note('unknown', $area);
+            continue;
+        }
+
+        $level = ws_assist_area_level_kept($area, $level);
+        $lowered = ws_assist_area_level_kept($area, ws_assist_level_min($level, $most));
+
+        if ($lowered !== $level) {
+            $note('site', $area);
+        }
+
+        if (($lowered === 'apply') && !ws_keeper_words_stand($words, $text)) {
+            $lowered = 'propose';
+            $note('words_apply', $area);
+        } elseif ($lowered === 'apply') {
+            $because[$area] = $words;
+        }
+
+        $areas[$area] = $lowered;
+    }
+
+    // What an area is narrowed to. A narrowing that is not kept whole would
+    // widen the area, so the area is only read then.
+    $scope = array();
+
+    foreach ($many('scope') as $area => $given) {
+        $kind = isset($areas[$area]) ? ws_assist_area_rows()[$area]['narrow'] : '';
+        $value = is_array($given) ? ($given[$kind] ?? null) : null;
+
+        if (($kind === '') || !in_array($areas[$area], array('propose', 'apply'), true)) {
+            continue;
+        }
+
+        $kept = ws_assist_scope_normalize(array($area => array($kind => $value)))[$area] ?? array();
+        $offered = array_map('strval', array_keys((array) ($lists[($kind === 'folder') ? 'folders' : $kind] ?? array())));
+        $asked = is_array($value) ? count($value) : 1;
+
+        if (empty($kept) || (count((array) $kept[$kind]) < $asked) || array_diff(array_map('strval', (array) $kept[$kind]), $offered)) {
+            $areas[$area] = 'read';
+            unset($because[$area]);
+            $note('scope', $area);
+            continue;
+        }
+
+        $scope += array($area => $kept);
+    }
+
+    $publish = false;
+
+    if (!empty($entry['publish'])) {
+        $publish = ws_keeper_words_stand(is_array($entry['publish']) ? ($entry['publish']['words'] ?? '') : '', $text);
+
+        if ($publish) {
+            $because['publish'] = $entry['publish']['words'];
+        } else {
+            $note('words', 'publish');
+        }
+    }
+
+    $tier3 = array();
+
+    foreach ($many('tier3') as $given) {
+        $name = ws_scheduled_draft_line(is_array($given) ? ($given['name'] ?? '') : $given, 120);
+        $words = is_array($given) ? ($given['words'] ?? '') : '';
+        $parts = explode('.', $name);
+        $never = ws_keeper_never_of($parts[0]);
+
+        if (($never === '') && (($parts[1] ?? '') === 'delete') && !isset($lists['tier3'][$name])) {
+            $never = 'deletion';
+        }
+
+        if ($never !== '') {
+            $note('never', $never);
+        } elseif (!isset($lists['tier3'][$name])) {
+            $note('unknown', $name);
+        } elseif (empty($lists['tier3_site'])) {
+            $note('site', $name);
+        } elseif (!ws_keeper_words_stand($words, $text)) {
+            $note('words', $name);
+        } else {
+            $tier3[] = $name;
+            $because[$name] = $words;
+        }
+    }
+
+    $reads = array();
+
+    foreach ($many('reads') as $type) {
+        $type = ws_scheduled_draft_line($type, 32);
+        $never = ws_keeper_never_of($type);
+
+        if ($never !== '') {
+            $note('never', $never);
+        } elseif (isset($lists['reads'][$type])) {
+            $reads[] = $type;
+        } elseif (ws_assist_area_of($type, 'read') === '') {
+            $note('unknown', $type);
+        }
+    }
+
+    foreach ($many('wants') as $topic) {
+        if (is_string($topic) && isset(ws_keeper_never_topics()[$topic])) {
+            $note('never', $topic);
+        }
+    }
+
+    $wakes = array();
+
+    foreach ($many('wakes') as $given) {
+        $wake = ws_keeper_wake($given);
+        $event = ($wake && ($wake['type'] === 'event')) ? ($lists['events'][$wake['event']] ?? null) : null;
+
+        if (!$wake || (($wake['type'] === 'event') && ($event === null))) {
+            $note('wake', is_array($given) ? ($given['event'] ?? ($given['repeat'] ?? '')) : '');
+            continue;
+        }
+
+        // What an event is narrowed to: left out where the site has no such
+        // value, so it wakes on every one of them.
+        if ($event !== null) {
+            $fits = array(
+                'status'     => in_array($wake['status'], $event['values'], true),
+                'page_id'    => ($event['filter'] === 'page') && isset($lists['forms'][$wake['page_id']]),
+                'channel_id' => $event['channel'] && isset($lists['channels'][$wake['channel_id']]),
+            );
+
+            foreach ($fits as $key => $fit) {
+                if (!empty($wake[$key]) && !$fit) {
+                    $wake[$key] = ($key === 'status') ? '' : 0;
+                    $note('every', $wake['event']);
+                }
+            }
+        }
+
+        $wakes[] = $wake;
+    }
+
+    if (count($wakes) > WS_KEEPER_WAKES_MAX) {
+        $note('wakes', (string) WS_KEEPER_WAKES_MAX);
+    }
+
+    // An outside address only where its host stands in the duty's words.
+    $web = array();
+
+    foreach ($many('web') as $address) {
+        $address = ws_assist_outside_address($address);
+        $host = ($address !== '') ? (string) parse_url($address, PHP_URL_HOST) : '';
+
+        if (($host !== '') && ws_keeper_words_stand($host, $text)) {
+            $web[] = $address;
+        } else {
+            $note('web', ($address !== '') ? ws_assist_outside_address_label($address) : '');
+        }
+    }
+
+    $mcp = array();
+
+    foreach ($many('mcp') as $given) {
+        $id = is_array($given) ? ws_scheduled_draft_int($given['id'] ?? 0) : 0;
+        $server = $lists['mcp'][$id] ?? null;
+        $tools = array();
+
+        foreach (($server && is_array($given['tools'] ?? null)) ? $given['tools'] : array() as $name) {
+            if (is_string($name) && isset($server['tools'][$name])) {
+                $tools[$name] = $server['tools'][$name];
+            } else {
+                $note('unknown', $server['name'] . ': ' . (is_string($name) ? $name : ''));
+            }
+        }
+
+        if (!empty($tools)) {
+            $mcp[] = array('id' => $id, 'name' => $server['name'], 'tools' => $tools);
+        } elseif (!$server) {
+            $note('unknown', 'MCP ' . $id);
+        }
+    }
+
+    $search = !empty($entry['web_search']);
+
+    if ($search && empty($lists['search'])) {
+        $search = false;
+        $note('search');
+    }
+
+    $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
+
+    return array(
+        'can'     => (($entry['can'] ?? true) !== false),
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => max(0, $tokens),
+        'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
+        'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
+    ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
+}
+
+/**
+ * A plan cut to what the person who allows it holds: nobody gives the keeper
+ * more than they hold. What goes is noted. Pure.
+ *
+ * @param array $plan   ws_keeper_plan()
+ * @param array $holder ws_keeper_holder(); an empty array holds nothing:
+ *                      areas (key => level), tier3 (names), reads, events,
+ *                      scope (forms, folder, languages: the values the
+ *                      person reaches, null for all of them), publish, web,
+ *                      search, mcp (ids)
+ * @return array ws_keeper_plan()
+ */
+function ws_keeper_plan_cut($plan, $holder)
+{
+    $names = array();
+
+    foreach ($plan['duties'] as $at => $duty) {
+        $note = function ($about) use (&$duty) {
+            $duty['notes'][] = array('code' => 'right', 'about' => (string) $about);
+        };
+
+        foreach ($duty['areas'] as $area => $level) {
+            $lowered = ws_assist_area_level_kept($area, ws_assist_level_min($level, $holder['areas'][$area] ?? 'off'));
+            $kind = ws_assist_area_rows()[$area]['narrow'];
+            $reach = ($kind === '') ? null : (array_key_exists($kind, $holder['scope'] ?? array()) ? $holder['scope'][$kind] : array());
+
+            // A person who reaches some forms or folders alone gives those
+            // alone, and never an area narrowed to nothing.
+            if (($reach !== null) && in_array($lowered, array('propose', 'apply'), true)
+                && (!isset($duty['scope'][$area]) || array_diff(array_map('strval', (array) $duty['scope'][$area][$kind]), array_map('strval', (array) $reach)))) {
+                $lowered = 'read';
+            }
+
+            if ($lowered !== $level) {
+                $note($area);
+            }
+
+            $duty['areas'][$area] = $lowered;
+
+            if ($lowered === 'off') {
+                unset($duty['areas'][$area]);
+            }
+        }
+
+        foreach (array('tier3', 'reads') as $key) {
+            foreach (array_diff($duty[$key], (array) ($holder[$key] ?? array())) as $gone) {
+                $note($gone);
+            }
+
+            $duty[$key] = array_values(array_intersect($duty[$key], (array) ($holder[$key] ?? array())));
+        }
+
+        foreach ($duty['wakes'] as $n => $wake) {
+            if (($wake['type'] === 'event') && !in_array($wake['event'], (array) ($holder['events'] ?? array()), true)) {
+                $note($wake['event']);
+                unset($duty['wakes'][$n]);
+            }
+        }
+
+        $duty['wakes'] = array_values($duty['wakes']);
+
+        foreach (array('publish' => array('publish', false), 'web' => array('web', array()), 'web_search' => array('search', false)) as $key => $right) {
+            if (!empty($duty[$key]) && empty($holder[$right[0]])) {
+                $duty[$key] = $right[1];
+                $note($key);
+            }
+        }
+
+        foreach ($duty['mcp'] as $n => $server) {
+            if (!in_array($server['id'], (array) ($holder['mcp'] ?? array()), true)) {
+                $note($server['name']);
+                unset($duty['mcp'][$n]);
+            }
+        }
+
+        foreach ((array) ($holder['tier3'] ?? array()) as $name) {
+            $parts = explode('.', $name);
+            $names[$name] = array('area' => ws_assist_area_of($parts[0], $parts[1] ?? ''));
+        }
+
+        $plan['duties'][$at] = ws_keeper_duty_settle($duty, $names);
+    }
+
+    return ws_keeper_plan($plan);
+}
+
+/**
+ * A plan with what it costs: each duty's runs and tokens on the heaviest day
+ * it wakes, and whether it still fits the keeper's share of the day beside
+ * the duties before it. The runs are counted from the wakes, the tokens of a
+ * run are the assistant's guess. Pure.
+ *
+ * @param array $plan  ws_keeper_plan()
+ * @param int   $share the keeper's tokens a day, 0 when not known
+ * @return array the plan; tokens_day is the heaviest day of what fits
+ */
+function ws_keeper_plan_estimate($plan, $share)
+{
+    $week = array_fill(1, 7, 0);
+
+    foreach ($plan['duties'] as $at => $duty) {
+        $runs = array_fill(1, 7, 0);
+
+        foreach ($duty['can'] ? $duty['wakes'] : array() as $wake) {
+            foreach ($runs as $day => $count) {
+                $repeat = ($wake['type'] === 'event') ? 'event' : $wake['repeat'];
+
+                switch ($repeat) {
+                    case 'event':
+                        $count += $duty['events_day'];
+                        break;
+
+                    case 'minutes':
+                    case 'hourly':
+                        $count += (int) ceil((($repeat === 'minutes') ? 1440 : 24) / $wake['every']);
+                        break;
+
+                    case 'workdays':
+                        $count += ($day <= 5) ? 1 : 0;
+                        break;
+
+                    case 'weekly':
+                        $count += in_array($day, $wake['days'], true) ? 1 : 0;
+                        break;
+
+                    default:
+                        $count++;
+                }
+
+                $runs[$day] = $count;
+            }
+        }
+
+        $with = array();
+
+        foreach ($runs as $day => $count) {
+            $with[$day] = $week[$day] + $count * $duty['tokens_run'];
+        }
+
+        $fits = ((int) $share <= 0) || (max($with) <= (int) $share) || (max($runs) === 0);
+        $week = $fits ? $with : $week;
+        $plan['duties'][$at] = array('runs_day' => max($runs), 'tokens_day' => max($runs) * $duty['tokens_run'], 'fits' => $fits) + $duty;
+    }
+
+    $plan['tokens_day'] = max($week);
+
+    return ws_keeper_plan($plan);
+}

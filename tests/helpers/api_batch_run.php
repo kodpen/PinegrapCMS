@@ -30,6 +30,7 @@ define('PG_API_ENTRY', true);
 $repository = dirname(dirname(__DIR__));
 
 require_once($repository . '/pinegrap/functions.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/log.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/manners.php');
@@ -135,7 +136,29 @@ $entries = array(
 	array('id' => 'broken', 'path' => '/broken'),
 	array('id' => 'silent', 'path' => '/silent'),
 	array('id' => 12, 'path' => '//things//7/'),
+	array('id' => 'for a person who may', 'path' => '/things/7?request=11'),
+	array('id' => 'for a person who may not', 'path' => '/things/7', 'query' => array('request' => 12)),
 );
+
+// An entry that runs as the person who asked, as a read of Claude's does; the
+// one who asked in 12 may not read a thing.
+$doors = array();
+
+function ws_api_claude_asker_stop($route, $params)
+{
+	$input = api_request_input();
+	$GLOBALS['doors'][] = array($route['id'], (int) ($input['request'] ?? 0), api_current_app()['owner']['id']);
+
+	if ((int) ($input['request'] ?? 0) === 12) {
+		api_fail(403, 'asker_may_not', 'They may not.');
+	}
+
+	api_current_app(array('id' => 7, 'owner' => array('id' => 5)));
+	api_current_scopes(array());
+}
+
+api_current_app(array('id' => 7, 'owner' => array('id' => 1)));
+api_current_scopes(array('things:read'));
 
 $answers = api_batch_answers($entries, $routes, $count_hit, $require_scope);
 
@@ -154,6 +177,9 @@ foreach ($answers as $answer) {
 
 $result['tag'] = $tag;
 $result['hits'] = $hits;
+$result['doors'] = $doors;
+$result['owner'] = api_current_app()['owner']['id'];
+$result['scopes'] = api_current_scopes();
 $result['method'] = api_request_method();
 $result['path'] = api_request_path();
 $result['input'] = api_request_input();

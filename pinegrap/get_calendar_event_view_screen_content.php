@@ -20,6 +20,7 @@ function get_calendar_event_view_screen_content($properties)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
 
     global $user;
 
@@ -199,7 +200,7 @@ function get_calendar_event_view_screen_content($properties)
                 )
             ) {
                 $output_reserve_form =
-                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php" method="post" style="margin: 0em; display: inline">
+                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php" method="post" style="margin: 0em; display: inline"' . pg_form_values_mark('cart') . '>
                         ' . get_token_field() . '
                         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>get_request_uri())) . '
                         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$current_page_id)) . '
@@ -240,12 +241,16 @@ function get_calendar_event_view_screen_content($properties)
         // empty link would only reload this page, so the button is left out.
         $last_calendar_view_url = $_SESSION['software']['last_calendar_view_url'] ?? '';
 
-        if (function_exists('pg_page_cache_personal')) {
+        // A kept page has the button too, hidden, and its script finds the
+        // way back in the browser (includes/fn/page_cache_event.php).
+        $back_kept = pg_page_cache_event_shown($calendar_event, (int) $recurrence_number);
+
+        if (!$back_kept) {
             pg_page_cache_personal('calendar_back');
         }
 
         // if back button label is not blank, then prepare to output back button
-        if (($back_button_label != '') && ($last_calendar_view_url != '')) {
+        if (($back_button_label != '') && (($last_calendar_view_url != '') || $back_kept)) {
             // if there is a reserve form, then add separation and set class
             if ($output_reserve_form != '') {
                 $output_back_button .= '&nbsp;&nbsp;';
@@ -256,7 +261,15 @@ function get_calendar_event_view_screen_content($properties)
                 $output_class = 'software_button_primary';
             }
             
-            $output_back_button .= '<a href="' . h($last_calendar_view_url) . '" class="' . $output_class . '">' . h($back_button_label) . '</a>';
+            $output_back_button .= '<a href="' . h($last_calendar_view_url) . '" class="' . $output_class . '"' . ($back_kept ? ' data-pg-calendar-back="link"' : '') . '>' . h($back_button_label) . '</a>';
+
+            if ($back_kept) {
+                if ($last_calendar_view_url == '') {
+                    $output_back_button = pg_event_back_taken($output_back_button);
+                }
+
+                $output_back_button .= pg_event_back_script();
+            }
         }
         
         $output_reserve_form_and_or_back_button = '';

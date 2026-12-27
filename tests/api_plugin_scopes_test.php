@@ -136,7 +136,7 @@ function test_api_plugin_scopes_known_money_routes_are_marked()
 		'customers.subscriptions.resume', 'erp.cash_transfers.create', 'erp.cheques.create',
 		'erp.cheques.step', 'erp.expenses.pay', 'erp.invoices.close_remainder', 'erp.invoices.reopen_remainder', 'erp.receipts.cancel', 'erp.receipts.create',
 		'gift_cards.create', 'gift_cards.delete', 'gift_cards.delete_post', 'gift_cards.update', 'orders.create',
-		'orders.labels.cancel', 'orders.labels.create', 'returns.update'
+		'orders.labels.cancel', 'orders.labels.create', 'orders.send_again', 'returns.exchange_order', 'returns.update'
 	);
 
 	$marked = array();

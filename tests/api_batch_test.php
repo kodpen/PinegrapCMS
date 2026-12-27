@@ -186,7 +186,7 @@ function test_api_batch_answers_each_entry()
 		$by_id[($answer['id'] === null) ? 'none' . $index : $answer['id']] = $answer;
 	}
 
-	pg_assert_same(array('one', 'held', 'gone', 'limited', 'trimmed', 'list', 'bad-limit', 'scope', 'unknown', 'write', 'file', 'self', null, 'extra', null, 'broken', 'silent', '12'), $order, 'in the order asked');
+	pg_assert_same(array('one', 'held', 'gone', 'limited', 'trimmed', 'list', 'bad-limit', 'scope', 'unknown', 'write', 'file', 'self', null, 'extra', null, 'broken', 'silent', '12', 'for a person who may', 'for a person who may not'), $order, 'in the order asked');
 
 	pg_assert_same(200, $by_id['one']['status']);
 	pg_assert_same($result['tag'], $by_id['one']['etag'], 'the tag a GET of its own sends');
@@ -231,21 +231,35 @@ function test_api_batch_fields()
 	pg_assert_same(2, $list['body']['page']['limit'], 'the query in the path');
 }
 
+// An entry that names a request asks the right of the person who asked, each
+// by its own number and with the application as its owner has it.
+function test_api_batch_entry_asks_the_right_of_the_person_who_asked()
+{
+	$result = api_batch_test_run_result();
+	list($may, $may_not) = array_slice($result['answers'], -2);
+
+	pg_assert_same(array('for a person who may', 200), array($may['id'], $may['status']));
+	pg_assert_same(array(403, 'asker_may_not', null), array($may_not['status'], $may_not['code'], $may_not['body']));
+	pg_assert_same(array(array('things.get', 11, 1), array('things.get', 12, 1)), array_slice($result['doors'], -2));
+	pg_assert_same(array('things.get', 0, 1), $result['doors'][0], 'no number');
+}
+
 // Every entry is counted, and the request is left as the batch had it.
 function test_api_batch_restores_the_request()
 {
 	$result = api_batch_test_run_result();
 
-	pg_assert_same(range(0, 17), $result['hits'], 'every entry counted');
+	pg_assert_same(range(0, 19), $result['hits'], 'every entry counted');
 	pg_assert_same('POST', $result['method']);
 	pg_assert_same('/batch', $result['path']);
 	pg_assert_same(array('requests' => array()), $result['input']);
 	pg_assert_same(array('requests'), $result['body_keys']);
 	pg_assert_same('batch', $result['route']);
 	pg_assert_same(false, $result['capture'], 'capture switched off');
+	pg_assert_same(array(1, array('things:read')), array($result['owner'], $result['scopes']), 'the application is its owner\'s again after an entry that ran as somebody else');
 	pg_assert_same('', $result['if_none_match']);
 	pg_assert_same(false, $result['fields_left'], 'no ?fields= left behind');
-	pg_assert_same(array('X-RateLimit-Limit' => '100', 'X-RateLimit-Remaining' => '83'), $result['headers'], 'an entry\'s headers dropped, the latest count kept');
+	pg_assert_same(array('X-RateLimit-Limit' => '100', 'X-RateLimit-Remaining' => '81'), $result['headers'], 'an entry\'s headers dropped, the latest count kept');
 }
 
 // A batch is a read: it leaves the page cache alone; other API writes do not.

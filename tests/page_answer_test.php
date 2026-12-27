@@ -165,7 +165,7 @@ function test_region_right_is_the_named_pages_own()
 function test_region_right_is_asked_before_the_named_page_runs()
 {
 	$source = _page_answer_source('get_page_content.php');
-	$ask = strpos($source, "if (!pg_region_page_shown(\$system_region_properties['page_folder'], \$email && !empty(\$dynamic_properties['email_sent']))) {\n                    \$content = pg_system_region_fill(\$content, \$system_page_name, '');\n                    continue;");
+	$ask = strpos($source, "if (!pg_region_page_shown(\$system_region_properties['page_id'], \$system_region_properties['page_folder'], \$email && !empty(\$dynamic_properties['email_sent']))) {\n                    \$content = pg_system_region_fill(\$content, \$system_page_name, '');\n                    continue;");
 
 	pg_assert_true($ask !== false, 'asked, and nothing is drawn for a refusal');
 	pg_assert_same(1, substr_count($source, 'pg_region_page_shown('), 'in one place');

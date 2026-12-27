@@ -152,7 +152,7 @@ function test_open_site_refresh_passes_the_screens_gate()
 {
 	foreach (array(
 		'edit_user' => "validate_area_access(\$user, 'manager')", 'edit_contact_group' => 'validate_contact_group_access($user, $id) == false', 'edit_email_campaign' => "\$created_user_id != \$user['id']",
-		'edit_submitted_form' => "output_error(lang('Access denied.')", 'edit_comment' => 'check_edit_access($folder_id) == false', 'edit_short_link' => "validate_area_access(\$user, 'manager')",
+		'edit_submitted_form' => "output_error(lang('Access denied.')", 'edit_comment' => "pg_page_edit_access(\$row['page_id'], \$folder_id) == false", 'edit_short_link' => "validate_area_access(\$user, 'manager')",
 		'edit_menu_item' => "get_items_user_can_edit('menus'", 'edit_common_region' => "validate_area_access(\$user, 'designer')",
 	) as $file => $gate) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file . '.php');

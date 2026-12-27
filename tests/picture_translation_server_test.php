@@ -363,7 +363,7 @@ function test_picture_server_plan()
 		'a letter the font lacks waits for a panel');
 
 	$image = array('id' => 'i1', 'type' => 'image', 'src' => '/banner.png', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 100);
-	pg_assert_same('picture', pg_picture_tr_server_plan(picture_server_doc(array($image)), $texts, $can)['error'], 'a picture layer waits for a panel');
+	pg_assert_same('picture', pg_picture_tr_server_plan(picture_server_doc(array($image)), $texts, $can)['error'], 'a picture layer waits where nobody answers for its file');
 
 	$photo = array('v' => 1, 'source' => array('fileId' => 3, 'width' => 800, 'height' => 600, 'base' => 2), 'geometry' => array('rot' => 0),
 		'layers' => array(array('id' => 't1', 'type' => 'text', 'text' => 'Sale', 'font' => 'g:Roboto', 'size' => 40, 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 50)));
@@ -372,6 +372,38 @@ function test_picture_server_plan()
 	pg_assert_same('untranslated', pg_picture_tr_server_plan(picture_server_doc(), array(array('id' => 't1', 'field' => 'text', 'text' => null)), $can)['error'],
 		'a text not translated is not drawn');
 	pg_assert_same('text', pg_picture_tr_server_plan(picture_server_doc(), $texts, array('text' => false) + $can)['error'], 'a server that draws no text');
+}
+
+// A picture layer is drawn from a file of the site every visitor opens, asked
+// again at each drawing; a closed or missing file, an SVG and an address of
+// another site wait for a panel.
+function test_picture_server_picture_layer()
+{
+	$lines = array();
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/picture_server_layer_run.php') . ' 2>&1', $lines);
+	$out = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($out), 'it ran: ' . implode("\n", $lines));
+
+	pg_assert_same(array('', array('rect', 'text', 'image')), $out['open'], 'a file open to everybody is drawn');
+	pg_assert_same('', $out['own_host'][0], 'by the site\'s whole address too');
+
+	foreach (array('closed', 'missing', 'svg', 'svg_named_png', 'outside', 'outside_same_name', 'folder', 'data', 'none') as $name) {
+		pg_assert_same('picture', $out[$name][0], $name . ' waits for a panel');
+	}
+
+	pg_assert_same('picture', $out['closed_since'][0], 'closed since the last drawing');
+	pg_assert_same(array('banner.png', 'secret.png', 'gone.png', 'drawn.png'), $out['asked'], 'nothing else is looked for');
+	pg_assert_contains("'pg_picture_tr_server_picture'", pg_test_function_source('pg_picture_tr_server_draw_row'), 'the job\'s draw hands it in');
+}
+
+// A picture that takes too long or cannot be read is left like any other row:
+// the drawing goes on with the next one and is not paused.
+function test_picture_server_picture_too_slow()
+{
+	$source = pg_test_function_source('pg_image_draw_guarded');
+
+	pg_assert_true(strpos($source, 'catch (Throwable $error)') < strpos($source, '@unlink($marker)'), 'the marker goes after a drawing that threw');
+	pg_assert_contains("throw new RuntimeException('The drawing took too long.')", pg_test_function_source('pg_image_draw_canvas'));
 }
 
 // The run: nothing waiting clears the mark; the rows are drawn one after

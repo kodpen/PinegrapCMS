@@ -4661,8 +4661,9 @@ function pg_form_captcha_issue($answer, $form = '')
 
 /**
  * The questions this request issued: with a key, notes it, and with $drawn how
- * get_captcha_fields() printed it (html, form, answer_id). A question that was
- * only issued stays null: nobody knows how it stands in the page.
+ * get_captcha_fields() printed it (html, form, answer_id) or what
+ * get_captcha_info() gave a layout (key, words). A question that was only issued stays
+ * null: nobody knows how it stands in the page.
  *
  * @param string|null $key
  * @param array|null  $drawn
@@ -4821,8 +4822,7 @@ function pg_captcha_answer_box($liveform, $answer_id)
 /**
  * The place of a question in a page the page cache keeps: the same block
  * without a question, which assets/js/pg_form_values.js puts in when the form
- * is touched. The box is read-only until then, as a disabled one takes no
- * touch. A browser without scripts reads that the question comes after the
+ * is touched. A browser without scripts reads that the question comes after the
  * button: the page is then drawn afresh with one.
  *
  * @param array $drawn pg_captcha_questions()
@@ -4833,11 +4833,31 @@ function pg_captcha_place_html(array $drawn)
     return pg_captcha_question_html(
         '<input type="hidden" name="captcha_correct_answer" value="" autocomplete="off"><input type="hidden" name="captcha_validation" value="" autocomplete="off">',
         $drawn['answer_id'],
-        ' <span class="pg-captcha-place">' . h(lang('The question appears when you start filling in the form.')) . '</span>'
-            . '<noscript><style>.pg-captcha-place{display:none}</style>' . h(lang('The question comes after you press the button.')) . '</noscript>',
-        str_replace('<input ', '<input readonly autocomplete="off" ', pg_captcha_answer_box($drawn['form'], $drawn['answer_id'])),
+        ' ' . pg_captcha_place_words(),
+        pg_captcha_place_box(pg_captcha_answer_box($drawn['form'], $drawn['answer_id'])),
         ' data-pg-captcha')
-        . ' <span role="status" data-pg-captcha-changed="' . h(lang('The question has changed. Please answer the new one.')) . '"></span>';
+        . pg_captcha_place_line();
+}
+
+// The answer box before there is a question: as it is drawn, but the form goes
+// without an answer. The page's script asks for one again. Not read-only or
+// disabled: a theme draws such a box another way.
+function pg_captcha_place_box($box)
+{
+    return str_replace('<input', '<input autocomplete="off"', preg_replace('~\srequired(?:="[^"]*")?(?=[\s/>])~i', ' data-pg-required', $box));
+}
+
+// The words that stand in a question's place, with and without scripts.
+function pg_captcha_place_words()
+{
+    return '<span class="pg-captcha-place">' . h(lang('The question appears when you start filling in the form.')) . '</span>'
+        . '<noscript><style>.pg-captcha-place{display:none}</style>' . h(lang('The question comes after you press the button.')) . '</noscript>';
+}
+
+// The line behind the answer box that tells of a question in place of another.
+function pg_captcha_place_line()
+{
+    return ' <span role="status" data-pg-captcha-changed="' . h(lang('The question has changed. Please answer the new one.')) . '"></span>';
 }
 
 function get_captcha_fields($liveform)
@@ -4939,14 +4959,14 @@ function get_captcha_info($form)
         ' . pg_captcha_widget($captcha_provider)
         );
     }
-    // randomly generate the numbers to add and the question to be asked
-    $first_number = rand(0, 9);
-    $second_number = rand(0, 9);
+    $captcha_question = pg_captcha_question_new($form->form . '/' . $form->index);
     // The hidden field carries only the key the session stores the answer under.
-    $form->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $form->form . '/' . $form->index));
+    $form->assign_field_value('captcha_validation', $captcha_question['key']);
     // store incorrect, fake answer in hidden form field
-    $form->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
-    $question = lang(array('string' => 'What is {var:1} + {var:2} ?', 'vars' => array($first_number, $second_number)));
+    $form->assign_field_value('captcha_correct_answer', $captcha_question['fake']);
+    $question = $captcha_question['question'];
+    // The layout prints the words where it likes, escaped.
+    pg_captcha_questions($captcha_question['key'], array('key' => $captcha_question['key'], 'words' => h($question)));
     // set the value for the submitted answer field to blank
     $form->assign_field_value('captcha_submitted_answer', '');
     $form->set('captcha_submitted_answer', 'maxlength', 2);

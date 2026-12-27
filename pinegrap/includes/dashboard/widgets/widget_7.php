@@ -670,9 +670,11 @@ function pg_dashboard_activity_forms_where($user)
 
         $folders = get_folders_that_user_has_access_to($user['id']);
         $page_ids = array();
+        // A draft form is judged by the folder it is published to.
+        $judged = pg_page_draft_judged_folders();
 
         foreach (db_items("SELECT page_id, page_folder AS folder_id FROM page WHERE " . pg_form_page_sql('page')) as $row) {
-            if (check_folder_access_in_array($row['folder_id'], $folders)) {
+            if (check_folder_access_in_array($judged[(int) $row['page_id']] ?? $row['folder_id'], $folders)) {
                 $page_ids[] = (int) $row['page_id'];
             }
         }

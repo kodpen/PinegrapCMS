@@ -1686,13 +1686,17 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
     $voice_lines = function_exists('ws_voice_message_brief_lines') ? ws_voice_message_brief_lines($asking) : array();
     $answered = ($asking && ((int) $asking['deleted_at'] === 0) && ((int) $asking['parent_id'] > 0)) ? ws_message($asking['parent_id']) : null;
     $answered_lines = ($answered && function_exists('ws_voice_message_brief_lines')) ? ws_voice_message_brief_lines($answered, (int) $answered['id']) : array();
+    // The copies a forward carries, beside the request and never in it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, !empty($waited) ? array_column($waited, 'message') : array($asking));
+    $forward_lines = ($asking && empty($waited)) ? ws_forward_told_lines($forwarded[(int) $asking['id']] ?? array(), 4000) : array();
 
     if (!empty($waited)) {
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited));
+        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited, $forwarded));
         $request = implode("\n", array_column($waited, 'text'));
         $said = (string) (array_values($waited)[count($waited) - 1]['text'] ?? '');
-    } elseif ((trim($request) !== '') || !empty($voice_lines)) {
+    } elseif ((trim($request) !== '') || !empty($voice_lines) || $forward_lines) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
 
@@ -1700,7 +1704,7 @@ function ws_agent_brief($agent, $row, $scopes, $rules = false)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines, ws_voice_message_told($row, $channel, $request));
+        $lines = array_merge($lines, $voice_lines, $forward_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {

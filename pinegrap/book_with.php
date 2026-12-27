@@ -191,7 +191,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
     $bw_made_context = pg_booking_message_context($bw_made_row);
     $bw_times = pg_booking_message_times((int) $bw_made_row['start_at'], (int) $bw_made_row['end_at'], $bw_made_context['zone'], $bw_made_context['date_code'], $bw_made_context['time_code']);
     $bw_facts = array(
-        lang('Service')      => pg_tr_data_text((string) $bw_made_row['service_name']),
+        (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))      => pg_tr_data_text((string) $bw_made_row['service_name']),
         lang('Staff member') => (string) $bw_member['name'],
         lang('Room or device') => pg_booking_resources_told($bw_made_row),
         lang('Date')         => $bw_times['date'],

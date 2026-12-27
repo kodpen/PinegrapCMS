@@ -16,6 +16,6 @@ module: email_campaign_create
 - A field the campaign cannot fill (`^^key_code^^`) is refused by neither call: `unfilled_fields` in the answer and in a dry run's `detail` names it (`ui/campaign-fields-not-filled.md`).
 
 ## Why no HTML campaign over the API?
-- The screen checks the page with `check_view_access()` and renders it with `get_page_content()`, and both read the logged-in panel session (`USER_ROLE`, `USER_LOGGED_IN`), which an API caller does not have. HTML through the API waits until that is settled; until then such a campaign is made on the screen.
+- The screen checks the page with `pg_page_view_access()` and renders it with `get_page_content()`, and both read the logged-in panel session (`USER_ROLE`, `USER_LOGGED_IN`), which an API caller does not have. HTML through the API waits until that is settled; until then such a campaign is made on the screen.
 
 Tests: `tests/api_campaigns_test.php`, `tests/email_campaign_recipients_test.php`, `tests/audit_contact_writers_test.php`.

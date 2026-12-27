@@ -51,7 +51,7 @@ function get_form_item_view($properties) {
     // notice.
     if (
         !$form_id and empty($reference_code)
-        and check_edit_access(db_value("SELECT page_folder FROM page WHERE page_id = '" . e($page_id) . "'"))
+        and pg_page_edit_access($page_id, db_value("SELECT page_folder FROM page WHERE page_id = '" . e($page_id) . "'"))
     ) {
 
         $output =
@@ -180,7 +180,7 @@ function get_form_item_view($properties) {
                     'user_id'             => $submitted_form['submitter_id'],
                     'form_editor_user_id' => $submitted_form['form_editor_user_id'],
                 ),
-                $folder_id);
+                pg_page_judged_folder($custom_form_page_id, $folder_id));
 
             // If user does not have view access, then output error.
             if ($view_access == FALSE) {
@@ -219,7 +219,7 @@ function get_form_item_view($properties) {
                 ($user['role'] < 3)
                 || (($user['id'] == $submitted_form['submitter_id']) and !$submitted_form['complete'])
                 || (($user['id'] == $submitted_form['submitter_id']) && ($submitted_form_editable_by_submitter == '1'))
-                || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == true))
+                || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == true))
             ) {
                 $edit_access = true;
                 $delete_access = true;
@@ -236,7 +236,7 @@ function get_form_item_view($properties) {
 
         if (
             $edit_access
-            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && check_edit_access($folder_id))))
+            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && pg_page_edit_access($custom_form_page_id, $folder_id))))
         ) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
 
@@ -266,7 +266,7 @@ function get_form_item_view($properties) {
             // if the visitor has office use only access, then remember that
             if (
                 (isset($user['role']) && ($user['role'] < 3))
-                || ((check_edit_access($folder_id) == true) && ($user['manage_forms'] == TRUE))
+                || ((pg_page_edit_access($custom_form_page_id, $folder_id) == true) && ($user['manage_forms'] == TRUE))
                 || ($user['id'] == $submitted_form['form_editor_user_id'])
             ) {
                 $office_use_only_access = TRUE;

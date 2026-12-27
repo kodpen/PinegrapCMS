@@ -409,6 +409,8 @@ function ws_mcp_ask_start($row, $asker)
     // A reply: the message it answers and, when that is an earlier answer
     // given with the server, the request that answer was for.
     $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, array($message, $parent));
 
     if ($parent && ((int) $parent['deleted_at'] === 0)) {
         $earlier = (int) db_value("SELECT message_id FROM ws_ai_requests
@@ -418,15 +420,17 @@ function ws_mcp_ask_start($row, $asker)
         $where = $first ? ws_channel($first['channel_id']) : null;
 
         if ($first && $where && ((int) $first['deleted_at'] === 0) && ws_can_read_channel($asker, $where)) {
-            $parts[] = 'Earlier request, by ' . ws_ai_author($first) . ': ' . ws_ai_heard_text($asker, $first, 1500);
+            $parts[] = 'Earlier request, by ' . ws_ai_author($first) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $first, 1500), ws_forwards_told($asker, array($first))[(int) $first['id']] ?? array(), 1500);
         }
 
-        $parts[] = 'The request answers message ' . (int) $parent['id'] . ' by ' . ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 3000);
+        $parts[] = 'The request answers message ' . (int) $parent['id'] . ' by ' . ws_ai_author($parent) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $parent, 3000), $forwarded[(int) $parent['id']] ?? array(), 3000);
         $parts[] = 'Carry the conversation on from there.';
         $parts[] = '';
     }
 
     $request_text = ws_ai_heard_text($asker, $message, 4000);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $parts = array_merge($parts, ws_content_rules_start($request_text));
     // A recording nobody heard: the reason and where the setting is
     // (voice.php).
     $unheard = function_exists('ws_voice_unheard_reason') ? ws_voice_unheard_reason($channel, $message) : '';
@@ -442,6 +446,8 @@ function ws_mcp_ask_start($row, $asker)
         $parts[] = $heard_line;
     }
 
+    // Not the asker's words: beside the request, never in it.
+    $parts = array_merge($parts, ws_forward_told_lines($forwarded[(int) $message['id']] ?? array(), 4000));
     $parts[] = '';
     $parts[] = 'Answer in ' . ws_ai_request_language($request_text, true) . '.';
 

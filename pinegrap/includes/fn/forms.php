@@ -445,7 +445,7 @@ function select_custom_form($page_id = '', $user = '')
     $forms = pg_submitted_form_list_custom_forms(function ($row) use ($page_id, $user) {
         return !$user
             || ((string) $row['page_id'] === (string) $page_id)
-            || (check_edit_access($row['folder_id']) == true);
+            || (check_edit_access($row['judged_folder']) == true);
     });
 
     $output = '';
@@ -921,11 +921,11 @@ function get_product_group_options($product_group_id = 0, $parent_product_group_
                 } else {
                     $selected = '';
                 }
-                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h($child_product_group['name']) . $disabled . '</option>';
+                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled . '</option>';
                 // Otherwise the format is array, so prepare output for that format.
             } else {
                 $output[] = array(
-                    'label' => $indentation . h($child_product_group['name']) . $disabled,
+                    'label' => $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled,
                     'value' => $child_product_group['id']
                 );
             }
@@ -5318,6 +5318,8 @@ function validate_order_item_for_arrival_date($order_item_id)
 }
 function get_update_currency_form()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     // On a site with markets the visitor changes their country instead: the
     // market holding it decides the currency.
     if (pg_markets_on()) {
@@ -5362,7 +5364,7 @@ function get_update_currency_form()
         // prepare option for currency
         $output_currency_options .= '<option value="' . $currency['id'] . '"' . $selected . '>' . h(pg_currency_label($currency['name'])) . ' (' . h($currency['code']) . ')</option>';
     }
-    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px">
+    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>
 
             ' . get_token_field() . '
 

@@ -46,12 +46,13 @@ function assistant_own_memory_site()
 	}
 
 	$copied = array('ws_talk_read_lines', 'ws_talk_kept_since', 'ws_talk_kept_card_read', 'ws_talk_kept_before', 'ws_talk_kept_first_named', 'ws_talk_kept_titles_of',
-		'ws_ai_own_plans_since', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_mark_run', 'ws_ai_own_plans_told', 'ws_ai_own_plans_keep',
+		'ws_ai_own_plans_since', 'ws_ai_own_plans_in', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_mark_run', 'ws_ai_own_plans_told', 'ws_ai_own_plans_keep',
 		'ws_assistant_memory_open', 'ws_assistant_memory_own_read', 'ws_assistant_memory_run', 'ws_ai_card_read_for');
 	$answers = array(
 		// The rows as the query gives them, newest first or from a line on.
 		'ws_talk_lines'            => 'return aoms_lines(func_get_arg(2), func_get_arg(3));',
 		'ws_channel_floor'         => 'return $GLOBALS["aoms"]["floor"];',
+		'ws_talk_parts_all'        => 'return array(array("talk" => 6, "first" => $GLOBALS["aoms"]["floor"] + 1, "last" => 4294967295));',
 		'ws_talk_work_file'        => 'return $GLOBALS["aoms"]["files"][(int) func_get_arg(0)] ?? array("lines" => array());',
 		'ws_talk_work_file_change' => '$id = (int) func_get_arg(0); $change = func_get_arg(1); $GLOBALS["aoms"]["files"][$id] = $change($GLOBALS["aoms"]["files"][$id] ?? array("lines" => array()));',
 		'ws_ai_own_plans_on'       => 'return false;',
@@ -103,7 +104,7 @@ function aoms_items($sql)
 	}
 
 	return array_values(array_filter($GLOBALS['aoms']['requests'], function ($row) use ($sql) {
-		return preg_match("/message_id > '(\d+)'/", $sql, $m) ? ($row['message_id'] > (int) $m[1])
+		return preg_match("/message_id >= '(\d+)'/", $sql, $m) ? ($row['message_id'] >= (int) $m[1])
 			: (preg_match("/message_id = '(\d+)'/", $sql, $m) && ($row['message_id'] === (int) $m[1]));
 	}));
 }

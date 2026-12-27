@@ -111,7 +111,7 @@ if ((isset($_POST['page_id'])) && ($_POST['page_id'] != '')) {
     $form_type_identifier_id = 'page_id';
     
     // validate user's access
-    if (check_edit_access($folder_id) == false) {
+    if (pg_page_edit_access($_POST['page_id'], $folder_id) == false) {
         log_activity(lang(array('string'=>'access denied to delete fields from {var:1} because user does not have access to modify folder that {var:1} is in','vars'=>$form_type_name)), $_SESSION['sessionusername']);
         output_error(lang('Access denied.'));
     }
@@ -268,7 +268,7 @@ if ($selected_fields) {
         } else if (
             ($page_id != '0')
             && ($folder_id != '')
-            && (check_edit_access($folder_id) == true)
+            && (pg_page_edit_access($page_id, $folder_id) == true)
         ) {
             $access_granted = true;
         // else, if there is a product id and the user has eCommerce access, allow the user access to delete the field

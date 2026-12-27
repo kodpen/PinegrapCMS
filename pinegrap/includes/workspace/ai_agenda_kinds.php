@@ -108,7 +108,7 @@ function ws_ai_agenda_kinds($bookings = null)
                 'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
             'create'     => array(
-                'service_id' => array('int', array(1, 2147483647), lang('Service'), ''),
+                'service_id' => array('int', array(1, 2147483647), (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), ''),
                 'name'       => array('text', 100, lang('Name'), 'name'),
                 'email'      => array('text', 191, lang('E-mail address'), 'email'),
                 'phone'      => array('text', 40, lang('Phone'), 'phone'),
@@ -353,7 +353,7 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
     }
 
     foreach ((array) $fields as $field) {
-        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id'])) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id']) && empty($files[(string) $field['name']]['canvas'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
@@ -782,7 +782,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return lang('There is no form with that id.');
     }
 
-    if (!pg_folder_edit_access((int) $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
+    if (!pg_page_person_edit_access($form['page_id'], $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
         return lang('Access denied.');
     }
 
@@ -810,7 +810,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
 
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
 
-        if (!is_numeric($folder) || !pg_folder_edit_access((int) $folder, (int) $viewer['id'], (int) $viewer['role'])) {
+        if (!is_numeric($folder) || !pg_page_person_edit_access($page_id, $folder, (int) $viewer['id'], (int) $viewer['role'])) {
             return lang('Access denied.');
         }
 

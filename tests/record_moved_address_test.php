@@ -284,7 +284,7 @@ function test_record_moved_is_asked_before_the_folder_of_the_page_left()
 	pg_assert_true($asked !== false, 'get_page.php asks');
 	pg_assert_true($asked > strpos($page, "lang('The page that you requested is no longer available because it has been archived.')"), 'an archived page answers first');
 	pg_assert_true($asked > strpos($page, 'pg_lang_redirect_page($page_id'), 'the visitor\'s language is known');
-	pg_assert_true($asked < strpos($page, '$access_control_type = get_access_control_type($folder_id);'), 'before the folder');
+	pg_assert_true($asked < strpos($page, '$pg_page_is_draft = pg_page_is_draft($folder_id);'), 'before the folder');
 }
 
 // A name the filters keep out keeps its code only for a record that moved;

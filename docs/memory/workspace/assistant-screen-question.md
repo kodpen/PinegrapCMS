@@ -5,9 +5,9 @@ module: assistant_panel
 ---
 
 ## When does an assistant ask to see the screen?
-- When the person's question is about something on the panel screen they are on and "Watch my screen" is off (owner, `workflow/decisions-made-product-389.md`). The card stands on the talk's stack (`assistant-question-stack.md`) with "Watch my screen", "Also as a picture" and "No".
+- When the person's question is about something on the panel or Workspace screen they are on and "Watch my screen" is off (owner, `workflow/decisions-made-product-389.md`). The card stands on the talk's stack (`assistant-question-stack.md`) with "Watch my screen", "Also as a picture" and "No".
 - Pinegrap AI and a model assistant: the tool `ask_to_watch_screen`, no arguments. Claude: `screen: true` on its questions route (`claude-job-questions.md`). One set of rules for all: `includes/workspace/assistant_screen_question.php` (#21956).
-- Offered only in the person's own talk, asked from a panel screen: not in a channel, a note, a task, a flow's job, the Studio, the Canvas or the Workspace screen, whose columns read no screen (`ws_talk_screen_ask_tools()`).
+- Offered only in the person's own talk, asked from a panel or a Workspace screen: not in a channel, a note, a task, a flow's job, the Studio or the Canvas, whose columns read no screen (`ws_talk_screen_ask_tools()`).
 
 ## Who turns the switch on?
 - Only the person's press on Send with a yes. `ws_talk_screen_ask_follow()` does it from the browser's request that `assistant_talk_answers` hands over (signed in, CSRF token, own talk, field `watch`). An answer without that request turns nothing on and is told as a no.

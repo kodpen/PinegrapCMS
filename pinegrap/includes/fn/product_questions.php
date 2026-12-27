@@ -619,7 +619,7 @@ function pg_product_questions_unanswered_count($folder_ids = null)
             return 0;
         }
 
-        $where .= " AND (page.page_folder IN (" . implode(',', array_unique($ids)) . "))";
+        $where .= ' AND ' . pg_page_judged_folder_sql($ids);
     }
 
     return (int) db_value(

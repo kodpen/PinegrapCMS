@@ -119,7 +119,12 @@ function lang($text)
 		return $text;
 	}
 
-	$vars = (array) $text['vars'];
+	// The box has no language file, as English has none.
+	if (!empty($text['if_known'])) {
+		return null;
+	}
+
+	$vars = (array) ($text['vars'] ?? array());
 
 	return preg_replace_callback('/\{var:(\d+)\}/', function ($found) use ($vars) {
 		return $vars[$found[1] - 1] ?? '';

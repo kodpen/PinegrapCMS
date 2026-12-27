@@ -215,6 +215,7 @@ function test_order_revenue_no_sum_of_the_totals_goes_round_it()
 		'includes/fn/erp_order_invoice_list.php'       => 'sorts a list by the order\'s own total',
 		'includes/fn/order_completion.php'             => 'a visit\'s own order; an exchange names no visit',
 		'includes/fn/tax_report.php'                   => 'the tax report reads the exchanged goods itself',
+		'includes/workspace/bulk_orders.php'           => 'what the invoices of the chosen orders come to, an exchange its whole total',
 		'includes/workspace/search_ai.php'             => 'one order\'s own total in a list',
 	);
 	$sum = '/(?:\bSUM|\bAVG)\s*\((?:(?!\bFROM\b)[^;]){0,220}?\b(?:orders|o|follower)\.total\b|(?:\bSUM|\bAVG)\s*\(\s*total\s*\)'

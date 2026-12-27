@@ -3,12 +3,12 @@ name: assistant-chains-census-payments
 description: Census of assistant chains, money received on an invoice and late payers: receipt, its cancel, reminders, statement, reconciliation letter, late fee; the functions and what is missing
 ---
 
-Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pinegrap/`. No kind reaches any line of this file.
+Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pinegrap/`. The payment against an invoice is built since: `assistant-chain-payment.md`. No kind reaches the rest.
 
 ## A payment received against an invoice?
 - "Record a Receipt": `erp_post_receipt()` (`includes/erp/cash.php`), `direction` collection, with `invoice_id`, a till (`cash_account_id`), amount in minor units and date. `payment` is money going out: a step fixes the direction.
 - Refuses: amount 0, no active till, a locked period, a future date, an invoice of another account, a draft, cancelled or closed one. What is over stays on the account.
-- Right: `validate_erp_access()` with `cash` and `write`. `$viewer['erp_cash']` holds the first in the Workspace; no kind asks it yet.
+- Right: `validate_erp_access()` with `cash` and `write`. `$viewer['erp_cash']` holds the first in the Workspace.
 - When it closes the invoice, `erp_invoice_refresh_paid()` (`includes/erp/settlement.php`) marks an order paid by transfer or by hand as paid, and that mails the buyer.
 - Way back: `erp_receipt_cancel()` with a reason, by reversing rows; the invoice opens and the order waits again. `erp_settlement_remove()` takes back the allocation alone.
 - A step has to choose the till: the screen's person picks it.
@@ -27,6 +27,6 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 - `erp_late_fee_draft()` (`includes/erp/late_fee.php`) makes a draft invoice, or gives back the one that waits (`created` false). Refuses when nothing is to be charged. Way back: delete the draft.
 
 ## Can the chains be put together today?
-- None. The payment needs its kind; the late payers need a sender for one account first, then a card of rows, each applied alone, as CHN9 does for orders.
+- The payment, yes. The late payers need a sender for one account first, then a card of rows, each applied alone, as CHN9 does for orders.
 
 Related: docs/memory/workspace/assistant-chains-census.md, docs/memory/workspace/assistant-chains-census-invoices.md

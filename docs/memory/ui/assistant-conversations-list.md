@@ -6,7 +6,7 @@ description: The list Conversations in every place that shows a person's talk wi
 ## What is it?
 - New conversation leaves an empty talk; the ones before stand in the list "Conversations" (owner, 2026-12-26, `plans/assistant-conversations.md`), which takes the talk's body in the same window, never a modal.
 - One script draws it, `assets/js/pg_assistant_conversations.js`, in the bundles `pg_assistant` and `style_designer_ai`: the panel's column (the Workspace's too), the Artifact Canvas's tab and the Studio's Assistant tab. Its look is `backend_assistant_conversations.src.css`; the Studio gives the look's colours its `--sd-*` values (`style_designer.css`). The dashboard's card opens the column.
-- The search field, Pin and "Save as note": `assistant-conversations-search.md`. Continue is ACH3, Delete ACH4: neither is drawn yet. The row's "…" menu (`menuOf()`) takes their entries.
+- The search field, Pin and "Save as note": `assistant-conversations-search.md`. Continue: `workspace/assistant-conversation-continued.md`. Delete is ACH4, not drawn yet.
 
 ## Where is it opened?
 - The clock before More in the column's head, More's first entry, `/history`. On the canvas, whose head is not the talk's, the clock ends the Context row; in the Studio too (`.sd-ai-top`).

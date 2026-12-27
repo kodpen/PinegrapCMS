@@ -2005,6 +2005,19 @@
         return html.substring(0, at) + picHead() + html.substring(at);
     }
 
+    // A short name for a long text (two 32-bit sums, base 36): the same text
+    // gives the same name, another text another one but by a rare chance.
+    function picHash(text) {
+        text = String(text);
+        var a = 0x811c9dc5, b = 0x1505;
+        for (var i = 0; i < text.length; i++) {
+            var c = text.charCodeAt(i);
+            a = Math.imul(a ^ c, 0x01000193);
+            b = (Math.imul(b, 33) + c) | 0;
+        }
+        return (a >>> 0).toString(36) + '-' + (b >>> 0).toString(36) + '-' + text.length.toString(36);
+    }
+
     // Whether a picture runs past its cut and gets the fade: only when the
     // page is taller than the cut. A page that ends at it (a short page
     // with min-vh-100 fills the 1600-high frame exactly) gets none. `cut`:
@@ -3770,6 +3783,7 @@
         PIC_FRAME: PIC_FRAME,
         picHead: picHead,
         picDoc: picDoc,
+        picHash: picHash,
         placeKey: placeKey,
         places: places,
         flows: flows,
