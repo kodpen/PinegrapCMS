@@ -6406,13 +6406,24 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $pictures = ws_assist_pictures_lay($viewer, $change, $laid);
     }
 
+    // So does a canvas named for an upload field (change_cover.php).
+    if (($pictures === null) && ws_change_takes_canvas($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+        $pictures = ws_change_covers_lay($viewer, $change, $laid);
+    }
+
     if (isset($pictures['error'])) {
         if ((int) ($change['chain_id'] ?? 0) > 0) {
             $release('failed', $pictures['error']);
         } else {
             db_q("UPDATE ws_ai_changes SET status = 'pending', error = ?, decided_by = 0, decided_at = 0 WHERE id = ?", array(mb_substr($pictures['error'], 0, 250), (int) $change['id']));
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-            ws_assist_pictures_wait($change, $pictures['error']);
+
+            if ((int) ($change['assist_job_id'] ?? 0) > 0) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                ws_assist_pictures_wait($change, $pictures['error']);
+            } else {
+                ws_message_touch((int) $change['message_id']);
+            }
         }
 
         return $fail($pictures['error']);
@@ -6454,6 +6465,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     if (!$done['ok']) {
+        if (!empty($pictures['covers'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            ws_change_covers_forget($pictures['covers']);
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array($check['change']['fields'], (int) $change['id']));
+        }
+
         $release('failed', $done['error']);
 
         return $fail($done['error']);
@@ -9088,6 +9105,11 @@ function ws_change_write_form($viewer, $action, $record, $values)
         }
 
         $leave();
+
+        // A new picture of a stored post waits for its languages from now on.
+        if (!empty($values['files']) && !empty($record['complete']) && !isset($values['complete'])) {
+            pg_tr_records_saved((int) $record['page_id'], (int) $viewer['id']);
+        }
     }
 
     ws_change_log(lang(array('string' => 'The submitted form ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['reference_code'])));

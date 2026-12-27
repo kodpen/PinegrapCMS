@@ -22,7 +22,7 @@ Only a signed-in user who may edit the form's records (owner decision 2026-11-09
 A visitor's submission never does: anybody could otherwise spend the site's engine credit by posting a form.
 
 ## What is not hooked?
-CSV import, the Workspace's record changes and a revision restore: their texts are picked up by the next record save, page job or "Update translations".
+CSV import, a revision restore and the Workspace's change of a stored record (one that completes it or sets a file is hooked): their texts are picked up by the next record save, page job or "Update translations".
 
 ## Why?
 A record save opened no job, so with list records counting toward the verdict a new blog post kept `/en/blog` out of search until someone translated it by hand. Now a list never keeps a page out, and the job brings the record's own page into search once reviewed.

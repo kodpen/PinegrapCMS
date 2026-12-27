@@ -353,7 +353,7 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
     }
 
     foreach ((array) $fields as $field) {
-        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id'])) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id']) && empty($files[(string) $field['name']]['canvas'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
