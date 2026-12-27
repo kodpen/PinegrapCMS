@@ -284,6 +284,7 @@
 - assistant-screen-picture.md: "Also as a picture" beside "Watch my screen": the browser's own sharing of this tab, one frame a line and a look, secrets covered, kept as a file, shown to Pinegrap AI as an image part [decision: decisions-made-product-389.md]
 - assistant-screen-question.md: An assistant asks in the talk whether it may watch the screen, once in a conversation: when it is offered, who turns the switch on, what the answer brings, how it stands beside a job's own questions
 - assistant-screen-rights.md: Whose rights decide the panel screens an assistant's talk links and find_screen offer, and the shape the user row must come in; everybody was offered an administrator's (#17616)
+- assistant-screen-studio.md: "Watch my screen" in the Page Design Studio's Assistant tab: the canvas's outline as text, which elements are not read, the look, what differs from the panel
 - assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
 - assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret

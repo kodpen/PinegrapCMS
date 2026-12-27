@@ -35,7 +35,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `agent-question-*`: 6 files; start at `agent-questions.md`.
 - `assistant-chain-*`: 27 files; start at `assistant-chains-overview.md`.
 - `assistant-reach-*`: 6 files.
-- `assistant-screen-*`: 19 files; start at `assistant-screen-overview.md`.
+- `assistant-screen-*`: 20 files; start at `assistant-screen-overview.md`.
 - `assistant-talk-*`: 31 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
