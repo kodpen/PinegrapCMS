@@ -41,6 +41,7 @@ function pg_schema_has($table, $column = '') { return $GLOBALS['has']; }
 function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
 function db_item($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['order'] ?? null; }
 function db($sql) { $GLOBALS['asked'][] = $sql; return true; }
+function pg_page_judged_folder($page_id, $folder_id) { return (int) $folder_id; }
 function get_folders_that_user_has_access_to($id) { $GLOBALS['folders']++; return array('2'); }
 function api_has_scope($granted, $needed) { return in_array($needed, $granted, true); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode('', (array) $text['vars']), $text['string']) : $text; }

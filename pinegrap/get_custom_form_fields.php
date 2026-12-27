@@ -27,7 +27,7 @@ $page_id = is_scalar($_GET['page_id'] ?? null) ? (int) $_GET['page_id'] : 0;
 $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'");
 
 // If custom form page exists and user has edit access to custom form, then continue to get fields.
-if (($folder_id) && (check_edit_access($folder_id) == true)) {
+if (($folder_id) && pg_page_edit_access($page_id, $folder_id)) {
     $custom_form_fields = db_items(
         "SELECT
             id,

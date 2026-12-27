@@ -782,7 +782,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return lang('There is no form with that id.');
     }
 
-    if (!pg_folder_edit_access((int) $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
+    if (!pg_page_person_edit_access($form['page_id'], $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
         return lang('Access denied.');
     }
 
@@ -810,7 +810,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
 
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
 
-        if (!is_numeric($folder) || !pg_folder_edit_access((int) $folder, (int) $viewer['id'], (int) $viewer['role'])) {
+        if (!is_numeric($folder) || !pg_page_person_edit_access($page_id, $folder, (int) $viewer['id'], (int) $viewer['role'])) {
             return lang('Access denied.');
         }
 

@@ -542,9 +542,9 @@ function ws_ai_posts_reader_opens($viewer, $url)
         return false;
     }
 
-    $folder = (int) db_value("SELECT page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
+    $page = db_item("SELECT forms.page_id, page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
 
-    return ($folder > 0) && pg_folder_edit_access($folder, (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
+    return !empty($page['page_folder']) && pg_page_person_edit_access($page['page_id'], $page['page_folder'], (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
 }
 
 /**

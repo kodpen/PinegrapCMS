@@ -75,7 +75,7 @@ function pg_ignore_user_abort($on) {}
 function pg_log_lang($text) { return ''; }
 function log_activity($text, $user = '') {}
 function email($mail) { state::$mails[] = array($mail['to'], $mail['subject'], $mail['body']); return true; }
-function check_view_access($folder_id) { return state::$case['next_open']; }
+function pg_page_view_access($page_id, $page_folder) { return state::$case['next_open']; }
 function pg_form_sent_once_remember($url) {}
 function build_url($url) { return $url['url'] . '?' . http_build_query($url['parameters']); }
 function get_page_name($page_id) { return 'thank-you'; }

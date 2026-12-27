@@ -256,8 +256,8 @@ function ws_assist_up_allowed($viewer, $type, $record_id)
     $open = null;
 
     if (($type === 'comment') && ((int) $record_id > 0)) {
-        $folder = db_value("SELECT p.page_folder FROM comments c JOIN page p ON p.page_id = c.page_id WHERE c.id = '" . (int) $record_id . "'");
-        $open = ($folder !== null) && ($folder !== false) && ws_viewer_folder_open($viewer, (int) $folder);
+        $page = db_item("SELECT p.page_id, p.page_folder FROM comments c JOIN page p ON p.page_id = c.page_id WHERE c.id = '" . (int) $record_id . "'");
+        $open = is_array($page) && $page && pg_page_person_edit_access($page['page_id'], $page['page_folder'], $viewer['id'], $viewer['role']);
     }
 
     return ws_assist_up_allowed_decision((string) $type, (int) ($viewer['role'] ?? 9), $open);
@@ -831,7 +831,7 @@ function ws_assist_up_sources($actor, $folders)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     ws_assist_up_load();
-    $in = ws_assist_up_folders_sql('page_folder', $folders);
+    $in = pg_page_judged_folder_sql($folders);
     $group = lang('Site upkeep');
     $out = array();
 
@@ -870,7 +870,7 @@ function ws_assist_up_sources($actor, $folders)
             'review'  => '',
             'table'   => 'page',
             'id'      => 'page.page_id',
-            'where'   => ws_assist_up_folders_sql('page.page_folder', $folders) . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
+            'where'   => $in . " AND (page.seo_flags & " . WS_ASSIST_UP_SEO_FLAGS . ") <> 0",
             'changed' => 'page.page_timestamp',
         ));
         $fields = $seo['fields'];
@@ -923,19 +923,6 @@ function ws_assist_up_sources($actor, $folders)
     }
 
     return $out;
-}
-
-/**
- * The condition "in these folders" on a folder column; none matches no
- * row. Pure.
- *
- * @param string $column the qualified page_folder column
- * @param int[]  $folders
- * @return string
- */
-function ws_assist_up_folders_sql($column, $folders)
-{
-    return empty($folders) ? '0 = 1' : $column . " IN ('" . implode("', '", array_map('intval', (array) $folders)) . "')";
 }
 
 /**

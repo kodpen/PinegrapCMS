@@ -54,6 +54,8 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has() { return true; }
 function pg_recycle_bin_folder_ids() { return array(900); }
 
+function pg_page_person_edit_access($page, $folder, $user, $role) { return pg_folder_edit_access($folder, $user, $role); }
+
 // The folders each person may edit: person id => folder ids.
 $rights = array(5 => array(100), 6 => array(200));
 

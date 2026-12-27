@@ -54,7 +54,7 @@ function test_page_membership_case_reads_the_loaded_account()
 	pg_assert_true(strpos($case, "defined('USER_MEMBER_ID') ? USER_MEMBER_ID") !== false, 'member id read guarded');
 	pg_assert_true(strpos($case, "defined('USER_EXPIRATION_DATE') ? USER_EXPIRATION_DATE") !== false, 'end date read guarded');
 	// Edit rights to the folder still open the page first.
-	pg_assert_true(strpos($case, 'if (check_edit_access($folder_id) == false)') !== false, 'edit rights checked first');
+	pg_assert_true(strpos($case, 'if ($edit_access == false)') !== false, 'edit rights checked first');
 }
 
 // A membership bought without an account waits for its member number: the

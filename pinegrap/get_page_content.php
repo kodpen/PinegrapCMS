@@ -2622,7 +2622,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             if ($system_region_properties['page_id'] != $page_id) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
-                if (!pg_region_page_shown($system_region_properties['page_folder'], $email && !empty($dynamic_properties['email_sent']))) {
+                if (!pg_region_page_shown($system_region_properties['page_id'], $system_region_properties['page_folder'], $email && !empty($dynamic_properties['email_sent']))) {
                     $content = pg_system_region_fill($content, $system_page_name, '');
                     continue;
                 }
@@ -2642,7 +2642,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $edit_access = false;
         
         // if the visitor has edit access to this page, then remember that (we will use this is several places below)
-        if (check_edit_access($system_region_properties['page_folder']) == true) {
+        if (pg_page_edit_access($system_region_properties['page_id'], $system_region_properties['page_folder']) == true) {
             $edit_access = true;
         }
         
@@ -4944,7 +4944,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         if (
                             ($comment_form_signed_in == FALSE)
                             || (($user['role'] != '') && ($user['role'] < 3))
-                            || (check_folder_access_in_array($system_region_properties['page_folder'], $folders_that_user_has_access_to) == TRUE)
+                            || (check_folder_access_in_array(pg_page_judged_folder($system_region_properties['page_id'], $system_region_properties['page_folder']), $folders_that_user_has_access_to) == TRUE)
                             || (($item_type == 'submitted_form') && ($user['id'] == $form_editor_user_id))
                         ) {
                             $output_name_optional_label = lang(' (optional)');

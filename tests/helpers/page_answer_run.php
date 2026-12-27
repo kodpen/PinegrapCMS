@@ -70,6 +70,7 @@ function pg_page_cache_generation() { return -1; }
 function pg_page_cache_held_lock($lock = null) { return null; }
 function pg_page_cache_lock($file) { return false; }
 function pg_page_off_site_folder_ids() { return array(); }
+function pg_page_view_access($page_id, $folder_id, $always = false) { return check_view_access($folder_id, $always); }
 function pg_schema_has($table) { return false; }
 
 function db_items($sql)
@@ -80,8 +81,8 @@ function db_items($sql)
 	}
 
 	// pg_cart_region_page_drawn(): the cart page is named after its folder.
-	if (preg_match("/^SELECT page_folder FROM page WHERE page_name IN \('cart-(\d+)'\)/", $sql, $match)) {
-		return array(array('page_folder' => $match[1]));
+	if (preg_match("/^SELECT page_id, page_folder FROM page WHERE page_name IN \('cart-(\d+)'\)/", $sql, $match)) {
+		return array(array('page_id' => 10 + $match[1], 'page_folder' => $match[1]));
 	}
 
 	if (strpos($sql, 'folder_parent') === false) {
@@ -194,8 +195,8 @@ $GLOBALS['run_seo'] = true;
 $result['seo'] = pg_catalog_address_gone('catalog', 11);
 
 foreach (array_keys($GLOBALS['run_folders']) as $folder) {
-	$result['region'][$folder] = pg_region_page_shown($folder);
-	$result['region sent'][$folder] = pg_region_page_shown($folder, true);
+	$result['region'][$folder] = pg_region_page_shown(10 + $folder, $folder);
+	$result['region sent'][$folder] = pg_region_page_shown(10 + $folder, $folder, true);
 	$result['cart region'][$folder] = pg_cart_region_page_drawn('<main><system>cart-' . $folder . '</system></main>', 'standard');
 }
 

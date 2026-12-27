@@ -98,7 +98,7 @@ function test_pasted_site_is_off_unless_switched_on()
 	pg_assert_contains("if (!empty(\$cfg['order_list'])) {", $widget);
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_form.php');
 	$at = strpos($handler, "if (isset(\$_POST['order_list'])) {");
-	pg_assert_true($at > strpos($handler, 'check_view_access($folder_id)'), 'after the page\'s own access check');
+	pg_assert_true($at > strpos($handler, 'pg_page_view_access($liveform->get_field_value(\'page_id\'), $folder_id)'), 'after the page\'s own access check');
 	pg_assert_true($at > strpos($handler, 'validate_token_field();'), 'and the token');
 
 	$post = pg_test_function_source('pg_pasted_site_post');
