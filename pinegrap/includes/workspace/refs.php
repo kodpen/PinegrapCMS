@@ -1963,6 +1963,44 @@ function ws_order_ref_customer($row)
 }
 
 /**
+ * What an order is called: "Order #1729"; one nobody has placed has no
+ * number and is called as View Order titles it (pg_order_view_head_title()),
+ * so two of them are told apart, or "Open cart" while it holds no line. Pure
+ * but for lang().
+ *
+ * @param array $row orders row (id, order_number, status), and cart_kept
+ *                   (ws_order_ref_kept_sql())
+ * @return string
+ */
+function ws_order_ref_label($row)
+{
+    $number = (string) ($row['order_number'] ?? '');
+
+    if (($number !== '') && ($number !== '0')) {
+        return lang('Order') . ' #' . $number;
+    }
+
+    if (($row['status'] ?? '') !== 'incomplete') {
+        return lang('Order');
+    }
+
+    return !empty($row['cart_kept']) ? pg_order_view_head_title('', $row['id'] ?? 0) : lang('Open cart');
+}
+
+/**
+ * The column that says whether an order is one the Orders list shows: placed,
+ * or a cart that holds a line (pg_order_cart_lines_sql()).
+ *
+ * @return string SQL over `orders`
+ */
+function ws_order_ref_kept_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    return pg_order_cart_lines_sql() . ' AS cart_kept';
+}
+
+/**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
  * company, else the address, never the label a second time. One known by a
@@ -2183,13 +2221,13 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country, " . ws_order_ref_kept_sql()
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
 
         foreach ($rows as $row) {
-            $label = lang('Order') . ' #' . $row['order_number'];
+            $label = ws_order_ref_label($row);
 
             if ($viewer['ecommerce']) {
                 $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');

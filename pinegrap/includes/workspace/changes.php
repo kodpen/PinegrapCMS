@@ -2957,6 +2957,13 @@ function ws_change_record_name($type, $row, $kind = null)
         }
     }
 
+    // An order nobody placed has no number: it is called as its tag is.
+    if (($type === 'order') && !empty($row['id']) && (($row['status'] ?? '') === 'incomplete')) {
+        $row['cart_kept'] = $row['cart_kept'] ?? db_value("SELECT " . ws_order_ref_kept_sql() . " FROM orders WHERE id = '" . (int) $row['id'] . "'");
+
+        return ws_order_ref_label($row);
+    }
+
     return mb_substr(implode(' ', $parts), 0, 120);
 }
 
