@@ -2078,7 +2078,7 @@ function ws_ai_step($row)
         if ($name === 'answer') {
             // A Console line waits for the person: its result comes first.
             if (function_exists('pg_design_ai_wait_of') && pg_design_ai_wait_of($state)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A line waits for the person\'s answer in the Studio, or a check for its browser. Call answer once its result has come.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A line waits for the person\'s answer in the Studio. Call answer once its result has come.');
                 continue;
             }
 
