@@ -68,7 +68,7 @@ if ($_POST) {
     // the buyer's card and the e-mail.
     pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'zero_price_ok', 'zero_price_question', 'recurrence_id',
-        'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
+        'mail_to', 'mail_subject', 'mail_message', 'contact_address', 'confirm_unclear'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
     // address answers 404 from now on, and the next send makes a new one.
