@@ -1,6 +1,6 @@
 ---
-name: canvas-3d-drawings-assistant
-description: Plan canvas-3d-drawings: what an assistant reads, calls and is told so that it draws well within its eight model calls, and what the trial with the model behind Pinegrap AI showed
+name: assistant-3d-drawings-budget
+description: What an assistant reads, calls and is told so that it draws in 3D within its eight model calls, and what the first trial with the model behind Pinegrap AI showed (2026-12-24)
 ---
 
 ## What did the trial show? (2026-12-24)
@@ -28,4 +28,4 @@ description: Plan canvas-3d-drawings: what an assistant reads, calls and is told
 - Words, prices and numbers are text layers, never asked of the drawing. The face they go on is `blank`; the free side is the side where the board's words stand.
 - What it says of free room comes from `free` and `write`, never from what it meant to draw.
 
-Related: docs/memory/plans/canvas-3d-drawings-steps-2.md, docs/memory/plans/canvas-3d-drawings-answers.md, docs/memory/workspace/assistant-canvas-photos.md
+Related: docs/memory/workspace/assistant-canvas-3d-drawings.md, docs/memory/platform/drawing-3d-answers.md, docs/memory/workspace/assistant-canvas-photos.md

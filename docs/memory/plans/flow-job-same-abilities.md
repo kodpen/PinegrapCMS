@@ -35,4 +35,4 @@ The plan's holder marks lines `free`; a line without the word waits. What each b
 - FJ8 (S) after FJ6: the ready flows that write a post use it; Pinegrap AI's catalogue says what a job can make.
 - FJ9 (S) after all, by the architect: topic files written, this plan deleted.
 
-Related: docs/memory/plans/assistant-windows-same-tools.md, docs/memory/plans/canvas-3d-drawings.md
+Related: docs/memory/plans/assistant-windows-same-tools.md, docs/memory/platform/drawing-3d-overview.md

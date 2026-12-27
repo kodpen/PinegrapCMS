@@ -22,7 +22,7 @@ priority: 8
 
 ## What must the assistant be able to do?
 - A cover with words: an Artifact Canvas document whose words are a text layer, so the site's translation reaches them and the server draws each language's picture (`core/picture-text-auto-server.md`). Never words drawn into the picture itself.
-- A picture: an original 3D drawing (`plans/canvas-3d-drawings.md`) set as the cover's picture; where 3D is not open on the site it says so and proposes a canvas drawing.
+- A picture: an original 3D drawing (`platform/drawing-3d-overview.md`) set as the cover's picture; where 3D is not open on the site it says so and proposes a canvas drawing.
 - No second article: `read_site_content` of `site-keeper-abilities.md` (each content's summary and key words) is given to every assistant window, not the keeper alone; before writing it looks for the subject and renews the old article or says so.
 - Nothing is promised untried: CR1 reads in code what exists of these today and names what is missing.
 
