@@ -9,10 +9,11 @@
  * (erp_order_flow_run()), so the card's rules stand here too.
  *
  * The order kind's right is the shop's alone, so the ERP's own right is asked
- * for beside it wherever such a change is proposed, shown or written. Two
+ * for beside it wherever such a change is proposed, shown or written. Three
  * roads ask for the shop's alone, as their screens do: the shipping label
- * (change_order_label.php), and the invoice and delivery note of a site that
- * writes them at Paraşüt itself (change_order_parasut.php). All of them are
+ * (change_order_label.php), the invoice and delivery note of a site that
+ * writes them at Paraşüt itself (change_order_parasut.php), and the order's
+ * money, which is no document (change_order_money.php). All of them are
  * tier 3 (agent_tiers.php), and only a person applies them.
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,13 +27,50 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The actions of the order kind that write a document. Pure.
+ * The actions of the order kind that write a document or its money. Pure.
  *
  * @return string[]
  */
 function ws_order_document_actions()
 {
-    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label');
+    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit');
+}
+
+/**
+ * The actions of the order kind that move or record its money. Pure.
+ *
+ * @return string[]
+ */
+function ws_order_money_actions()
+{
+    return array('paid', 'credit');
+}
+
+/**
+ * The fields of those actions. Nobody has to give one: they are filled from
+ * the order, and one that is given only has to agree with it.
+ *
+ * @return array name => field, as ws_change_types() has them
+ */
+function ws_order_money_fields()
+{
+    return array(
+        'amount' => array('money', 0, lang('Amount'), ''),
+        // The payment that is recorded: an order may wait for two.
+        'part'   => array('enum', array('payment', 'gift_card_short'), lang('Payment'), ''),
+        'credit' => array('money', 0, lang('Store credit given'), ''),
+    );
+}
+
+/**
+ * The fields one of those actions takes. Pure but for lang().
+ *
+ * @param string $action
+ * @return array name => field
+ */
+function ws_order_money_fields_of($action)
+{
+    return array_intersect_key(ws_order_money_fields(), ((string) $action === 'paid') ? array('amount' => 1, 'part' => 1) : array('amount' => 1, 'credit' => 1));
 }
 
 /**
@@ -65,14 +103,19 @@ function ws_order_parasut_road($action)
 }
 
 /**
- * Who writes an action: the shipping label's service, Paraşüt through the
- * order screen's buttons, or the ERP's documents card.
+ * Who writes an action: the shipping label's service, the shop's own payment
+ * record, Paraşüt through the order screen's buttons, or the ERP's documents
+ * card.
  *
  * @param string $action one of ws_order_document_actions()
- * @return string label, parasut or erp
+ * @return string label, money, parasut or erp
  */
 function ws_order_document_road($action)
 {
+    if (in_array((string) $action, ws_order_money_actions(), true)) {
+        return 'money';
+    }
+
     return ((string) $action === 'label') ? 'label' : (ws_order_parasut_road($action) ? 'parasut' : 'erp');
 }
 
@@ -344,6 +387,12 @@ function ws_order_document_read($viewer, $action, $order_id, $values)
         return ws_order_label_read((int) $order_id, $values);
     }
 
+    if ($road === 'money') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+
+        return ws_order_money_read($action, (int) $order_id, $values);
+    }
+
     if ($road === 'parasut') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
 
@@ -411,7 +460,8 @@ function ws_order_documents_already($viewer, $action, $order_id, $values)
 /**
  * The address the next delivery note of an order goes to, named on the card
  * when the order has several and none was given. A label's is named only when
- * it is the order's one address: which of several is the person's to say.
+ * it is the order's one address: which of several is the person's to say. An
+ * order's money keeps its amount.
  *
  * @param string  $action
  * @param array   $record
@@ -421,6 +471,12 @@ function ws_order_documents_already($viewer, $action, $order_id, $values)
 function ws_order_documents_fill($action, $record, $list)
 {
     $road = ws_order_document_road($action);
+
+    if ($road === 'money') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+
+        return ws_order_money_fill($action, $record, $list);
+    }
 
     if ($road !== 'erp') {
         return ($road === 'label') ? ws_order_ship_fill($record, $list) : $list;
@@ -471,6 +527,12 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
         return ws_order_label_warning($read);
     }
 
+    if ($road === 'money') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+
+        return ws_order_money_warning($action, $read);
+    }
+
     if ($road === 'parasut') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
 
@@ -518,6 +580,8 @@ function ws_order_document_way_back($action)
         'unbill'     => lang('There is no way back: the invoice keeps its number and stays in the register as cancelled.'),
         'return_inv' => lang('There is no way back: a return invoice is issued today for everything still left on the invoice, and it keeps its number.'),
         'label'      => lang('The label is not undone from this card.'),
+        'paid'       => lang('This records the payment and moves no money. It is not undone from this card: the order\'s own screen can take it back.'),
+        'credit'     => lang('There is no way back from here.'),
     );
 
     return $words[$action] ?? '';
@@ -556,6 +620,9 @@ function ws_order_documents_write($viewer, $action, $record, $values)
     if ($road === 'label') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
         $done = ws_order_label_write($viewer, $read);
+    } elseif ($road === 'money') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+        $done = ws_order_money_write($viewer, $action, (int) $record['id'], $values);
     } elseif ($road === 'parasut') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
         $done = ws_order_parasut_write($action, (int) $record['id']);
@@ -571,6 +638,12 @@ function ws_order_documents_write($viewer, $action, $record, $values)
 
     if (!$done['success']) {
         return $fail($done['error']);
+    }
+
+    if ($road === 'money') {
+        ws_change_log(lang(array('string' => 'Order ({var:1}) was changed in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$action]))));
+
+        return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'told' => $done['messages']);
     }
 
     ws_change_log(lang(array('string' => 'A document of order ({var:1}) was written in the Workspace, on Claude\'s proposal: {var:2}.', 'vars' => array($record['order_number'], ws_order_document_labels()[$action]))));
@@ -592,6 +665,8 @@ function ws_order_document_labels()
         'unbill'     => lang('Cancel the invoice'),
         'return_inv' => lang('Issue the return invoice'),
         'label'      => lang('Create the shipping label'),
+        'paid'       => lang('Mark as paid'),
+        'credit'     => lang('Refund as store credit'),
     );
 }
 
@@ -609,6 +684,8 @@ function ws_order_document_done_words()
         'unbill'     => lang('cancelled'),
         'return_inv' => lang('issued'),
         'label'      => lang('label created'),
+        'paid'       => lang('marked as paid'),
+        'credit'     => lang('refunded as store credit'),
     );
 }
 
@@ -628,6 +705,8 @@ function ws_order_document_sentence($action)
         'unbill'     => 'The invoice of {var:1} was cancelled on Claude\'s proposal: {var:2}',
         'return_inv' => 'A return invoice was issued for {var:1} on Claude\'s proposal: {var:2}',
         'label'      => 'A shipping label was created for {var:1} on Claude\'s proposal: {var:2}',
+        'paid'       => '{var:1} was marked as paid on Claude\'s proposal.',
+        'credit'     => 'The refund of {var:1} was given as store credit on Claude\'s proposal.',
     );
 
     // Paraşüt's record is no record here, so nothing but the order is named.

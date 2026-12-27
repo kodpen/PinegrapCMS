@@ -120,13 +120,14 @@ function pg_shipment_label_rows($id) { return array(); }
 function ws_order_ship_load() { }
 function ws_order_ship_refusal() { return ""; }
 function pg_order_ship_mark_read($id, $address) { return array("offered" => true); }
+function ws_order_money_now($id) { return array(array("step" => "paid")); }
 take("change_chain_order", array("ws_change_order_now", "ws_change_order_now_added"));
 $who = array("id" => 1, "ecommerce" => true, "erp" => true);
 return array(
 	ws_change_order_now($who, 5, array("erp:read")),
 	ws_change_order_now($who, 5, array("orders:read")),
 	ws_change_order_now(array("erp" => false) + $who, 5, array("erp:read")),
-	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][1],
+	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][2],
 	ws_change_order_now(array("ecommerce" => false) + $who, 5, array("erp:read")),
 	ws_change_order_now($who, 6, array("erp:read")),
 	ws_change_order_now_added(array("id" => 5), $who, "visit", 5, array()),
@@ -141,14 +142,16 @@ return array(
 	pg_assert_same(array('now' => 'complete', 'may_become' => array('cancelled')), $whole['status']);
 	pg_assert_same(array('possible' => true, 'addresses_left' => 1), $whole['ship']);
 	$label = array('step' => 'label', 'label' => 'Shipping Label', 'address_id' => 1, 'state' => 'ready', 'propose' => 'label');
+	$money = array('step' => 'paid');
 	pg_assert_same(array(
 		$label,
+		$money,
 		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'open', 'can' => 'Create the invoice', 'propose' => 'invoice'),
 		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'wait', 'why_not' => 'The invoice comes first.'),
 		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'ready', 'why_not' => 'No e-Delivery Note is sent from here: propose the paper delivery note.'),
 	), $whole['documents']);
-	pg_assert_same(array($label), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label');
-	pg_assert_same(array($label), $ran['out'][2]['documents'], 'nor does a person without the ERP');
+	pg_assert_same(array($label, $money), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label, and the shop\'s money');
+	pg_assert_same(array($label, $money), $ran['out'][2]['documents'], 'nor does a person without the ERP');
 	pg_assert_false(isset($ran['out'][3]['can']) || isset($ran['out'][3]['propose']), 'whoever only reads the ERP is offered nothing');
 	pg_assert_same(array(array(), array(), array('id' => 5), array('error' => 'no')), array_slice($ran['out'], 4));
 }

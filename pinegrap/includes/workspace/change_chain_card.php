@@ -149,6 +149,9 @@ function ws_change_chain_marks($row, $types)
         if ($action === 'ship') {
             ws_order_ship_load();
             $mails = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order)) !== '';
+        } elseif (in_array($action, ws_order_money_actions(), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"));
         } else {
             $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
         }
@@ -199,6 +202,13 @@ function ws_change_chain_money($row)
         return array(
             'amount' => ws_change_show('return', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
             'where'  => ws_change_enum_label('return', (string) ($values['method'] ?? '')),
+        );
+    }
+
+    if (((string) $row['record_type'] === 'order') && ((string) $row['action'] === 'credit')) {
+        return array(
+            'amount' => ws_change_show('order', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
+            'where'  => lang('As store credit on the customer\'s account'),
         );
     }
 
