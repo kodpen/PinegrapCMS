@@ -509,7 +509,7 @@ function api_bookings_create($params) {
 
 	$fields = array(
 		'service_id' => (int)$params['service_id'],
-		'staff_id'   => (int)$params['staff_id'],
+		'staff_id'   => api_booking_create_staff($params),
 		'start_at'   => (int)$params['start_at'],
 		'name'       => isset($params['name']) ? (string)$params['name'] : '',
 		'email'      => isset($params['email']) ? (string)$params['email'] : '',
@@ -680,6 +680,23 @@ function api_bookings_status($params) {
 
 }
 
+// The staff id a create call asks for: 0 when it is left out, which
+// pg_booking_agenda_check() takes only for a service no staff member takes. Pure.
+function api_booking_create_staff($params) {
+
+	return isset($params['staff_id']) ? (int)$params['staff_id'] : 0;
+
+}
+
+// Whether a move that names no time would take the booking from a staff member
+// to none or back: only a call that sends start too does that. Pure.
+function api_booking_move_crosses($params, $row) {
+
+	return isset($params['staff_id']) && !isset($params['start'])
+		&& (((int)$params['staff_id'] === 0) !== ((int)$row['staff_id'] === 0));
+
+}
+
 // Where a move takes the booking: what the call leaves out stays as the
 // booking has it. day is the start's in the site's zone. Pure.
 function api_booking_move_choice($params, $row) {
@@ -770,6 +787,12 @@ function api_bookings_move($params) {
 	}
 
 	$targets = pg_booking_move_targets(pg_booking_agenda_staff(), $row, $scope, $service);
+
+	if (isset($targets[$choice['staff_id']]) && api_booking_move_crosses($params, $row)) {
+
+		api_fail_validation(lang('Send start too: staff_id alone does not take a booking from a staff member to none or back.'), 'start');
+
+	}
 
 	$tell = !isset($params['notify']) || (bool)$params['notify'];
 

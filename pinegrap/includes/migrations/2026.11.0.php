@@ -426,7 +426,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 	upgrade_2026_11_0_ws_poll_agent_votes();    // 11.0.439
-	upgrade_2026_11_0_booking_without_staff();  // 11.0.440
+	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 
 }
 
@@ -15888,7 +15888,7 @@ function upgrade_2026_11_0_ws_poll_agent_votes() {
 
 }
 
-// 11.0.440 - A service that no staff member takes (includes/fn/bookings.php):
+// 11.0.442 - A service that no staff member takes (includes/fn/bookings.php):
 // booking_services.own_hours holds its weekly hours, NULL while staff members
 // take it. bookings.lane is the first room or device such a booking holds, 0
 // on every booking there is, and joins the unique key, so two desks can be

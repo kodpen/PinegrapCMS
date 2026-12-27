@@ -213,6 +213,33 @@ function test_booking_without_staff_agenda_and_move()
 	pg_assert_same(array('staff_id'), $errors($fields, array('own_hours' => null) + $desk), 'nobody on a service with staff');
 }
 
+function test_booking_without_staff_api_staff_id()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/bookings.php');
+
+	$desk = booking_without_staff_test_service() + array('id' => 4);
+	$cut = array('own_hours' => null) + $desk;
+	$member = array(1 => array('id' => 1, 'name' => 'Ada', 'service_ids' => array(4)));
+	$errors = function ($params, $service) use ($member) {
+		$fields = array('service_id' => 4, 'staff_id' => api_booking_create_staff($params), 'start_at' => 1800010800, 'name' => 'Ada', 'email' => 'a@example.com');
+
+		return pg_booking_agenda_check($fields, array(4 => $service), pg_booking_agenda_takers($service, $member, null));
+	};
+
+	pg_assert_same(array(), $errors(array(), $desk), 'nobody takes it: left out');
+	pg_assert_same(array(), $errors(array('staff_id' => 0), $desk), 'nobody takes it: 0');
+	pg_assert_same(array('staff_id' => lang('No staff member takes this service: leave the staff member out.')), $errors(array('staff_id' => 1), $desk), 'nobody takes it: a member');
+	pg_assert_same(array('staff_id' => lang('Choose a staff member.')), $errors(array(), $cut), 'staff take it: left out');
+	pg_assert_same(array('staff_id' => lang('Choose a staff member.')), $errors(array('staff_id' => 0), $cut), 'staff take it: 0');
+	pg_assert_same(array(), $errors(array('staff_id' => 1), $cut), 'staff take it: a member');
+
+	pg_assert_true(api_booking_move_crosses(array('staff_id' => 0), array('staff_id' => 1)), 'to none, no time named');
+	pg_assert_true(api_booking_move_crosses(array('staff_id' => 1), array('staff_id' => 0)), 'to a member, no time named');
+	pg_assert_false(api_booking_move_crosses(array('staff_id' => 1, 'start' => 1800010800), array('staff_id' => 0)), 'with the time');
+	pg_assert_false(api_booking_move_crosses(array('staff_id' => 2), array('staff_id' => 1)), 'from member to member');
+	pg_assert_false(api_booking_move_crosses(array('start' => 1800010800), array('staff_id' => 0)), 'the time alone');
+}
+
 function test_booking_without_staff_widget_asks_for_nobody()
 {
 	$staff = array(booking_without_staff_test_member(1, array(4, 5)));

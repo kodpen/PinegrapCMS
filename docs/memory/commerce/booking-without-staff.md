@@ -25,6 +25,10 @@ module: bookings, booking_resource_take
 - The customer's mails, texts, manage page and calendar file leave the line or "with …" out.
 - The bell and the notice mail go to those who manage bookings. A viewer who reaches only their own bookings does not see it.
 
+## What is `staff_id` on the API for such a service?
+- Create: 0 or left out; a real id is refused, and so is 0 or none for a service staff take (`api_booking_create_staff()`, `pg_booking_agenda_check()`).
+- Move: `staff_id` alone never takes a booking from a staff member to none or back (422, `api_booking_move_crosses()`); with `start` it does.
+
 ## What does it cost?
 - A site without such a service asks no query more on any booking screen; forty desks ask as many as one (widget 83, month 30, agenda 42, move 58; confirmed 1, 2026-12-26).
 
