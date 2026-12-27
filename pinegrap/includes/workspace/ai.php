@@ -4263,6 +4263,8 @@ function ws_ai_propose_change($row, &$state, $args)
         ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id)
         : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']));
 
+    $card = ws_change_card_told_there($row, $card);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
 
     return array(

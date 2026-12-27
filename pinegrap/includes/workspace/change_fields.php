@@ -525,19 +525,84 @@ function ws_change_card_row_told($type, $name, $text)
 }
 
 /**
- * What an assistant is told beside the fields of a card.
+ * The rows of a card as one request may hear them: where others read the
+ * answer the address a mail goes to is left out. The card itself draws it for
+ * each reader by their right.
  *
+ * @param array   $row  ws_ai_requests row
  * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told()
- * @return string
+ * @return array[] the recipient's row without "to" where it is left out
  */
-function ws_change_card_told_note($card = array())
+function ws_change_card_told_there($row, $card)
+{
+    if (!in_array('reply_to', ws_change_card_told_names($card), true)) {
+        return $card;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    return ws_ai_answer_place($row)['alone'] ? $card : ws_change_card_told_unnamed($card);
+}
+
+/**
+ * The rows of a card without the address its mail goes to. Pure.
+ *
+ * @param array[] $card
+ * @return array[]
+ */
+function ws_change_card_told_unnamed($card)
+{
+    foreach ($card as $at => $row) {
+        if (isset($row['fields'])) {
+            $card[$at]['fields'] = ws_change_card_told_unnamed($row['fields']);
+        } elseif (($row['field'] ?? '') === 'reply_to') {
+            unset($card[$at]['to']);
+        }
+    }
+
+    return $card;
+}
+
+/**
+ * The fields a card's rows name, a chain's steps after one another; only
+ * those told with a value when asked so. Pure.
+ *
+ * @param array[] $card
+ * @param bool    $valued
+ * @return string[]
+ */
+function ws_change_card_told_names($card, $valued = false)
 {
     $names = array();
 
     foreach ((array) $card as $row) {
-        $names = array_merge($names, array_column($row['fields'] ?? array($row), 'field'));
+        foreach ($row['fields'] ?? array($row) as $field) {
+            if (!$valued || isset($field['to'])) {
+                $names[] = (string) ($field['field'] ?? '');
+            }
+        }
     }
 
-    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.'
-        . (in_array('reply_to', $names, true) ? ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.' : '');
+    return $names;
+}
+
+/**
+ * What an assistant is told beside the fields of a card. A recipient told
+ * without its address is not to be named at all.
+ *
+ * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told(),
+ *                      through ws_change_card_told_there()
+ * @return string
+ */
+function ws_change_card_told_note($card = array())
+{
+    $mail = '';
+
+    if (in_array('reply_to', ws_change_card_told_names($card, true), true)) {
+        $mail = ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.';
+    } elseif (in_array('reply_to', ws_change_card_told_names($card), true)) {
+        $mail = ' Others read this answer too: say that the mail goes to the address of the submission and that the card shows it under ' . lang('To') . '. Write no address, telephone number or account, even where you read one.';
+    }
+
+    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.' . $mail;
 }

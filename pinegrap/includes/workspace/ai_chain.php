@@ -156,6 +156,7 @@ function ws_ai_propose_chain($row, &$state, $args)
     $state['proposals']['changes']['chain'] = $change;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $cards = ws_change_cards_fields_told($checked['rows'], true);
+    $cards = ws_change_card_told_there($row, $cards);
 
     return array(
         'ok' => true,

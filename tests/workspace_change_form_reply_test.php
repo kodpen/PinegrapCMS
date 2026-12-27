@@ -326,8 +326,8 @@ function _test_change_form_reply_said($script)
 		t_db("INSERT INTO forms (id, page_id, complete, reference_code) VALUES (71, 7, 1, \'DEF456\')");
 		t_db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (71, 2, \'c@example.com\')");
 		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
-		$say = function ($field, $value, $id = 70, $action = "contact", $asker = 1) use (&$state) {
-			$told = ws_ai_propose_change(array("id" => 1, "requested_by" => $asker, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state,
+		$say = function ($field, $value, $id = 70, $action = "contact", $asker = 1, $place = array("channel_id" => 4)) use (&$state) {
+			$told = ws_ai_propose_change($place + array("id" => 1, "requested_by" => $asker, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state,
 				array("type" => "form", "action" => $action, "id" => $id, "field" => $field, "value" => $value));
 			// Kept as the request keeps it between two steps.
 			$state = json_decode(json_encode($state), true);
@@ -475,7 +475,7 @@ function test_change_form_reply_tells_the_recipient_of_its_card()
 		$out["no right"] = $say("message", "Hello", 70, "reply", 4);
 		$steps = array(array("type" => "form", "action" => "reply", "id" => 70, "fields" => array("message" => "Hello")), array("type" => "form", "action" => "contact", "id" => 70, "fields" => array("contact" => 31, "chosen" => true)));
 		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
-		$out["chain"] = ws_ai_propose_change(array("id" => 1, "requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state, array("chain" => $steps));
+		$out["chain"] = ws_ai_propose_change(array("id" => 1, "requested_by" => 1, "channel_id" => 4, "task_id" => 0, "assist_job_id" => 0), $state, array("chain" => $steps));
 		$rows = ws_changes_input(array(array("chain" => $steps)), 1, 3)["rows"];
 		$out["app"] = ws_change_cards_fields_told($rows);
 		return $out;');
@@ -496,6 +496,41 @@ function test_change_form_reply_tells_the_recipient_of_its_card()
 	pg_assert_contains('no other address', $out['chain']['words'] ?? '');
 	pg_assert_same('b***@example.com', $out['app'][0]['fields'][0]['to'] ?? null, 'an application reads it masked');
 	pg_assert_same(false, strpos(json_encode($out['app']), 'both@'));
+}
+
+// Where others read the answer the assistant is told no address, so it can
+// write none; the card draws it for who may read it.
+function test_change_form_reply_tells_no_address_where_others_read()
+{
+	$got = _test_change_form_reply_said('
+		$out = array("own" => json_encode($say("message", "Hello", 70, "reply")));
+		foreach (array("channel" => array(), "task" => array("task_id" => 9), "job" => array("assist_job_id" => 6), "talk of another" => array("channel_id" => 5), "none" => array("channel_id" => 0), "unstored" => array("id" => 0)) as $name => $place) {
+			$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+			$out["told"][$name] = $say("message", "Hello", 70, "reply", 1, $place);
+			$out["state"][$name] = json_encode($state);
+		}
+		$steps = array(array("type" => "form", "action" => "reply", "id" => 70, "fields" => array("message" => "Hello")), array("type" => "form", "action" => "contact", "id" => 70, "fields" => array("contact" => 31, "chosen" => true)));
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$out["told"]["chain"] = ws_ai_propose_change(array("id" => 1, "requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state, array("chain" => $steps));
+		$out["state"]["chain"] = json_encode($state);
+		$id = propose("reply", array("message" => "Hello"));
+		$out["card"] = array_column(cards()[$id]["fields"], "to", "name")["reply_to"];
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	pg_assert_contains('c@example.com', $out['own']);
+	pg_assert_same('c@example.com', $out['card']);
+
+	foreach ($out['told'] as $name => $told) {
+		pg_assert_same(true, $told['ok'] ?? null, $name . ': ' . json_encode($told));
+		pg_assert_same(false, strpos(json_encode($told) . $out['state'][$name], '@'), $name . ' is told no address');
+		pg_assert_contains('the card shows it under To', $told['words'], $name);
+		pg_assert_contains('"field":"reply_to","label":"To"}', json_encode($told['card']), $name);
+	}
 }
 
 function test_change_card_told_names_a_recipient_only_where_a_mail_goes()
