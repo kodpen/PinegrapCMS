@@ -651,16 +651,21 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    // The amounts are written before the answer is measured and fitted.
+    // The amounts and the tags are written before the answer is measured and
+    // fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
-    $run = function ($query) use ($route, $effective, $key, $readable) {
-        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    $sums = !empty($row['whole_rows']);
+    $run = function ($query) use ($route, $effective, $key, $readable, $sums) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
 
         return $done;
     };
+    // The plan board's kinds say themselves what each of their rows is.
+    $run = ($kind['area'] === 'plans') ? $run : ws_ai_rt_run($run, $key);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;

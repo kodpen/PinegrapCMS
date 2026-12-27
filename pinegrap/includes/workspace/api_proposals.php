@@ -356,6 +356,10 @@ function ws_api_proposal_scopes($changes)
             api_fail(403, 'forbidden', $closed . ': ' . lang('A person\'s own plans are changed only in their own talk with Pinegrap AI.'));
         }
 
+        if ($closed_type === 'memory_record') {
+            api_fail(403, 'forbidden', $closed . ': ' . lang('An application writes the memory with the memory\'s own routes.'));
+        }
+
         if (in_array($closed_type, array('own_status', 'own_quiet_hours'), true)) {
             api_fail(403, 'forbidden', $closed . ': ' . lang('Your status and quiet hours are changed only from your own talk with the assistant.'));
         }

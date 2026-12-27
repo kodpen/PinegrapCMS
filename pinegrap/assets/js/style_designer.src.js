@@ -99339,6 +99339,15 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The name an autosave of this page is offered under: the design's, and
+    // for a shared component opened on its own the component's, whatever
+    // design stands behind it.
+    function _sdAutosaveName(rec) {
+        if (!_sdComponentOnly()) return rec.styleName || '';
+        var c = _sharedCache[parseInt(_design.componentOnly.id, 10) || 0];
+        return (c && c.name) || _design.componentOnly.name || '';
+    }
+
     function checkAutosaveRestore(hasExistingTree) {
         var store = _sdAutosaveStore();
         if (store) _sdAutosaveSweep(store, Date.now());
@@ -99349,7 +99358,8 @@ const StyleDesigner = (function () {
         try {
             var record = JSON.parse(store.getItem(last.key));
             var dateStr = window.PGWsDates.text(record.timestamp / 1000);
-            _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record, last.key);
+            var name = _sdAutosaveName(record);
+            _showAutosavePrompt(dateStr + (name ? ' · "' + name + '"' : ''), record, last.key);
         } catch(e) {}
     }
 
@@ -99360,7 +99370,7 @@ const StyleDesigner = (function () {
             '<div class="sd-autosave-modal">' +
             '<div class="sd-autosave-icon"><span class="bi bi-cloud-arrow-down"></span></div>' +
             '<div class="sd-autosave-title">' + esc(_sdT('Unsaved work')) + '</div>' +
-            '<div class="sd-autosave-msg">' + esc(_sdT('An autosave from {var} was found. Load it?', esc(label))) + '</div>' +
+            '<div class="sd-autosave-msg">' + esc(_sdT('An autosave from {var} was found. Load it?', label)) + '</div>' +
             '<div class="sd-autosave-btns">' +
             '<button type="button" class="sd-autosave-btn sd-autosave-yes">' + esc(_sdT('Yes, Load')) + '</button>' +
             '<button type="button" class="sd-autosave-btn sd-autosave-no">' + esc(_sdT('No, Delete')) + '</button>' +
@@ -99750,7 +99760,8 @@ const StyleDesigner = (function () {
                 try { rec = JSON.parse(store.getItem(e.key)); } catch (err) {}
                 if (!rec) return null;
                 rec.id = e.key;
-                rec.name = _sdT('Autosave') + (rec.styleName ? ' · ' + rec.styleName : '');
+                var name = _sdAutosaveName(rec);
+                rec.name = _sdT('Autosave') + (name ? ' · ' + name : '');
                 rec.isAutosave = true;
                 rec.here = e.key === _autosaveKey();
                 return rec;

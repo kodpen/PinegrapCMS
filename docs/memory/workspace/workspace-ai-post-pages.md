@@ -15,7 +15,7 @@ description: Article pages as a home of posts (kind page): a folder of pages of 
 - It stands in find_post_homes after the form homes (12 at most together), and in the document card's "Save as a draft post" menu beside them (`ws_ai_posts_card_homes()`).
 
 ## How is it read?
-- read_posts gives the newest article pages as posts: title, the body place's shape (`ws_ai_posts_body_shape()`), the address, the time (`ws_ai_post_pages_read()`).
+- read_posts gives the newest article pages as posts: title, the body place's shape (`ws_ai_posts_body_shape()`), the address, the time (`ws_ai_post_pages_read()`), its page tag and how it is changed (`assistant-post-change.md`). Newest is by the last save; the answer says a page keeps no date of publishing.
 
 ## How is a draft written?
 - `ws_ai_post_pages_write()`: `ws_change_check()` then `ws_change_write()` of `page_new`, the writer of the assistant box's propose_page (`workspace-flows-assist-page-new.md`): a copy of the folder's newest article, in that folder, made as a draft; `publish` is never set. Only a flow's "Write a post" box with its switch on then runs `page_publish` (`ws_ai_post_pages_publish()`).

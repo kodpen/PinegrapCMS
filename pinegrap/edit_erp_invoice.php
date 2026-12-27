@@ -68,7 +68,7 @@ if ($_POST) {
     // the buyer's card and the e-mail.
     pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'zero_price_ok', 'zero_price_question', 'recurrence_id',
-        'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
+        'mail_to', 'mail_subject', 'mail_message', 'contact_address', 'confirm_unclear'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
     // address answers 404 from now on, and the next send makes a new one.
@@ -213,6 +213,13 @@ if ($_POST) {
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 
+    // The yes to a send or a hand-over whose last try got no answer: the
+    // buttons ask it. A page opened before that try sends without it, and
+    // the service refuses.
+    if (!empty($_POST['confirm_unclear'])) {
+        erp_edoc_invoice_unclear_confirm($invoice_id);
+    }
+
     // The e-document: off to the provider, or a question about where it
     // stands. Both answer in the provider's own words on the notice line.
     if (($_POST['erp_action'] ?? '') === 'edoc_send') {
@@ -266,6 +273,12 @@ if ($_POST) {
     // refused the invoice for its date, sending it unchanged is certain to
     // be refused again, so the screen offers the two as one step.
     if (($_POST['erp_action'] ?? '') === 'edoc_redate_send') {
+
+        // Asked before the date is moved for a send that would be refused.
+        if (empty($_POST['confirm_unclear']) && erp_edoc_invoice_send_unclear($invoice)) {
+            $liveform->mark_error('_error', h(erp_edoc_invoice_unclear_text('send', erp_edoc_active())));
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#edoc_date');
+        }
 
         $moved = erp_edoc_invoice_redate($invoice_id, (int) $user['id']);
 
@@ -1224,6 +1237,12 @@ if (((string) $invoice['direction'] === 'sales')
     // at them instead.
     $edoc_send_gaps = array_merge((array) erp_edoc_invoice_party_missing($invoice)['fields'], (array) erp_edoc_invoice_document_missing($invoice)['fields']);
 
+    // The last send, or the last hand-over to GİB, ended without an answer:
+    // said on the card, and the button asks before it does it again.
+    $edoc_send_unclear = ($edoc_gate['ok'] && erp_edoc_invoice_send_unclear($invoice)) ? erp_edoc_invoice_unclear_text('send', $edoc_active) : '';
+    $edoc_submit_unclear = (($edoc_status === 'created') && erp_edoc_invoice_hand_over_unclear($invoice)) ? erp_edoc_invoice_unclear_text('hand_over', $edoc_carrier) : '';
+    $edoc_unclear_input = '<input type="hidden" name="confirm_unclear" value="1" />';
+
     if ($edoc_can_act && !empty($edoc_send_gaps) && erp_edoc_invoice_party_editable($invoice)) {
         $output_edoc_buttons .= '<a class="btn btn-sm btn-outline theme-warning m-1" href="#edoc_fix"><i class="bi bi-pencil-square me-3" aria-hidden="true"></i>' . lang('Complete the missing fields') . '</a>';
     } elseif ($edoc_can_act && $edoc_date_blocked) {
@@ -1232,8 +1251,8 @@ if (((string) $invoice['direction'] === 'sales')
         $output_edoc_buttons .= '<form method="post" action="' . $self_action . '" class="d-inline">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
-                        <input type="hidden" name="erp_action" value="edoc_send" />
-                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"><i class="bi bi-send" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Send to {var:1}', 'vars' => $edoc_carrier_label))) . '</span></button>
+                        <input type="hidden" name="erp_action" value="edoc_send" />' . (($edoc_send_unclear !== '') ? $edoc_unclear_input : '') . '
+                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"' . (($edoc_send_unclear !== '') ? ' data-confirm-content="' . h($edoc_send_unclear) . '"' : '') . '><i class="bi bi-send" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Send to {var:1}', 'vars' => $edoc_carrier_label))) . '</span></button>
                     </form>';
     }
 
@@ -1243,8 +1262,8 @@ if (((string) $invoice['direction'] === 'sales')
         $output_edoc_buttons .= '<form method="post" action="' . $self_action . '" class="d-inline">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
-                        <input type="hidden" name="erp_action" value="edoc_submit" />
-                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"><i class="bi bi-bank" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Hand to GİB') . '</span></button>
+                        <input type="hidden" name="erp_action" value="edoc_submit" />' . (($edoc_submit_unclear !== '') ? $edoc_unclear_input : '') . '
+                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"' . (($edoc_submit_unclear !== '') ? ' data-confirm-content="' . h($edoc_submit_unclear) . '"' : '') . '><i class="bi bi-bank" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Hand to GİB') . '</span></button>
                     </form>';
     }
 
@@ -1304,8 +1323,8 @@ if (((string) $invoice['direction'] === 'sales')
                         ' . ($edoc_gate['ok'] && empty($edoc_send_gaps) ? '<form method="post" action="' . $self_action . '">
                             ' . get_token_field() . '
                             <input type="hidden" name="id" value="' . $invoice_id . '" />
-                            <input type="hidden" name="erp_action" value="edoc_redate_send" />
-                            <button type="submit" class="pg-button pg-button-sm pg-button-fill" data-confirm-content="' . h(lang(array('string' => 'Date the invoice {var:1} instead of {var:2} and send it to {var:3}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false), $edoc_carrier_label)))) . '"><i class="bi bi-send-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1}) and send', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
+                            <input type="hidden" name="erp_action" value="edoc_redate_send" />' . (($edoc_send_unclear !== '') ? $edoc_unclear_input : '') . '
+                            <button type="submit" class="pg-button pg-button-sm pg-button-fill" data-confirm-content="' . h((($edoc_send_unclear !== '') ? $edoc_send_unclear . ' ' : '') . lang(array('string' => 'Date the invoice {var:1} instead of {var:2} and send it to {var:3}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false), $edoc_carrier_label)))) . '"><i class="bi bi-send-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1}) and send', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
                         </form>' : '') . '
                         <form method="post" action="' . $self_action . '">
                             ' . get_token_field() . '
@@ -1497,20 +1516,18 @@ if (((string) $invoice['direction'] === 'sales')
                             <div class="form-label fg-secondary">' . lang('Sent At') . '</div>
                             <div>' . (((int) $invoice['edoc_sent_at'] > 0) ? h(pg_short_time_text($invoice['edoc_sent_at'])) : $empty) . '</div>
                         </div>
-                        ' . ((trim((string) $invoice['edoc_error']) !== '')
+                        ' . ((erp_edoc_invoice_last_message($invoice) !== '')
                             ? '<div class="col-12 my-3">
                             <div class="form-label fg-secondary">' . lang('Last Message') . '</div>
-                            <div class="' . (in_array($edoc_status, array('error', 'rejected'), true) ? 'fg-danger' : '') . '">' . h($invoice['edoc_error']) . '</div>
+                            <div class="' . (in_array($edoc_status, array('error', 'rejected'), true) ? 'fg-danger' : '') . '">' . h(erp_edoc_invoice_last_message($invoice)) . '</div>
                         </div>'
                             : '') . '
                         ' . (($edoc_left_text !== '') ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_left_text) . '</div></div>' : '') . '
                         ' . ((!$edoc_gate['ok'] && in_array($edoc_status, array('none', 'error'), true))
                             ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_gate['reason']) . '</div></div>'
                             : '') . '
-                        ' . (erp_edoc_invoice_send_stalled($invoice)
-                            ? '<div class="col-12 my-3"><div class="form-text">' . h(lang(array('string' => 'The last send stopped before {var:1} answered, so a draft of the document may already be there. Look on {var:1}\'s screen before sending it again.', 'vars' => $edoc_carrier_label))) . '</div></div>'
-                            : '') . '
                     </div>
+                    ' . ((($edoc_unclear_text = $edoc_send_unclear . $edoc_submit_unclear) !== '') ? '<div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert"><i class="bi bi-question-circle" aria-hidden="true"></i><div>' . h($edoc_unclear_text) . '</div></div>' : '') . '
                     ' . (($edoc_can_act && (($edoc_send_note = erp_edoc_invoice_send_note($invoice)) !== '')) ? '<div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert"><i class="bi bi-box-seam" aria-hidden="true"></i><div>' . h($edoc_send_note) . '</div></div>' : '') . '
                     ' . $output_edoc_date . '
                     ' . $output_edoc_fix . '

@@ -1604,6 +1604,7 @@
     "No articles yet.": "Henüz haber yok.",
     "No artist works in this medium yet. Choose another, or see every artist.": "Bu sanat dalında henüz çalışan bir sanatçı yok. Başka bir dal seçin ya da tüm sanatçılara bakın.",
     "No artist yet.": "Henüz sanatçı yok.",
+    "No assistant and agent of the site will read this any more.": "Sitenin hiçbir asistanı ve ajanı bunu artık okumaz.",
     "No assistant has worked on this task yet. A note that writes @ai or @Claude asks one too.": "Bu görev üzerinde henüz bir asistan çalışmadı. @ai ya da @Claude yazan bir not da asistana sorar.",
     "No assistant has worked on this task yet. A note that writes @ai, @Claude or an MCP server's alias such as {var:1} asks one too.": "Bu görev üzerinde henüz bir asistan çalışmadı. @ai, @Claude ya da {var:1} gibi bir MCP sunucusu takma adı yazan bir not da asistana sorar.",
     "No assistant is asked in a locked note.": "Kilitli bir notta hiçbir asistana soru sorulmaz.",

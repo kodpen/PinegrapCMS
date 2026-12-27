@@ -1,0 +1,319 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - Pinegrap AI: the rules of a kind of change, given when needed.
+ *
+ * propose_change names every kind a person may change in one short line. The
+ * fields and rules of a kind are long, and a step is sent all of them again,
+ * so only the kinds a request is about have theirs in the tool: the ones its
+ * tags, its screen, its words or the lines before it name
+ * (ws_ai_change_kinds_start()). The rules of any other kind are the answer of
+ * the first call that names it (ws_ai_change_kinds_gate()): that call makes
+ * no card, as a value written before its field was read may be wrong and
+ * still fit (a price in whole units).
+ *
+ * A kind is a row of ws_change_types() and needs nothing here; 'words' in the
+ * row adds everyday names to its label and its key.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The most characters the rules of the kinds a request starts with take
+ * together; an answer that gives rules keeps under what a tool may answer.
+ */
+define('WS_AI_CHANGE_KINDS_ROOM', 9000);
+
+/**
+ * The everyday names of the kinds most asked for, as word beginnings; several
+ * words are all to be there. Pure.
+ *
+ * @return array kind => names
+ */
+function ws_ai_change_kinds_words()
+{
+    return array(
+        'stock'           => array('stok', 'stoğ', 'stock', 'adet'),
+        'product'         => array('ürün', 'fiyat', 'price', 'barkod', 'barcode'),
+        'product_group'   => array('kategori', 'categor'),
+        'variant_set'     => array('varyant', 'variant', 'beden seçen'),
+        'offer'           => array('indirim', 'kupon', 'coupon', 'discount', 'teklif'),
+        'order'           => array('sipariş', 'order', 'kargola', 'irsaliye', 'waybill'),
+        'contact'         => array('müşteri', 'kişi', 'customer', 'contact'),
+        'form'            => array('form', 'gönderi', 'başvuru', 'submission', 'blog', 'yazı', 'article', 'post'),
+        'calendar_event'  => array('etkinli', 'event'),
+        'task'            => array('görev', 'task'),
+        'page'            => array('sayfa', 'page'),
+        'comment'         => array('yorum', 'comment'),
+        'campaign'        => array('kampanya', 'campaign', 'bülten', 'newsletter'),
+        'shipping_method' => array('kargo ücret', 'kargo bedel', 'kargo yöntem', 'shipping price', 'shipping cost', 'shipping fee'),
+        'menu_item'       => array('menü', 'menu'),
+        'plan_item'       => array('toplantı', 'izin', 'meeting', 'leave plan'),
+        'note'            => array('not ', 'note'),
+    );
+}
+
+/**
+ * The kinds a request's words name, the one named by most letters first:
+ * every word of a name is the beginning of a word of the request. A product
+ * said only for its stock is the kind stock alone. Pure.
+ *
+ * @param string $words
+ * @param array  $types kind => label, words (rows of ws_change_types())
+ * @return string[]
+ */
+function ws_ai_change_kinds_named($words, $types)
+{
+    $said = function ($text) {
+        return preg_split('/[^\p{L}\p{N}]+/u', str_replace('ı', 'i', mb_strtolower(str_replace('İ', 'i', (string) $text), 'UTF-8')), -1, PREG_SPLIT_NO_EMPTY);
+    };
+    $request = $said($words);
+    $everyday = ws_ai_change_kinds_words();
+    $score = array();
+
+    foreach ((array) $types as $kind => $type) {
+        foreach (array_merge(array(str_replace('_', ' ', $kind), (string) ($type['label'] ?? '')), $everyday[$kind] ?? array(), (array) ($type['words'] ?? array())) as $name) {
+            $letters = 0;
+
+            foreach ($parts = $said($name) as $part) {
+                $found = array_filter($request, function ($word) use ($part) {
+                    return mb_strpos($word, $part) === 0;
+                });
+
+                if (!$found) {
+                    continue 2;
+                }
+
+                $letters += mb_strlen($part);
+            }
+
+            if ($parts) {
+                $score[$kind] = max($score[$kind] ?? 0, $letters);
+            }
+        }
+    }
+
+    if (isset($score['stock'], $score['product'])) {
+        $more = array_diff($everyday['product'], array('ürün'));
+
+        if (!array_filter($more, function ($name) use ($words) {
+            return mb_stripos((string) $words, $name) !== false;
+        })) {
+            unset($score['product']);
+        }
+    }
+
+    arsort($score);
+
+    return array_keys($score);
+}
+
+/**
+ * The kinds the person may change, as ws_ai_changes_guide() lists them.
+ *
+ * @param array $asker
+ * @param int   $channel_id
+ * @return array kind => row of ws_change_types()
+ */
+function ws_ai_change_kinds_allowed($asker, $channel_id)
+{
+    return array_filter(ws_change_types(), function ($type, $kind) use ($asker, $channel_id) {
+        // The memory has tools of its own (assistant_memory_write.php).
+        return ($kind !== 'memory_record') && ws_change_allowed($asker, $kind, ($kind === 'channel') ? (int) $channel_id : 0)
+            // The person's own plans are not a model assistant's (ws_ai_own_plans_rule()).
+            && (($kind !== 'own_plan') || !function_exists('ws_model_running') || !ws_model_running());
+    }, ARRAY_FILTER_USE_BOTH);
+}
+
+/**
+ * The kinds whose rules a request starts with, as many as fit the room: of
+ * the records its line tags and its screen shows, then of its words, then of
+ * the earlier line it goes on with.
+ *
+ * @param array    $row     ws_ai_requests
+ * @param array    $asker   ws_ai_viewer()
+ * @param string   $request
+ * @param string   $body    the line as it is kept, with its tags
+ * @param string   $place   ws_messages.asked_place
+ * @param string[] $earlier the person's earlier lines, the newest first
+ * @return string[]
+ */
+function ws_ai_change_kinds_start($row, $asker, $request, $body, $place, $earlier = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+
+    $channel_id = (int) ($row['channel_id'] ?? 0);
+    $types = ws_ai_change_kinds_allowed($asker, $channel_id);
+    $tags = array_column(ws_tokens($body), 'type');
+    $shown = ws_talk_place_parse($place);
+    $tags[] = $shown ? (string) $shown['kind'] : '';
+    $named = ws_ai_change_kinds_named($request, $types);
+    $wanted = ((int) ($row['task_id'] ?? 0) > 0) ? array('task', 'task_note') : array();
+
+    foreach (array_filter($tags) as $tag) {
+        // "Set its stock to 5" under a product's tag is the stock's.
+        $stands = array_filter($named, function ($kind) use ($types, $tag) {
+            return ($types[$kind]['tag'] ?? '') === $tag;
+        });
+        $wanted = array_merge($wanted, $stands ?: array($tag));
+    }
+
+    $wanted = array_merge($wanted, $named, $named ? array() : ws_ai_lines_kept($request, $earlier, function ($line) use ($types) {
+        return ws_ai_change_kinds_named($line, $types);
+    }));
+
+    $kinds = array();
+    $length = 0;
+
+    foreach (array_intersect(array_unique($wanted), array_keys($types)) as $kind) {
+        $more = strlen(ws_ai_change_kinds_rules($asker, $channel_id, array($kind)));
+
+        if ($length + $more <= WS_AI_CHANGE_KINDS_ROOM) {
+            $kinds[] = $kind;
+            $length += $more;
+        }
+    }
+
+    return $kinds;
+}
+
+/**
+ * The rules of the named kinds, as the whole guide would give them, with the
+ * recipes and the bulk rules of those kinds.
+ *
+ * @param array    $asker
+ * @param int      $channel_id
+ * @param string[] $kinds
+ * @param bool     $bulk       with what a bulk change of them takes
+ * @return string
+ */
+function ws_ai_change_kinds_rules($asker, $channel_id, $kinds, $bulk = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
+
+    $lines = array(ws_ai_changes_guide($asker, (int) $channel_id, $kinds, true));
+
+    foreach (ws_ai_job_recipes() as $name => $recipe) {
+        if (($recipe['tool'] === 'propose_change') && in_array($recipe['kind'], $kinds, true)) {
+            $lines[] = '- ' . $name . ': ' . $recipe['text'];
+        }
+    }
+
+    if ($bulk) {
+        $lines[] = ws_bulk_guide($asker, $kinds, true);
+    }
+
+    return implode("\n", array_filter($lines));
+}
+
+/**
+ * The kinds of a request whose bulk rules its tool holds from the start. A
+ * product's (its pictures, many new ones, variant sets) are long and most
+ * requests about a product are about one: they come with the first bulk call.
+ * Pure.
+ *
+ * @param string[] $kinds the kinds the request starts with
+ * @return string[]
+ */
+function ws_ai_change_kinds_bulk($kinds)
+{
+    return array_values(array_diff((array) $kinds, array('product', 'variant_set')));
+}
+
+/**
+ * What a call is answered when it names a kind whose rules the request was
+ * not given: the rules, and no card. A second call of the same turn was
+ * written before they were read and is not taken either. On the request's
+ * last turn for a call it is taken as it is, but for an amount of money,
+ * which is said to be missing.
+ *
+ * @param array    $row
+ * @param array    $state by reference: kinds_told, kind => the step it was
+ *                        told at, "bulk <kind>" with its bulk rules
+ * @param string[] $kinds the kinds the call names
+ * @param array    $given the fields given, name => value
+ * @param bool     $bulk
+ * @return array|null null when the call may go on
+ */
+function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk = false)
+{
+    // Asked by what gives every rule at once: a flow's job, an application's
+    // own call, a request begun before.
+    if (!isset($state['change_kinds'])) {
+        return null;
+    }
+
+    $step = (int) ($row['ai_steps'] ?? 0);
+    $as = $bulk ? 'bulk ' : '';
+    $told = (array) ($state['kinds_told'] ?? array());
+
+    foreach ($bulk ? ws_ai_change_kinds_bulk($state['change_kinds']) : (array) $state['change_kinds'] as $kind) {
+        $told[$as . $kind] = -1;
+    }
+
+    $asker = ws_ai_asker($row);
+    $channel_id = ((int) ($row['task_id'] ?? 0) > 0) ? 0 : (int) ($row['channel_id'] ?? 0);
+    $types = $asker ? ws_ai_change_kinds_allowed($asker, $channel_id) : array();
+    $new = array();
+    $waits = false;
+
+    // A kind that is not the person's, or none at all, is refused by the
+    // checks of the call.
+    foreach (array_intersect(array_unique($kinds), array_keys($types)) as $kind) {
+        if (!isset($told[$as . $kind])) {
+            $new[] = $kind;
+        } elseif ((int) $told[$as . $kind] === $step) {
+            $waits = true;
+        }
+    }
+
+    if (!$new && !$waits) {
+        return null;
+    }
+
+    if ($step >= ws_ai_request_turns($row, $state) - 2) {
+        foreach ($new as $kind) {
+            foreach (array_keys((array) $given) as $name) {
+                if ((ws_change_field($types[$kind], ws_change_field_key($kind, $name))[0] ?? '') === 'money') {
+                    return array('error' => 'No turn is left to read how ' . $kind . ' takes an amount, so nothing is proposed. Say in your answer what you found and what is still to be done, and that the person can ask again.');
+                }
+            }
+        }
+
+        return null;
+    }
+
+    $rules = array();
+    $length = 0;
+
+    foreach ($new as $kind) {
+        $text = ws_ai_change_kinds_rules($asker, $channel_id, array($kind), $bulk);
+
+        // What does not fit is given by the next call that names it.
+        if ($rules && ($length + strlen($text) > WS_AI_CHANGE_KINDS_ROOM)) {
+            continue;
+        }
+
+        $rules[] = $text;
+        $length += strlen($text);
+        $state['kinds_told'][$kind] = $step;
+
+        if ($bulk) {
+            $state['kinds_told'][$as . $kind] = $step;
+        }
+    }
+
+    return array(
+        'rules' => $rules ? implode("\n", $rules) : 'They are in the answer above.',
+        'note'  => 'Nothing is proposed yet and nothing went wrong: these are the fields and rules of ' . implode(', ', $new ?: $kinds) . '. Make the call again, with the fields as they are told here.',
+    );
+}
