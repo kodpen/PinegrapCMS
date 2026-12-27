@@ -6450,6 +6450,7 @@
     "The instance of the repeating event could not be unremoved because {var:1} using the same location during the same time.": "Yinelenen etkinliğin bu örneği yeniden eklenemedi çünkü {var:1} aynı saatte aynı konumu kullanıyor.",
     "The instance of the repeating event has been removed.": "Yinelenen etkinliğin bu örneği kaldırıldı.",
     "The instance of the repeating event has been unremoved.": "Yinelenen etkinliğin bu örneği yeniden eklendi.",
+    "The instruction of the box {var:1} has no words of its own, only values, and the assistant reads those as data. Add a sentence of your own, such as “Answer what was written”.": "{var:1} kutusunun talimatında kendi sözünüz yok, yalnız değerler var; asistan bunları veri olarak okur. “Yazılana yanıt ver” gibi kendi cümlenizi ekleyin.",
     "The instructor writes feedback under it and sets its status.": "Eğitmen altına geri bildirim yazar ve durumunu belirler.",
     "The instructors": "Eğitmenler",
     "The instructors and the office team, what each of them looks after and how to reach them.": "Eğitmenler ve kurs ofisi ekibi; her birinin neyle ilgilendiği ve onlara nasıl ulaşılacağı.",

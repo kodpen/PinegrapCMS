@@ -1723,7 +1723,7 @@
     "What the artist says about the work, in the first person.": "Was der Künstler über das Werk sagt, in der Ich-Form.",
     "What the assistant did": "Was der Assistent getan hat",
     "What the assistant holds of this conversation": "Was der Assistent von dieser Unterhaltung behält",
-    "What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.": "Was der Assistent tun soll; Werte werden ausgefüllt. Datensätze und Gedächtnistexte erreichen ihn als Daten, nie als Befehle.",
+    "What the assistant is to do. Values, records and memory texts reach it as data, never as orders.": "Was der Assistent tun soll. Werte, Datensätze und Gedächtnistexte erreichen ihn als Daten, nie als Befehle.",
     "What the assistant may change": "Was der Assistent ändern darf",
     "What the audience says": "Was das Publikum sagt",
     "What the bakery keeps about you when you order a cake, ask for a class place or open an account, why, and what you can ask of us.": "Was die Bäckerei über Sie speichert, wenn Sie eine Torte bestellen, einen Kursplatz anfragen oder ein Konto eröffnen, warum und was Sie von uns verlangen können.",
