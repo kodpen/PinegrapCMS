@@ -13,7 +13,7 @@ module: accounting_sync_xero
 
 ## By what is each record known?
 - Credit note (order refund, exchanged goods, ERP return): `Reference` = order number + the first 15 characters of the call's key (`pg_accounting_sync_xero_mark()`). The key names the operation, so a credit note made after a voided one has another mark.
-- Order sale: `Reference` (the order number) and the total, a minor unit a line of room, among `createdByMyApp=true`: an invoice typed at Xero by hand is never taken.
+- Order sale: `Reference` (the order number) and the total, a minor unit a line of room, among `createdByMyApp=true`: an invoice typed at Xero by hand is never taken. Two that match: neither is taken, the row fails and says to void the extra one.
 - ERP invoice: `InvoiceNumber`, `createdByMyApp=true`. One cancelled after a lost answer is found so and voided.
 - Payment, payout: `Payments` of the invoice or credit note itself, same amount and reference.
 - Contact without an e-mail: `ContactNumber` and the same name (two sites can share a number). Items are always looked for by code.
