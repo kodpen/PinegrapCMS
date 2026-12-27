@@ -1,10 +1,10 @@
 ---
-name: canvas-drawing-quality-recipe
-description: How the trial scenes get their soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; what CQ9 writes into the drawing guide
+name: canvas-drawing-recipe
+description: How a scene gets its soft, three-dimensional look in plain SVG, in numbers: ground, light, volume, shadows, depth, words, no filter; the source of the drawing guide's Illustration part
 ---
 
 ## What is this?
-- The scenes `canvas-drawing-quality/scene.svg` and `scene-plain.svg` read back as rules. The numbers are for a board of 1200 x 675; another board multiplies them by its shorter side / 675. CQ9 turns them into the guide's part "Illustration" in fewer words.
+- The scenes `scene.svg` and `scene-plain.svg` (`tests/fixtures/canvas_words/`) read back as rules. The numbers are for a board of 1200 x 675; another board multiplies them by its shorter side / 675. The guide's part "Illustration" says them in fewer words.
 
 ## What makes the ground?
 - A slanted gradient of three light tones of the palette, two or three large soft circles in the corners (a radial gradient of one colour that fades to nothing, radius 280 to 360), and a lighter band from 70 % of the height down as the floor. Never white, never one flat colour.
@@ -46,4 +46,4 @@ description: How the trial scenes get their soft, three-dimensional look in plai
 ## How large may it be?
 - The scene takes 15 KB. A drawing over 60 KB is drawn too finely for its size: `draw_illustration` takes no more, and a canvas's document ends at 1 MB.
 
-Related: docs/memory/plans/canvas-drawing-quality.md, docs/memory/workspace/agent-canvas-guide.md
+Related: docs/memory/workspace/canvas-drawing-quality-overview.md, docs/memory/workspace/agent-canvas-guide.md

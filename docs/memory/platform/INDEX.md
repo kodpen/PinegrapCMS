@@ -571,7 +571,9 @@
 - passkey-two-step-hunt.md: Bug hunt of passkeys and two-step sign-in end to end (2026-12-17): reset link and owed setup, device notifications after passkey and rule sign-outs fixed; what read clean, what was left
 - performance-monitor-cost.md: Performance monitor cost rules (perf_monitor_shutdown()): hourly perf_stats buckets, slow requests only in perf_log, no percentile, sanity gate, flush-gated sweep, row cap, sampling. [decision: decisions-made-schema-79.md]
 - photo-location-on-upload.md: A photo's location data is removed when it is uploaded - what goes, what stays, which formats, and the function a door calls
+- photo-route-contract.md: The Kodpen API's photos route: the two calls as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-route-copied-photos.md: Free photos of any source the site may copy (Openverse, Pixabay): the id with its source, how a photo is read again, the hosts, the credit line by names, a photo that needs its credit shown
+- photo-route-overview.md: Free photo searches through the Kodpen API's photos route, start here: why, what every part keeps, which file holds what, PH1 to PH4 with PRs, the rules of 2026-12-23, what is not in it [decision: decisions-made-product-285.md]
 - photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself [decision: here]
 - photographer-delivers-hunt.md: Bug hunt of one story (2026-12-23, #19056): a photographer delivers a shoot to a client, from the upload to the Recycle Bin; what was fixed, what held, what was left
 - php86-audit.md: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and tests, bundled libraries, install, upgrade, panel and checkout pass, the faults and their fixes; CI on 8.6 since #13052
