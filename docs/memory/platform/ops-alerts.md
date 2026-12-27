@@ -11,7 +11,7 @@ description: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-d
 - `data/temp/ops_alerts_state.json`: send times, last pass, certificate reading (a cache).
 
 ## When is an alert sent again?
-- Once per code per 24 h, or the code's `window` (`pg_ops_alert_window()`; `maintenance_scan` 23 h): the later of the newest bell row and the state file; claimed in the state file under `flock()`. With a subject (sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); no file: the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
+- Once per code per 24 h, or the code's `window` (`pg_ops_alert_window()`; `maintenance_scan` 23 h): the later of the newest bell row and the state file; claimed (`pg_ops_alert_claim()`) under `flock()`. With a subject (sales watch) once per code and subject, state file only (`pg_ops_alert_key()`, #10735); no file: the code's newest bell row (`pg_ops_alert_reads_bell()`, #11358).
 - `security_finding` (#15418) and `maintenance_scan` (its job's, `ui/settings-maintenance-scan-schedule.md`) tell only what is new; this rule delays it.
 
 ## Which channels and settings?
