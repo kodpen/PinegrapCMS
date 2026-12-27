@@ -29,8 +29,8 @@ module: config_text
 - Records it names are not counted as named by the request: `ws_ai_seen_add()` reads the message before the rules are added.
 
 ## What if a rule could not be kept?
-- The assistant names it and why in its answer, on a line of its own; in a flow's box as one of two sentences. A step that writes the text has no answer.
-- The instruction quotes no English sentence: a model copies it into a Turkish answer (#22257).
+- The assistant names it and why, on a line of its own; in a flow's box one of two sentences. A step that writes the text has none.
+- No English sentence is quoted to it: a Turkish answer copies it (#22257).
 
 ## Why did typing in it not enable Save at first?
 - The settings dialog holds no text area that is shut when the pane is painted, and a folded row is. A person's edit there now marks the pane as touched (`beforeinput` in `backend.src.js`).
