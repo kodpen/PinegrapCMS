@@ -175,3 +175,14 @@ function test_storefront_checkout_arrival_dates_have_the_documented_keys()
 	pg_assert_same(array(null, true, '2027-03-01'), array($custom['arrival_date'], $custom['custom'], $custom['latest']));
 	pg_assert_same(array('2027-02-14', false, null), array($fixed['arrival_date'], $fixed['custom'], $fixed['latest']));
 }
+
+// What the website keeps of an account (its e-mail address, its address book)
+// is told to that account alone, and typed data starts nothing by itself.
+function test_storefront_checkout_tells_a_guest_nothing_of_an_account()
+{
+	$run = _storefront_checkout_run();
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php');
+
+	pg_assert_same(array('taken', true, array('', '', '')), $run['guest_of_known_email'], 'an address of an account brings none of its data');
+	pg_assert_false(preg_match('/address_book|contacts\s+SET|INTO contacts|consent_log|opt_in|email_campaign/i', $source) === 1, 'no address book, contact, consent or mail');
+}

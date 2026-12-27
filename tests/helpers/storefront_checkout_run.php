@@ -227,4 +227,8 @@ $out['customer'] = sent('create', array(), array('billing_email_address'), 3);
 $out['customer_again'] = sent('create', array('email' => 'work@example.com'), array('billing_email_address'), 3);
 $out['customer_kept'] = sent('create', array(), array('billing_email_address'), 3);
 
+// A guest who types an account's e-mail address stays a guest.
+fresh();
+$out['guest_of_known_email'] = sent('create', array('email' => 'own@example.com'), array('billing_first_name', 'billing_address_1', 'billing_phone_number'));
+
 echo json_encode($out);
