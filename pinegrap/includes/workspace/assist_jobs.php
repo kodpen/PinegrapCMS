@@ -2514,14 +2514,6 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
         return false;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
-
-    // The Site keeper was paused or its run cut before this write: it waits
-    // for a person.
-    if (ws_keeper_job_stop($job, null, time()) !== '') {
-        return false;
-    }
-
     // A job the second pair of eyes did itself waits for a person
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
@@ -2530,6 +2522,23 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
 
     if ($held !== '') {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'], 'why' => $held), $item);
+
+        return false;
+    }
+
+    // The Site keeper was paused or its run cut before this write: it waits
+    // for a person, and the log says so of one that would have been applied.
+    // A paused keeper has no rights left to ask the gate with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $stop = ws_keeper_job_stop($job, null, time());
+
+    if ($stop !== '') {
+        $level = ($stop === 'paused') ? ws_assist_area_level(ws_assist_job_settings($job)['areas'], (string) $change['record_type'], (string) $change['action'])
+            : ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+
+        if ($level === 'apply') {
+            ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'], 'why' => $stop), $item);
+        }
 
         return false;
     }

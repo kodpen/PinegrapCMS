@@ -104,6 +104,11 @@ function ws_assist_log($id, $kind, $values = array()) { db_q("UPDATE ws_assist_j
 function ws_assist_log_lines($text) { return array_values(array_filter(array_map(function ($line) { return json_decode($line, true); }, explode("\n", $text)), 'is_array')); }
 function ws_ai_new_agreed($row, $state) { return array('proposals' => $state['proposals']); }
 function ws_ai_deliver($row, $said, $proposals) { $GLOBALS['delivered'][] = array($said, count($proposals['changes'] ?? array())); return array('ok' => true); }
+function ws_assist_job_settings() { return array('areas' => array('page' => 'apply', 'post' => 'propose')); }
+function ws_assist_area_level($areas, $type) { return $areas[$type]; }
+function ws_assist_gate($job, $type) { return ws_site_keeper_acts(ws_site_keeper()) ? ws_assist_area_level(ws_assist_job_settings()['areas'], $type) : 'off'; }
+function ws_assist_change_fields() { return array(); }
+function ws_assist_pn_held_why() { return ''; }
 function ws_change_apply() { $GLOBALS['changed']++; return array('ok' => true); }
 require $pg_dir . '/includes/fn/quiet_hours.php';
 eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOBALS["state_file"]', substr((string) file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'), 5)));
@@ -309,7 +314,9 @@ function test_site_keeper_allowance_stop_is_read_before_each_call_and_write()
 	$out = site_keeper_allowance_test_run('
 		quota(10000000, 0, time() + 90000);
 		$ask = function ($job) { $state = array(); $GLOBALS["changed"] = 0; $told = ws_assist_tool_run(array("assist_job_id" => $job["id"]), $state, "read_record", array("type" => "page", "id" => 4));
-			return array($told["error"], ws_assist_apply_at_once($job, array("id" => 1), array("id" => 5, "status" => "pending"), 0), count(ws_assist_log_lines(ws_assist_job($job["id"])["log"]))); };
+			foreach (array("page" => 5, "post" => 6) as $type => $id) { ws_assist_apply_at_once($job, array("id" => 1), array("id" => $id, "status" => "pending", "record_type" => $type, "record_id" => 4, "action" => "update"), 0); }
+			$held = array(); foreach (ws_assist_log_lines(ws_assist_job($job["id"])["log"]) as $line) { $held[] = $line["kind"] . " " . ($line["values"]["change"] ?? "") . " " . $line["values"]["why"]; }
+			return array($told["error"], $GLOBALS["changed"], $held); };
 		$out["ceiling"] = $ask(ws_assist_job(job(time(), 100000)));
 		$job = ws_assist_job(job(time(), 10)); $person = ws_assist_job(job(time(), 900000, array("actor_id" => 7)));
 		$out["goes"] = array(ws_keeper_job_stop($job, 0, time()), ws_keeper_job_stop($person, 0, time()));
@@ -320,8 +327,12 @@ function test_site_keeper_allowance_stop_is_read_before_each_call_and_write()
 		return;
 	}
 
-	$stopped = array('The site stopped this run. Call no more tools.', false, 1);
-	pg_assert_same(array($stopped, array('', ''), $stopped, '', 'paused'), array($out['ceiling'], $out['goes'], $out['paused'], $out['person'], $out['why']));
+	// The change it would have applied is named with the cut; the one it may
+	// only propose is a person's anyway.
+	$stopped = function ($why) {
+		return array('The site stopped this run. Call no more tools.', 0, array('stopped  ' . $why, 'not_applied 5 ' . $why));
+	};
+	pg_assert_same(array($stopped('ceiling'), array('', ''), $stopped('paused'), '', 'paused'), array($out['ceiling'], $out['goes'], $out['paused'], $out['person'], $out['why']));
 }
 
 // A run the keeper's own wake started stands on nobody, and the flows' share

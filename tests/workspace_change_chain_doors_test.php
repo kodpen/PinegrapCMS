@@ -45,6 +45,7 @@ function ws_assist_change_fields($change) { return array('title'); }
 function ws_assist_change_tier($type, $action, $fields) { return 1; }
 function ws_assist_gate() { return 'apply'; }
 function ws_assist_pn_held_why() { return ''; }
+function ws_keeper_job_stop() { return ''; }
 function ws_assist_second_did_job($config) { return false; }
 function ws_assist_second_close_filter($pending, $config) { return $pending; }
 function ws_assist_design_set_aside($job, $why) { return 0; }

@@ -17,7 +17,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 - One mail a day for each reason (`ws_keeper_tell_now()`, told apart by the day).
 
 ## What cuts a run?
-- `ws_keeper_job_stop()`, asked before each turn, tool call and write: `paused`, `ceiling`, `share`. A write under way is not cut; a change not yet written waits for a person, so the next run is skipped while that job waits.
+- `ws_keeper_job_stop()`, asked before each turn, tool call and write: `paused`, `ceiling`, `share`. A write under way is not cut; a change not yet written waits for a person, and the log's `not_applied` line names it with the cut.
 - Architect (2026-12-27): the ceiling is three times `tokens_run`, at most "tokens a run", never below `tokens_run`. `tokens_run` stays the estimate shown, and "fits the day" is worked out with it.
 - The turn that crosses it is finished, so a run may end one turn over.
 - The log's `stopped` line keeps where it stood (records opened, the last one, changes proposed); `ws_keeper_stood_last($key)` gives it to the next wake.
@@ -27,7 +27,7 @@ description: The Site keeper's allowance (site_keeper_allowance.php): its share 
 - Architect (2026-12-27): a run cut by its own ceiling is a failure; one the day, the allowance or a pause cut is a wait and changes no count, as does a run skipped because the job before still held the box. A run counts when it ends, so after its open proposals were decided.
 
 ## What is left for later steps?
-- SK4: the daily count of tier 3 changes. SK5: a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost; its wake has to be kept. SK8: reads `ws_keeper_stood_last()`.
+- SK4: the daily count of tier 3 changes. SK5: a failed security test, a changed model with no passed test, the count of mails to customers. SK6: a start by an event while the share is used up is lost, and a duty's next runs are skipped while proposals of its cut run wait; those wakes have to be kept. SK8: reads `ws_keeper_stood_last()`.
 - SK14 draws `ws_keeper_day_said()`, `ws_keeper_people_left()` (warning tint at zero) and the paused duties.
 
 ## What was tried?
