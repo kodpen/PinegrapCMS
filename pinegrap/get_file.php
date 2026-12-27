@@ -791,6 +791,8 @@ if ($video_frame_request !== null) {
             $file['path'] = $derivative['path'];
             $extension = $derivative['extension'];
 
+            require_once(dirname(__FILE__) . '/includes/image_negotiation.php');
+
             // The plain address keeps the picture's name, so the copy saves
             // as photo.webp; a width asked for names it, as before.
             $file['download_name'] = (($image_negotiation['format'] !== '') && ($derivative_request['width'] < 1))

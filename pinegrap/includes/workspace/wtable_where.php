@@ -288,6 +288,8 @@ function ws_wtable_where_cell($column, $cell)
         case 'text':
             $text = is_scalar($cell) ? trim((string) $cell) : '';
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ($text === '') ? null : ws_fold($text);
 
         case 'date':
@@ -391,6 +393,8 @@ function ws_wtable_where_value($column, $value)
             return preg_match('/^[1-9]\d{0,17}$/', $value) ? (int) $value : null;
 
         case 'text':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             return ws_fold($value);
     }
 

@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
 
 // Reads in a fresh PHP (DATE_FORMAT is a constant a test run cannot define
 // twice); null when PHP cannot be started again.
@@ -41,6 +42,8 @@ date_default_timezone_set('America/New_York');
 class db { public static $con = null; }
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
+require_once $pg_dir . '/includes/workspace/commands.php';
+require_once $pg_dir . '/includes/workspace/app_commands.php';
 require_once $pg_dir . '/includes/workspace/wtable_query.php';
 require_once $pg_dir . '/includes/workspace/wtable_screen_bar.php';
 defined('PG_ERP_ENTRY') || define('PG_ERP_ENTRY', true);

@@ -155,6 +155,8 @@ function ws_task_whole_minutes($text)
     preg_match_all('/([0-9]+(?:[.,][0-9]+)?)\s*(\p{L}+)/u', $text, $parts, PREG_SET_ORDER);
     $total = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($parts as $part) {
         $minutes = ws_parse_estimate_words($part[1], $part[2]);
 

@@ -1739,6 +1739,7 @@ function mp_products_repricing_view($account, $view, $data) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 	echo '
 		</nav>
 		' . pg_list_table_search_box($list) . '

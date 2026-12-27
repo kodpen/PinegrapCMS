@@ -270,6 +270,8 @@ function ws_site_calendar_place($days, $events, $base)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+
     // In the order of the day, after what the day already holds.
     foreach ($placed as $date => $items) {
         $days[$date]['events'] = array_merge($days[$date]['events'], ws_my_calendar_sort_events($items));
@@ -307,6 +309,8 @@ function ws_site_calendars_answer($viewer, $request)
     if (($request['calendar'] ?? '') === 'my') {
         ws_notice_tool_read($viewer, 'my_calendar');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+
         return ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? '', true) + ws_notice_cell_answer($viewer, 'my_calendar');
     }
 
@@ -315,6 +319,8 @@ function ws_site_calendars_answer($viewer, $request)
     $text = function ($key) use ($request) {
         return is_scalar($request[$key] ?? '') ? (string) ($request[$key] ?? '') : '';
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
 
     return ws_calendar($viewer, $text('month'), (int) $text('person_id'), (int) $text('department_id'), ws_agent_channel_mode($request['agent_channels'] ?? ''), true)
         + ws_notice_cell_answer($viewer, 'calendar');

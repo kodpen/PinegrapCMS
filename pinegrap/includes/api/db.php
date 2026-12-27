@@ -23,11 +23,25 @@ if (!defined('PG_API_ENTRY')) {
 	exit;
 }
 
+// Only an API call has the answer's file; elsewhere it is the error page of
+// every other query.
+function api_query_stop($message) {
+
+	if (function_exists('api_fail_server')) {
+
+		api_fail_server($message);
+
+	}
+
+	output_error($message);
+
+}
+
 function api_query($sql) {
 
 	if (!isset(db::$con) || !db::$con) {
 
-		api_fail_server(lang('No database connection.'));
+		api_query_stop(lang('No database connection.'));
 
 	}
 
@@ -82,7 +96,7 @@ function api_query($sql) {
 
 		}
 
-		api_fail_server($message);
+		api_query_stop($message);
 
 	}
 

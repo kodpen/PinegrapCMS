@@ -97,6 +97,8 @@ function order_payments_bulk_test_run($steps)
 {
 	return pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/../tests/helpers/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/erp/bootstrap.php'));
 define('BASE_CURRENCY_CODE', 'USD');
 $db = array('orders' => array(), 'invoices' => array(), 'receipts' => array(), 'pressed' => array());
 foreach (range(1, 7) as $id) {

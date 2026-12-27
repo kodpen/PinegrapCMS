@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
 /** How long a sign-in's or a test's result waits for Finish, in seconds. */
 const WS_MAIL_ADD_PENDING_TTL = 1800;
 

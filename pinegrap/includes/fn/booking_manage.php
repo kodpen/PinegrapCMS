@@ -426,6 +426,7 @@ function pg_booking_manage_move($row, $service, $start, $now)
 
         return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
     }, function ($write) use ($row, $service, $start, $id, $now) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
         return pg_booking_resource_write(pg_booking_resource_claim($row['service_id'], $service, $start, $id, $now), $write);
     });
 

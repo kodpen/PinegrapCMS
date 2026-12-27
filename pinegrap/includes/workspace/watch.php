@@ -1294,6 +1294,8 @@ function ws_events_start($event_id, $event, $payload)
     // number alone may come again once the table was emptied.
     $flow_payload = $payload + array('_event' => (int) $event_id . '-' . $now);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+
     foreach ($waiting as $action_id => $item) {
         if (!ws_events_rule_matches($item['rule'], $event, $payload)) {
             continue;
@@ -1304,7 +1306,7 @@ function ws_events_start($event_id, $event, $payload)
         }
 
         // A rule of an archived channel's board does not run.
-        if (function_exists('ws_board_rule_stopped') && ws_board_rule_stopped($event, $item['rule'], $item['flow_id'], $payload)) {
+        if (ws_board_rule_stopped($event, $item['rule'], $item['flow_id'], $payload)) {
             continue;
         }
 

@@ -55,7 +55,9 @@ if (ws_enabled() && function_exists('ws_holiday_feeds_tick')) {
 
 // A person's tasks written to their own calendar, one person a run
 // (includes/workspace/calendar_sync.php).
-if (ws_enabled() && function_exists('ws_calsync_tick')) {
+if (ws_enabled()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+
     ws_calsync_tick();
 }
 

@@ -29,6 +29,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_html.php');
 
 function ws_mail_out_test_source($name)

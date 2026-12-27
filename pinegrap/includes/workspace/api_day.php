@@ -366,6 +366,8 @@ function ws_api_plan_item_input($params, $current = null)
 
     // The video call: kept as it is unless sent.
     if (array_key_exists('meeting_url', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
+
         if (ws_meeting_url_clean($params['meeting_url']) === false) {
             api_fail_validation(lang('The meeting link is not a web address.'), 'meeting_url');
         }
@@ -681,6 +683,8 @@ function ws_api_search($params)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
     $found = ws_palette_search($viewer, $q, array(
         'channel_id'   => $channel_id,
         'types'        => $types,
@@ -966,6 +970,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['tasks_overdue'] = (int) ($counts['overdue_count'] ?? 0);
         $day['tasks_due_today'] = (int) ($counts['today_count'] ?? 0);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
         // Handed over and not looked at yet, as the dashboard greeting counts.
         $day['tasks_new'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
@@ -1039,6 +1045,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
             $acks[] = $ack;
         }
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/home.php');
 
     foreach (ws_home_talk($viewer, 10) as $line) {
         if ($allowed($line['channel']['id'])) {
