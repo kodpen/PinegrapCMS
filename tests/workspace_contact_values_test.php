@@ -363,7 +363,7 @@ function test_contact_values_of_a_module_are_not_read_to_a_guest()
 	pg_assert_same(array('has_more' => false, 'data' => array(array('id' => 4, 'name' => 'Ada Ltd', 'notes' => 'Call …', 'balance' => 1200, 'updated_at' => '2026-12-27T10:00:00Z'))), $told);
 
 	$told = ws_contact_values_row(array('id' => 9, 'order_number' => '1000023', 'customer' => array('first_name' => 'Ada', 'email' => 'c@example.com', 'phone' => '5550001'), 'billing_address' => array('city' => 'Izmir'),
-		'tax_lines' => array(array('name' => 'VAT', 'amount' => 20)), 'items' => array(array('name' => 'Mug', 'tracking_number' => '123456789012', 'answers' => array(array('name' => 'gift_phone', 'label' => 'Phone', 'value' => '5550002'), array('name' => 'text', 'label' => 'Text', 'value' => 'Hello'))))));
+		'delivery_addresses' => array(array('id' => 7, 'line_1' => 'High St 1', 'city' => 'Izmir', 'zip' => '')), 'tax_lines' => array(array('name' => 'VAT', 'amount' => 20)), 'items' => array(array('name' => 'Mug', 'tracking_number' => '123456789012', 'answers' => array(array('name' => 'gift_phone', 'label' => 'Phone', 'value' => '5550002'), array('name' => 'text', 'label' => 'Text', 'value' => 'Hello'))))));
 	pg_assert_same(array('id' => 9, 'order_number' => '1000023', 'customer' => array('first_name' => 'Ada'), 'tax_lines' => array(array('name' => 'VAT', 'amount' => 20)),
 		'items' => array(array('name' => 'Mug', 'tracking_number' => '123456789012', 'answers' => array(array('name' => 'gift_phone', 'label' => 'Phone'), array('name' => 'text', 'label' => 'Text', 'value' => 'Hello'))))), $told);
 

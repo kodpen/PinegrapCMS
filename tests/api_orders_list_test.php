@@ -30,6 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 if (!function_exists('api_money')) {
 	function api_money($minor_units)
@@ -231,4 +232,86 @@ function test_api_order_present_carries_the_last_change()
 	pg_assert_same('datetime?', $schema['modified_at'], 'declared nullable');
 	pg_assert_same('integer', $schema['modified_at_unix'], 'declared integer');
 	pg_assert_true(strpos(api_order_select(array()), 'orders.last_modified_timestamp') !== false, 'the select reads the stamp');
+}
+
+/* ---- The delivery addresses, only when they are named ---- */
+
+// The handler over stand-ins of the database: what it answers and which
+// queries read ship_tos.
+function test_api_orders_list_gives_the_delivery_addresses_when_named()
+{
+	$got = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir); define("PG_API_PANEL", true); define("PG_INIT_LOADED", true);
+		$asked = array(); $input = array(); $out = array();
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function escape($text) { return addslashes($text); }
+		function pg_schema_has($table, $column) { return ($table === "ship_tos"); }
+		function pg_ship_to_district_ready() { return true; }
+		function pg_order_tax_columns_sql($ready = null) { return "1"; }
+		function pg_order_charged_ready() { return false; }
+		function pg_order_awaiting_payment($row) { return false; }
+		function api_current_scopes() { return array(); }
+		function api_has_scope($scopes, $scope) { return false; }
+		function api_request_input() { return $GLOBALS["input"]; }
+		function api_order_present_row($id) { return array("id" => (string) $id, "order_date" => "5"); }
+		function api_cursor_encode($value, $id) { return $value . "." . $id; }
+		function api_ok_list($rows, $limit, $next, $total) { $GLOBALS["out"][] = $rows; }
+		function api_rows($sql) {
+			if (strpos($sql, "FROM ship_tos") !== false) {
+				$GLOBALS["asked"][] = preg_replace("/\\s+/", " ", $sql);
+				$to = array("address_2" => "", "city" => "Izmir", "state" => "", "country" => "TR");
+				return array(array("id" => "71", "order_id" => "1", "address_1" => "A", "district" => "Konak", "zip_code" => "") + $to, array("id" => "72", "order_id" => "3", "address_1" => "B", "district" => "", "zip_code" => "35000") + $to,
+					array("id" => "73", "order_id" => "3", "address_1" => "C", "district" => "", "zip_code" => "35001") + $to);
+			}
+			return array_map("api_order_present_row", array(1, 2, 3));
+		}
+		$code = file_get_contents($pg_dir . "/includes/api/resources/orders.php");
+		foreach (array("api_order_present", "api_orders_tax_lines", "api_orders_shipping_states", "api_order_select") as $name) {
+			$code = str_replace("function " . $name . "(", "function " . $name . "_whole(", $code);
+		}
+		function api_order_present($row) { return array("id" => (int) $row["id"]); }
+		function api_orders_tax_lines($ids) { return array(); }
+		function api_orders_shipping_states($rows) { return array(); }
+		function api_order_select($present = null, $more = "") { return "SELECT orders"; }
+		foreach (array("api_order_shipment_address", "api_orders_list_names_addresses", "api_orders_addresses_sql", "api_orders_addresses", "api_orders_list", "api_orders_list_order", "api_orders_cursor_column", "api_orders_cursor_mark", "api_orders_list_where", "api_orders_list_sql", "api_orders_follow_chain") as $name) {
+			preg_match("/^function " . $name . "\\(.*?^}/ms", $code, $of);
+			eval($of[0]);
+		}
+		foreach (array(array(), array("fields" => "id,status"), array("fields" => array("delivery_addresses")), array("fields" => "id, delivery_addresses")) as $input) {
+			api_orders_list(array("limit" => 5));
+		}
+		echo json_encode(array("asked" => $asked, "out" => $out));
+	');
+
+	if ($got === null) { return; }
+
+	pg_assert_true(isset($got['out']), 'ran: ' . substr((string) ($got['error'] ?? ''), 0, 600));
+
+	foreach (array(0, 1, 2) as $unnamed) {
+		pg_assert_same(array(array('id' => 1), array('id' => 2), array('id' => 3)), $got['out'][$unnamed], 'not asked for, not there');
+	}
+
+	pg_assert_same(1, count($got['asked']), 'one query for the page, and none where it is not named');
+	pg_assert_contains('order_id IN (1,2,3)', $got['asked'][0]);
+	$rows = $got['out'][3];
+	pg_assert_same(array(array('id' => 71, 'line_1' => 'A', 'line_2' => '', 'district' => 'Konak', 'city' => 'Izmir', 'state' => '', 'zip' => '', 'country' => 'TR')), $rows[0]['delivery_addresses']);
+	pg_assert_same(array(), $rows[1]['delivery_addresses'], 'sent nowhere');
+	pg_assert_same(array(72, 73), array_column($rows[2]['delivery_addresses'], 'id'));
+}
+
+function test_api_orders_addresses_ask_for_a_district_only_where_it_is_kept()
+{
+	pg_assert_contains('district', api_orders_addresses_sql(array(4), true));
+	pg_assert_same(false, strpos(api_orders_addresses_sql(array('4; DROP'), false), 'district'));
+	pg_assert_contains('IN (4)', api_orders_addresses_sql(array('4; DROP'), false));
+}
+
+function test_api_orders_list_describes_the_delivery_addresses()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+	$route = api_orders_list_test_route();
+	pg_assert_contains('delivery_addresses is listed only when it is named', $route['fields_told']);
+	pg_assert_contains('delivery_addresses', $route['description']);
+	pg_assert_contains('$route[\'fields_told\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/openapi.php'));
+	pg_assert_same(array('id', 'line_1', 'line_2', 'district', 'city', 'state', 'zip', 'country'), array_keys(api_order_schema()['delivery_addresses'][0]));
 }

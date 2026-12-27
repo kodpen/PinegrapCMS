@@ -26,8 +26,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// What a tool that reads records says about the money in its answer.
-define('WS_AI_MONEY_TOLD', 'Money is written as the site shows it, with its currency: tell it as it is written. A name ending in _minor is the same amount in minor units (hundredths, also in yen), as a change takes it');
+// What a tool that reads records says about the money in its answer; the
+// second part is for who may propose a change, not for a side read.
+define('WS_AI_MONEY_MINOR', '. A name ending in _minor is the same amount in minor units (hundredths, also in yen), as a change takes it');
+define('WS_AI_MONEY_TOLD', 'Money is written as the site shows it, with its currency: tell it as it is written' . WS_AI_MONEY_MINOR);
 
 /**
  * The names an amount has in what is read. A name that is money in some
