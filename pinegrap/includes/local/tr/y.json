@@ -1587,6 +1587,7 @@
     "Your question and the record or list it names go to the assistant's model. The talk is kept in #{var:1}; everybody who reads it sees it.": "Sorunuz ve adını verdiği kayıt ya da liste asistanın modeline gider. Konuşma #{var:1} kanalında tutulur; kanalı okuyan herkes görür.",
     "Your question goes under the digest in the #{var:1} channel, where everybody who reads it sees it.": "Sorunuz #{var:1} kanalında özetin altına gider; kanalı okuyan herkes görür.",
     "Your question opens its own page, which only you and our pharmacists can read.": "Sorunuz, yalnızca sizin ve eczacılarımızın okuyabildiği kendi sayfasını açar.",
+    "Your question waits. What you write is taken into it.": "Sorunuz bekliyor. Yazdığınız ona katılır.",
     "Your question was answered": "Sorunuz yanıtlandı",
     "Your questions to our pharmacists and their answers, newest first.": "Eczacılarımıza sorduğunuz sorular ve yanıtları, en yenisi önce.",
     "Your questions to the pharmacist": "Eczacıya sorularınız",

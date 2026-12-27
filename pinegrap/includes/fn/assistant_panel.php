@@ -398,6 +398,7 @@ function pg_assistant_panel_words()
         'working'    => lang('Working…'),
         // Over the box while the assistant works, and under a line written then.
         'hint_working'  => lang('The assistant is working. What you write is taken into the work.'),
+        'hint_waiting'  => lang('Your question waits. What you write is taken into it.'),
         'added_waiting' => lang('Waiting for the next step'),
         'added_taken'   => lang('Taken into the work'),
         'late'       => lang('No answer yet. It will be here when it comes.'),

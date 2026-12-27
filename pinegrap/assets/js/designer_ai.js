@@ -2867,6 +2867,7 @@
 
         el.halt.hidden = !joins;
         el.hint.hidden = !joins || runs.agent !== state.agent;
+        el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;

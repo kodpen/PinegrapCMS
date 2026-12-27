@@ -100,6 +100,12 @@
     var EVERY_LATE = 10000;
     var LATE = 60000;
 
+    // The line under the box: what becomes of a line written now. waits: why
+    // the question is held, "" while it is worked on. Pure.
+    function boxHint(joins, waits, words) {
+        return !joins ? words.hint : (waits ? words.hint_waiting : words.hint_working);
+    }
+
     function apiSend(request) {
         request.token = (typeof software_token !== "undefined") ? software_token : "";
 
@@ -2262,8 +2268,8 @@
                 }
                 halt.hidden = !joins;
                 hintMark.hidden = joins;
-                hintText.textContent = joins ? words.hint_working : words.hint;
             }
+            hintText.textContent = boxHint(joins, waitsFor, words);
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);
