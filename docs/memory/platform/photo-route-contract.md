@@ -1,6 +1,6 @@
 ---
-name: photo-search-route-contract
-description: Plan photo-search-route: the two calls of the Kodpen API's photos route as a site sends them, the fields of a photo, and every answer a site must handle
+name: photo-route-contract
+description: The Kodpen API's photos route: the two calls as a site sends them, the fields of a photo, and every answer a site must handle
 ---
 
 ## Which calls are there?
@@ -28,4 +28,4 @@ description: Plan photo-search-route: the two calls of the Kodpen API's photos r
 - 503 `unavailable` with `Retry-After`: no source is open or none answered.
 - A search may take 12 seconds; an answer holds up to 60 photos, so the 8 seconds and 64 KB of `pg_vendor_api_request()` are too small.
 
-Related: docs/memory/plans/photo-search-route.md, docs/memory/plans/photo-search-route-rules.md
+Related: docs/memory/platform/photo-route-overview.md, docs/memory/platform/photo-route.md

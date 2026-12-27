@@ -31,4 +31,4 @@ description: Decisions made, product part 285 (2026-12-22): free photo searches 
 - No switch is added: the searches already left the site for Openverse, and the route gets less than Openverse did (no browser of a person asks it).
 - The privacy text on pinegrap.com has to say it; that page is the owner's (`workflow/user-docs-pages.md`).
 
-Related: docs/memory/plans/photo-search-route.md, docs/memory/designer/site-photos-search.md, docs/memory/platform/vendor-api-decisions.md
+Related: docs/memory/platform/photo-route-overview.md, docs/memory/designer/site-photos-search.md, docs/memory/platform/vendor-api-decisions.md

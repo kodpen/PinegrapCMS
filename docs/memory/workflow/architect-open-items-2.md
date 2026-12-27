@@ -7,7 +7,7 @@ description: What the architect holds since 2026-12-23: questions kept for the o
 Not asked yet; none is work. Each is asked as a poll of its own once he opens the time after the launch (`after-launch-roadmap.md` holds only what he has decided).
 - Holding an event's place for a short time while a payment runs (`decisions-made-product-292.md`; his stock rule is a warning without a lock, `decisions-made-product-86.md`).
 - A screen where a member proves their own e-mail address (`decisions-made-product-291.md`): today only the Forgot password link and a provider sign-in do.
-- A place for a photo's credit beside a picture on a page (`plans/photo-search-route-rules-2.md`).
+- A place for a photo's credit beside a picture on a page (`platform/photo-route-overview.md`).
 - A wider `form_fields.quiz_answer`.
 - Picking a range of dates on a product page.
 - The panel in Arabic, right to left.
@@ -21,7 +21,6 @@ Not asked yet; none is work. Each is asked as a poll of its own once he opens th
 ## Which plan close-outs are still to write?
 - `plans/template-shop-parts.md`: its seven steps have landed (the last #17980).
 - Both own-looks plans and `plans/assistant-daily-digest.md`, each once its last step has landed.
-- PH5 of `plans/photo-search-route.md` after PH1 to PH4.
 - At the launch: plans set to priority 7 for the launch go back to 6.
 
 ## When is an item deleted?
