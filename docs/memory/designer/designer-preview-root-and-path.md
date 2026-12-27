@@ -18,6 +18,9 @@ module: designer
 - `_sdPreviewDocHtml()` calls `_sdSitePath()`, the canvas's helper, on the whole text twice: on the markup before its root-relative addresses get the site's host, and on the finished document before the Preview's own scripts go in. So a new kind of row needs no fill of its own. The page fills last in the same way (`get_page_content.php`).
 - The `raw` markup keeps the placeholders.
 
+## Why did a CSS rule with a dollar sign break the Preview?
+- (#22117) `String.replace()` reads `$'`, `$&`, `` $` `` and `$$` in a replacement text: `content:'$'` wrote the page's body into the style block. Text a design, a page or a person holds goes into `.replace()` as a function, `function () { return text; }`, here and in every panel script.
+
 ## Who else reads this markup?
 - The live refresh, "Preview as" with "Check all cases", the Prototype view's pictures and the check of an assistant's proposal (`previewDoc()`) are built by the same two functions and changed with them.
 - Compare's markup, the style guide's component cards, the cleanup window's "Show" and the SEO check's fallback now hold such components too. Those are not filled: they are not made by `_sdPreviewDocHtml()`.
