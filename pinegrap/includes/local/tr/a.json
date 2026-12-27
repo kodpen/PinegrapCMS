@@ -3728,6 +3728,7 @@
     "A return from {var:1} was not taken for order #{var:2}: the order does not hold payment {var:3} any more.": "{var:1} dönüşü #{var:2} numaralı sipariş için kabul edilmedi: sipariş {var:3} numaralı ödemeyi artık tutmuyor.",
     "A return from {var:1} was not taken: this visit started no payment there for its order.": "{var:1} dönüşü kabul edilmedi: Bu ziyarette siparişi için orada başlatılmış bir ödeme yok.",
     "A return has been written against this invoice, so its date is not moved.": "Bu faturaya iade kesilmiş, bu yüzden tarihi değiştirilmez.",
+    "A return invoice is proposed once the return is opened and can be refunded.": "İade faturası, iade açılıp geri ödenebilir duruma geldikten sonra önerilir.",
     "A return invoice takes it back.": "Onu bir iade faturası geri alır.",
     "A return invoice was issued for {var:1} on Claude's proposal: {var:2}": "{var:1} için Claude'un önerisiyle iade faturası kesildi: {var:2}",
     "A return is approved": "Bir iade onaylanır",

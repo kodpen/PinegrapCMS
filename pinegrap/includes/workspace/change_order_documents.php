@@ -93,7 +93,8 @@ function ws_order_document_is($type, $action)
 
 /**
  * Whether a change writes, sends or e-mails a document that has no way back,
- * or money: an order's document, or an invoice issued, sent, e-mailed or paid
+ * or money: an order's document, a return's return invoice, or an invoice
+ * issued, sent, e-mailed or paid
  * (change_erp_invoice.php). Only a person's press applies one, and no other
  * change of its card is applied with it. Pure.
  *
@@ -103,7 +104,8 @@ function ws_order_document_is($type, $action)
  */
 function ws_change_document_is($type, $action)
 {
-    return ws_order_document_is($type, $action) || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true));
+    return ws_order_document_is($type, $action) || (((string) $type === 'return') && ((string) $action === 'return_inv'))
+        || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true));
 }
 
 /**
@@ -175,7 +177,7 @@ function ws_order_documents_refused($viewer, $type, $action)
         return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : '';
     }
 
-    return ws_order_document_is($type, $action)
+    return (ws_order_document_is($type, $action) || (((string) $type === 'return') && ((string) $action === 'return_inv')))
         ? ws_order_documents_right_refusal($viewer, defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id'))
         : '';
 }

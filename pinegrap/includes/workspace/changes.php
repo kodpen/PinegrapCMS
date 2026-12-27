@@ -4651,6 +4651,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_documents_fill($action, $record, $list, $asker);
         }
 
+        // What the customer gets of a refund as store credit, and what a
+        // return invoice was proposed on.
+        if ($type === 'return') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $list = ws_return_credit_fill($action, $record, $list);
+            $snapshot = ($action === 'return_inv') ? ws_return_invoice_kept($asker, $record_id) : $snapshot;
+        }
+
         // The booking a cancelled order is the deposit of is on the card, and
         // so is what the cancel does to the stock.
         if (($type === 'order') && ($action === 'update')) {
@@ -5036,6 +5044,10 @@ function ws_change_enum_label($type, $value)
     }
 
     // How a refund goes back, as the return's screen names it.
+    if (($type === 'return') && ($value === 'credit')) {
+        return lang('As store credit on the customer\'s account');
+    }
+
     if (($type === 'return') && in_array($value, array('driver', 'manual'), true)) {
         return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
     }
@@ -5896,6 +5908,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $items = ws_erp_invoice_rows($row, $fields, $items);
         }
 
+        if ($sees && ($row['status'] === 'pending') && ($type . ':' . $action === 'return:return_inv')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $items = ws_return_invoice_rows($viewer, ws_change_record('return', (int) $row['record_id']));
+        }
+
         // For a new record that is not made yet, or a deleted one, the name
         // from the proposal stands in for the tag.
         $label = '';
@@ -5961,6 +5978,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
             $warning = ($action === 'create') ? ws_return_open_warning($values, (int) $row['requested_by']) : ws_return_label_warning(ws_change_record('return', (int) $row['record_id']));
+        } elseif ($sees && $pending && ($type . ':' . $action === 'return:return_inv')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+            $warning = ws_return_invoice_warning($viewer, (array) ws_change_record('return', (int) $row['record_id']));
+        } elseif ($sees && $pending && ($type . ':' . $action === 'return:update') && (($values['method'] ?? '') === 'credit')) {
+            $warning = lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.');
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
@@ -6079,6 +6101,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'reply'   => lang('Reply'),
             'contact' => lang('Tie to a contact'),
             'label'   => lang('Create Return Label'),
+            'return_inv' => lang('Issue the return invoice'),
         );
 
         if (ws_order_document_is($type, $action)) {
@@ -6450,6 +6473,15 @@ function ws_change_apply_record_check($viewer, $change)
         }
 
         $record['seen'] = array_column($fields, 'seen', 'name');
+    }
+
+    if (($type === 'return') && ($action === 'return_inv')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+        $moved = ws_return_invoice_moved($change, $viewer, $record);
+
+        if ($moved !== '') {
+            return $fail($moved, true);
+        }
     }
 
     // An Undo of a translation writes its texts back with their engines.
@@ -7213,6 +7245,9 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     if (ws_order_document_is($type, $action)) {
         // Its money makes none, and its amount is not for the channel.
         $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
+        $sentence = ws_order_document_sentence($action);
+    } elseif (($type === 'return') && ($action === 'return_inv')) {
+        $lines = array('<#invoice:' . (int) ($done['made']['id'] ?? 0) . '>');
         $sentence = ws_order_document_sentence($action);
     } elseif (ws_change_document_is($type, $action)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');

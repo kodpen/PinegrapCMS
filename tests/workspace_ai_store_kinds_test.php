@@ -89,7 +89,7 @@ function test_ws_ai_store_return_refusal_moves()
 	pg_assert_true(ws_ai_store_return_refusal('closed', array('status' => 'approved'), pg_return_staff_actions('closed')) !== '', 'a closed return is not approved');
 }
 
-// A refund: a received return, a method of the two, an amount above 0 for
+// A refund: a received return, a method of the three, an amount above 0 for
 // the payment service (a recorded refund may give back nothing more).
 function test_ws_ai_store_return_refusal_refund()
 {
@@ -97,7 +97,7 @@ function test_ws_ai_store_return_refusal_refund()
 
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 2500, 'method' => 'driver'), $moves), 'a received return refunded through the payment service');
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 0, 'method' => 'manual', 'reference' => 'Bank 12'), $moves), 'a recorded refund of 0');
-	pg_assert_same(lang('Choose how the money goes back: driver or manual.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 100), $moves), 'a refund needs its method');
+	pg_assert_same(lang('Choose how the money goes back: driver, credit or manual.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 100), $moves), 'a refund needs its method');
 	pg_assert_same(lang('The refund amount must be greater than 0.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 0, 'method' => 'driver'), $moves), 'the payment service refunds more than 0');
 	pg_assert_same(lang('The refund amount must be greater than 0.'), ws_ai_store_return_refusal('received', array('status' => 'refunded', 'method' => 'manual'), $moves), 'a refund needs its amount');
 	pg_assert_contains('reference', ws_ai_store_return_refusal('received', array('status' => 'closed', 'reference' => 'x'), $moves), 'a refund\'s field on a close is refused');

@@ -126,6 +126,12 @@ function ws_change_chain_already($row)
         return ws_return_label_read($record)['made'];
     }
 
+    if (($type === 'return') && ($action === 'return_inv')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+
+        return ws_return_invoice_read(ws_change_viewer_for_id((int) $row['requested_by']), $record)['made'];
+    }
+
     if (ws_order_document_is($type, $action)) {
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
@@ -278,8 +284,8 @@ function ws_change_chain_ready($step, $steps, $viewer)
 
     if (!$checked['ok']) {
         $step = array('record_id' => $item['id']) + $step;
-        // Refused because the label it makes is there: the step is done.
-        $same = !empty($checked['same']) || (((string) $step['action'] === 'label') && ws_change_chain_already($step));
+        // Refused because the label or the return invoice it makes is there: the step is done.
+        $same = !empty($checked['same']) || (in_array((string) $step['action'], array('label', 'return_inv'), true) && ws_change_chain_already($step));
 
         return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => $same, 'step' => $step);
     }
