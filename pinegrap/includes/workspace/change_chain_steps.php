@@ -140,6 +140,11 @@ function ws_change_refusal_key($viewer, $type, $action, $record, $values)
         return $read['key'];
     }
 
+    if (is_array($record) && ((string) $type === 'erp_account') && ((string) $action === 'remind')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+        return ws_erp_reminder_read((int) $record['id'])['key'];
+    }
+
     if (((string) $type !== 'order') || !is_array($record) || ((string) ($record['status'] ?? '') !== 'cancelled')) {
         return '';
     }
@@ -394,6 +399,11 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         if ($never !== '') {
             return $refuse($never);
         }
+    }
+
+    // An account made by an earlier step owes nothing yet.
+    if (($type === 'erp_account') && ($action === 'remind')) {
+        return $refuse(lang('An account added in the same chain owes nothing yet, so there is no reminder to send it.'));
     }
 
     if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email', 'label', 'return_inv'), true)) {

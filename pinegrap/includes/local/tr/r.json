@@ -3367,6 +3367,7 @@
     "release notes, export, sync": "sürüm notları, dışa aktarma, eşitleme",
     "released the automatic firewall ban on {var:1}": "{var:1} adresindeki otomatik güvenlik duvarı yasağını kaldırdı",
     "remembered sign-in refused because the email address is blocked": "e-posta adresi engellendiği için hatırlanan oturum açma reddedildi",
+    "reminded by e-mail": "e-postayla hatırlatıldı",
     "reminders": "hatırlatıcılar",
     "reminders, time zone": "hatırlatıcılar, saat dilimi",
     "reminders, time zone, phone app": "hatırlatıcılar, saat dilimi, telefon uygulaması",

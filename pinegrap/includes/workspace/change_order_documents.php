@@ -93,9 +93,9 @@ function ws_order_document_is($type, $action)
 
 /**
  * Whether a change writes, sends or e-mails a document that has no way back,
- * or money: an order's document, a return's return invoice, or an invoice
- * issued, sent, e-mailed or paid
- * (change_erp_invoice.php). Only a person's press applies one, and no other
+ * or money: an order's document, a return's return invoice, an invoice
+ * issued, sent, e-mailed or paid (change_erp_invoice.php), or an account's
+ * payment reminder (change_erp_reminder.php). Only a person's press applies one, and no other
  * change of its card is applied with it. Pure.
  *
  * @param string $type   a kind of ws_change_types()
@@ -105,7 +105,8 @@ function ws_order_document_is($type, $action)
 function ws_change_document_is($type, $action)
 {
     return ws_order_document_is($type, $action) || (((string) $type === 'return') && ((string) $action === 'return_inv'))
-        || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true));
+        || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email', 'payment'), true))
+        || (((string) $type === 'erp_account') && ((string) $action === 'remind'));
 }
 
 /**

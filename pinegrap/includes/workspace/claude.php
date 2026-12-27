@@ -2418,7 +2418,7 @@ Work through the queue:
           description, member_id, expiration_date (YYYY-MM-DD). A new one needs
           one of first_name, last_name,
           company, email. A deleted one is gone for good.
-        erp_account (update, create): title, email, phone, address, district, city,
+        erp_account (update, create, remind): title, email, phone, address, district, city,
           state, postcode, country_code (two letters), currency (three letters),
           tax_number, tax_office, payment_days, credit_limit (minor units),
           invoice_email, invoice_mail, overdue_notify_days, overdue_notify_customer,
@@ -2428,7 +2428,8 @@ Work through the queue:
           an empty list clears either. A new one also takes kind
           (customer|supplier|both) and is_person, and needs title or
           contact_id, whose card fills what is left out. A contact has one
-          account.
+          account. remind (no fields) e-mails the account a payment reminder of
+          all its overdue sales invoices, one a day; a person applies it.
         erp_quote (create, invoice, accept, reject, reopen, email): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
