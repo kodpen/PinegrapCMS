@@ -6,7 +6,7 @@ description: An assistant asks its person one to four questions before a job, in
 ## How does an assistant ask before a job?
 - Tool `ask_person`, in a person's own talk with Pinegrap AI; Claude asks the same through its route (`claude-job-questions.md`): one to four questions, two to four choices each and "Other" (the server's row), one or several answers, one recommended, a picture of the talk. Never in a channel, a note, a task, a flow's job, the Studio or the Canvas (#21167).
 - The rule of when to ask stands in the tool's description, not in the brief: the brief's stable start stays as it was for the prompt cache.
-- One round a job, and only before the request made something (`ws_talk_questions_begun()`). While a round stands in the talk no other job asks.
+- One round a job, and only before the request made something: one rule for every assistant, `ws_talk_questions_begun()`, reads the plans and the work file, so a document, a voice message or a picture already sent refuses for Pinegrap AI as for Claude (#21956). The question about the screen is no round (`assistant-screen-question.md`). While a round stands in the talk no other job asks.
 
 ## Is it on?
 - Yes, since the talk draws the questions (`assistant-question-stack.md`, #21377). `WS_TALK_QUESTIONS` in `assistant_talk_ask.php` set to false closes it: the tool is not offered and the panel's action answers nothing.

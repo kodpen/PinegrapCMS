@@ -1365,9 +1365,10 @@ function ws_ai_request_state($viewer, $row)
 }
 
 /**
- * Why an open request waits, while its assistant is held: the label of
- * ws_ai_request_state(), or Claude's own for its hold. '' when nothing holds
- * it. For the places that say "working" in words of their own.
+ * Why an open request waits, while its assistant is held or works on another
+ * one first: the label of ws_ai_request_state(), or the assistant's own. ''
+ * when nothing holds it. For the places that say "working" in words of
+ * their own.
  *
  * @param array $viewer
  * @param array $row
@@ -1384,6 +1385,25 @@ function ws_request_waits_line($viewer, $row)
         $hold = ws_ai_config()['hold_until'];
     } elseif (ws_claude_request_is_claudes($agent)) {
         $hold = ws_claude_config()['hold_until'];
+    }
+
+    $model = (strpos($agent, 'model:') === 0);
+
+    // A model assistant waits out its own provider's failure, the request it
+    // had taken before it included.
+    if ($model && in_array((string) $row['status'], array('queued', 'sent', 'running'), true)) {
+        $own = ws_model_agent_row((int) substr($agent, 6));
+
+        if ($own && (ws_model_agent_blocked($own) === 'held')) {
+            return ws_claude_request_state_own($viewer, array('status' => 'queued') + $row)['label'];
+        }
+    }
+
+    // One request at a time for each assistant the site runs.
+    if ((($agent === 'ai') || $model) && ($hold <= time()) && ((string) $row['status'] === 'queued')
+        && db_value("SELECT id FROM ws_ai_requests WHERE agent = '" . e($agent) . "' AND status IN ('sent', 'running') AND id != '" . (int) $row['id'] . "'"
+            . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . " LIMIT 1")) {
+        return ws_claude_request_state_own($viewer, $row)['label'];
     }
 
     return (($hold > time()) && in_array((string) $row['status'], $open, true)) ? ws_claude_request_state_own($viewer, $row)['label'] : '';
@@ -2284,8 +2304,8 @@ function ws_ai_step($row)
         // Questions asked of the person before the job: the request ends with
         // them, and their answers come to one of its own
         // (assistant_talk_questions.php).
-        if (($name === 'ask_person') && (ws_talk_questions_on() || ws_ai_test_site($row))) {
-            $refused = ws_ai_test_site($row) ? ws_model_test_ask((array) $call['args']) : ws_talk_questions_ask($row, $state, (array) $call['args']);
+        if (in_array($name, array('ask_person', 'ask_to_watch_screen'), true) && (ws_talk_questions_on() || ws_ai_test_site($row))) {
+            $refused = ws_ai_test_site($row) ? ws_model_test_ask((array) $call['args']) : ws_talk_questions_ask($row, $state, ($name === 'ask_person') ? (array) $call['args'] : array('screen' => true));
 
             if ($refused === '') {
                 return 'done';
@@ -2377,7 +2397,7 @@ function ws_ai_turn_order($calls)
     $closing = array();
 
     foreach ((array) $calls as $call) {
-        if (in_array((string) ($call['function']['name'] ?? ''), array('answer', 'fail', 'decide', 'ask_person'), true)) {
+        if (in_array((string) ($call['function']['name'] ?? ''), array('answer', 'fail', 'decide', 'ask_person', 'ask_to_watch_screen'), true)) {
             $closing[] = $call;
         } else {
             $work[] = $call;
@@ -3055,7 +3075,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person', 'ask_to_watch_screen'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
 }
 
 /**
@@ -6136,7 +6156,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         // What the person answered before the job (assistant_talk_questions.php).
         if (ws_talk_questions_on()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
-            $asked = array_merge($asked, ws_talk_questions_brief_lines(ws_talk_questions_of($row)));
+            $asked = array_merge($asked, ws_talk_questions_brief_lines(ws_talk_questions_of($row), $claude ? (int) $row['id'] : 0), $claude ? ws_talk_screen_ask_claude_told($row) : array());
         }
 
         $parts = ws_ai_briefing_order(array('standing' => $standing, 'told' => $told, 'changing' => $changing, 'request' => $asked));
@@ -6603,7 +6623,8 @@ function ws_ai_tools($row)
 
     // Questions before a job, in the asker's own talk (assistant_talk_questions.php).
     if ($talk && ws_talk_questions_on()) {
-        $tools = array_merge($tools, ws_talk_questions_tools($tool, $row, ws_channel((int) $row['channel_id'])));
+        $asks_in = ws_channel((int) $row['channel_id']);
+        $tools = array_merge($tools, ws_talk_screen_ask_tools($tool, $row, $asks_in), ws_talk_questions_tools($tool, $row, $asks_in));
     }
 
     // The screens the person who asked may open, to name as links
@@ -7314,8 +7335,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     // Run by ws_ai_step() itself, as it ends the request.
-    if ($name === 'ask_person') {
-        return array('error' => ws_talk_questions_on() ? 'Call ask_person as a tool, not in the words of an answer.' : ws_talk_questions_refusal(false, $row, null, null));
+    if (in_array($name, array('ask_person', 'ask_to_watch_screen'), true)) {
+        return array('error' => ws_talk_questions_on() ? 'Call ' . $name . ' as a tool, not in the words of an answer.' : ws_talk_questions_refusal(false, $row, null, null));
     }
 
     if ($name === 'draft_feedback') {

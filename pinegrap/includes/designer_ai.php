@@ -9069,6 +9069,7 @@ function pg_design_ai_editor_config($user)
             'stop'           => lang('Stop'),
             // A line written while the assistant works (assistant_talk_added.php).
             'hint_working'   => lang('The assistant is working. What you write is taken into the work.'),
+            'hint_waiting'   => lang('Your question waits. What you write is taken into it.'),
             'added_waiting'  => lang('Waiting for the next step'),
             'added_taken'    => lang('Taken into the work'),
             'go_on'          => lang('Go on'),

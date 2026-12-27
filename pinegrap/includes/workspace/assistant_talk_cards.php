@@ -357,6 +357,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Asked you before the job');
     }
 
+    if ($tool === 'ask_to_watch_screen') {
+        return lang('Asked to see your screen');
+    }
+
     if ($tool === 'draft_feedback') {
         return lang('Drafted feedback to Kodpen');
     }
