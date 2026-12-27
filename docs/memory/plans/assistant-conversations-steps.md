@@ -19,7 +19,7 @@ description: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, t
 - The Context figure shows the continued conversation before the first line is sent.
 
 ## ACH4: what does deleting remove?
-- One function for a conversation's spans, after the model of `ws_threads_purge()`: the lines and what hangs on them, the cards not applied, the work files and notes under `data/assistant_talk/`, the files its person sent in it that nothing else uses (as `ws_voice_message_deleted()` asks), the rows of `ws_channel_eras`. A running request is stopped first.
+- One function for a conversation's spans, modelled on `ws_threads_purge()`: the lines and what hangs on them, the cards not applied, the work files and notes under `data/assistant_talk/`, the files its person sent in it that nothing else uses (as `ws_voice_message_deleted()` asks), the rows of `ws_channel_eras`. Edges: `assistant-conversations-delete.md`.
 - Kept: files saved to Files or Artifacts, applied changes and their Site Log lines, and the token counts of its requests: the allowance and the use figures read the same before and after (a test).
 - The PR lists every table that names a message or a request and says for each "cannot arise in a talk", "deleted" or "kept, why"; nothing names a deleted line afterwards.
 - An account's deletion and an erasure delete the person's talks whole with it (today the rows stay, read by nobody); talks left by earlier deletions go once in the general job. The privacy export lists the conversations: name, dates, the person's words, the answers.
