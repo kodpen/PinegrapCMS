@@ -23,7 +23,7 @@ module: link_resolve
 - No setting names a further alias: a link to one, sent from the main address, is read as another site's.
 
 ## What of the cards kept from before?
-- `ws_link_preview_card_rows_map()` leaves them out for the screen and the API; the rows stay. A card of one name (a page) is never asked again.
+- `ws_link_preview_card_rows_map()` leaves them out for the screen and the API; the rows stay. A card of one page name is kept without a lookup.
 
 Tests: `tests/workspace_link_preview_test.php`.
 
