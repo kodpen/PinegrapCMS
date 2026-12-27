@@ -427,6 +427,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
 	upgrade_2026_11_0_ws_poll_agent_votes();    // 11.0.439
 	upgrade_2026_11_0_ws_task_note_via();       // 11.0.440
+	upgrade_2026_11_0_return_average_before();  // 11.0.441
 
 }
 
@@ -15898,5 +15899,36 @@ function upgrade_2026_11_0_ws_task_note_via() {
 	}
 
 	install_add_column('ws_task_notes', 'via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.441 - What a return to the supplier found, kept on its stock move, so
+// that its cancellation puts the average cost back (erp_stock_average_before(),
+// includes/erp/stock.php): erp_stock_moves.average_before_fine, the average in
+// millionths, and average_before_units, the units it ran over, typed as
+// erp_product_costs.costed_quantity. NULL on every other move and on the
+// returns made before the step; no row is filled.
+function upgrade_2026_11_0_return_average_before() {
+
+	$columns = array(
+		'average_before_fine'  => "BIGINT NULL DEFAULT NULL",
+		'average_before_units' => "DECIMAL(15,4) NULL DEFAULT NULL",
+	);
+
+	if (!install_add_columns_instant('erp_stock_moves', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('erp_stock_moves', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_stock_moves.' . $column)));
+
+			}
+
+			install_add_column('erp_stock_moves', $column, $definition);
+
+		}
+
+	}
 
 }

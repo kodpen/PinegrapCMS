@@ -3175,6 +3175,8 @@ CREATE TABLE `erp_stock_moves` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `stock_changed` int(11) DEFAULT NULL,
   `unit_cost_fine` bigint(20) NOT NULL DEFAULT 0,
+  `average_before_fine` bigint(20) DEFAULT NULL,
+  `average_before_units` decimal(15,4) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_line_product` (`kind`,`line_id`,`product_id`),
   KEY `idx_product` (`product_id`,`id`),
