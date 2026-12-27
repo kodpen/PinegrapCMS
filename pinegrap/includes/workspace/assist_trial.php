@@ -412,7 +412,11 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
     // The trial's list stands in for the answer's while it is checked.
     $real = (array) ($state['proposals']['changes'] ?? array());
     $state['proposals']['changes'] = $trial;
-    $proposed = ws_ai_propose_change($row, $state, $args);
+    // The pictures the job made may be named in it (assist_picture.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+        return ws_ai_propose_change($row, $state, $args);
+    });
     $after = (array) $state['proposals']['changes'];
     $state['proposals']['changes'] = $real;
     $state['trial_changes'] = $after;

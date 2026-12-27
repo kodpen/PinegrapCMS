@@ -1851,9 +1851,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
             if (!empty($job['trial'])) {
-                return function_exists('ws_assist_trial_propose') ? ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $job, $args) {
-                    return ws_assist_trial_propose($row, $state, $job, $args);
-                }) : array('error' => 'Nothing is written in a trial.');
+                return function_exists('ws_assist_trial_propose') ? ws_assist_trial_propose($row, $state, $job, $args) : array('error' => 'Nothing is written in a trial.');
             }
 
             $over = ws_assist_change_refusal((array) ($state['proposals']['changes'] ?? array()), $type . ':' . $action . ':' . $id, (int) ($state['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT));
