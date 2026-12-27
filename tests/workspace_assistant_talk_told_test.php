@@ -215,7 +215,8 @@ function test_workspace_assistant_talk_told_read_only_for_its_asker()
 
 	$route = pg_test_function_source('ws_api_claude_talk');
 	pg_assert_contains("ws_api_claude_guard('workspace.claude.requests.talk')", $route, 'Claude\'s key, through the request it answers');
-	pg_assert_contains('ws_talk_read_refused($row, $channel)', $route);
+	pg_assert_contains('ws_api_claude_talk_open($row, true)', $route);
+	pg_assert_contains('ws_talk_read_refused($row, $channel)', pg_test_function_source('ws_api_claude_talk_open'));
 	pg_assert_false(in_array('workspace.claude.requests.talk', ws_api_claude_session_routes(), true));
 
 	$read = ws_talk_read_pick(array(
