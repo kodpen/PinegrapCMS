@@ -457,7 +457,8 @@ function test_page_cache_forms_site_form_values()
 
 	$answer = json_decode(page_cache_forms_run(page_cache_forms_request(array(), array('post' => array('forms' => 'cart,form:12,form:7'))))['body'], true);
 	pg_assert_same(array('cart', 'form:12', 'form:7'), array_keys($answer['forms']));
-	$at = (int) $answer['forms']['form:12']['pg_form_issued'];
+	// The signature may begin like an exponent ("3e18"): the time alone is read.
+	$at = (int) explode('.', $answer['forms']['form:12']['pg_form_issued'])[0];
 	pg_assert_same('fast', pg_cf_issued_verdict($answer['forms']['form:12']['pg_form_issued'], $at + 2, 'k'));
 	pg_assert_same('ok', pg_cf_issued_verdict($answer['forms']['form:12']['pg_form_issued'], $at + 3, 'k'));
 	pg_assert_true($answer['forms']['form:12']['pg_form_drawing'] !== $answer['forms']['form:7']['pg_form_drawing'], 'two forms, two drawings');
