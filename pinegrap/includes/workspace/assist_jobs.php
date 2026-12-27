@@ -1834,14 +1834,14 @@ function ws_assist_kick_later()
 }
 
 /**
- * The record of one turn of a list with its fields as they are now. A kind
- * with no tag (a comment, a logged address) is no record the reading tools
- * open: its kind's list gives the fields, to whoever may change it.
+ * A record a job reads, for a turn's brief and for read_record. A kind with
+ * no tag (a comment, a logged address) is found by no tag lookup: its kind's
+ * list gives the name and the fields, to whoever may change it.
  *
  * @param array  $asker
  * @param string $type
  * @param int    $id
- * @return array fields, or error
+ * @return array tag, name, fields, or error
  */
 function ws_assist_item_present($asker, $type, $id)
 {
@@ -1855,11 +1855,11 @@ function ws_assist_item_present($asker, $type, $id)
         $fields = ((string) $source['type'] === $type) ? $source['fields']($asker, $id) : null;
 
         if (is_array($fields)) {
-            return array('fields' => $fields);
+            return array('tag' => '<#' . $type . ':' . (int) $id . '>', 'name' => (string) $source['title']($asker, $id), 'fields' => $fields);
         }
     }
 
-    return array('error' => 'gone');
+    return array('error' => 'There is no such record, or the person who asked may not see it.');
 }
 
 /**
@@ -2088,7 +2088,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             // A page's or a record's texts, where translations are not off.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
+            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_assist_item_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
 
             if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
