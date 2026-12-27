@@ -848,6 +848,7 @@
 - designer-canvas-mirror.md: The canvas mirror, designer part 'mirror' (SS1 #11535): a frame filled from the canvas's markup without the editor, redrawn when the hand rests; its pure module PGMirrorSchedule
 - designer-canvas-open-state.md: A modal, offcanvas or dropdown menu open on the canvas is canvas state only: renderCanvas() keeps it through a redraw, the tree never holds it, preview and code view show it closed.
 - designer-canvas-overview.md: Start file for the designer-canvas-* files: the canvas, its width buttons, Dark, Animations, context bar and element toolbar, the rules that bind it, which file holds what
+- designer-canvas-page-names.md: The names a published page gives a design's scripts and the one the designer canvas gives: software_$ alone; why frontend.js is not loaded there, which names stay unknown
 - designer-canvas-page-parity.md: Canvas vs published page of a Bootstrap design: width buttons give the canvas their width, Bootstrap rules rebuilt across wrappers, sd-fx-fit, what still differs on purpose.
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
 - designer-canvas-script-start.md: How the designer canvas starts a design's own scripts as the published page does: linked, then inline, then modules; readyState, DOMContentLoaded and load held until all have run; what is left out
@@ -1085,6 +1086,7 @@
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
 - designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
+- designer-preview-theme-file.md: The theme file (Settings → Theme file) in the Studio's Preview window and in what is drawn from the same document: where _sdPreviewDocHtml() writes it, and which callers carry it
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 - designer-proposal-compare-channel.md: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 - designer-proposal-compare.md: An Assistant proposal compared in the Compare window as Now against After before Apply (start file): the parts and their PRs, the rules, the owner's decision, which file holds what, what was left out [decision: decisions-made-product-225.md]

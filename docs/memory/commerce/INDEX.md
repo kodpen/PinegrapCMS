@@ -729,6 +729,7 @@
 - order-event-names-day.md: Where the customer reads which event, day and hour an order's line reserved: the design templates' order page and receipt e-mail, one helper for both, the classic papers (#19348)
 - order-exchange-made.md: What an exchange order's lines cost (pg_return_exchange_order_price()): what was paid for the returned piece plus or less the variants' difference, its discount and its tax, to the cent
 - order-exchange-press.md: The Exchange card on a return and "Make the exchange order": what is checked, what the return pays (orders.return_paid), what a cancel frees, how the ERP side is closed
+- order-exchange-revenue.md: What an exchange counts in the revenue figures: the money that came in, by one expression for an order's money (PHP and SQL), and the returned lines taken off by product on the exchange's day [decision: here]
 - order-export-filter-joins.md: The order exports read their order ids with DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
 - order-files-download.md: How a customer's files of an order download: name from order number and field, one zip from View Order, the customer's own file name, why an order and its form record are not linked
 - order-follow-named.md: Where an order and the order that follows it (exchange, sent again) name each other for staff and the buyer, who may open the link, what an exchanged return says, and why its refund date goes
@@ -975,7 +976,7 @@
 - pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked [decision: here]
 - pick-pack-rules.md: Pick and pack's pure rules (includes/fn/pick_pack.php): shelf address sort, wave rule filter and ship-by day, who leaves a wave, pick list totals, scan verdict codes, pack state
 - pick-pack-shelf-address.md: Shelf address (product_bins): the "Shelf" box on the stock card, Modify Selected's "Shelf address", shelf import columns, shelf in POST /products/{id}/inventory
-- pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), a part sent address's rest too, the count movement note [decision: here]
+- pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by orders not yet sent), unpaid ones and those without an address too [decision: here]
 - pick-pack-short.md: Short picks (PP5, #11259): the "Short…" drawer, the count fix (pick-pack-short-count.md), Finish the pack, pack_short alert, order.pack_short, the Packing dashboard card
 - pick-pack-slip.md: The packing slip for a "Packing only" user: which address's slip prints, what the paper leaves out for that right, where Print Packing Slip stands on Pack and on a wave's Addresses [decision: decisions-made-product-351.md]
 - pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing [decision: decisions-made-product-211.md]
