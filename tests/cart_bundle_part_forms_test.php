@@ -129,13 +129,35 @@ function test_cart_bundle_part_forms_what_is_missing_names_part_and_field()
 	$told = cart_bundle_forms_test_run('told')['is'];
 	pg_assert_same('Cup: Logo is required.', reset($told));
 	pg_assert_same('Tray: Stain is required. <a href="/cart-12">Fill it in in the cart</a>', end($told), 'one way back, on the last');
+	pg_assert_same(array(), cart_bundle_forms_test_run('told_none')['is']);
+}
+
+function test_cart_bundle_part_forms_the_order_is_not_placed_without_a_lines_own_field()
+{
+	pg_assert_same(array(
+		'order_item_20_quantity_number_2_form_field_30' => 'Big cup: Name is required.',
+		'order_item_22_quantity_number_1_form_field_40' => 'Tray: Stain is required.',
+		'order_item_24_quantity_number_1_form_field_60' => 'SHELF: width is required. <a href="/cart-12">Fill it in in the cart</a>',
+	), cart_bundle_forms_test_run('told_own')['is'], 'not the filled line, not the one saved for later, not a text without a control');
+	pg_assert_same(1, count(cart_bundle_forms_test_run('told_changed_form')['is']), 'an answer to a field that is gone is no answer for the cart');
+}
+
+function test_cart_bundle_part_forms_view_order_names_a_sold_lines_empty_fields()
+{
+	pg_assert_same(array(
+		array(20 => array('Big cup (CUP): Name'), 22 => array('Tray (TRAY): Stain'), 24 => array('SHELF: width')),
+		array(),
+		array(),
+	), cart_bundle_forms_test_run('sold')['is'], 'by the name it was sold under; a form made again since is not asked');
+
+	pg_assert_same('', cart_bundle_forms_test_run('view_order')['is'], 'a cart is still asked, a cancelled order is not prepared');
 }
 
 // Nothing is charged before the page that places the order has asked it.
 function test_cart_bundle_part_forms_no_order_is_placed_without_them()
 {
 	$code = cart_bundle_forms_test_source('submit_order.php');
-	$at = strpos($code, 'pg_bundle_order_parts_missing_told(');
+	$at = strpos($code, 'pg_product_form_missing_told(');
 	pg_assert_true($at !== false);
 	pg_assert_true(strpos($code, 'pg_product_form_lines_over_limit(') < $at, 'beside the limit of the pieces');
 	pg_assert_true(strpos($code, 'pg_bundle_part_answers_gone_drop(') < $at, 'a part taken out of the set is not asked');

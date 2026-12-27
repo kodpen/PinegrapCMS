@@ -19,7 +19,6 @@ if (PHP_SAPI !== 'cli') {
 }
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
-define('OUTPUT_PATH', '/');
 
 class S { public static $pdo; public static $queries = 0; }
 
@@ -36,8 +35,7 @@ function pg_product_store_name($title, $code) { return ($title !== '') ? $title 
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function pg_tr_data_text($text) { return $text; }
 function h($text) { return htmlspecialchars($text, ENT_QUOTES); }
-function get_page_name($id) { return 'cart-' . $id; }
-function encode_url_path($path) { return $path; }
+function pg_sw_cart_url() { return '/cart-12'; }
 
 function lang($text)
 {
@@ -48,7 +46,7 @@ function lang($text)
 	return is_array($text) ? $text['string'] : $text;
 }
 
-foreach (array('bundles', 'cart_form_reads', 'product_form_pieces', 'bundle_piece_limit') as $module) {
+foreach (array('bundles', 'cart_form_reads', 'product_form_pieces', 'bundle_piece_limit', 'bundle_part_forms') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -60,10 +58,10 @@ foreach (array(
 		form_quantity_type TEXT DEFAULT '', form_label_column_width TEXT DEFAULT '', selection_type TEXT DEFAULT 'quantity', maximum_quantity INTEGER DEFAULT 0,
 		inventory INTEGER DEFAULT 0, inventory_quantity INTEGER DEFAULT 0, backorder INTEGER DEFAULT 0)",
 	'CREATE TABLE product_bundle_items (id INTEGER PRIMARY KEY, bundle_id INTEGER, product_id INTEGER, quantity INTEGER, sort_order INTEGER DEFAULT 0)',
-	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER DEFAULT 0)',
+	'CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER DEFAULT 0, product_title TEXT DEFAULT \'\')',
 	"CREATE TABLE form_fields (id INTEGER PRIMARY KEY, product_id INTEGER, form_type TEXT DEFAULT 'product', name TEXT, label TEXT, type TEXT, required INTEGER, sort_order INTEGER DEFAULT 0,
 		default_value TEXT, use_folder_name_for_default_value INTEGER, multiple INTEGER, size INTEGER, maxlength INTEGER, wysiwyg INTEGER, rows INTEGER, cols INTEGER, information TEXT, upload_folder_id INTEGER)",
-	"CREATE TABLE form_data (id INTEGER PRIMARY KEY, order_item_id INTEGER, part_product_id INTEGER, quantity_number INTEGER, form_field_id INTEGER, data TEXT DEFAULT '', file_id INTEGER DEFAULT 0)",
+	"CREATE TABLE form_data (id INTEGER PRIMARY KEY, order_item_id INTEGER, part_product_id INTEGER, form_id INTEGER DEFAULT 0, quantity_number INTEGER, form_field_id INTEGER, name TEXT DEFAULT '', data TEXT DEFAULT '', file_id INTEGER DEFAULT 0)",
 	// 3 a cup asked once a piece, 4 a tray asked once a line, 5 a plain part.
 	"INSERT INTO products (id, name, short_description, form, form_quantity_type) VALUES (3, 'CUP', 'Cup', 1, 'One Form per Quantity'), (4, 'TRAY', 'Tray', 1, 'One Form per Product'), (5, 'SPOON', 'Spoon', 0, '')",
 	"INSERT INTO form_fields (id, product_id, name, label, type, required) VALUES (30, 3, 'name', 'Name', 'text box', 1), (31, 3, 'logo', 'Logo', 'file upload', 1), (32, 3, 'note', 'Note', 'text box', 0), (40, 4, 'stain', 'Stain', 'text box', 1)",
@@ -73,15 +71,23 @@ foreach (array(
 		(54, 'TWICE', '', 1, 0, 0, 0), (55, 'FEW', '', 1, 10, 0, 0), (56, 'STOCK', '', 1, 0, 1, 8)",
 	'INSERT INTO product_bundle_items (bundle_id, product_id, quantity) VALUES (50, 3, 2), (50, 4, 1), (51, 4, 1), (52, 5, 1), (53, 3, 101), (54, 3, 3), (54, 3, 1), (55, 3, 2), (56, 3, 2)',
 	// Order 1: a filled set, one with gaps, one saved for later; order 2 sets that ask nothing; order 3 none.
-	'INSERT INTO order_items VALUES (7, 1, 50, 1, 0), (8, 1, 50, 1, 0), (9, 1, 50, 1, 1), (10, 2, 52, 5, 0), (11, 3, 5, 500, 0)',
+	'INSERT INTO order_items (id, order_id, product_id, quantity, saved_for_later) VALUES (7, 1, 50, 1, 0), (8, 1, 50, 1, 0), (9, 1, 50, 1, 1), (10, 2, 52, 5, 0), (11, 3, 5, 500, 0)',
 	"INSERT INTO form_data (order_item_id, part_product_id, quantity_number, form_field_id, data, file_id) VALUES
 		(7, 3, 1, 30, 'Ada', 0), (7, 3, 1, 31, 'a.png', 5), (7, 3, 2, 30, 'Efe', 0), (7, 3, 2, 31, 'b.png', 6), (7, 4, 1, 40, 'oak', 0),
 		(8, 3, 1, 30, 'Ada', 0), (8, 3, 1, 31, 'a.png', 0), (8, 3, 2, 30, '  ', 0), (8, 3, 2, 31, 'b.png', 6), (8, 0, 1, 40, 'own', 0)",
+	// Order 4: two cups without a second name, a tray filled, one never filled, one saved for later, a shelf
+	// whose field has no label. Order 5: a tray whose form was made again, one whose old form asked something else.
+	"INSERT INTO products (id, name, short_description, form, form_quantity_type) VALUES (6, 'SHELF', '', 1, 'One Form per Product')",
+	"INSERT INTO form_fields (id, product_id, name, label, type, required) VALUES (59, 6, 'text', '', 'information', 1), (60, 6, 'width', '', 'text box', 1)",
+	"INSERT INTO order_items (id, order_id, product_id, quantity, saved_for_later, product_title) VALUES
+		(20, 4, 3, 2, 0, 'Big cup'), (21, 4, 4, 1, 0, ''), (22, 4, 4, 3, 0, ''), (23, 4, 4, 1, 1, ''), (24, 4, 6, 1, 0, ''), (25, 5, 4, 1, 0, ''), (26, 5, 4, 1, 0, '')",
+	"INSERT INTO form_data (order_item_id, part_product_id, quantity_number, form_field_id, name, data, file_id) VALUES
+		(20, 0, 1, 30, 'name', 'Ada', 0), (20, 0, 1, 31, 'logo', 'a.png', 5), (20, 0, 2, 30, 'name', ' ', 0), (20, 0, 2, 31, 'logo', 'b.png', 6), (20, 0, 1, 32, 'note', '', 0),
+		(21, 0, 1, 40, 'stain', 'oak', 0), (25, 0, 1, 39, 'stain', 'oak', 0), (26, 0, 1, 38, 'colour', 'red', 0)",
 ) as $sql) {
 	S::$pdo->exec($sql);
 }
 
-$_SESSION = array('ecommerce' => array('shopping_cart_page_id' => 12));
 $out = array();
 $ask = function ($name, $what) use (&$out) {
 	S::$queries = 0;
@@ -91,7 +97,12 @@ $ask = function ($name, $what) use (&$out) {
 $ask('missing', function () { return pg_bundle_order_parts_missing(1); });
 $ask('missing_none', function () { return pg_bundle_order_parts_missing(2); });
 $ask('missing_no_set', function () { return pg_bundle_order_parts_missing(3); });
-$ask('told', function () { return pg_bundle_order_parts_missing_told(1); });
+$ask('told', function () { return pg_product_form_missing_told(1); });
+$ask('told_own', function () { return pg_product_form_missing_told(4); });
+$ask('told_none', function () { return pg_product_form_missing_told(2); });
+$ask('told_changed_form', function () { return pg_product_form_missing_told(5); });
+$ask('sold', function () { return array(pg_order_lines_unasked(4), pg_order_lines_unasked(2), pg_order_lines_unasked(5)); });
+$ask('view_order', function () { return pg_order_parts_unasked_html(4, 'incomplete') . pg_order_parts_unasked_html(4, 'cancelled'); });
 $ask('most', function () { return array_map('pg_bundle_piece_most', pg_bundle_piece_limits(array(50, 51, 52, 53, 54, 3, 0))); });
 $ask('most_again', function () { return count(pg_bundle_piece_limits(array(50, 54))); });
 
