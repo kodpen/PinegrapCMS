@@ -1666,12 +1666,12 @@ function pg_pfu_holds_file($action, $has_stored)
  *                     bundle's parts stay, only the line's own form is written
  * @return string values cast, ready for SQL
  */
-function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false, $parts = false)
+function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false, $parts = false, $part = 0)
 {
     $line = "(form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.order_item_id != '0')";
 
     if ($parts) {
-        $line .= " AND (form_data.part_product_id = '0')";
+        $line .= " AND (form_data.part_product_id = '" . (int) $part . "')";
     }
 
     $ids = array();
@@ -1786,9 +1786,9 @@ function pg_pfu_stored_file($order_item_id, $quantity_number, $form_field_id)
  * @param int   $number_of_forms
  * @param bool  $keep_above
  */
-function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
+function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false, $part = 0)
 {
-    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above, pg_schema_has('form_data', 'part_product_id'));
+    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above, pg_schema_has('form_data', 'part_product_id'), $part);
 
     pg_pfu_remove_files_where($where);
     db("DELETE FROM form_data WHERE " . $where);

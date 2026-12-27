@@ -99,21 +99,14 @@ function lang($text)
 }
 
 // The readers asked, without the files' other needs.
-foreach (array('fn/pack' => array('pg_pack_product_facts'), 'fn/ai_write' => array('pg_ai_write_facts'),
-	'api/resources/products' => array('api_products_create_attributes', 'api_products_bundle_whole'),
-	'workspace/product_reach' => array('ws_pr_field_names', 'ws_pr_options_value', 'ws_pr_check', 'ws_pr_show'),
-	'api/outbound/listings' => array('mp_listing_attributes', 'mp_listing_attributes_of', 'mp_listing_variant_value', 'mp_listing_meant_option', 'mp_listing_value')) as $file => $names) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php'));
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\\(.*?^}/ms', $source, $found)) {
-			echo $name . ' is not in ' . $file . '.php';
-			exit;
-		}
-
-		eval($found[0]);
-	}
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/pack.php' => array('pg_pack_product_facts'),
+	'includes/fn/ai_write.php' => array('pg_ai_write_facts'),
+	'includes/api/resources/products.php' => array('api_products_create_attributes', 'api_products_bundle_whole'),
+	'includes/workspace/product_reach.php' => array('ws_pr_field_names', 'ws_pr_options_value', 'ws_pr_check', 'ws_pr_show'),
+	'includes/api/outbound/listings.php' => array('mp_listing_attributes', 'mp_listing_attributes_of', 'mp_listing_variant_value', 'mp_listing_meant_option', 'mp_listing_value'),
+));
 
 $input = json_decode((string) $argv[1], true);
 

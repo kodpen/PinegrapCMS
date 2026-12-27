@@ -1295,10 +1295,46 @@ function check_view_access($folder_id, $always_grant_access_for_registration_and
     return pg_folder_view_access($folder_id, pg_session_view_person(), $always_grant_access_for_registration_and_guest);
 }
 
+// Who shops in this request: the visitor (the USER_ constants), or the shopper
+// a storefront API call names, for whom the constants cannot change
+// (pg_storefront_with_cart()). The shop's rules for one customer - their
+// prices, offers, limits and closed pages - ask here. $set names the shopper
+// (id, contact_id, member; id 0 for a guest), false ends it. A named shopper
+// is a customer whatever role the account has.
+// Gives named, signed_in, id, contact_id and member.
+function pg_buyer($set = null)
+{
+    static $named = null;
+
+    if ($set !== null) {
+        $named = is_array($set) ? $set : null;
+    }
+
+    if ($named !== null) {
+        $id = (int) ($named['id'] ?? 0);
+
+        return array('named' => true, 'signed_in' => $id > 0, 'id' => $id, 'contact_id' => (int) ($named['contact_id'] ?? 0), 'member' => ($id > 0) && !empty($named['member']));
+    }
+
+    return array(
+        'named' => false,
+        'signed_in' => defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true),
+        'id' => defined('USER_ID') ? (int) USER_ID : 0,
+        'contact_id' => defined('USER_CONTACT_ID') ? (int) USER_CONTACT_ID : 0,
+        'member' => defined('USER_MEMBER') && (USER_MEMBER == true),
+    );
+}
+
 // The request's own visitor in the shape pg_folder_view_access() takes.
 function pg_session_view_person()
 {
-    $signed_in = defined('USER_LOGGED_IN') && (USER_LOGGED_IN == true);
+    $buyer = pg_buyer();
+
+    if ($buyer['named']) {
+        return array('signed_in' => $buyer['signed_in'], 'id' => $buyer['id'], 'role' => 3, 'member' => $buyer['member'], 'guest' => false);
+    }
+
+    $signed_in = $buyer['signed_in'];
 
     return array(
         'signed_in' => $signed_in,
