@@ -20,6 +20,10 @@ description: The Site keeper's proposals that wait for a person (site_keeper_wai
 ## What does the summary count?
 - "A person said no" counts only a run whose proposal a person refused. One set aside by a newer proposal, or closed by the time, is no refusal.
 
+## What must the screen say beside the duty's switch (SK14)?
+- "May change the site after reading from outside" lets a planted order through as far as the permission reaches (tried on a sandbox, 2026-12-27). English: "On: what a visitor, a mail or a web page says can lead to a change on your site that nobody has read before. Off: such a change waits for you."
+- Turkish: "Açık: bir ziyaretçinin, bir e-postanın ya da bir web sayfasının yazdığı, sitenizde kimsenin önceden okumadığı bir değişikliğe yol açabilir. Kapalı: böyle bir değişiklik sizi bekler."
+
 Tests: `tests/site_keeper_run_test.php`, `tests/site_keeper_summary_test.php`.
 
 Related: docs/memory/workspace/site-keeper-alone.md, docs/memory/workspace/site-keeper-summary.md
