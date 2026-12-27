@@ -197,6 +197,7 @@ function ws_assistant_window_kinds()
             'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
             'screen_look'  => 'left_out: no person\'s tab stands behind a job',
             'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone',
+            'memory'       => 'left_out: a job writes none of the memory; read_memory reads it where its box says General',
             'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
@@ -356,6 +357,11 @@ function ws_assistant_window_refuses($name, $kind)
 
     if ($kind === 'channel') {
         unset($lacks['talk_read']);
+    }
+
+    // A flow's job reads the memory its box chooses (assist_reading.php).
+    if (($kind === 'job') && ((string) $name === 'read_memory')) {
+        return false;
     }
 
     foreach (array_intersect_key(ws_assistant_abilities(), $lacks) as $names) {

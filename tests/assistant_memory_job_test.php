@@ -152,6 +152,9 @@ function test_assistant_memory_job_writes_no_general_memory()
 		pg_assert_false((bool) preg_match('/memory|remember|forget|note/', $name), $name);
 	}
 
+	pg_assert_false(ws_assistant_window_refuses('read_memory', 'job'));
+	pg_assert_true(isset(ws_assistant_window_kinds()['job']['memory']), 'a job lacks every other tool of the memory');
+
 	// Of the memory's own tools a job is given and runs the reading one alone.
 	pg_assert_contains("\$one['function']['name'] === 'read_memory'", pg_test_function_source('ws_assist_reading_tools'));
 	$runs = pg_test_function_source('ws_assist_tool_run');

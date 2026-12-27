@@ -35,16 +35,16 @@ define('WS_ASSISTANT_MEMORY_FOUND_MAX', 50);
 /**
  * Where a request stands for the memory. Null where none is given: a flow's
  * job whose box does not say General, a question to an MCP server, a made-up
- * request of a test, and a model assistant whose test does not hold.
+ * request of a test, and a model assistant whose test does not hold. A job's
+ * place carries job: its records are given whole, and no other channel's is
+ * read.
  *
  * @param array      $row    ws_ai_requests
  * @param array|null $asker  ws_ai_viewer()
  * @param bool       $claude Claude answers it
  * @return array|null channel (the channel whose readers read the answer, or
  *                    null), private (only the person who asked reads it),
- *                    outside (somebody outside the team reads it), job (set
- *                    for a flow's job: its records are given whole, and no
- *                    other channel's is read)
+ *                    outside (somebody outside the team reads it)
  */
 function ws_assistant_memory_place($row, $asker, $claude = false)
 {
