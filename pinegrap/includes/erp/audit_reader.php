@@ -229,6 +229,8 @@ function erp_audit_open_sentence_keys()
         'The accountant pack for {var:1} - {var:2} could not be built: {var:3}' => array(),
         'The accountant pack for {var:1} - {var:2} was built but not sent: {var:3}' => array(),
         'The daily stock record could not be written; the next run tries again.' => array(),
+        'The e-document of ERP invoice {var:1} was handed to GİB through the API.' => array(),
+        'The e-document of ERP invoice {var:1} was sent through the API.' => array(),
         'The list of hours was taken off invoice {var:1}' => array(),
         'The list of hours was taken off invoice {var:1}: {var:2}' => array(),
         'The marketplace deductions could not be read; the next run tries again.' => array(),
