@@ -126,7 +126,7 @@ function pg_order_refund_dialog_html($fields_html, $amount_html, $credit = '', $
                             </script>';
     }
 
-    return '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label">
+    return '<dialog class="dialog" id="order-refund-modal" aria-labelledby="order-refund-modal-label" data-pg-question>
                     <form class="d-contents" method="post">' . $fields_html . '
                             <div class="dialog-header">
                                 <h5 class="dialog-title" id="order-refund-modal-label">' . h(lang('Mark refund as processed')) . '</h5>

@@ -220,6 +220,7 @@
 - site-keeper-digest.md: Site keeper, the daily digest as one of its duties: what happens to the digest's own setting, one digest a day, the sheet the site gathers as the keeper's first reading
 - site-keeper-edges.md: Site keeper, the edges: who may give it an order, the whole site down, "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, planned articles, the share
 - site-keeper-lifecycle.md: Site keeper, its life: the first day and the site's profile, languages, the calendar, an assistant out of reach, the permission's history, removal, what leaves the site, how long things are kept
+- site-keeper-notebook-wakes.md: Site keeper, ruled on 2026-12-27 for SK6 and SK10: the site cleans the notebook with no model run, and how repeating, event and single wakes are kept
 - site-keeper-offered.md: Site keeper, where it is offered: the one check it shares with Pinegrap AI, what a person meets elsewhere, what a running keeper does when the check stops passing, why only this file says it
 - site-keeper-oversight.md: Site keeper, how people stay over it: a rehearsal, the weekly preview and veto, a second check, one mail a matter, the ageing permission, cost, duty templates, the stop for a faulty model
 - site-keeper-page-mending.md: Site keeper, the duty that mends pages: rage clicks, dead clicks and abandoned forms read from the site's own counts, the fix made in the Studio, measured the week after; what must be counted first
@@ -229,6 +230,7 @@
 - site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes it, when its row is shown, the channel it reports in
 - site-keeper-research.md: Site keeper, what other products give such an agent (web research, 2026-12-27): what was taken into the plan and in which step, what was left out and why, the sources
 - site-keeper-review.md: Site keeper, what a second reading of the plan changed (2026-12-27): the keeper's own actor, the mark that travels, guards before power, the site's cursor, the stop flag, fair shares, tool hashes
+- site-keeper-run-limits.md: Site keeper, figures and rules ruled on 2026-12-27 for SK5 to SK8: the day's base, the shares, a run's ceiling, when a cut run counts as failed, what must stand before a duty acts alone
 - site-keeper-runs.md: Site keeper, its wakes (repeating by permission, single ones by itself), the site's allowance and the keeper's share of it, the brakes, the run log and the e-mail report
 - site-keeper-screen.md: Site keeper, its screens in words: the empty state, the three set-up steps with the permission, then the status band, Duties, Waiting wakes, Runs, Notebook, Permission, Report
 - site-keeper-steps.md: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect

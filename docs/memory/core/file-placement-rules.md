@@ -33,7 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 ## What about the existing root include files?
 - ~85 include files at the root do not follow this rule (`get_*.php` content generators, `*_f.php` screen helpers, `seo*.php`, `shipping.php`, `chat.php`, third-party `pclzip.lib.php` / `excel_reader2.php`, etc.). They STAY there: the file-integrity check watches them and moving them was shelved for security reasons. The rule applies to NEW code only.
-- The six root `*_f.php` files (`duplicate_folder_f`, `duplicate_page_f`, `edit_offer_f`, `export_products_f`, `import_products_f`, `view_folder_and_files_f`) are included, never URL-called, and define functions only. `view_folder_and_files_f` starts with the `PG_FUNCTIONS_DIR` gate (#10112): it requires explorer files at load, so a URL call was a fatal error. The other five check no gate yet: the one next touched gets one.
+- A root file that is only included starts with the `PG_FUNCTIONS_DIR` gate once it runs code of the software as it loads (a `require` of a module): opened by its address it was a fatal error, a 500 and a line in the log (#22176; the first was `view_folder_and_files_f`, #10052). 15 carry it for that; opened, they answer an empty page.
+- 79 root files are only included; `tests/root_included_files_test.php` finds them by their code and opens each one, so the next one without the gate is refused. A file that only declares functions needs no gate.
 
 ## How does placement interact with the file-integrity check?
 - The check covers the files directly in the software directory plus the folders `pg_integrity_scope_directories()` returns (`includes/fn/system_status.php`; today only `includes`). The dev machine's reference generator reads the same function; never write the scope list a second time.

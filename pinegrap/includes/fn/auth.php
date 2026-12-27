@@ -3633,7 +3633,11 @@ function check_folder_access_in_array($folder_id, $folders_that_user_has_access_
     global $user;
     // if user has a role that is greater than a basic user or user has access to folder, then return true
     if (((isset($user['role']) == true) && ($user['role'] < 3)) || (in_array($folder_id, $folders_that_user_has_access_to) == true)) {
-        return true;
+        // but for a Workspace folder whose files they may not open
+        if (!function_exists('pg_folder_hidden')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+        }
+        return !pg_folder_hidden($folder_id);
         // else user does not have access
     } else {
         return false;
@@ -3679,6 +3683,13 @@ function get_folders_that_user_has_access_to($user_id)
     }
     // remove duplicate folders from array
     $folders_that_user_has_access_to = array_unique($folders_that_user_has_access_to);
+    // but for the Workspace folders whose files they may not open
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+    if (array_intersect_key(array_flip($folders_that_user_has_access_to), pg_folder_rooms())) {
+        $folders_that_user_has_access_to = array_values(array_diff($folders_that_user_has_access_to, pg_folders_hidden_ids(array('id' => (int) $user_id))));
+    }
     return $folders_that_user_has_access_to;
 }
 function get_child_folders($folder_id, $folders)
@@ -3929,11 +3940,27 @@ function pg_settings_select_folder($folder_id, $access_control_type = '')
     $output = select_folder($folder_id, 0, pg_workspace_folder_id(), 0, array(), array(), $access_control_type);
 
     if (($folder_id > 0) && !pg_settings_folder_choice_ok($folder_id)) {
-        $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder_id . "'");
-        $output .= '<option value="' . $folder_id . '" selected>' . h($name) . ' ' . lang('(no longer offered)') . '</option>';
+        $output .= '<option value="' . $folder_id . '" selected>' . h(pg_folder_shown_name($folder_id)) . ' ' . lang('(no longer offered)') . '</option>';
     }
 
     return $output;
+}
+
+/**
+ * A stored folder's name for a picker's option: its number where the File
+ * Manager keeps the folder from this person.
+ *
+ * @param int $folder_id
+ * @return string
+ */
+function pg_folder_shown_name($folder_id)
+{
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+
+    return pg_folder_hidden($folder_id) ? '#' . (int) $folder_id
+        : (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $folder_id . "'");
 }
 
 /**
@@ -4108,8 +4135,7 @@ function pg_page_select_folder($folder_id = 0, $stored_folder_id = 0)
         $tree = pg_folder_access_tree();
 
         if (pg_page_folder_left_out($folder_id, $tree['rows'], $workspace)) {
-            $name = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . $folder_id . "'");
-            $output .= '<option value="' . $folder_id . '" selected>' . h($name) . ' ' . lang('(no longer offered)') . '</option>';
+            $output .= '<option value="' . $folder_id . '" selected>' . h(pg_folder_shown_name($folder_id)) . ' ' . lang('(no longer offered)') . '</option>';
         }
     }
 
@@ -4137,7 +4163,14 @@ function select_folder($folder_id = 0, $parent_folder_id = 0, $excluded_folder_i
             ORDER BY folder_level, folder_order, folder_name";
         $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
         $recycle_bin_folder_id = pg_recycle_bin_folder_id();
+        if (!function_exists('pg_folder_hidden')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+        }
         while ($row = mysqli_fetch_assoc($result)) {
+            // Nor is a Workspace folder whose files this person may not open.
+            if (pg_folder_hidden($row['id'])) {
+                continue;
+            }
             // The Recycle Bin is not a destination. Skipping its row also
             // skips everything inside it: a binned folder is only reachable
             // through the bin as its parent.
@@ -4368,7 +4401,14 @@ function get_acl_folder_tree($type, $parent_folder_id = 0, $level = 0, $folders 
             ORDER BY folder_level, folder_order, folder_name";
         $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
         $recycle_bin_folder_id = pg_recycle_bin_folder_id();
+        if (!function_exists('pg_folder_hidden')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+        }
         while ($row = mysqli_fetch_assoc($result)) {
+            // Nor is a Workspace folder whose files this person may not open.
+            if (pg_folder_hidden($row['id'])) {
+                continue;
+            }
             // Rights are never granted over the Recycle Bin; skipping its row
             // hides the binned subtree with it.
             if (($recycle_bin_folder_id > 0) && ($row['id'] == $recycle_bin_folder_id)) {

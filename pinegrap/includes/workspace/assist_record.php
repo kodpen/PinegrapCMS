@@ -37,6 +37,7 @@ function ws_assist_record_tile($kind, $values)
     $tiles = array(
         'started'     => array('bi-stars', 'violet'),
         'memory_read' => array('bi-bookmark', ''),
+        'reads_left'  => array('bi-eye-slash', ''),
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
         'made'        => array('bi-image', 'teal'),
@@ -145,6 +146,11 @@ function ws_assist_record_sentence($line, $context)
             $detail[] = isset($values['preset']) ? ws_assist_preset_label((string) $values['preset']) : lang('mode: Proposes');
 
             return array('text' => lang('Job started'), 'detail' => $detail);
+
+        case 'reads_left':
+            return array('text' => lang('Left out of what it reads'), 'detail' => array(((string) ($values['held'] ?? '') === 'guest')
+                ? lang('every channel: what the job writes goes to more than one place and a guest reads one of them')
+                : lang('the channel it reports to: not everybody who reads what the job writes may open it')));
 
         case 'memory_read':
             $count = count((array) ($values['ids'] ?? array()));

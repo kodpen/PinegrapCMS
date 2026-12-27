@@ -134,7 +134,7 @@ function pg_explorer_handle_folder_settings_get($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_order, folder_style, mobile_style_id, folder_archived FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 
@@ -171,7 +171,7 @@ function pg_explorer_handle_folder_settings_set($type, $request, $user)
 
     $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_order, folder_archived FROM folder WHERE folder_id = '" . e($folder_id) . "'");
 
-    if (!$folder) {
+    if (!$folder || pg_folder_hidden($folder_id)) {
         respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
     }
 

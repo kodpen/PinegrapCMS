@@ -4533,6 +4533,8 @@ function waf_csp_policy()
     if ($custom !== '') {
         $policy = $custom;
     } else {
+        // *.search.ai.cloudflare.com: the panel loads nothing from it; a site's
+        // own pages may carry that vendor's search.
         $policy = "default-src 'self' blob:; "
                 . "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net https://code.jquery.com https://codemirror.net https://static.cloudflareinsights.com https://*.search.ai.cloudflare.com; "
                 . "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://code.jquery.com https://fonts.googleapis.com https://codemirror.net; "

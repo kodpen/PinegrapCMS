@@ -2194,62 +2194,21 @@ function pg_chat_pick_strings()
 }
 
 /**
- * The chat script's settings: the API, the person, AI Chat for staff, the
- * attachments, the clock and every text. Every string is translated here
- * with lang() and handed to JS as JSON; chat_backend.src.js contains no
- * text. The chat page and the Workspace's frame mount the same script with
- * it.
+ * The chat script's settings: the API, the person, the attachments, the
+ * clock and every text. Every string is translated here with lang() and
+ * handed to JS as JSON; chat_backend.src.js contains no text.
+ * The chat page and the Workspace's frame mount the same script with it.
  *
  * @return array
  */
 function pg_chat_page_config()
 {
-    // AI chat (Cloudflare AutoRAG chat-page-snippet). Staff only
-    // (role <= 2); it sits in the list as an always-online "person" and,
-    // when opened, the snippet's own UI runs inside the window. The URLs
-    // can be overridden in config.php via CHAT_AI_SCRIPT_URL /
-    // CHAT_AI_API_URL.
-    $ai = null;
-
-    if ((int) USER_ROLE <= 2) {
-        $ai = array(
-            'label' => lang('AI Chat'),
-            'script' => defined('CHAT_AI_SCRIPT_URL') ? CHAT_AI_SCRIPT_URL : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js',
-            'api' => defined('CHAT_AI_API_URL') ? CHAT_AI_API_URL : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/',
-            // The snippet's own texts, passed as its "translations"
-            // attribute; it merges them over its English defaults.
-            'translations' => array(
-                'chatTitle' => lang('Chat'),
-                'chatPlaceholder' => lang('Type a message'),
-                'chatInputAriaLabel' => lang('Message'),
-                'sendButtonLabel' => lang('Send'),
-                'sendButtonAriaLabel' => lang('Send message'),
-                'chatEmptyTitle' => lang('Start a Conversation'),
-                'chatEmptyDescription' => lang('Send a message to begin chatting'),
-                'historyTitle' => lang('History'),
-                'newChatButton' => lang('New Chat'),
-                'clearChatButton' => lang('Clear Chat'),
-                'toggleSidebarTitle' => lang('Toggle sidebar'),
-                'deleteChatTitle' => lang('Delete Chat'),
-                'noChatsYet' => lang('No chats yet'),
-                'yesterday' => lang('Yesterday'),
-                'justNow' => lang('Just now'),
-                'loadingAriaLabel' => lang('Loading'),
-                'loadingMessages' => array(lang('Searching...')),
-                'errorPrefix' => lang('Error') . ':',
-                'unknownError' => lang('Unknown error'),
-                'closeAriaLabel' => lang('Close')
-            )
-        );
-    }
-
     $config = array(
         'api_url' => PATH . SOFTWARE_DIRECTORY . '/api.php',
         'token' => isset($_SESSION['software']['token']) ? $_SESSION['software']['token'] : '',
         // The person's face and name head their own lines, as in a
         // Workspace channel.
         'me' => array('id' => (int) USER_ID, 'role' => (int) USER_ROLE) + (array) pg_chat_user_brief(pg_chat_user_row((int) USER_ID)),
-        'ai' => $ai,
         'attach' => array(
             'enabled' => pg_chat_attachments_ready(),
             'audio' => pg_chat_audio_ready(),
@@ -2263,7 +2222,7 @@ function pg_chat_page_config()
         'urls' => array(
             'edit_user' => PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=',
             'edit_contact' => PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=',
-            // A talk in the Workspace's frame (?chat=N, ?chat=ai).
+            // A talk in the Workspace's frame (?chat=N).
             'frame' => PATH . SOFTWARE_DIRECTORY . '/workspace.php?chat='
         ),
         // The site's date order and clock for the times the page draws.
@@ -2454,11 +2413,6 @@ function pg_chat_page_styles()
             #pg-chat-root .pg-chat-row-dot { width: 9px; height: 9px; border-radius: 50%; background: #dc3545; }
             #pg-chat-root .pg-chat-face { --bs-avatar-size: 2.125rem; flex-shrink: 0; }
             #pg-chat-root .pg-chat-chip { flex-shrink: 0; font-size: 0.59375rem; font-weight: 700; letter-spacing: .3px; text-transform: uppercase; color: var(--pg-fg-2); border: 1px solid var(--pg-border-color); border-radius: 5px; padding: 0 4px; line-height: 1.58; }
-            #pg-chat-root .pg-chat-ai-avatar { width: 2.125rem; height: 2.125rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: linear-gradient(135deg, #20c997, #0dcaf0); font-size: 1rem; }
-            #pg-chat-root .pg-chat-ai-frame { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
-            #pg-chat-root .pg-chat-ai-frame chat-page-snippet { display: block; height: 100%; --search-snippet-background: var(--pg-bg-body); --search-snippet-surface: var(--pg-bg-1); --search-snippet-text-color: var(--pg-fg-body); --search-snippet-text-secondary: var(--pg-fg-2); --search-snippet-text-description: var(--pg-fg-2); --search-snippet-border-color: var(--pg-border-color); --search-snippet-hover-background: var(--pg-bg-2); --search-snippet-assistant-message-bg: var(--pg-bg-2); --search-snippet-assistant-message-text: var(--pg-fg-body); }
-            html[data-bs-theme="dark"] #pg-chat-root .pg-chat-ai-frame chat-page-snippet { color-scheme: dark; }
-            html:not([data-bs-theme="dark"]) #pg-chat-root .pg-chat-ai-frame chat-page-snippet { color-scheme: light; }
             #pg-chat-root .pg-chat-dot { width: 10px; height: 10px; bottom: 0; right: 0; }
             #pg-chat-root .pg-chat-dot-online { background: #10b981; }
             #pg-chat-root .pg-chat-dot-away { background: #f59e0b; }

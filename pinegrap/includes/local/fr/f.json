@@ -525,6 +525,7 @@
     "Files are being brought back to the disk a few at a time; new uploads stay on the disk.": "Les fichiers reviennent sur le disque quelques-uns à la fois ; les nouveaux téléversements restent sur le disque.",
     "Files are being moved to the storage a few at a time; new uploads follow.": "Les fichiers passent dans le stockage quelques-uns à la fois ; les nouveaux téléversements suivent.",
     "Files are in the store. Bring them back to the disk with Bring back under Uploaded files first.": "Les fichiers sont dans le stockage. Ramenez-les d’abord sur le disque avec Ramener sous Fichiers téléversés.",
+    "Files are left out of this import.": "Les fichiers sont laissés de côté dans cet import.",
     "Files are never resized on upload and never by the plain optimize button. This is only used when the resize button is pressed.": "Les fichiers ne sont jamais redimensionnés au téléversement ni par le simple bouton d’optimisation. Ceci ne sert que lorsque le bouton de redimensionnement est utilisé.",
     "Files are not kept, please choose them again.": "Les fichiers ne sont pas conservés, choisissez-les de nouveau.",
     "Files are still arriving, {var:1} is waiting": "Des fichiers arrivent encore, {var:1} attend",

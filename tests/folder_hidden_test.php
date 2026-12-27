@@ -1,0 +1,282 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The File Manager shows a folder to whoever may open its files
+ * (includes/fn/folder_hidden.php): the folders of the Workspace's channels
+ * and notes, by the answer of includes/fn/file_open.php. The functions
+ * themselves run, on an SQLite database.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+/**
+ * Asks for one person, in a process of its own.
+ *
+ * Folder 1 is the root, 2 the Workspace's, 3 the notes', 4 an ordinary one
+ * and 5 lies in it. Channel n keeps its files in folder 10 + n, whose
+ * subfolder is 20 + n: 1 public, 2 private, 3 guest, 4 mailbox, 5 direct,
+ * 6 assistant. Folder 31 is the note of person 7, 32 one shared with person
+ * 6, 33 one of channel 2, 34 one shared in channel 2. Folder 35 belonged to a deleted channel.
+ * Persons 1, 2 and 3 hold the roles 0, 1 and 2; 6 is a manager and 7 a user
+ * in every channel, 8 an administrator out of the team, 9 a user out of
+ * every channel; the users may edit every folder. $more adds that many
+ * private channels, folders 1000 and on.
+ *
+ * @param int    $person
+ * @param string $after  PHP run before the question
+ * @param int    $more
+ * @return array|null hidden, edit, queries, other; null without SQLite
+ */
+function folder_hidden_test_run($person, $after = '', $more = 0)
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return null;
+	}
+
+	$lock = '';
+
+	foreach (array('ws_note_lock_open_holds', 'ws_note_lock_behind_sql', 'ws_note_lock_folder_closed', 'ws_note_lock_folders_closed') as $name) {
+		$lock .= pg_test_function_source($name) . "\n";
+	}
+
+	$doors = '';
+
+	foreach (array('check_folder_access_in_array', 'get_folders_that_user_has_access_to', 'get_child_folders', 'pg_folder_shown_name') as $name) {
+		$doors .= pg_test_function_source($name) . "\n";
+	}
+
+	preg_match('/^function api_folders_hidden_sql\(.*?^\}$/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/folders.php')), $api);
+	$doors = str_replace(array('mysqli_query(', 'mysqli_fetch_assoc('), array('mysqli_query_rows(', 'mysqli_row('), $doors . $api[0] . "\n");
+
+	// The product's file with its one reader of the database on SQLite, and
+	// the Workspace's lock functions already there.
+	$world = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $box);
+define('USER_LOGGED_IN', true);
+define('USER_ID', $person);
+$roles = array(1 => 0, 2 => 1, 3 => 2, 6 => 2, 7 => 3, 8 => 0, 9 => 3);
+define('USER_ROLE', $roles[$person]);
+class db { public static $con = null; }
+$_SESSION = array();
+$queries = 0;
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+function pg_file_open_rows($sql) { return db_items($sql); }
+function db_items($sql) { $GLOBALS['queries']++; return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
+function e($value) { return $value; }
+function escape($value) { return $value; }
+function lang($text) { return $text; }
+function db_q($sql, $values) { return new ArrayIterator(db_items(str_replace('?', "'" . (int) $values[0] . "'", $sql))); }
+function mysqli_query_rows($con, $sql) { return new ArrayIterator(db_items($sql)); }
+function mysqli_row($rows) { $row = $rows->current(); $rows->next(); return $row; }
+function output_error($text) { exit($text); }
+function api_current_app() { return array('owner' => array('id' => $GLOBALS['owner'])); }
+function ws_note_lock_ready() { return true; }
+function ws_note_lock_row($id) { return db_item("SELECT * FROM ws_note_locks WHERE user_id = " . (int) $id); }
+function ws_note_lock_group_note_ids($id) { return array(); }
+function ws_note_lock_session() { return $GLOBALS['lock_open'] ?? null; }
+define('WS_NOTE_LOCK_UNTIL_SIGN_OUT', -1);
+define('WS_NOTE_LOCK_EVERY_TIME', 0);
+define('WS_NOTE_LOCK_EVERY_TIME_IDLE', 60);
+foreach (array('config (recycle_folder_id, ws_folder_id, ws_notes_folder_id)',
+	'folder (folder_id INTEGER PRIMARY KEY, folder_parent INTEGER, folder_name TEXT, folder_access_control_type TEXT)',
+	'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)', 'aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER, expiration_date TEXT)',
+	'ws_profiles (user_id INTEGER, excluded INTEGER)', 'ws_channels (id INTEGER PRIMARY KEY, kind TEXT, folder_id INTEGER)',
+	'ws_channel_members (channel_id INTEGER, user_id INTEGER)', 'ws_notes (id INTEGER PRIMARY KEY, folder_id INTEGER, user_id INTEGER, owner_channel_id INTEGER, locked INTEGER DEFAULT 0)',
+	'ws_note_shares (note_id INTEGER, user_id INTEGER, channel_id INTEGER)', 'ws_note_locks (user_id INTEGER, open_minutes INTEGER, pin_hash TEXT)',
+	'ws_messages (id INTEGER, channel_id INTEGER, file_id INTEGER, deleted_at INTEGER)', 'files (id INTEGER, name TEXT, folder INTEGER, attachment INTEGER, erp_doc_type TEXT)',
+	'file_translation (picture_file_id INTEGER, file_id INTEGER)', 'chat_messages (attachment_file_id INTEGER, conversation_id INTEGER)',
+	'chat_conversations (id INTEGER, channel TEXT, initiator_user_id INTEGER, target_user_id INTEGER)') as $table) {
+	$pdo->exec('CREATE TABLE ' . $table);
+}
+$run = function ($sql) use ($pdo) { $pdo->exec($sql); };
+$folder = function ($id, $parent, $type = '') use ($run) { $run("INSERT INTO folder VALUES ($id, $parent, 'f$id', '$type')"); };
+$run("INSERT INTO config VALUES (0, 2, 3)");
+foreach (array(array(1, 0), array(2, 1, 'private'), array(3, 2), array(4, 1), array(5, 4)) as $row) { $folder(...$row); }
+foreach ($roles as $id => $role) { $run("INSERT INTO user VALUES ($id, $role)"); }
+$run("INSERT INTO ws_profiles VALUES (8, 1)");
+foreach (array(7, 9) as $id) { $run("INSERT INTO aclfolder VALUES ($id, 1, 2, '')"); }
+foreach (array('public', 'private', 'guest', 'mailbox', 'direct', 'assistant') as $n => $kind) {
+	$n++;
+	$folder(10 + $n, 2);
+	$folder(20 + $n, 10 + $n);
+	$run("INSERT INTO ws_channels VALUES ($n, '$kind', " . (10 + $n) . ")");
+	foreach (array(6, 7) as $id) { $run("INSERT INTO ws_channel_members VALUES ($n, $id)"); }
+}
+foreach (array(31 => array(7, 0), 32 => array(7, 0), 33 => array(7, 2), 34 => array(9, 0)) as $id => $note) {
+	$folder($id, 3);
+	$run("INSERT INTO ws_notes VALUES ($id, $id, $note[0], $note[1], 0)");
+}
+$run("INSERT INTO ws_note_shares VALUES (32, 6, 0)");
+$run("INSERT INTO ws_note_shares VALUES (34, 0, 2)");
+$folder(35, 2);
+for ($n = 0; $n < $more; $n++) {
+	$folder(1000 + $n, 2);
+	$run("INSERT INTO ws_channels VALUES (" . (1000 + $n) . ", 'private', " . (1000 + $n) . ")");
+}
+require(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+PHP;
+
+	// A copy of the four files, as the product's own reader of the database
+	// is replaced in one of them.
+	$box = sys_get_temp_dir() . '/pgfh' . getmypid() . mt_rand();
+	mkdir($box . '/includes/fn', 0700, true);
+	mkdir($box . '/includes/workspace', 0700, true);
+	file_put_contents($box . '/includes/workspace/bootstrap.php', "<?php\n" . $lock);
+
+	foreach (array('authentication.php', 'fn/file_open.php', 'fn/folder_hidden.php', 'fn/workspace_file_gate.php') as $name) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $name);
+		file_put_contents($box . '/includes/' . $name, str_replace(array('function pg_file_open_rows(', 'function pg_load_user_row('), array('function pg_file_open_rows_of_mysql(', 'function pg_load_user_row_of_mysql('), $source));
+	}
+
+	$result = pg_test_php_run('error_reporting(E_ALL); $box = ' . var_export($box, true) . '; $person = ' . (int) $person . '; $more = ' . (int) $more . ";\n" . $world . "\n" . $doors . '
+		function pg_load_user_row($id) { return array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); }
+		' . $after . '
+		require_once(PG_FUNCTIONS_DIR . "/includes/fn/folder_hidden.php");
+		$queries = 0;
+		$hidden = pg_folders_hidden_ids();
+		sort($hidden);
+		$asked = $queries;
+		$sql = pg_folders_hidden_sql("folder_id");
+		$edit = array();
+		foreach (array(1, 4, 5, 11, 12, 13, 14, 15, 16, 22, 31, 32, 33, 34, 35) as $id) { if (check_edit_access($id)) { $edit[] = $id; } }
+		$listed = array_map("intval", get_folders_that_user_has_access_to($person));
+		sort($listed);
+		$user = array("id" => $person, "role" => USER_ROLE);
+		$given = array(4, 11, 12, 22, 31);
+		echo json_encode(array("listed" => array_values(array_intersect($listed, array(1, 4, 5, 11, 12, 13, 14, 15, 16, 22, 31, 32, 33, 34, 35))),
+			"in_list" => array_values(array_filter($given, function ($id) use ($given) { return check_folder_access_in_array($id, $given); })),
+			"names" => array(pg_folder_shown_name(4), pg_folder_shown_name(12)),
+			"api" => array_map(function ($id) use ($person) { $GLOBALS["owner"] = $id; return strpos(api_folders_hidden_sql("folder.folder_id"), "12,") !== false; }, array(1, 6)),
+			"hidden" => $hidden, "edit" => $edit, "queries" => $asked, "other" => pg_folder_hidden(12, array("id" => 6)), "sql" => $sql));');
+
+	foreach (array_merge(glob($box . '/includes/*/*'), array($box . '/includes/authentication.php')) as $path) {
+		unlink($path);
+	}
+
+	foreach (array('/includes/fn', '/includes/workspace', '/includes', '') as $path) {
+		rmdir($box . $path);
+	}
+
+	pg_assert_true(is_array($result) && isset($result['hidden']), (string) ($result['error'] ?? ''));
+
+	return $result;
+}
+
+function test_folder_hidden_from_staff_who_may_not_open_its_files()
+{
+	foreach (array(1, 2, 3) as $person) {
+		$answer = folder_hidden_test_run($person);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(12, 13, 14, 15, 16, 22, 23, 24, 25, 26, 31, 32, 33, 34), $answer['hidden'], 'person ' . $person);
+		pg_assert_same(array(1, 4, 5, 11, 35), $answer['edit'], 'nor is one reached by its number, person ' . $person);
+		pg_assert_same(array(4, 11), $answer['in_list'], 'nor one in a list');
+		pg_assert_same(array('f4', '#12'), $answer['names'], 'a stored one is told by its number');
+		pg_assert_same(array(true, false), $answer['api'], 'an API application follows its owner');
+		pg_assert_same(false, $answer['other'], 'a member asked about by id');
+		pg_assert_same(' AND folder_id NOT IN (12,', substr($answer['sql'], 0, 26));
+	}
+}
+
+function test_folder_shown_to_who_may_open_its_files()
+{
+	$member = folder_hidden_test_run(6);
+
+	if ($member === null) {
+		return;
+	}
+
+	pg_assert_same(array(31), $member['hidden'], 'a manager in every channel: a note they do not read');
+
+	$user = folder_hidden_test_run(7);
+	pg_assert_same(array(), $user['hidden'], 'a user in every channel');
+	pg_assert_same(array(1, 4, 5, 11, 12, 13, 14, 15, 16, 22, 31, 32, 33, 34, 35), $user['edit']);
+	pg_assert_same($user['edit'], $user['listed']);
+	pg_assert_same(array('f4', 'f12'), $user['names']);
+
+	pg_assert_same(array(), folder_hidden_test_run(9)['hidden'], 'a user given the folders by hand keeps them');
+	pg_assert_true(in_array(11, folder_hidden_test_run(8)['hidden'], true), 'staff out of the team');
+}
+
+function test_folder_shown_while_the_channel_is_open_for_inspection()
+{
+	foreach (array(1, 2, 3) as $person) {
+		$open = '$pdo->exec("DELETE FROM ws_channel_members WHERE user_id = 6"); $_SESSION["software"]["ws_audit"] = array(2 => 1, 3 => 1, 4 => 1, 5 => 1, 6 => 1);';
+		$answer = folder_hidden_test_run($person, $open);
+
+		if ($answer === null) {
+			return;
+		}
+
+		pg_assert_same(array(14, 15, 16, 24, 25, 26, 31, 32, 34), $answer['hidden'], 'a private channel with its own note and a guest room, person ' . $person);
+	}
+
+	$staff = folder_hidden_test_run(1, '$_SESSION["software"]["ws_audit"] = array(2 => 1);');
+	pg_assert_true(in_array(12, $staff['hidden'], true), 'not one a member of staff is in');
+}
+
+function test_folder_of_a_locked_note_follows_the_lock()
+{
+	$lock = '$pdo->exec("UPDATE ws_notes SET locked = 1 WHERE id = 31"); $pdo->exec("INSERT INTO ws_note_locks VALUES (7, 5, \'x\')");';
+	$closed = folder_hidden_test_run(7, $lock);
+
+	if ($closed === null) {
+		return;
+	}
+
+	pg_assert_same(array(31), $closed['hidden']);
+	pg_assert_same(array(), folder_hidden_test_run(7, $lock . ' $lock_open = array("user_id" => 7, "used_at" => time(), "note_id" => 31);')['hidden']);
+}
+
+function test_folder_hidden_asks_as_much_for_many_channels()
+{
+	$few = folder_hidden_test_run(1, '', 5);
+
+	if ($few === null) {
+		return;
+	}
+
+	$many = folder_hidden_test_run(1, '', 400);
+	pg_assert_same(409, count($many['hidden']) - 5);
+	pg_assert_same($few['queries'], $many['queries'], 'no query a folder');
+	pg_assert_true($few['queries'] < 25, 'queries: ' . $few['queries']);
+}
+
+function test_explorer_session_leaves_a_hidden_folder()
+{
+	$door = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/explorer.php'));
+
+	preg_match('/    \$folder_hidden = .*?\n    }\n/s', $door, $part);
+	pg_assert_true(isset($part[0]), 'the File Manager asks before it opens a folder');
+
+	$run = function ($request, $explorer_catalog_request, $folder_id) use ($part) {
+		$_SESSION['software']['explorer']['folder']['folder_id'] = $folder_id;
+		eval(str_replace('pg_folder_hidden($folder_id)', '($folder_id === 12)', $part[0]));
+
+		return array($folder_hidden, $folder_id, $_SESSION['software']['explorer']['folder']['folder_id']);
+	};
+
+	pg_assert_same(array(true, '', ''), $run(array('folder_id' => 12), false, 12), 'named: refused and forgotten');
+	pg_assert_same(array(false, '', ''), $run(array(), false, 12), 'remembered: starts at the top');
+	pg_assert_same(array(false, 12, 12), $run(array(), true, 12), 'the catalog has no folder');
+	pg_assert_same(array(false, 4, 4), $run(array('folder_id' => 4), false, 4), 'any other folder');
+	unset($_SESSION['software']['explorer']);
+}

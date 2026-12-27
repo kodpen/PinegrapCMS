@@ -57,6 +57,7 @@ $GLOBALS['run_rights'] = array(
 
 $GLOBALS['run_queries'] = array();
 
+function pg_folder_hidden($id, $person = null) { return false; }
 function escape($value)
 {
 	return addslashes((string) $value);

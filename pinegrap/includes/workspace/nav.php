@@ -243,7 +243,7 @@ function ws_side_js_strings()
             // A direct message's row while its person is live in a call.
             'side_in_call' => lang('In a call'),
             // One section for the person's direct messages, their talks
-            // with the assistants and AI Chat.
+            // with the assistants.
             'side_chats'  => lang('Chats'),
             // A group with no channel, one quiet line.
             'side_group_none' => lang('No channels yet'),

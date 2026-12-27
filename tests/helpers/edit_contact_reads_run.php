@@ -59,6 +59,7 @@ function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { exit($message); }
+function pg_folder_hidden($id, $person = null) { return false; }
 function pg_audience_ready() { return true; }
 function pg_transliterate_to_ascii($text) { return strtr($text, array('ş' => 's', 'ı' => 'i')); }
 

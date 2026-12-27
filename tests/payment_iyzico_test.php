@@ -1015,6 +1015,22 @@ function test_payment_iyzico_pay_with_iyzico_start_sends_the_legacy_request()
 	pg_assert_same(array(lang(array('string' => 'Pay with iyzico has been started by {var:1} {var:2} ({var:3}).', 'vars' => array('Ayşe', 'Yılmaz', 'ayse@example.com')))), $answer['log']);
 }
 
+// iyzico refuses an address without a city, and a country without provinces
+// leaves billing_state empty.
+function test_payment_iyzico_city_of_an_address_without_a_state()
+{
+	foreach (array('' => 'Berlin', '35' => '35') as $state => $city) {
+		$http = payment_iyzico_test_http(array('/payment/pay-with-iyzico/initialize' => payment_iyzico_test_success(array(
+			'token' => 'tok-1', 'payWithIyzicoPageUrl' => 'https://sandbox-ode.iyzico.com/?token=tok-1'))));
+		$order = array_merge(payment_iyzico_test_order(), array('billing_state' => (string) $state, 'billing_city' => 'Berlin'));
+
+		pg_payment_pay_with_iyzico_authorize_with($order, 10714, payment_iyzico_test_payment(), payment_iyzico_test_settings());
+
+		pg_assert_same($city, $http->posts[0]['body']['buyer']['city']);
+		pg_assert_same($city, $http->posts[0]['body']['billingAddress']['city']);
+	}
+}
+
 function test_payment_iyzico_pay_with_iyzico_start_failure()
 {
 	payment_iyzico_test_http(array('/payment/pay-with-iyzico/initialize' => array('status' => 'failure', 'errorCode' => '1', 'errorMessage' => '')));

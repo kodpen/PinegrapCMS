@@ -308,24 +308,22 @@
     // The sections under the channels, by the key each folds with in
     // ws-side-closed. parts: { talks (the Workspace off: no channels and no
     // assistants), directs (direct messages on), door (off, the way to the
-    // Chat switch), assistants (how many), ai (AI Chat offered), visitors
-    // (the chat's conversations with a visitor), unread (the Unread filter:
-    // assistants then counts those whose answer waits), aiOpen (AI Chat is
-    // the open talk) }. "Chats" (directs) holds the people or the door, the
-    // assistants and AI Chat; with Unread neither the door nor a closed AI
-    // Chat is drawn, so they alone draw no heading over nothing. "Site
-    // visitors" is drawn only while a conversation exists.
+    // Chat switch), assistants (how many), visitors (the chat's
+    // conversations with a visitor), unread (the Unread filter: assistants
+    // then counts those whose answer waits) }. "Chats" (directs) holds the
+    // people or the door and the assistants; with Unread the door is not
+    // drawn, so it alone draws no heading over nothing. "Site visitors" is
+    // drawn only while a conversation exists.
     function sideSections(parts) {
         var p = parts || {};
         var out = [];
         var door = p.door && !p.unread;
-        var ai = p.ai && (!p.unread || p.aiOpen);
 
         if (!p.talks) {
             out.push('channels');
         }
 
-        if (p.directs || (door && !p.talks) || ((p.assistants > 0) && !p.talks) || ai) {
+        if (p.directs || (door && !p.talks) || ((p.assistants > 0) && !p.talks)) {
             out.push('directs');
         }
 
@@ -989,7 +987,7 @@
             return '';
         }
 
-        return (window.location.search.match(/[?&]chat=(\d+|ai)(?:&|$)/) || [])[1] || '';
+        return (window.location.search.match(/[?&]chat=(\d+)(?:&|$)/) || [])[1] || '';
     }
 
     // The chat's own script draws the rows of "Site visitors" (window.PGChat,
@@ -1009,8 +1007,6 @@
                 config: chat.config,
                 frame: {
                     current: chatCurrent(),
-                    // AI Chat is drawn by the list, among the assistants.
-                    ai: false,
                     href: function (key) { return chat.url + encodeURIComponent(key); },
                     rows: function (count, pickable) {
                         if ((state.chatTalks === count) && (state.chatPickable === !!pickable)) {
@@ -1986,26 +1982,22 @@
         // pin or group; while direct messages are off the way to the Chat
         // switch stands in their place. Under a hairline the assistants
         // (includes/workspace/assistant_talk_side.php): the last line's
-        // time, a dot while an answer waits; staff's AI Chat last ──
+        // time, a dot while an answer waits ──
 
         var finding = talksOnly ? window.pgFoldTR(state.find.trim()) : '';
-        var chatAi = (data.chat && data.chat.config && data.chat.config.ai) ? data.chat.config.ai : null;
         var assistantRows = (!talksOnly && data.assistants && data.assistants.rows) ? data.assistants.rows : [];
         // Before the chat's script has said how many conversations it
         // holds, an unread one tells that there is at least one.
         var visitorTalks = (state.chatTalks === null) ? ((data.chat && (data.chat.unread > 0)) ? 1 : 0) : state.chatTalks;
         // The assistant whose talk the panel's Assistant column shows now.
         var openAssistant = window.pgAssistantPanel ? window.pgAssistantPanel.shown() : '';
-        var aiOpen = chatCurrent() === 'ai';
         var sections = sideSections({
             talks: talksOnly,
             directs: !!data.directs,
             door: !!data.directDoor,
             assistants: unreadOnly ? assistantRows.filter(function (row) { return row.unread || (openAssistant === row.key); }).length : assistantRows.length,
-            ai: !!chatAi,
             visitors: data.chat ? visitorTalks : 0,
-            unread: unreadOnly,
-            aiOpen: aiOpen
+            unread: unreadOnly
         });
 
         function nameFits(name) {
@@ -2190,27 +2182,6 @@
 
                 helpers.appendChild(item);
             });
-
-            // Staff's AI Chat, the assistants' last row; its address stays
-            // the chat's (?chat=ai).
-            if (chatAi && (!chatsShut || aiOpen) && (!unreadOnly || aiOpen) && nameFits(chatAi.label)) {
-                var aiRow = link('ws-channel-link ws-assistant-link ws-side-ai-chat no-popover' + (aiOpen ? ' active' : ''), data.chat.url + 'ai');
-                var robot = el('span', 'avatar ws-side-face ws-assistant-face');
-
-                robot.setAttribute('aria-hidden', 'true');
-                robot.appendChild(icon('bi-robot'));
-                aiRow.title = chatAi.label;
-                aiRow.setAttribute('data-ws-side-key', 'a:chat-ai');
-                aiRow.setAttribute('data-pg-menu-label', chatAi.label);
-
-                if (aiOpen) {
-                    aiRow.setAttribute('aria-current', 'page');
-                }
-
-                aiRow.appendChild(robot);
-                aiRow.appendChild(el('span', 'ws-channel-name', chatAi.label));
-                helpers.appendChild(aiRow);
-            }
 
             if (people.childNodes.length) {
                 chats.appendChild(people);

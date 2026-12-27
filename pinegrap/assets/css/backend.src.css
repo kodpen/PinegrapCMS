@@ -6101,7 +6101,8 @@ body.toolbar {
 /* While a modal window is open the column lives in it (pg_assistant_panel.js
    place()), above its backdrop. Docked, the window keeps to the screen left
    of the column, as the page does; narrower, the column lies over the
-   window's right edge as it lies over the page. */
+   window's right edge as it lies over the page, and stays behind a window
+   that asks a question (data-pg-question). */
 @media (min-width: 1200px) {
   .dialog.pg-assistant-host:has(> .pg-assistant:not([hidden])):not(.dialog-fullscreen) {
     right: clamp(18rem, 24vw, 22.5rem);
@@ -34188,15 +34189,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   margin-bottom: 4px;
   padding-bottom: 4px;
   border-bottom: 1px solid var(--pg-border-color-translucent);
-}
-/* AI Chat's face among the assistants' pictures: the robot on the
-   avatar's ground. */
-.ws-menu-side .ws-side-ai-chat .ws-assistant-face {
-  display: inline-grid;
-  place-items: center;
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-2);
-  font-size: var(--pg-text-count);
 }
 /* An empty group: one quiet line for everybody. */
 .ws-menu-side .ws-group-empty-line {

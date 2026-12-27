@@ -64,6 +64,80 @@ function test_ws_ai_change_kinds_named_by_the_words()
 	pg_assert_same(array('x'), ws_ai_change_kinds_named('Zımbayı düzelt', array('x' => array('label' => 'X', 'words' => array('zımba')))), 'a new kind brings its words in its row');
 }
 
+// An account of the ERP, by its everyday names and by a reminder of what is
+// owed; "fatura" and "hatırlatma" alone are of other things too.
+function test_ws_ai_change_kinds_an_account_and_its_reminder()
+{
+	$types = ws_change_types() + array('erp_account' => array('label' => 'ERP carisi'), 'erp_invoice' => array('label' => 'Fatura'));
+
+	foreach (array(
+		'Vadesi geçmiş faturası olan herkese hatırlatma gönder',
+		'VADESİ GEÇMİŞ FATURASI OLAN HERKESE HATIRLATMA GÖNDER',
+		'Vadesi gecmis faturasi olan herkese hatirlatma gonder',
+		'Vadesi geçmiş faturası olan bütün carilere tek kartta, toplu ödeme hatırlatması hazırla',
+		'Yıldız Ltd ve Ada Ticaret carilerine hatırlatma at',
+		'Yildiz Ltd ve Ada Ticaret carilerine hatirlatma at',
+		'Müşterilere ödeme hatırlatması gönder',
+		'Musterilere odeme hatirlatmasi gonder',
+		'Faturası geciken müşterileri uyar',
+		'Gecikmiş faturalar için müşterilere mail at',
+		'Gecikmis faturalar icin musterilere mail at',
+		'Bana borcu olan herkese hatırlatma yolla',
+		'Bize ödeme yapmayanlara hatırlatma gönder',
+		'Ödemesini geciktiren firmalara hatırlatma yaz',
+		'Tahsilat için carilere hatırlatma maili at',
+		'Alacaklarımızı hatırlatalım',
+		'Kurtuluş Ltd\'ye borcunu hatırlat',
+		'Vadesi geçen faturaları hatırlat',
+		'Ada Ticaret carisinin telefonunu değiştir',
+		'Cari hesabın vergi dairesini düzelt',
+		'Yeni bir cari kart aç',
+		'Send a reminder to everybody with an overdue invoice',
+		'Send payment reminders to all customers who owe us money',
+		'Remind Ada Ltd and Yildiz Ltd of their unpaid invoices',
+		'Send dunning letters to the overdue accounts',
+		'Chase the accounts that are late with their payments',
+		'Change the phone of the current account Ada Ltd',
+	) as $words) {
+		pg_assert_same('erp_account', ws_ai_change_kinds_named($words, $types)[0] ?? '', $words);
+	}
+
+	foreach (array(
+		'1741 numaralı siparişe fatura kes',
+		'1741 numarali siparise fatura kes',
+		'Son faturayı bul',
+		'Bu ayın faturalarını listele',
+		'Fatura adresini değiştir',
+		'Yarın için bana bir hatırlatma kur',
+		'Yarin icin bana bir hatirlatma kur',
+		'Yarın saat 10\'da fatura kesmeyi bana hatırlat',
+		'Kira ödemesi için takvime hatırlatma ekle',
+		'Cuma günkü toplantı için ekibe hatırlatma gönder',
+		'Göreve hatırlatma ekle',
+		'Vadesi geçmiş görevleri Ayşe\'ye hatırlat',
+		'Vadesi gecmis gorevleri Ayse\'ye hatirlat',
+		'Yarın randevusu olan müşterilere hatırlatma gönder',
+		'Rezervasyonu olan müşterilere hatırlatma maili at',
+		'Etkinliğe kayıtlı müşterilere hatırlatma yolla',
+		'Sepetini bırakan müşterilere hatırlatma gönder',
+		'Geciken siparişleri kargolandı yap',
+		'Geciken kargolar için müşterilere mail at',
+		'Cari yılın hedeflerini not al',
+		'Cari ay raporunu sayfaya ekle',
+		'Invoice order 1741',
+		'Find the last invoice of Ada',
+		'Remind me tomorrow to issue the invoice',
+		'Add a reminder to the calendar event',
+		'Remind the customers of their booking on Friday',
+		'Remind the team of the overdue tasks',
+		'Change the password of my account',
+	) as $words) {
+		pg_assert_false(in_array('erp_account', ws_ai_change_kinds_named($words, $types), true), $words);
+	}
+
+	pg_assert_same(array(), ws_ai_change_kinds_named('Vadesi geçmiş faturası olan herkese hatırlatma gönder', array('task' => array('label' => 'Task'))), 'not a kind the person may not change');
+}
+
 function test_ws_ai_change_kinds_first_call_gets_the_rules()
 {
 	$state = array('change_kinds' => array('stock'));

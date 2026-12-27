@@ -105,7 +105,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
 
             $file = db_item("SELECT id, name, folder, design, attachment FROM files WHERE id = '" . e($item_id) . "'");
 
-            if (!$file) {
+            if (!$file || pg_folder_hidden($file['folder'])) {
                 continue;
             }
 
@@ -141,7 +141,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
 
             $folder = db_item("SELECT folder_id, folder_name FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-            if (!$folder) {
+            if (!$folder || pg_folder_hidden($item_id)) {
                 continue;
             }
 
@@ -227,7 +227,7 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
 
     $file = db_item("SELECT id, name, folder, type, design FROM files WHERE id = '" . e($file_id) . "'");
 
-    if (!$file) {
+    if (!$file || pg_folder_hidden($file['folder'])) {
         respond(array('status' => 'error', 'message' => lang('Sorry, we could not find that file.')));
     }
 

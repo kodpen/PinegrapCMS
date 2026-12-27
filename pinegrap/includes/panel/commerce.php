@@ -416,17 +416,16 @@ function pg_panel_get_cross_sell_for_product($request, $action)
         echo encode_json(array('status' => 'error', 'message' => lang('Product is required.')));
         exit();
     }
+    pg_widget_load('catalog');
     // widget_id: a catalog detail widget whose cross-sell part is drawn
     // for the product with the design's elements (html); the script puts
     // it in place of the part it shows.
     if (!empty($request['widget_id'])) {
-        $_x_html = function_exists('_civ_cross_sell_part_html') ? _civ_cross_sell_part_html((int)$request['widget_id'], $_x_pid, $_x_detail) : '';
+        $_x_html = _civ_cross_sell_part_html((int)$request['widget_id'], $_x_pid, $_x_detail);
         echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($_x_html)));
         exit();
     }
-    $_x_items = function_exists('_civ_get_cross_sell_items')
-        ? _civ_get_cross_sell_items($_x_pid, $_x_detail, $_x_count)
-        : array();
+    $_x_items = _civ_get_cross_sell_items($_x_pid, $_x_detail, $_x_count);
     echo encode_json(array('status' => 'success', 'items' => $_x_items));
     exit();
 }
@@ -452,7 +451,8 @@ function _pg_panel_civ_list_part($request, $source)
         echo encode_json(array('status' => 'error', 'message' => lang('Product is required.')));
         exit();
     }
-    $html = function_exists('_civ_list_part_html') ? _civ_list_part_html($widget_id, $product_id, $source) : '';
+    pg_widget_load('catalog');
+    $html = _civ_list_part_html($widget_id, $product_id, $source);
     echo encode_json(array('status' => 'success', 'html' => pg_version_html_answer($html)));
     exit();
 }

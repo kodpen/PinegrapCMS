@@ -3641,7 +3641,8 @@ function ws_ai_finish_fail($row, $reason)
     $closed = (mysqli_affected_rows(db::$con) > 0);
 
     if ($closed && $writer) {
-        $sent = ws_talk_answer_send($writer, $channel, $row, (ws_channel_is_assistant_talk($channel) ? '' : '<@user:' . (int) $row['requested_by'] . '> ') . $reason, array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $sent = ws_talk_answer_send($writer, $channel, $row, ws_channel_is_assistant_talk($channel) ? $reason : ws_answer_mentioned($reason, (int) $row['requested_by']), array(
             'parent_id' => (int) $row['message_id'],
             'app_id'    => (int) $app['id'],
         ));
@@ -3739,35 +3740,6 @@ function ws_ai_drafts_input($tasks)
     }
 
     return array('ok' => true, 'error' => '', 'rows' => $rows);
-}
-
-/**
- * An answer without a leading plain "@name" that is the asker's user name or
- * name (any case, followed by a space, a comma or a colon): the answer is
- * posted under the asker's mention already. Someone else's name, a tag and
- * a name further in stay. Pure.
- *
- * @param string $text
- * @param array  $asker username, name (ws_people())
- * @return string
- */
-function ws_ai_drop_asker_name($text, $asker)
-{
-    $text = (string) $text;
-
-    foreach (array((string) ($asker['username'] ?? ''), (string) ($asker['name'] ?? '')) as $name) {
-        $name = trim($name);
-
-        if ($name === '') {
-            continue;
-        }
-
-        if (preg_match('/^@' . preg_quote($name, '/') . '[\s,:]+(?=\S)/iu', $text, $match)) {
-            return mb_substr($text, mb_strlen($match[0]));
-        }
-    }
-
-    return $text;
 }
 
 /**
@@ -3992,14 +3964,11 @@ function ws_ai_deliver($row, $text, $proposals)
         return array('ok' => false, 'error' => 'page change: ' . $wrong);
     }
 
-    $mention = '<@user:' . (int) $row['requested_by'] . '>';
-
     // A talk's answer is its next line, for its person alone: no mention
-    // (ws_talk_answer_send()). An answer that opens with the asker's name
-    // written as text would show it twice beside the mention.
-    if (!ws_channel_is_assistant_talk($channel) && (strpos($text, $mention) === false)) {
-        $asker = ws_people(array((int) $row['requested_by']));
-        $text = $mention . ' ' . ws_ai_drop_asker_name($text, $asker[(int) $row['requested_by']] ?? array());
+    // (ws_talk_answer_send()).
+    if (!ws_channel_is_assistant_talk($channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $text = ws_answer_mentioned($text, (int) $row['requested_by']);
     }
 
     // A drawing left in a file while the open canvas stayed as it was.
@@ -5442,12 +5411,12 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         // Its payment reminder: which invoices and how much, the site reads.
         if (($key === 'erp_account') && in_array('remind', $type['actions'], true)) {
-            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day';
+            $line .= '. remind e-mails one account a payment reminder of all its overdue sales invoices (id, no field; the site names them and the sums, and a person applies it); one a day; several accounts, or everybody who is overdue, are one propose_bulk_change (operation run, value remind), never one call each';
         }
 
         // A draft, and what is done with it.
         if ($key === 'erp_invoice') {
-            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. payment records money received: amount in minor units, cash_account_id (the till or bank account, asked of the person, never chosen), and when said doc_date, payment_method (cash, transfer, card, cheque, other), exchange_rate, description. For an order use the order\'s own invoice, and Mark as paid on its screen';
+            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. payment records money received: amount in minor units, cash_account_id (the till or bank account the person named, never chosen), and when said doc_date, payment_method (cash, transfer, card, cheque, other), exchange_rate, description. Propose it with what the person said before you ask for anything: the site answers what to ask, or why it cannot be recorded. An order\'s own invoice is taken too; an order that waits for its payment takes the order\'s action paid instead';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
@@ -5620,7 +5589,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
     ws_ai_cards_load();
     $pages = (($note || $task) && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) ? array(ws_ai_page_place_rule($name)) : array();
 
-    $lines = array_merge($lines, ws_ai_answer_readers_rule($row, $asker));
+    $lines = array_merge($lines, ws_ai_answer_readers_rule($row, $asker, function_exists('ws_talk_channel_told_parts') && ws_talk_channel_told_parts($asker, $row, false)));
 
     if ($note) {
         $lines[] = '- Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
@@ -6823,7 +6792,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
-            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
+            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped) or a payment reminder to several ERP accounts or all overdue: a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
                 'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, product_name: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. create of variant_set: a JSON list of objects of the fields a new variant_set takes, one per variant product; at most ' . WS_BULK_SETS_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
@@ -6838,7 +6807,7 @@ function ws_ai_tools($row)
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
                 'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
-                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between.'),
+                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between; erp_account: remind.'),
                 'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
@@ -8015,7 +7984,7 @@ function ws_ai_record_present($asker, $type, $id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    if (!$ref || empty($ref['known']) || ws_ai_file_of_talk($asker, $type, (int) $id)) {
+    if (!$ref || empty($ref['known'])) {
         return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 

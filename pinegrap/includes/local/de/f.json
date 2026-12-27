@@ -525,6 +525,7 @@
     "Files are being brought back to the disk a few at a time; new uploads stay on the disk.": "Dateien werden nach und nach auf den Datenträger zurückgeholt; neue Uploads bleiben auf dem Datenträger.",
     "Files are being moved to the storage a few at a time; new uploads follow.": "Dateien werden nach und nach in den Speicher verschoben; neue Uploads folgen.",
     "Files are in the store. Bring them back to the disk with Bring back under Uploaded files first.": "Die Dateien liegen im Speicher. Holen Sie sie zuerst unter „Hochgeladene Dateien“ mit „Zurückholen“ wieder auf die Festplatte.",
+    "Files are left out of this import.": "Dateien sind von diesem Import ausgenommen.",
     "Files are never resized on upload and never by the plain optimize button. This is only used when the resize button is pressed.": "Dateien werden beim Hochladen nie verkleinert und auch nicht durch die einfache Optimieren-Schaltfläche. Dies wird nur verwendet, wenn die Schaltfläche Größe ändern gedrückt wird.",
     "Files are not kept, please choose them again.": "Dateien bleiben nicht erhalten, bitte wählen Sie sie erneut aus.",
     "Files are still arriving, {var:1} is waiting": "Dateien treffen noch ein, {var:1} wartet",

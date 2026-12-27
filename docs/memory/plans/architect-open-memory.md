@@ -6,7 +6,7 @@ priority: 6
 
 ## How is a line of this file done?
 - The ruling's text stands in the agent channel as the architect's answer of 2026-12-24 to 2026-12-26 to the coordinator that asked; search the channel for the topic's words, check the code on `development` (the PR may have landed and settled it), then write the rule into the topic folder or a decisions part and delete the line here. A rule of access or personal data is written as the rule only (`workflow/access-findings-off-github.md`).
-- Written already on 2026-12-26: `workflow/decisions-made-product-402.md` to `-404.md` and `decisions-made-schema-128.md`. The next free parts are product-405 and schema-129.
+- Written already on 2026-12-26: `workflow/decisions-made-product-402.md` to `-404.md` and `decisions-made-schema-128.md`. On 2026-12-27 the next free parts are product-413 and schema-134.
 
 ## Which rulings are not in memory yet?
 - Orders and shipping: "Partially shipped" over the API; when an address gets a second tracking number; how the fine-price step was cut in two; a pack's parts when a product is removed (the ruling on packs, with the kept title of `decisions-made-schema-128.md`); the line on several warehouses for the pack plan.
