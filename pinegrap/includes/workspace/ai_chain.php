@@ -220,13 +220,12 @@ function ws_ai_chain_beside($proposals, $steps)
 }
 
 /**
- * What the model is told of the cards that stand beside its chain, '' when
- * there is none.
+ * The cards of an answer as the model is told of them.
  *
- * @param array $proposals ws_ai_chain_beside()
- * @return string
+ * @param array $proposals tasks, changes
+ * @return string[]
  */
-function ws_ai_chain_beside_told($proposals)
+function ws_ai_chain_cards($proposals)
 {
     $cards = array();
 
@@ -237,6 +236,20 @@ function ws_ai_chain_beside_told($proposals)
     foreach ((array) ($proposals['tasks'] ?? array()) as $task) {
         $cards[] = 'task create new:' . ($task['new'] ?? '') . ' "' . mb_substr((string) ($task['title'] ?? ''), 0, 60) . '"';
     }
+
+    return $cards;
+}
+
+/**
+ * What the model is told of the cards that stand beside its chain, '' when
+ * there is none.
+ *
+ * @param array $proposals ws_ai_chain_beside()
+ * @return string
+ */
+function ws_ai_chain_beside_told($proposals)
+{
+    $cards = ws_ai_chain_cards($proposals);
 
     return $cards ? ' On cards of their own beside it still stand: ' . implode(', ', $cards) . '. One that belongs to the chain: send the whole chain again with it as a step, and its own card goes. A new record a step makes already: propose_change with its type, action delete and its name in new takes the card out.' : '';
 }
@@ -384,7 +397,10 @@ function ws_ai_propose_chain($row, &$state, $args)
         }
     }
 
-    $alone = ws_ai_chain_beside((array) ($state['proposals'] ?? array()), $steps);
+    // A card the model was told to take in goes under another name as well.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
+    $named = ws_ai_apart_named($state, $steps);
+    $alone = ws_ai_chain_beside((array) ($state['proposals'] ?? array()), $named['steps']);
     $others = (array) ($alone['changes'] ?? array());
     $most = (int) ($state['changes_max'] ?? WS_CHANGES_PER_ANSWER);
 
@@ -412,14 +428,16 @@ function ws_ai_propose_chain($row, &$state, $args)
     $state['proposals']['changes']['chain'] = $change;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $cards = ws_change_cards_fields_told($checked['rows'], true, ws_change_told_to_others($row));
+    // It holds the answer of the same turn back (ws_ai_holds_answer()).
+    $apart = ws_ai_apart_told($row, $state);
 
     return array(
         'ok' => true,
         // What the card of each step writes, for the words of the answer.
         'card' => $cards,
         'words' => ws_change_card_told_note($cards),
-        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.',
-    ) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
+        'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another.' . $named['told'] . (($apart !== '') ? '' : ws_ai_chain_beside_told($alone) . ' Then call answer, saying that you propose them.'),
+    ) + (($apart !== '') ? array('mend' => $apart) : array()) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**
