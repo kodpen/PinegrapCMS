@@ -34,6 +34,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('PATH', '/');
+define('OUTPUT_PATH', '/');
 
 $sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
@@ -135,7 +136,16 @@ pg_test_load('fn/importers.php', array(
     "return is_file(\$file) ? \$file : '';" => 'return ' . var_export(__FILE__, true) . ';',
     "if (is_file(\$file)) {\n        require_once(\$file);" => "if (is_file(\$file) && !function_exists('pg_import_write_' . \$kind)) {\n        require_once(\$file);",
 ));
-pg_test_load('import/media.php');
+// No address is asked: the addresses that would be are listed.
+$asked = array();
+pg_test_load('import/media.php', array('function pg_import_media_download(' => 'function pg_test_whole_download('));
+function pg_import_media_download($import, $url, $options)
+{
+    global $asked;
+    $asked[] = $url;
+
+    return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => 'asked', 'again' => false);
+}
 pg_test_load('import/write_record.php');
 pg_test_load('import/write_comment.php');
 pg_test_load('import/write_file.php');
@@ -166,7 +176,7 @@ $number = 700000000 + getmypid() * 100;
  * The check of a new upload, then its run with the form chosen: of each what
  * is written, was imported before and is left out by kind, and the reasons.
  */
-$both = function ($items, $form = 5) use (&$number) {
+$both = function ($items, $form = 5, $mapping = array()) use (&$number) {
     $id = ++$number;
     db("INSERT INTO imports VALUES ($id, 'wordpress', 'x.xml', 'uploaded', '', '', '', '', 1, 1, 0, 0)");
     $source = pg_import_source_path($id, 'x.xml');
@@ -177,7 +187,7 @@ $both = function ($items, $form = 5) use (&$number) {
     });
     file_put_contents($source, json_encode($items));
     $dry = pg_import_dry_run($id, 20);
-    $answer = array('check' => array(), 'run' => array(), 'check_reasons' => array(), 'run_reasons' => array());
+    $answer = array('page_comments' => $dry['page_comments'] ?? null, 'check' => array(), 'run' => array(), 'check_reasons' => array(), 'run_reasons' => array());
 
     foreach ($dry['counts'] as $kind => $counts) {
         $answer['check'][$kind] = array($counts['made'], $counts['skipped'], $counts['failed']);
@@ -189,7 +199,7 @@ $both = function ($items, $form = 5) use (&$number) {
         }
     }
 
-    pg_import_start($id, array('form' => $form, 'title' => 1));
+    pg_import_start($id, array('form' => $form, 'title' => 1) + $mapping);
     $run = pg_import_run($id, 20);
 
     foreach ($run['counts'] as $kind => $counts) {
@@ -261,6 +271,21 @@ try {
     db("INSERT INTO files VALUES (7, 'a.jpg')");
     db("INSERT INTO import_items VALUES (NULL, " . ($number) . ", 'file', 7, '" . pg_import_media_key(pg_import_media_normal('https://old.test/a.jpg')) . "')");
     $out['file_earlier'] = $both(array($file(60, 'http://old.test/a.jpg')));
+
+    // ---- The pages, then the files, left out on the screen ----
+    $items = array(
+        $post(70, array(), 'page'), $comment(70, 70, 'Text', 'page'), $comment(71, 70, '', 'page'),
+        $post(71, array('body' => '<img src="https://old.test/b.jpg"><img src="https://old.test/a.jpg">', 'picture' => 'x:post:72')), $comment(72, 71),
+        $file(72, 'https://old.test/c.jpg'), $file(73, 'http://old.test/a.jpg'),
+    );
+    db("INSERT INTO form_fields VALUES (2, 5, 'body', 'text area', 1, 0, 2), (3, 5, 'picture', 'file upload', 0, 0, 3)");
+    $pages = (int) db_value("SELECT COUNT(*) FROM page");
+    $out['pages_out'] = $both(array_slice($items, 0, 3), 5, array('page_folder' => PG_IMPORT_LEAVE_OUT));
+    $out['pages_out']['pages'] = (int) db_value("SELECT COUNT(*) FROM page") - $pages;
+    $out['files_out'] = $both(array_slice($items, 3), 5, array('file_folder' => PG_IMPORT_LEAVE_OUT, 'body' => 2, 'picture' => 3));
+    $out['files_out']['asked'] = $asked;
+    $out['files_out']['body'] = (string) db_value("SELECT data FROM form_data WHERE form_field_id = 2 ORDER BY form_id DESC LIMIT 1");
+    $out['files_out']['notes'] = (string) (pg_import_get($number)['report']['lines'][0]['reason'] ?? '');
 } catch (\Throwable $error) {
     $out = array('error' => $error->getMessage() . ' ' . basename($error->getFile()) . ':' . $error->getLine());
 }

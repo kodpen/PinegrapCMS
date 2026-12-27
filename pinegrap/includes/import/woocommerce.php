@@ -59,7 +59,7 @@ function pg_import_woocommerce_mapping($file = '')
 
     $rows = array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
-        'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
+        'file_folder'   => pg_import_folder_row('pictures'),
     );
 
     foreach ($unknown as $name => $headings) {

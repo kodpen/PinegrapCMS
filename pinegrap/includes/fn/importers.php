@@ -54,6 +54,10 @@ const PG_IMPORT_REPORT_LINES = 2000;
 // general job then removes the row and the file.
 const PG_IMPORT_UNSTARTED_DAYS = 7;
 
+// The value of a folder row's choice that leaves its pages or files out; the
+// row's empty value imports them (pg_import_folder_row()).
+const PG_IMPORT_LEAVE_OUT = 'leave_out';
+
 /**
  * The two tables come with the 2026.11.0 upgrade (11.0.156).
  *
@@ -479,20 +483,120 @@ function pg_import_tally($counts, $kind, $result, $seen = false)
  * would be new of it is skipped by the run (failed is the check's "Will be
  * skipped"). The row is chosen after the check, so the screen asks this. Pure.
  *
- * @param array  $counts
- * @param string $kind
+ * @param array    $counts
+ * @param string   $kind
+ * @param int|null $moves how many of the new ones go with the row, null for all
  * @return array
  */
-function pg_import_counts_left_out($counts, $kind)
+function pg_import_counts_left_out($counts, $kind, $moves = null)
 {
     $counts = (array) $counts;
 
     if (isset($counts[$kind])) {
-        $counts[$kind]['failed'] = (int) ($counts[$kind]['failed'] ?? 0) + (int) ($counts[$kind]['made'] ?? 0);
-        $counts[$kind]['made'] = 0;
+        $made = (int) ($counts[$kind]['made'] ?? 0);
+        $moves = ($moves === null) ? $made : min($made, (int) $moves);
+        $counts[$kind]['failed'] = (int) ($counts[$kind]['failed'] ?? 0) + $moves;
+        $counts[$kind]['made'] = $made - $moves;
     }
 
     return $counts;
+}
+
+/**
+ * The mapping row of a folder. Its first choice, the empty value, imports
+ * and says where to; leave_out is the text of the choice that leaves the kind
+ * out (PG_IMPORT_LEAVE_OUT), which the screen puts after the folders.
+ *
+ * @param string $what pages, files, or pictures: the files of an export that
+ *                     lists none of its own, only pictures of its rows
+ * @return array
+ */
+function pg_import_folder_row($what)
+{
+    $row = array('type' => 'folder', 'required' => false);
+
+    if ($what === 'pages') {
+        return $row + array(
+            'label'     => lang('Folder for pages'),
+            'first'     => lang('Into the drafts, no folder chosen yet'),
+            'leave_out' => lang('Leave the pages out'),
+            'help'      => lang('If the pages are left out, their comments are skipped and their old addresses get no redirect.'),
+            'makes'     => 'page',
+            'left_out'  => lang('Pages are left out of this import.'),
+        );
+    }
+
+    $row['first'] = lang('Into the root folder');
+
+    if ($what === 'pictures') {
+        return $row + array(
+            'label'     => lang('Folder for pictures'),
+            'leave_out' => lang('Leave the pictures out'),
+            'help'      => lang('If the pictures are left out, products and records are made without them, and pictures inside a text are still loaded from the old site.'),
+        );
+    }
+
+    return $row + array(
+        'label'     => lang('Folder for files'),
+        'leave_out' => lang('Leave the files out'),
+        'help'      => lang('If the files are left out, posts get no featured image, and pictures inside a text are still loaded from the old site.'),
+        'makes'     => 'file',
+        'left_out'  => lang('Files are left out of this import.'),
+    );
+}
+
+/**
+ * The value of a mapping row that leaves its kind out: a folder row's own
+ * choice, any other row's empty one. Pure.
+ *
+ * @param array $row
+ * @return string
+ */
+function pg_import_row_out_value($row)
+{
+    return isset($row['leave_out']) ? PG_IMPORT_LEAVE_OUT : '';
+}
+
+/**
+ * Whether the import was started with this folder row's kind left out. Pure.
+ *
+ * @param array  $import pg_import_get()
+ * @param string $name   page_folder or file_folder
+ * @return bool
+ */
+function pg_import_left_out($import, $name)
+{
+    return (string) ($import['mapping'][$name] ?? '') === PG_IMPORT_LEAVE_OUT;
+}
+
+/**
+ * What the check's screen changes with a mapping row, by item kind: the row
+ * that makes the kind, the value that leaves it out, whether it starts
+ * chosen, the reason of what is left out and how many go with it (null: all
+ * new ones). Comments on the file's pages go with the pages. Pure.
+ *
+ * @param array $rows          the mapping rows
+ * @param int   $page_comments the check's comments on pages it would make
+ * @return array<string,array{name:string,out:string,chosen:bool,left_out:string,moves:int|null}>
+ */
+function pg_import_rows_by_kind($rows, $page_comments)
+{
+    $by = array();
+
+    foreach ((array) $rows as $name => $row) {
+        if (!isset($row['makes'])) {
+            continue;
+        }
+
+        $out = pg_import_row_out_value($row);
+        $by[$row['makes']] = array('name' => (string) $name, 'out' => $out, 'chosen' => ((string) ($row['default'] ?? '') !== $out), 'left_out' => (string) $row['left_out'], 'moves' => null);
+
+        if (($row['makes'] === 'page') && ((int) $page_comments > 0)) {
+            $by['comment'] = array('left_out' => lang('The post of this comment was not imported.'), 'moves' => (int) $page_comments) + $by['page'];
+        }
+    }
+
+    return $by;
 }
 
 /**
@@ -1434,7 +1538,7 @@ function pg_import_run($import_id, $budget)
 function pg_import_dry_run($import_id, $budget, $sample = 50)
 {
     $import = pg_import_get($import_id);
-    $dry = array('counts' => array(), 'lines' => array(), 'complete' => false, 'tax_exempt' => 0);
+    $dry = array('counts' => array(), 'lines' => array(), 'complete' => false, 'tax_exempt' => 0, 'page_comments' => 0);
 
     if (($import === null) || !pg_import_reader_load($import['kind'])) {
         return $dry;
@@ -1476,6 +1580,12 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $dry['counts'] = pg_import_tally($dry['counts'], $item_kind, $seen ? 'skipped' : (($refusal !== '') ? 'failed' : 'made'));
         $dry['tax_exempt'] += (($item_kind === 'contact') && !empty($item['data']['tax_exempt'])) ? 1 : 0;
 
+        // A comment on a page of this file goes with the page, should the
+        // pages be left out.
+        $with_page = ($item_kind === 'comment') && !$seen && ($refusal === '') && (($item['data']['post_kind'] ?? '') === 'page')
+            && isset($import['check']['posts'][pg_import_check_post('page', (string) ($item['data']['post'] ?? ''))]);
+        $dry['page_comments'] += $with_page ? 1 : 0;
+
         // Every page is refused for the same reason, and the first lines may
         // hold no page: the screen names it under the table.
         if (($item_kind === 'page') && !$erased && ($refusal !== '')) {
@@ -1485,6 +1595,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         if (count($dry['lines']) < $sample) {
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);
             $line['kind'] = $item_kind;
+            $line['with_page'] = $with_page;
             // One in the Recycle Bin says so in its own words.
             $binned = $seen && !empty($before['binned']);
             $line['seen'] = $seen && !$binned;
