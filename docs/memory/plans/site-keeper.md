@@ -19,7 +19,7 @@ priority: 8
 
 ## What is it built on?
 - No second engine. A duty's run is a job of the flow box "Complete with an assistant" (`workspace/workspace-flows-assist-overview.md`): its twelve areas and levels, its gate `ws_assist_gate()`, the level "Applies" with the journal and "Undo this run" (`workspace/workspace-flows-assist-applies.md`), its outside sources.
-- A job gets the canvas, pictures, 3D, documents and page design by `flow-job-same-abilities.md`, web search and the look back by `assistant-looks-back.md`, the memory kinds by `assistant-memory-kinds.md`. The keeper waits for those steps and builds none of them again.
+- A job gets the canvas, pictures, 3D, documents and page design by `flow-job-same-abilities.md`, web search and the look back by `assistant-looks-back.md`, the memory kinds by `workspace/assistant-memory-overview.md`. The keeper waits for those steps and builds none of them again.
 - The site's own watchers stay the first source: operations alerts (`platform/ops-alerts.md`) and Sales watch (`commerce/sales-watch.md`). The keeper reads what they found; it does not scan the site at every wake.
 - Owner (2026-11-06, `workflow/decisions-made-workspace-7.md`): full automation is the manager's choice, not a product ceiling, up to tier 3 where it was allowed. The keeper keeps that: tier 3 work stands in the permission kind by kind, never by a level alone.
 
