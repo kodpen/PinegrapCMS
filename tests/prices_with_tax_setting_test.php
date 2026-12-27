@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/prices_with_tax_setting.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_region.php');
@@ -119,7 +120,7 @@ function test_prices_with_tax_setting_row_and_save()
 function test_prices_with_tax_setting_doors_are_the_tax_settings_doors()
 {
 	foreach (array('settings_pane.php', 'includes/settings/screen.php') as $file) {
-		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		$gate = strpos($source, "validate_area_access(\$user, 'manager')");
 		pg_assert_true($gate !== false, $file);
 	}
@@ -218,7 +219,7 @@ function test_prices_with_tax_setting_an_open_checkout_page_is_shown_the_new_tot
 
 	$_SESSION = $session;
 
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 	$held = strpos($source, 'foreach ($payment_returned ? array() : pg_cart_tax_rule_notices(');
 	pg_assert_true($held !== false);
 	pg_assert_true($held > strpos($source, 'update_order_item_taxes();'), 'once the cart follows the rule');

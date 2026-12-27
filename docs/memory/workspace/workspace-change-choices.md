@@ -6,6 +6,7 @@ description: What a person sets as they apply a change card: a switch, a tick a 
 ## What is a choice of a change card?
 - Something the person who presses Apply sets beside the button, and that is no part of the proposal (#21401). Three forms: `switch` starts off and the change runs without it; `tick` has to be set or the change does not run; `text` is an e-mail box that has to be filled in.
 - A `text` choice is sent as `<key>=<address>` (encoded in the panel talk's `apply:`). What was typed goes to the writer alone and is kept nowhere; who may not press reads a sentence without it. The first is a quote's e-mail (`assistant-chain-quote-moves.md`).
+- The first is the switch of `workspace-change-event-reserved.md`. The first tick is `late` of a return opened after its time (`assistant-chain-return-open-label.md`).
 
 ## How does a kind declare one?
 - `choices` in its entry of the kinds (`changes.php`): key, form, label, actions, and the functions that say whether it shows, start it before the write and word what came of it. The header of `includes/workspace/change_choices.php` lists them.

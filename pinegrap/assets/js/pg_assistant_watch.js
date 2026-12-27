@@ -8,7 +8,8 @@
  * the screen's headings, a table's visible rows, each field's label and
  * value as typed (unsaved too; a rich text field's words, chips) with the
  * help line the screen draws for it, buttons and links by label, notices,
- * and last the focused element.
+ * the messages of a Workspace conversation that stand in view (who, when,
+ * what), and last the focused element.
  *
  * Never read: a password field, a field or part marked data-pg-secret (a
  * part's text and fields alike), a field whose name says it holds a key,
@@ -32,11 +33,18 @@
 (function () {
     "use strict";
 
+    // The panel's talk and the Studio's Assistant tab both bring it: one reader, one sharing.
+    if (window.pgAssistantWatch) {
+        return;
+    }
+
     // The server's ceiling (WS_TALK_SCREEN_VIEW_MAX), a value's length,
     // and the rows read of one table.
     var MAX = 12000;
     var VALUE = 300;
     var ROWS = 50;
+    // One message of a conversation.
+    var MESSAGE = 1000;
     // A field named for a key, token, secret or password is never read,
     // marked or not (a safety net beside data-pg-secret).
     var SECRET_NAME = /(secret|token|(api|private|access|subscription|licen[cs]e|signing)[_-]?key|passw|passcode|pwd|otp|one-time-code|recovery[_-]?code|verification[_-]?number|cvv|cvc|csc|iban|(card|cc)[_-]?number)/i;
@@ -335,6 +343,41 @@
         }
     }
 
+    // A message as its reader sees it: who and when, then its words and
+    // cards, without the bar over it; '' for one scrolled out of the list.
+    // A line that follows another of the same sender shows no name, so it is
+    // told with the one above.
+    function messageLine(node) {
+        var list = node.closest(".ws-pane");
+        var at = node.getBoundingClientRect();
+        var frame = list ? list.getBoundingClientRect() : null;
+        var main = node.querySelector(".ws-msg-main");
+        var meta = main ? main.querySelector(".ws-msg-meta") : null;
+
+        if ((at.bottom <= (frame ? frame.top : 0)) || (at.top >= (frame ? frame.bottom : window.innerHeight))) {
+            return "";
+        }
+        if (!main) {
+            return "Message: " + words(node, MESSAGE);
+        }
+
+        var said = Array.prototype.filter.call(main.children, function (child) {
+            return (child !== meta) && !child.hidden && !unseen(child) && !hasClass(child, "ws-msg-tools");
+        }).map(function (child) {
+            return child.hasAttribute("data-pg-secret") ? UNREAD : words(child, MESSAGE);
+        }).filter(Boolean).join(" ");
+
+        var who = meta ? words(meta, 160) : "";
+
+        for (var above = node.previousElementSibling; !who && above; above = above.previousElementSibling) {
+            var name = above.querySelector(".ws-msg-meta b");
+
+            who = name ? words(name, 160) : "";
+        }
+
+        return "Message: " + (who ? who + ": " : "") + clean(said, MESSAGE);
+    }
+
     // One part of the screen, in the order it is drawn; told: the parts
     // already said.
     function partLines(root, column, out, told) {
@@ -386,6 +429,13 @@
             } else if (tag === "table") {
                 inTable = node;
                 tableLines(node, out);
+            } else if (node.hasAttribute("data-ws-message") && (hasClass(node, "ws-msg") || hasClass(node, "ws-msg-system"))) {
+                var message = messageLine(node);
+
+                inTable = node;
+                if (message) {
+                    out.push(message);
+                }
             } else if ((tag === "button") || (role === "button") || ((tag === "input") && /^(submit|button|reset)$/.test(node.type))) {
                 var button = shown(node) ? nameOf(node) : "";
 
@@ -797,7 +847,7 @@
     window.pgAssistantWatch = {
         read: read,
         // The reader's parts, for its tests.
-        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, clean: clean, html: htmlWords},
+        told: {words: words, name: nameOf, shown: shown, secret: secretField, joined: joined, label: labelOf, help: helpLines, fitHelp: fitHelp, clean: clean, html: htmlWords, message: messageLine},
         // The same rules for the module that fills the fields
         // (pg_assistant_fill.js): the open dialogs, the editor over a field
         // and whether a field is on the screen.

@@ -199,6 +199,7 @@ function ws_api_tasks_binned_list($viewer, $params)
     // Its maker restores a task; a channel's task also whoever manages the
     // channel. ws_task_restore_check() asks the rest.
     $where[] = ws_task_bin_mine_sql($viewer, 't');
+    $where = array_merge($where, ws_api_tasks_both_sql($viewer));
 
     // The bin itself is read here, so the live gate is not added.
     $rows = (array) db_items("SELECT t.* FROM ws_tasks t WHERE " . implode(' AND ', $where) . "

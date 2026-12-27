@@ -51,6 +51,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // The sentences a failed box adds for the values it read empty.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_failure_reason.php');
 
@@ -2884,12 +2886,25 @@ function ws_flow_run_end($run, $state, $now)
  *
  * @param array  $run
  * @param string $state done | failed
+ * @param int    $for   whom to tell in the owner's place, 0 for the owner
  * @return int the inbox row, 0 when nobody was told
  */
-function ws_flow_run_tell_owner($run, $state)
+function ws_flow_run_tell_owner($run, $state, $for = 0)
 {
     $flow = ws_flow($run['flow_id']);
-    $owner_id = $flow ? (int) $flow['owner_id'] : 0;
+    $owner_id = $flow ? (((int) $for > 0) ? (int) $for : (int) $flow['owner_id']) : 0;
+
+    // A failed run of the Site keeper is told to those who answer for it.
+    if (pg_user_id_is_keeper($owner_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        $told = 0;
+
+        foreach (($state === 'failed') ? ws_site_keeper_told() : array() as $user_id) {
+            $told = max($told, ws_flow_run_tell_owner($run, $state, $user_id));
+        }
+
+        return $told;
+    }
 
     if (($owner_id <= 0) || !ws_is_team_member($owner_id)) {
         return 0;

@@ -71,6 +71,7 @@ function ws_erp_account_copy_select($table, $a, $b) { return ''; }
 function ws_erp_receipt_number_sql() { return ''; }
 function ws_contacts_stayed($ids) { return array(); }
 function ws_refs_pages_waiting($viewer, $in) { return array(); }
+function pg_page_draft_judged_folders() { return array(); }
 function ws_viewer_folder_rights($viewer) { return array(); }
 function ws_viewer_folder_open($viewer, $folder_id) { return !empty($GLOBALS['folders_open']); }
 function ws_form_ref_name($name, $code, $title) { return array($name, $code); }

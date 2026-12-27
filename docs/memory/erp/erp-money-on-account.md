@@ -27,7 +27,7 @@ description: Money an ERP account holds that no document has taken: how it is me
 ## Where is it shown?
 - To the customer on My Invoices and in the reconciliation letter; it also lowers the late payment fee: `erp-held-money-named.md`.
 - `erp_aging.php` both sides, its CSV and the API's aging report (`unallocated`), all through `erp_aging_report()`. The amount is never taken off the total.
-- The "Overdue reminders" card of Edit Invoice says when no reminder goes out because of the money (phase `covered` of `erp_overdue_invoice_state()`). Nobody sends one by hand: the card only puts it off or resumes it.
+- The "Overdue reminders" card of Edit Invoice says when no reminder goes out because of the money (phase `covered` of `erp_overdue_invoice_state()`). The card puts it off or resumes it; by hand: `workspace/assistant-chain-overdue-reminder.md`.
 
 Tests: `tests/erp_money_on_account_test.php`, `tests/erp_overdue_money_held_test.php`.
 

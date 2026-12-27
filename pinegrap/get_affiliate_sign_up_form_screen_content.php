@@ -18,6 +18,7 @@
 
 function get_affiliate_sign_up_form_screen_content($properties)
 {
+    pg_widget_load('affiliate_sign_up');
     $current_page_id = $properties['current_page_id'];
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($terms_page_id);

@@ -325,6 +325,8 @@ if (!$booking_resources_written) {
     $liveform->add_warning(lang('Some rooms, devices or needs could not be saved. Open Bookings again to see what was kept.'));
 }
 
+pg_widget_load('booking');
+
 // Translate on save: once the texts a visitor reads are written, they are
 // read again with the services, in one job a language.
 if (!pg_config_text_save('booking_policy', json_encode($booking_policy))

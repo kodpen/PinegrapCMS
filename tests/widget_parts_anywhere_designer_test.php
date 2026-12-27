@@ -209,7 +209,7 @@ function test_widget_parts_anywhere_designer_loop_tail_part()
 {
 	$members = array('var SD_COND_NAMES = ', 'function _sdListIsSourced(', 'function _sdPartPlaced(',
 		'var SW_DEFAULT_LOOP_TAILS = ', 'function _sdMainLoop(', 'function _sdPagePartsOf(',
-		'function _sdDefaultLoopTails(');
+		'function _sdDefaultLoopTails(', 'function _sdLoopBlocksInRows(');
 	$code = '';
 	foreach ($members as $m) {
 		$part = _wpad_member($m);

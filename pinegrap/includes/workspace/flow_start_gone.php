@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** How often the job looks for starts whose record is gone, in seconds. */
 define('WS_FLOW_GONE_LOOK', 3600);
 
@@ -384,6 +386,12 @@ function ws_flow_starts_gone_people($flow)
 
     if (($owner_id > 0) && ws_is_team_member($owner_id) && !ws_flow_owner_disabled($owner_id)) {
         return array($owner_id);
+    }
+
+    if (pg_user_id_is_keeper($owner_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+
+        return ws_site_keeper_told();
     }
 
     $people = array();

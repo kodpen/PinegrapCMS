@@ -1123,9 +1123,9 @@ function pg_payment_settings_redirect_rows()
         $switch = pg_payment_input_name($key, 'enabled');
 
         $html .= '
-                    <div class="col-12">
+                    <div class="col-12" id="' . h($switch) . '_cell">
                         <div class="d-flex align-items-center gap-5">
-                            <input type="checkbox" class="pg-switch" value="1"' . ($settings['enabled'] ? ' checked="checked"' : '') . ' id="' . h($switch) . '" name="' . h($switch) . '"/>
+                            <input type="checkbox" class="pg-switch" value="1"' . ($settings['enabled'] ? ' checked="checked"' : '') . ' id="' . h($switch) . '" name="' . h($switch) . '" data-pg-feedback-in="' . h($switch) . '_cell"/>
                             <label class="pg-group-label mb-0" for="' . h($switch) . '">' . h($definition['label']) . '</label>
                         </div>
                     </div>' . pg_payment_settings_card_fields_html($definition, pg_payment_fields($key), $settings);

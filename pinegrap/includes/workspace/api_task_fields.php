@@ -253,6 +253,8 @@ function ws_api_task_fields_channel($viewer, $id)
         api_fail_not_found(lang('Channel'));
     }
 
+    ws_api_claude_channel_stop($channel);
+
     if (!ws_task_fields_ready()) {
         ws_api_task_field_refuse(array('status' => 503, 'error' => 'not_ready'));
     }

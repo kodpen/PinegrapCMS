@@ -1125,6 +1125,7 @@ function test_workspace_flows_canvas_every_text_is_read()
 	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_outside.js');
 	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_second.js');
 	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_ready.js');
+	$channels .= (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow_assist_notes.js');
 
 	preg_match_all("/'(fl_[a-z_]+)'\\s*=>/", ws_flows_canvas_test_strings_source(), $handed);
 

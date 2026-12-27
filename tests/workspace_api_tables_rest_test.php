@@ -85,7 +85,7 @@ function test_ws_api_table_flow()
 	pg_assert_same('/workspace/tables/{id}/flow', $route['path']);
 	pg_assert_true(!empty($route['dry_run']), 'it rehearses');
 	pg_assert_true(pg_mcp_route_is_offered($route), 'a draft never runs: a tool');
-	pg_assert_same(array('id', 'step', 'person', 'days', 'after'), array_column($route['params'], 'name'), 'one column id per part');
+	pg_assert_same(array('id', 'step', 'person', 'days', 'after', 'request'), array_column($route['params'], 'name'), 'one column id per part');
 
 	$source = ws_tables_rest_test_source($route['handler']);
 	pg_assert_contains('ws_api_wtable_or_404(', $source, 'a table the caller reaches');

@@ -468,14 +468,18 @@ function pg_product_form_missing(array $fields, $pieces, array $answers)
  * sets. Lines saved for later are left out.
  *
  * @param int|string $order_id
- * @return array list of name (the field's control name), label
+ * @return array list of name (the field's control name), label, and product
+ *               (its name) for a line's own field; a part's label names the part
  */
 function pg_product_form_cart_missing($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $out = array();
 
     $lines = db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.quantity, products.form_quantity_type
+        "SELECT order_items.id, order_items.product_id, order_items.quantity, products.form_quantity_type, products.name AS code, " . pg_order_line_title_sql() . " AS title
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "') AND (products.form = '1')" . pg_order_item_active_sql('order_items') . "
@@ -483,7 +487,7 @@ function pg_product_form_cart_missing($order_id)
 
     foreach ((array) $lines as $line) {
         $fields = (array) db_items(
-            "SELECT id, type, label, required
+            "SELECT id, type, name, label, required
             FROM form_fields
             WHERE (product_id = '" . (int) $line['product_id'] . "') AND (form_type = 'product') AND (required = '1')
             ORDER BY sort_order, id");
@@ -496,19 +500,90 @@ function pg_product_form_cart_missing($order_id)
             "SELECT quantity_number, form_field_id, data, file_id
             FROM form_data
             WHERE (order_item_id = '" . (int) $line['id'] . "') AND (form_id = '0')");
-        $labels = array_column($fields, 'label', 'id');
+        $asked = array_column($fields, null, 'id');
 
         foreach (pg_product_form_missing($fields, pg_product_form_pieces($line['form_quantity_type'], $line['quantity'], 0), $answers) as $missing) {
+            $label = trim((string) $asked[$missing['field_id']]['label']);
             $out[] = array(
                 'name' => 'order_item_' . (int) $line['id'] . '_quantity_number_' . $missing['piece'] . '_form_field_' . $missing['field_id'],
-                'label' => (string) $labels[$missing['field_id']],
+                'label' => ($label !== '') ? $label : (string) $asked[$missing['field_id']]['name'],
+                'product' => pg_order_part_form_name(array('title' => (string) $line['title'], 'code' => (string) $line['code'], 'gone' => false), false),
             );
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
-
     return array_merge($out, pg_bundle_order_parts_missing($order_id));
+}
+
+/**
+ * Those fields as the page that places the order tells them: a sentence for
+ * each product or part and field, the last with the way back to the page that
+ * asks them.
+ *
+ * @param int|string $order_id
+ * @return array control name => escaped HTML
+ */
+function pg_product_form_missing_told($order_id)
+{
+    $told = array();
+
+    foreach (pg_product_form_cart_missing($order_id) as $missing) {
+        $told += array((isset($missing['product']) ? $missing['product'] . ': ' : '') . $missing['label'] => $missing['name']);
+    }
+
+    $errors = array();
+
+    foreach ($told as $label => $name) {
+        $errors[$name] = lang(array('string' => '{var:1} is required.', 'vars' => h($label)));
+    }
+
+    if ($errors && (($cart = pg_sw_cart_url()) !== '')) {
+        $errors[$name] .= ' <a href="' . h($cart) . '">' . h(lang('Fill it in in the cart')) . '</a>';
+    }
+
+    return $errors;
+}
+
+/**
+ * The names of the required fields a sold line has no answer for. The fields
+ * of a variant set's products are deleted and made again when its form is
+ * changed, so an answer counts for the field of its name too, and a piece
+ * whose answers belong to no field of today was asked an older form. Pure.
+ *
+ * @param array $fields  field id => form_fields row, the optional ones too:
+ *                       id, name, label, type, required
+ * @param int   $pieces  pg_product_form_pieces()
+ * @param array $answers form_data rows: quantity_number, form_field_id, name,
+ *                       data, file_id
+ * @return string[] each field once, in the order of the form
+ */
+function pg_product_form_sold_missing(array $fields, $pieces, array $answers)
+{
+    $ids = array_column($fields, 'id', 'name');
+    $older = array();
+
+    foreach ($answers as $n => $answer) {
+        if (isset($fields[(int) $answer['form_field_id']])) {
+            continue;
+        }
+
+        if (isset($ids[(string) $answer['name']])) {
+            $answers[$n]['form_field_id'] = $ids[(string) $answer['name']];
+        } else {
+            $older[(int) $answer['quantity_number']] = true;
+        }
+    }
+
+    $empty = array();
+
+    foreach (pg_product_form_missing($fields, $pieces, $answers) as $missing) {
+        if (!isset($older[$missing['piece']])) {
+            $label = trim((string) $fields[$missing['field_id']]['label']);
+            $empty[$missing['field_id']] = ($label !== '') ? $label : (string) $fields[$missing['field_id']]['name'];
+        }
+    }
+
+    return array_values($empty);
 }
 
 /**

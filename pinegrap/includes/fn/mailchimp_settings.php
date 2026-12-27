@@ -430,8 +430,8 @@ function pg_mailchimp_settings_fields(array $app)
                     </div>
                 </div>
                 <div class="d-flex align-items-start gap-3">
-                    <input type="checkbox" class="pg-switch" role="switch" name="mailchimp_automation" value="1" id="mailchimp_automation"' . ($app['automation'] ? ' checked' : '') . '>
-                    <div>
+                    <input type="checkbox" class="pg-switch" role="switch" name="mailchimp_automation" value="1" id="mailchimp_automation" data-pg-feedback-in="mailchimp_automation_text"' . ($app['automation'] ? ' checked' : '') . '>
+                    <div id="mailchimp_automation_text">
                         <label class="fw-semibold" for="mailchimp_automation">' . h(lang('Automation')) . '</label>
                         <div class="pg-field-help mt-0">' . h(lang('only enable after all historical orders have been synced, to start sending MailChimp automation campaigns')) . '</div>
                     </div>

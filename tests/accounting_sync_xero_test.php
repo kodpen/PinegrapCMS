@@ -166,7 +166,8 @@ function test_accounting_sync_xero_document()
 		'number' => 'R1', 'inclusive' => true, 'lines' => array()));
 	pg_assert_same('Inclusive', $note['LineAmountTypes'], 'a refund\'s lines hold their tax');
 	pg_assert_same('R1', $note['CreditNoteNumber'], 'the return\'s number');
-	pg_assert_false(isset($note['DueDate']) || isset($note['Reference']), 'no due date and no reference on a credit note');
+	pg_assert_false(isset($note['DueDate']), 'no due date on a credit note');
+	pg_assert_same('x', $note['Reference'], 'a credit note keeps its reference');
 
 	pg_assert_same(array('Invoice' => array('InvoiceID' => 'i-1'), 'Account' => array('AccountID' => 'a-1'), 'Date' => '2026-11-27', 'Amount' => 12.5, 'Reference' => '1043'),
 		pg_accounting_sync_xero_payment('Invoice', 'i-1', 'a-1', '2026-11-27', 1250, '1043'), 'an invoice paid');

@@ -117,23 +117,6 @@
         return node;
     }
 
-    // "Watching this screen" with Stop. words: on, stop, picture_on; shot:
-    // the tab goes as a picture too; onStop: the press.
-    function watchingRow(words, shot, onStop) {
-        var row = part("div", "pg-assistant-watching");
-        var stop = part("button", "pg-button pg-button-quiet pg-button-sm no-popover", words.stop);
-
-        stop.type = "button";
-        stop.addEventListener("click", onStop);
-        row.appendChild(part("span", "pg-pill pg-tone-teal", words.on));
-        if (shot) {
-            row.appendChild(part("span", "pg-pill pg-tone-teal", words.picture_on));
-        }
-        row.appendChild(stop);
-
-        return row;
-    }
-
     // The line of the last look put into its place, null for none. Its place
     // stands empty while the switch is on, so nothing below it moves. A long
     // name is cut, the time never: the whole is in the title.
@@ -153,7 +136,7 @@
     window.pgAssistantWatching = function (words, looked, onStop) {
         var rows = document.createDocumentFragment();
 
-        rows.appendChild(watchingRow(words, false, onStop));
+        rows.appendChild(pgAssistantWatchSwitch.row(words, false, onStop));
         rows.appendChild(lookedInto(part("div", "pg-text-meta pg-assistant-looked"), looked));
 
         return rows;
@@ -193,6 +176,8 @@
         var chosen = "";
         // The assistant whose talk is drawn.
         var drawn = "";
+        // Whether that one is shown pictures.
+        var sees = true;
         // The readings asked for: only the last one's answer is drawn.
         var readings = 0;
         // Another window wrote into the talk while it was being read.
@@ -205,9 +190,8 @@
         // Where a line sent from here says it was asked, "" for the panel's
         // screen.
         var askedIn = column.getAttribute("data-pg-assistant-place") || "";
-        // "Watch my screen": as the server printed it for the session.
-        var watchButton = column.querySelector("[data-pg-assistant-watch]");
-        var watching = !!watchButton && (watchButton.getAttribute("aria-pressed") === "true");
+        // "Watch my screen" (pg_assistant_watch_switch.js). A line of the
+        // Workspace carries no fields: an answer never fills its screen.
         var watchWords = {};
 
         try {
@@ -216,83 +200,35 @@
             watchWords = {};
         }
 
-        // The screen's text as it stands now; '' while the switch is off.
-        function screenText() {
-            return (watching && window.pgAssistantWatch) ? pgAssistantWatch.read(column, watchWords) : "";
-        }
-
-        // The screen's fields an answer may fill; '' while the switch is off.
-        function screenForm() {
-            return (watching && window.pgAssistantFill) ? pgAssistantFill.form(column) : "";
-        }
-
-        // "Also as a picture" (the switch's menu): this tab shared by the
-        // browser, one frame with each line and each look.
-        var picture = window.pgAssistantWatch ? pgAssistantWatch.picture : null;
-        var pictureItem = column.querySelector("[data-pg-assistant-picture]");
-        var pictureNote = "";
-
-        function screenPicture() {
-            return (watching && picture && picture.on()) ? picture.frame() : "";
-        }
-
-        function pictureSay(note) {
-            pictureNote = note || "";
-            var pill = column.querySelector(".pg-assistant-watching");
-            if (pill) {
-                pill.remove();
-            }
-            drawWatch();
-        }
-
-        function pictureSwitch() {
-            if (!picture) {
-                return;
-            }
-            if (picture.on()) {
-                picture.stop();
-                pictureSay("");
-                return;
-            }
-            if (!watching) {
-                watch(true);
-            }
-            picture.start(function () {
-                // Stopped in the browser: the text stays.
-                pictureSay("");
-            }).then(function () {
-                pictureSay("");
-            }, function (error) {
-                var kind = error ? (error.message || error.name || "") : "";
-                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : ""));
-            });
-        }
-
-        if (pictureItem) {
-            pictureItem.addEventListener("click", pictureSwitch);
-        }
-
-        // The switch is the session's, so every open tab follows it: a tab
-        // left on would go on reading its screen after "Stop" elsewhere.
-        var tabs = null;
-
-        try {
-            tabs = window.BroadcastChannel ? new BroadcastChannel("pg_assistant_watch") : null;
-        } catch (e) {
-            tabs = null;
-        }
-        if (tabs) {
-            tabs.onmessage = function (event) {
-                var on = !!(event.data && event.data.on);
-
-                // No switch on this screen: nothing of it is read.
-                if (watchButton && (on !== watching)) {
-                    watching = on;
-                    pictureNote = "";
-                    drawWatch();
+        var lookedLine = part("div", "pg-text-meta pg-assistant-looked");
+        var watch = pgAssistantWatchSwitch.attach({
+            root: column,
+            words: watchWords,
+            line: lookedLine,
+            text: function () {
+                return pgAssistantWatch.read(column, watchWords);
+            },
+            form: function () {
+                return (window.pgAssistantFill && !askedIn) ? pgAssistantFill.form(column) : "";
+            },
+            sees: function () {
+                return sees;
+            },
+            keep: function (on) {
+                return pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: on ? 1 : 0});
+            },
+            // The switch went off, here or in another tab.
+            off: function () {
+                if (outside) {
+                    outside.drop();
+                    setLooked(null);
+                    leaveFront();
                 }
-            };
-        }
+            },
+            kept: function () {
+                lookLater(0);
+            }
+        });
 
         // ── A look at the screen, and values for it, from outside the talk
 
@@ -310,7 +246,6 @@
         // speaks it. The line is put back with each drawing of the talk, so
         // it is not the live one.
         var SPOKEN = "pg_assistant_looked";
-        var lookedLine = part("div", "pg-text-meta pg-assistant-looked");
         var lookedNow = null;
         var lookedSaid = part("div", "visually-hidden");
         var lookedQuiet = 0;
@@ -363,7 +298,7 @@
         }
 
         function reachable() {
-            return !!outside && watching && isOpen() && !document.hidden;
+            return !!outside && watch.on() && isOpen() && !document.hidden;
         }
 
         // Is this the tab in front? claim: it was just used.
@@ -434,109 +369,12 @@
                 setLooked(got.looked || null);
                 if (got.look && !looking) {
                     looking = true;
-                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: screenText(), form: screenForm(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || "", where: where()}).always(function () {
+                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: watch.text(), form: watch.form(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || "", where: where()}).always(function () {
                         looking = false;
                     });
                 }
             }
         };
-
-        // The pill in the Context row while the switch is on: the row is
-        // drawn again with each talk, so the pill is put back after it.
-        function drawWatch() {
-            var row = column.querySelector(".pg-assistant-context");
-            var pill = column.querySelector(".pg-assistant-watching");
-
-            // No sharing outlives the switch: turned off in another tab, a
-            // keep that failed, or "Stop" while the browser still asked.
-            if (!watching && picture && picture.on()) {
-                picture.stop();
-            }
-            if (!watching && outside) {
-                outside.drop();
-                setLooked(null);
-                leaveFront();
-            }
-            if (watchButton) {
-                watchButton.setAttribute("aria-pressed", watching ? "true" : "false");
-                var eye = watchButton.querySelector(".bi");
-                if (eye) {
-                    eye.className = "bi " + (watching ? "bi-eye-fill" : "bi-eye");
-                }
-            }
-            if (pictureItem) {
-                var can = !!picture && picture.can();
-                pictureItem.setAttribute("aria-checked", (watching && can && picture.on()) ? "true" : "false");
-                pictureItem.disabled = !can;
-                pictureItem.title = can ? "" : (watchWords.picture_none || "");
-            }
-            if (!watching || !row) {
-                if (pill) {
-                    pill.remove();
-                }
-                lookedLine.remove();
-                return;
-            }
-            if (pill) {
-                return;
-            }
-
-            pill = watchingRow(watchWords, !!picture && picture.on(), function () {
-                watch(false);
-                if (watchButton) {
-                    watchButton.focus();
-                }
-            });
-            if (pictureNote) {
-                var note = document.createElement("span");
-                note.className = "pg-text-meta";
-                note.setAttribute("role", "status");
-                note.textContent = pictureNote;
-                pill.appendChild(note);
-            }
-            row.insertBefore(pill, row.firstChild);
-            row.insertBefore(lookedLine, pill.nextSibling);
-            row.hidden = false;
-        }
-
-        // The switch is drawn at once, then as the session kept it: a keep
-        // that failed shows off here instead of on the next screen.
-        function watch(on) {
-            var before = watching;
-            var asked = !!on;
-
-            // Off ends the picture too.
-            if (!asked && picture) {
-                picture.stop();
-                pictureNote = "";
-            }
-            watching = asked;
-            drawWatch();
-            pgAssistantTalk.send({action: "assistant_panel_state", open: isOpen() ? 1 : 0, watch: asked ? 1 : 0}).done(function (answer) {
-                var kept = (answer && answer.status === "success" && answer.data) ? !!answer.data.watch : before;
-
-                if (tabs && watching === asked) {
-                    tabs.postMessage({on: kept});
-                }
-                // A later press has its own answer coming.
-                if (watching === asked && kept !== asked) {
-                    watching = kept;
-                    drawWatch();
-                }
-                lookLater(0);
-            }).fail(function () {
-                if (watching === asked) {
-                    watching = before;
-                    drawWatch();
-                }
-            });
-        }
-
-        if (watchButton) {
-            watchButton.addEventListener("click", function () {
-                watch(!watching);
-            });
-        }
 
         function isOpen() {
             return !column.hidden;
@@ -768,7 +606,7 @@
             if (chosen) {
                 request.assistant = chosen;
             }
-            var text = screenText();
+            var text = watch.text();
             if (text) {
                 request.watch_chars = text.length;
             }
@@ -843,6 +681,9 @@
 
                 state = "drawn";
                 drawn = data.assistant || "";
+                sees = !(data.assistants || []).some(function (one) {
+                    return (one.key === drawn) && !one.sees_screen;
+                });
 
                 talk = pgAssistantTalk.mount(column, data, {
                     id: "pg_assistant",
@@ -856,37 +697,17 @@
                     source: (request.view || ""),
                     // While "Watch my screen" is on, the screen's text goes
                     // with each line, read as the line goes.
-                    extra: function () {
-                        var text = screenText();
-                        var frame = text ? screenPicture() : "";
-                        var sent = text ? {screen_view: text} : {};
-                        var fields = text ? screenForm() : "";
-
-                        if (fields) {
-                            sent.screen_form = fields;
-                        }
-
-                        if (frame) {
-                            sent.screen_picture = frame;
-                        }
-
-                        return sent;
-                    },
+                    extra: watch.sent,
                     watched: function () {
-                        return screenText().length;
+                        return watch.text().length;
                     },
                     // An assistant looking at the screen again while it
                     // works gets the text as the screen stands now, and the
                     // fields that may be filled on it.
-                    look: function () {
-                        var text = screenText();
-
-                        return text ? {text: text, form: screenForm()} : "";
-                    },
+                    look: watch.look,
+                    watchAsked: watch.asked,
                     // With "Also as a picture", a frame beside it.
-                    lookPicture: function () {
-                        return screenPicture();
-                    },
+                    lookPicture: watch.frame,
                     // The values an answer writes into this screen, and
                     // their card (pg_assistant_fill.js).
                     under: function (item) {
@@ -908,7 +729,7 @@
                     }
                 });
 
-                drawWatch();
+                watch.draw();
                 tell();
 
                 if (talk && !isOpen()) {

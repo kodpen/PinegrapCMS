@@ -6,8 +6,8 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 ## Which tables and columns came before their readers?
 | Table and column | Approved | Reader |
 |---|---|---|
-| `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
-| `orders.return_paid` (minor units, 0) | poll 576 | the exchange's second half (`plans/order-exchanges.md`) |
+| `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | #21432, #21668 (`commerce/order-follow.md`) |
+| `orders.return_paid` (minor units, 0) | poll 575 | #21668 (`commerce/order-exchange-press.md`) |
 | `orders.key_code` | poll 530 | #20851 |
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
 | `order_items.tax_reason` | poll 545 | #21157 |

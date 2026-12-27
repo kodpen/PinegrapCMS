@@ -141,7 +141,7 @@ if (!$_POST) {
                     }
 
                     // if user has access to page then proceed
-                    if (check_edit_access($page['page_folder']) == true) {
+                    if (pg_page_edit_access($page['page_id'], $page['page_folder']) == true) {
                         $decision = pg_page_bulk_decide($page, $set, $user['role']);
                         $tally = pg_page_bulk_tally($tally, $page, $set, $decision);
 
@@ -292,7 +292,7 @@ if (!$_POST) {
                     $original_search_keywords = $row['page_search_keywords'];
 
                     // if user has access to page, remember that
-                    if (check_edit_access($page_folder) == true) {
+                    if (pg_page_edit_access($page_id, $page_folder) == true) {
                         $access_granted = true;
                     } else {
                         $access_granted = false;

@@ -234,7 +234,7 @@ if ($_POST) {
                 // the save below stores.
                 $design_folder = (($type == 'manual') && !empty($_POST['take_design'])) ? db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $row['page_id'] . "'") : '';
 
-                if (((string) $design_folder !== '') && check_view_access($design_folder)) {
+                if (((string) $design_folder !== '') && pg_page_view_access($row['page_id'], $design_folder)) {
                     $taken_design_body = pg_email_campaign_design_body($row['page_id']);
                 }
 
@@ -539,8 +539,8 @@ if (!$_POST || $drawn_again) {
 
         if ($design) {
             $content['page_name'] = pg_row_own_name($design['page_name'], $design['page_id']);
-            $content['edit_url'] = check_edit_access($design['page_folder']) ? pg_page_edit_url($design) : '';
-            $content['changed'] = ($type == 'manual') && check_view_access($design['page_folder']) && pg_campaign_content_design_changed($design['page_timestamp'], pg_campaign_content_taken_at($row_body, $last_modified_timestamp));
+            $content['edit_url'] = pg_page_edit_access($design['page_id'], $design['page_folder']) ? pg_page_edit_url($design) : '';
+            $content['changed'] = ($type == 'manual') && pg_page_view_access($design['page_id'], $design['page_folder']) && pg_campaign_content_design_changed($design['page_timestamp'], pg_campaign_content_taken_at($row_body, $last_modified_timestamp));
         } else {
             $content['page_name'] = '[' . lang('Deleted') . ']';
         }
@@ -772,7 +772,7 @@ if (!$_POST || $drawn_again) {
         $design_result = db_q("SELECT page_folder FROM page WHERE page_id = ?", array((string) (int) $row['page_id'])) or output_error('Query failed.');
         $design = mysqli_fetch_assoc($design_result);
 
-        if (!$design || !check_view_access($design['page_folder'])) {
+        if (!$design || !pg_page_view_access($row['page_id'], $design['page_folder'])) {
             output_error(lang('You are not authorized to send that page for the body of the campaign.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 

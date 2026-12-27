@@ -298,3 +298,59 @@ function api_calendar_event_tickets($params) {
 	api_ok_list($out, $limit, $next_cursor, $total, array('counts' => $counts));
 
 }
+
+function api_event_visitors_schema() {
+
+	$figures = array(
+		'sold'     => 'integer',
+		'refunded' => 'integer',
+		'people'   => 'integer'
+	);
+
+	$kind = array('product_id' => 'integer', 'name' => 'string');
+
+	return array(
+		'month'  => 'string',
+		'kinds'  => array($kind + $figures),
+		'events' => array(array('event_id' => 'integer', 'event_name' => 'string') + $kind + $figures),
+		'total'  => $figures
+	);
+
+}
+
+// The figures of Calendars › Visitors by kind (includes/fn/event_visitors.php).
+function api_calendar_visitors($params) {
+
+	api_calendars_require();
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_visitors.php');
+
+	$month = pg_event_visitors_month($params['month'] ?? null, date('Y-m-d'));
+
+	if (isset($params['month']) && ($params['month'] !== '') && !$month['read']) {
+
+		api_fail_validation(lang('month must be a month written as YYYY-MM.'), 'month');
+
+	}
+
+	$event_id = isset($params['event_id']) ? (int)api_calendar_event_visible_or_fail($params['event_id'])['id'] : 0;
+
+	$owner = api_current_app()['owner'];
+
+	// The owner's calendars are asked as at the door; the key's scope and the
+	// owner's own rights were checked before this.
+	$report = pg_event_visitors_read($month, array('id' => (int)$owner['id'], 'role' => (int)$owner['role'], 'manage_calendars' => true), $event_id);
+
+	api_ok(array(
+		'month'  => $month['value'],
+		'kinds'  => $report['kinds'],
+		'events' => array_map(function ($line) {
+
+			return array('event_id' => $line['event_id'], 'event_name' => $line['event'], 'product_id' => $line['product_id'], 'name' => $line['kind'],
+				'sold' => $line['sold'], 'refunded' => $line['refunded'], 'people' => $line['people']);
+
+		}, $report['lines']),
+		'total'  => $report['total']
+	));
+
+}

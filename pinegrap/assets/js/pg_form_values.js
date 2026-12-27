@@ -87,7 +87,7 @@
 
     // The key of the question each form with a place for one holds.
     function questions() {
-        return forms().filter(site).map(function (form) {
+        return forms().map(function (form) {
             var key = form.querySelector('[data-pg-captcha]') ? field(form, 'captcha_validation') : null;
 
             return key ? '&' + encodeURIComponent('captcha[' + form.getAttribute('data-pg-values') + ']') + '=' + encodeURIComponent(key.value) : '';
@@ -113,8 +113,8 @@
         return Array.prototype.indexOf.call(document.getElementsByName('pg_form_drawing'), box) + 1;
     }
 
-    // The question goes into its place: the label of the answer box, which is
-    // read-only until then. The block keeps its height, and so does a label
+    // The question goes into its place: the label of the answer box, which
+    // asks for an answer from then on. The block keeps its height, and so does a label
     // that stands above its box, so nothing moves; the question then stands
     // right above the box. Only a question in place of another is told.
     function putQuestion(form, question) {
@@ -132,27 +132,34 @@
         if (block) {
             block.style.minHeight = block.getBoundingClientRect().height + 'px';
         }
-        if (box.getBoundingClientRect().top >= place.bottom - 1) {
+        if (label !== box && box.getBoundingClientRect().top >= place.bottom - 1) {
             label.style.cssText = 'display:inline-flex;align-items:flex-end;min-height:' + place.height + 'px';
         }
         if (line) {
             line.textContent = key.value ? line.getAttribute('data-pg-captcha-changed') : '';
         }
-        label.textContent = ' ' + question.question;
+        // A classic layout may ask in the box itself.
+        if (label === box) {
+            box.placeholder = question.question;
+        } else {
+            label.textContent = ' ' + question.question;
+        }
         field(form, 'captcha_correct_answer').value = question.fake;
         key.value = question.key;
         box.value = '';
-        box.readOnly = false;
+        if (box.hasAttribute('data-pg-required')) {
+            box.required = true;
+        }
 
-        // Entered before it could be typed in: entered again, so a phone
-        // brings its keys and a screen reader the question.
+        // Entered before it had a question: entered again, so a screen reader
+        // says it.
         if (document.activeElement === box) {
             box.blur();
             box.focus();
         }
     }
 
-    function fillSite(form, given) {
+    function fillOne(form, given) {
         var issued = field(form, 'pg_form_issued');
         var drawing = field(form, 'pg_form_drawing');
         var kept;
@@ -179,8 +186,8 @@
             if (box) {
                 box.value = token;
             }
-            if (token !== '' && site(form)) {
-                fillSite(form, given[form.getAttribute('data-pg-values')] || {});
+            if (token !== '') {
+                fillOne(form, given[form.getAttribute('data-pg-values')] || {});
             }
         });
     }

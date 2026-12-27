@@ -485,7 +485,7 @@ function api_bookings_slots_for($owner, $params) {
 
 		if (!isset($services[$service_id])) {
 
-			api_fail_not_found(lang('Service'));
+			api_fail_not_found((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')));
 
 		}
 

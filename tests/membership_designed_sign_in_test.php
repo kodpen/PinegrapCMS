@@ -46,7 +46,7 @@ function test_membership_page_asks_for_the_designed_sign_in_page()
 function test_membership_page_refuses_an_account_without_a_membership()
 {
 	$cases = _membership_sign_in_cases('get_page.php', 'membership');
-	$parts = explode('if (check_edit_access($folder_id) == false)', $cases[0]);
+	$parts = explode('if ($edit_access == false)', $cases[0]);
 
 	pg_assert_same(2, count($parts), 'the sign-in check comes before the membership check');
 	pg_assert_contains('if (pg_session_signed_in() == false)', $parts[0]);
@@ -91,5 +91,5 @@ function test_membership_sign_in_page_in_a_members_folder_does_not_count()
 	$start = strpos($source, 'function _pg_sw_open_widget_page_name(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 
-	pg_assert_contains("!pg_preview_as_view_access(\$row['page_folder'])) continue;", $body);
+	pg_assert_contains("!pg_preview_as_page_view_access(\$p['page_id'], \$row['page_folder'])) continue;", $body);
 }

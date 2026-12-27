@@ -638,15 +638,17 @@ function pg_market_country_form($send_to, $style = 'classic')
     $action = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software') . '/update_market.php';
     $hidden = get_token_field() . '<input type="hidden" name="send_to" value="' . h($send_to) . '">';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     if ($style === 'cart') {
-        return '<form class="pg-cart-currency pg-market-country" method="post" action="' . h($action) . '">' . $hidden
+        return '<form class="pg-cart-currency pg-market-country" method="post" action="' . h($action) . '"' . pg_form_values_mark('cart') . '>' . $hidden
             . '<label class="form-label small mb-1" for="pgMarketCountry">' . h(lang('Country')) . '</label>'
             . '<select class="form-select form-select-sm" id="pgMarketCountry" name="market_country" onchange="this.form.submit()">' . $options . '</select>'
             . '<noscript><button type="submit" class="btn btn-sm btn-outline-secondary mt-1">' . h(lang('Update')) . '</button></noscript>'
             . '</form>';
     }
 
-    return '<form action="' . h($action) . '" method="post" class="currency market_country" style="text-align: right; margin-top: 15px; margin-bottom: 15px">' . $hidden
+    return '<form action="' . h($action) . '" method="post" class="currency market_country" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>' . $hidden
         . '<label for="software_market_country">' . h(lang('Country')) . '</label> '
         . '<select name="market_country" id="software_market_country" class="software_select">' . $options . '</select> '
         . '<button type="submit" name="submit" value="Update" class="software_input_submit_small_secondary">' . h(lang('Update')) . '</button>'

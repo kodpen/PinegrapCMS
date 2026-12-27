@@ -156,7 +156,11 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_false(ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applying'), array('progress' => $progress, 'mine' => false)), '')['step'], 'only the one who applied it carries it on');
 
 	$done = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24', 'can_apply' => false, 'can_dismiss' => false), array('progress' => $progress)), '');
-	pg_assert_same('Applied · 15:24', $done['line']);
+	pg_assert_same('Applied · 15:24 · 2 could not be changed', $done['line'], 'the folded line says what was not done');
+	pg_assert_false($done['nothing']);
+	$none = ws_talk_change_card(pg_test_talk_bulk_change(array('status' => 'applied', 'decided' => '15:24'), array('progress' => array('done' => 0, 'skipped' => 42, 'failed' => 0, 'total' => 42, 'errors' => array()))), '');
+	pg_assert_same('Applied · 15:24 · nothing was changed', $none['line'], 'never plainly applied when nothing was');
+	pg_assert_true($none['nothing'], 'and no tick beside it');
 	pg_assert_same('30 changed · 8 left as they were · 2 could not be changed', $done['note']);
 	pg_assert_false($done['step']);
 
@@ -450,7 +454,7 @@ function test_assistant_cards_flow_draft()
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 

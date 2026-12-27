@@ -46,12 +46,13 @@ function assistant_own_memory_site()
 	}
 
 	$copied = array('ws_talk_read_lines', 'ws_talk_kept_since', 'ws_talk_kept_card_read', 'ws_talk_kept_before', 'ws_talk_kept_first_named', 'ws_talk_kept_titles_of',
-		'ws_ai_own_plans_since', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_mark_run', 'ws_ai_own_plans_told', 'ws_ai_own_plans_keep',
+		'ws_ai_own_plans_since', 'ws_ai_own_plans_in', 'ws_ai_own_plans_mark_read', 'ws_ai_own_plans_mark_run', 'ws_ai_own_plans_told', 'ws_ai_own_plans_keep',
 		'ws_assistant_memory_open', 'ws_assistant_memory_own_read', 'ws_assistant_memory_run', 'ws_ai_card_read_for');
 	$answers = array(
 		// The rows as the query gives them, newest first or from a line on.
 		'ws_talk_lines'            => 'return aoms_lines(func_get_arg(2), func_get_arg(3));',
 		'ws_channel_floor'         => 'return $GLOBALS["aoms"]["floor"];',
+		'ws_talk_parts_all'        => 'return array(array("talk" => 6, "first" => $GLOBALS["aoms"]["floor"] + 1, "last" => 4294967295));',
 		'ws_talk_work_file'        => 'return $GLOBALS["aoms"]["files"][(int) func_get_arg(0)] ?? array("lines" => array());',
 		'ws_talk_work_file_change' => '$id = (int) func_get_arg(0); $change = func_get_arg(1); $GLOBALS["aoms"]["files"][$id] = $change($GLOBALS["aoms"]["files"][$id] ?? array("lines" => array()));',
 		'ws_ai_own_plans_on'       => 'return false;',
@@ -65,7 +66,9 @@ function assistant_own_memory_site()
 		'ws_memory_index_rows'     => 'return array_values($GLOBALS["aoms"]["records"]);',
 		'ws_assistant_memory_reach' => 'return array("general" => false, "channel" => null, "person" => $GLOBALS["aoms"]["switch"] ? 3 : 0);',
 		'ws_ai_viewer'             => 'return array("id" => (int) func_get_arg(0));',
-		'ws_ai_card_read'          => 'return $GLOBALS["aoms"]["cards"][func_get_arg(2)] ?? null;',
+		// Others read what is asked in channel 9; a card for them has no contact value.
+		'ws_change_told_to_others' => 'return (int) func_get_arg(0)["channel_id"] === 9;',
+		'ws_ai_card_read'          => '$card = $GLOBALS["aoms"]["cards"][func_get_arg(2)] ?? null; return ($card && !empty(func_get_args()[3])) ? array("rows" => array("Email: changed")) + $card : $card;',
 	);
 	$code = '';
 
@@ -101,7 +104,7 @@ function aoms_items($sql)
 	}
 
 	return array_values(array_filter($GLOBALS['aoms']['requests'], function ($row) use ($sql) {
-		return preg_match("/message_id > '(\d+)'/", $sql, $m) ? ($row['message_id'] > (int) $m[1])
+		return preg_match("/message_id >= '(\d+)'/", $sql, $m) ? ($row['message_id'] >= (int) $m[1])
 			: (preg_match("/message_id = '(\d+)'/", $sql, $m) && ($row['message_id'] === (int) $m[1]));
 	}));
 }
@@ -275,6 +278,17 @@ function test_assistant_own_memory_lines_and_cards_of_records()
 		pg_assert_same($handle !== 'c9', $read($handle, array('channel_id' => 6)), $handle . ' in the talk itself');
 	}
 
+	// What stays in the talk is looked for in the whole card, before the
+	// contact values are left out of it.
+	$GLOBALS['aoms']['cards']['c3'] = array('rows' => array('Email: ada@example.com')) + $card;
+	$rows = function ($row) use ($talk) {
+		return aoms_ws_ai_card_read_for($row, array('id' => 3), $talk, 'c3')['rows'] ?? null;
+	};
+	pg_assert_same(array('Email: changed'), $rows($row), 'for a channel');
+	pg_assert_same(array('Email: ada@example.com'), $rows(array('channel_id' => 6)), 'in the talk itself');
+	$GLOBALS['aoms']['records'][5] = array('title' => 'ada@example.com') + $GLOBALS['aoms']['records'][4];
+	pg_assert_same(null, $rows($row), 'a title that is a contact value');
+
 	$GLOBALS['aoms']['files'][21] = array('own_memory_read' => 1);
 	pg_assert_false($read('c1', $row), 'no card once a record was read');
 }
@@ -286,7 +300,7 @@ function test_assistant_own_memory_every_reader()
 	pg_assert_contains('return ws_talk_read_lines($asker, $channel, (array) $args, $away);', pg_test_function_source('ws_talk_read_tool_run'));
 	pg_assert_contains('ws_talk_read_lines($asker, $channel, $params, $away)', pg_test_function_source('ws_api_claude_talk'));
 
-	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk') as $function) {
+	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk_open') as $function) {
 		pg_assert_same(1, preg_match('/ws_talk_channel_read\(\$row\);\s+\$away = true;/', pg_test_function_source($function)), $function);
 	}
 

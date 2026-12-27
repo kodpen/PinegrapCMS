@@ -10,6 +10,7 @@ description: Bug hunt of the boxes a flow starts and reaches people with (2026-1
 - A join box on a private channel went on starting its flow, newcomer's name and all, after the flow's owner had left the channel. `ws_flow_anchor_start()` asks the channel again (`ws_flow_join_refusal()`), as it does for a row and a mention box.
 - An event's payload over 8 KB (a table row with a long text, a long guest message) was dropped whole, so the run knew no record and every `{{trigger.*}}` was empty. It is kept whole; the queue's TEXT column bounds it.
 - A box waiting for its sending hours kept "sends at Tomorrow 09:00", read as another day after midnight, on the run view and in webhooks. Now the date (`ws_flow_hours_moment()`).
+- A box whose channel its drawer does not offer (left, archived, deleted) read as if none were chosen (join: "Any public channel"). It says the drawer's "A channel you do not read"; the "none" words are for `channel_id` 0 only (`channelMeta()`, `workspace_flow.js`).
 - Tests: `tests/workspace_flow_send_start_hunt_test.php`.
 
 ## What read clean?

@@ -192,8 +192,8 @@ function test_designer_ai_tab_list_stop_stands_beside_send()
 	$tab = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
 
 	pg_assert_contains("el.halt.hidden = !joins;", $tab, 'Stop has its own button while a line may still go');
-	pg_assert_contains("return req.agent !== 'claude';", $tab, 'Claude takes no line into its work');
-	pg_assert_contains("if (req && !takesLines(req)) {", $tab, 'Send stays Send for the others');
+	pg_assert_contains("return state.scope !== 'site';", $tab, 'words for the whole design go into no work');
+	pg_assert_contains("if (req && !takesLines()) {", $tab, 'Send stays Send for the others');
 	pg_assert_contains('if (resp.added) {', $tab, 'a line taken in draws no second request');
 }
 

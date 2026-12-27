@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+pg_widget_load('account');
 
 $liveform = new liveform('change_password');
 

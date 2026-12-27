@@ -50,6 +50,7 @@ function pg_design_ai_call_ids()
         'ai_attach_folder'    => array(),
         'ai_attach_check'     => array(),
         'ai_picture_take'     => array('file_id' => 'picture'),
+        'ai_screen'           => array(),
         'ai_status'           => array('request_id' => 'words'),
         'ai_console_result'   => array('request_id' => 'own'),
         'ai_look_check'       => array('request_id' => 'own'),

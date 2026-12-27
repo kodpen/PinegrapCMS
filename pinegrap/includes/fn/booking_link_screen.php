@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_booking_link_screen_services($services, $member)
 {
+    pg_widget_load('booking');
     $own = pg_booking_service_ids(isset($member['service_ids']) ? $member['service_ids'] : '');
     $offered = array();
 

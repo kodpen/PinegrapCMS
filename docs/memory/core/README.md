@@ -26,13 +26,13 @@ Code rules, file layout, translation, JavaScript twins and bundles, roles and ac
 - `code-editor-*`: 7 files.
 - `contact-import-*`: 6 files.
 - `contact-merge-*`: 6 files.
-- `content-translation-*`: 19 files; start at `content-translation-overview.md`.
+- `content-translation-*`: 20 files; start at `content-translation-overview.md`.
 - `email-campaign-*`: 9 files.
 - `lang-pack-*`: 9 files.
 - `mail-bounce-*`: 7 files; start at `mail-bounces.md`.
 - `mail-transport-*`: 6 files; start at `mail-transports.md`.
 - `personal-data-*`: 9 files.
-- `picture-text-*`: 29 files; start at `picture-text-overview.md`.
+- `picture-text-*`: 30 files; start at `picture-text-overview.md`.
 - `privacy-request-*`: 7 files; start at `privacy-requests.md`.
 - `social-sign-*`: 9 files.
 

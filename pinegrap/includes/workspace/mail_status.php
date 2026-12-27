@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /** The longest automatic answer, in characters. */
@@ -299,7 +300,7 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     // an account that can still sign in. The current holder sent back is no
     // change, so a since-disabled account does not block the rest of it.
     if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id'])) {
-        $person = ws_change_viewer_for_id((int) $assign);
+        $person = pg_user_id_is_keeper($assign) ? null : ws_change_viewer_for_id((int) $assign);
         $current = ((int) $assign === (int) $conversation['assignee_id']);
         $refusal = ws_mail_holder_refusal($person, ws_disabled_ids(array((int) $assign)) !== array(), is_array($person) && ws_mail_can_answer($person, $channel), $current);
 

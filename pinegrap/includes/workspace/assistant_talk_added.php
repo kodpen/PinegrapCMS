@@ -18,8 +18,8 @@
  * goes on with the lines it had, once.
  *
  * Only the asker's own lines of their own talk are taken, read with their
- * rights now; no tool and no reach comes with one. Claude and application
- * agents answer over the API and take none in: each line asks them.
+ * rights now; no tool and no reach comes with one. Claude works outside the
+ * site and asks for its lines between its steps (api_claude_added.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -156,14 +156,14 @@ function ws_talk_added_pick($rows, $message_id, $page_id = 0)
  *
  * @param array  $viewer
  * @param array  $channel   the talk
- * @param string $assistant ai | model:<id>
+ * @param string $assistant ai | claude | model:<id>
  * @param int    $message_id 0 before the line is written
  * @param int    $page_id   ws_talk_added_pick()
  * @return array|null ws_ai_requests
  */
 function ws_talk_added_open($viewer, $channel, $assistant, $message_id = 0, $page_id = 0)
 {
-    if (ws_talk_added_apart() || ((string) $assistant === 'claude') || !ws_channel_is_assistant_talk($channel)) {
+    if (ws_talk_added_apart() || !ws_channel_is_assistant_talk($channel)) {
         return null;
     }
 
@@ -181,7 +181,7 @@ function ws_talk_added_open($viewer, $channel, $assistant, $message_id = 0, $pag
  * @param array  $viewer     the line's writer
  * @param array  $channel    the talk
  * @param int    $message_id
- * @param string $assistant  ai | model:<id>
+ * @param string $assistant  ai | claude | model:<id>
  * @param int    $page_id    ws_talk_added_pick()
  * @param array  $with       node, the element selected in the Studio
  * @return int the request that has the line, 0 for none
@@ -309,32 +309,82 @@ function ws_talk_added_take($row, &$state)
         return 0;
     }
 
-    $channel = ws_channel((int) $row['channel_id']);
-    $asker = ws_ai_viewer((int) $row['requested_by']);
-
-    if (!$asker || !is_array($channel) || !ws_talk_asker_reads($asker, $channel)) {
-        return 0;
-    }
-
-    $lines = ws_talk_lines($asker, $channel, " AND id IN (" . implode(',', array_keys($waiting)) . ")
-        AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'", 'ASC', count($waiting));
-    $told = array_map('intval', array_column($lines, 'id'));
-    $gone = array_values(array_filter(array_diff(array_keys($waiting), $told), function ($id) {
-        $line = ws_message($id);
-
-        return is_array($line) && (((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $line['channel_id'])));
-    }));
+    $read = ws_talk_added_read($row, $waiting);
+    $told = $read['told'];
 
     if ($told && !ws_talk_leave_ended_by_line($row)) {
         return 0;
     }
 
+    if ((ws_talk_added_mark_taken((int) $row['id'], $told, $read['gone']) === null) || !$told) {
+        return 0;
+    }
+
+    ws_talk_added_tell($read['asker'], $read['channel'], $read['lines'], $waiting, $state);
+    $state['taken'] = array_merge($known, $told);
+
+    return count($told);
+}
+
+/**
+ * The asker's own lines among some of a request's, read with their rights
+ * now, and those deleted or from before a New conversation. A line of
+ * another channel or of anybody else is in neither.
+ *
+ * @param array   $row     ws_ai_requests
+ * @param array[] $entries ws_talk_added_of(), at least one
+ * @return array asker, channel, lines (ws_talk_lines(), oldest first), told (their ids), gone (ids)
+ */
+function ws_talk_added_read($row, $entries)
+{
+    $channel = ws_channel((int) $row['channel_id']);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $out = array('asker' => $asker, 'channel' => $channel, 'lines' => array(), 'told' => array(), 'gone' => array());
+
+    if (!$asker || !is_array($channel) || !ws_talk_asker_reads($asker, $channel)) {
+        return $out;
+    }
+
+    $out['lines'] = ws_talk_lines($asker, $channel, " AND id > '" . (int) $row['message_id'] . "' AND id IN (" . implode(',', array_keys($entries)) . ")
+        AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'", 'ASC', count($entries));
+    $out['told'] = array_map('intval', array_column($out['lines'], 'id'));
+    $out['gone'] = array_values(array_filter(array_diff(array_keys($entries), $out['told']), function ($id) {
+        $line = ws_message($id);
+
+        return is_array($line) && (((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $line['channel_id'])));
+    }));
+
+    return $out;
+}
+
+/**
+ * Marks lines taken and gone.
+ *
+ * @param int   $request_id
+ * @param int[] $told
+ * @param int[] $gone
+ * @return int[]|null the lines this call marked taken, null when the file could not be written
+ */
+function ws_talk_added_mark_taken($request_id, $told, $gone)
+{
+    $new = array();
+
+    if (!$told && !$gone) {
+        return $new;
+    }
+
     $now = time();
-    $marked = (!$told && !$gone) || ws_talk_added_change((int) $row['id'], function ($entries) use ($told, $gone, $now) {
+    $written = ws_talk_added_change($request_id, function ($entries) use ($told, $gone, $now, &$new) {
+        $new = array();
+
         foreach (array('taken' => $told, 'gone' => $gone) as $key => $ids) {
             foreach ($ids as $id) {
-                if (isset($entries[$id]) && empty($entries[$id][$key])) {
+                if (isset($entries[$id]) && empty($entries[$id][$key]) && empty($entries[$id]['late'])) {
                     $entries[$id][$key] = $now;
+
+                    if ($key === 'taken') {
+                        $new[] = (int) $id;
+                    }
                 }
             }
         }
@@ -342,14 +392,31 @@ function ws_talk_added_take($row, &$state)
         return $entries;
     });
 
-    if (!$told || !$marked) {
-        return 0;
+    return $written ? $new : null;
+}
+
+/**
+ * A request claimed again, by a run that knows nothing of the one before:
+ * the lines that one took are told anew.
+ *
+ * @param int $request_id
+ * @return void
+ */
+function ws_talk_added_again($request_id)
+{
+    if (!array_filter(array_column(ws_talk_added_of(ws_talk_work_file((int) $request_id)), 'taken'))) {
+        return;
     }
 
-    ws_talk_added_tell($asker, $channel, $lines, $waiting, $state);
-    $state['taken'] = array_merge($known, $told);
+    ws_talk_added_change((int) $request_id, function ($entries) {
+        foreach ($entries as $id => $entry) {
+            if (!$entry['late'] && !$entry['gone']) {
+                $entries[$id]['taken'] = 0;
+            }
+        }
 
-    return count($told);
+        return $entries;
+    });
 }
 
 /**
@@ -402,9 +469,10 @@ function ws_talk_added_tell($asker, $channel, $lines, $entries, &$state)
  * @param array $channel
  * @param array $message ws_message()
  * @param array $entry   node, screen_view
+ * @param bool  $routes  told to Claude: every file, with the route that reads it
  * @return string[]
  */
-function ws_talk_added_line_parts($asker, $channel, $message, $entry)
+function ws_talk_added_line_parts($asker, $channel, $message, $entry, $routes = false)
 {
     $parts = array();
     $replied = ws_talk_reply_told(ws_talk_reply_line($asker, $channel, $message));
@@ -414,10 +482,11 @@ function ws_talk_added_line_parts($asker, $channel, $message, $entry)
         $parts[] = pg_ai_data_block('replying_to', $replied);
     }
 
-    $files = ws_ai_files_to_read($message, ws_file_group_rows($message));
+    $group = ws_file_group_rows($message);
+    $files = $routes ? ws_file_group_files($message, $group) : ws_ai_files_to_read($message, $group);
 
     if ($files) {
-        $parts = array_merge($parts, ws_file_group_brief_lines($files, false));
+        $parts = array_merge($parts, ws_file_group_brief_lines($files, $routes));
     }
 
     if ((string) ($entry['node'] ?? '') !== '') {
@@ -435,7 +504,7 @@ function ws_talk_added_line_parts($asker, $channel, $message, $entry)
         }
     }
 
-    return function_exists('ws_talk_screen_view_told') ? array_merge($parts, ws_talk_screen_view_told((string) ($entry['screen_view'] ?? ''))) : $parts;
+    return function_exists('ws_talk_screen_view_told') ? array_merge($parts, ws_talk_screen_view_told((string) ($entry['screen_view'] ?? ''), !empty($entry['page']))) : $parts;
 }
 
 /**
@@ -616,7 +685,7 @@ function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
 {
     $user = pg_load_user_row((int) $asker['id']);
     // The later lines of the page go with the first one asked.
-    $joined = ws_talk_added_join($asker, $channel, (int) $line['id'], (string) $row['agent'], (int) $row['page_id'], array('node' => $entry['node']));
+    $joined = ws_talk_added_join($asker, $channel, (int) $line['id'], (string) $row['agent'], (int) $row['page_id'], array('node' => $entry['node'], 'screen_view' => $entry['screen_view']));
 
     if ($joined > 0) {
         return 'asked';
@@ -632,6 +701,8 @@ function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
         'node_id'   => $entry['node'],
         'prompt'    => (string) $line['body'],
         'tree_json' => (string) $row['design_base'],
+        // As it stood when the line was written; its frame is the line's own.
+        'screen_view' => $entry['screen_view'],
     ), array('channel_id' => (int) $channel['id'], 'message_id' => (int) $line['id']));
 
     if (!$made['ok']) {

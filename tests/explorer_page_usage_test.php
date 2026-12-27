@@ -34,7 +34,7 @@ function test_explorer_page_usage_handler_wired()
 	pg_assert_contains("case 'explorer_page_usage':\n            pg_explorer_handle_page_usage(\$type, \$request, \$user, \$folders_that_user_has_access_to);\n            break;", $explorer, 'called by its case');
 	pg_assert_contains("case 'explorer_page_usage':", $panel, 'routed by the panel action');
 	pg_assert_contains("if (!defined('PG_FUNCTIONS_DIR')) {", $handler, 'gate');
-	pg_assert_contains("pg_explorer_folder_visible(\$usage_page['page_folder'], \$folders_that_user_has_access_to) == false", $handler, 'the folder check');
+	pg_assert_contains("pg_explorer_folder_visible(pg_page_judged_folder(\$usage_page['page_id'], \$usage_page['page_folder']), \$folders_that_user_has_access_to) == false", $handler, 'the folder check');
 	pg_assert_true(in_array('explorer_page_usage', pg_page_cache_panel_sub_actions()['file_explorer']['clean'], true), 'reads only: the page cache stays');
 }
 

@@ -34,7 +34,7 @@ function test_settings_maintenance_open_switch()
 {
 	$on = pg_maintenance_settings_switch('update_backup', true, 'Back up before updating', 'The three newest are kept.');
 
-	pg_assert_contains('<input type="checkbox" class="pg-switch" value="1" checked="checked" id="update_backup" name="update_backup" aria-describedby="update_backup_help"/>', $on, 'a pg-switch posting 1 under its name');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" value="1" checked="checked" id="update_backup" name="update_backup" data-pg-feedback-in="update_backup_cell" aria-describedby="update_backup_help"/>', $on, 'a pg-switch posting 1 under its name');
 	pg_assert_contains('<label class="pg-text-2" for="update_backup">Back up before updating</label>', $on, 'its label');
 	pg_assert_contains('<p class="pg-field-help pg-text-meta fg-secondary mb-0" id="update_backup_help">The three newest are kept.</p>', $on, 'one line of help tied to it');
 

@@ -12,7 +12,7 @@ description: A side read of Pinegrap AI and model assistants (read_aside): many 
 - Each call asks the request's tools again (`ws_ai_request_tools()`) and runs through `ws_ai_permission_tool_run()`; a permission's card is told to the request.
 
 ## Who points a request to it?
-- The site, in the tool's answer (`ws_side_read_hint()`), not in the system text: `read_site` or `read_module` asked for 15 rows or more and cut, and every page a request reads by `next_cursor` (#21775: 279,000 tokens for 50 orders). It loads `read_aside` and `read_report` and names them; a sum goes to the report.
+- The site, in the tool's answer (`ws_side_read_hint()`), not in the system text: `read_site` or `read_module` asked for 15 rows or more and cut, and every page a request reads by `next_cursor` (#21775: 279,000 tokens for 50 orders). It loads `read_aside` and `read_report` and names them; a sum over a period goes to the report, one over the rows of a list is the site's own (assistant-side-read-sum.md).
 - The site never opens the read itself: the reader needs a question complete in itself, which only the model can write, and rows asked for to be shown look the same as rows to be judged.
 
 ## How many calls does it take, and who pays?

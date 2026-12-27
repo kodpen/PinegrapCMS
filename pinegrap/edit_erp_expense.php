@@ -604,7 +604,7 @@ if ($can_change && ($status === 'paid') && !$can_cash) {
                     <input type="hidden" name="id" value="' . $id . '" />
                     <input type="hidden" name="erp_action" value="cancel" />
                     <input type="text" class="form-control form-control-sm flex-grow-1" style="min-width:14rem" name="reason" maxlength="255" placeholder="' . h(lang('Why')) . '" aria-label="' . h(lang('Reason')) . '" required />
-                    <button type="submit" class="btn btn-sm btn-outline theme-danger" data-confirm-content="' . h($cancel_confirm) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel the expense') . '</button>
+                    <button type="submit" class="btn btn-sm btn-outline theme-danger" data-confirm-cancels data-confirm-content="' . h($cancel_confirm) . '"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . lang('Cancel the expense') . '</button>
                 </form>
             </div>
         </div>';

@@ -155,7 +155,7 @@ function test_event_waiting_list_wiring()
 
 	$reserve = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/reserve_calendar_event.php');
 	$waiting = strpos($reserve, "get_field_value('waiting_list')");
-	$access = strpos($reserve, 'check_view_access($folder_id)');
+	$access = strpos($reserve, 'pg_page_view_access($page_id, $folder_id)');
 	$cart = strpos($reserve, 'add_order_item(');
 	pg_assert_true(($waiting !== false) && ($access !== false) && ($access < $waiting) && ($waiting < $cart), 'the request after the page checks, before the cart');
 	pg_assert_contains('pg_stock_notify_throttled()', $reserve, 'rate limited');

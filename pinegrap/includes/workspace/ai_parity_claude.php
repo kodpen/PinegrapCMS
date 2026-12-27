@@ -116,6 +116,7 @@ function ws_ai_parity_tools()
         'read_my_plans'            => 'workspace.personal_plans.list',
         'draft_feedback'           => 'workspace.claude.requests.feedback',
         'ask_person'               => 'workspace.claude.requests.questions',
+        'ask_to_watch_screen'      => 'workspace.claude.requests.questions',
         'read_ai_allowance'        => 'workspace.ai_allowance.get',
         'draw_picture'             => 'workspace.claude.requests.picture',
         'make_video'               => 'left_out:api/api-makes-media',
@@ -157,6 +158,7 @@ function ws_ai_parity_kinds()
         'note_copy'            => 'workspace.notes.copy_mine',
         'note_word'            => 'workspace.notes.word.send',
         'channel_note'         => 'workspace.channels.notes.create',
+        'channel_message'      => 'workspace.messages.create',
         'note_group'           => 'workspace.note_groups.create',
         'plan_item'            => 'workspace.plan_items.create',
         'own_status'           => 'workspace.status.set',
@@ -207,6 +209,7 @@ function ws_ai_parity_kinds()
         'exchange_rates'       => 'store.currencies.rates',
         'erp_account'          => 'erp.accounts.create',
         'erp_quote'            => 'erp.quotes.create',
+        'erp_invoice'          => 'erp.invoices.create',
         'review_date'          => 'content_review.update',
         'page'                 => 'pages.update',
         'folder'               => 'folders.create',
@@ -254,6 +257,7 @@ function ws_ai_parity_off_mcp()
         // Its token travels in a header no MCP client sends, and a shopper's
         // consent for one does not exist yet.
         'storefront.cart.*'                           => 'api/api-storefront-cart',
+        'storefront.payment_methods'                  => 'api/api-storefront-checkout-totals',
         'storefront.checkout.*'                       => 'api/api-storefront-checkout',
         'storefront.*'                                => 'api/api-storefront-customer-token',
         'batch'                                       => 'api/api-batch-reads',

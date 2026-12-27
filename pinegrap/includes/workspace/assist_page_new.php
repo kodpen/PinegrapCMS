@@ -28,6 +28,9 @@ define('WS_ASSIST_PN_TEMPLATES_MAX', 200);
 /** Texts of the page's content the drawer shows before "and N more". */
 define('WS_ASSIST_PN_SHOWN', 6);
 
+/** Pictures a proposal puts into a new page at most. */
+define('WS_ASSIST_PN_PICTURES_MAX', 12);
+
 /**
  * Loads the designer's functions this module calls.
  */
@@ -230,6 +233,10 @@ function ws_assist_pn_kinds()
                 'words'       => array('words', array(WS_ASSIST_PT_TEXTS_MAX, WS_ASSIST_PT_TEXT_MAX), lang('The page\'s content'), ''),
                 'publish'     => array('bool', 0, lang('Publish after the draft'), ''),
             ),
+            // Pictures of the job in the template's places (assist_picture.php).
+            'job'      => array(
+                'pictures' => array('page_pictures', WS_ASSIST_PN_PICTURES_MAX, lang('Pictures'), ''),
+            ),
             // The page goes to the Recycle Bin like any page.
             'create_reversible' => true,
         ),
@@ -426,6 +433,14 @@ function ws_assist_pn_check($viewer, $type, $action, $record, $values)
         return lang('A text of this change is no longer on the template page. Ask the assistant again.');
     }
 
+    if (!empty($values['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+        if (array_diff_key((array) $values['pictures'], ws_assist_picture_places(pg_design_ai_tree($template['tree_json'])))) {
+            return lang('A picture of this change has no place on the template page any more. Ask the assistant again.');
+        }
+    }
+
     if (!pg_folder_edit_access((int) ($values['folder'] ?? 0), $viewer['id'], $viewer['role'])) {
         return lang('You may not add pages to this folder.');
     }
@@ -536,6 +551,15 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
         unset($slot);
     }
 
+    if (!empty($values['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $tree = ws_assist_picture_placed($tree, $values['pictures'], (array) ($values['words'] ?? array()));
+
+        if ($tree === null) {
+            return $fail(lang('A picture of this change has no place on the template page any more. Ask the assistant again.'));
+        }
+    }
+
     $block = null;
 
     if ((int) ($values['form'] ?? 0) > 0) {
@@ -582,7 +606,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     $lent = !isset($_SESSION['sessionusername']);
 
     if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+        $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
     $saved = pg_designer_save_page((int) $template['style_id'], ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean)), $viewer);
@@ -753,6 +777,7 @@ function ws_assist_pn_tool($changes)
             'description' => array('type' => 'string', 'description' => 'The meta description, at most 160 characters.'),
             'folder'      => array('type' => 'integer', 'description' => 'The folder id the page is published to; the template\'s when left out.'),
             'texts'       => array('type' => 'object', 'description' => 'Text place key => the words for it. A place left out keeps the template\'s words.'),
+            'pictures'    => array('type' => 'object', 'description' => 'Picture place key => a picture made in this job (m1) or a photo {source, id}. A place left out keeps the template\'s.'),
             'form'        => array('type' => 'integer', 'description' => 'The page id of a form the page shows, such as one proposed with propose_form and made.'),
             'publish'     => array('type' => 'boolean', 'description' => 'Publish the page after the draft, only where the job may publish.'),
             'reason'      => array('type' => 'string', 'description' => 'One line on why.'),
@@ -824,6 +849,10 @@ function ws_assist_pn_tool_args($args, $config, $places, $folder, $reach)
 
     $values += array('folder' => $folder, 'template' => (int) $config['template'], 'words' => $texts);
 
+    if (!empty($args['pictures'])) {
+        $values['pictures'] = $args['pictures'];
+    }
+
     if ((int) ($args['form'] ?? 0) > 0) {
         $values['form'] = (int) $args['form'];
     }
@@ -876,7 +905,22 @@ function ws_assist_pn_tool_run($row, &$state, $args)
     $calls = ws_assist_pn_tool_args((array) $args, $config, ws_assist_pn_places(pg_design_ai_tree($template['tree_json'])), $start, $reach);
 
     if (isset($calls['error']) || isset($calls['places'])) {
-        return $calls;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $places = isset($calls['places']) ? ws_assist_picture_places(pg_design_ai_tree($template['tree_json'])) : array();
+
+        // Its pictures, by what they show now.
+        return $calls + ($places ? array('picture_places' => $places) : array());
+    }
+
+    // A key that is no picture place is told before anything is proposed.
+    if (!empty($args['pictures'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $given = ws_assist_picture_parts($args['pictures'], 'places');
+        $places = ws_assist_picture_places(pg_design_ai_tree($template['tree_json']));
+
+        if (($given === null) || array_diff_key($given, $places)) {
+            return array('error' => 'pictures: give an object of picture place => picture. ' . ($places ? 'The template\'s picture places are: ' . implode(', ', array_keys($places)) . '.' : 'The template has no picture place.') . ' Nothing was proposed.');
+        }
     }
 
     $form = (int) ($args['form'] ?? 0);
@@ -977,6 +1021,12 @@ function ws_assist_pn_diff_html($data, $change, $names, $url)
             $content .= '<p class="ws-diff-line">' . h(lang('Form') . ' · ' . $names['form']) . '</p>';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+            $content .= ws_assist_picture_list_html($sides['to']);
+        }
+
         $info = '<p class="ws-diff-line">' . h(lang('Template:')) . ' <strong>' . h((string) ($names['template'] ?? '')) . '</strong> <span class="pg-text-meta">' . h(lang('(copied from the chosen template)')) . '</span></p>'
             . '<p class="ws-diff-line">' . h(lang('Title:') . ' ' . $title) . '</p>'
             . '<div class="ws-diff-pane" data-field="description"><p class="ws-diff-line" data-ws-diff-shown>' . h(lang('Meta description:') . ' ' . (($description === '') ? lang('(empty)') : lang(array('string' => '{var:1} character{suffix:1}', 'vars' => mb_strlen($description), 'suffix' => (mb_strlen($description) === 1) ? '' : 's')))) . '</p>'
@@ -1073,4 +1123,67 @@ function ws_assist_pn_diff($data)
     $url = is_array($page) ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_page_edit_url($page) : '';
 
     return ws_assist_pn_diff_html($data, $change, $names, $url);
+}
+
+/**
+ * The picture places of a template: its pictures by their node, each with
+ * its alternative text. One that shows a record's own picture is none. Pure.
+ *
+ * @param array $tree pg_design_ai_tree()
+ * @return array node id => alternative text
+ */
+function ws_assist_picture_places($tree)
+{
+    ws_assist_pn_load();
+    $nodes = array();
+    $out = array();
+    _pg_dai_collect($tree, $nodes);
+
+    foreach ($nodes as $id => $node) {
+        if (_pg_dai_owns_attr($node, 'src') && empty($node['props']['_bindings']['src'])) {
+            $alt = $node['props']['alt'] ?? '';
+            $out[(string) $id] = is_scalar($alt) ? trim((string) $alt) : '';
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The tree of a new page with its pictures in their places: the address, the
+ * alternative text and, where the place names a size, the picture's own.
+ * Pure but for the designer's tree functions.
+ *
+ * @param array $tree
+ * @param array $pictures node id => url, alt, width, height
+ * @param array $words    "<node id>:<field>" => the words the change gives
+ * @return array|null null when a place is no longer on the template
+ */
+function ws_assist_picture_placed($tree, $pictures, $words = array())
+{
+    ws_assist_pn_load();
+    $index = pg_design_ai_index($tree);
+    $places = ws_assist_picture_places($tree);
+
+    foreach ((array) $pictures as $id => $picture) {
+        if (!isset($index[$id], $places[$id]) || !is_array($picture) || ((string) ($picture['url'] ?? '') === '')) {
+            return null;
+        }
+
+        $slot = &_pg_dai_at($tree, $index[$id]);
+        $slot['props']['src'] = (string) $picture['url'];
+        // Words the change gives for the place stay.
+        $slot['props']['alt'] = isset($words[$id . ':alt']) ? (string) $words[$id . ':alt'] : (string) ($picture['alt'] ?? '');
+        unset($slot['props']['srcset'], $slot['props']['sizes']);
+
+        foreach (array('width', 'height') as $side) {
+            if (is_numeric($slot['props'][$side] ?? null) && ((int) ($picture[$side] ?? 0) > 0)) {
+                $slot['props'][$side] = (string) (int) $picture[$side];
+            }
+        }
+
+        unset($slot);
+    }
+
+    return $tree;
 }

@@ -27,6 +27,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
 /** The largest file GET /workspace/messages/{id}/file/content hands out as JSON. */
 define('WS_API_FILE_CONTENT_MAX', 1048576);
 
+/** What the three reads of a message's file say of a talk with Claude (api_claude_talk_files.php). */
+define('WS_API_CLAUDE_TALK_FILE_TEXT', 'A file a person sends in their own talk with Claude is read by Claude for the request it has claimed there, named with ?request=; the talk\'s other limits hold for its files too.');
+
 /**
  * The reader behind the current application: its owner. A read by Claude's
  * own key is one for the answer it writes (ws_api_claude_reader()).
@@ -35,18 +38,29 @@ define('WS_API_FILE_CONTENT_MAX', 1048576);
  */
 function ws_api_viewer()
 {
-    static $viewer = null;
+    static $viewers = array();
 
-    if ($viewer === null) {
-        $app = api_current_app();
+    // By person: a write of Claude's is rehearsed as the one who asked
+    // (ws_api_claude_asker_stop()).
+    $owner = (array) (api_current_app()['owner'] ?? array());
+    $key = (int) ($owner['id'] ?? 0);
+
+    if (!isset($viewers[$key])) {
         // Records are named by the application's scopes, not by its owner's
         // rights alone (change_scopes.php).
-        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
+        $viewers[$key] = ws_api_reader(ws_viewer($owner));
     }
+
+    $viewer = $viewers[$key];
 
     if (!$viewer['member']) {
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
     }
+
+    // A job's read of tasks is held to what the application's owner sees too
+    // (ws_assist_api_as_person()).
+    $both = api_current_app()['both'] ?? null;
+    $viewer = $both ? ws_viewer_with($both, $viewer) : $viewer;
 
     return ws_api_claude_reader($viewer);
 }
@@ -1628,17 +1642,7 @@ function ws_api_message_schema()
         'table_card'     => 'WorkspaceMessageTableCard?',
         'checks'         => 'WorkspaceMessageCheck[]',
         'mail'           => 'WorkspaceMessageMail?',
-        'forwards'       => array(array(
-            'source_message_id'   => 'integer?',
-            'source_channel_id'   => 'integer?',
-            'source_channel_name' => 'string?',
-            'can_open'            => 'boolean',
-            'sender'              => 'WorkspaceMessageSender?',
-            'outside'             => 'boolean',
-            'text'                => 'string',
-            'file_name'           => 'string',
-            'created_at'          => 'datetime?',
-        )),
+        'forwards'       => array(ws_api_message_forward_schema()),
         'via'         => 'WorkspaceMessageVia?',
         'link_preview'   => 'WorkspaceMessageLinkPreview?',
         'feedback'       => 'WorkspaceMessageFeedback?',
@@ -1939,6 +1943,9 @@ function ws_api_message_forwards_map($viewer, $message_ids)
         return array();
     }
 
+    // The copy of a change's decision names its record as the decision does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $rows = isset($viewer['record_scopes']) ? ws_forward_told_as_read($viewer, $rows) : $rows;
     $tokens = array();
     $senders = array();
     $sources = array();
@@ -1981,15 +1988,6 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
-        // The copy of a change's decision names its record as the decision does.
-        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
-        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
-
-        if ($read[0] !== $read[1]) {
-            $words['text'] = $read[1];
-            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
-        }
-
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2035,6 +2033,22 @@ function ws_api_message_forward_item($row, $channel, $alive, $sender, $text)
         'text'                => (string) $text,
         'file_name'           => (string) $row['file_name'],
         'created_at'          => api_time($row['source_created_at']),
+    );
+}
+
+// What ws_api_message_forward_item() returns.
+function ws_api_message_forward_schema()
+{
+    return array(
+        'source_message_id'   => 'integer?',
+        'source_channel_id'   => 'integer?',
+        'source_channel_name' => 'string?',
+        'can_open'            => 'boolean',
+        'sender'              => 'WorkspaceMessageSender?',
+        'outside'             => 'boolean',
+        'text'                => 'string',
+        'file_name'           => 'string',
+        'created_at'          => 'datetime?',
     );
 }
 
@@ -2179,7 +2193,7 @@ function ws_api_poll_schema()
     );
 }
 
-function ws_api_channel_or_404($viewer, $id)
+function ws_api_channel_or_404($viewer, $id, $what = '')
 {
     $channel = ws_channel((int) $id);
 
@@ -2191,17 +2205,28 @@ function ws_api_channel_or_404($viewer, $id)
     // the same way, only in a route that opened the talk's reads.
     if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || (ws_channel_is_assistant_talk($channel) && !ws_talk_api_reach())
         || !ws_can_read_channel($viewer, $channel)) {
-        api_fail_not_found(lang('Channel'));
+        api_fail_not_found($what ?: lang('Channel'));
     }
 
     // The application Claude works through reads only where Claude may be
     // asked: a private channel's words leave the site only when its people
     // allowed it.
+    ws_api_claude_channel_stop($channel);
+
+    return $channel;
+}
+
+/**
+ * Stops the application Claude works through at a channel Claude may not be
+ * asked in (403).
+ *
+ * @param array $channel
+ */
+function ws_api_claude_channel_stop($channel)
+{
     if (ws_api_is_claude() && !ws_claude_channel_allowed($channel)) {
         api_fail(403, 'forbidden', lang('Claude may not be asked in this channel.'));
     }
-
-    return $channel;
 }
 
 function ws_api_messages_list($params)
@@ -2428,7 +2453,7 @@ function ws_api_messages_forward($params)
             api_fail(403, 'forbidden', $checked['error']);
         }
 
-        api_fail_validation($checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
+        api_fail_validation((($checked['field'] === 'text') ? '' : ws_api_claude_request_missing()) ?: $checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
     }
 
     // The channel the messages come from is read under the same rules as
@@ -2912,22 +2937,33 @@ function ws_api_voice_message_refuse($refused)
  * The message whose file the caller may fetch, with the file's local path,
  * or a 404: a message of a channel the owner reads (and, for the
  * application Claude works through, one where Claude may be asked) that
- * carries a file and is not deleted.
+ * carries a file and is not deleted. A read opens a file of a talk with
+ * Claude too, for the request Claude has claimed there.
  *
  * @param array $viewer
- * @param int   $id message id
+ * @param int   $id   message id
+ * @param bool  $read the caller only reads the file
  * @return array message, path
  */
-function ws_api_message_file_or_404($viewer, $id)
+function ws_api_message_file_or_404($viewer, $id, $read = false)
 {
     $message = ws_message((int) $id);
+    $channel = $message ? ws_channel($message['channel_id']) : null;
+    $asked = $read && !empty($viewer['answers_in']['claude']) && ws_channel_is_assistant_talk($channel);
 
-    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
+    if ($asked) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk_files.php');
+    }
+
+    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0)
+        || !($asked ? ws_api_claude_talk_file_open($viewer, $message, $channel) : ws_can_read_channel($viewer, $channel))) {
         api_fail_not_found(lang('File'));
     }
 
     // The limits of the application Claude works through.
-    ws_api_channel_or_404($viewer, $message['channel_id']);
+    if (!$asked) {
+        ws_api_channel_or_404($viewer, $message['channel_id']);
+    }
 
     $stored = basename((string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'"));
 
@@ -2945,7 +2981,7 @@ function ws_api_files_get($params)
 {
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
-    $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
+    $found = ws_api_message_file_or_404($viewer, (int) $params['id'], true);
     $message = $found['message'];
     $path = $found['path'];
 
@@ -2980,7 +3016,7 @@ function ws_api_files_content($params)
 {
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
-    $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
+    $found = ws_api_message_file_or_404($viewer, (int) $params['id'], true);
     $size = @filesize($found['path']);
 
     if (!ws_api_file_content_fits($size)) {
@@ -3039,6 +3075,8 @@ function ws_api_messages_react($params)
     if (!$message || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
         api_fail_not_found(lang('Message'));
     }
+
+    ws_api_claude_channel_stop(ws_channel($message['channel_id']));
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
     $app_id = ws_api_writer_app_id();
@@ -5784,7 +5822,7 @@ function ws_api_approval_or_404($viewer, $id)
     }
 
     // The channel it is in decides who reads it, as for its messages.
-    ws_api_channel_or_404($viewer, $approval['channel_id']);
+    ws_api_channel_or_404($viewer, $approval['channel_id'], lang('Approval request'));
 
     $message = ws_message($approval['message_id']);
 
@@ -6331,6 +6369,7 @@ function ws_api_tasks_list($params)
         }
     }
 
+    $filters['seen_sql'] = ws_api_tasks_both_sql($viewer);
     $more = null;
     $out = ws_api_tasks_present($viewer, array_column(ws_tasks_list($viewer, $filters, $more), 'id'));
 
@@ -7918,6 +7957,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        foreach (ws_erp_payment_told($fields) as $item) {
+            $out[] = array('name' => $item['name'], 'label' => $item['label'], 'from_shown' => null, 'to_shown' => $item['to']);
+        }
+
+        return $out;
+    }
+
     // Many tasks or plan items (bulk_work.php): a row each, one that is not
     // proposed or was not written with the reason.
     if (ws_bulk_work_is($fields)) {
@@ -8047,6 +8097,7 @@ function ws_api_change_present($row, $entry, $people)
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
         'error'               => (string) ($entry['error'] ?? $row['error']),
+        'left_to_do'          => (!empty($entry['found']['owed']) && empty($entry['hidden'])) ? $entry['found']['lines'] : array(),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
@@ -8083,6 +8134,7 @@ function ws_api_change_schema()
         'fields'              => array(array('name' => 'string', 'label' => 'string', 'from_shown' => 'string?', 'to_shown' => 'string?')),
         'reason'              => 'string',
         'error'               => 'string',
+        'left_to_do'          => 'string[]',
         'requested_by'        => 'WorkspacePerson?',
         'decided_by'          => 'WorkspacePerson?',
         'decided_at'          => 'datetime?',
@@ -8154,6 +8206,30 @@ function ws_api_changes_present($viewer, $rows)
     }
 
     return $out;
+}
+
+/**
+ * For a reader held to what a second person sees as well (ws_viewer_with()),
+ * the tasks both see, asked in the query: a row left out afterwards would
+ * show in the pages' gaps and in the place the next one starts from. Empty
+ * for any other reader.
+ *
+ * @param array $viewer
+ * @return string[] conditions on ws_tasks t
+ */
+function ws_api_tasks_both_sql($viewer)
+{
+    if (!isset($viewer['both'])) {
+        return array();
+    }
+
+    $own = (int) $viewer['both']['channel'];
+    $second = ws_api_task_seen_sql($viewer['both']['viewer'], 't');
+
+    return array(
+        ws_api_task_seen_sql(array_diff_key($viewer, array('both' => 1)), 't'),
+        ($own > 0) ? '(' . $second . " OR t.channel_id = '" . $own . "')" : $second,
+    );
 }
 
 /**

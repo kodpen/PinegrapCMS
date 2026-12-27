@@ -13,6 +13,7 @@ module: file_open, file_copy_gate
 - The doors use `pg_files_refused_ids($ids, $person)` and `pg_file_refused($id, $person)`. Ask a whole selection or folder at once: what the database knows is read once a kind for 500 files (11 queries), never a file at a time.
 - It needs nothing of `functions.php`, as `get_file.php` never loads it. A page's view of a form's own upload is judged for the request's own person alone, of a message's file for anybody ([[message-file-readers]]).
 - `pg_file_open_to_everyone()` (`includes/fn/seo.php`) still answers for og:image and feeds, an anonymous visitor's case only.
+- A picture's copy in a language of the site (`file_translation`) opens as its source does (`language-copy-asks-its-source.md`).
 
 ## Which doors ask?
 - File Manager: paste and Duplicate, folder copy, Compress and Extract, Prepare WebP, the file window's text, the Office preview and its .xlsx copy.

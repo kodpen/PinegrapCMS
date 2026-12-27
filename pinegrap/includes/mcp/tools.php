@@ -482,6 +482,16 @@ function pg_mcp_arguments($route, $arguments) {
 
 		}
 
+		// Claude's own key names the request it reads the site's records for
+		// (ws_api_claude_asker_reads()); no tool lists it.
+		if (($name === 'request') && !isset($where['request']) && function_exists('ws_api_is_claude') && ws_api_is_claude()) {
+
+			$split['input']['request'] = $value;
+
+			continue;
+
+		}
+
 		$in = isset($where[$name]) ? $where[$name] : 'body';
 
 		if ($in === 'path') {
@@ -1077,6 +1087,13 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 	api_job_scope($route, $values);
 
 	api_route_load($route);
+
+	// As the router: a write of Claude's needs the asker's right as well.
+	if (function_exists('ws_api_claude_asker_stop')) {
+
+		ws_api_claude_asker_stop($route, $values);
+
+	}
 
 	call_user_func($route['handler'], $values);
 

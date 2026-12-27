@@ -458,7 +458,7 @@ if ($booking_id === 0) {
                             </div>
                             <div class="col-12 md:col-6">
                                 <div class="form-field">
-                                    <label class="form-label" for="choice_service">' . h(lang('Service')) . '</label>
+                                    <label class="form-label" for="choice_service">' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</label>
                                     <select class="form-control" id="choice_service" name="service_id">' . $service_options . '</select>
                                 </div>
                             </div>
@@ -743,7 +743,7 @@ $link_button = pg_booking_link_again_open($booking, pg_booking_key(), $booking_n
 
 $facts = array(
     lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
-    lang('Service') => h($service_name),
+    (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')) => h($service_name),
     lang('Staff')   => h($staff_name) . (($staff_state !== '') ? '<div class="small fg-secondary">' . h($staff_state) . '</div>' : ''),
     lang('Source')  => h(pg_booking_agenda_source_label($booking['source'])),
     lang('Created') => h(pg_booking_agenda_time($booking['created_at'], true)),

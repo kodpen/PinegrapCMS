@@ -348,9 +348,11 @@ function ws_change_fields_misread($changes)
  * @param string $action
  * @param array  $list      name, from, to (ws_changes_input())
  * @param int    $record_id
- * @return array[] field, label, from (an update's), to
+ * @param bool   $others others read the answer (ws_change_told_to_others())
+ * @return array[] field, label, from (an update's), to; neither for a contact
+ *                 value others would read
  */
-function ws_change_card_told($type, $action, $list, $record_id = 0)
+function ws_change_card_told($type, $action, $list, $record_id = 0, $others = false)
 {
     $kind = ws_change_types()[$type] ?? null;
     $out = array();
@@ -359,8 +361,18 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         return $out;
     }
 
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        return array_map(function ($row) {
+            return array('field' => $row['name'], 'label' => $row['label'], 'to' => $row['to']);
+        }, ws_erp_payment_told($list));
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $form_id = ws_change_is_submission($type) ? ws_change_form_id_of(array('record_id' => $record_id), array_column((array) $list, 'to', 'name')) : 0;
 
     foreach (array_slice(array_values((array) $list), 0, WS_CHANGE_TOLD_FIELDS) as $item) {
@@ -372,12 +384,23 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         }
 
         if ((string) ($item['seen']['to'] ?? '') !== '') {
-            $out[] = array('field' => 'reply_to', 'label' => lang('To'), 'to' => (string) $item['seen']['to']);
+            $out[] = array('field' => 'reply_to', 'label' => lang('To')) + ($others ? array() : array('to' => (string) $item['seen']['to']));
         }
 
         // A submission's answers by their labels, as its card's rows.
         if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
+            $held = array();
+
+            foreach ($others ? ws_contact_answers($form_id, array($item['from'] ?? array(), $item['to'] ?? array())) : array() as $contact) {
+                $held[] = ws_change_answer_label(ws_change_form_known($form_id)['fields'][$contact]['label'] ?? '', $contact);
+            }
+
             foreach (ws_change_answer_rows((string) $action, $item, $form_id, WS_CHANGE_TOLD_VALUE) as $answer) {
+                if (in_array($answer['label'], $held, true)) {
+                    $out[] = array('field' => $name, 'label' => $answer['label']);
+                    continue;
+                }
+
                 $out[] = array('field' => $name, 'label' => $answer['label']) + (($action === 'update') ? array('from' => $answer['from']) : array()) + array('to' => $answer['to']);
             }
 
@@ -397,6 +420,11 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
         $row['to'] = empty($item['new'])
             ? $shown['to']
             : 'new:' . implode(', new:', (array) $item['new']);
+
+        if ($others && ws_contact_value_told($type, $name, array($row['from'] ?? '', $row['to']))) {
+            unset($row['from'], $row['to']);
+        }
+
         $out[] = $row;
     }
 
@@ -434,9 +462,10 @@ function ws_change_fields_typed($type, $fields)
  * @param array $bulk   as proposed
  * @param array $spec   ws_bulk_input()
  * @param array $sample ws_bulk_input()
+ * @param bool  $others others read the answer (ws_change_told_to_others())
  * @return array card, words; empty where the card names no field
  */
-function ws_change_bulk_told($bulk, $spec, $sample)
+function ws_change_bulk_told($bulk, $spec, $sample, $others = false)
 {
     $type = (string) ($bulk['type'] ?? '');
     $kind = ws_change_types()[$type] ?? array('fields' => array());
@@ -463,11 +492,27 @@ function ws_change_bulk_told($bulk, $spec, $sample)
 
     $rows = array();
 
+    $held = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
     foreach (array_slice(array_values((array) $sample), 0, 3) as $row) {
-        $rows[] = array('name' => (string) ($row['label'] ?? ''), 'from' => (string) ($row['from'] ?? ''), 'to' => (string) ($row['to'] ?? ''));
+        $told = array('name' => (string) ($row['label'] ?? ''), 'from' => (string) ($row['from'] ?? ''), 'to' => (string) ($row['to'] ?? ''));
+
+        if ($others && ws_contact_value_told($type, (string) ($spec['field'] ?? ''), array($told['from'], $told['to']))) {
+            unset($told['from'], $told['to']);
+            $held = true;
+        }
+
+        // A record without a name is called by its address or number.
+        if ($others && ws_contact_value_in($told['name'], !in_array($type, array('contact', 'erp_account', 'user', 'booking'), true))) {
+            $told['name'] = '#' . (int) ($row['id'] ?? 0);
+            $held = true;
+        }
+
+        $rows[] = $told;
     }
 
-    return array('card' => array('fields' => $fields, 'first' => $rows), 'words' => ws_change_card_told_note());
+    return array('card' => array('fields' => $fields, 'first' => $rows), 'words' => ws_change_card_told_note(array(), $held));
 }
 
 /**
@@ -477,18 +522,19 @@ function ws_change_bulk_told($bulk, $spec, $sample)
  * @param array[] $rows ws_changes_input() rows
  * @param bool    $by_us told to Pinegrap AI; an application reads the address
  *                       a mail goes to masked, as its reply to a submission
+ * @param bool    $others others read the answer (ws_change_told_to_others())
  * @return array[] type, action, id, fields; on, a chain's step on a record
  *                 an earlier step makes
  */
-function ws_change_cards_fields_told($rows, $by_us = false)
+function ws_change_cards_fields_told($rows, $by_us = false, $others = false)
 {
     $out = array();
 
     foreach ((array) $rows as $row) {
-        $told = ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']);
+        $told = ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id'], $others);
 
         foreach ($by_us ? array() : $told as $at => $field) {
-            if ($field['field'] === 'reply_to') {
+            if (($field['field'] === 'reply_to') && isset($field['to'])) {
                 $told[$at]['to'] = pg_comments_mask_email($field['to']);
             }
         }
@@ -529,59 +575,35 @@ function ws_change_card_row_told($type, $name, $text)
 }
 
 /**
- * The rows of a card as one request may hear them: where others read the
- * answer the address a mail goes to is left out. The card itself draws it for
- * each reader by their right.
+ * Whether others than the person who asked read the answer of a request: its
+ * tools name the fields a change writes and leave the contact values to the
+ * card, which draws them for who may see them (contact_values.php).
  *
- * @param array   $row  ws_ai_requests row
- * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told()
- * @return array[] the recipient's row without "to" where it is left out
+ * @param array $row ws_ai_requests row
+ * @return bool
  */
-function ws_change_card_told_there($row, $card)
+function ws_change_told_to_others($row)
 {
-    if (!in_array('reply_to', ws_change_card_told_names($card), true)) {
-        return $card;
-    }
-
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    return ws_ai_answer_place($row)['alone'] ? $card : ws_change_card_told_unnamed($card);
-}
-
-/**
- * The rows of a card without the address its mail goes to. Pure.
- *
- * @param array[] $card
- * @return array[]
- */
-function ws_change_card_told_unnamed($card)
-{
-    foreach ($card as $at => $row) {
-        if (isset($row['fields'])) {
-            $card[$at]['fields'] = ws_change_card_told_unnamed($row['fields']);
-        } elseif (($row['field'] ?? '') === 'reply_to') {
-            unset($card[$at]['to']);
-        }
-    }
-
-    return $card;
+    return !ws_ai_answer_place($row)['alone'];
 }
 
 /**
  * The fields a card's rows name, a chain's steps after one another; only
- * those told with a value when asked so. Pure.
+ * those told with a value, or only those without one, when asked so. Pure.
  *
- * @param array[] $card
- * @param bool    $valued
+ * @param array[]   $card
+ * @param bool|null $valued
  * @return string[]
  */
-function ws_change_card_told_names($card, $valued = false)
+function ws_change_card_told_names($card, $valued = null)
 {
     $names = array();
 
     foreach ((array) $card as $row) {
         foreach ($row['fields'] ?? array($row) as $field) {
-            if (!$valued || isset($field['to'])) {
+            if (($valued === null) || ($valued === isset($field['to']))) {
                 $names[] = (string) ($field['field'] ?? '');
             }
         }
@@ -591,22 +613,27 @@ function ws_change_card_told_names($card, $valued = false)
 }
 
 /**
- * What an assistant is told beside the fields of a card. A recipient told
- * without its address is not to be named at all.
+ * What an assistant is told beside the fields of a card. A field told
+ * without its value is a contact value others would read.
  *
- * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told(),
- *                      through ws_change_card_told_there()
+ * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told()
+ * @param bool    $held a value is left out where $card does not show it
  * @return string
  */
-function ws_change_card_told_note($card = array())
+function ws_change_card_told_note($card = array(), $held = false)
 {
-    $mail = '';
+    $without = ws_change_card_told_names($card, false);
+    $says = '';
 
     if (in_array('reply_to', ws_change_card_told_names($card, true), true)) {
-        $mail = ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.';
-    } elseif (in_array('reply_to', ws_change_card_told_names($card), true)) {
-        $mail = ' Others read this answer too: say that the mail goes to the address of the submission and that the card shows it under ' . lang('To') . '. Write no address, telephone number or account, even where you read one.';
+        $says = ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.';
+    } elseif (in_array('reply_to', $without, true)) {
+        $says = ' Say that the mail goes to the address of the submission and that the card shows it under ' . lang('To') . '.';
     }
 
-    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.' . $mail;
+    if ($held || $without) {
+        $says .= ' Others read this answer too: of a field given here without its value say only that it changes, the card shows the value to who may see it. Write no address, telephone number, identity or tax number and no account, even where you read one.';
+    }
+
+    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.' . $says;
 }

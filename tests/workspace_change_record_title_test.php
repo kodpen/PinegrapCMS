@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
@@ -44,7 +45,7 @@ function _workspace_change_record_title_run($script)
 
 	$own = '';
 
-	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of') as $name) {
+	foreach (array('ws_change_chain_meta', 'ws_change_chain_entries', 'ws_change_chain_state', 'ws_change_chain_later_rest', 'ws_change_chain_steps', 'ws_changes_map', 'ws_change_field', 'ws_change_record_name', 'ws_change_name_text', 'ws_change_bool_words', 'ws_ai_agenda_form_page', 'ws_ai_agenda_form_name', 'ws_form_ref_name', 'ws_ai_new_called', 'pg_product_attribute_title', 'ws_change_plain_text', 'ws_assist_diff_lines', 'ws_assist_diff_untag', 'ws_change_is_item', 'ws_change_moves', 'ws_change_name_value', 'ws_change_bin_of', 'ws_contact_value_called') as $name) {
 		$own .= pg_test_function_source($name) . "\n";
 	}
 
@@ -70,13 +71,13 @@ $pdo = pg_test_sqlite();
 foreach (array(
 	"CREATE TABLE page (page_id INT, page_folder INT, page_name TEXT)",
 	"CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)",
-	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, rss_field TEXT, office_use_only INT, sort_order INT)",
+	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, rss_field TEXT, office_use_only INT, sort_order INT, type TEXT DEFAULT '', contact_field TEXT DEFAULT '')",
 	"CREATE TABLE forms (id INT, page_id INT, reference_code TEXT)",
 	"CREATE TABLE product_attributes (id INT, name TEXT, label TEXT)",
 	"CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT DEFAULT 5, record_type TEXT, action TEXT, record_id INT, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0, chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)",
 	"INSERT INTO page VALUES (7, 1, 'blog-form'), (8, 1, 'ask-us')",
 	"INSERT INTO custom_form_pages VALUES (7, 'Blog'), (8, '')",
-	"INSERT INTO form_fields VALUES (1, 7, 'body', '<b>Post text</b>:', '', 0, 2), (2, 7, 'title', 'Heading:', 'title', 0, 1), (3, 7, 'cat', '', '', 0, 3), (4, 8, 'secret', 'Score', 'title', 1, 1)",
+	"INSERT INTO form_fields (id, page_id, name, label, rss_field, office_use_only, sort_order) VALUES (1, 7, 'body', '<b>Post text</b>:', '', 0, 2), (2, 7, 'title', 'Heading:', 'title', 0, 1), (3, 7, 'cat', '', '', 0, 3), (4, 8, 'secret', 'Score', 'title', 1, 1)",
 	"INSERT INTO forms VALUES (12, 7, 'QWERTY12')",
 	"INSERT INTO product_attributes VALUES (3, 'tshirt-size', 'Size:'), (4, 'plain', '')",
 ) as $sql) { $pdo->exec($sql); }
@@ -104,7 +105,7 @@ function ws_ai_bk_card() { return array('rows' => array(), 'warning' => ''); }
 function ws_change_show($type, $name, $value) { return is_bool($value) ? ws_change_bool_words($type, $name)[$value ? 0 : 1] : (string) $value; }
 function ws_change_item_show($type, $item) { return ws_change_show($type, $item['name'], $item['to']); }
 foreach (array('ws_agent_undo_kinds', 'ws_ai_cn_card_rows', 'ws_change_form_sender_rows', 'ws_people', 'ws_refs_resolve', 'ws_tokens') as $name) { eval('function ' . $name . '() { return array(); }'); }
-foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label', 'ws_change_reader_name') as $name) { eval('function ' . $name . '() { return ""; }'); }
+foreach (array('ws_change_points_to', 'ws_ai_tw_warning', 'ws_ai_nk_message_warning', 'ws_ai_setting_renamed', 'ws_plain_text', 'ws_assist_up_change_label', 'ws_change_reader_name') as $name) { eval('function ' . $name . '() { return ""; }'); }
 function ws_change_form_complete_warning($action) { return 'warned ' . $action; }
 function ws_change_cards_told($rows, $out) { return $out; }
 function ws_after_look_told($user_id, $rows, $out) { return $out; }

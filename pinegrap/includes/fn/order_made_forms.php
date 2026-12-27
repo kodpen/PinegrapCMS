@@ -34,6 +34,18 @@ function pg_order_made_forms_ready()
 }
 
 /**
+ * How many records one line made.
+ *
+ * @param int $order_item_id
+ * @return int
+ */
+function pg_order_made_forms_count($order_item_id)
+{
+    return pg_order_made_forms_ready()
+        ? (int) db_value("SELECT COUNT(*) FROM forms WHERE made_by_order_item_id = '" . (int) $order_item_id . "'") : 0;
+}
+
+/**
  * The records the lines of one order made, in one read, that a person may
  * open: every one from the manager role up; below it, with the right to
  * manage forms, those of a form in a folder the person may edit, as Edit
@@ -63,7 +75,7 @@ function pg_order_made_forms($order_id, array $viewer)
     $lines = array();
 
     foreach ($rows as $row) {
-        if ($all || in_array((int) $row['page_folder'], $folders, true)) {
+        if ($all || in_array(pg_page_judged_folder($row['page_id'], $row['page_folder']), $folders, true)) {
             $lines[(int) $row['line']][] = array(
                 'id'             => (int) $row['id'],
                 'page_id'        => (int) $row['page_id'],

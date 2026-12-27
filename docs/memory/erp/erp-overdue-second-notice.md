@@ -16,7 +16,7 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 
 ## What is the menu badge?
 - `pg_erp_overdue_badge_count()` (`fn/ecommerce.php`): one COUNT on status + due date, same figure as the dashboard card, ignores the threshold. `output_menu()` has a general `badge` option drawn by `pg_menu_count_badge()` (`fn/output.php`, `tests/menu_count_badge_test.php`); CSS `.pg-menu-badge`.
-- The ERP panel shows the same count on an Overdue entry under Invoices (`erp_invoices.php?filter=overdue&direction=sales`, `.pg-menu-has-badge`), drawn only while the count is above zero: a badge on the row alone left the owner looking for it in the opened panel (2026-11-01).
+- The ERP panel shows the same count on an Overdue entry under Invoices (`erp_invoices.php?filter=overdue&direction=sales`, `.pg-menu-has-badge`), drawn only while the count is above zero.
 
 ## How does the customer mail work?
 - Store switch `erp_overdue_notify_customer` ships OFF; account switch `erp_accounts.overdue_notify_customer` ships ON.
@@ -24,7 +24,9 @@ description: ERP overdue round 2 (migration 4.56): candidate states, second noti
 - Sender/reply `ECOMMERCE_EMAIL_ADDRESS → EMAIL_ADDRESS`.
 - It goes through the mail queue, which tries again; a queued or sent mail stamps `customer_notified_at`. With no general job it is sent at once, and a refused one does not stamp and is not retried once the digest was announced.
 - A run stopped after the mails but before the announcement stamps does not mail again: `erp_overdue_customer_mail_owed()` skips a document never announced that has the mail stamp, or one mailed after its announcement (the first notice writes both stamps with one time). Before PR #13182 the dashboard re-mailed hourly (tests/erp_overdue_customer_mail_test.php). The text message keeps only its per-day reference.
+- A mail by hand writes the same stamp; it stands only for a notice due by the day it went, a later one is still mailed.
+- One reminder mail an account a day, whichever sent it: a notice still owed on the day of a hand mail waits, unstamped, for a later day's run (`erp_overdue_without_mailed_today()`).
 - The invoice screen's card and the snooze take the invoices the digest lists: open today by settlements and returns dated by today (`erp_overdue_open_today()`, `erp_overdue_is_claim()`), whatever the stored status. An invoice returned in full stays issued but owes nothing: card off. An invoice paid only by a cheque dated after today reads paid yet is listed: before PR #15711 its card said nothing and Put off was refused (tests/erp_overdue_claim_test.php).
 - The same run can also text each account (SMS event `erp_overdue`, its own switch): `platform/sms-erp-overdue.md`.
 
-Related: docs/memory/erp/erp-overdue-reminders.md
+Related: erp-overdue-reminders.md, workspace/assistant-chain-overdue-reminder.md

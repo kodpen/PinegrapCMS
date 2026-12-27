@@ -59,7 +59,7 @@ if (!$row['page_id']) {
     output_error(lang('Sorry, the page could not be found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
-if (check_edit_access($row['page_folder']) == false) {
+if (pg_page_edit_access($row['page_id'], $row['page_folder']) == false) {
     log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }

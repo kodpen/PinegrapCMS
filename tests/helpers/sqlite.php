@@ -19,15 +19,17 @@ if (PHP_SAPI !== 'cli') {
 }
 
 /**
- * A new database in memory that throws on a failed query.
+ * A database that throws on a failed query: a new one in memory, or a file
+ * that several processes of a test share.
  *
- * @param array $functions name => callable, of any number of arguments
+ * @param array  $functions name => callable, of any number of arguments
+ * @param string $file      '' for one in memory
  * @return PDO
  */
-function pg_test_sqlite($functions = array())
+function pg_test_sqlite($functions = array(), $file = '')
 {
 	$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
-	$pdo = new $class('sqlite::memory:');
+	$pdo = new $class('sqlite:' . (($file !== '') ? $file : ':memory:'));
 	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 
 	foreach ($functions as $name => $does) {

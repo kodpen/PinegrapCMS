@@ -76,7 +76,8 @@ function test_assistant_screen_look_refused()
 	pg_assert_same('', ws_ai_screen_refused(true, true));
 
 	pg_assert_contains('"Watch my screen"', ws_ai_screen_refusal('off'));
-	pg_assert_contains('do not ask them to', ws_ai_screen_refusal('off'));
+	pg_assert_contains('Only their own press turns it on, so never ask them to in words', ws_ai_screen_refusal('off'));
+	pg_assert_contains('ask_to_watch_screen', ws_ai_screen_refusal('off'));
 	pg_assert_contains('column is shut', ws_ai_screen_refusal('shut'));
 	pg_assert_contains('did not answer in time', ws_ai_screen_refusal('late'));
 	pg_assert_same(ws_ai_screen_refusal('off'), ws_ai_screen_refusal('anything'));
@@ -225,6 +226,7 @@ function test_assistant_screen_look_column_sends()
 	pg_assert_contains('syncing.look = opts.look() || "";', $talk);
 	pg_assert_contains('later(lookWanted);', $talk);
 
-	$panel = assistant_screen_look_test_source('assets/js/pg_assistant_panel.js');
-	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $panel);
+	$switch = assistant_screen_look_test_source('assets/js/pg_assistant_watch_switch.js');
+	pg_assert_contains("return text ? {text: text, form: screenForm()} : \"\";", $switch);
+	pg_assert_contains('look: watch.look', assistant_screen_look_test_source('assets/js/pg_assistant_panel.js'));
 }

@@ -24,7 +24,7 @@ module: comments
 - Classic pages took any product, group or event id as posted, on any page type: a `product` posted to a standard page was stored and listed there.
 
 ## When and how is a refusal answered?
-- After the page's own gates (comments on, new comments allowed, login, `check_view_access()`): a visitor who may not comment gets the same answer whatever id was posted.
+- After the page's own gates (comments on, new comments allowed, login, `pg_page_view_access()`): a visitor who may not comment gets the same answer whatever id was posted.
 - `item_type`: log, `add_error()`, posted type and id dropped from the form state (`set_field(..., array())`: a hidden field prints the session value first), redirect to `send_to#software_add_comment`.
 - `record`, `item`: log, `remove_form()`, `output_error()` with one sentence. The page draws no form for that record or item, and the session would carry the typed text and the refused thread onto the next record or item of the page.
 - `page_type`: `output_error()`, as before.

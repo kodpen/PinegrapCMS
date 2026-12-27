@@ -49,6 +49,7 @@ function pg_test_chain_names_tool($scene)
 	return pg_test_chain_names(<<<'SCENE'
 function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { $GLOBALS['asked'][] = $field; return ''; }
 function ws_change_measures_unsaid($kind, $fields) { return ''; }
+function ws_ai_answer_place($row) { return array('alone' => true); }
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
 take('ai_standing', array('ws_ai_standing_id'));
 take('ai_change_kinds', array('ws_ai_change_kinds_gate'));
@@ -140,8 +141,11 @@ function test_workspace_change_chain_field_names_a_jobs_route()
 class the_gate extends Exception { }
 function ws_assist_api_job() { return array("id" => 5, "actor_id" => 1, "channel_id" => 3, "trial" => 0); }
 function ws_api_proposal_scopes($sent) { }
+function ws_assist_api_targets_stop($job, $sent) { }
+function ws_assist_api_error_said($job, $sent, $error) { return $error; }
 function ws_assist_api_write_answer($answer) { throw new the_gate(); }
 function ws_assist_gate() { return "propose"; }
+function ws_contact_values_refusal($row, $text, $sent) { return $text; }
 take("api_proposals", array("ws_api_proposal_sent"));
 take("api_assist_jobs", array("ws_assist_api_changes_propose"));
 $propose = function ($chain) { try { return refused(function () use ($chain) { ws_assist_api_changes_propose(array("id" => 5, "chain" => $chain)); }); } catch (the_gate $went) { return array("the gate", ""); } };

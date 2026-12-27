@@ -65,6 +65,7 @@ function e($value) { return $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function log_activity($text, $who) { }
 function pg_page_draft_ready() { return true; }
+function pg_page_draft_judged_folders() { return array(); }
 function pg_recycle_bin_folder_ids() { return array(); }
 function pg_explorer_release_session() { }
 function pg_seo_traffic_ready() { return true; }

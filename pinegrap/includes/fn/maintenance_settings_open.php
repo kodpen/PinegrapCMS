@@ -30,9 +30,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_maintenance_settings_switch($name, $on, $label, $help = '', $attributes = '')
 {
     return '
-                    <div class="col-12">
+                    <div class="col-12" id="' . h($name) . '_cell">
                         <div class="d-flex align-items-center gap-5">
-                            <input type="checkbox" class="pg-switch" value="1"' . ($on ? ' checked="checked"' : '') . ' id="' . h($name) . '" name="' . h($name) . '"' . (($help !== '') ? ' aria-describedby="' . h($name) . '_help"' : '') . $attributes . '/>
+                            <input type="checkbox" class="pg-switch" value="1"' . ($on ? ' checked="checked"' : '') . ' id="' . h($name) . '" name="' . h($name) . '" data-pg-feedback-in="' . h($name) . '_cell"' . (($help !== '') ? ' aria-describedby="' . h($name) . '_help"' : '') . $attributes . '/>
                             <label class="pg-text-2" for="' . h($name) . '">' . h($label) . '</label>
                         </div>' . (($help !== '') ? '
                         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="' . h($name) . '_help">' . h($help) . '</p>' : '') . '

@@ -35,7 +35,7 @@ define('WS_TIER_IRREVERSIBLE', 3);
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'user', 'setting');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'user', 'setting');
 }
 
 /**
@@ -97,12 +97,12 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
     foreach ((array) $fields as $field) {
-        $spec = $kind['fields'][(string) $field] ?? null;
+        $spec = $kind['fields'][(string) $field] ?? ($kind['job'][(string) $field] ?? null);
 
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
@@ -211,6 +211,25 @@ function ws_change_deletes_upload($row)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
 
             return ws_cp_deletes_upload((int) ($row['record_id'] ?? 0), (array) ($item['from'] ?? array()));
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a waiting change makes a file of a canvas for a record's upload
+ * field (change_cover.php): it puts a picture of the Workspace on the site,
+ * so a person presses it every time. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_takes_canvas($row)
+{
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'files') && is_array($item['to'] ?? null) && array_filter(array_column($item['to'], 'canvas'))) {
+            return true;
         }
     }
 
@@ -339,6 +358,10 @@ function ws_change_row_asks_always($row, $types = null)
     // A flow started: what its boxes write is what the change writes.
     if (($type === 'flow_state') && isset($types[$type])) {
         return in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types);
+    }
+
+    if (ws_change_takes_canvas($row)) {
+        return true;
     }
 
     if (isset($types[$type]) && (ws_change_asks_fields($type, $types) === array())) {
@@ -550,7 +573,7 @@ function ws_agent_undo_reverse($row, $types = null)
     $out = array();
 
     foreach (is_array($fields) ? $fields : array() as $item) {
-        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? null;
+        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? ($kind['job'][(string) ($item['name'] ?? '')] ?? null);
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;
@@ -1132,7 +1155,7 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
         return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {

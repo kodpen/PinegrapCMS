@@ -232,7 +232,7 @@ function test_widget_parts_cart_gift_card_editor_twin()
 		. $cut("\n    var SW_CART_SCHEDULE_CONTROLS = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartPlaced', '_sdPartItemLegend',
 		'_sdPartCartGiftCardField', '_sdPartCartItemGiftCard', '_sdPartCartScheduleField', '_sdPartCartItemSchedule',
-		'_sdPartValue', '_sdPartCartFormControl', '_sdPartCartItemForm', '_sdMainLoop', '_sdDefaultLoopTails') as $fn) {
+		'_sdPartValue', '_sdPartCartFormControl', '_sdPartCartItemForm', '_sdMainLoop', '_sdDefaultLoopTails', '_sdLoopBlocksInRows') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _pcgc_tree(array(_pcgc_node('content', array('contentType' => 'paragraph', 'text' => '^^__item_gift_card_html^^'))));

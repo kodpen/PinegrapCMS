@@ -544,8 +544,9 @@ function pg_accounting_sync_exchange_send(array $context, array $row, $service)
         $sent = pg_accounting_sync_exchange_make($context, $row, $service, $document, 'create' . (($remote_id !== '') ? '-' . $remote_id : ''), $account);
 
         if (empty($sent['ok'])) {
-            // A refusal made nothing; without an answer it may have.
-            if (isset($sent['wait']) || !empty($sent['final']) || (((int) ($sent['status'] ?? 0) >= 400) && ((int) $sent['status'] < 500))) {
+            // A refusal made nothing; without an answer, or while an earlier
+            // try's record could not be looked for, it may have.
+            if (empty($sent['unread']) && (isset($sent['wait']) || !empty($sent['final']) || (((int) ($sent['status'] ?? 0) >= 400) && ((int) $sent['status'] < 500)))) {
                 pg_accounting_sync_update((int) $row['id'], array('sync_token' => '|' . $rest));
             }
 
@@ -586,7 +587,8 @@ function pg_accounting_sync_exchange_make(array $context, array $row, $service, 
     if ($service === 'xero') {
         $lines = array_map(function ($line) { return array('unit_price' => $line['amount']) + $line; }, $document['lines']);
 
-        return pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', $buyer, $lines, $fields + array('inclusive' => true));
+        return pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', $buyer, $lines, $fields + array('inclusive' => true,
+            'reference' => (string) $document['order']['order_number']));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_quickbooks.php');

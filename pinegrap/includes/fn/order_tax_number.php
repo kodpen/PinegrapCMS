@@ -185,6 +185,20 @@ function pg_order_tax_typed($number, $office, $country)
 }
 
 /**
+ * What is wrong with a tax number typed at a checkout, written as
+ * pg_checkout_tax_number() writes it. Pure.
+ *
+ * @param string $number
+ * @param string $country the billing country's two letters
+ * @return string plain text, '' when nothing is
+ */
+function pg_order_tax_number_error($number, $country)
+{
+    return (($number !== '') && (strtoupper((string) $country) === 'TR') && !preg_match('/^[0-9]{10,11}$/', $number))
+        ? lang('The tax number is 10 digits, the identity number 11.') : '';
+}
+
+/**
  * Writes the two values on an order that is still a cart, or on one that was
  * just placed.
  *

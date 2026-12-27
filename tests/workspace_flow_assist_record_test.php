@@ -89,7 +89,7 @@ function workspace_flow_assist_record_test_changes()
 
 function workspace_flow_assist_record_test_reader($fields = array())
 {
-	return $fields + array('sees' => array('page' => true, 'form' => true, 'product' => true), 'assistant' => 'Pinegrap AI', 'memory' => array('Brand voice'),
+	return $fields + array('told' => true, 'sees' => array('page' => true, 'form' => true, 'product' => true), 'assistant' => 'Pinegrap AI', 'memory' => array('Brand voice'),
 		'names' => array(7 => 'Erdal'), 'errors' => true, 'card_url' => 'workspace.php?channel=2&message=70');
 }
 
@@ -182,7 +182,7 @@ function test_workspace_flow_assist_record_figures()
 function test_workspace_flow_assist_record_reader_may_not_read()
 {
 	$record = ws_assist_record_data(workspace_flow_assist_record_test_job(), workspace_flow_assist_record_test_items(), workspace_flow_assist_record_test_changes(),
-		workspace_flow_assist_record_test_reader(array('sees' => array('page' => false, 'form' => true), 'errors' => false)), 2000);
+		workspace_flow_assist_record_test_reader(array('told' => true, 'sees' => array('page' => false, 'form' => true), 'errors' => false)), 2000);
 	$text = json_encode($record['lines']);
 
 	pg_assert_false(strpos($text, 'Page 1') !== false, 'no page title');
@@ -226,7 +226,7 @@ function test_workspace_flow_assist_record_words_of_a_record()
 		pg_assert_true(strpos($whole, $words) !== false, $words);
 	}
 
-	foreach (array(array('sees' => array('page' => false, 'form' => true)), array('closed' => array('page' => array(1)))) as $at => $reader) {
+	foreach (array(array('told' => true, 'sees' => array('page' => false, 'form' => true)), array('closed' => array('page' => array(1)))) as $at => $reader) {
 		$told = $text($reader);
 		pg_assert_false(strpos($told, 'Page 1') !== false, 'the name, case ' . $at);
 		pg_assert_false(strpos($told, 'Word ') !== false, 'case ' . $at . ': ' . $told);
@@ -248,7 +248,7 @@ function test_workspace_flow_assist_record_words_of_a_record()
 	pg_assert_contains('$names ? ws_assist_card_closed($names, $job, ', $source);
 
 	$nobody = ws_assist_api_job_questions(array(array('id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 4, 'title' => 'Word one', 'status' => 'question',
-		'question' => json_encode(array('text' => 'Word two', 'choices' => array('Word three'))), 'answer' => 'Word four')), array('sees' => array(), 'closed' => array()));
+		'question' => json_encode(array('text' => 'Word two', 'choices' => array('Word three'))), 'answer' => 'Word four')), array('told' => true, 'sees' => array(), 'closed' => array()));
 	pg_assert_same(1, count($nobody));
 	pg_assert_same(false, strpos(json_encode($nobody), 'Word'), 'nobody is told a word');
 }
@@ -355,7 +355,7 @@ function test_workspace_flow_assist_record_card_stopped_while_waiting()
 		'config' => '{}', 'log' => $log, 'summary' => '', 'decide_until' => 0, 'started_at' => 1000, 'finished_at' => 0, 'tokens_in' => 0, 'tokens_out' => 0, 'left_over' => 0);
 	$items = array(array('id' => 1, 'position' => 1, 'record_type' => 'page', 'record_id' => 1, 'title' => 'Page 1', 'status' => 'proposed', 'note' => '', 'question' => ''));
 	$card = ws_assist_card_data($job, $items, array(array('id' => 51, 'record_type' => 'page', 'record_id' => 1, 'status' => 'pending', 'error' => '')), array(),
-		array('sees' => array('page' => true), 'may_stop' => false, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => 'Erdal'), 2000);
+		array('told' => true, 'sees' => array('page' => true), 'may_stop' => false, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => 'Erdal'), 2000);
 
 	pg_assert_same('waiting', $card['state']);
 	pg_assert_same('Stopped by Erdal. Looked at 1 record: 1 waiting for a yes, 0 up to date.', $card['line']);

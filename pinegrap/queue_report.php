@@ -35,7 +35,7 @@ if ($qr_place === null) {
 
 $qr_days = pg_waiting_report_period($_GET['days'] ?? '');
 $qr_target = pg_waiting_report_target($_GET['target'] ?? '');
-$qr_groupings = array('desk' => lang('Desk'), 'staff' => lang('Staff member'), 'service' => lang('Service'));
+$qr_groupings = array('desk' => lang('Desk'), 'staff' => lang('Staff member'), 'service' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')));
 $qr_group = (is_string($_GET['group'] ?? null) && isset($qr_groupings[$_GET['group']])) ? $_GET['group'] : 'desk';
 $qr_range = pg_waiting_report_range($qr_days, pg_waiting_place_day($qr_place));
 $qr_grace = (int) $qr_place['settings']['grace_minutes'] * 60;

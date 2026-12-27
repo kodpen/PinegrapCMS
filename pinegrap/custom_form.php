@@ -227,7 +227,7 @@ if (isset($_SESSION['sessionusername']) == TRUE) {
 }
 
 // if user does not have access to form, log and output error
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($_POST['page_id'] ?? 0, $folder_id) == false) {
     log_activity(pg_log_lang(array('string'=>'access denied to submit data to custom form ({var:1})','vars'=>$form_name)), $_SESSION['sessionusername'] ?? '');
     output_error(lang('You do not have access to submit data to this form.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
@@ -251,7 +251,7 @@ pg_form_one_answer_hold((int) $_POST['page_id'], $return_settings, (int) $user_i
 // stored either: the visitor goes to the page or the message the form shows. Staff
 // who opened the form from the panel or in edit mode may send it.
 $answered = pg_cf_answered_screen((int) $_POST['page_id'], $return_settings,
-    check_edit_access($folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
+    pg_page_edit_access($_POST['page_id'], $folder_id) && ((($_POST['office_use_only'] ?? '') === 'true') || pg_cf_answered_from_panel($drawn_on)));
 
 if ($answered['show'] != '') {
     go(($answered['show'] == 'page') ? $answered['url'] : URL_SCHEME . HOSTNAME . pg_cf_answered_address($drawn_on));
@@ -372,7 +372,7 @@ $office_use_only = FALSE;
 
 // if the user has edit access to this page and if the user was in edit mode, then we need to deal with office use only fields, so remember that
 if (
-    (check_edit_access($folder_id) == true)
+    (pg_page_edit_access($_POST['page_id'], $folder_id) == true)
     && ($liveform->get_field_value('office_use_only') == 'true')
 ) {
     $office_use_only = TRUE;
@@ -1512,7 +1512,7 @@ if ($liveform->check_form_errors() == false) {
     // records (staff): its texts go to the languages that translate on
     // save. A visitor's submission never opens a translation job, so no
     // anonymous post spends the site's engine credit.
-    if (isset($user) && is_array($user) && pg_tr_records_editor($user['role'] ?? null, $user['manage_forms'] ?? 0, check_edit_access($folder_id))) {
+    if (isset($user) && is_array($user) && pg_tr_records_editor($user['role'] ?? null, $user['manage_forms'] ?? 0, pg_page_edit_access($_POST['page_id'], $folder_id))) {
         pg_tr_records_saved((int) $_POST['page_id'], (int) $user['id']);
     }
 
@@ -1538,7 +1538,7 @@ if ($liveform->check_form_errors() == false) {
                 OR (" . pg_email_address_sql('user_email', $liveform->get_field_value('add_watcher')) . ")");
         if (
             (!$add_watcher_user)
-            || (($add_watcher_user['id'] != USER_ID) && (check_edit_access($folder_id) == false))
+            || (($add_watcher_user['id'] != USER_ID) && (pg_page_edit_access($_POST['page_id'], $folder_id) == false))
         ) {
             $add_watcher_user = array();
         }
@@ -1688,7 +1688,7 @@ if ($liveform->check_form_errors() == false) {
         // visitor can't add watcher to some other page that they don't have access to.
         if (
             (!empty($add_watcher_page['id']))
-            && (check_view_access($add_watcher_page['folder_id'], true) == true)
+            && (pg_page_view_access($add_watcher_page['id'], $add_watcher_page['folder_id'], true) == true)
         ) {
             db(
                 "INSERT INTO watchers (

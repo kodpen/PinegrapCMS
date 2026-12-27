@@ -4887,7 +4887,7 @@ function pg_return_send_label_mail($return_id)
  */
 function pg_return_create_label($return_id, $user_id = 0, $confirm_unclear = false)
 {
-    $out = array('ok' => false, 'error' => '', 'code' => '', 'mailed' => false, 'mail_error' => '');
+    $out = array('ok' => false, 'error' => '', 'id' => 0, 'code' => '', 'mailed' => false, 'mail_error' => '');
     $before = pg_return_load($return_id);
 
     if (!$before) {
@@ -4908,6 +4908,7 @@ function pg_return_create_label($return_id, $user_id = 0, $confirm_unclear = fal
     }
 
     $out['ok'] = true;
+    $out['id'] = (int) $label['id'];
     $out['code'] = $label['code'];
 
     if ($label['code'] === '') {
@@ -5263,6 +5264,102 @@ function pg_return_staff_quantity_errors($lines, $quantities)
     }
 
     return $errors;
+}
+
+/**
+ * What staff can record a return of on an order now, read once for the staff
+ * form and for whoever records a return without it: the deliveries with
+ * something left to return, whether lines wait for the order's payment, and
+ * the sentence that says why there is nothing.
+ *
+ * @param int    $order_id
+ * @param string $type     orders.type
+ * @param string $today    Y-m-d
+ * @return array deliveries (pg_return_staff_deliveries()), unpaid (bool),
+ *               empty (text, not yet escaped; '' with a delivery)
+ */
+function pg_return_staff_open($order_id, $type, $today)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+    $order_id = (int) $order_id;
+    $lines = pg_return_staff_lines($order_id);
+    $states = array();
+
+    foreach ($lines as $line) {
+        if (!array_key_exists($line['ship_to_id'], $states)) {
+            $states[$line['ship_to_id']] = pg_return_delivery_state($order_id, $line['ship_to_id'], $today);
+        }
+    }
+
+    $deliveries = pg_return_staff_deliveries($lines, $states, $today);
+
+    // Lines without a delivery left out until the payment is recorded.
+    $unpaid = pg_return_undelivered_waiting($order_id)
+        && array_filter(pg_return_order_lines($order_id, 0, true), function ($line) { return ($line['ship_to_id'] === 0) && ($line['returnable'] > 0); });
+
+    $empty = '';
+
+    if (!$deliveries && $unpaid) {
+        $empty = pg_return_unpaid_text();
+    } elseif (!$deliveries) {
+        // The closed returns that may be what is in the way.
+        $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
+        $empty = (((string) $type === 'local')
+                ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
+                : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
+            . (($kept !== '') ? ' ' . $kept : '');
+    }
+
+    return array('deliveries' => $deliveries, 'unpaid' => (bool) $unpaid, 'empty' => $empty);
+}
+
+/**
+ * The customer's timing rule a delivery breaks, in words: a customer could
+ * not ask for the return from their account, staff may still record it.
+ *
+ * @param string $breach pg_return_rule_breach()
+ * @return string text, not yet escaped; '' when none is broken
+ */
+function pg_return_staff_breach_text($breach)
+{
+    $texts = array(
+        'not_sent'              => lang('This delivery has not been sent yet. The order can be cancelled instead.'),
+        'delivery_date_unknown' => lang('No delivery date is known for this delivery, so the return period cannot be worked out.'),
+        'window_closed'         => lang('The return period for this delivery has ended.'),
+    );
+
+    return isset($texts[$breach]) ? $texts[$breach] : '';
+}
+
+/**
+ * Where the request-received e-mail of an order's return would go, '' when
+ * it cannot be sent: the order has no address or the site no sender
+ * (pg_return_mail_context()).
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_return_staff_mail_to($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
+    return (defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '')) ? pg_order_mail_address((int) $order_id) : '';
+}
+
+/**
+ * The quantities asked for on the lines of one delivery, checked: the one
+ * reading of the staff form and of whoever records a return without it.
+ *
+ * @param array $lines  pg_return_order_lines() of the delivery
+ * @param array $posted qty_<order item id> => quantity
+ * @return array quantities (order item id => text), errors (field => text,
+ *               not yet escaped)
+ */
+function pg_return_staff_asked($lines, $posted)
+{
+    $quantities = pg_return_staff_quantities($lines, $posted);
+
+    return array('quantities' => $quantities, 'errors' => pg_return_staff_quantity_errors($lines, $quantities));
 }
 
 /**

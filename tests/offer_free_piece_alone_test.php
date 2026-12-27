@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 function free_alone_line($id, $ship_to_id, $price, $changes = array())
 {
 	return array_merge(array(
@@ -57,7 +59,7 @@ function test_free_alone_a_paid_line_beside_it_or_no_recipient_holds_nothing()
 function test_free_alone_the_cart_and_the_submit_ask_one_rule()
 {
 	foreach (array('shopping_cart.php', 'submit_order.php') as $file) {
-		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_contains('pg_cart_free_lines_alone(', $source, $file);
 	}
 }

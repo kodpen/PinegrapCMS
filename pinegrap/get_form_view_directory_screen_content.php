@@ -71,7 +71,8 @@ function get_form_view_directory_screen_content($properties) {
         // then we need to verify that this visitor has view access to the form list view.
         if ((USER_LOGGED_IN == false) || (USER_ROLE == 3)) {
 
-            $access_control_type = get_access_control_type($form_list_view['folder_id']);
+            // A draft asks for a sign-in whatever its folder's type.
+            $access_control_type = pg_page_is_draft($form_list_view['folder_id']) ? 'private' : get_access_control_type($form_list_view['folder_id']);
 
             // If the access control is private or membership,
             // then continue to check if user has access.
@@ -94,7 +95,7 @@ function get_form_view_directory_screen_content($properties) {
                 // If the user does not have view access to the form list view,
                 // then remove this form list view from the array, so no data is shown for it,
                 // and move to next form list view.
-                if (check_view_access($form_list_view['folder_id'], $always_grant_access_for_registration_and_guest = true) == false) {
+                if (pg_page_view_access($form_list_view['page_id'], $form_list_view['folder_id'], true) == false) {
                     unset($form_list_views[$key]);
                     continue;
                 }
@@ -159,7 +160,7 @@ function get_form_view_directory_screen_content($properties) {
                         $custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 
                         // If user has edit access to custom form, then remember that.
-                        if (check_edit_access($custom_form_folder_id) == true) {
+                        if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true) {
                             $edit_custom_form_access = true;
                         }
                     }

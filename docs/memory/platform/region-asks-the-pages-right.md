@@ -6,7 +6,7 @@ module: region_right_status
 
 ## What does a System region that names another page ask?
 - Owner (2026-12-26): every classic System region that names another page (`<system>name</system>`) asks that page's right to view, with no mark for old and new: a page's folder says who sees it wherever it is drawn.
-- `pg_region_page_shown($folder_id, $sent)` (`includes/fn/page_answer.php`) is the one answer: `check_view_access()` of the named page's folder, every access type. Who may not see it gets nothing drawn in that place, no sign-in form, as for a page that is gone.
+- `pg_region_page_shown($page_id, $folder_id, $sent)` (`includes/fn/page_answer.php`) is the one answer: `pg_page_view_access()` of the named page, every access type (a draft: `designer/draft-view-access.md`). Who may not see it gets nothing drawn in that place, no sign-in form, as for a page that is gone.
 - Asked in the loop of `get_page_content.php` first, then the header, the edit buttons and the page's own code follow. The page's own region (unnamed, or naming itself) is not asked.
 - `pg_cart_region_page_drawn()` (`cart_header_late.php`) asks it too: the cart is prepared early only when the region draws it. A new reader that draws or prepares a named page asks the same function.
 - The folder's access type decides, also for an archived folder. The Recycle Bin and Drafts are private.

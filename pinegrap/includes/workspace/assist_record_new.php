@@ -551,9 +551,9 @@ function ws_assist_rn_allowed($viewer, $type, $record_id)
         return null;
     }
 
-    $folder = db_value("SELECT p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $record_id . "'");
+    $page = db_item("SELECT p.page_id, p.page_folder FROM forms f JOIN page p ON p.page_id = f.page_id WHERE f.id = '" . (int) $record_id . "'");
 
-    return ($folder !== null) && ($folder !== false) && pg_folder_edit_access($folder, $viewer['id'], $viewer['role']);
+    return is_array($page) && $page && pg_page_person_edit_access($page['page_id'], $page['page_folder'], $viewer['id'], $viewer['role']);
 }
 
 /**
@@ -564,7 +564,7 @@ function ws_assist_rn_allowed($viewer, $type, $record_id)
  */
 function ws_assist_rn_user($viewer)
 {
-    return array('username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'")) + (array) $viewer;
+    return array('username' => ws_account_username($viewer['id'])) + (array) $viewer;
 }
 
 /**
@@ -791,7 +791,7 @@ function ws_assist_rn_tool($changes, $which = 'record')
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'files'   => array('type' => 'object', 'additionalProperties' => array('type' => 'integer'), 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name.'),
+            'files'   => array('type' => 'object', 'description' => 'For record_new: upload field name => the id of a file already on the site, not an address or a name, or a picture made in this job (m1) or a photo {source, id}.'),
             'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, product_name is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute, or a row for each option of an attribute a product can have several of; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
@@ -1019,7 +1019,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
 
         foreach ($calls as $at => $call) {
-            $calls[$at] = ws_assist_picture_args($job, $call);
+            $calls[$at] = ws_assist_picture_args($row, $state, $job, $call);
 
             if (isset($calls[$at]['error'])) {
                 return $calls[$at];
@@ -1112,6 +1112,11 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $list = '';
 
         foreach ($rows as $name => $value) {
+            // Its pictures stand as pictures under the values.
+            if (isset($data['pictures'][$name])) {
+                continue;
+            }
+
             // A product's value as the card prints it: a price is kept in
             // minor units and a switch as true or false.
             // It comes as plain text: a "<" in it is part of the value.
@@ -1124,7 +1129,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
             }
         }
 
-        foreach ($product ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
+        foreach (($product || isset($data['pictures']['files'])) ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
             if ((int) ($file['id'] ?? 0) > 0) {
                 $list .= '<tr class="ws-fn-row"><td>' . h((string) $name) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
             }
@@ -1133,6 +1138,12 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body = '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h($product ? lang('The product to make') : lang('The record to make')) . '</h6>'
             . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
             . '<tbody>' . $list . '</tbody></table></div>';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+            $body .= '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h(lang('Pictures')) . '</h6>' . ws_assist_picture_list_html($sides['to']) . '</div>';
+        }
 
         $notes = '';
         $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(

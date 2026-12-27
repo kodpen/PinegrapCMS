@@ -708,6 +708,28 @@
         return node;
     }
 
+    // Clears a conversation's place and marks what no assistant reads there,
+    // as text or as a picture ("Watch my screen", pg_assistant_watch.js): a
+    // direct message, and a private channel an admin opened to look into.
+    // Without a channel the place is any other screen's. beside: a panel
+    // beside the centre, so a part of the screen.
+    function centreFor(node, channel, beside) {
+        unwatched(node, channel && (channel.direct || channel.audit), beside ? 'part' : 'screen');
+
+        return clear(node);
+    }
+
+    // Marks a part that is not read, and for the Assistant column's line how
+    // much of the screen it is: 'screen' or 'part'.
+    function unwatched(node, on, much) {
+        node.toggleAttribute('data-pg-secret', !!on);
+        if (on) {
+            node.setAttribute('data-pg-unwatched', much);
+        } else {
+            node.removeAttribute('data-pg-unwatched');
+        }
+    }
+
     // ── Drawings ───────────────────────────────────────────────────────
 
     // Plain shapes, no words, coloured by the panel's theme (.pg-tour-art in
@@ -16724,7 +16746,7 @@
             self.drawSide();
             screenHeading(staff ? 'scheduled_actions' : 'scheduled_messages');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
             var head = el('div', 'ws-head');
             head.appendChild(channelsToggle());
 
@@ -16792,7 +16814,7 @@
             self.view = 'chat';
             self.drawSide();
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
 
             if (!window.PGChat) {
                 center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
@@ -16877,7 +16899,7 @@
                 self.view = '';
                 self.drawSide();
 
-                var talkCenter = clear(self.center);
+                var talkCenter = centreFor(self.center);
                 var talkHead = el('div', 'ws-head');
 
                 talkHead.appendChild(channelsToggle());
@@ -16890,7 +16912,7 @@
             self.drawSide();
             screenHeading('home');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
             // Today and its head are in the rounder look: Density is a
             // round icon button.
             var head = el('div', 'ws-head pg-round');
@@ -17691,7 +17713,7 @@
         },
 
         drawEmptyCenter: function () {
-            var center = clear(this.center);
+            var center = centreFor(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
             empty.appendChild(el('div', '', t('pick_channel')));
@@ -18187,7 +18209,7 @@
             var self = this;
             var channel = self.channel;
             var person = channel.direct.person || {};
-            var center = clear(self.center);
+            var center = centreFor(self.center, channel);
             var card = el('div', 'ws-channel-card ws-direct-card');
             var head = el('div', 'ws-head ws-head-channel ws-head-direct');
             var title = el('div', 'ws-head-title ws-head-row');
@@ -18405,7 +18427,7 @@
             self.stack = null;
             self.questionsLeftTab = self.questionsLeftTab || (self.tab !== 'messages');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center, channel);
 
             // Header, one line: the channel's sign and name, how its work
             // stands, its department and its customer; then its people, a
@@ -23670,14 +23692,23 @@
                     var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
 
                     one.addEventListener('click', function () {
-                        takes.forEach(function (other) { other.disabled = true; });
+                        // A row that is not undone asks first, as its own card does.
+                        var go = ((what === 'apply_row') && field.asks) ? ask(field.asks, t('change_apply'), true) : Promise.resolve(true);
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
-                            self.sync();
-                        }).catch(function (error) {
-                            takes.forEach(function (other) { other.disabled = false; });
-                            fail(error);
-                            self.sync();
+                        go.then(function (yes) {
+                            if (!yes) {
+                                return;
+                            }
+
+                            takes.forEach(function (other) { other.disabled = true; });
+
+                            api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
+                                self.sync();
+                            }).catch(function (error) {
+                                takes.forEach(function (other) { other.disabled = false; });
+                                fail(error);
+                                self.sync();
+                            });
                         });
                     });
                     takes.push(one);
@@ -24329,7 +24360,8 @@
                             done: function () { self.sync(); },
                             found: function (found) {
                                 var place = el('div');
-                                self.foundNode(place, place, found);
+                                // The chain's own line has the money's words already.
+                                self.foundNode(place, found.owed ? null : place, found);
 
                                 return place;
                             }
@@ -24536,6 +24568,8 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        // What a bulk change empties for good is said first.
+                        question = (change.bulk && change.bulk.empties) ? change.bulk.empties + ' ' + question : question;
                         var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.
@@ -24679,7 +24713,8 @@
                     account.appendChild(off);
                     card.appendChild(account);
                 } else if (change.status === 'applied') {
-                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
+                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided))
+                        + ((change.bulk && change.bulk.progress && change.bulk.progress.outcome) ? ' · ' + change.bulk.progress.outcome : '') + ' ');
 
                     if (change.flow_id) {
                         var flow = el('a', '', t('sa_draft_flow_see'));
@@ -24766,7 +24801,9 @@
                 return;
             }
 
-            line.appendChild(el('span', '', ' · ' + found.line));
+            if (line) {
+                line.appendChild(el('span', '', ' · ' + found.line));
+            }
 
             var list = el('ul', 'pg-text-meta mt-1 mb-0');
 
@@ -24774,6 +24811,13 @@
                 list.appendChild(el('li', '', one));
             });
             card.appendChild(list);
+
+            // The order whose money is still to be given back.
+            if (found.link) {
+                var link = el('a', '', found.link.text);
+                link.href = found.link.url;
+                card.appendChild(link);
+            }
 
             if (!found.fix) {
                 return;
@@ -25354,7 +25398,7 @@
             }
 
             function stop(run, control) {
-                ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true).then(function (yes) {
+                ask(t('fl_run_cancel_ask'), t('fl_run_cancel'), true, null, { cancel: t('fl_run_keep') }).then(function (yes) {
                     if (!yes) {
                         return null;
                     }
@@ -34158,7 +34202,7 @@
             // Drawn again with the panel; a drag going on ends here.
             endResize();
 
-            var center = clear(panel);
+            var center = centreFor(panel, channel, true);
 
             center.appendChild(resizer);
 
@@ -35222,7 +35266,7 @@
         if (item.status === 'active' || item.status === 'paused' || item.status === 'failed') {
             var cancelButton = button('pg-button pg-button-danger pg-button-sm', t('sa_cancel'), 'bi-x-circle');
             cancelButton.addEventListener('click', function () {
-                ask(t('sa_cancel_confirm'), t('sa_cancel'), true).then(function (yes) {
+                ask(t('sa_cancel_confirm'), t('sa_cancel'), true, null, { cancel: t('sa_cancel_no') }).then(function (yes) {
                     if (yes) {
                         api('ws_scheduled_status', { id: item.id, status: 'cancelled' }).then(refresh).catch(fail);
                     }
@@ -40405,7 +40449,10 @@
             main.appendChild(top);
 
             if (note.excerpt && note.excerpt !== note.name) {
-                main.appendChild(el('div', 'pg-list-row-text ws-nb-item-excerpt', note.excerpt));
+                var excerpt = el('div', 'pg-list-row-text ws-nb-item-excerpt', note.excerpt);
+
+                unwatched(excerpt, window.PGWsNoteLock && window.PGWsNoteLock.behind(note), 'part');
+                main.appendChild(excerpt);
             }
 
             // The time sits on the line under the title, so a narrow list
@@ -41258,6 +41305,9 @@
             if (!headNode || !current) {
                 return;
             }
+
+            // Behind its owner's lock, open or not: no assistant reads it.
+            unwatched(pane, window.PGWsNoteLock && window.PGWsNoteLock.behind(current), 'part');
 
             if (head) {
                 head.destroy();

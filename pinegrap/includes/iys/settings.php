@@ -178,9 +178,9 @@ function pg_iys_settings_fields()
     };
 
     $html = '
-				<div>
+				<div id="iys_enabled_cell">
 					<div class="d-flex align-items-center gap-3">
-						<input type="checkbox" class="pg-switch" role="switch" name="iys_enabled" value="1" id="iys_enabled"' . ($app['enabled'] ? ' checked' : '') . '>
+						<input type="checkbox" class="pg-switch" role="switch" name="iys_enabled" value="1" id="iys_enabled" data-pg-feedback-in="iys_enabled_cell"' . ($app['enabled'] ? ' checked' : '') . '>
 						<label class="pg-text-2" for="iys_enabled">' . h(lang('İYS consent sync')) . '</label>
 					</div>
 					<div class="pg-field-help">' . h(lang('Every day, the e-mail and SMS marketing answers people give on this site are sent to İYS (İleti Yönetim Sistemi), and the refusals they give through İYS are brought back: an e-mail refusal stops e-mail campaigns to that address, an SMS refusal stops marketing SMS to that number. A consent İYS does not know stays valid; only a refusal held in İYS stops sending.')) . '</div>

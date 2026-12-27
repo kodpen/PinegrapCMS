@@ -46,13 +46,14 @@ if (!$page || $page['page_type'] !== 'form item view') {
 }
 
 // validate user's access
-if (check_edit_access($page['folder_id']) == false) {
+if (pg_page_edit_access($page['id'], $page['folder_id']) == false) {
     log_activity(lang('access denied to edit form item view because user does not have access to modify folder that form item view is in'), $_SESSION['sessionusername']);
     output_error(lang('Access was denied, because you do not have access to modify the folder that the form item view is in.'));
 }
 
 // get custom form folder, in order to validate user's access
 $query = "SELECT
+         form_item_view_pages.custom_form_page_id,
          page.page_folder,
          custom_form_pages.form_name
          FROM form_item_view_pages
@@ -69,7 +70,7 @@ $custom_form_folder_id = $row['page_folder'] ?? '';
 $custom_form_name = $row['form_name'] ?? '';
 
 // validate user's access to custom form
-if (check_edit_access($custom_form_folder_id) == false) {
+if (pg_page_edit_access($row['custom_form_page_id'] ?? 0, $custom_form_folder_id) == false) {
     log_activity(lang('access denied to edit form item view because user does not have access to modify folder that custom form is in'), $_SESSION['sessionusername']);
     output_error(lang('Access was denied, because you do not have access to modify the folder that the custom form is in.'));
 }

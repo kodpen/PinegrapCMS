@@ -595,6 +595,12 @@ function pg_calendar_occurrence_availability($event, $detail, $user)
         return '';
     }
 
+    // On the site the dot turns by the clock: a kept page ends there.
+    if (!$user) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+        pg_page_cache_ends_by(pg_page_cache_event_turns_at($detail, pg_page_cache_drawn_at()));
+    }
+
     $open = (strtotime($detail['end_date_and_time']) >= time())
         && empty($detail['sale_closed']) && !pg_event_date_full($detail)
         && (($detail['inventory'] == 0) || ($detail['inventory_quantity'] > 0) || ($detail['backorder'] == 1));

@@ -101,6 +101,13 @@ function ws_change_chain_line($chain)
         $parts = array(in_array('undone', array_column($chain['steps'], 'state'), true) ? lang('Undone') : lang('Dismissed'));
     }
 
+    // Money a step left for staff to give back is no plain "Applied".
+    foreach ($chain['steps'] as $step) {
+        if (!empty($step['found']['owed'])) {
+            $parts[] = (string) $step['found']['line'];
+        }
+    }
+
     return implode(' · ', array_filter(array_merge($parts, array((string) $chain['decided'])), 'strlen'));
 }
 

@@ -89,6 +89,7 @@ function workspace_assist_never_owner_test_job()
 		function ws_ai_readable_types($actor) { return array_fill_keys(array_column(S::$kinds, "tag"), ""); }
 		function ws_assist_agents_kind() { return ""; }
 		function ws_assist_record_ref($actor, $type, $id) { return array("label" => "Record"); }
+		function ws_assist_told_keep() {}
 		function ws_change_allowed($actor, $type, $id) { return true; }
 		function ws_assist_scope_reaches() { return true; }
 		function ws_agent_undo_ready() { return true; }
@@ -189,6 +190,7 @@ function test_workspace_assist_never_owner_gate()
 			function ws_ai_viewer($id) { return array("id" => 1, "role" => 0); }
 			function ws_ai_readable_types($actor) { return array("page" => "Pages"); }
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "Draft"); }
+			function ws_assist_told_keep() {}
 			function ws_change_allowed($actor, $type, $id) { return true; }
 			function ws_assist_scope_reaches() { return true; }
 			function ws_assist_job_settings($job) { return \\ws_step_assist_normalize(json_decode($job["config"], true)); }

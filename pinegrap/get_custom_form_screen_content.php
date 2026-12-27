@@ -116,7 +116,7 @@ function get_custom_form_screen_content($properties) {
                 
                 // if the user does not have edit rights to this folder,
                 // then we need to check if the membership trial custom form should be displayed to the user
-                if (check_edit_access($folder_id) == false) {
+                if (pg_page_edit_access($current_page_id, $folder_id) == false) {
                     // get member id for user, if one exists
                     $query =
                         "SELECT contacts.member_id
@@ -146,6 +146,11 @@ function get_custom_form_screen_content($properties) {
 
             // if form is enabled
             } else if ($enabled) {
+
+                // The page cache may keep the form without its token, drawn
+                // time, drawing's key and CAPTCHA question: not one with a fee.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+                $values_mark = (pg_form_payment_settings($current_page_id) === null) ? pg_form_values_mark('form:' . (int) $current_page_id) : '';
 
                 if ($layout_type == 'system') {
 
@@ -292,7 +297,7 @@ function get_custom_form_screen_content($properties) {
                     $output =
                         $output_wysiwyg_javascript .
                         $output_signature_script .
-                        '<form class="' . $output_form_class . '" ' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php" method="post" style="margin: 0px">
+                        '<form class="' . $output_form_class . '" ' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php" method="post" style="margin: 0px"' . $values_mark . '>
                             ' . get_token_field() . '
                             <input type="hidden" name="page_id" value="' . $current_page_id . '" />
                             ' . pg_cf_issued_field() . '
@@ -684,7 +689,7 @@ function get_custom_form_screen_content($properties) {
 
                     $attributes =
                         'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php" ' .
-                        'method="post"';
+                        'method="post"' . $values_mark;
 
                     if ($file_upload) {
                         $attributes .= ' enctype="multipart/form-data"';

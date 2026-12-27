@@ -592,7 +592,7 @@ function test_wishlist_widget_registered_in_php()
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_wishlist.php');", $functions, 'loaded');
 
 	$designer = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
-	pg_assert_same(1, preg_match("/\\\$account_renderers = array\\((?:[^;]*?)'wishlist'\\s*=>\\s*'_render_system_widget_wishlist'/s", $designer), 'dispatched');
+	pg_assert_contains('return _render_system_widget_wishlist($tree_json, $sid, $cfg, $mode);', $designer, 'dispatched');
 
 	$labels = pg_sw_type_labels();
 	pg_assert_true(isset($labels['wishlist']), 'named');

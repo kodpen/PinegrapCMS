@@ -185,7 +185,7 @@ function test_shop_deleted_pictures_pages_ask_before_they_draw()
 		array('get_shipping_method.php', "\$items = pg_shop_rows_pictures(\$items, 'product_id');", $url, 1),
 		array('get_order_form.php', '$products = pg_shop_rows_pictures($products);', "pg_product_picture_url(\$product['image_name'], PATH)", 1),
 		array('get_page.php', '$rss_product_pictures = pg_shop_product_pictures(', '<g:image_link>', 1),
-		array('get_page_content.php', 'pg_shop_picture(', 'pg_og_image_from_file_name($image_name)', 4),
+		array('get_page_content.php', 'pg_shop_picture(', 'pg_og_image_from_file_name($image_name)', 3),
 		array('mailchimp.php', '$products = pg_shop_rows_pictures($products);', "pg_product_picture_url(\$product['image_name'])", 1),
 		array('includes/panel/commerce.php', 'pg_shop_item_pictures(', "\$product['image_url']       =", 1),
 		array('includes/fn/widgets.php', "\$rows = pg_shop_rows_pictures(\$rows, 'item_id', 'image_name');", "\$rows[\$i]['image'] = pg_product_picture_url(", 1),

@@ -1308,6 +1308,46 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'orders.reservations.move',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/reservations/{line_id}/move',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_reservation_move',
+			'dry_run' => true,
+			'returns' => 'OrderReservationMove',
+			'summary' => 'Move a reservation to another date',
+			'description' => 'Moves an order line that reserves an event to another date of that event, or of another published event that sells the same product, as Move to another date on the order screen. All its tickets move and keep their codes; the price stays. Needs calendars:write beside orders:write, and an owner who may manage both events. notify is required: true writes to the buyer. Sent again it answers changed false and mails nobody.',
+			'details' => 'The new date\'s places are taken before the old ones are given back, all or nothing, and the old date\'s waiting list is told. customer_notice: email, text (the order has no e-mail address), failed (the buyer could not be told: a person has to), not_requested, or nothing_new. 409 reservation_order (the order is not placed or was cancelled), reservation_returned (every ticket was refunded), reservation_used (a ticket was checked in), reservation_date (the date cannot be picked: over, off the calendar, or an event that does not sell this product or that the owner may not manage), reservation_full (not enough places), reservation_moved (somebody moved it meanwhile: read it again), order_busy (send it again). A dry run judges all of them and keeps nothing. The calendar_event.reservation_moved webhook announces it.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'line_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}, or order_item_id of GET /calendars/events/{id}/reservations.'),
+				array('name' => 'event_id',          'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The event of the new date; the same event for another of its dates.'),
+				array('name' => 'recurrence_number', 'in' => 'body', 'type' => 'int', 'min' => 0, 'required' => true, 'description' => 'The new date\'s number: 0 for the event\'s own date or a series that shares its places, 1 for its first repeat.'),
+				array('name' => 'notify',            'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'true tells the buyer the new day and hour, false does not. There is no default.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.reservations.reduce',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/reservations/{line_id}/reduce',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_reservation_reduce',
+			'dry_run' => true,
+			'returns' => 'OrderReservationReduce',
+			'summary' => 'Make an unpaid reservation smaller',
+			'description' => 'Lowers the pieces of an order line that reserves an event while the order still awaits its payment, as Fewer pieces on the order screen. The order is worked out again for quantity, the pieces that stay; the last tickets become void and their places are free again. total is the order\'s total as you read it: another one is refused with 409 total_changed. notify is required: true mails the buyer the new amount. Sent again it answers changed false and mails nobody.',
+			'details' => 'No money moves. Tell the buyer the new amount, or they pay the old one: customer_notice is email, failed (no e-mail could go: a person has to), not_requested or nothing_new. 409 reservation_paid (money was received, or the order awaits none), reservation_pending (a payment is under way), reservation_document (an invoice or delivery note was issued: correct it with a return in the ERP), reservation_returned, reservation_reduced (a discount, an offer, a gift card or store credit), reservation_charge (a surcharge or an instalment charge), reservation_marketplace, reservation_commission, reservation_product (the ticket gives more than a place), reservation_delivery, reservation_amounts (the order cannot be worked out again exactly), reservation_one (one ticket: cancel the order), reservation_used (a ticket was checked in), reservation_order, reservation_count (quantity is not lower than now), reservation_changed (read it again), order_busy (send it again); the message says what is left to do. A dry run judges all of them and answers the new total. The calendar_event.reservation_reduced webhook announces it.',
+			'params'  => array(
+				array('name' => 'id',      'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'line_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The line: items[].id of GET /orders/{id}, or order_item_id of GET /calendars/events/{id}/reservations.'),
+				array('name' => 'quantity', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The pieces that stay, from 1 to one fewer than now.'),
+				array('name' => 'total',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'required' => true, 'description' => 'totals.total of the order as you read it, in hundredths whatever decimals its currency has.'),
+				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'required' => true, 'description' => 'true e-mails the buyer the new amount to pay, false does not. There is no default.')
+			)
+		),
+
+		array(
 			'id'      => 'orders.answers.update',
 			'method'  => 'POST',
 			'path'    => '/orders/{id}/answers',
@@ -1475,6 +1515,30 @@ function api_schema() {
 			'details' => 'shipped means the goods are on their way back; given_back, an end like closed, that goods received went back to the customer with no refund (a repaired piece), so they can be returned again. source customer is My Account. ship_to_id is 0 on the return of a counter sale or of lines that went to no address (event tickets): it is received as it is recorded, and its withdrawal is null. pieces of a line are the units that come back, null while that was not said: a unit is the one of the line\'s answers and of its tickets (GET /calendars/events/{id}/tickets), and the refund ends exactly the tickets named. refund is also null on a site not yet updated to the version that keeps it; a closed return keeps it. refund.amount is null when unknown; refund.method is driver (through the payment service), manual (made another way and recorded), credit (given as store credit, the reference is the id of its card) or null when unknown (an older refund that could not be found again); reference is null when none; unclear is true when the payment service gave no clear answer, and also while it is being asked. order.return.refunded carries the same amount, method (as refund_method) and unclear, but no reference. withdrawal shows, as the panel does, the day the delivery arrived (or is taken to have arrived, delivered_estimated), the last day of the return period (the longer of the legal one and the shop\'s own) and requested_in_time; it is read from the delivery as it is known today, so a delivery date learned later can change it, and it is null when no date is known for the delivery. On a return opened from a buyer\'s statement of withdrawal (source withdrawal) requested_in_time is the statement\'s: false only where a recorded arrival makes it late, so with delivered_estimated true it can be true after deadline. refund_deadline is the last day of the refund, from the day the goods were sent back (or received, or not wanted) until the money is given back; null when no refund falls due. A return opened from a statement of withdrawal has it from its start, 14 days after the statement: refund_may_wait is true while the goods are neither back nor sent, and the shop may then pay later than that day; once they are, refund_may_wait is false and refund_deadline is that day, or the day they came where it had passed. payment_recorded is false while no payment of the order is recorded, as the order\'s own screen tells it: the date stands, as the money may be with the courier, so check the payment, then refund or close the return; it is true when all or a part of the payment is recorded, and null together with refund_deadline. A payment recorded later changes it without moving modified_at. return_shipping_paid_by is who pays for sending the goods back, as the customer is told: shop or customer, or null when nothing is told (the shop has not saved its return settings, a counter sale, or an unknown delivery day it depends on). A site not yet updated to the version that keeps returns has an empty list. exchange_order_id and exchange_order_number name the order the return was exchanged for, null for none, for one cancelled since, and to a key without orders:read. A return that paid such an order in full owes no refund: refund_deadline and payment_recorded are null, as no money goes back.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'orders.send_again',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/send-again',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_orders_send_again',
+			'dry_run' => true,
+			'returns' => 'Order',
+			'status'  => 201,
+			'summary' => 'Send goods of an order again',
+			'description' => 'Makes a new order at no price for goods that arrived broken, were lost or were wrong, as Send again on the order screen. The goods leave the stock and the buyer is mailed. Ask the person each time: dry_run first, and show what leaves the stock and who is mailed. Answers the new order. 409 order_already_follows (an order was made after this one: its id is in the error), order_not_sendable (not completed, a marketplace\'s, nothing shipped, buyer erased), order_in_progress (retry).',
+			'details' => 'Only what was sent can be sent again, and of one delivery a call; a gift card or a ticket cannot, its code still works. The new order names this one in follows_order_id and follows_kind, its totals are 0 and it is shipped like any other. A dry run makes the same checks and answers detail.stock (each product, a set as its parts: quantity, stock now, leaves_stock; stock null where it is not counted), detail.mail (kind goods_sent_again and the address, null when no mail can go) and detail.new_address. buyer_mailed in the answer is false when the mail could not be sent; the order stands. last_order_id guards against sending twice: left out it says that no order follows this one yet. 409 order_already_follows: look at that order first, and only if the goods are to go once more send its id as last_order_id.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of one delivery, each once, and how many go again, at most what was sent. pieces: which units of a line whose units have their own answers.'),
+				array('name' => 'kind',       'in' => 'body', 'type' => 'enum', 'values' => array('resend_broken', 'resend_lost', 'resend_wrong', 'resend_other'), 'required' => true, 'description' => 'Why: arrived broken, lost on the way, the wrong goods, another reason.'),
+				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'resend_other: the reason, for staff. Required with it, not kept with another kind.'),
+				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery, from shipments of GET /orders/{id}. Optional while the order ships to one address.'),
+				array('name' => 'address',    'in' => 'body', 'type' => 'object', 'description' => 'Another address than the delivery\'s: {first_name, last_name, company, phone, line_1, line_2, city, state, zip, country}, country as its code. A field left out keeps the delivery\'s.'),
+				array('name' => 'last_order_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The id a 409 order_already_follows named, once the person confirmed that the goods go once more.')
 			)
 		),
 
@@ -1732,6 +1796,26 @@ function api_schema() {
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
 				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. With erp_cash:write the amount also comes off the invoice named. Left out, that refund is refused.')
+			)
+		),
+
+		array(
+			'id'      => 'returns.exchange_order',
+			'method'  => 'POST',
+			'path'    => '/returns/{id}/exchange-order',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_returns_exchange_order',
+			'dry_run' => true,
+			'returns' => 'Order',
+			'status'  => array(201, 200),
+			'summary' => 'Make the exchange order of a return',
+			'description' => 'Makes the order of the size or colour wanted instead, as the return screen does: the return pays it, the goods leave the stock, the buyer gets the receipt. Ask the person each time: dry_run answers the sums, the stock and the mail; show them, then send confirm_sums. A return has one: a second call answers it with 200 and makes none. 409 sums_not_confirmed (the sums now are in the error), exchange_refused (the message says why: status, nothing to exchange for, marketplace order, unpaid), return_in_progress (retry). 422 on items: sold out.',
+			'details' => 'What the return is worth is set against the new order: sums.paid_by_return of its total, buyer_pays what the buyer still owes (the order waits for that payment), buyer_gets_back what is left to refund with returns.update. A return paid out to the last cent is finished as refunded with 0 once its goods are back. detail.stock lists each product (a set as its parts) with quantity, stock now and leaves_stock; stock is null where it is not counted. detail.mail is the receipt and its address, null when the checkout page of the order sends none. While the shop charges the delivery of exchanges, its price needs an order to be worked out on: a dry run writes one that is not completed and removes it, as the screen does. The new order names the first one in follows_order_id, with follows_kind exchange. A cancelled exchange order frees the return for another.',
+			'params'  => array(
+				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'items',        'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'product_id' => 'integer?'), 'max_items' => 200, 'description' => 'What lines of the return are exchanged for: product_id, or null for money back. A line left out keeps the buyer\'s wish (exchange_product_id of the return).'),
+				array('name' => 'confirm_sums', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'sums.confirm_sums of the dry run the person said yes to. Without it, or once the sums changed, nothing is made.')
 			)
 		),
 
@@ -4339,6 +4423,22 @@ function api_schema() {
 			)
 		),
 
+		array(
+			'id'      => 'calendars.visitors',
+			'method'  => 'GET',
+			'path'    => '/calendars/visitors',
+			'scope'   => 'orders:read',
+			'handler' => 'api_calendar_visitors',
+			'returns' => 'EventVisitors',
+			'summary' => 'Visitors by kind of ticket, for a month of visits',
+			'description' => 'For the events\' dates in a month: how many tickets of each kind were sold, how many of those were refunded, and how many people were checked in, as Calendars › Visitors by kind shows. The month is the one of the visit, not of the order. kinds adds up all events, events gives the same by event and kind. Only events of the calendars the owner may open are counted.',
+			'details' => 'refunded is among sold; the units refunded returns and refunds by lines took. Lines of cancelled orders are not counted. people is the tickets checked in times the people one admits: the places a piece of its kind takes now, one for a kind that takes none. An event sold as a whole series counts its tickets in the month of its first date, and its people in the month they came. name is \'\' for a product that was deleted.',
+			'params'  => array(
+				array('name' => 'month',    'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month of the visits as YYYY-MM. Defaults to the current month in the site\'s time zone.'),
+				array('name' => 'event_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this event. 404 for an event on none of the calendars the owner may open.')
+			)
+		),
+
 		/* ----- Webhooks ----------------------------------------------------- */
 
 		array(
@@ -5823,6 +5923,23 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'pages.content',
+			'method'  => 'GET',
+			'path'    => '/site-content',
+			'scope'   => 'pages:read',
+			'handler' => 'api_pages_content',
+			'returns' => array('list' => 'SiteContent'),
+			'summary' => 'What the site already says',
+			'description' => 'The published pages, blog posts and other records any visitor can open, with title, address, language, summary and key words. Give about (a subject, or a whole text) for the nearest first: do so before you write a new article, and renew the one that is there instead of writing a second on its subject. Drafts, pages closed to search engines, pages for members and pages kept out of the site search are not listed.',
+			'details' => 'Read from the site search index, which follows a change within the hour. date is a page\'s last change and a record\'s day; summary is its description, else the opening of its text. At most 60 rows for a subject.',
+			'params'  => array(
+				array('name' => 'about',  'in' => 'query', 'type' => 'string', 'max_length' => 4000, 'description' => 'A subject or a text: the nearest rows first.'),
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 20, 'description' => 'Rows per page.'),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')
+			)
+		),
+
+		array(
 			'id'      => 'pages.get',
 			'method'  => 'GET',
 			'path'    => '/pages/{id}',
@@ -6592,7 +6709,8 @@ function api_schema() {
 				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
 				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 104, 'description' => 'The id of a draft of this application to change; with message_id a 3D drawing of that canvas, by its layer\'s id or name. Send this or scene.'),
 				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.'),
-				array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With from: the message of the Workspace canvas the drawing to change is on.')
+				array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With from: the message of the Workspace canvas the drawing to change is on.'),
+				array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'With message_id, Claude\'s key only: your request; without it public channels alone.')
 			)
 		),
 
@@ -8575,6 +8693,9 @@ function api_error_catalogue() {
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes delivery notes of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
+		'outside_the_team'         => array(403, 'Claude\'s own key: somebody outside the team reads the place this write goes to, so a person has to put it there.'),
+		'wider_place'              => array(403, 'Claude\'s own key: people who cannot read where the request was asked would see this. Send wider only when the person\'s own message asked for exactly that.'),
+		'asker_may_not'            => array(403, 'Claude\'s own key: the person who asked the request this write names may not do it, or what it is about is not there. Tell them so; do not try another way.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),
 		'shelf'                    => array(422, 'shelf holds text that is not UTF-8. Send the shelf address as plain text, such as A-03-2.'),

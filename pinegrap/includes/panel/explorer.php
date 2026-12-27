@@ -537,8 +537,12 @@ function pg_panel_file_explorer($request, $action)
 
 
 
-                // if user has access to folder
-                if (check_folder_access_in_array($parent_folder_id, $folders_that_user_has_access_to) == true) {
+                // A basic user's drafts are those of the folders they may edit
+                // once published, whoever may edit the Drafts folder itself.
+                $drafts_listed = ($user['role'] == 3) && pg_page_is_draft($parent_folder_id);
+                $folder_listed = (check_folder_access_in_array($parent_folder_id, $folders_that_user_has_access_to) == true);
+
+                if ($folder_listed || $drafts_listed) {
                     // get pages
                     $query = "SELECT
                                 page.page_id,
@@ -557,7 +561,7 @@ function pg_panel_file_explorer($request, $action)
                              LEFT JOIN style ON page.page_style = style.style_id
                              LEFT JOIN folder ON page.page_folder = folder.folder_id
                              LEFT JOIN user ON page.page_user = user.user_id
-                             WHERE page.page_folder = ?
+                             WHERE page.page_folder = ?" . ($drafts_listed ? ' AND ' . pg_page_judged_folder_sql($folders_that_user_has_access_to) : '') . "
                              ORDER BY page.page_name";
                     $result = db_q($query, array((string) $parent_folder_id)) or output_error('Query failed.');
                     $access_control_type = '';
@@ -641,7 +645,10 @@ function pg_panel_file_explorer($request, $action)
                                 '</tr>';
                         }
                     }
+                }
 
+                // if user has access to folder
+                if ($folder_listed) {
                     // get files
                     $query = "SELECT
                                 files.id,

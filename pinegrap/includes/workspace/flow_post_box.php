@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The posts the model reads before it writes one. */
 define('WS_STEP_POST_BOX_POSTS', 5);
 
@@ -386,12 +388,19 @@ function ws_step_post_box_viewer($user_id)
 {
     $viewer = ws_change_viewer_for_id($user_id);
 
-    if (!is_array($viewer)) {
+    // The Site keeper has no row to read them from.
+    if (!is_array($viewer) || pg_user_id_is_keeper($user_id)) {
+        return is_array($viewer) ? $viewer : null;
+    }
+
+    $role = db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    if (!is_numeric($role)) {
         return null;
     }
 
     return array(
-        'role'   => (int) db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'"),
+        'role'   => (int) $role,
         'member' => !empty(ws_members_among(array((int) $user_id))[(int) $user_id]),
     ) + $viewer;
 }
@@ -646,9 +655,10 @@ function ws_step_post_box_parts($prompt, $values)
  * @param string  $language the site's language name
  * @param string  $today    YYYY-MM-DD
  * @param string  $refused
+ * @param string  $rules    ws_content_rules_writer()
  * @return array chat messages
  */
-function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '')
+function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $today, $refused = '', $rules = '')
 {
     $names = array('name' => 1, 'label' => 1, 'type' => 1, 'role' => 1, 'rich_text' => 1, 'required' => 1, 'options' => 1);
     $fills = array();
@@ -678,7 +688,7 @@ function ws_step_post_box_messages($home, $posts, $prompt, $text, $language, $to
         . 'A rich text field takes clean HTML (p, h2, h3, ul, ol, li, strong, em, a, blockquote; no h1, no class, no picture); any other field takes plain text. A choice field takes one of its options exactly, several as a list. A date is YYYY-MM-DD; today is ' . $today . '. Fill every required field, and leave out a field you have nothing for. '
         . 'Invent no facts, prices, names or dates the instruction and the values do not give. '
         . 'Answer with one JSON object and nothing else: {"values": {"field name": "its value"}}, the field names as the block fields gives them.'
-        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer'));
+        . "\nRules:\n" . implode("\n", pg_ai_prompt_rules('writer')) . $rules;
 
     $user = trim($prompt)
         . ((trim($text) !== '') ? "\n\n" . pg_ai_data_block('values', $text) : '')
@@ -822,6 +832,10 @@ function ws_step_post_box_settlement($written, $publish)
         $text = lang(array('string' => 'The post “{var:1}” was saved as a draft in “{var:2}”.', 'vars' => array($title, $home)));
     }
 
+    if (!empty($written['near'])) {
+        $text .= ' ' . lang(array('string' => 'The site already has an article on this subject: “{var:1}” {var:2}', 'vars' => array($written['near']['title'], $written['near']['url'])));
+    }
+
     return array('ok' => $error === '', 'text' => $text, 'data' => array(
         'title' => $title,
         'link' => (string) ($written['panel'] ?? ''),
@@ -879,8 +893,9 @@ function ws_step_post_box_call($step, $run, $node)
         return ws_step_ai_ask_later($step, $asked, lang('The newest posts could not be read.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $reply = pg_ai_chat(ws_step_post_box_messages($ready['home'], $read['posts'], (string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? ''),
-        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? '')), array(
+        function_exists('ws_ai_site_language_name') ? ws_ai_site_language_name() : 'English', date('Y-m-d'), (string) ($kept['refused'] ?? ''), ws_content_rules_writer()), array(
         'temperature' => 0.5,
         'max_tokens'  => WS_STEP_POST_BOX_TOKENS,
     ));
@@ -962,14 +977,19 @@ function ws_step_post_box_write($ready, $values, $publish, $depth)
     }
 
     $was = $_SESSION['sessionusername'] ?? null;
-    $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $ready['owner']['id'] . "'");
+    $_SESSION['sessionusername'] = ws_account_username($ready['owner']['id']);
     $outer_depth = ws_event_depth();
     ws_event_depth($depth);
 
     try {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
-        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish);
+        // Nobody is there to ask: it is written, and the article that is
+        // there is named in the box's sentence.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+        $near = ws_content_look_post($values, $ready['home']['__fields'] ?? array());
+
+        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish) + ($near ? array('near' => $near[0]) : array());
     } catch (Exception $fault) {
         return array('error' => $fault->getMessage(), 'why' => '', 'unsure' => true);
     } catch (Error $fault) {

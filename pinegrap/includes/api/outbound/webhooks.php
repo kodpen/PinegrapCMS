@@ -345,6 +345,12 @@ function api_webhook_core_events() {
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
 		'calendar_event.reserved' => 'A placed order reserved spots on a calendar event (a cart that is not ordered yet is not announced)',
+		// Such a line moved to another date or made smaller while it awaited
+		// its payment (event_ticket_move.php, event_ticket_fewer.php), and a
+		// day closed on the calendar (calendar_day_close.php), whoever did it.
+		'calendar_event.reservation_moved' => 'The reservation of an order line was moved to another date or event',
+		'calendar_event.reservation_reduced' => 'The reservation of an unpaid order was made smaller',
+		'calendar_day.closed' => 'A day was closed on the calendar: its events\' dates were taken off (a single date removed is not announced)',
 		// A ticket checked in at the door (event_check_in.php), once: a second
 		// scan of a used ticket and an undone check-in are not announced. GET
 		// /calendars/events/{id}/tickets lists an event's tickets.
@@ -409,6 +415,9 @@ function api_webhook_core_event_scopes() {
 		'cart_quote.ordered'             => 'orders:read',
 		'cart_quote.cancelled'           => 'orders:read',
 		'ticket.checked_in'              => 'orders:read',
+		'calendar_event.reservation_moved'   => 'orders:read',
+		'calendar_event.reservation_reduced' => 'orders:read',
+		'calendar_day.closed'            => 'calendars:read',
 		'zone.created'                   => 'orders:read',
 		'zone.updated'                   => 'orders:read',
 		'zone.deleted'                   => 'orders:read',

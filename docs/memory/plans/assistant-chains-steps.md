@@ -27,7 +27,7 @@ Plan: `plans/assistant-chains.md`. Functions named here: found in code 2026-12-2
 - CHN5: action `label` through `pg_shipment_label_create()` for one address; a tag `label` that opens the label; `restock` on a cancel, starting as the Cancel window starts it. A site whose documents are Paraşüt's own (`parasut_order_documents_in_erp()` false) gets the same two actions through `parasut_create_invoice()` and `parasut_create_shipment()`, with the checks its buttons run.
 
 ## CHN6 to CHN10?
-- CHN6 (poll 566): store credit through `pg_credit_refund_cancelled_order()`, refund through `pg_order_refund_plan()`, `pg_order_refund_send()`, `pg_order_refund_follow()`; paid through `pg_order_record_payment()`. Never applied without a press; an unclear answer of the payment provider stops the chain and says the money may have gone.
+- CHN6 (poll 566): store credit through `pg_credit_refund_cancelled_order()`, paid through `pg_order_record_payment()`. CHN6b: the refund through `pg_order_refund_plan()`, `pg_order_refund_send()`, `pg_order_refund_follow()`, with the sentence for money that did not go back. Never applied without a press; an unclear answer of the payment provider stops the chain and says the money may have gone.
 - CHN7: under the result a "PDF" link for each invoice, delivery note and label, opened through the document's own screen and its right. In a channel a tick "Put the PDFs in this channel", off, with the line that every member will be able to open them; ticked, each file is posted under the answer.
 - CHN8a: the census, `workspace/assistant-chains-census.md`. The steps cut from it: `plans/assistant-chains-steps-2.md`.
 - CHN8b: the chains of a return and of a quote (issue, e-document, e-mail to the customer).

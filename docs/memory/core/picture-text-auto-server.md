@@ -1,6 +1,6 @@
 ---
 name: picture-text-auto-server
-description: Translated canvas pictures drawn by the server with nobody there: the job's draw, PHP twins of the language document and fit, what waits for a panel, budget and mark
+description: Translated canvas pictures drawn by the server with nobody there, picture layers too: the job's draw, PHP twins of the language document and fit, what waits for a panel, budget and mark
 module: picture_server_draw
 ---
 
@@ -17,8 +17,8 @@ module: picture_server_draw
 ## How is a language's picture made?
 - `pg_picture_tr_language_doc()`, `_fit()` and `_floor()` twin `M.languageDoc()`, `M.languageFit()` and `M.languageFloor()`: the floor by the source's size on the artboard's shorter side (`picture-text-translation-fit-letters.md`), `fit` 1 below it. Both run the fixtures `fit.json` and `doc.json`; a change to one changes the other and the fixtures.
 - `pg_picture_tr_language_fitted()` twins `M.languageFitted()`, the editor's loop: each text grown into its room, wrapped past its width, then put (`picture-text-fit-room.md`, `picture-text-fit-wrap.md`). The widths are the server's own (`pg_picture_tr_server_layout()`: the font file's letter advances, as `pg_image_draw_plan()` lays a text out), so a picture may differ a little (poll 143).
-- Then `pg_image_draw_plan()`'s verdict on the fitted document, with no picture resolver: a sticker, an effect, a picture layer, a system font list (`sans`), a face with no file (the fetch failed), a letter it lacks, a script it does not draw: the row is left for an open panel, the mark kept, and planned again at each run.
-- Poll 143 (`workflow/decisions-made-product-75.md`) named what the server draws as plain text and shapes; picture layers wait too, as their files would need a reader's rights.
+- Then `pg_image_draw_plan()`'s verdict on the fitted document, a picture layer's file answered by `pg_picture_tr_server_picture()`: a sticker, an effect, a system font list (`sans`), a face with no file (the fetch failed), a letter it lacks, a script it does not draw: the row is left for an open panel, the mark kept, and planned again at each run.
+- A picture layer from a file open to visitors is drawn (`picture-text-server-layers.md`).
 
 ## How is it kept?
 - `pg_image_draw_guarded()` runs the paint; a PNG not of the artboard's size is dropped. It is compressed (`pg_process_image_file()`), then the document and the words are read again: a stamp (`pg_picture_tr_stamp()`) changed meanwhile leaves the row, as a browser's stale stamp gets 409.
@@ -31,4 +31,4 @@ module: picture_server_draw
 - System Status, row Canvas Drawing: shown with the Workspace on or a target language (`pg_tr_target_languages()`), its words naming agents' canvases, translated pictures or both.
 
 ## Tests?
-- `tests/picture_translation_server_test.php`: the twins on the shared fixtures (PHP and Node), the fit with a stub layout, a plain document planned, what is left (a sticker, an effect, a missing font, a picture layer, a photo), the budget, the mark, the job's and System Status's places; the paint only with Imagick (not in CI); no database path.
+- `tests/picture_translation_server_test.php`: the twins on the shared fixtures (PHP and Node), the fit with a stub layout, a plain document planned, what is left (a sticker, an effect, a missing font, a closed picture, a photo), the budget, the mark, the job's and System Status's places; the paint only with Imagick (not in CI); no database path.

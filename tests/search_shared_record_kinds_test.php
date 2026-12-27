@@ -169,14 +169,14 @@ function test_search_shared_kinds_scope()
 	pg_assert_same(' AND ' . pg_contact_owner_sql(9, 'contacts.id'), ws_record_search_scope('contact', $reader(3)), 'the contacts of their groups');
 
 	pg_assert_same('', ws_record_search_scope('form', $reader(2)));
-	pg_assert_same(' AND (page.page_folder IN (3,7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
+	pg_assert_same(' AND (page.page_folder IN (3, 7))', ws_record_search_scope('form', $reader(3)), 'the submissions of forms in their folders');
 
 	pg_assert_same(" AND orders.status <> 'incomplete'", ws_record_search_scope('order', $reader(0)));
 	pg_assert_same(' AND (0 = 1)', ws_record_search_scope('nope', $reader(0)), 'an unknown kind finds nothing');
 
 	// What asks the database is read from source.
 	$source = pg_test_function_source('ws_record_search_scope');
-	pg_assert_contains("\$folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by folder, none binned');
+	pg_assert_contains("pg_page_judged_folder_sql(\$reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) \$reader['id'])) : '') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by the folder that judges them, none binned');
 	pg_assert_contains("\$folder('files.folder') . pg_designer_not_binned_sql('files.folder')", $source, 'files by folder, none binned');
 	pg_assert_contains("(\$role > 1) ? ' AND files.design = 0'", $source, 'design files for designers');
 	pg_assert_contains("waf_table_has_column('files', 'erp_doc_type')", $source, 'ERP column guarded');

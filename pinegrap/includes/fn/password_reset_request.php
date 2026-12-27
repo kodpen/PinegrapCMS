@@ -35,6 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_password_reset_request($email, $send_to, $set_password_url, $reset_email, $kept_to_panel = false)
 {
+    pg_widget_load('account');
     $user = db_item(
         "SELECT
             user_id AS id,

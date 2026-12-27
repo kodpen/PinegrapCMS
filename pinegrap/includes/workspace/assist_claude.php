@@ -142,6 +142,7 @@ function ws_assist_claude_handover_text($parts)
         empty($changes)
             ? '- No change may be written in this job.'
             : '- Write changes only with POST /workspace/assist-jobs/' . $job . '/changes and {"changes": [...]}, each change as the propose route takes it ({"type", "action", "id", "fields", "reason"}). These kinds and actions may be written: ' . implode(', ', $changes) . '. At most ' . (int) $parts['changes_max'] . ' changes in this job. Each is applied at once or waits for a person, as the job\'s permission says; the answer says which.',
+        '- Send request=' . $request . ' with every call under /workspace too, reads and writes: it reaches what the readers of your answer may read.',
         '- A call may answer 403 "Outside its permission": leave that record or change and go on with the rest. Never look for another endpoint to do it.',
         '- When you are done, POST ' . $requests . '/' . $request . '/answer with {"text": "..."} alone: two sentences on what you looked at and what you changed or proposed. It ends the job; it takes no tasks and no changes.',
         '- When the job cannot be done at all, POST ' . $requests . '/' . $request . '/fail with {"reason": "..."}.',
@@ -205,9 +206,10 @@ function ws_assist_claude_job($row)
  * @param array|null $as  assistant (its value), app_id (the token's; 0: no
  *                        token), readable (function of the actor: type => label),
  *                        requests (its request routes), handover (the text's function)
+ * @param bool       $rules the site's content rules are asked for (content_rules.php)
  * @return array ok, error, text
  */
-function ws_assist_claude_brief($row, $as = null)
+function ws_assist_claude_brief($row, $as = null, $rules = false)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'text' => '');
@@ -268,7 +270,8 @@ function ws_assist_claude_brief($row, $as = null)
     // where the site sends that kind out.
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
         $item = ws_assist_request_item($row);
-        $fields = $item ? ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_assist_item_present($actor, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
@@ -285,6 +288,10 @@ function ws_assist_claude_brief($row, $as = null)
             . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 
+    // An MCP agent is sent the text once and cannot read it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '', 'job');
+    $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 
     return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(

@@ -59,6 +59,7 @@ function pg_event_tickets_account_rows($user_id, &$total = 0)
         -- A deleted product is still named by its order line.
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
         WHERE " . $own_orders_sql . "
+            AND " . pg_event_ticket_unit_stands_sql() . "
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);

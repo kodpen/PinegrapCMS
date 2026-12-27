@@ -131,7 +131,7 @@ function test_submitted_forms_bulk_goes_through_the_single_change()
 
 	pg_assert_true(strpos($body('pg_submitted_form_quick_update'), 'pg_submitted_form_quick_write(') !== false, 'the single change');
 	pg_assert_true(strpos($body('pg_submitted_form_bulk_apply'), 'pg_submitted_form_quick_write(') !== false, 'the bulk change');
-	pg_assert_true(strpos($body('pg_submitted_form_quick_write'), 'check_edit_access(') !== false, 'the right is asked per record');
+	pg_assert_true(strpos($body('pg_submitted_form_quick_write'), 'pg_page_edit_access(') !== false, 'the right is asked per record');
 
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
 	$at = (int) strpos($screen, "isset(\$_POST['bulk_field'])");

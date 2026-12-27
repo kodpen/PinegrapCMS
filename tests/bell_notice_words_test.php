@@ -60,7 +60,7 @@ function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return htmlspecialchars((string) $text); }
-function lang($text) { if (!is_array($text)) { return $text; } foreach (array_values((array) $text['vars']) as $index => $value) { $text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']); } return $text['string']; }
+function lang($text) { if (!is_array($text)) { return $text; } if (!empty($text['if_known'])) { return null; } foreach (array_values((array) $text['vars']) as $index => $value) { $text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']); } return $text['string']; }
 function pg_schema_has($table, $column = null) { return ($column === null) && in_array($table, array('ws_channels', 'ws_messages', 'ws_tasks', 'ws_inbox', 'ws_event_people'), true); }
 function pg_user_has_ws_columns() { return true; }
 function pg_short_time_text($time, $type = '') { return gmdate('Y-m-d', $time); }
@@ -72,6 +72,7 @@ function ws_person_edit_url($viewer, $person) { return ''; }
 function pg_row_own_name($name) { return $name; }
 function encode_url_path($path) { return $path; }
 function pg_page_is_draft($folder) { return false; }
+function pg_page_draft_judged_folders() { return array(); }
 function pg_folder_edit_access($folder, $user, $role) { return false; }
 function ws_scheduled_chains_ready() { return true; }
 function ws_mail_on() { return false; }

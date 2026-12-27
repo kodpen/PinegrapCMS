@@ -114,12 +114,19 @@ function ws_message_in_past($message)
  * neither. An ordinary channel's earlier version is read as before.
  *
  * @param array|null $message ws_messages row
- * @param array|null $channel its channel
+ * @param array|null $channel its channel (ws_talk_whole() for a request asked in it)
  * @return bool
  */
 function ws_talk_message_put_away($message, $channel)
 {
-    return is_array($channel) && ws_channel_is_assistant_talk($channel) && ws_message_in_past($message);
+    if (!is_array($channel) || !ws_channel_is_assistant_talk($channel) || !ws_message_in_past($message)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    // Not a line of the conversation the talk goes on from.
+    return !ws_talk_holds($channel, (int) $message['id']);
 }
 
 /**

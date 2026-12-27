@@ -268,7 +268,7 @@ function pg_panel_designer($request, $action)
     // above does not open them to a content-level operator. The answer is
     // JSON whatever PHP reports on the way (pg_error_json_action()): the
     // editor reads it with JSON.parse().
-    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_look_check', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
+    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_look_check', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_screen', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
                             'ai_set', 'ai_set_apply', 'ai_set_revert', 'ai_check_tree', 'ai_check_save', 'ai_tab_open'), true)) {
         respond(pg_error_json_action(function () use ($sub, $request, $user) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
@@ -320,9 +320,14 @@ function pg_panel_designer($request, $action)
             $co_key   = isset($request['session_key']) ? (string)$request['session_key'] : '';
             $co_style = isset($request['style_id'])    ? (int)$request['style_id']       : 0;
             $co_page  = isset($request['page_id'])     ? (int)$request['page_id']        : 0;
-            // A page the editor does not open for this person is no page here.
-            if (!pg_designer_page_opens($co_page, $user)) $co_page = 0;
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+            // A page this person may not edit is no page here: its lock is
+            // neither taken nor kept, so who may edit it finds it free. The
+            // save refuses the page by the same right.
+            if ($co_page > 0 && pg_designer_page_access($co_page, $user) !== 'edit') {
+                pg_collab_release_page($co_key, $co_page);
+                $co_page = 0;
+            }
             if (!pg_collab_ready()) {
                 // No schema yet: the editor behaves exactly as it did
                 // before this feature existed.
