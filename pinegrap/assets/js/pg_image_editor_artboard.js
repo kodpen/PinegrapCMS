@@ -537,7 +537,7 @@
             Array.prototype.forEach.call(input.files || [], function (f) {
                 if (/^image\//.test(f.type)) {
                     Promise.resolve(self.addPicture(f)).then(null, function () {
-                        self.showMessage(t('importBroken').replace('{name}', f.name || t('layer_image')), true);
+                        self.showMessage(t('importBroken').replace('{name}', function () { return f.name || t('layer_image'); }), true);
                     });
                 }
             });
@@ -1031,10 +1031,10 @@
         } else if (/^image\//.test(f.type || '')) {
             // A frame or a slot taking the picture answers no promise.
             Promise.resolve(this.addPicture(f)).then(null, function () {
-                self.showMessage(t('importBroken').replace('{name}', name), true);
+                self.showMessage(t('importBroken').replace('{name}', function () { return name; }), true);
             });
         } else {
-            this.showMessage(t('importRefused').replace('{name}', name), true);
+            this.showMessage(t('importRefused').replace('{name}', function () { return name; }), true);
         }
     };
 
@@ -2272,7 +2272,7 @@
             // why Draw waits while a text is not translated.
             var note = lang.rtl ? t('langRtl') : (missing ? t((missing === 1) ? 'langMissingOne' : 'langMissing').replace('{n}', String(missing))
                 : ((state === 'look') ? t((anim ? 'langAnimLook' : 'langLookNote')) : ((state === 'out_of_date') ? t('langOutOfDateNote') : count)));
-            var open = t(anim ? 'langAnimOpen' : 'langOpen').replace('{name}', lang.name);
+            var open = t(anim ? 'langAnimOpen' : 'langOpen').replace('{name}', function () { return lang.name; });
             var thumb = !lang.url ? null : (anim ? animThumb(lang.url, /\.(mp4|webm)(\?|$)/i.test(lang.url))
                 : [el('img', { src: lang.url, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })]);
             var line = el('span', { class: 'pgie-note', text: waiting ? t('langWaiting') : note });

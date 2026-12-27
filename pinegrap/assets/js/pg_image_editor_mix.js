@@ -123,7 +123,7 @@
             if (bad) {
                 var named = self.mixSounds().filter(function (s) { return s.src === bad; })[0];
 
-                throw new Error(t('mixFileError').replace('{name}', (named && named.name) || bad));
+                throw new Error(t('mixFileError').replace('{name}', function () { return (named && named.name) || bad; }));
             }
 
             var done = ctx.startRendering();
@@ -176,7 +176,7 @@
                 set.sound = box.checked;
                 self.renderAnimation();
             });
-            field.appendChild(el('label', { class: 'pgie-check' }, [box, el('span', { text: t('mixAdd').replace('{names}', names.join(', ')) })]));
+            field.appendChild(el('label', { class: 'pgie-check' }, [box, el('span', { text: t('mixAdd').replace('{names}', function () { return names.join(', '); }) })]));
         }
 
         main.appendChild(field);
