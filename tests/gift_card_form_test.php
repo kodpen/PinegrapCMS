@@ -125,7 +125,7 @@ function test_gift_card_form_expiration()
 		pg_assert_same('2027-12-15', pg_gift_card_form_expiration('12/15/2027'), 'month first with slashes');
 	}
 
-	foreach (array('add_gift_card.php' => 'e(pg_gift_card_form_expiration($expiration_date))', 'edit_gift_card.php' => "'expiration_date' => pg_gift_card_form_expiration(\$expiration_date)") as $file => $stores) {
+	foreach (array('add_gift_card.php' => 'e(pg_gift_card_form_expiration($expiration_date))', 'edit_gift_card.php' => "pg_gift_card_form_expiration_kept(\$liveform->get_field_value('expiration_date')") as $file => $stores) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains($stores, $source, $file . ' stores the checked date');
 		pg_assert_false(strpos($source, "prepare_form_data_for_input(\$expiration_date, 'date')") !== false, $file . ' no longer pads an unchecked date');

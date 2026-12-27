@@ -70,7 +70,9 @@ function ws_talk_work_file($id) { return $GLOBALS['files'][(int) $id] ?? array()
 function ws_talk_work_file_change($id, $change) { $GLOBALS['files'][(int) $id] = $change($GLOBALS['files'][(int) $id] ?? array()); }
 function ws_bulk_sample($asker, $spec, $ids) { return array_map(function ($row) { return array('label' => $row['name']); }, $spec['rows']); }
 function ws_bulk_pictures_is($spec) { return ($spec['operation'] ?? '') === 'pictures'; }
-function ws_ai_request_channel_id($row) { return (int) $row['channel_id']; }
+function ws_ai_request_channel_id($row) { return empty($row['note_id']) ? (int) $row['channel_id'] : 5; }
+function ws_channel($id) { return array('id' => (int) $id); }
+function ws_channel_is_assistant_talk($channel) { return true; }
 
 function ws_change_types()
 {
@@ -176,6 +178,20 @@ function work($rows)
 function store($request, $more = array())
 {
 	ws_change_twins_stored($more + array('id' => $request, 'channel_id' => 5, 'requested_by' => 7));
+}
+
+// A proposal of request 2 as its tool keeps it, and what the model is told.
+function told(&$state, $key, $action, $record_id, $fields, $more = array(), $request = array())
+{
+	$state['proposals']['changes'][$key] = $more + array('type' => 'product', 'action' => $action);
+
+	return ws_change_twins_told($request + array('id' => 2, 'channel_id' => 5, 'requested_by' => 7), array($more + array('type' => 'product', 'action' => $action, 'record_id' => $record_id, 'fields' => $fields)), $state, $key);
+}
+
+// One rule for several products, by their ids.
+function rule($ids)
+{
+	return array('type' => 'product', 'action' => 'update', 'scope' => 'ids', 'ids' => $ids, 'field' => 'price', 'fields' => array('price'), 'operation' => 'percent', 'value' => 10, 'values' => array());
 }
 
 function row($id)
@@ -345,6 +361,79 @@ switch ($argv[1]) {
 			return ws_change_twins_told(array('id' => 2, 'channel_id' => 5, 'requested_by' => 7), array($more + array('type' => 'product', 'action' => 'create', 'record_id' => 0, 'fields' => fields(array('name' => $code) + $mug))));
 		};
 		$out = array('same' => $sent('MUG-1'), 'other' => $sent('MUG-2'), 'again' => $sent('MUG-1', array('again' => true)));
+		break;
+
+	// Three cards of their own, then one bulk change of the three.
+	case 'told_bulk':
+		$ids = array();
+
+		foreach (array(12, 13, 14) as $id) {
+			$ids[] = card(1, 'product', 'update', fields(array('price' => 100)), array('record_id' => $id));
+		}
+
+		$state = array();
+		$out['told'] = told($state, 'bulk:0', 'bulk', 0, rule(array(12, 13, 14)));
+		$out['before'] = stands($ids);
+		card(2, 'product', 'bulk', rule(array(12, 13, 14)), array('snapshot' => '{"matched":3}'));
+		store(2);
+		$out['after'] = stands($ids);
+		break;
+
+	// A bulk card of three: one row taken, then the other two in one answer.
+	case 'told_rows':
+		$ids = array(card(1, 'product', 'bulk', rule(array(12, 13, 14)), array('snapshot' => '{"matched":3}')));
+		$price = fields(array('price' => 90));
+		$state = array();
+		$out['one'] = told($state, 'product:update:12', 'update', 12, $price);
+		card(2, 'product', 'update', $price, array('record_id' => 12));
+		store(2);
+		$out['one_left'] = stands($ids);
+
+		$state = array();
+		$next_request = array('id' => 3);
+		$out['two'] = told($state, 'product:update:13', 'update', 13, $price, array(), $next_request);
+		$state = json_decode(json_encode($state), true); // kept between two turns
+		$out['three'] = told($state, 'product:update:14', 'update', 14, $price, array(), $next_request);
+		$out['before'] = stands($ids);
+
+		// One of the two is not kept after all.
+		$less = $state;
+		unset($less['proposals']['changes']['product:update:13']);
+		$out['dropped'] = ws_change_twins_left_told($less, 'product:update:13');
+		$out['alone'] = told($less, 'product:update:14', 'update', 14, $price, array(), $next_request);
+		unset($less['proposals']['changes']['product:update:14']);
+		$out['none'] = ws_change_twins_left_told($less, 'product:update:14');
+
+		card(3, 'product', 'update', $price, array('record_id' => 13));
+		card(3, 'product', 'update', $price, array('record_id' => 14));
+		store(3);
+		$out['after'] = stands($ids);
+		break;
+
+	// A refused call, a job's proposal, a chain, a card others name, one
+	// corrected by its handle, a note's.
+	case 'told_stays':
+		$ids = array(card(1, 'product', 'update', fields(array('price' => 100)), array('record_id' => 12)), card(1, 'product', 'create', fields($mug)));
+		$request = array('id' => 2, 'channel_id' => 5, 'requested_by' => 7);
+		$price = fields(array('price' => 90));
+		$state = array();
+		$call = array('type' => 'product', 'action' => 'update', 'id' => 12, 'field' => 'price', 'value' => 'dear');
+		$out['refused'] = ws_change_twins_refused_told($request, $state, $call);
+		$out['refused_bulk'] = ws_change_twins_refused_told($request, $state, array('type' => 'product', 'action' => 'update', 'ids' => '12, 13', 'field' => 'price'));
+		$out['refused_new'] = ws_change_twins_refused_told($request, $state, array('type' => 'product', 'action' => 'create', 'field' => 'name', 'value' => 'mug-1'));
+		$out['refused_other'] = ws_change_twins_refused_told($request, $state, array('id' => 15) + $call);
+		$out['stands'] = stands($ids);
+		$out['chain'] = ws_change_twins_chain_told($request, array('proposals' => array('changes' => array('chain' => array('chain' => array(array('type' => 'product', 'action' => 'update', 'id' => 12, 'fields' => array('price' => 90)), array('type' => 'product', 'action' => 'update', 'id' => 'step:1', 'fields' => array('price' => 90))))))));
+		$out['job'] = told($state, 'product:update:12', 'update', 12, $price, array(), array('assist_job_id' => 4));
+		$out['note'] = told($state, 'product:update:12', 'update', 12, $price, array(), array('note_id' => 9, 'channel_id' => 0));
+		$out['refused_after'] = ws_change_twins_refused_told($request, $state, $call);
+
+		$named = card(1, 'task', 'create', fields(array('title' => 'Order cups')));
+		card(1, 'task_note', 'create', fields(array('text' => 'Blue ones', 'task_id' => array('new' => array('change:' . $named)))));
+		$out['named'] = told($state, 'task:create:a', 'create', 0, fields(array('title' => 'Order cups')), array('type' => 'task'));
+
+		$bulk = card(1, 'product', 'bulk', rule(array(21, 22, 23)), array('snapshot' => '{"matched":3}'));
+		$out['corrected'] = told($state, 'product:update:21', 'update', 21, $price, array('replaces' => 'c' . $bulk));
 		break;
 }
 

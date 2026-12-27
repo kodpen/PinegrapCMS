@@ -34,6 +34,7 @@ pg_base_move_settle('gift_cards', array($id));
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_gift_card');
 
 // A card bound to a customer is store credit: its owner, kind, reason and
@@ -92,6 +93,10 @@ if (!$_POST) {
         // balance as it was does not write it back over an amount an order
         // spent meanwhile (submit_order() takes it off with balance - amount).
         $liveform->assign_field_value('balance_was', (string) (int) $gift_card['balance']);
+
+        // The date the screen opened with: one nobody typed over stays as it
+        // is stored when the card is saved.
+        $liveform->assign_field_value('expiration_date_was', $gift_card['expiration_date']);
 
         if ($gift_card['expiration_date'] != '0000-00-00') {
             $liveform->assign_field_value('expiration_date', prepare_form_data_for_output($gift_card['expiration_date'], 'date'));
@@ -344,11 +349,12 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
-    <form name="form" action="edit_gift_card.php" method="post">
+    <form name="form" action="edit_gift_card.php" method="post"' . pg_record_form_attributes('gift_card', (int) $gift_card['id'], (bool) $liveform->check_form_errors()) . '>
         ' . get_token_field() . '
         ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'id', 'value' => $_GET['id'])) . '
         ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'balance_was')) . '
         ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'notes_was')) . '
+        ' . $liveform->output_field(array('type' => 'hidden', 'name' => 'expiration_date_was')) . '
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 ' . pg_gift_card_form_card($liveform, 'edit', array(
@@ -413,7 +419,7 @@ if (!$_POST) {
         
     // Otherwise the user selected to save the gift card, so save it.
     } else {
-        $expiration_date = $liveform->get_field_value('expiration_date');
+        $expiration_date = pg_gift_card_form_expiration_kept($liveform->get_field_value('expiration_date'), $_POST['expiration_date_was'] ?? null, $gift_card['expiration_date']);
         $notes = $liveform->get_field_value('notes');
 
         // A balance is required and 0 or above; a typed date must be valid.
@@ -446,7 +452,7 @@ if (!$_POST) {
         $save = array(
             'balance' => $balance,
             'balance_was' => is_numeric($balance_was) ? (int) $balance_was : null,
-            'expiration_date' => pg_gift_card_form_expiration($expiration_date),
+            'expiration_date' => $expiration_date,
             'notes' => $notes);
 
         if ($notes_was !== null) {
@@ -465,6 +471,7 @@ if (!$_POST) {
                 if ($stored) {
                     $liveform->assign_field_value('notes', $stored['notes']);
                     $liveform->assign_field_value('notes_was', $stored['notes']);
+                    $liveform->assign_field_value('expiration_date_was', $stored['expiration_date']);
                     $liveform->assign_field_value('expiration_date', ($stored['expiration_date'] != '0000-00-00') ? prepare_form_data_for_output($stored['expiration_date'], 'date') : '');
                 }
 
@@ -486,7 +493,7 @@ if (!$_POST) {
         // date moved (pg_gift_card_form_write()), reach the audit trail, as
         // every other change of a customer's credit does.
         $expires_after = ((int) $gift_card['credit_user_id'] > 0)
-            ? pg_credit_extended_expires_at((int) $gift_card['credit_expires_at'], pg_gift_card_form_expiration($expiration_date))
+            ? pg_credit_extended_expires_at((int) $gift_card['credit_expires_at'], $expiration_date)
             : 0;
 
         if ((int) $gift_card['credit_user_id'] > 0

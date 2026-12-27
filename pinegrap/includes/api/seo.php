@@ -157,7 +157,9 @@ function api_seo_issues($type, $id, $analysis_json) {
 				'source'   => 'meta',
 				'code'     => $check['c'],
 				'severity' => ($check['s'] === 'fail') ? 'error' : 'warning',
-				'label'    => pg_seo_check_label($check),
+				// "Description is empty" is about the text search results show,
+				// not a product's long description.
+				'label'    => pg_seo_check_label($check) . ((strpos((string)$check['c'], 'desc_') === 0) ? ' (meta_description)' : ''),
 				'weight'   => isset($check['w']) ? (int)$check['w'] : 0,
 				'earned'   => isset($check['e']) ? (int)$check['e'] : 0
 			);
@@ -204,20 +206,75 @@ function api_seo_issues($type, $id, $analysis_json) {
 
 }
 
+// Which halves of a record's stored analysis are no longer about the record:
+// changed since, or never looked at. The structure pass takes a record saved
+// after its last look as due without a mark of its own, so the two moments are
+// compared here as it compares them (seo_structure.php). Pure but for the
+// probes of the columns.
+function api_seo_stale($row) {
+
+	api_seo_library();
+
+	$saved = isset($row['page_timestamp']) ? $row['page_timestamp'] : (isset($row['timestamp']) ? $row['timestamp'] : 0);
+
+	return array(
+		'meta'      => ((int)$row['seo_analysis_current'] !== 1) || !pg_seo_row_scored($row),
+		'structure' => pg_seo_structure_schema_ready()
+			&& (((int)$row['seo_struct_current'] !== 1) || ((int)$row['seo_struct_checked_at'] < (int)$saved))
+	);
+
+}
+
+// Why figures are missing from the block, null when none is.
+function api_seo_note($row, $stale) {
+
+	if (!$stale['meta'] && !$stale['structure']) {
+
+		return null;
+
+	}
+
+	if (!pg_seo_row_scored($row)) {
+
+		return lang('Not analysed yet, so there is no score and no finding. This says nothing about what the record holds: read its fields.');
+
+	}
+
+	return $stale['meta']
+		? lang('Not analysed since the last change, so there is no score and no finding of its texts. This says nothing about what the record holds: read its fields.')
+		: lang('The structure and the links were not analysed since the last change, so their scores and findings are left out.');
+
+}
+
+// The flags the structure pass finds, as bits of seo_flags.
+function api_seo_structure_flags() {
+
+	return array_sum(array_intersect_key(pg_seo_flag_defs(), array_flip(array(
+		'struct_error', 'struct_warning', 'no_h1', 'multi_h1', 'img_no_alt', 'thin_content', 'broken_internal_link', 'orphan'
+	))));
+
+}
+
 // $type is the entity type the findings are filed under: page, product or
 // product_group.
+//
+// What a stale half found is about the record as it was, so it is left out
+// and said to be: a description filled in since the analysis would otherwise
+// be told as empty.
 function api_seo_block($type, $id, $row, $with_issues = false) {
 
 	api_seo_library();
 
-	$scored = pg_seo_row_scored($row);
+	$stale = api_seo_stale($row);
+
+	$flags = $stale['meta'] ? 0 : ((int)$row['seo_flags'] & ($stale['structure'] ? ~api_seo_structure_flags() : ~0));
 
 	$block = array(
-		'score'  => $scored ? (int)$row['seo_score'] : null,
+		'score'  => $stale['meta'] ? null : (int)$row['seo_score'],
 		'scores' => array(
-			'meta'      => ($row['seo_meta_score'] === null) ? null : (int)$row['seo_meta_score'],
-			'structure' => ($row['seo_struct_score'] === null) ? null : (int)$row['seo_struct_score'],
-			'links'     => ($row['seo_link_score'] === null) ? null : (int)$row['seo_link_score'],
+			'meta'      => ($stale['meta'] || ($row['seo_meta_score'] === null)) ? null : (int)$row['seo_meta_score'],
+			'structure' => ($stale['structure'] || ($row['seo_struct_score'] === null)) ? null : (int)$row['seo_struct_score'],
+			'links'     => ($stale['structure'] || ($row['seo_link_score'] === null)) ? null : (int)$row['seo_link_score'],
 			'speed'     => ($row['seo_speed_score'] === null) ? null : (int)$row['seo_speed_score']
 		),
 		'scored_at'   => api_time($row['seo_checked_at']),
@@ -227,11 +284,9 @@ function api_seo_block($type, $id, $row, $with_issues = false) {
 		// half at once; the structure half belongs to the nightly job, so a
 		// client that has just fixed a heading sees stale.structure true until
 		// that job runs and knows not to write the same fix again.
-		'stale' => array(
-			'meta'      => ((int)$row['seo_analysis_current'] === 0),
-			'structure' => (pg_seo_structure_schema_ready() && ((int)$row['seo_struct_current'] === 0))
-		),
-		'flags' => api_seo_flag_codes($row['seo_flags'])
+		'stale' => $stale,
+		'note'  => api_seo_note($row, $stale),
+		'flags' => api_seo_flag_codes($flags)
 	);
 
 	// Only pages carry it: how many clicks from the home page the record is.
@@ -243,7 +298,11 @@ function api_seo_block($type, $id, $row, $with_issues = false) {
 
 	if ($with_issues) {
 
-		$block['issues'] = api_seo_issues($type, $id, $row['seo_analysis']);
+		$block['issues'] = array_values(array_filter(api_seo_issues($type, $id, $row['seo_analysis']), function ($issue) use ($stale) {
+
+			return !$stale[($issue['source'] === 'meta') ? 'meta' : 'structure'];
+
+		}));
 
 	}
 
@@ -275,6 +334,8 @@ function api_seo_schema()
             'meta'      => 'boolean',
             'structure' => 'boolean'
         ),
+        // Why scores and findings are left out, in the site's language.
+        'note'   => 'string?',
         'flags'  => 'string[]',
         'depth'  => 'integer?',
         // What api_seo_issues() puts in a row. Every row has source, code,

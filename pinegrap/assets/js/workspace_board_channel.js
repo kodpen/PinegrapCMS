@@ -4305,10 +4305,20 @@
         load(board, true);
     }
 
+    // Whether the channel's board is shared by link now, as the channel's
+    // Sharing read it: the open board whose "⋯" menu says otherwise is read
+    // again.
+    function shareLook(open) {
+        if (board && !board.source && board.share && (!!board.share.open !== !!open) && document.body.contains(board.pane)) {
+            load(board, true);
+        }
+    }
+
     window.PGWsChannelBoard = {
         mount: mount,
         mountSource: mountSource,
         stamp: stamp,
+        shareLook: shareLook,
         takesFiles: takesFiles,
         // The view the tab shows, for the screen's address.
         view: function () { return prefs.view; },

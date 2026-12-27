@@ -14,7 +14,7 @@ description: SEO detail panel and SEO card: Refresh score / Analyze HTML run the
 
 ## How does a refresh update the other scores on the screen?
 - With `fragment=checklist`, `get_seo_analysis.php` also sends `pg_seo_render_fresh_indicators()`: two inert `<template data-pg-seo-fresh="badge|bar" data-pg-seo-key="type:id">` holding the new badge and list bar.
-- The handler copies each into every element whose `data-pg-seo-badge` / `data-pg-seo-bar` equals the key: the card heading badge on the three edit screens, the bar and badge links of the Pages list and the bar of the Products list (#5849).
+- The handler copies each into every element whose `data-pg-seo-badge` / `data-pg-seo-bar` equals the key: the card heading badge on the three edit screens, the bar link of the Pages, Products and Submitted Forms lists (#5849). The bar's template also carries the link's new label (`data-pg-seo-name`).
 
 ## Which colour is the panel's large score?
 - The band's `ink` from `pg_seo_score_color()`, as in `pg_seo_render_bar()`; the fill `#fd7e14` read 2.36:1 on the light ground (#5848).

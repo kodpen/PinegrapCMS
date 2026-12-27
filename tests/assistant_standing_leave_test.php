@@ -39,7 +39,7 @@ function standing_leave_test_run($script)
 	$code = '';
 
 	foreach (array('ws_agent_tier_allows', 'ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds',
-		'ws_change_standing_permission', 'ws_change_standing_leave', 'ws_change_tier', 'ws_change_row_tier', 'ws_agent_applies_at_once', 'ws_task_run_key',
+		'ws_change_standing_permission', 'ws_change_standing_leave', 'ws_change_tier', 'ws_change_row_tier', 'ws_change_deletes_upload', 'ws_agent_applies_at_once', 'ws_task_run_key',
 		'ws_talk_leave_standing', 'ws_talk_leave_may') as $name) {
 		$code .= pg_test_function_source($name) . "\n";
 	}

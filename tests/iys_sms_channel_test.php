@@ -120,7 +120,7 @@ function test_iys_sms_changes_parse()
 		'after' => 'cursor-2',
 		'list'  => array(
 			array('type' => 'MESAJ', 'status' => 'RET', 'recipient' => '+905321234567', 'consentDate' => '2026-10-26 13:00:00'),
-			array('type' => 'MESAJ', 'status' => 'ONAY', 'recipient' => '+905339876543'),
+			array('type' => 'MESAJ', 'status' => 'ONAY', 'recipient' => '+905555555555'),
 			array('type' => 'EPOSTA', 'status' => 'RET', 'recipient' => 'ayse@example.com'),
 			array('type' => 'ARAMA', 'status' => 'RET', 'recipient' => '+905321234567'),
 			array('type' => 'MESAJ', 'status' => 'BEKLIYOR', 'recipient' => '+905321234567'),
@@ -132,7 +132,7 @@ function test_iys_sms_changes_parse()
 
 	pg_assert_same(array(
 		array('number' => '905321234567', 'status' => 'refused', 'at' => 1793008800),
-		array('number' => '905339876543', 'status' => 'approved', 'at' => 0),
+		array('number' => '905555555555', 'status' => 'approved', 'at' => 0),
 	), pg_iys_sms_changes_parse($answer));
 	pg_assert_same(array(array('email' => 'ayse@example.com', 'status' => 'refused', 'at' => 0)), pg_iys_changes_parse($answer)['changes'], 'the e-mail reader is unchanged');
 	pg_assert_same(array(), pg_iys_sms_changes_parse(iys_sms_test_answer(500, array())));

@@ -116,8 +116,8 @@ function ws_change_form_completes($record, $values)
 }
 
 /**
- * The answers a change gives other than the stored ones, by the field's id.
- * Pure.
+ * The answers a change gives other than the stored ones, and the files of
+ * its upload fields, by the field's id. Pure but for the ids of those fields.
  *
  * @param array $record
  * @param array $values
@@ -135,7 +135,7 @@ function ws_change_form_given($record, $values)
         }
     }
 
-    return $given;
+    return empty($values['files']) ? $given : $given + ws_cp_form_given($record['page_id'], $values['files']);
 }
 
 /**

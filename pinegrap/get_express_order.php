@@ -592,6 +592,9 @@ function get_express_order_content($properties) {
 
         // Set when a product form in the cart holds a File Upload field.
         $pg_form_has_file = false;
+        // The forms the parts of the sets ask, for all lines at once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $pg_part_forms = pg_bundle_order_part_forms($_SESSION['ecommerce']['order_id'] ?? 0);
     
         $grand_shipping = 0;
         $grand_shipping_drawn = 0;
@@ -1236,7 +1239,7 @@ function get_express_order_content($properties) {
 
                 if (!$form->field_in_session('submit_update') && !$form->field_in_session('submit_purchase_now')) {
                     $pg_gift_cards = pg_cart_form_gift_cards($order_items);
-                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id'));
+                    $pg_form_answers = pg_bundle_part_form_answers(pg_cart_form_answers(pg_cart_form_item_ids($order_items, 'id')), array_intersect_key($pg_part_forms, array_flip(array_column($order_items, 'id'))));
                 }
 
                 $output_products = '';
@@ -1587,13 +1590,13 @@ function get_express_order_content($properties) {
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form_enabled == 1) {
+                    // Output the form of this product, then those of the parts of a set.
+                    foreach (pg_bundle_line_forms($order_item, $pg_part_forms[$order_item_id] ?? array()) as $pg_line_form) {
                         // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
+                        if ($pg_line_form['form_quantity_type'] == 'One Form per Quantity') {
                             // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
+                            if ($pg_line_form['quantity'] <= 100) {
+                                $number_of_forms = $pg_line_form['quantity'];
                                 
                             // else the quantity is greater than 100, so set the number of forms to 100
                             } else {
@@ -1601,7 +1604,7 @@ function get_express_order_content($properties) {
                             }
                             
                         // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
+                        } elseif ($pg_line_form['form_quantity_type'] == 'One Form per Product') {
                             $number_of_forms = 1;
                         }
                         
@@ -1620,8 +1623,8 @@ function get_express_order_content($properties) {
                             $output_legend_content = '';
                             
                             // if there is a form name, then add form name to legend
-                            if ($form_name != '') {
-                                $output_legend_content .= h($form_name);
+                            if ($pg_line_form['form_name'] != '') {
+                                $output_legend_content .= h($pg_line_form['form_name']);
                             }
                             
                             // if number of forms is greater than 1, then add quantity number to legend
@@ -1643,29 +1646,29 @@ function get_express_order_content($properties) {
                             $reference_code_field_id = 0;
 
                             if (
-                                ($order_item['submit_form'])
-                                && ($order_item['submit_form_custom_form_page_id'])
-                                && ($order_item['submit_form_update'])
-                                && ($order_item['submit_form_update_where_field'] == 'reference_code')
-                                && (($quantity_number == 1) or ($order_item['submit_form_quantity_type'] == 'One Form per Quantity'))
+                                ($pg_line_form['submit_form'])
+                                && ($pg_line_form['submit_form_custom_form_page_id'])
+                                && ($pg_line_form['submit_form_update'])
+                                && ($pg_line_form['submit_form_update_where_field'] == 'reference_code')
+                                && (($quantity_number == 1) or ($pg_line_form['submit_form_quantity_type'] == 'One Form per Quantity'))
                             ) {
                                 // Remove carets from where value, in order to determine
                                 // if a product form field exists for the where value.
-                                $field_name = str_replace('^^', '', $order_item['submit_form_update_where_value']);
+                                $field_name = str_replace('^^', '', $pg_line_form['submit_form_update_where_value']);
 
                                 if ($field_name != '') {
                                     $reference_code_field_id = db_value(
                                         "SELECT id
                                         FROM form_fields
                                         WHERE
-                                            (product_id = '" . e($product_id) . "')
+                                            (product_id = '" . e($pg_line_form['product_id']) . "')
                                             AND (form_type = 'product')
                                             AND (name = '" . e($field_name) . "')");
                                 }
                             }
                             
                             // get form info (form content, wysiwyg fields, file upload)
-                            $form_info = get_form_info(0, $product_id, $order_item_id, $quantity_number, $form_label_column_width, false, $form, 'frontend', false, $device_type, $folder_id_for_default_value, $reference_code_field_id);
+                            $form_info = get_form_info(0, $pg_line_form['product_id'], $order_item_id, $quantity_number, $pg_line_form['form_label_column_width'], false, $form, 'frontend', false, $device_type, $folder_id_for_default_value, $reference_code_field_id);
 
                             // A File Upload field makes the form post multipart.
                             if (!empty($form_info['file_upload_exists'])) {
@@ -3883,6 +3886,9 @@ function get_express_order_content($properties) {
 
         // Set when a product form in the cart holds a File Upload field.
         $pg_form_has_file = false;
+        // The forms the parts of the sets ask, for all lines at once.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $pg_part_forms = pg_bundle_order_part_forms($_SESSION['ecommerce']['order_id'] ?? 0);
 
         $number_of_pending_offer_actions = 0;
         $pending_system = '';
@@ -4451,14 +4457,15 @@ function get_express_order_content($properties) {
                 // fields, the choices of the fields, and the saved answers and
                 // gift card details. Just after a submit the posted values
                 // stand and the saved ones are not read.
-                $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($recipient['items'], 'product_id'));
+                $pg_recipient_part_forms = array_intersect_key($pg_part_forms, array_flip(array_column($recipient['items'], 'id')));
+                $pg_form_fields = pg_cart_form_fields(array_merge(pg_cart_form_item_ids($recipient['items'], 'product_id'), pg_bundle_part_form_products($pg_recipient_part_forms)));
                 $pg_form_options = pg_cart_form_options($pg_form_fields);
                 $pg_gift_cards = array();
                 $pg_form_answers = array();
 
                 if (!$form->field_in_session('submit_update') and !$form->field_in_session('submit_purchase_now')) {
                     $pg_gift_cards = pg_cart_form_gift_cards($recipient['items']);
-                    $pg_form_answers = pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id'));
+                    $pg_form_answers = pg_bundle_part_form_answers(pg_cart_form_answers(pg_cart_form_item_ids($recipient['items'], 'id')), $pg_recipient_part_forms);
                 }
 
                 foreach ($recipient['items'] as $item_key => $item) {
@@ -4704,8 +4711,12 @@ function get_express_order_content($properties) {
 
                     }
 
-                    // If this item has a product form, then prepare info.
-                    if ($item['form']) {
+                    // Prepare the product form of this item, then those of the
+                    // parts of a set, each as an item of the part.
+                    $pg_line = $item;
+                    $pg_line_forms = array();
+
+                    foreach (pg_bundle_line_forms($item, $pg_part_forms[$item['id']] ?? array()) as $item) {
                         // If there should be one form per quantity,
                         // then set the number of forms to the quantity of this order item.
                         if ($item['form_quantity_type'] == 'One Form per Quantity') {
@@ -4971,7 +4982,11 @@ function get_express_order_content($properties) {
                             }
                             
                         }
+
+                        $pg_line_forms[] = $item;
                     }
+
+                    $item = pg_bundle_line_forms_joined($pg_line, $pg_line_forms);
 
                     if (
                         ($item['selection_type'] != 'donation')

@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 /**
  * The making run and what decides on it, copied under the prefix wamt_ with
@@ -34,8 +35,6 @@ function workspace_assist_making_load()
 		return;
 	}
 
-	$copied = array('ws_assist_gate', 'ws_assist_making_run', 'ws_assist_making_keep', 'ws_assist_made_place', 'ws_assist_made_write', 'ws_assist_made_folder_refusal',
-		'ws_assist_made_rows', 'ws_assist_making_tools', 'ws_assist_making_edit');
 	$answers = array(
 		'ws_ai_viewer'             => 'return $GLOBALS["wamt"]["person"];',
 		'ws_person_ask_again'      => '$GLOBALS["wamt"]["asked"]++;',
@@ -93,17 +92,17 @@ function workspace_assist_making_load()
 		'db_items'                 => '$GLOBALS["wamt"]["asked"]++; $GLOBALS["wamt"]["sql"] = func_get_arg(0); return $GLOBALS["wamt"]["files"];',
 		'db_value'                 => 'return (strpos(func_get_arg(0), "status FROM ws_assist_jobs") !== false) ? $GLOBALS["wamt"]["status"] : ((strpos(func_get_arg(0), "SELECT name") !== false) ? "a.png" : ((strpos(func_get_arg(0), "SELECT folder") !== false) ? 40 : 0));',
 	);
+	$copied = pg_test_functions_followed(array('ws_assist_gate', 'ws_assist_making_run', 'ws_assist_making_keep', 'ws_assist_made_place', 'ws_assist_made_write', 'ws_assist_made_folder_refusal',
+		'ws_assist_made_rows', 'ws_assist_making_tools', 'ws_assist_making_edit'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function wamt_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	$names = array_merge($copied, array_keys($answers));
+	$names = array_merge(array_keys($copied), array_keys($answers));
 	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', $names) . ')\(/', 'wamt_$1(', $code));
 }
 

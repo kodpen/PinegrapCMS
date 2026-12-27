@@ -54,6 +54,8 @@ if (!$is_new) {
     // Posted back with the offer, so a save writes Enabled only when the
     // switch was moved here (_pg_offer_enabled_kept()).
     $state['offer']['enabled_was'] = $state['offer']['enabled'];
+    // And the digest of each part, for the parts nobody changes here.
+    $state['opened'] = _pg_offer_opened(_pg_offer_validate($state)['clean']);
 } else {
     $state = _pg_offer_new_state($duplicate_of);
 }

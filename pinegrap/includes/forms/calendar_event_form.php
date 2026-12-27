@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_kinds_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
@@ -965,6 +966,174 @@ function pg_calendar_event_form_choices()
     }
 
     return $choices;
+}
+
+/**
+ * The Edit screen's fields as the event is stored now, but for the switch
+ * "Publish to Calendar Pages" and Remaining Spots, which have rules of their
+ * own (pg_calendar_event_published_kept(), pg_calendar_event_spots_decision()).
+ * Of the calendars only those the person may post to are named: what the
+ * event has beside them is none of the form's.
+ *
+ * @param int   $calendar_event_id
+ * @param array $choices           pg_calendar_event_form_choices()
+ * @return array field => value; empty for an event that is not there
+ */
+function pg_calendar_event_form_stored($calendar_event_id, array $choices)
+{
+    $columns = array_merge(
+        array('name', 'unpublish_days', 'short_description', 'full_description', 'notes'),
+        pg_calendar_event_form_time_fields(),
+        array('show_start_time', 'show_end_time'),
+        array_diff(pg_calendar_event_form_repeat_fields(), array('total_recurrence_number')),
+        array('recurrence_number', 'location', 'reservations', 'separate_reservations', 'limit_reservations', 'number_of_initial_spots',
+            'no_remaining_spots_message', 'reserve_button_label', 'product_id', 'next_page_id'));
+    $result = db_q("SELECT " . implode(', ', $columns) . " FROM calendar_events WHERE id = ?", array((string) $calendar_event_id)) or output_error('Query failed.');
+    $fields = mysqli_fetch_assoc($result);
+
+    if (!$fields) {
+        return array();
+    }
+
+    foreach (array('full_description', 'notes', 'no_remaining_spots_message') as $name) {
+        $fields[$name] = prepare_rich_text_editor_content_for_output($fields[$name]);
+    }
+
+    foreach (array('start_time', 'end_time') as $name) {
+        $fields[$name] = prepare_form_data_for_output($fields[$name], 'date and time', false);
+    }
+
+    foreach (array_keys($fields) as $name) {
+        if (preg_match('/^(all_day|recurrence|recurrence_day_\w+|show_\w+|\w*reservations)$/', $name)) {
+            $fields[$name] = ((int) $fields[$name] === 1);
+        }
+    }
+
+    $fields['unpublish_days'] = (int) $fields['unpublish_days'];
+    $fields['number_of_initial_spots'] = (int) $fields['number_of_initial_spots'];
+
+    // recurrence_number is the date the screen was opened for; the count of
+    // an event that does not repeat is offered as 1.
+    $fields['total_recurrence_number'] = ((int) $fields['recurrence_number'] === 0) ? '1' : $fields['recurrence_number'];
+    unset($fields['recurrence_number']);
+    $fields = pg_calendar_event_form_kinds_fields($calendar_event_id) + $fields;
+
+    foreach (array(
+        array('calendar_', 'calendars', 'calendar_id', 'calendar_events_calendars_xref'),
+        array('calendar_event_location_', 'calendar_event_locations', 'calendar_event_location_id', 'calendar_events_calendar_event_locations_xref'),
+    ) as $list) {
+        $result = db_q("SELECT " . $list[2] . " FROM " . $list[3] . " WHERE calendar_event_id = ?", array((string) $calendar_event_id)) or output_error('Query failed.');
+        $chosen = array();
+
+        while ($row = mysqli_fetch_row($result)) {
+            $chosen[(int) $row[0]] = true;
+        }
+
+        foreach ($choices[$list[1]] as $choice) {
+            if (($list[1] !== 'calendars') || validate_calendar_access($choice['id'])) {
+                $fields[$list[0] . $choice['id']] = isset($chosen[(int) $choice['id']]);
+            }
+        }
+    }
+
+    return $fields;
+}
+
+/** The fields that together say when the event is. */
+function pg_calendar_event_form_time_fields()
+{
+    return array('all_day', 'start_time', 'end_time');
+}
+
+/** The fields that together say how it repeats. */
+function pg_calendar_event_form_repeat_fields()
+{
+    return array('recurrence', 'total_recurrence_number', 'recurrence_type', 'recurrence_month_type',
+        'recurrence_day_sun', 'recurrence_day_mon', 'recurrence_day_tue', 'recurrence_day_wed', 'recurrence_day_thu', 'recurrence_day_fri', 'recurrence_day_sat');
+}
+
+/**
+ * The form's fields as a save compares them: a time in one spelling (the box
+ * of an all day event posts the day alone), an unset repeat as the select
+ * draws it, the ticket kinds and the closing time each as one value. Pure.
+ *
+ * @param array $fields pg_calendar_event_form_stored(), or the same as posted
+ * @return array name => value
+ */
+function pg_calendar_event_form_compared(array $fields)
+{
+    $all_day = ((string) ($fields['all_day'] ?? '') === '1');
+
+    foreach (array('start_time', 'end_time') as $name) {
+        $value = trim((string) $fields[$name]);
+        $fields[$name] = $all_day
+            ? prepare_form_data_for_input(explode(' ', $value)[0], 'date')
+            : prepare_form_data_for_input($value, 'date and time');
+    }
+
+    $fields['recurrence_type'] = ((string) $fields['recurrence_type'] === '') ? 'day' : $fields['recurrence_type'];
+    $fields['ticket_kinds'] = json_encode(array_map(function ($row) {
+        return array((int) $row['product_id'], ($row['places'] === '') ? 1 : (int) $row['places'], (int) $row['max_per_date']);
+    }, pg_calendar_event_form_kind_rows($fields['product_id'] ?? '', $fields['kind_product'] ?? null, $fields['kind_places'] ?? null, $fields['kind_max'] ?? null)));
+    $fields['close'] = (string) pg_event_sale_close_minutes($fields['close_number'] ?? '', $fields['close_unit'] ?? '');
+
+    return array_diff_key($fields, array_flip(array('product_id', 'kind_product', 'kind_places', 'kind_max', 'close_number', 'close_unit')));
+}
+
+/**
+ * What the Edit screen remembers of the event it opened with (the hidden
+ * field opened_values). Pure.
+ *
+ * @param array $stored  pg_calendar_event_form_stored()
+ * @param mixed $carried what a refused save left
+ * @return string HTML
+ */
+function pg_calendar_event_form_opened_field(array $stored, $carried = '')
+{
+    return pg_form_opened_fields(pg_calendar_event_form_compared($stored), pg_calendar_event_form_editor_fields(), $carried);
+}
+
+/** The texts of the rich text editor: pg_form_opened_field_kinds(). Pure. */
+function pg_calendar_event_form_editor_fields()
+{
+    return array('full_description' => 'html', 'notes' => 'html', 'no_remaining_spots_message' => 'html');
+}
+
+/**
+ * The posted fields that take what is stored now: the event was moved, given
+ * another room or another text while the form stood open, and nobody changed
+ * that field on it. The time goes as one, and so does the repeat. Pure.
+ *
+ * @param mixed $opened the posted opened_values
+ * @param array $posted field => value
+ * @param array $stored pg_calendar_event_form_stored()
+ * @return array field => value as the form posts it, null for a switch that
+ *               is off; with opened_values for a form drawn again
+ */
+function pg_calendar_event_form_moved($opened, array $posted, array $stored)
+{
+    $now = pg_calendar_event_form_compared($stored);
+    $values = pg_calendar_event_form_compared($posted);
+    $own = pg_calendar_event_form_editor_fields();
+    $groups = array(pg_calendar_event_form_time_fields(), pg_calendar_event_form_repeat_fields());
+    $drawn_again = pg_form_opened_post(array('opened_values' => $opened) + $values, $now, $own, $groups);
+    $fields = array('opened_values' => $drawn_again['opened_values']);
+    $parts = array('ticket_kinds' => array('product_id', 'kind_product', 'kind_places', 'kind_max'), 'close' => array('close_number', 'close_unit'));
+
+    // The box of an all day event posts the day alone.
+    if ($stored['all_day']) {
+        $stored['start_time'] = explode(' ', $stored['start_time'])[0];
+        $stored['end_time'] = explode(' ', $stored['end_time'])[0];
+    }
+
+    foreach (pg_form_opened_names($opened, $values, $now, $own, $groups) as $name) {
+        foreach ($parts[$name] ?? array($name) as $field) {
+            $value = $stored[$field] ?? null;
+            $fields[$field] = is_bool($value) ? ($value ? '1' : null) : $value;
+        }
+    }
+
+    return $fields;
 }
 
 /**

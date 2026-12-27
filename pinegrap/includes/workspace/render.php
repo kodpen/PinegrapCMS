@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
 /**
  * One tag as a chip.
  *
@@ -173,22 +175,26 @@ function ws_format_text($text)
         return $keep('<code>' . $match[1] . '</code>');
     }, $html);
 
+    // The text of a link: no "]", or square brackets in pairs
+    // ([New_Image[1].mp4](address)).
+    $words = '([^\]\n\x01]{1,300}|' . pg_markdown_words_nested('\x01') . ')';
+
     // [text](address): web and mail addresses only. Both parts are escaped
     // already, so neither can leave the attribute or the tag it lands in.
-    $html = preg_replace_callback('#\[([^\]\n\x01]{1,300})\]\(((?:https?://|mailto:)' . ws_text_address_char('()') . '{1,1000})\)#i', function ($match) use ($keep, $emphasis) {
+    $html = preg_replace_callback('#\[' . $words . '\]\(((?:https?://|mailto:)' . ws_text_address_char('()') . '{1,1000})\)#i', function ($match) use ($keep, $emphasis) {
         return $keep('<a href="' . $match[2] . '" target="_blank" rel="noopener noreferrer">' . $emphasis($match[1]) . '</a>');
     }, $html);
 
     // [text](/path): an address on this site, as an answer of the assistant
     // writes a page of the site. One slash only and no backslash, so it can
     // never be read as another host (//host, /\host).
-    $html = preg_replace_callback('#\[([^\]\n\x01]{1,300})\]\((/(?![/\\\\])' . ws_text_address_char('()\\\\') . '{0,1000})\)#', function ($match) use ($keep, $emphasis) {
+    $html = preg_replace_callback('#\[' . $words . '\]\((/(?![/\\\\])' . ws_text_address_char('()\\\\') . '{0,1000})\)#', function ($match) use ($keep, $emphasis) {
         return $keep('<a href="' . $match[2] . '" target="_blank" rel="noopener noreferrer">' . $emphasis($match[1]) . '</a>');
     }, $html);
 
     // Any other [text](address) is not linked: its text alone, never the
     // marks and the address as written.
-    $html = preg_replace_callback('#\[([^\]\n\x01]{1,300})\]\(' . ws_text_address_char('()') . '{1,1000}\)#', function ($match) use ($keep, $emphasis) {
+    $html = preg_replace_callback('#\[' . $words . '\]\(' . ws_text_address_char('()') . '{1,1000}\)#', function ($match) use ($keep, $emphasis) {
         return $keep($emphasis($match[1]));
     }, $html);
 
@@ -841,7 +847,7 @@ function ws_render_body($body, $refs, $checks = null, $can_check = false, $calc 
 
     // In a note, a line linking only to a file of this site is drawn as the
     // file (includes/workspace/note_media.php), by line number.
-    $media = ($note && function_exists('ws_note_media_blocks') && preg_match('/^[ \t]*\[[^\]\n]+\]\(https?:\/\/\S+\)[ \t]*$/m', $body))
+    $media = ($note && function_exists('ws_note_media_blocks') && preg_match('/^[ \t]*\[(?:[^\]\n]+|' . pg_markdown_words_nested() . ')\]\(https?:\/\/\S+\)[ \t]*$/m', $body))
         ? ws_note_media_blocks(preg_split('/\r\n|\r|\n/', $body))
         : array();
 
@@ -1135,7 +1141,7 @@ function ws_plain_text($viewer, $body, $refs = null, $note = false, $neutral = f
         $text = preg_replace('/^\s*(?:```|~~~).*$/m', '', $text);
         $text = preg_replace('/^\s*:::\s+(.+)$/mu', '$1:', $text);
         // A link reads as its text, whatever its address (ws_format_text()).
-        $text = preg_replace('#\[([^\]\n]{1,300})\]\([^\s()<>"]{1,1000}\)#', '$1', $text);
+        $text = preg_replace('#\[([^\]\n]{1,300}|' . pg_markdown_words_nested() . ')\]\([^\s()<>"]{1,1000}\)#', '$1', $text);
         $text = preg_replace('/(?<![\p{L}\p{N}_])_([^_\n]{1,300}?)_(?![\p{L}\p{N}_])/u', '$1', $text);
         // A highlight only as a pair (ws_format_text()): "a == b" keeps its signs.
         $text = preg_replace('/(?<!=)==(?=\S)([^=\n]{1,300}?)(?<=\S)==(?!=)/u', '$1', $text);

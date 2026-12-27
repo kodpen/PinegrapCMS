@@ -92,6 +92,7 @@ foreach ($locations as $location) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_calendar_event_locations',
+    'records' => 'event_location',
     'columns' => array(
         'name' => array('heading' => lang('Name')),
         'created' => array('heading' => lang('Created'), 'kind' => 'date'),

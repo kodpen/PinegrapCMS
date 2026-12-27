@@ -29327,12 +29327,33 @@ button.ws-file-name {
 .ws-info-sharing-part {
   margin-top: .5rem;
 }
+/* Scrolled to (showSharing()), the title keeps clear of the tabs over it. */
+.ws-info-sharing > .ws-panel-kicker {
+  scroll-margin-top: .75rem;
+}
 .ws-info-sharing-none {
   margin: 0;
   white-space: normal;
 }
 .ws-info-links .pg-button {
   flex: none;
+}
+/* "Shared by link" with "Stop all" at its right, in line with the rows'
+   "Stop sharing". */
+.ws-info-links-head {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+.ws-info-links-head .ws-info-person-name {
+  min-width: 0;
+}
+.ws-info-links-head .pg-button {
+  flex: none;
+}
+.ws-info-links-all {
+  margin-top: .5rem;
 }
 .ws-share-address {
   display: flex;
@@ -32958,6 +32979,33 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-change-steps li > span {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The old and the new file of a record's upload field or a page's share
+   picture, in the channel and in the panel's talk. */
+.ws-change-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .5rem;
+  margin-top: .2rem;
+}
+.ws-change-picture {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  max-width: 8rem;
+  margin: 0;
+}
+.ws-change-picture img {
+  width: 6rem;
+  height: 4.5rem;
+  object-fit: contain;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-2);
+}
+.ws-change-picture figcaption {
   overflow-wrap: anywhere;
 }
 .ws-change-warning {

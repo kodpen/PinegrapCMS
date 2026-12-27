@@ -68,13 +68,13 @@ function pg_shipment_rows_ready() { return true; }
 function pg_returns_ready() { return true; }
 function pg_schema_has($table, $column) { return false; }
 function ws_flow_run_context($run) { return (array) json_decode((string) $run['context'], true); }
-foreach (array('returns.php' => array('pg_return_order_refunded_whole', 'pg_return_order_fully_refunded'), 'order_list.php' => array('pg_order_line_returned_sql', 'pg_order_line_given_back_sql'), 'shipping.php' => array('pg_shipment_date')) as $file => $names) {
-	$source = file_get_contents($pg_dir . '/includes/fn/' . $file);
-	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $match)) { throw new Exception($name); }
-		eval($match[0]);
-	}
-}
+defined('PG_FUNCTIONS_DIR') || define('PG_FUNCTIONS_DIR', $pg_dir);
+require_once($pg_dir . '/../tests/helpers/function_text.php');
+pg_test_functions_define(array(
+	'includes/fn/returns.php' => array('pg_return_order_refunded_whole', 'pg_return_order_fully_refunded'),
+	'includes/fn/order_list.php' => array('pg_order_line_returned_sql', 'pg_order_line_given_back_sql'),
+	'includes/fn/shipping.php' => array('pg_shipment_date'),
+));
 require $pg_dir . '/includes/workspace/flow_mail_person.php';
 
 // Two orders of one contact, both delivered.
