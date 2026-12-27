@@ -1427,6 +1427,8 @@ function ws_search_ai_messages($asker, &$state, $args)
     }
 
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map($kept) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, $kept);
     $found = array();
 
     foreach ($kept as $row) {
@@ -1437,7 +1439,7 @@ function ws_search_ai_messages($asker, &$state, $args)
             'date'    => date('Y-m-d H:i', (int) $row['created_at']),
             'from'    => ws_ai_author($row, $mail),
             'text'    => ws_search_ai_cut(ws_ai_heard_text($asker, $row, WS_SEARCH_AI_LINE)),
-        );
+        ) + (isset($forwarded[(int) $row['id']]) ? array('forwarded' => ws_forward_told_texts($forwarded[(int) $row['id']], WS_SEARCH_AI_LINE)) : array());
     }
 
     ws_ai_seen_add($state, implode(' ', array_merge(array_column($found, 'tag'), array_column($found, 'channel'))));

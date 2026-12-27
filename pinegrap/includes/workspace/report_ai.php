@@ -667,6 +667,7 @@ function ws_report_ai_plain_routes()
         'store.verified_addresses.get',
         'pages.list',
         'pages.get',
+        'pages.content',
         'folders.list',
         'folders.get',
         'menus.list',

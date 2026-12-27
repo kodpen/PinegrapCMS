@@ -3334,6 +3334,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
+    $refusal = ($action === 'update') ? ws_change_required_refusal($type, $record, (array) $values) : '';
+
+    if ($refusal !== '') {
+        return $refusal;
+    }
+
     switch ($type) {
 
         // Its contact, its discount and whose prices it uses.
@@ -4749,6 +4755,52 @@ function ws_change_contact_required()
 }
 
 /**
+ * Is this the empty value of a field? Pure.
+ *
+ * @param mixed $value as ws_change_value() gives it
+ * @return bool
+ */
+function ws_change_value_empty($value)
+{
+    return ($value === '') || ($value === array());
+}
+
+/**
+ * Why a record cannot stand without what a change empties, or '': the field
+ * its kind requires, of a contact the last of those that say who it is. One
+ * record's change and a bulk change both ask it (ws_change_check()). A longer
+ * list of any other kind is what a new record needs one of: a note's screen
+ * lets both its title and its text be emptied.
+ *
+ * @param string     $type
+ * @param array|null $record
+ * @param array      $values field => value
+ * @return string
+ */
+function ws_change_required_refusal($type, $record, $values)
+{
+    $kind = ws_change_types()[$type] ?? array();
+    $required = array_values((array) ($kind['required'] ?? array()));
+    $emptied = array_intersect($required, array_keys(array_filter($values, 'ws_change_value_empty')));
+
+    if (!$emptied) {
+        return '';
+    }
+
+    if ($type !== 'contact') {
+        return (count($required) === 1) ? lang(array('string' => '{var:1} is required', 'vars' => array(ws_change_field($kind, $required[0])[2] ?? $required[0]))) : '';
+    }
+
+    foreach ($required as $name) {
+        if (trim((string) ($values[$name] ?? ws_change_current_value($kind['fields'][$name], (array) $record))) !== '') {
+            return '';
+        }
+    }
+
+    return pg_contact_identity_message();
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -5587,6 +5639,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                     'rows'     => ($sees && $asker && !$sets) ? $bulk['rows'] : array(),
                     'sets'     => $sets,
                     'undone'   => $bulk['undone'],
+                    'empties'  => $pending ? (string) ($bulk['empties'] ?? '') : '',
                 ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
                 'error'        => ($sees || ((string) $row['error'] === '') || ($row['status'] === 'dismissed')) ? (string) $row['error'] : lang('It could not be applied.'),
@@ -5912,6 +5965,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                     ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
                     : lang('This deletes the record for good. What it held stays on this card.')));
         }
+
+        $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
 
         // What the person chooses at the press, and what they chose. A box
         // whose deciders are named writes for all of them: none of them sets it.

@@ -271,6 +271,19 @@ function ws_conversation_parts($viewer, $key, $request = null)
 }
 
 /**
+ * The condition that a row of ws_messages is a line of these parts.
+ *
+ * @param array[] $parts ws_conversation_parts(), not empty
+ * @return string in brackets
+ */
+function ws_conversation_spans_sql($parts)
+{
+    return '(' . implode(' OR ', array_map(function ($part) {
+        return "(channel_id = '" . (int) $part['talk'] . "' AND id >= '" . (int) $part['first'] . "' AND id <= '" . (int) $part['last'] . "')";
+    }, $parts)) . ')';
+}
+
+/**
  * The names that the person's first line gives parts, in one query: its
  * first words on one line, a tag as the name it stands for, or the name of
  * a file sent without words.
@@ -441,10 +454,17 @@ function ws_conversation_rows($viewer, $chains)
         $newest = $parts[count($parts) - 1];
         $title = '';
 
-        // The newest part that has a name gives it.
+        // The newest part that has a name gives it; one still being written
+        // and that goes on from another keeps that one's.
         for ($at = count($parts) - 1; ($at >= 0) && ($title === ''); $at--) {
+            if (($at > 0) && ($parts[$at]['era'] === 0)) {
+                continue;
+            }
+
             $title = ($parts[$at]['title'] !== '') ? $parts[$at]['title'] : ($words[$key . ':' . $at] ?? '');
         }
+
+        $title = ($title !== '') ? $title : ($words[$key . ':' . (count($parts) - 1)] ?? '');
 
         $rows[] = array(
             'key'            => (string) $key,

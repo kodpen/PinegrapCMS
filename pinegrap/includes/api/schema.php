@@ -1479,6 +1479,30 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'orders.send_again',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/send-again',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_orders_send_again',
+			'dry_run' => true,
+			'returns' => 'Order',
+			'status'  => 201,
+			'summary' => 'Send goods of an order again',
+			'description' => 'Makes a new order at no price for goods that arrived broken, were lost or were wrong, as Send again on the order screen. The goods leave the stock and the buyer is mailed. Ask the person each time: dry_run first, and show what leaves the stock and who is mailed. Answers the new order. 409 order_already_follows (an order was made after this one: its id is in the error), order_not_sendable (not completed, a marketplace\'s, nothing shipped, buyer erased), order_in_progress (retry).',
+			'details' => 'Only what was sent can be sent again, and of one delivery a call; a gift card or a ticket cannot, its code still works. The new order names this one in follows_order_id and follows_kind, its totals are 0 and it is shipped like any other. A dry run makes the same checks and answers detail.stock (each product, a set as its parts: quantity, stock now, leaves_stock; stock null where it is not counted), detail.mail (kind goods_sent_again and the address, null when no mail can go) and detail.new_address. buyer_mailed in the answer is false when the mail could not be sent; the order stands. last_order_id guards against sending twice: left out it says that no order follows this one yet. 409 order_already_follows: look at that order first, and only if the goods are to go once more send its id as last_order_id.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'items',      'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), 'max_items' => 200, 'required' => true, 'description' => 'Lines of one delivery, each once, and how many go again, at most what was sent. pieces: which units of a line whose units have their own answers.'),
+				array('name' => 'kind',       'in' => 'body', 'type' => 'enum', 'values' => array('resend_broken', 'resend_lost', 'resend_wrong', 'resend_other'), 'required' => true, 'description' => 'Why: arrived broken, lost on the way, the wrong goods, another reason.'),
+				array('name' => 'note',       'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'resend_other: the reason, for staff. Required with it, not kept with another kind.'),
+				array('name' => 'ship_to_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The delivery, from shipments of GET /orders/{id}. Optional while the order ships to one address.'),
+				array('name' => 'address',    'in' => 'body', 'type' => 'object', 'description' => 'Another address than the delivery\'s: {first_name, last_name, company, phone, line_1, line_2, city, state, zip, country}, country as its code. A field left out keeps the delivery\'s.'),
+				array('name' => 'last_order_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The id a 409 order_already_follows named, once the person confirmed that the goods go once more.')
+			)
+		),
+
+		array(
 			'id'      => 'orders.returns.create',
 			'method'  => 'POST',
 			'path'    => '/orders/{id}/returns',
@@ -1732,6 +1756,26 @@ function api_schema() {
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
 				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. With erp_cash:write the amount also comes off the invoice named. Left out, that refund is refused.')
+			)
+		),
+
+		array(
+			'id'      => 'returns.exchange_order',
+			'method'  => 'POST',
+			'path'    => '/returns/{id}/exchange-order',
+			'scope'   => 'orders:write',
+			'moves_money' => true,
+			'handler' => 'api_returns_exchange_order',
+			'dry_run' => true,
+			'returns' => 'Order',
+			'status'  => array(201, 200),
+			'summary' => 'Make the exchange order of a return',
+			'description' => 'Makes the order of the size or colour wanted instead, as the return screen does: the return pays it, the goods leave the stock, the buyer gets the receipt. Ask the person each time: dry_run answers the sums, the stock and the mail; show them, then send confirm_sums. A return has one: a second call answers it with 200 and makes none. 409 sums_not_confirmed (the sums now are in the error), exchange_refused (the message says why: status, nothing to exchange for, marketplace order, unpaid), return_in_progress (retry). 422 on items: sold out.',
+			'details' => 'What the return is worth is set against the new order: sums.paid_by_return of its total, buyer_pays what the buyer still owes (the order waits for that payment), buyer_gets_back what is left to refund with returns.update. A return paid out to the last cent is finished as refunded with 0 once its goods are back. detail.stock lists each product (a set as its parts) with quantity, stock now and leaves_stock; stock is null where it is not counted. detail.mail is the receipt and its address, null when the checkout page of the order sends none. While the shop charges the delivery of exchanges, its price needs an order to be worked out on: a dry run writes one that is not completed and removes it, as the screen does. The new order names the first one in follows_order_id, with follows_kind exchange. A cancelled exchange order frees the return for another.',
+			'params'  => array(
+				array('name' => 'id',           'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'items',        'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'product_id' => 'integer?'), 'max_items' => 200, 'description' => 'What lines of the return are exchanged for: product_id, or null for money back. A line left out keeps the buyer\'s wish (exchange_product_id of the return).'),
+				array('name' => 'confirm_sums', 'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'sums.confirm_sums of the dry run the person said yes to. Without it, or once the sums changed, nothing is made.')
 			)
 		),
 
@@ -5819,6 +5863,23 @@ function api_schema() {
 				array('name' => 'limit',         'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Rows per page.'),
 				array('name' => 'cursor',        'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.'),
 				array('name' => 'include_count', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count every matching row. Costs an extra query, so it is off by default.')
+			)
+		),
+
+		array(
+			'id'      => 'pages.content',
+			'method'  => 'GET',
+			'path'    => '/site-content',
+			'scope'   => 'pages:read',
+			'handler' => 'api_pages_content',
+			'returns' => array('list' => 'SiteContent'),
+			'summary' => 'What the site already says',
+			'description' => 'The published pages, blog posts and other records any visitor can open, with title, address, language, summary and key words. Give about (a subject, or a whole text) for the nearest first: do so before you write a new article, and renew the one that is there instead of writing a second on its subject. Drafts, pages closed to search engines, pages for members and pages kept out of the site search are not listed.',
+			'details' => 'Read from the site search index, which follows a change within the hour. date is a page\'s last change and a record\'s day; summary is its description, else the opening of its text. At most 60 rows for a subject.',
+			'params'  => array(
+				array('name' => 'about',  'in' => 'query', 'type' => 'string', 'max_length' => 4000, 'description' => 'A subject or a text: the nearest rows first.'),
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 20, 'description' => 'Rows per page.'),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')
 			)
 		),
 

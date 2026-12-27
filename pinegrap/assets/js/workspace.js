@@ -24537,6 +24537,8 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        // What a bulk change empties for good is said first.
+                        question = (change.bulk && change.bulk.empties) ? change.bulk.empties + ' ' + question : question;
                         var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.

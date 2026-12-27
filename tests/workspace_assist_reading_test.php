@@ -65,7 +65,7 @@ function workspace_assist_reading_load()
 		'ws_ai_pk_seen'           => 'return func_get_arg(1);',
 	);
 
-	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_ai_posts_tool_run',
+	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_content_look_tool_run',
 		'ws_mail_ai_list', 'ws_mail_ai_read', 'ws_search_ai_messages', 'ws_runs_ai_read_flow_runs', 'ws_flow_ai_read') as $name) {
 		$answers[$name] = '$GLOBALS["wart"]["readers"][] = "' . $name . '"; ' . $reader;
 	}

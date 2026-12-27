@@ -442,7 +442,10 @@ function test_workspace_answers_record_names_every_request_field()
 	// The person's words, spelled out by the reader's scopes where they are
 	// tags; the Workspace's own things; states of the request.
 	$words = array('status', 'channel.name', 'channel.kind', 'message.text', 'message.body', 'message.reply_to_text', 'message.transcript', 'message.reply_to_transcript',
-		'message.files[].name', 'message.files[].kind', 'message.files[].api_url', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
+		'message.files[].name', 'message.files[].kind', 'message.files[].api_url',
+		// Held by test_workspace_forward_told_is_not_the_askers_word().
+		'message.forwards[].source_channel_name', 'message.forwards[].sender', 'message.forwards[].text', 'message.forwards[].file_name',
+		'message.reply_to_forwards[].source_channel_name', 'message.reply_to_forwards[].sender', 'message.reply_to_forwards[].text', 'message.reply_to_forwards[].file_name', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
 		'requested_by.name', 'requested_by.app_handle', 'requested_by.app_name', 'error', 'progress.text',
 		'poll.question', 'poll.options[].label', 'poll.options[].description');
 	// Held by test_workspace_answers_record_names_request().

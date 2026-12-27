@@ -5080,6 +5080,10 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
     // A voice message is read with its transcript once written out.
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
 
+    // A forward is read with the copies it carries (forward_told.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($viewer, array_merge($rows, $decided));
+
     // The senders of the e-mails among them, in one query.
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map(array_merge($rows, $decided)) : array();
 
@@ -5098,7 +5102,9 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         $out[] = 'Latest decisions and notes:';
 
         foreach ($decided as $row) {
-            $out[] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': ' . ws_ai_text($viewer, $row['body'], $refs, ($budget > 0) ? 300 : 600);
+            $cut = ($budget > 0) ? 300 : 600;
+            $out[] = '- ' . date('Y-m-d', (int) $row['created_at']) . ' · ' . ws_ai_author($row, $mail) . ': '
+                . ws_forward_told_beside(ws_ai_text($viewer, $row['body'], $refs, $cut), $forwarded[(int) $row['id']] ?? array(), $cut);
         }
     }
 
@@ -5126,7 +5132,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         }
 
         $text = ws_ai_text($viewer, (string) $row['body'], $refs, $per);
-        $lines[(int) $row['id']] = $line . ' ' . (isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text);
+        $text = isset($heard[(int) $row['file_id']]) ? ws_voice_with_transcript($text, $heard[(int) $row['file_id']], $per) : $text;
+        $lines[(int) $row['id']] = $line . ' ' . ws_forward_told_beside($text, $forwarded[(int) $row['id']] ?? array(), $per);
     }
 
     // Within the budget: the newest messages that fit, the rest left to
@@ -6037,7 +6044,8 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
 
         if ($about && $parent && ((int) $about['deleted_at'] === 0)) {
             $standing[] = 'This is a discussion about message ' . (int) $about['id'] . ' of the channel #' . $parent['name'] . ':';
-            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_ai_heard_text($asker, $about, 2000));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+            $standing[] = pg_ai_data_block('message', ws_ai_author($about) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $about, 2000), ws_forwards_told($asker, array($about))[(int) $about['id']] ?? array(), 2000));
             $standing[] = 'Decisions marked and tasks opened here go into #' . $parent['name'] . ' as well.';
 
             // A discussion that follows the assistant asks it without its
@@ -6087,10 +6095,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         // Written as a reply (to one of the assistant's answers, say): the
         // message it answers.
         $parent = ((int) $message['parent_id'] > 0) ? ws_message($message['parent_id']) : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+        $forwarded = ws_forwards_told($asker, array($message, $parent));
 
         if ($parent && ((int) $parent['deleted_at'] === 0)) {
             $asked[] = 'The request answers message ' . (int) $parent['id'] . ':';
-            $asked[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_ai_heard_text($asker, $parent, 2000));
+            $asked[] = pg_ai_data_block('message', ws_ai_author($parent) . ': ' . ws_forward_told_beside(ws_ai_heard_text($asker, $parent, 2000), $forwarded[(int) $parent['id']] ?? array(), 2000));
             $asked[] = 'Carry the conversation on from there.';
             $asked[] = '';
         }
@@ -6111,6 +6121,10 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         } elseif ($heard_line !== '') {
             $asked[] = $heard_line;
         }
+
+        // Beside the request, never in it: $request_text is judged as the
+        // asker's own words.
+        $asked = array_merge($asked, ws_forward_told_lines($forwarded[(int) $message['id']] ?? array(), 4000));
 
         // The notes pinned on the canvas ask too: the answer's language and
         // the tools are chosen by their words as well. From here on the text
@@ -7379,7 +7393,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {
-        return ws_ai_posts_tool_run($row, $state, $name, (array) $args, $asker);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+
+        return ws_content_look_tool_run($row, $state, $name, (array) $args, $asker);
     }
 
     // The open canvas's operations, kept for the answer's line

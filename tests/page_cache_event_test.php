@@ -252,7 +252,7 @@ function test_page_cache_event_calendar_asks_before_it_is_kept()
 	pg_assert_contains("if (!\$kept && function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');", $keeper);
 	pg_assert_contains('$kept = pg_page_cache_calendar_kept($cfg);', $widget);
 	pg_assert_contains('pg_page_cache_calendar_ends(', $widget);
-	pg_assert_contains('pg_sw_keep_calendar_address();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php'));
+	pg_assert_contains('pg_sw_keep_calendar_address(pg_page_cache_forms_on() && pg_page_cache_event_page_finds_back($calendar_event_view_page_id));', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php'));
 	pg_assert_false(pg_page_cache_calendar_kept(array()), 'nothing is kept while the setting is off');
 }
 

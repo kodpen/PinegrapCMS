@@ -657,8 +657,7 @@ function pg_accounting_sync_xero_document(array $document)
         $body[($document['type'] === 'ACCREC') ? 'InvoiceNumber' : 'CreditNoteNumber'] = mb_substr((string) $document['number'], 0, 255);
     }
 
-    // Reference is kept for sales invoices alone.
-    if (($document['type'] === 'ACCREC') && ((string) ($document['reference'] ?? '') !== '')) {
+    if ((string) ($document['reference'] ?? '') !== '') {
         $body['Reference'] = mb_substr((string) $document['reference'], 0, 255);
     }
 
@@ -1091,6 +1090,174 @@ function pg_accounting_sync_xero_void(array $context, $collection, $remote_id, $
 }
 
 /* ---------------------------------------------------------------------------
+   What an earlier try made
+   --------------------------------------------------------------------------- */
+
+/**
+ * Whether a row may have been sent before: an attempt was counted, or the
+ * row was changed since it was written (Try again and a cancellation clear
+ * the attempts). Xero keeps an Idempotency-Key for minutes only, so such a
+ * row's record is looked for before it is made. Pure.
+ *
+ * @param array $row attempts as read before this try, created_at, updated_at
+ * @return bool
+ */
+function pg_accounting_sync_xero_tried(array $row)
+{
+    return ((int) ($row['attempts'] ?? 0) > 0) || ((int) ($row['updated_at'] ?? 0) > (int) ($row['created_at'] ?? 0));
+}
+
+/**
+ * A credit note's Reference: the order's number, for whoever reads the
+ * books, and the start of the call's key, which no other record carries. Pure.
+ *
+ * @param string $reference
+ * @param string $key       pg_accounting_sync_key()
+ * @return string
+ */
+function pg_accounting_sync_xero_mark($reference, $key)
+{
+    return trim(mb_substr(str_replace(array('"', '\\'), '', (string) $reference), 0, 200) . ' ' . substr((string) $key, 0, 15));
+}
+
+/**
+ * A where filter on one text field, '' for a text the filter cannot hold. Pure.
+ *
+ * @param string $field
+ * @param string $value
+ * @return string
+ */
+function pg_accounting_sync_xero_where($field, $value)
+{
+    return (((string) $value === '') || (strpbrk((string) $value, '"\\') !== false)) ? '' : $field . '=="' . $value . '"';
+}
+
+/**
+ * The ids of the records in Xero's list that can be the one looked for: the
+ * field says the same, the record stands, and its total is the one sent. Pure.
+ *
+ * @param array    $records
+ * @param string   $id_key
+ * @param string   $field
+ * @param string   $value
+ * @param int|null $total  minor units, null when the field alone tells
+ * @param int      $room   what Xero's rounding of the lines may add or take
+ * @return string[]
+ */
+function pg_accounting_sync_xero_same(array $records, $id_key, $field, $value, $total = null, $room = 0)
+{
+    $ids = array();
+
+    foreach ($records as $record) {
+        $id = strtolower((string) ($record[$id_key] ?? ''));
+
+        if (xero_uuid_valid($id) && (trim((string) ($record[$field] ?? '')) === trim((string) $value))
+            && !in_array((string) ($record['Status'] ?? ''), array('VOIDED', 'DELETED'), true)
+            && (($total === null) || (abs((int) round((float) ($record['Total'] ?? 0) * 100) - (int) $total) <= (int) $room))) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Those of some ids that no row of the company holds.
+ *
+ * @param array    $target service, company
+ * @param string[] $ids
+ * @return string[]
+ */
+function pg_accounting_sync_xero_untaken(array $target, array $ids)
+{
+    $free = array();
+
+    foreach ($ids as $id) {
+        $result = db_q("SELECT id FROM accounting_sync WHERE service = ? AND company = ? AND (remote_id = ? OR sync_token = ?) LIMIT 1",
+            array((string) $target['service'], (string) $target['company'], $id, $id));
+
+        if ($result && !mysqli_fetch_assoc($result)) {
+            $free[] = $id;
+        }
+    }
+
+    return $free;
+}
+
+/**
+ * The invoice or credit note an earlier try of this row made, when its
+ * answer was lost. Invoices are asked for among those this app made, so one
+ * typed at Xero by hand is never taken; of two that an order's sale can be,
+ * neither is.
+ *
+ * @param array    $context
+ * @param string   $collection Invoices or CreditNotes
+ * @param string   $field      InvoiceNumber or Reference
+ * @param string   $value
+ * @param int|null $total      minor units, null when the field alone tells
+ * @param int      $room
+ * @return array ok, id ('' for none), outcome; a failure has 'unread': it says
+ *               nothing of the record
+ */
+function pg_accounting_sync_xero_find(array $context, $collection, $field, $value, $total = null, $room = 0)
+{
+    $where = pg_accounting_sync_xero_where($field, $value);
+
+    if ($where === '') {
+        return array('ok' => true, 'id' => '', 'outcome' => array());
+    }
+
+    $call = pg_accounting_sync_xero_call($context, 'GET', '/' . $collection . '?where=' . rawurlencode($where)
+        . (($collection === 'Invoices') ? '&createdByMyApp=true' : ''));
+
+    if (!$call['ok']) {
+        return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_xero_failure($call) + array('unread' => true));
+    }
+
+    $ids = pg_accounting_sync_xero_same((array) ($call['data'][$collection] ?? array()), ($collection === 'Invoices') ? 'InvoiceID' : 'CreditNoteID',
+        $field, $value, $total, $room);
+    $ids = pg_accounting_sync_xero_untaken($context['target'], $ids);
+
+    if (($total !== null) && (count($ids) > 1)) {
+        return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_xero_refused(
+            lang('Xero has more than one invoice of this order: void the extra one there, then choose Try again.')));
+    }
+
+    return array('ok' => true, 'id' => $ids[0] ?? '', 'outcome' => array());
+}
+
+/**
+ * The payment an earlier try of this row made of an invoice or a credit
+ * note, read from the document itself: the same amount and reference, and
+ * held by no row.
+ *
+ * @param array  $context
+ * @param string $kind      Invoice or CreditNote
+ * @param string $remote_id
+ * @param int    $amount    minor units
+ * @param string $reference
+ * @return array ok, id ('' for none), outcome
+ */
+function pg_accounting_sync_xero_find_payment(array $context, $kind, $remote_id, $amount, $reference)
+{
+    $call = pg_accounting_sync_xero_call($context, 'GET', '/' . $kind . 's/' . rawurlencode((string) $remote_id));
+
+    if (!$call['ok']) {
+        return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_xero_failure($call) + array('unread' => true));
+    }
+
+    $payments = array();
+
+    foreach ((array) ($call['data'][$kind . 's'][0]['Payments'] ?? array()) as $payment) {
+        $payments[] = array('Total' => $payment['Amount'] ?? 0) + $payment;
+    }
+
+    $ids = pg_accounting_sync_xero_same($payments, 'PaymentID', 'Reference', mb_substr((string) $reference, 0, 255), (int) $amount);
+
+    return array('ok' => true, 'id' => pg_accounting_sync_xero_untaken($context['target'], $ids)[0] ?? '', 'outcome' => array());
+}
+
+/* ---------------------------------------------------------------------------
    Contacts, items, tax rates
    --------------------------------------------------------------------------- */
 
@@ -1129,8 +1296,23 @@ function pg_accounting_sync_xero_contact_for(array $context, array $buyer, array
         $id = pg_accounting_sync_xero_first_id($call['data'], 'Contacts', 'ContactID');
     }
 
+    $contact = pg_accounting_sync_xero_contact($buyer);
+
+    // Without an e-mail, one an earlier try made is known by its number; the
+    // name keeps out another site's contact of the same number.
+    if (($id === '') && ($where === '') && ($local_id > 0) && pg_accounting_sync_xero_tried($row)) {
+        $where = pg_accounting_sync_xero_where('ContactNumber', $contact['ContactNumber'] ?? '');
+        $call = ($where !== '') ? pg_accounting_sync_xero_call($context, 'GET', '/Contacts?summaryOnly=true&where=' . rawurlencode($where)) : null;
+
+        if (is_array($call) && !$call['ok']) {
+            return array('ok' => false, 'id' => '', 'outcome' => pg_accounting_sync_xero_failure($call));
+        }
+
+        $id = is_array($call) ? (string) (pg_accounting_sync_xero_same((array) ($call['data']['Contacts'] ?? array()), 'ContactID', 'Name', $contact['Name'])[0] ?? '') : '';
+    }
+
     if ($id === '') {
-        $made = pg_accounting_sync_xero_create($context, 'Contacts', 'ContactID', pg_accounting_sync_xero_contact($buyer),
+        $made = pg_accounting_sync_xero_create($context, 'Contacts', 'ContactID', $contact,
             pg_accounting_sync_key($row, 'contact'));
 
         if (!$made['ok']) {
@@ -1484,6 +1666,31 @@ function pg_accounting_sync_xero_erp_buyer(array $invoice)
    --------------------------------------------------------------------------- */
 
 /**
+ * pg_accounting_sync_xero_find() of a document: an invoice by its number, one
+ * numbered by Xero by the order's number and its total, a credit note by its
+ * mark.
+ *
+ * @param array  $context
+ * @param string $type     ACCREC or ACCRECCREDIT
+ * @param array  $document number, reference
+ * @param array  $lines
+ * @return array ok, id, outcome
+ */
+function pg_accounting_sync_xero_find_document(array $context, $type, array $document, array $lines)
+{
+    if ($type !== 'ACCREC') {
+        return pg_accounting_sync_xero_find($context, 'CreditNotes', 'Reference', $document['reference']);
+    }
+
+    if ((string) ($document['number'] ?? '') !== '') {
+        return pg_accounting_sync_xero_find($context, 'Invoices', 'InvoiceNumber', $document['number']);
+    }
+
+    return pg_accounting_sync_xero_find($context, 'Invoices', 'Reference', $document['reference'] ?? '',
+        array_sum(array_map('pg_accounting_sync_line_gross', $lines)), count($lines));
+}
+
+/**
  * Sends a sales invoice or a credit note built from lines.
  *
  * @param array  $context
@@ -1499,6 +1706,21 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
 {
     if (!$lines) {
         return pg_accounting_sync_xero_refused(lang('The record has no lines to send.'));
+    }
+
+    $collection = ($type === 'ACCREC') ? 'Invoices' : 'CreditNotes';
+    $key = pg_accounting_sync_key($row, (string) ($document['operation'] ?? 'create'));
+
+    if ($type !== 'ACCREC') {
+        $document['reference'] = pg_accounting_sync_xero_mark($document['reference'] ?? '', $key);
+    }
+
+    if (pg_accounting_sync_xero_tried($row)) {
+        $found = pg_accounting_sync_xero_find_document($context, $type, $document, $lines);
+
+        if (!$found['ok'] || ($found['id'] !== '')) {
+            return $found['ok'] ? array('ok' => true, 'remote_id' => $found['id']) : $found['outcome'];
+        }
     }
 
     $tax_types = pg_accounting_sync_xero_tax_types($context['target'], $lines);
@@ -1534,10 +1756,8 @@ function pg_accounting_sync_xero_send_document(array $context, array $row, $type
             $items['codes'][$which] ?? '', $discounts);
     }
 
-    $collection = ($type === 'ACCREC') ? 'Invoices' : 'CreditNotes';
     $made = pg_accounting_sync_xero_create($context, $collection, ($type === 'ACCREC') ? 'InvoiceID' : 'CreditNoteID',
-        pg_accounting_sync_xero_document($document + array('type' => $type, 'contact_id' => $contact['id'], 'lines' => $xero_lines)),
-        pg_accounting_sync_key($row, (string) ($document['operation'] ?? 'create')));
+        pg_accounting_sync_xero_document($document + array('type' => $type, 'contact_id' => $contact['id'], 'lines' => $xero_lines)), $key);
 
     // Sent again on a later pass, not at once: Xero answers the row's key
     // with this refusal for six minutes.
@@ -1611,10 +1831,29 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
     }
 
     $invoice = $document['invoice'];
+    $reference = '';
+
+    if ((int) $invoice['order_id'] > 0) {
+        $reference = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1");
+    }
 
     if ((string) $invoice['status'] === 'cancelled') {
-        return xero_uuid_valid($row['remote_id'])
-            ? pg_accounting_sync_xero_void($context, $collection, $row['remote_id'], pg_accounting_sync_key($row, 'void'))
+        $remote_id = xero_uuid_valid($row['remote_id']) ? (string) $row['remote_id'] : '';
+
+        // The answer to an earlier try may have been lost: what it made is voided.
+        if (($remote_id === '') && pg_accounting_sync_xero_tried($row)) {
+            $found = pg_accounting_sync_xero_find_document($context, $type, array('number' => (string) $invoice['full_number'],
+                'reference' => ($type === 'ACCREC') ? '' : pg_accounting_sync_xero_mark($reference, pg_accounting_sync_key($row, 'create'))), $document['lines']);
+
+            if (!$found['ok']) {
+                return $found['outcome'];
+            }
+
+            $remote_id = $found['id'];
+        }
+
+        return ($remote_id !== '')
+            ? pg_accounting_sync_xero_void($context, $collection, $remote_id, pg_accounting_sync_key($row, 'void'))
             : array('ok' => true);
     }
 
@@ -1635,12 +1874,6 @@ function pg_accounting_sync_xero_erp_document(array $context, array $row, $type)
         }
 
         $document['lines'] = $lines;
-    }
-
-    $reference = '';
-
-    if ((int) $invoice['order_id'] > 0) {
-        $reference = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $invoice['order_id'] . "' LIMIT 1");
     }
 
     return pg_accounting_sync_xero_send_document($context, $row, $type, pg_accounting_sync_xero_erp_buyer($invoice), $document['lines'], array(
@@ -1916,6 +2149,14 @@ function pg_accounting_sync_xero_pay(array $context, array $row, $kind, $remote_
         return array('ok' => true);
     }
 
+    if (pg_accounting_sync_xero_tried($row)) {
+        $found = pg_accounting_sync_xero_find_payment($context, $kind, $remote_id, $amount, $reference);
+
+        if (!$found['ok'] || ($found['id'] !== '')) {
+            return $found['ok'] ? array('ok' => true, 'remote_id' => $found['id']) : $found['outcome'];
+        }
+    }
+
     $made = pg_accounting_sync_xero_create($context, 'Payments', 'PaymentID',
         pg_accounting_sync_xero_payment($kind, $remote_id, $account_id, $date, $amount, $reference),
         pg_accounting_sync_key($row, $operation));
@@ -1994,6 +2235,7 @@ function pg_accounting_sync_xero_refund(array $context, array $row)
         $sent = pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', pg_accounting_sync_xero_order_buyer($order['order']), $lines, array(
             'date'               => $date,
             'currency'           => pg_accounting_sync_order_currency($order['order'], erp_base_currency()),
+            'reference'          => (string) $order['order']['order_number'],
             'inclusive'          => true,
             'gift_card_products' => $order['gift_card_products'],
         ));
