@@ -136,3 +136,31 @@ function test_search_page_keywords_statements_do_not_follow_the_products()
 	pg_assert_same(array('page 11 page word'), $out['large_down']['keywords'], 'all its keywords went');
 	pg_assert_same(0, (int) $out['large_down']['members'], 'all its members went');
 }
+
+function test_search_page_settings_save_builds_and_takes_down_the_rows()
+{
+	$out = pg_test_php_run("require \$pg_dir . '/../tests/helpers/search_page_settings_run.php';");
+
+	if (($out === null) || isset($out['skipped'])) {
+		return;
+	}
+
+	pg_assert_same('', $out['error'] ?? '', 'the shop runs');
+
+	$none = array('keywords' => array(), 'members' => array(), 'warnings' => array());
+	$shoes = array('keywords' => array('product 11 shoe'), 'members' => array('100 product 11'), 'warnings' => array());
+	$hats = array('keywords' => array('product 12 hat'), 'members' => array('100 product 12'), 'warnings' => array());
+	$whole = array('keywords' => array('product 11 shoe', 'product 12 hat'), 'members' => array('100 product 11', '100 product 12'), 'warnings' => array());
+
+	// A page that is only now added has no row of settings yet.
+	pg_assert_same($shoes, $out['new_on'], 'a new page over a group');
+	pg_assert_same($whole, $out['new_on_whole'], 'a new page over the whole shop');
+	pg_assert_same($none, $out['new_off'], 'a new page without the shop');
+	pg_assert_same($none, $out['new_off_text'], 'a new page without the shop, a group chosen');
+
+	pg_assert_same($shoes, $out['switched_on'], 'the shop search switched on');
+	pg_assert_same($none, $out['switched_off'], 'and off');
+	pg_assert_same($hats, $out['group_moved'], 'another group');
+	pg_assert_same($shoes, $out['unchanged'], 'nothing changed');
+	pg_assert_same($none, $out['stays_off'], 'another group while it is off');
+}
