@@ -92,8 +92,8 @@ function ws_ai_search_hit_id($hit)
 }
 
 /**
- * Writes the dates into the hits, in the site's zone; a record that keeps
- * none stays as it is. Pure.
+ * Writes the dates into the hits, in the site's zone, the hour as last_changed
+ * tells it (ws_ai_changed_told()); a record that keeps none stays as it is.
  *
  * @param array[] $found
  * @param array   $date  one of ws_ai_search_date_columns()
@@ -107,7 +107,7 @@ function ws_ai_search_dates_put($found, $date, $times)
         $time = ctype_digit($at) ? (int) $at : (int) strtotime($at);
 
         if (($time > 0) && ($at !== '0000-00-00')) {
-            $found[$index][$date[2]] = date($date[3] ? 'Y-m-d H:i' : 'Y-m-d', $time);
+            $found[$index][$date[2]] = $date[3] ? pg_short_time_text($time, 'date_and_time') : date('Y-m-d', $time);
         }
     }
 

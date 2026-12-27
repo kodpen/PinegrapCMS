@@ -35,8 +35,10 @@ function test_a_hit_says_its_date_in_the_sites_zone()
 	$found = array(array('tag' => '<#file:7>', 'name' => 'a.png'), array('tag' => '<#file:9>', 'name' => 'b.png'), array('tag' => '<#file:8>', 'name' => 'c.png'));
 	// 24 December 22:22 UTC is the next day in Istanbul; SQLite and an older mysqli give the time as text.
 	$dated = ws_ai_search_dates_put($found, $columns['file'], array(7 => 1798150920, 8 => '1798150920', 9 => 0));
-	pg_assert_same('2026-12-25 01:22', $dated[0]['at']);
-	pg_assert_same('2026-12-25 01:22', $dated[2]['at']);
+	pg_assert_same(pg_short_time_text(1798150920, 'date_and_time'), $dated[0]['at']);
+	pg_assert_same(pg_short_time_text(1798150920, 'date_and_time'), $dated[2]['at']);
+	pg_assert_contains('01:22', $dated[0]['at']);
+	pg_assert_contains('25', $dated[0]['at']);
 	pg_assert_same($found[1], $dated[1], 'a record that keeps none');
 
 	$hit = array(array('tag' => '<#invoice:7>', 'name' => 'Invoice'));
