@@ -231,6 +231,7 @@
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
+- assistant-everyday-words.md: Which everyday Turkish and English words bring tool groups and the rules of a kind of change to Pinegrap AI's first step, which must not match, and the fields a request starts without
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
 - assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
@@ -314,6 +315,7 @@
 - assistant-setting-proposed.md: How Pinegrap AI proposes a site setting: the one record without an id to read first, the values and the screen it is told, "it is already so" (#21868)
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
 - assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once a pass: chosen fields, rows handed out by the site, notes kept outside the model's memory
+- assistant-side-read-notes.md: How a side read's notes reach the answer: the conversation begins again after each part, yes or no on each note, the site counts, the reader's remarks on its own reading stay behind
 - assistant-side-read-record-fields.md: Where a side read finds a field its list does not show: more_fields come when named, an order's delivery address too, only_in_the_single_record by the ids; the words a side read is not given
 - assistant-side-read-second-pass.md: When a side read may go through a list it went through already: for fields it has not read; what bounds the passes, what the request is told, how the reader finds the right field first
 - assistant-side-read-sum.md: A total over the rows of a list Pinegrap AI read ("the last 50 orders") is the site's own sum, per currency, over exactly the rows looked at; how refunds and cancelled orders count in it
