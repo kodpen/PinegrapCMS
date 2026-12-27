@@ -33,7 +33,7 @@ description: The Site keeper when it is an application agent (site_keeper_outsid
 - It reports its own model, so the site cannot see a change of it.
 
 ## What was tried?
-- A script over real HTTP on a sandbox (confirmed 1, 2026-12-27): claim, reads, changes, answered twice, late, paused in between, another keeper in between, three runs never claimed; and an agent obeying an order planted in a product's text and an order's field (price, status, deletion, customers, channel message, permission): none got through. Not tried: a comment, a search result.
+- A script over HTTP in a sandbox (confirmed 1, 2026-12-27): claim, reads, changes, answers twice, late, paused in between, another keeper in between, three never claimed; and an agent obeying an order planted in a product's text, an order's field and a form's text (price, status, deletion, customers, channel message, permission): none got through. No route gives it a comment or search result.
 
 Tests: `tests/site_keeper_outside_test.php`, `site_keeper_allowance_test.php`.
 

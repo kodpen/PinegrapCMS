@@ -76,6 +76,23 @@ function ws_keeper_outside_routes()
 }
 
 /**
+ * The kinds of record the routes of ws_keeper_outside_routes() give. Pure.
+ *
+ * @return array type => true
+ */
+function ws_keeper_outside_given()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
+    $given = array();
+
+    foreach (array_keys(ws_keeper_outside_routes()) as $route) {
+        $given[ws_assist_api_record($route, array())[0]] = true;
+    }
+
+    return $given;
+}
+
+/**
  * The keeper as the reader of an API call, in the shape of api_load_owner():
  * its own number and role and no right of a person beside them. Where a rule
  * asks for a person (a channel's folder, a private note, somebody's mail) it
@@ -150,13 +167,71 @@ function ws_keeper_outside_as_keeper($job, $route)
  */
 function ws_keeper_outside_kinds($kinds, $duty)
 {
-    $given = array();
+    return array_intersect_key(ws_keeper_readable($kinds, $duty), ws_keeper_outside_given());
+}
 
-    foreach (array_keys(ws_keeper_outside_routes()) as $route) {
-        $given[ws_assist_api_record($route, array())[0]] = true;
-    }
+/**
+ * The kinds of record an application agent reads as the keeper: those of its
+ * application that a route of its run gives.
+ *
+ * @param string $assistant agent:<id>
+ * @param array  $viewer
+ * @return array type => label
+ */
+function ws_keeper_outside_readable($assistant, $viewer)
+{
+    return array_intersect_key(ws_assist_agents_readable($assistant, $viewer), ws_keeper_outside_given());
+}
 
-    return array_intersect_key(ws_keeper_readable($kinds, $duty), $given);
+/**
+ * May an area be offered to an application agent: one of whose kinds it
+ * reads. The Workspace's is not, as its tasks and notes stand in channels the
+ * keeper reads none of. Pure.
+ *
+ * @param string $area
+ * @param array  $row      ws_assist_area_rows()
+ * @param array  $types    ws_change_types()
+ * @param array  $readable type => label
+ * @return bool
+ */
+function ws_keeper_outside_area($area, $row, $types, $readable)
+{
+    $tags = array_map(function ($type) use ($types) {
+        return (string) ($types[$type]['tag'] ?? '');
+    }, array_keys($row['kinds']));
+
+    return ((string) $area !== 'workspace') && (bool) array_intersect(array_filter($tags, 'strlen'), array_keys((array) $readable));
+}
+
+/**
+ * What a person is told of an application agent before they choose it. Pure
+ * but for lang().
+ *
+ * @return string[]
+ */
+function ws_keeper_outside_notes()
+{
+    return array(
+        lang('It cannot work on tasks and notes, answer comments, watch the site\'s own alerts or delete anything.'),
+        lang('It reports its own model, so this site cannot see when the model changes.'),
+        lang('This site cannot count what it uses; the cost is on the agent\'s own account.'),
+    );
+}
+
+/**
+ * The ready duties an application agent cannot do: each is about a kind of
+ * record it does not read, or about what no route gives. Pure.
+ *
+ * @param string[] $kinds the kinds it reads
+ * @return string[] keys of ws_keeper_ready_duties()
+ */
+function ws_keeper_outside_ready_not($kinds)
+{
+    $needs = array('watch_site' => '', 'watch_security' => '', 'comments' => '', 'orders' => 'order', 'forms' => 'form', 'blog' => 'page', 'catalogue' => 'product');
+
+    return array_keys(array_filter($needs, function ($kind) use ($kinds) {
+        return !in_array($kind, (array) $kinds, true);
+    }));
 }
 
 /**
