@@ -69,7 +69,7 @@ $team_grid = function () use ($widget_root, $row, $loop, $pharmacist_card) {
 // The links above the list that narrow it: one per service, each opening
 // the team list with the filter set.
 $team_filter_bar = function () use ($el, $link, $span, $query, $service_titles) {
-    $children = array($span(lang('Service'), 'small fw-semibold text-body-secondary me-1', lang('Label')));
+    $children = array($span((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), 'small fw-semibold text-body-secondary me-1', lang('Label')));
     $children[] = $link(lang('All'), '{{page:team}}', 'btn btn-sm btn-outline-secondary');
     foreach ($service_titles as $v) {
         $children[] = $link($v, '{{page:team}}?' . $query(array('service' => $v)), 'btn btn-sm btn-outline-secondary');
@@ -339,7 +339,7 @@ $team_widgets['pharmacist_detail'] = array(
                             $portrait($ph_sample['name'], 900), lang('Photo')),
                     ), '5', '4'),
                     $col(array(
-                        $span($services[$ph_sample['service']]['title'], 'badge bg-primary-subtle text-primary-emphasis mb-2', lang('Service'), $bind('service')),
+                        $span($services[$ph_sample['service']]['title'], 'badge bg-primary-subtle text-primary-emphasis mb-2', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('service')),
                         $heading('h1', $ph_sample['name'], 'prx-display display-6 mb-1', $bind('name')),
                         $para($ph_sample['role'], 'fw-semibold mb-3', $bind('role')),
                         $el('p', 'd-flex align-items-center gap-1 text-body-secondary mb-3', lang('Years of Practice'), array(

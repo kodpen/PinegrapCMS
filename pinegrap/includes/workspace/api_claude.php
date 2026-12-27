@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// An application's agent that works only on what it is asked.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
 // The document and the work list of a talk's answer, whose handlers and
 // schemas the routes below name (api_claude_talk.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk.php');
@@ -688,6 +691,50 @@ function ws_api_is_claude()
 }
 
 /**
+ * The agent whose key makes this call and which works only on what it is
+ * asked: 'claude' for Claude's own key, 'agent:<id>' for an application's
+ * agent with that mark (api_agent_asked.php), '' for every other caller. A
+ * general call of such a key reaches what the request it names may reach.
+ *
+ * @return string as in ws_ai_requests.agent
+ */
+function ws_api_asked_key()
+{
+    if (ws_api_is_claude()) {
+        return 'claude';
+    }
+
+    $agent = ws_api_asked_agent();
+
+    return $agent ? 'agent:' . (int) $agent['id'] : '';
+}
+
+/**
+ * May the agent whose key makes this call be asked in this channel at all?
+ * Claude's switch on the channel; another agent has its row there, asked
+ * when it is given the request.
+ *
+ * @param array $channel
+ * @return bool
+ */
+function ws_api_asked_in_channel($channel)
+{
+    return !ws_api_is_claude() || ws_claude_channel_allowed($channel);
+}
+
+/**
+ * Whether a route is one of a request itself or of the agent's own work: its
+ * queue, a claim, a brief, an answer, its door and its wakes.
+ *
+ * @param string $path
+ * @return bool
+ */
+function ws_api_asked_own_route($path)
+{
+    return (strpos((string) $path, '/workspace/claude/') === 0) || (strpos((string) $path, '/workspace/agent-') === 0);
+}
+
+/**
  * The owner of Claude's application as the reader of one general call, a
  * read or a write: with the place its answer is written in, named by the
  * call's request, so that it reaches what the readers of that answer may
@@ -701,7 +748,7 @@ function ws_api_claude_reader($viewer)
 {
     $path = (string) (api_current_route()['path'] ?? '');
 
-    if (!ws_api_is_claude() || (strpos($path, '/workspace/claude/') === 0)) {
+    if (ws_api_asked_own_route($path) || (ws_api_asked_key() === '')) {
         return $viewer;
     }
 
@@ -735,8 +782,17 @@ function ws_api_claude_reader($viewer)
  */
 function ws_api_claude_asker_stop($route, $params)
 {
+    if (ws_api_asked_own_route($route['path'])) {
+        return;
+    }
+
     $named = ws_api_claude_request_named();
     ws_api_claude_job_stop($route, $params, $named);
+
+    if (!in_array(ws_api_asked_key(), array('', 'claude'), true)) {
+        ws_api_asked_run_place(ws_api_asked_agent(), $route, $params, $named);
+        ws_api_asked_records_stop($route, ($named > 0) || ws_assist_api_job());
+    }
 
     if ($route['method'] === 'GET') {
         ws_api_claude_asker_reads($route, $named);
@@ -749,7 +805,7 @@ function ws_api_claude_asker_stop($route, $params)
         return;
     }
 
-    if (!in_array('request', array_column((array) $route['params'], 'name'), true) || !ws_api_is_claude()) {
+    if (!in_array('request', array_column((array) $route['params'], 'name'), true) || (ws_api_asked_key() === '')) {
         return;
     }
 
@@ -782,7 +838,7 @@ function ws_api_claude_asker_stop($route, $params)
  */
 function ws_api_claude_job_stop($route, $params, $named)
 {
-    if (($named <= 0) || (strpos((string) $route['path'], '/workspace/claude/') === 0) || !ws_api_is_claude()) {
+    if (($named <= 0) || (ws_api_asked_key() === '')) {
         return;
     }
 
@@ -792,7 +848,7 @@ function ws_api_claude_job_stop($route, $params, $named)
         return;
     }
 
-    $row = db_item("SELECT assist_job_id, note_text FROM ws_ai_requests WHERE id = '" . (int) $named . "' AND assist_job_id > 0" . ws_claude_only());
+    $row = db_item("SELECT assist_job_id, note_text FROM ws_ai_requests WHERE id = '" . (int) $named . "' AND assist_job_id > 0" . ws_ai_agent_where(ws_api_asked_key()));
 
     if (!is_array($row)) {
         return;
@@ -824,7 +880,7 @@ function ws_api_claude_job_stop($route, $params, $named)
  */
 function ws_api_claude_asker_reads($route, $named)
 {
-    if (!ws_api_is_claude() || ((string) $route['scope'] === '') || (strpos((string) $route['path'], '/workspace/') === 0)
+    if ((ws_api_asked_key() === '') || ((string) $route['scope'] === '') || (strpos((string) $route['path'], '/workspace/') === 0)
         || in_array('request', array_column((array) $route['params'], 'name'), true)) {
         return;
     }
@@ -850,9 +906,15 @@ function ws_api_claude_asker_reads($route, $named)
     }
 
     $asker = api_load_owner($asker_id);
+    // The key's permissions are capped by the owner's rights already.
     $scopes = $asker ? api_effective_scopes(api_current_scopes(), $asker) : array();
 
-    if (!api_has_scope($scopes, api_route_scope($route, $scopes))) {
+    // Claude's application is taken to be of the staff.
+    if ($asker && (ws_api_asked_key() !== 'claude')) {
+        $asker = ws_api_asked_reader((array) $app['owner'], $asker);
+    }
+
+    if (!$asker || !api_has_scope($scopes, api_route_scope($route, $scopes))) {
         api_fail(403, 'asker_may_not', lang('The person who asked may not do this, or what it is about is not there.'));
     }
 
@@ -951,7 +1013,10 @@ function ws_api_claude_rehearsed($route, $params, $person)
  */
 function ws_api_claude_unnamed_place()
 {
-    return array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
+    $agent = (ws_api_asked_key() === 'claude') ? null : ws_api_asked_agent();
+
+    return array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0)
+        + ($agent ? array('claude' => false, 'agent' => (int) $agent['id']) : array('claude' => true));
 }
 
 /**
@@ -966,7 +1031,7 @@ function ws_api_claude_request_named()
 
     $named = (int) (api_request_input()['request'] ?? 0);
 
-    if (($named > 0) || !ws_api_is_claude()) {
+    if (($named > 0) || (ws_api_asked_key() === '')) {
         return $named;
     }
 
@@ -974,7 +1039,7 @@ function ws_api_claude_request_named()
     $job_id = (int) (ws_assist_api_job()['id'] ?? 0);
 
     if (($job_id > 0) && !isset($of_job[$job_id])) {
-        $of_job[$job_id] = (int) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only()
+        $of_job[$job_id] = (int) db_value("SELECT id FROM ws_ai_requests WHERE assist_job_id = '" . $job_id . "' AND status IN ('queued', 'sent', 'running')" . ws_ai_agent_where(ws_api_asked_key())
             . " ORDER BY status = 'running' DESC, id DESC LIMIT 1");
     }
 
@@ -990,7 +1055,7 @@ function ws_api_claude_request_named()
  */
 function ws_api_claude_request_missing()
 {
-    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude() && (ws_api_claude_unnamed_place() !== null)
+    return ((ws_api_claude_request_named() <= 0) && (ws_api_asked_key() !== '') && (ws_api_claude_unnamed_place() !== null)
         && in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) ? ws_api_claude_request_text() : '';
 }
 
@@ -1002,6 +1067,10 @@ function ws_api_claude_request_missing()
  */
 function ws_api_claude_request_text()
 {
+    if (!in_array(ws_api_asked_key(), array('', 'claude'), true)) {
+        return ws_api_asked_text();
+    }
+
     return lang('Not found: without the number of a request you have claimed and not yet answered only public channels are reached, so send that number as request and try again.');
 }
 
@@ -1043,20 +1112,30 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN (" . ($claimed ? "'running'" : "'queued', 'sent', 'running'") . ')' . ws_claude_only());
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN (" . ($claimed ? "'running'" : "'queued', 'sent', 'running'") . ')' . ws_ai_agent_where(ws_api_asked_key()));
+    $agent = (ws_api_asked_key() === 'claude') ? null : ws_api_asked_agent();
 
-    if (!is_array($row) || !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0) || !ws_request_place($row)['ok']) {
+    if (!is_array($row) || (!$agent && !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0)) || !ws_request_place($row)['ok']) {
         api_fail(404, 'not_found', ws_api_claude_request_text());
     }
 
+    if ($agent) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_requests.php');
+        ws_api_agent_request_reach_stop($agent, $row);
+        $row['channel_id'] = ws_api_asked_run_rehearsed($row['id']) ?: $row['channel_id'];
+        $row['requested_by'] = ws_api_asked_asker($row);
+    }
+
+    // Claude's channel gate is asked of a task; an agent has none of its own.
+    $of = $agent ? array('claude' => false, 'agent' => (int) $agent['id']) : array('claude' => true);
     $place = ws_ai_answer_place($row);
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        return $places[$key] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']);
+        return $places[$key] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'asker' => (int) $row['requested_by']) + $of;
     }
 
-    return $places[$key] = array('request' => (int) $row['id'], 'claude' => true, 'asker' => (int) $row['requested_by']) + $place;
+    return $places[$key] = array('request' => (int) $row['id'], 'asker' => (int) $row['requested_by']) + $of + $place;
 }
 
 /**
@@ -2577,6 +2656,14 @@ function ws_api_claude_picture($params)
     }
 
     $drawing = isset($args['drawing']);
+
+    // Drawn with no card into a folder others open (ai_own_plans.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), 'draw_picture', $args, $studio);
+
+    if ($kept_in !== '') {
+        api_fail(403, 'forbidden', $kept_in);
+    }
 
     if ($drawing && !$studio) {
         api_fail_validation(lang('A 3D draft goes under a picture in the Page Design Studio alone; elsewhere it is laid on a canvas.'), 'drawing');

@@ -136,6 +136,14 @@ if (ws_enabled() && function_exists('ws_threads_purge')) {
     ws_threads_purge();
 }
 
+// Conversations with the assistants whose person's account is gone, left by a
+// deletion before it took them or by one cut short
+// (includes/fn/privacy_own_talks.php).
+if (ws_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    pg_privacy_own_talks_sweep();
+}
+
 // Workflow table rows and tables binned longer than the Recycle Bin's
 // days, deleted for good a few at a time (includes/workspace/wtable_bin.php).
 // Data tables are on with the Workspace off too (pg_data_enabled()).

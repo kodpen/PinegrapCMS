@@ -15,7 +15,7 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 
 ## What are the limits?
 - 200 rows a card (`WS_BULK_CREATE_MAX`), 20 labels a card (`WS_BULK_ORDERS_LABELS`, the Orders list's own bulk limit); the labels over it are left out by name.
-- A run is 10 rows or 15 seconds (`WS_BULK_ORDERS_SECONDS`), whichever is first: a carrier can be slow.
+- A run is 10 rows or 15 seconds (`WS_BULK_PRESSED_SECONDS`), whichever is first: a carrier can be slow.
 
 ## What does the card say before the press?
 - Steps with their counts, orders, total (only orders with a waiting row), what is not undone for each step, that the carrier may charge (on the label's row), that the customer is told by e-mail (shipped), the rows left out.
@@ -32,8 +32,8 @@ description: One job for many orders (invoice, delivery note, label, shipped) as
 - Whoever manages orders: the asker every row, others the first five. Without that right the card is closed, with no name and no amount.
 - Pinegrap AI needs `orders:read`, and takes ids only of orders it read; a filter needs none.
 
-## What can another kind of rows call (overdue reminders)?
-- `ws_bulk_orders_find()` (ids of a filter), `_asked()` (what was sent), `_warning()`, `_settle()`. The kind joins `ws_bulk_work_is()` and the dispatches beside `ws_bulk_orders_is()` in `bulk_work.php`.
+## How does another kind of rows join?
+- As overdue reminders did (`assistant-chain-overdue-reminders-many.md`): a file with its own find, input, count, summary, confirm and settle; it joins `ws_bulk_pressed_is()`, `ws_bulk_work_is()` and the dispatches in `bulk_work.php`.
 
 ## Where is it tested?
 - `tests/workspace_bulk_orders_test.php`: a failed row, two processes, a killed run, one row corrected. 200 invoices: card in 0.6 s, each run about 0.2 s (sandbox). PR #21960.

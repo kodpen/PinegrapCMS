@@ -228,9 +228,17 @@ function ws_memory_panel_list($viewer, $request)
     $terms = ws_memory_search_terms($request['search'] ?? '');
     $move = (ws_memory_kind($place, 'id') === 'channel') && ws_agent_channel_is($place) && ws_memory_can_write($viewer, ws_memory_general_channel());
 
+    $part = ws_memory_panel_part($viewer, $place, $move, $terms);
+
+    // "Use my memory" stands at the end of the tab Mine's first line.
+    if ($part['key'] === 'person') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+        $part['use'] = ws_my_memory_ready($viewer) ? ws_memory_person_on($viewer['id']) : null;
+    }
+
     return ws_action_ok(array(
         'tabs'   => ws_memory_panel_tabs($viewer, $channel),
-        'part'   => ws_memory_panel_part($viewer, $place, $move, $terms),
+        'part'   => $part,
         'search' => (bool) $terms,
     ));
 }

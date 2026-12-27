@@ -433,6 +433,8 @@ function ws_assist_rn_kinds($types)
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
             'asks'     => array('enabled'),
+            // What waits for a person on a product waits on a new one.
+            'tier3'    => (array) ($types['product']['tier3'] ?? array()),
             'fields'   => $product,
         ),
     );

@@ -175,6 +175,8 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // Mails everybody who reserved (change_calendar_day.php).
+        'calendar_day'   => 'asks',
         // Which times the site offers (ai_booking_room_kinds.php).
         'booking_room'   => 'asks',
         'booking_needs'  => 'asks',
@@ -217,9 +219,10 @@ function ws_talk_leave_kinds()
  * @param string     $action
  * @param string[]   $fields the fields it writes
  * @param array|null $types  the catalogue
+ * @param array|null $values field => value where they are known
  * @return bool
  */
-function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
+function ws_talk_leave_may($type, $action, $fields = array(), $types = null, $values = null)
 {
     $kinds = ws_talk_leave_kinds();
 
@@ -227,7 +230,7 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
         return false;
     }
 
-    if (ws_change_asks_always($type, $action, $fields, $types)) {
+    if (ws_change_asks_always($type, $action, $fields, $types, $values)) {
         return false;
     }
 
@@ -265,7 +268,7 @@ function ws_talk_leave_row_may($row, $types = null)
         return ws_bulk_work_leave_may($row, $types);
     }
 
-    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row)) {
+    if (ws_change_deletes_upload($row) || ws_change_takes_canvas($row) || ws_change_replaces($row, $types)) {
         return false;
     }
 
@@ -276,7 +279,7 @@ function ws_talk_leave_row_may($row, $types = null)
         $names[] = (string) ($field['name'] ?? '');
     }
 
-    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
+    return ws_talk_leave_may((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types, ws_change_row_values($row));
 }
 
 /**
@@ -716,6 +719,24 @@ function ws_talk_job_lines_before($lines, $files, $now = null)
 }
 
 /**
+ * Of a later answer's changes, which nobody saw before they are applied,
+ * those its leave still reaches: once the person's own was opened in the
+ * conversation, not what others read (ws_ai_own_rows_at_once()).
+ *
+ * @param array   $row  the request (id, requested_by)
+ * @param array[] $rows ws_ai_changes
+ * @return array[]
+ */
+function ws_talk_leave_at_once($row, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
+    return ws_ai_own_rows_at_once(ws_talk_work_file((int) $row['id']), $rows, function ($id) use ($row) {
+        return ws_personal_plan((int) $row['requested_by'], $id);
+    });
+}
+
+/**
  * The changes of a later request of a job applied at once where the job's
  * leave stands for its asker: after its answer is stored, or once "Go on"
  * tied it, should its answer have come first.
@@ -738,7 +759,7 @@ function ws_talk_job_leave_run($row)
         return 0;
     }
 
-    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_job_waiting((int) $row['channel_id'], array((int) $row['id'])), false, $first);
+    return ws_talk_leave_apply(ws_ai_viewer((int) $row['requested_by']), ws_talk_leave_at_once($row, ws_talk_job_waiting((int) $row['channel_id'], array((int) $row['id']))), false, $first);
 }
 
 /**
@@ -1145,14 +1166,15 @@ function ws_talk_job_marks($viewer, $talk, $message_id)
  * leave (state, request, waiting) - the card that asks on the job's newest
  * answer, where what waits stands, its quiet line on the first one -, go_on
  * (the request) under an answer that says more steps follow, asks (change
- * ids that stay asked though a leave stands), refused (change id => why it
+ * ids that stay asked though a leave stands), held (those a leave would
+ * reach but for ws_talk_leave_at_once()), refused (change id => why it
  * was not applied under the leave), and what ws_talk_job_next() reads
  * (stands, waiting, newest).
  *
  * @param array   $viewer
  * @param array[] $requests answer line id => ws_ai_requests (id, channel_id, requested_by, status)
  * @param array   $cards    answer line id => how many changes it proposes
- * @return array answer line id => leave, go_on, asks, refused, stands, waiting, newest
+ * @return array answer line id => leave, go_on, asks, held, refused, stands, waiting, newest
  */
 function ws_talk_leave_lines($viewer, $requests, $cards)
 {
@@ -1170,7 +1192,7 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
         $head = ($first === (int) $row['id']) ? $file : ws_talk_work_file($first);
         $ids = ws_talk_job_ids($first, $head);
         $leave = ws_talk_leave_clean($head['leave'] ?? null);
-        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array(), 'refused' => (array) ($file['refused'] ?? array()),
+        $entry = array('leave' => null, 'go_on' => 0, 'asks' => array(), 'held' => array(), 'refused' => (array) ($file['refused'] ?? array()),
             'stands' => ws_talk_leave_stands($leave, (int) $row['requested_by'], (int) $viewer['id']), 'waiting' => 0, 'newest' => false);
 
         $waiting = ws_talk_job_waiting((int) $row['channel_id'], $ids);
@@ -1206,6 +1228,8 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
                     && !ws_change_person_only((string) ($change['record_type'] ?? ''), $types)
                     && !((ws_change_row_asks_always($change, $types) || ws_agent_undo_asked($change, $types)) && (ws_change_row_tier($change, $types) === WS_TIER_REVERSIBLE))) {
                     $entry['asks'][] = (int) $change['id'];
+                } elseif (((int) $change['request_id'] === (int) $row['id']) && ws_talk_leave_row_may($change, $types) && !ws_talk_leave_at_once($row, array($change))) {
+                    $entry['held'][] = (int) $change['id'];
                 }
             }
         }

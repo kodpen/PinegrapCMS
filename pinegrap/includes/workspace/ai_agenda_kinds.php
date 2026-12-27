@@ -42,6 +42,8 @@ function ws_ai_agenda_scopes()
         // ai_booking_room_kinds.php.
         'booking_room'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
         'booking_needs' => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        // change_calendar_day.php.
+        'calendar_day'  => array('read' => 'calendars:read', 'write' => 'calendars:write'),
     );
 }
 
@@ -86,6 +88,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
         );
+        $kinds += ws_change_calendar_day_kinds();
     }
 
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
@@ -96,7 +99,8 @@ function ws_ai_agenda_kinds($bookings = null)
             'scope'      => $scopes['booking']['read'],
             'table'      => 'bookings',
             'hangs'      => array('order' => 'order_id'),
-            'actions'    => array('create', 'update'),
+            'actions'    => array('create', 'update', 'email'),
+            'marks'      => array('email' => array('mail')),
             'required'   => array('name'),
             'names'      => array('name'),
             'fields'     => array(
@@ -116,7 +120,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (0 for a service no staff member takes), start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again. Money back: a chain that cancels it, then refunds its order_id. Its customer is changed on the agenda',
         );
     }
 
@@ -538,6 +542,12 @@ function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
         return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_create_refusal($viewer, $values);
     }
 
+    if ($action === 'email') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+
+        return ws_booking_link_refusal($record);
+    }
+
     if (ws_booking_move_asked($values) || array_key_exists('notify', $values)) {
         return ws_booking_move_check($viewer, $record, $values);
     }
@@ -642,6 +652,12 @@ function ws_change_write_booking($viewer, $action, $record, $values)
         pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
+    }
+
+    if (is_array($record) && ($action === 'email')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+
+        return ws_booking_link_write($record);
     }
 
     if (is_array($record) && ws_booking_move_asked($values)) {

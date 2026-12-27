@@ -6,9 +6,10 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 ## What are the tiers?
 - 1 reading and messages, 2 a reversible record change, 3 an irreversible one. `ws_change_tier()` reads the catalogue (`ws_change_types()`): a deletion, an order's documents, `money` fields, every change of `ws_change_tier3_types()` (ERP kinds, user, setting), an unknown kind, action or field (also `create`-only and `members` fields) are 3; the rest of a known kind is 2.
 - `ws_change_tier3_fields()` adds: an order's `status` / `cancellation_reason`, a stock `quantity`, a product's `track_stock` / `backorder`, a contact's `member_id` / `expiration_date` (Owner (2026-12-19): these four, `agent-tiers-hunt.md`), and a submission's `complete`: a change that writes to people is asked of a person (`workspace-change-form-complete.md`).
+- A kind's own `tier3` list (a file's folder, a product's tax, an offer's dates, …): `change-tier-fields.md`.
 - An assistant job's tier and a flow's change box read the same map: `workspace-flows-assist-applies.md`.
-- A kind marked `create_reversible` counts its create-only fields as fields: the file kind's canvas save is tier 2 (`agent-canvas-save.md`).
-- The channel-agent row's `tier` (`ws_channel_agents`, default 1) is set only by a channel manager (`agent-registry.md`). Out of range reads as 1 (`ws_agent_tier_allows()`, `ws_agent_tier_clean()`).
+- A kind marked `create_reversible` counts its create-only fields as fields.
+- The channel-agent row's `tier` (`ws_channel_agents`, default 1) is set only by a channel manager (`agent-registry.md`). Out of range reads as 1.
 
 ## When is a change applied at once?
 - Only on `workspace.changes.propose` in a channel, with the key of a `kind = 'app'` agent's application that has an allowed row in that channel while active (`ws_channel_agent_tier_of()`: highest row). A paused or off agent's stay cards. OAuth, assistants and task proposals stay cards.

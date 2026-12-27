@@ -122,6 +122,7 @@ function functions_manifest_load_test_known()
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_mail_conversations.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_notes.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_tables.php',
+		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_talks.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_public_addresses.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_waiting_imports.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> record_import_erase.php',

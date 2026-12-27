@@ -738,8 +738,8 @@ function ws_api_wtable_rows_present($viewer, $columns, $rows)
 {
     $rows = ws_wtable_joined_fill($viewer, $columns, array_values((array) $rows));
 
-    // For Claude, a lookup or rollup of a table it may not reach stays empty.
-    if (ws_api_is_claude()) {
+    // For such an agent a lookup or rollup of a table it may not reach stays empty.
+    if (ws_api_asked_key() !== '') {
         $rows = ws_wtable_joined_reach_clear($viewer, $columns, $rows, ws_api_wtable_claude_channel_test($viewer));
     }
 
@@ -954,9 +954,9 @@ function ws_api_wtable_workspace_check($route_id, $params)
 
 /**
  * Whether the current application reaches a table the owner reads: always,
- * except for the application Claude works through and a table that reaches
- * the owner only through a channel Claude may not be asked in, be it the
- * channel the table belongs to or one it is shared in.
+ * except for the key of an agent held to its requests (ws_api_asked_key())
+ * and a table that reaches the owner only through a channel that agent may
+ * not be asked in, be it the channel the table belongs to or one it is shared in.
  *
  * @param array $viewer
  * @param array $table with access
@@ -964,7 +964,7 @@ function ws_api_wtable_workspace_check($route_id, $params)
  */
 function ws_api_wtable_reachable($viewer, $table)
 {
-    if (!ws_api_is_claude()) {
+    if (ws_api_asked_key() === '') {
         return true;
     }
 
@@ -983,7 +983,7 @@ function ws_api_wtable_claude_channel_test($viewer)
     return function ($channel_id) use ($viewer) {
         $channel = ws_channel((int) $channel_id);
 
-        return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
+        return $channel && ws_can_read_channel($viewer, $channel) && ws_api_asked_in_channel($channel);
     };
 }
 

@@ -62,7 +62,7 @@
     }
 
     function fill(template, value) {
-        return String(template || '').replace('{var:1}', value);
+        return String(template || '').replace('{var:1}', function () { return value; });
     }
 
     // Twin of pg_whatsapp_design_format_html().

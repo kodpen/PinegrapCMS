@@ -1514,6 +1514,8 @@ function pg_privacy_erase_tables()
         'ws_standing_leaves'           => array('find' => array('user_id' => 'user_ids', 'given_by' => 'user_ids'), 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
+        // Their conversations with the assistants (includes/fn/privacy_own_talks.php).
+        'ws_own_talks'                 => array('table' => 'ws_messages', 'files' => 'pg_privacy_own_talks_erasure', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
         // after the rows in them that were found by their form or run.
         'ws_wtables'                   => array('last' => 2, 'files' => 'pg_privacy_own_tables_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
@@ -1868,6 +1870,7 @@ function pg_privacy_erase_labels()
         'ws_time_rates'                => lang('Hourly rates'),
         'ws_standing_leaves'           => lang('What an assistant may do without asking'),
         'ws_notes'                     => lang('Own Workspace notes'),
+        'ws_own_talks'                 => lang('Own conversations with assistants'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
         'stock_notify'                 => lang('Back-in-stock requests'),

@@ -3,12 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Runs a scene over one account's payment reminder for
- * tests/workspace_change_erp_reminder_test.php and prints what it returns as
+ * tests/workspace_change_erp_reminder_test.php, or over a card of many
+ * accounts' for tests/workspace_bulk_reminders_test.php, and prints it as
  * JSON: the real change_erp_reminder.php and the overdue run's own writer,
  * over documents kept in memory, with the mail and the lock noted down. A
  * process of its own, as the test runner has the real ones.
  *
- * The scene is PHP with $GLOBALS['account'], ['documents'], ['mailed'] and
+ * The scene is PHP with $GLOBALS['account'] (['many'] by id for a card), ['documents'], ['mailed'] and
  * ['site'] to set; it returns a value.
  *
  * @author      Erdal Güral (Kodpen)
@@ -30,6 +31,7 @@ define('ORGANIZATION_NAME', 'Shop & Co');
 require_once(__DIR__ . '/function_text.php');
 
 $account = array('id' => 5, 'title' => 'ABC Ltd', 'email' => 'buyer@example.test', 'phone' => '+1 555 0123', 'overdue_notify_customer' => 1);
+$many = array();
 $mailed = 0;
 $site = array('ready' => true, 'sender' => 'shop@example.test', 'locked' => false, 'refuse' => false);
 $did = array();
@@ -72,17 +74,17 @@ function db($sql)
 	return true;
 }
 
-function erp_account($id) { return $GLOBALS['account']; }
+function erp_account($id) { return $GLOBALS['many'] ? ($GLOBALS['many'][$id] ?? null) : $GLOBALS['account']; }
 function erp_account_language($id) { return ''; }
 function erp_outsider_lang($code, callable $build) { return $build(); }
 function erp_overdue_notify_followups_ready() { return $GLOBALS['site']['ready']; }
 function erp_overdue_notify_sender() { return $GLOBALS['site']['sender']; }
-function erp_overdue_customers_mailed_at($ids) { return $GLOBALS['mailed'] ? array(5 => $GLOBALS['mailed']) : array(); }
+function erp_overdue_customers_mailed_at($ids) { return is_array($GLOBALS['mailed']) ? array_intersect_key($GLOBALS['mailed'], array_flip($ids)) : ($GLOBALS['mailed'] ? array(5 => $GLOBALS['mailed']) : array()); }
 function erp_overdue_notify_candidates($now, $account_id, $every)
 {
 	did('candidates ' . $account_id . ' ' . var_export($every, true));
 
-	return array('new' => $GLOBALS['documents']);
+	return array('new' => array_values(array_filter($GLOBALS['documents'], function ($row) use ($account_id) { return !$account_id || ($row['account_id'] === $account_id); })));
 }
 function erp_overdue_orders($rows) { return array(); }
 function erp_fx_money_currency($row) { return strtoupper((string) $row['currency']); }
@@ -95,6 +97,33 @@ $file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/chang
 $file = str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');", '', $file);
 pg_test_functions_define(array('includes/erp/notify.php' => array('erp_overdue_notify_customer', 'erp_overdue_money_owed', 'erp_overdue_unpaid_documents', 'erp_overdue_notify_enabled', 'erp_overdue_customer_address', 'erp_overdue_money_lines')));
 eval(substr($file, strlen('<?php')));
+
+// Of a card of many: its rows' check, by the same reader.
+define('WS_BULK_CREATE_MAX', 200);
+$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+eval(substr(str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');", '', $file), strlen('<?php')));
+
+function db_items($sql)
+{
+	preg_match('/IN \(([\d,]+)\)/', $sql, $m);
+
+	return array_values(array_intersect_key($GLOBALS['many'], array_flip(explode(',', $m[1]))));
+}
+function ws_changes_input($changes)
+{
+	$read = ws_erp_reminder_read($changes[0]['id']);
+
+	return ($read['why'] !== '') ? array('ok' => false, 'error' => 'changes[0]: ' . $read['why'])
+		: array('ok' => true, 'error' => '', 'rows' => array(array('fields' => ws_erp_reminder_fill(array('id' => $changes[0]['id']), array()))));
+}
+// An account with one overdue invoice, of 100.00 an id.
+function many($id, $more = array(), $document = array())
+{
+	$GLOBALS['many'][$id] = $more + array('id' => $id, 'title' => 'Account ' . $id, 'email' => 'a' . $id . '@example.test', 'phone' => '', 'overdue_notify_customer' => 1);
+	$account = $GLOBALS['many'][$id];
+	$GLOBALS['documents'][] = document($id, 10000 * $id, $document + array('account_id' => $id, 'title' => $account['title'], 'account_email' => $account['email'], 'customer_wanted' => !empty($account['overdue_notify_customer']), 'days' => $id));
+}
+function bulk($bulk) { return ws_bulk_reminders_input(array('id' => 1), $bulk + array('type' => 'erp_account', 'action' => 'update', 'operation' => 'run', 'value' => 'remind')); }
 
 // The card as ws_changes_check() keeps it, through JSON as the table does.
 function card() { return json_decode(json_encode(ws_erp_reminder_fill($GLOBALS['account'], array())), true); }

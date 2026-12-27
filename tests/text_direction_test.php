@@ -227,7 +227,7 @@ function test_text_direction_icon_tick()
 	pg_assert_same(array('ms-2 pg-no-flip-rtl', 'ms-2', 'pg-no-flip-rtl', 'pg-flip-rtl', '', true, false), $out);
 	pg_assert_same(2, substr_count($source, ') + _sdIconKeepRow(n, '), 'an icon, and an element drawn as one');
 	pg_assert_contains('_sdConsoleHookScript() + _sdRtlSheet() +', $source, 'the canvas');
-	pg_assert_contains('_baseTag + _sdRtlSheet())', $source, 'the preview');
+	pg_assert_contains('_baseTag + _sdRtlSheet()', $source, 'the preview');
 }
 
 // The full screen picture viewer goes the way the page reads; on a page read

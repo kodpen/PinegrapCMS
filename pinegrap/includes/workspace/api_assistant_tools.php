@@ -260,13 +260,13 @@ function ws_api_record_reached($viewer, $type, $id)
         return ws_search_ai_channel_reached($viewer, $channel) && (!$claude || ws_claude_channel_allowed($channel));
     }
 
-    if ($claude && ($type === 'note')) {
+    if ((ws_api_asked_key() !== '') && ($type === 'note')) {
         $note = ws_note_for($viewer, $id, 'view');
 
         return $note && ws_api_note_reachable($viewer, $note);
     }
 
-    if ($claude && ($type === 'table_row')) {
+    if ((ws_api_asked_key() !== '') && ($type === 'table_row')) {
         $table = ws_wtable_for($viewer, (int) db_value("SELECT table_id FROM ws_wtable_rows WHERE id = '" . (int) $id . "'"), 'view');
 
         return $table && ws_api_wtable_reachable($viewer, $table);

@@ -179,6 +179,7 @@ function ws_change_types()
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
 
 function ws_people($ids)
 {

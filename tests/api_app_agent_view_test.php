@@ -112,7 +112,7 @@ function test_api_app_agent_view_refused_values_come_back()
 		'door_url' => 'https://agent.example.com/knock', 'channels' => array(4, 7), 'channels_sent' => true));
 
 	pg_assert_same(array('handle' => 'sales<b>', 'name' => 'Sales', 'role' => 'worker', 'door_kind' => 'push',
-		'door_url' => 'https://agent.example.com/knock', 'channels' => array(4, 7)), $typed, 'the fields the tab draws');
+		'door_url' => 'https://agent.example.com/knock', 'asked' => true, 'channels' => array(4, 7)), $typed, 'the fields the tab draws');
 	pg_assert_same(null, api_app_agent_typed('x'), 'nothing posted');
 
 	$script = api_app_agent_script(array(), 5, $typed);

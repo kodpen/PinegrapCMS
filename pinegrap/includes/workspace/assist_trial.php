@@ -73,6 +73,7 @@ function ws_assist_trial_tool_kinds()
         'search_messages'     => 'read',
         'find_photos'         => 'read',
         'read_canvas'         => 'read',
+        'read_3d_guide'       => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -84,6 +85,7 @@ function ws_assist_trial_tool_kinds()
         'draw_picture'        => 'send',
         'draw_canvas'         => 'send',
         'edit_canvas'         => 'send',
+        'draw_3d'             => 'send',
         'note_for_next_time'  => 'send',
     );
 }
@@ -589,7 +591,7 @@ function ws_assist_trial_box($viewer, $flow, $node_id)
         return $fail($check['error']);
     }
 
-    return array('ok' => true, 'error' => '', 'graph' => $graph, 'node' => $node, 'owner' => $owner, 'action' => ws_step_fill_action('assist', $check['action'], array()));
+    return array('ok' => true, 'error' => '', 'graph' => $graph, 'node' => $node, 'owner' => $owner, 'action' => ws_step_assist_apart($check['action'], array(), (array) $graph['nodes']));
 }
 
 /**
@@ -733,6 +735,7 @@ function ws_assist_trial_start($viewer, $flow, $node_id, $after)
     }
 
     $config['per_run'] = WS_ASSIST_TRIAL_RECORDS;
+    $config['values'] = (string) $box['action']['values'];
     $config += array(
         'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
         'box_title'    => mb_substr(ws_assist_trial_title($box['node']), 0, 160),

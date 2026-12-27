@@ -136,6 +136,14 @@ function ws_change_chain_already($row)
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
 
+    // The mail this very step made before it died.
+    if (($type === 'booking') && ($action === 'email')) {
+        $began = (int) (ws_change_chain_meta($row)['began'] ?? 0);
+
+        // The function looks five minutes further back.
+        return (($began > 0) && pg_booking_message_mailed((int) $record['id'], 'confirmed', $began + 300)) ? $same : null;
+    }
+
     if ($type === 'erp_invoice') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
 
@@ -172,6 +180,11 @@ function ws_change_chain_already($row)
         // Why an order was cancelled, and what became of its stock, is asked
         // for beside its status alone.
         if (($type === 'order') && in_array($item['name'], array('cancellation_reason', 'restock', 'restock_sent'), true)) {
+            continue;
+        }
+
+        // As why a booking was, which goes to its notes.
+        if (($type === 'booking') && ($item['name'] === 'reason')) {
             continue;
         }
 

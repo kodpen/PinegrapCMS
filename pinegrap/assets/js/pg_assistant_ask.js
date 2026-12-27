@@ -154,7 +154,20 @@
     function line(spec, look) {
         var decided = spec.decided;
         var node = el(look.lineTag || "p", look.line + (decided.trouble ? " is-trouble" : ""));
-        var text = el("span", "", ((decided.name ? decided.name + " · " : "") + decided.text).replace(/ · /g, "\u00A0· "));
+        var text = el("span", "", ((decided.name && !decided.record ? decided.name + " · " : "") + decided.text).replace(/ · /g, "\u00A0· "));
+
+        // A memory record by its title, opened in place where the page has
+        // the Memory screen (workspace_memory.js), else in a tab of its own.
+        if (decided.name && decided.record) {
+            var name = el("a", look.way, decided.name);
+
+            name.href = decided.record;
+            name.target = "_blank";
+            name.rel = "noopener";
+            name.setAttribute("data-pg-memory", "");
+            text.insertBefore(document.createTextNode("\u00A0· "), text.firstChild);
+            text.insertBefore(name, text.firstChild);
+        }
 
         node.appendChild(icon(decided.icon));
         node.appendChild(document.createTextNode(" "));
@@ -296,7 +309,7 @@
     // facts; the node's askField is its part), notes (what is to be known before a yes, and still after it), why (no
     // button, and the reason), trouble (a node), buttons (rank, text, run or
     // href, disabled), open (the arrow's words); once decided: decided
-    // (icon, name, text, trouble, ways).
+    // (icon, name, record: the address the name opens, text, trouble, ways).
     function paint(node, spec, look) {
         look = look || LOOK;
 

@@ -44,7 +44,7 @@ $screen_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conn
 function connections_after_write($location) {
 
 	// The write's action, as the writes below read it.
-	global $liveform, $action, $ws_action, $connections_session;
+	global $liveform, $action, $ws_action, $connections_session, $connections_lock;
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 
@@ -58,7 +58,55 @@ function connections_after_write($location) {
 		pg_session_settle($connections_session);
 	}
 
+	if (!empty($connections_lock)) {
+		db("SELECT RELEASE_LOCK('" . e($connections_lock) . "')");
+	}
+
 	return $back;
+
+}
+
+// Before a write asks a service: one change of a connection at a time, and
+// the browser's other requests do not wait for the answer. False, with the
+// message left, while another request changes the same connection; $label ''
+// takes no lock. connections_after_write() ends both.
+function connections_ask($connection, $label) {
+
+	global $liveform, $connections_session, $connections_lock;
+
+	if ($label !== '') {
+
+		$lock = 'pg_connections_' . md5(DB_DATABASE . '@' . DB_HOST . '|' . $connection);
+
+		if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+			$liveform->add_error(h(lang(array('string' => 'The {var:1} connection is being changed right now. Look again in a moment.', 'vars' => $label))));
+			return false;
+		}
+
+		$connections_lock = $lock;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+	$connections_session = pg_session_release();
+
+	return true;
+
+}
+
+// Work of a page being drawn that asks a service: the session is let go
+// meanwhile and open again for the rest of the page.
+function connections_drawn($work) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+	$session = pg_session_release();
+	$answer = $work();
+
+	pg_session_settle($session);
+	pg_session_reopen($session);
+
+	return $answer;
 
 }
 
@@ -1171,12 +1219,21 @@ if ($_POST) {
 			if (!empty($_POST['submit_try'])) {
 
 				$claude_missing = ws_claude_missing();
-				$claude_fired = empty($claude_missing) ? ws_claude_fire(true) : array('ok' => false, 'error' => (string) reset($claude_missing));
 
-				if ($claude_fired['ok']) {
-					$liveform->add_notice(lang('claude.ai started the routine. It finds nothing to do in the queue and stops; the run shows among the routine\'s runs on claude.ai.'));
-				} else {
-					$liveform->add_error(h($claude_fired['error']));
+				if (!empty($claude_missing)) {
+
+					$liveform->add_error(h((string) reset($claude_missing)));
+
+				} elseif (connections_ask('claude', 'Claude')) {
+
+					$claude_fired = ws_claude_fire(true);
+
+					if ($claude_fired['ok']) {
+						$liveform->add_notice(lang('claude.ai started the routine. It finds nothing to do in the queue and stops; the run shows among the routine\'s runs on claude.ai.'));
+					} else {
+						$liveform->add_error(h($claude_fired['error']));
+					}
+
 				}
 
 			}
@@ -1258,7 +1315,7 @@ if ($_POST) {
 	// source and the product issues, on its page under the gate of the
 	// Product Feeds card they came from. The messages carry Google's own
 	// words, so they are escaped whole.
-	if (($action === 'merchant_save') && connections_commerce_may_manage($user)) {
+	if (($action === 'merchant_save') && connections_commerce_may_manage($user) && connections_ask('merchant_center', 'Google Merchant Center')) {
 
 		$merchant_post = function ($name) {
 			return (isset($_POST[$name]) && is_string($_POST[$name])) ? $_POST[$name] : '';
@@ -1301,7 +1358,7 @@ if ($_POST) {
 		$edoc_info = in_array($edoc_code, pg_connections_screen_accounting_pages(), true) ? erp_edoc_info($edoc_code) : null;
 		$edoc_own = (substr($action, 0, 8) === 'parasut_');
 
-		if (($edoc_info !== null) && ($edoc_own === ($edoc_code === 'parasut'))) {
+		if (($edoc_info !== null) && ($edoc_own === ($edoc_code === 'parasut')) && (!$edoc_own || connections_ask('parasut', $edoc_info['label']))) {
 
 			$edoc_label = $edoc_info['label'];
 
@@ -1379,7 +1436,7 @@ if ($_POST) {
 
 	// Xero's organisation, accounts and tax rates, saved on its page under the gate of
 	// Site Settings › Accounting.
-	if (in_array($action, array('xero_organisation', 'xero_accounts', 'xero_tax_rates'), true) && connections_accounting_may_manage($user)) {
+	if (in_array($action, array('xero_organisation', 'xero_accounts', 'xero_tax_rates'), true) && connections_accounting_may_manage($user) && connections_ask('xero', 'Xero')) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero_page.php');
 
@@ -1404,7 +1461,7 @@ if ($_POST) {
 
 	// QuickBooks' environment, accounts and tax codes, saved on its page
 	// under the gate of Site Settings › Accounting.
-	if (in_array($action, array('quickbooks_environment', 'quickbooks_accounts', 'quickbooks_tax_codes'), true) && connections_accounting_may_manage($user)) {
+	if (in_array($action, array('quickbooks_environment', 'quickbooks_accounts', 'quickbooks_tax_codes'), true) && connections_accounting_may_manage($user) && connections_ask('quickbooks', 'QuickBooks')) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks_page.php');
 
@@ -2017,6 +2074,7 @@ if ($_POST) {
 			pg_connections_provider_gate($account['provider'], $user);
 
 			$return_provider = $account['provider'];
+			connections_ask('', '');
 			connections_check_account($account, $liveform);
 
 		}
@@ -2026,10 +2084,12 @@ if ($_POST) {
 		$account = pg_connect_account(isset($_POST['connection_id']) ? (int) $_POST['connection_id'] : 0);
 
 		if (is_array($account) && ($account['user_id'] === 0)) {
-
 			pg_connections_provider_gate($account['provider'], $user);
-
 			$return_provider = $account['provider'];
+		}
+
+		if (is_array($account) && ($account['user_id'] === 0) && connections_ask($account['provider'], $account['label'])) {
+
 			$ended = pg_connect_disconnect($account['id']);
 
 			// A webhook GitHub would not delete still posts to the site, and
@@ -2113,7 +2173,9 @@ if (is_array($flash)) {
 
 	if (is_array($flash_account) && ($flash_account['provider'] === 'parasut') && ((int) $flash_account['user_id'] === 0) && connections_accounting_may_manage($user)) {
 
-		$parasut_answer = parasut_devhub_after_connect((int) $flash_account['id']);
+		$parasut_answer = connections_drawn(function () use ($flash_account) {
+			return parasut_devhub_after_connect((int) $flash_account['id']);
+		});
 
 		// The messages carry Paraşüt's own words, so they are escaped.
 		foreach ($parasut_answer['notices'] as $parasut_line) {
@@ -2137,11 +2199,15 @@ if (is_array($flash)) {
 
 		if ($flash_account['provider'] === 'xero') {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero.php');
-			$books_connected = xero_after_connect((int) $flash_account['id']);
+			$books_connected = connections_drawn(function () use ($flash_account) {
+				return xero_after_connect((int) $flash_account['id']);
+			});
 		} else {
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks.php');
-			$books_connected = quickbooks_after_connect((int) $flash_account['id'],
-				(isset($flash['params']['realmId']) && is_string($flash['params']['realmId'])) ? $flash['params']['realmId'] : '');
+			$books_connected = connections_drawn(function () use ($flash, $flash_account) {
+				return quickbooks_after_connect((int) $flash_account['id'],
+					(isset($flash['params']['realmId']) && is_string($flash['params']['realmId'])) ? $flash['params']['realmId'] : '');
+			});
 		}
 
 		// The messages carry the service's own words, so they are escaped.
@@ -4559,7 +4625,9 @@ function connections_merchant_page($page, $may_manage) {
 
 		} elseif ($state['account'] === '') {
 
-			$offered = pg_merchant_accounts($connection['id']);
+			$offered = connections_drawn(function () use ($connection) {
+				return pg_merchant_accounts($connection['id']);
+			});
 			$options = '';
 
 			foreach ($offered['accounts'] as $merchant_id => $merchant_name) {
@@ -6131,10 +6199,12 @@ if ($provider_page !== '') {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero_page.php');
 		$provider_apps['xero'] = pg_connect_app('xero');
 		$xero_hint = connections_app_hint($provider_apps['xero']);
-		$page = pg_xero_page($page, connections_accounting_may_manage($user),
-			(($xero_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($xero_hint) . '</p>')
+		$xero_form = (($xero_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($xero_hint) . '</p>')
 			. connections_app_form('xero', $providers['xero'], $provider_apps['xero'],
-				(is_array($draft) && ($draft['provider'] === 'xero')) ? $draft : null, $can_seal, $redirect_uri, 'xero'));
+				(is_array($draft) && ($draft['provider'] === 'xero')) ? $draft : null, $can_seal, $redirect_uri, 'xero');
+		$page = connections_drawn(function () use ($page, $user, $xero_form) {
+			return pg_xero_page($page, connections_accounting_may_manage($user), $xero_form);
+		});
 	}
 
 	// QuickBooks' page: its application, environment, company, accounts and
@@ -6143,10 +6213,12 @@ if ($provider_page !== '') {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks_page.php');
 		$provider_apps['quickbooks'] = pg_connect_app('quickbooks');
 		$quickbooks_hint = connections_app_hint($provider_apps['quickbooks']);
-		$page = pg_quickbooks_page($page, connections_accounting_may_manage($user),
-			(($quickbooks_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($quickbooks_hint) . '</p>')
+		$quickbooks_form = (($quickbooks_hint === '') ? '' : '<p class="pg-field-help mt-0">' . h($quickbooks_hint) . '</p>')
 			. connections_app_form('quickbooks', $providers['quickbooks'], $provider_apps['quickbooks'],
-				(is_array($draft) && ($draft['provider'] === 'quickbooks')) ? $draft : null, $can_seal, $redirect_uri, 'quickbooks'));
+				(is_array($draft) && ($draft['provider'] === 'quickbooks')) ? $draft : null, $can_seal, $redirect_uri, 'quickbooks');
+		$page = connections_drawn(function () use ($page, $user, $quickbooks_form) {
+			return pg_quickbooks_page($page, connections_accounting_may_manage($user), $quickbooks_form);
+		});
 	}
 
 	// Google reviews' page: its key and Place ID, and what reads them.
