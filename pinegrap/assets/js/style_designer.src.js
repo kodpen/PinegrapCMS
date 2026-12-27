@@ -90679,9 +90679,10 @@ const StyleDesigner = (function () {
     // With it: the finished preview document. `raw` is a markup from an
     // earlier call without widgetHtml, so the page is not generated twice.
     // `other` draws another tree in place of the tab's (an assistant's
-    // proposal, _sdAiBridge().previewDoc()).
+    // proposal, _sdAiBridge().previewDoc()). `page` is the page whose asset
+    // rows are loaded, the one on the canvas when not given.
     /* @pg-site-output */
-    function _sdPreviewDocHtml(widgetHtml, raw, other) {
+    function _sdPreviewDocHtml(widgetHtml, raw, other, page) {
         var html;
         if (typeof raw === 'string') {
             html = raw;
@@ -90736,10 +90737,10 @@ const StyleDesigner = (function () {
         html = html.replace('<meta_tags></meta_tags>', function () { return _metaHtml.trim(); });
 
         // Inject custom CSS/JS assets (from assets panel) into preview: the
-        // rows the page on the canvas loads, as the renderer picks them.
+        // rows the page loads, as the renderer picks them.
         var _pvAssets = _readAssetsFromFields();
-        var _pvCssRows = _sdAssetsInPlay(_pvAssets.cssFiles);
-        var _pvJsRows  = _sdAssetsInPlay(_pvAssets.jsFiles);
+        var _pvCssRows = _sdAssetsInPlay(_pvAssets.cssFiles, page);
+        var _pvJsRows  = _sdAssetsInPlay(_pvAssets.jsFiles, page);
 
         // Replace <stylesheet> placeholder with the framework and Bootstrap
         // Icons, unless the assets panel's rows carry them - the renderer's
@@ -91255,7 +91256,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [] } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [], look: {} } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive at any zoom
@@ -97482,9 +97483,9 @@ const StyleDesigner = (function () {
 
         var hit = P.cache[item.id];
         if (hit && hit.key === key) { show(hit.doc); return; }
-        if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
+        if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw, null, input.page))); return; }
         _sdProtoPicWidgets(item.id, input).then(function (html) {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw, null, input.page)) : '', html !== null);
         });
     }
 
@@ -97509,9 +97510,37 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        // The theme file is in the document but not in the markup.
+        // The theme file and the look are in the document but not in the
+        // markup.
         var theme = _sdThemeInUse();
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
+        var page = tab || undefined;
+        return { raw: raw, payload: payload, ask: ask, page: page, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') + '\n' + _sdProtoPicLook(page) };
+    }
+
+    // A short name of the look `page` wears in its picture: the look's and
+    // the palette's stylesheets, the fonts and the stylesheet rows it loads.
+    // Scripts are left out, a picture runs none. The rows are read and
+    // hashed once for the pages that load the same ones and again only
+    // when one of the inputs changed.
+    function _sdProtoPicLook(page) {
+        var L = _sdProto.pics.look;
+        var value = function (id) { return (document.getElementById(id) || {}).value || ''; };
+        var now = [_sdThemeWornLook(), _sdThemeHeadHtml(''), value('sd-custom-css-field'), value('sd-custom-fonts-field')];
+        if (!L.from || now.some(function (v, i) { return v !== L.from[i]; })) {
+            var assets = _readAssetsFromFields();
+            L.from = now;
+            L.rows = assets.cssFiles;
+            L.fonts = assets.gfFonts.map(_sdGfHrefs);
+            // The framework's own links stand in when no row carries them.
+            L.stock = L.rows.some(function (f) { return f && f.enabled !== false && (f.meta === 'bootstrap-css' || f.meta === 'bootstrap-icons'); });
+            L.names = {};
+        }
+        var rows = _sdAssetsInPlay(L.rows, page);
+        var set = 'r' + rows.map(function (f) { return L.rows.indexOf(f); }).join(',');
+        if (!L.names[set]) {
+            L.names[set] = window.PGProtoHotspots.picHash(JSON.stringify([now[0], now[1], L.fonts, L.stock, rows.map(function (f) { return [f.meta, f.type, f.name, f.content]; })]));
+        }
+        return L.names[set];
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,
@@ -97547,7 +97576,7 @@ const StyleDesigner = (function () {
                 var input = _sdProtoPicInput(item, false);
                 var hit = input ? P.cache[item.id] : null;
                 if (input && !input.payload && !(hit && hit.key === input.key)) {
-                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw)) };
+                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw, null, input.page)) };
                 }
             } while (order.length && deadline && deadline.timeRemaining() > 8);
             if (order.length) later(slice);
