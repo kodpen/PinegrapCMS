@@ -6,7 +6,7 @@
  * (includes/fn/page_cache.php): the calendar's address, kept for the event
  * page's "Back to Calendar", leaves the session anonymous, so the other pages
  * of the visit still come from the cache; the calendar page, which writes it,
- * and the event page, which prints it, are never kept.
+ * is never kept, nor is a page that prints it (page_cache_event_test.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function page_cache_calendar_run($code)
 {
 	$setup = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. 'function pg_config_text() { return ""; }'
 		. 'function get_request_uri() { return $_SERVER["REQUEST_URI"]; }'
 		. 'require PG_FUNCTIONS_DIR . "/includes/fn/page_cache.php";'
 		. '$source = (string) file_get_contents(PG_FUNCTIONS_DIR . "/includes/fn/widgets.php");'
@@ -73,9 +74,9 @@ function test_page_cache_calendar_page_is_never_kept()
 		. 'echo json_encode(array($_SESSION["software"]["last_calendar_view_url"], pg_page_cache_personal(), pg_page_cache_session_anonymous($_SESSION)), JSON_UNESCAPED_SLASHES);'));
 }
 
-// The event page prints the address, whether this visit has one or not: a
-// copy without the link must not answer a visitor who came from the calendar.
-function test_page_cache_calendar_event_page_is_never_kept()
+// An event page that prints the address says so: the classic one always, the
+// widget wherever its page is not an event's own address.
+function test_page_cache_calendar_event_page_that_prints_it_is_never_kept()
 {
 	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$from = strpos($widgets, "\nfunction _render_system_widget_calendar_event_view(");

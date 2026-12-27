@@ -161,7 +161,8 @@ function &pg_page_cache_personal_reasons()
  * no act of the visitor.
  * Nor is looking at a calendar: last_calendar_view_url is the calendar page's
  * address, kept for the event page's way back (pg_sw_keep_calendar_address()).
- * The page that writes it and the one that prints it are never kept.
+ * The page that writes it is never kept, nor is one that prints it; an
+ * event's page at its own address goes without it (page_cache_event.php).
  * Nor is a yes to marketing in the cookie notice: lead_journey, the visit it
  * lets the site keep (pg_lead_session_store()), is a list no page prints.
  * Anything else (a sign-in, an order, a currency, an offer code, a liveform
@@ -367,6 +368,25 @@ function pg_page_cache_record_code($uri)
 }
 
 /**
+ * The event an address asks for and nothing else: '5' for ?id=5, '5-2' for
+ * ?id=5&recurrence_number=2, as the calendar and the sitemap write them. ''
+ * for every other address: another order or spelling, a number with a zero in
+ * front, a further parameter. Whether there is such an event the page says
+ * when it is drawn (pg_page_cache_event_shown()). Pure.
+ *
+ * @param string $uri the request address
+ * @return string
+ */
+function pg_page_cache_event_code($uri)
+{
+    if (!preg_match('/^\?id=([1-9][0-9]{0,9})(?:&recurrence_number=([1-9][0-9]{0,9}))?$/D', pg_page_cache_query_string($uri), $match)) {
+        return '';
+    }
+
+    return $match[1] . (isset($match[2]) ? '-' . $match[2] : '');
+}
+
+/**
  * The feed an address asks for: 'rss' for ?rss=true alone, 'list=12' for
  * ?list=12&rss=true, the address of a further list of the page
  * (pg_sw_list_feed_links()). '' for every other address: another order or
@@ -444,7 +464,8 @@ function pg_page_cache_record_shown(array $context)
  * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
  * token_left, personal, record (the address is the own one of a record the
- * page shows to everybody, pg_page_cache_record_shown()), feed (the answer is
+ * page shows to everybody, pg_page_cache_record_shown()), event (the address is
+ * the own one of an event the page shows, pg_page_cache_event_kept()), feed (the answer is
  * the page's feed, which pg_page_cache_feed_read() and
  * pg_page_cache_feed_store() ask about; never a page's).
  *
@@ -464,6 +485,12 @@ function pg_page_cache_decide(array $r)
     if (!empty($r['record'])) {
         $parameters[] = 'r';
         $query = (pg_page_cache_record_code($query) !== '') ? '' : $query;
+    }
+
+    // An event's own address.
+    if (!empty($r['event']) && (pg_page_cache_event_code($query) !== '')) {
+        $parameters = array('page', 'id', 'recurrence_number');
+        $query = '';
     }
 
     // A feed at an address that asks for nothing but the feed.
@@ -536,7 +563,7 @@ function pg_page_cache_bypass_header($reason, $staff)
  * session sent, are removed by the caller. A page under a running experiment
  * is kept by no shared cache: one address answers with another variant per
  * visitor, and only the file cache keeps a copy per variant. Nor is a
- * record's own address: a proxy that keys on the path alone, as this page
+ * record's or an event's own address: a proxy that keys on the path alone, as this page
  * cache allowed while no query was ever kept, would answer one article with
  * another.
  *
@@ -617,8 +644,8 @@ function pg_page_cache_cacheable($value = null)
 }
 
 /**
- * Whether the page pg_page_cache_apply() found cacheable is a record at its
- * own address, which its copy must remember (pg_page_cache_send()).
+ * Whether the page pg_page_cache_apply() found cacheable is a record or an
+ * event at its own address, which its copy must remember (pg_page_cache_send()).
  *
  * @param bool|null $value
  * @return bool
@@ -815,6 +842,21 @@ function pg_page_cache_apply($content, array $context)
         $token_left = substr_count($stripped, $token);
     }
 
+    // An event's page goes without the visitor's own way back to the calendar.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+
+    $event = pg_page_cache_event_kept();
+
+    if ($event) {
+        $without_back = pg_event_back_taken($stripped);
+
+        if ($without_back === null) {
+            pg_page_cache_personal('calendar_back');
+        } else {
+            $stripped = $without_back;
+        }
+    }
+
     $session_name = (string) session_name();
     $record = pg_page_cache_record_shown($context);
 
@@ -836,6 +878,7 @@ function pg_page_cache_apply($content, array $context)
         'token_left' => $token_left,
         'personal' => pg_page_cache_personal(),
         'record' => $record,
+        'event' => $event,
     ));
 
     if (!$decision['cacheable']) {
@@ -847,7 +890,7 @@ function pg_page_cache_apply($content, array $context)
     }
 
     pg_page_cache_cacheable(true);
-    pg_page_cache_record_kept($record);
+    pg_page_cache_record_kept($record || $event);
 
     // The gate let through no cookie but the session's own, which only a
     // session started by this request sends.
@@ -866,7 +909,7 @@ function pg_page_cache_apply($content, array $context)
         && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
     foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_ends(pg_page_cache_drawn_at())),
-        $record || pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
+        $record || $event || pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
 
@@ -975,11 +1018,12 @@ function pg_page_cache_request_scheme(array $server)
 /**
  * The name of a stored page: the scheme, the proxy's word on it, the host,
  * the address without its query, the record's reference code when the query
- * asks for one (pg_page_cache_record_code()), the feed when it asks for that
+ * asks for one (pg_page_cache_record_code()), the event when it asks for one
+ * (pg_page_cache_event_code()), the feed when it asks for that
  * (pg_page_cache_feed()) and the software version, so an upgrade starts from
  * empty.
  *
- * @param array $parts scheme, forwarded, host, path, record, feed, version
+ * @param array $parts scheme, forwarded, host, path, record, event, feed, version
  * @return string 40 hex characters
  */
 function pg_page_cache_key(array $parts)
@@ -992,6 +1036,7 @@ function pg_page_cache_key(array $parts)
     }
 
     $record = (string) ($parts['record'] ?? '');
+    $event = (string) ($parts['event'] ?? '');
     $feed = (string) ($parts['feed'] ?? '');
 
     return sha1(implode("\n", array(
@@ -1001,7 +1046,7 @@ function pg_page_cache_key(array $parts)
         strtolower((string) ($parts['host'] ?? '')),
         $path,
         (string) ($parts['version'] ?? ''),
-    )) . (($record !== '') ? "\nr=" . $record : '') . (($feed !== '') ? "\nfeed=" . $feed : ''));
+    )) . (($record !== '') ? "\nr=" . $record : '') . (($event !== '') ? "\nevent=" . $event : '') . (($feed !== '') ? "\nfeed=" . $feed : ''));
 }
 
 /**
@@ -1103,9 +1148,10 @@ function pg_page_cache_serve_check(array $r)
     }
 
     // A record's reference code alone passes: a copy is there only when the
-    // page showed that record to everybody. So does a feed's own address,
-    // which the lookup only names (pg_page_cache_lookup()).
+    // page showed that record to everybody. So does an event's address, and a
+    // feed's own, which the lookup only names (pg_page_cache_lookup()).
     if ((strpos((string) ($r['uri'] ?? ''), '?') !== false) && (pg_page_cache_record_code($r['uri']) === '')
+        && (pg_page_cache_event_code($r['uri']) === '')
         && (pg_page_cache_feed($r['uri']) === '')) {
         return 'query';
     }
@@ -1571,6 +1617,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'host' => (string) $server['HTTP_HOST'],
         'path' => (string) $uri,
         'record' => pg_page_cache_record_code($uri),
+        'event' => pg_page_cache_event_code($uri),
         'feed' => pg_page_cache_feed($uri),
         'version' => isset($config['version']) ? (string) $config['version'] : '',
     ));

@@ -421,10 +421,11 @@ function pg_upgrade_post_field_kind($name)
  * what an earlier submit left in the session is cleared by
  * add_fields_to_session().
  *
- * @param string $form liveform name
+ * @param string $form  liveform name
+ * @param int    $index liveform index
  * @return array card (bool): card details had been typed
  */
-function pg_upgrade_keep_post($form)
+function pg_upgrade_keep_post($form, $index = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
 
@@ -444,7 +445,7 @@ function pg_upgrade_keep_post($form)
         unset($_REQUEST[$name], $_POST[$name]);
     }
 
-    $liveform = new liveform($form);
+    $liveform = new liveform($form, $index);
     $liveform->add_fields_to_session();
 
     return array('card' => $card);

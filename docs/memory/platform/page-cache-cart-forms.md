@@ -6,6 +6,7 @@ module: cart_press_again, page_cache_forms
 
 ## Which shop forms does the page cache keep?
 - While `page_cache_forms` is on these carry `pg_form_values_mark('cart')`: the card's Add to Cart form (Catalog widget), the product page's form (Catalog Item View), its back-in-stock form and the currency form (`pg_sw_currency_form_html()`).
+- An event page's Reserve button, its ticket kinds and its waiting line too: `page-cache-event-address.md`.
 - The currency form of a cart or checkout is marked too; those pages hold other tokens, so they stay out. "Stop waiting" is drawn from the session and is not marked.
 - A new form that needs the token alone: its script into the kind `cart` (`pg_form_values_kinds()`), the mark into its tag, its file into `test_page_cache_forms_renderers_that_mark()`.
 

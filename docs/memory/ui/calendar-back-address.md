@@ -12,6 +12,6 @@ module: widgets
 - A design may draw a calendar on every page, and the error screen of a refused reservation is drawn in that design: "Back to Calendar" then led to `/pinegrap/reserve_calendar_event.php` (#17965).
 
 ## Is a page with a calendar kept by the page cache?
-- No, nor the event page: the first writes the address, the second prints it. The other pages of the visit are (`platform/page-cache-starter-sites.md`).
+- No: it writes the address, in the session and, while `page_cache_forms` is on, in the browser's `sessionStorage`. The event page is kept without the address and its script fills the link in (`platform/page-cache-event-address.md`).
 
 Test: `tests/widgets_record_address_dates_test.php`. Related: docs/memory/ui/calendar-view-date.md
