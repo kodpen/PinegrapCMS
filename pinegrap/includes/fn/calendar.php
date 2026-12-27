@@ -534,18 +534,20 @@ function pg_calendar_day_add_link($day, $calendar_id, $day_text, $inner_html, $c
 }
 
 /**
- * The mark before an unpublished event's name in the panel's calendar: the
- * star, named for a pointer and a screen reader.
+ * The mark before an unpublished event's name in a day of the panel's month:
+ * the star, named for a screen reader. The event's tooltip says it to a
+ * pointer (pg_calendar_occurrence_states()): a title here opened a second one
+ * over it.
  *
  * @return string
  */
 function pg_calendar_unpublished_mark()
 {
-    return '<span class="pg-cal-unpublished" title="' . h(lang('Not published')) . '"><span aria-hidden="true">*</span><span class="visually-hidden">' . h(lang('Not published')) . ': </span></span>';
+    return '<span class="pg-cal-unpublished"><span aria-hidden="true">*</span><span class="visually-hidden">' . h(lang('Not published')) . ': </span></span>';
 }
 
 /**
- * The line under the panel's calendar that says what the star means, only
+ * The line under the panel's month that says what the star means, only
  * when an unpublished event is shown.
  *
  * @param bool $shown an unpublished event is in the view
@@ -589,10 +591,25 @@ function pg_calendar_event_panel_rights($event, $user)
  */
 function pg_calendar_occurrence_availability($event, $detail, $user)
 {
+    $open = pg_calendar_occurrence_open($event, $detail, $user);
+
+    return ($open === null) ? '' : pg_calendar_availability_icon($open, $user);
+}
+
+/**
+ * Whether an occurrence takes reservations now.
+ *
+ * @param array       $event  get_calendar()'s row
+ * @param array       $detail get_calendar_event()'s answer
+ * @param array|false $user   the panel user, false on the site
+ * @return bool|null null for one that offers none, is not published or is removed
+ */
+function pg_calendar_occurrence_open($event, $detail, $user)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
 
     if (($event['published'] != 1) || ($event['hidden_exception'] != 0) || ($event['reservations'] != 1) || ($detail['product_id'] == '') || ($detail['product_enabled'] != 1)) {
-        return '';
+        return null;
     }
 
     // On the site the dot turns by the clock: a kept page ends there.
@@ -605,7 +622,7 @@ function pg_calendar_occurrence_availability($event, $detail, $user)
         && empty($detail['sale_closed']) && !pg_event_date_full($detail)
         && (($detail['inventory'] == 0) || ($detail['inventory_quantity'] > 0) || ($detail['backorder'] == 1));
 
-    return pg_calendar_availability_icon($open && !pg_shop_off(), $user);
+    return $open && !pg_shop_off();
 }
 
 /**
@@ -958,7 +975,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                     <div class="col-auto align-self-center">
                                         <div class="input-group flex-wrap">
                                             <div class="input-group-text my-1">' . lang('Status') . ':</div>
-                                            <select name="status" class="form-control w-auto my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
+                                            <select name="status" class="form-control w-auto my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not published') . '</option></select>
                                         </div>
                                     </div>
                                 </form>
@@ -1314,7 +1331,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
             }
             $output_calendar = '<div class="upcoming">' . $output_calendar_data . '</div>';
         } else {
-            foreach ($by_day ? $events : array() as $event) {
+            // Only the month draws the star the line explains.
+            foreach (($by_day && ($view != 'weekly')) ? $events : array() as $event) {
                 $unpublished_shown = $unpublished_shown || ($event['published'] == 0);
             }
             if ($by_day && ($view != 'weekly')) {
@@ -1330,7 +1348,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             'clock'        => (!$event['all_day'] && $event['show_start_time'])
                                 ? date((TIME_FORMAT == 'twelve_hours') ? 'g:i A' : 'H:i', strtotime($event['event_start_date_and_time'])) : '',
                             'range'        => $detail['date_and_time_range'],
-                            'availability' => pg_calendar_occurrence_availability($event, $detail, $user),
+                            'open'         => pg_calendar_occurrence_open($event, $detail, $user),
                             'over'         => strtotime($detail['end_date_and_time']) < time(),
                         );
                     },
@@ -1536,7 +1554,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     $end_strikethrough_tag = '';
                     $exception_link = '';
                     $recurring_query_string = '';
-                    $asterisk = '';
+                    $output_states = '';
                     $link_access = true;
                     $output_calendar_classes = '';
                     // If this is for the front-end, then output a class for each calendar that the event is in
@@ -1557,7 +1575,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     if ($user) {
                         // If this event is an exception, then prepare to output strikethrough tag and remove exception link
                         if ($event['hidden_exception'] == '1') {
-                            $start_strikethrough_tag = '<span class="calendar_event_exception"><span class="visually-hidden">' . h(lang('Removed')) . ': </span>';
+                            $start_strikethrough_tag = '<span class="calendar_event_exception">';
                             $end_strikethrough_tag = '</span>';
                             // If the calendar event is not published, or the user is greater than a basic user, or the user has publish rights, then prepare to output exception link
                             if (($event['published'] == 0) || ($user['role'] < 3) || ($user['publish_calendar_events'] == true)) {
@@ -1570,29 +1588,25 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 $exception_link = '<a href="update_calendar_event_exception.php?action=create&amp;calendar_event_id=' . h($event['id']) . '&amp;recurrence_number=' . h($event['recurrence_number']) . get_token_query_string_field() . '">' . lang('Remove') . '</a><br>';
                             }
                         }
-                        // if event is not published, then prepare asterisk
-                        if ($event['published'] == 0) {
-                            $asterisk = pg_calendar_unpublished_mark();
-                            $unpublished_shown = true;
-                            // Else the event is published, so check to make sure that user has access to edit calendar event
-                        } else {
-                            // if user is a basic user, and does not have rights to publish calendar events then the user should not have access to the link
-                            if (($user['role'] == 3) && ($user['publish_calendar_events'] == false)) {
-                                $link_access = false;
-                            }
+                        // if user is a basic user, and does not have rights to publish calendar events then the user should not have access to the link of a published event
+                        if (($event['published'] != 0) && ($user['role'] == 3) && ($user['publish_calendar_events'] == false)) {
+                            $link_access = false;
                         }
+                        // The list has room for the words a day of the month says with a mark.
+                        // They stand outside the line that strikes a removed event through.
+                        $output_states = $end_strikethrough_tag . pg_calendar_state_pills_html(pg_calendar_occurrence_states($event, pg_calendar_occurrence_open($event, $calendar_event, $user))) . $start_strikethrough_tag;
                     }
                     // The panel's link opens the same occurrence as the
                     // site's: without its number Edit Calendar Event edited
                     // the first one (its Remaining Spots).
                     $recurring_query_string = pg_calendar_occurrence_query($event['recurrence_number']);
-                    $output_availability_icon = pg_calendar_occurrence_availability($event, $calendar_event, $user);
+                    $output_availability_icon = $user ? '' : pg_calendar_occurrence_availability($event, $calendar_event, $user);
                     // If there is a page to link and the user has access to the link, then prepare to output the event name with a link
                     if ($link && ($link_access == true)) {
-                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong></a><br>';
+                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . '<strong>' . h($event['name']) . '</strong></a>' . $output_states . '<br>';
                         // Else there should not be a link, so prepare to just output the event name
                     } else {
-                        $output_link = $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong><br>';
+                        $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong>' . $output_states . '<br>';
                     }
                     $output_time = '';
                     // If there is a time range, then output it.
@@ -2760,8 +2774,8 @@ function get_calendar_event_options($properties)
 
 /**
  * The reservation dot before an event's name. The site keeps its coloured
- * dot; the panel gets classes styled on its tokens and a text for the title
- * and screen readers, since the colour alone told nobody what it meant.
+ * dot; the panel's month gets classes styled on its tokens and a text for
+ * screen readers, and the event's tooltip says it (pg_calendar_occurrence_states()).
  *
  * @param bool        $available  reservations can be made
  * @param array|false $user       the panel user, false on the site
@@ -2775,7 +2789,7 @@ function pg_calendar_availability_icon($available, $user)
 
     $label = $available ? lang('Reservations open') : lang('Reservations closed');
 
-    return '<span class="pg-cal-avail ' . ($available ? 'is-open' : 'is-closed') . '" title="' . h($label) . '"><span aria-hidden="true">&#9679;</span><span class="visually-hidden">' . h($label) . '</span></span>';
+    return '<span class="pg-cal-avail ' . ($available ? 'is-open' : 'is-closed') . '"><span aria-hidden="true">&#9679;</span><span class="visually-hidden">' . h($label) . '</span></span>';
 }
 
 /**

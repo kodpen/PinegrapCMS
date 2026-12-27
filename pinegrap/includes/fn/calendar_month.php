@@ -148,13 +148,47 @@ function pg_calendar_day_close_menu_html($date, $day_text)
 }
 
 /**
+ * What the panel says of an occurrence's state, in words. Pure but for lang().
+ *
+ * @param array     $event get_calendar()'s row
+ * @param bool|null $open  pg_calendar_occurrence_open()
+ * @return array state => words; a published one without reservations has none
+ */
+function pg_calendar_occurrence_states($event, $open)
+{
+    return array_filter(array(
+        'removed'     => ($event['hidden_exception'] == '1') ? lang('Removed') : '',
+        'unpublished' => ($event['published'] == 0) ? lang('Not published') : '',
+        'open'        => ($open === true) ? lang('Reservations open') : '',
+        'closed'      => ($open === false) ? lang('Reservations closed') : '',
+    ), 'strlen');
+}
+
+/**
+ * The states as pills after an event's name, where a list has the room.
+ *
+ * @param array $states pg_calendar_occurrence_states()
+ * @return string HTML
+ */
+function pg_calendar_state_pills_html($states)
+{
+    $html = '';
+
+    foreach ($states as $state => $words) {
+        $html .= ' <span class="pg-pill pg-tone-' . (($state === 'open') ? 'teal' : 'gray') . '">' . h($words) . '</span>';
+    }
+
+    return $html;
+}
+
+/**
  * One occurrence as a chip of a day: its clock on the day it starts, its
  * name, and for a repeating event the button that removes this date or
  * brings it back.
  *
  * @param array  $event   get_calendar()'s row
  * @param string $date    the day the chip stands on, YYYY-MM-DD
- * @param array  $details clock, range (plain text), availability (HTML)
+ * @param array  $details clock, range (plain text), open (pg_calendar_occurrence_open())
  * @param array  $user
  * @param string $link    the screen that opens an event
  * @return string HTML
@@ -166,16 +200,19 @@ function pg_calendar_month_chip_html($event, $date, $details, $user, $link)
     $clock = ($date === $event['event_start_date']) ? $details['clock'] : '';
     $title = $event['name'] . (($details['range'] !== '') ? ' · ' . $details['range'] : '');
 
-    $text = $details['availability'] . (($event['published'] == 0) ? pg_calendar_unpublished_mark() : '')
+    $states = pg_calendar_occurrence_states($event, $details['open']);
+
+    $text = (($details['open'] === null) ? '' : pg_calendar_availability_icon($details['open'], $user)) . (($event['published'] == 0) ? pg_calendar_unpublished_mark() : '')
         . '<span class="ws-cal-task-title">' . (($clock !== '') ? '<span class="pg-calmonth-time">' . h($clock) . '</span> ' : '') . h($event['name']) . '</span>';
 
     if ($removed) {
         $text = '<span class="calendar_event_exception"><span class="visually-hidden">' . h(lang('Removed')) . ': </span>' . $text . '</span>';
     }
 
+    $hint = implode(' · ', array_merge(array_values($states), array($title)));
     $html = $rights['opens']
-        ? '<a class="pg-calmonth-event" href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h(pg_calendar_occurrence_query($event['recurrence_number'])) . '" title="' . h($title) . '">' . $text . '</a>'
-        : '<span class="pg-calmonth-event" title="' . h($title) . '">' . $text . '</span>';
+        ? '<a class="pg-calmonth-event" href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h(pg_calendar_occurrence_query($event['recurrence_number'])) . '" title="' . h($hint) . '">' . $text . '</a>'
+        : '<span class="pg-calmonth-event" title="' . h($hint) . '">' . $text . '</span>';
 
     if ($rights['changes'] && ($removed || ($event['recurring_event'] > 0))) {
         $label = ($removed ? lang('Unremove') : lang('Remove')) . ' · ' . $title;
