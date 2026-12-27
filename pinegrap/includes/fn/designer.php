@@ -9427,6 +9427,8 @@ function _pg_tpl_builtin_load($file)
     if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) return null;
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $tpl = pg_withdrawal_template_footer($tpl);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_template_way_back.php');
+    $tpl = pg_design_template_way_back($tpl);
     $tpl['builtin'] = true;
     return _pg_tpl_normalize($tpl, $id);
 }
