@@ -22,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 /** A date number no event has: the line is written with it, then without a date. */
 const PG_COUNTER_EVENT_NO_DATE = 4294967295;
@@ -73,6 +74,11 @@ function pg_counter_event_refusal(array $product)
  */
 function pg_counter_event_add(array $product, $quantity)
 {
+    // The shop's prices are being carried over to another base currency.
+    if (pg_base_move_sale_held()) {
+        return false;
+    }
+
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     $line_id = pg_counter_event_undated($order_id, $product['id']);
 
