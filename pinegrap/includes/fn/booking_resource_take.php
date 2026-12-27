@@ -103,8 +103,8 @@ function pg_booking_resource_choose($needs, $had, $busy, $start, $service, $keep
 
 /**
  * What a booking has once staff chose other resources for some of its needs:
- * each choice takes the place of what the booking had of that group, the rest
- * stays. Pure.
+ * each choice takes the place of the first one the booking has of that group,
+ * the rest stays. Pure.
  *
  * @param array             $needs   one service's groups => resource ids
  * @param int[]             $had     what the booking has
@@ -135,7 +135,7 @@ function pg_booking_resource_chosen($needs, $had, $chosen, $busy, $start, $servi
             return null;
         }
 
-        $take = array_merge(array_values(array_diff($take, $of_group)), array((int) $id));
+        $take = array_merge(array_values(array_diff($take, array_slice(array_intersect($of_group, $take), 0, 1))), array((int) $id));
     }
 
     return $take;

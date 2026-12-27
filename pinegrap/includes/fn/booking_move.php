@@ -25,7 +25,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
 
 /**
  * Whether a booking may still be moved (pure): requested or confirmed, not
@@ -316,6 +315,7 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
     $answer = pg_booking_move_refusal($booking, $service, $targets, $choice, $starts, $now);
 
     if ($answer === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
         $booking = pg_booking_agenda_with_rooms($booking);
         $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
     }
@@ -436,6 +436,7 @@ function pg_booking_move_step_html($view)
             ? lang('Choose a staff member to see the free times.')
             : lang('No free time on this day. Choose another day.')) . '</p>' . $cancel;
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
         $items = '';
 
         foreach (pg_booking_agenda_takes_labels(pg_booking_agenda_slot_labels($view['starts'], $view['minutes']), $view['takes'] ?? array(), $view['rooms'] ?? '') as $start => $label) {

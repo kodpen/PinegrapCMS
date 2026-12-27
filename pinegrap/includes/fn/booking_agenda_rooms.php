@@ -350,8 +350,8 @@ function pg_booking_agenda_rooms_open($booking, $now)
 
 /**
  * The needs of an existing booking's service with what may be chosen for
- * each at the booking's own time: the free ones of the group, and the one it
- * has. Pure but for lang().
+ * each at the booking's own time: the free ones of the group, and the first
+ * one it has of it. Pure but for lang().
  *
  * @param array $service   with needs and needs_busy, as long as the booking
  * @param array $rooms     what the booking has: rows with id, name
@@ -370,8 +370,10 @@ function pg_booking_agenda_need_choices($service, $rooms, $resources, $start)
         $had = (int) current(array_intersect($ids, array_keys($names)));
         $options = ($had === 0) ? array(0 => lang('None taken')) : array();
 
+        unset($names[$had]);
+
         foreach ($ids as $id) {
-            $free = isset($service['needs_busy'][$id]) && !pg_booking_overlaps($start, $service, $service['needs_busy'][$id]);
+            $free = !isset($names[$id]) && isset($service['needs_busy'][$id]) && !pg_booking_overlaps($start, $service, $service['needs_busy'][$id]);
 
             if (isset($resources[$id]) && ($free || ($id === $had))) {
                 $label = pg_booking_agenda_room_label($resources[$id]);
@@ -379,7 +381,6 @@ function pg_booking_agenda_need_choices($service, $rooms, $resources, $start)
             }
         }
 
-        unset($names[$had]);
         $needs[$group] = array('had' => $had, 'options' => $options, 'others' => count($ids) > 1);
     }
 

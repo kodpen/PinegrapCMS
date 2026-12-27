@@ -470,7 +470,7 @@ function pg_booking_agenda_source_label($source)
  * person's erasure need not reach the trail for a booking.
  *
  * @param array $row a bookings row; with resources, the names of the rooms
- *                   and devices it took (pg_booking_agenda_row()), those too
+ *                   and devices it took (pg_booking_agenda_with_rooms()), too
  * @return array
  */
 function pg_booking_agenda_audit_fields($row)

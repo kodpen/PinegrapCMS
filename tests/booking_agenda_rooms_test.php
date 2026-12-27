@@ -187,6 +187,32 @@ function test_booking_agenda_rooms_write_takes_the_choice_or_nothing()
 	pg_assert_same(null, pg_booking_resource_chosen(array(), array(1), array(1 => 2), $free, 0, $service), 'the need is gone');
 }
 
+// The needs were changed after the booking was made, and two of its rooms are
+// of one need now: the select stands for the first, the other stays.
+function test_booking_agenda_rooms_two_of_one_need()
+{
+	$busy = array(1 => array(), 2 => array(), 3 => array());
+	$service = booking_agenda_rooms_test_service(array('needs' => array(1 => array(1, 2, 3)), 'needs_busy' => $busy));
+	$rooms = array(array('id' => 2, 'name' => 'Room 2'), array('id' => 1, 'name' => 'Room 1'));
+	$view = pg_booking_agenda_need_choices($service, $rooms, booking_agenda_rooms_test_resources(), 0);
+
+	pg_assert_same(1, $view['needs'][1]['had']);
+	pg_assert_same(array('Room 2'), $view['rest']);
+	pg_assert_same(array(1 => 'Room 1', 3 => 'Laser'), $view['needs'][1]['options'], 'the one that stays is no choice');
+	pg_assert_same(array(2, 3), pg_booking_resource_chosen($service['needs'], array(1, 2), array(1 => 3), $busy, 0, $service), 'only the one the select stands for goes');
+}
+
+// The Site API's bookings read booking_move.php; the file of the screens
+// comes only with a write.
+function test_booking_agenda_rooms_file_is_not_read_by_a_call()
+{
+	foreach (array('includes/fn/booking_move.php', 'includes/api/resources/bookings.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same(0, preg_match('/^require_once\([^\n]*booking_agenda_rooms\.php/m', $source), $file);
+		pg_assert_same(1, preg_match('/^\s+require_once\([^\n]*booking_agenda_rooms\.php/m', $source), $file);
+	}
+}
+
 function test_booking_agenda_rooms_open_to_change()
 {
 	$booking = array('status' => 'confirmed', 'slot_at' => '10', 'end_at' => '100');
