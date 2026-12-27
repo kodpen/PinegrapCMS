@@ -7400,6 +7400,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return function_exists('ws_mcp_ask_tool_run') ? ws_mcp_ask_tool_run($row, $state, $name, $args) : array('error' => 'The service cannot be reached.');
     }
 
+    // A run of the Site keeper: what it reads is counted and kept, and the
+    // call comes back here (site_keeper_context.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && empty($state['keeper_in'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+
+        if (pg_user_id_is_keeper($row['requested_by'])) {
+            return ws_keeper_tool_run($row, $state, $name, (array) $args);
+        }
+    }
+
     // A flow's assistant job: its tools pass its gate first; only a search
     // and load_tools come back here (assist_jobs.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {

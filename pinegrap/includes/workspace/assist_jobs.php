@@ -1902,7 +1902,11 @@ function ws_assist_start($row, $asker)
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
-    $memory = ws_assist_memory_given($row, $job, $asker);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $keeper = ws_keeper_job_is($job);
+    // A run of the Site keeper starts empty: its wake's brief below is all.
+    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0) : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = ws_assist_proposed_count((int) $job['id']);
@@ -1922,9 +1926,10 @@ function ws_assist_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
 
-    if (pg_user_id_is_keeper($asker['id'])) {
+    // What earlier runs left for a person, beside the wake's own brief.
+    if ($keeper) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
-        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+        $brief .= ws_keeper_wake_brief($job) . ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
     }
 
     $told = strlen($brief);
@@ -2114,12 +2119,6 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_record($state, $type, $id);
-
-                if (ws_keeper_job_is($job)) {
-                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
-                    ws_keeper_read_keep((int) $job['id'], array($type . ':' . $id));
-                }
-
                 // In a list another record read is no item of the job.
                 $item = $other ? 0 : (isset($state['item']) ? (int) $state['item'] : ws_assist_item($job, $type, $id, (string) $present['name']));
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);

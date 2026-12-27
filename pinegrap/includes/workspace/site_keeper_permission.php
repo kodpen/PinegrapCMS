@@ -489,6 +489,7 @@ function ws_keeper_permission_open($viewer)
  */
 function ws_keeper_propose($viewer, $plan, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
 
     $open = ws_keeper_permission_open($viewer);
