@@ -73,6 +73,7 @@ function pg_keeper_beat_now($now)
 
         if ($state['on']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
             $addresses = ws_keeper_report_to(ws_site_keeper());
         }
@@ -136,6 +137,8 @@ function pg_keeper_beat_text($addresses)
 // on the next panel page, so the service hears of it at once.
 function pg_keeper_beat_save($viewer, $on)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+
     if (!ws_site_keeper_may($viewer)) {
         return array('ok' => false, 'error' => lang('Only an administrator sets up or changes the Site keeper.'));
     }
