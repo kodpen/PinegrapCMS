@@ -61,7 +61,8 @@ function ws_timeline_channels($viewer)
             || ($row['my_member'] !== null)
             || ws_audit_open($row['id'], $viewer);
 
-        if ($readable) {
+        // As ws_can_read_channel(), for the reader of an answer.
+        if ($readable && (!isset($viewer['answers_in']) || ws_answer_draws_on($viewer['answers_in'], $row))) {
             $out[(int) $row['id']] = $row;
         }
     }

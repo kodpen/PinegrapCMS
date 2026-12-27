@@ -343,6 +343,10 @@ function pg_explorer_upload_store($type, $request, $user)
 
     log_activity(lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)), $_SESSION['sessionusername']);
 
+    if ($description !== '') {
+        pg_tr_owner_auto_saved('gallery_photo', (int) $file_id, (int) $user['id']);
+    }
+
     // What was done to the picture is worth its own line: the file on
     // the site is no longer byte for byte the one that was sent, and
     // the only place that is recorded is here.

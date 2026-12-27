@@ -9,6 +9,10 @@ module: order_page_list
 - A new filter goes there, never into `view_orders.php`: a filter written on the screen would be missed by a reader outside it.
 - The advanced text boxes are a table of name => column (`pg_order_page_list_advanced()`); one more box is one more row.
 
+## What does the Card Number box compare?
+- The number as the screen shows it to that person: `pg_order_card_number_sql($user)` (`includes/fn/order_card_data.php`), the column for whoever may see card data, else its masked form, so an order is found by the last four digits. The exports, the figures and a whole-range choice read the same filter.
+- An encrypted number is not read in SQL: nobody finds it by its digits; masked, it only says that there is a number.
+
 ## What does it answer?
 - `where`: the period, the product and the advanced filters. `where_period` / `where_previous_period`: the period alone, for the change against the period before.
 - `status`, `type`: ready `AND …` text. `type` also carries the profit and the quick filter; `type_only` and `type_rest` take it apart for the count of what the filters hide, `type_without_quick` is for the quick filters' own counts.

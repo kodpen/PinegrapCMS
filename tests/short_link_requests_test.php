@@ -197,7 +197,7 @@ function test_short_link_classic_delete_goes_to_the_bin()
 
 	pg_assert_contains('pg_short_link_to_bin($short_link[\'id\'], $user);', $edit, 'Delete bins the link');
 	pg_assert_contains("lang('This short link will be moved to the Recycle Bin.')", $edit, 'the confirmation says so');
-	pg_assert_contains("lang('This short link is in the recycle bin. Restore it in the file manager before changing it.')", $edit, 'a binned link is not opened');
+	pg_assert_contains("lang('This short link is in the Recycle Bin. Restore it in the file manager before changing it.')", $edit, 'a binned link is not opened');
 
 	$explorer = short_link_requests_test_source('includes/explorer/handle_short_links.php');
 
@@ -217,7 +217,7 @@ function test_short_link_restore_checks_loops_before_the_link_goes_live()
 	$live = strpos($restore, "SET recycled = '0',");
 
 	pg_assert_true(($check !== false) && ($live !== false) && ($check < $live), 'the check comes before the flag is cleared');
-	pg_assert_contains("lang(array('string' => 'The short link {var:1} stays in the recycle bin: {var:2}'", $restore, 'the reason is reported');
+	pg_assert_contains("lang(array('string' => 'The short link {var:1} stays in the Recycle Bin: {var:2}'", $restore, 'the reason is reported');
 }
 
 // The File Manager's window offers the answer the classic screens offer

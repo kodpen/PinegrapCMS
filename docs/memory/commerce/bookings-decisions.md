@@ -9,7 +9,7 @@ module: bookings
 - No account is needed to book (name, e-mail, phone); a signed-in account is linked; auto-registration stays a template choice (owner, #5032).
 - No new calendar engine: busy times come from `bookings` and from `ws_events` (filled by the calendar sync); the site's event calendars are not touched. A booking has no `ws_events` row: one reader feeds the Workspace calendar, Today and the sync (`workspace/workspace-bookings.md`, #6302).
 - Deposits and fees go through the designed forms' payment step, never a second payment path ([[booking-deposits]], [[booking-deposit-payment]]).
-- Capacity is 1 per staff member and slot; two visitors cannot confirm the same slot (unique key, "just taken": [[bookings-model]]).
+- Capacity is 1 per staff member and slot, for a service nobody takes 1 per room or device ([[booking-without-staff]]); two visitors cannot confirm the same slot (unique key, "just taken": [[bookings-model]]).
 - Installed templates keep working: the Salon, Clinic and Law booking pages reach new installs only (`designer/booking-templates.md`).
 
 ## Where is each part?

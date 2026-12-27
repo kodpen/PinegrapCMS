@@ -4327,6 +4327,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         // Why it is not worked on yet, '' while nothing holds it.
         'waits'        => function_exists('ws_request_waits_line') ? ws_request_waits_line(array('id' => (int) $viewer_id), $row) : '',
         'prompt'       => (string) $row['note_text'],
+        // The page it was asked on, for the one on the canvas to tell itself.
+        'page_id'      => (int) $row['page_id'],
         'scope'        => pg_design_ai_is_site_request($row) ? 'site' : 'page',
         'node_id'      => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
         'answer'       => pg_design_ai_tab_words(pg_design_ai_tab_viewer(array('id' => (int) $viewer_id)), (string) ($row['note_reply'] ?? '')),
@@ -4338,7 +4340,8 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         'created_at'   => (int) $row['created_at'],
         'answered_at'  => (int) $row['answered_at'],
         'proposals'    => $proposals,
-        // A call waiting for this Studio (a Console line): the card asks.
+        // A call waiting for this Studio: a Console line the card asks
+        // about, or a check its browser runs.
         'wait'         => pg_design_ai_wait_present($row, $viewer_id, time()),
     ), pg_design_ai_work_for_card($row, $viewer_id));
 }
@@ -6016,7 +6019,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * new call is listed in pg_design_ai_call_ids() with the ids it takes.
  *
  * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
- *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save
+ *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save | ai_look_check
  * @param array  $request the decoded request body
  * @param array  $user
  * @return array
@@ -6178,6 +6181,18 @@ function pg_design_ai_panel($sub, $request, $user)
                 (string) ($request['outcome'] ?? ''), (string) ($request['rows_json'] ?? ''));
 
             return $answered['ok'] ? array('status' => 'success') : $error($answered['error']);
+
+        // The browser's check an assistant waits for (design_look_browser.php).
+        // A wait that is over is no fault: the check runs after the answer.
+        case 'ai_look_check':
+            if (!pg_design_ai_workspace()) {
+                return $error(lang('The request was not found.'));
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+            $looked = ws_design_browser_panel($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''), (string) ($request['outcome'] ?? ''), (string) ($request['result_json'] ?? ''));
+
+            return array('status' => 'success', 'waits' => $looked['ok'], 'left' => (int) ($looked['left'] ?? 0), 'tree' => isset($looked['tree']) ? pg_designer_tree_encode($looked['tree']) : '');
 
         case 'ai_cancel':
             $cancelled = pg_design_ai_cancel($user, (int) ($request['request_id'] ?? 0));
@@ -6506,7 +6521,7 @@ function pg_design_ai_tools($row = null)
             ), 'required' => array('value'))),
         ), array('page_id', 'values')),
         pg_design_ai_recipe_tool(),
-        $tool('check_design', 'Check the pages as your changes of this request leave them: links that lead nowhere, missing files, classes without CSS, CSS that styles nothing. The same check runs when you answer, so call it only to know sooner.', array(), array()),
+        $tool('check_design', 'Check the pages as your changes of this request leave them: links that lead nowhere, missing files, classes without CSS, CSS that styles nothing; with the Studio open on the page also what the person\'s browser finds: Console errors, files that do not load, what is wider than a phone, menus and tabs that do nothing. The same checks run when you answer, so call it only to know sooner.', array(), array()),
     );
 
     // What the site lacks: the kit's parts, a folder, a form, a page.

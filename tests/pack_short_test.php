@@ -5,8 +5,9 @@
  * Tests for the short pick and the Packing card's pure parts
  * (includes/fn/pick_pack.php): a pack closed short with its missing lines,
  * the stored missing units read back, the drawer's count fixes and the
- * units held by orders waiting to be sent, the missing
- * lines as texts, the week's first day and the card's figures.
+ * units held by orders not yet sent (pg_pack_held_rows(), run on an in-memory
+ * SQLite copy of the tables), the missing lines as texts, the week's first day
+ * and the card's figures.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -19,6 +20,103 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
+
+// The reader of the held units with its reads answered by $db: the functions
+// below are the product's own, only what asks the site is stood in for.
+function _pack_short_held_reader()
+{
+	if (!function_exists('PgTestPackHeld\\pg_pack_held_rows')) {
+		eval('namespace PgTestPackHeld;
+			class store { public static $db; public static $units = array(); }
+			function db_items($query) { return store::$db->query($query)->fetchAll(\PDO::FETCH_ASSOC); }
+			function pg_orders_units_to_send(array $ids) { return array_intersect_key(store::$units, array_flip($ids)); }
+			function pg_schema_has() { return true; }
+			function pg_pick_payment_ready_sql() { return "(orders.paid_at > 0)"; }
+			function pg_preorder_line_recent_sql() { return "orders.order_date >= 100"; }
+			function pg_order_item_active_sql() { return ""; }
+			function pg_shipment_left_shop_sql($alias) { return \pg_shipment_left_shop_sql($alias, true); }
+			function pg_pick_location_of($stored) { return (int) $stored; }
+			' . pg_test_function_source('pg_stock_count_held_read') . pg_test_function_source('pg_pack_held_rows') . pg_test_function_source('pg_pack_held_of'));
+	}
+}
+
+/**
+ * What the orders hold of product 4 at location 1, and the count a shelf of
+ * ten leaves. An order: status, type, paid_at, its line's ship_to_id,
+ * location, quantity, taken and units already sent; $set: units of product 4
+ * in one of the line, 0 for the product sold alone.
+ */
+function _pack_short_held(array $orders, $set = 0)
+{
+	_pack_short_held_reader();
+	$db = new PDO('sqlite::memory:');
+	$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, order_date INT, paid_at INT, stock_location_id INT)');
+	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, stock_taken INT, show_shipped_quantity INT, shipped_quantity INT)');
+	$db->exec('CREATE TABLE order_item_components (id INTEGER PRIMARY KEY, order_item_id INT, product_id INT, quantity INT, stock_taken INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, delivered_at INT)');
+	$units = array();
+
+	foreach ($orders as $i => $order) {
+		$id = $i + 1;
+		list($status, $type, $paid, $ship_to, $location, $quantity, $taken, $sent) = $order;
+		$db->exec("INSERT INTO orders VALUES (" . $id . ", '" . $status . "', '" . $type . "', 500, " . $paid . ", " . $location . ")");
+		$db->exec("INSERT INTO order_items VALUES (" . $id . ", " . $id . ", " . $ship_to . ", " . ($set ? 90 : 4) . ", " . $quantity . ", " . ($set ? 0 : $taken) . ", " . ($sent ? 1 : 0) . ", " . $sent . ")");
+
+		if ($set) {
+			$db->exec('INSERT INTO order_item_components VALUES (' . $id . ', ' . $id . ', 4, ' . $set . ', ' . $taken . ')');
+		}
+
+		$units[$id] = pg_units_to_send(array('type' => $type, 'order_date' => 500), array(array('id' => $id, 'quantity' => $quantity,
+			'shipped_quantity' => $sent, 'show_shipped_quantity' => $sent ? 1 : 0, 'tracked' => false, 'refunded' => 0, 'returned' => 0)), 600, 90);
+	}
+
+	\PgTestPackHeld\store::$db = $db;
+	\PgTestPackHeld\store::$units = $units;
+	$rows = \PgTestPackHeld\pg_pack_held_rows(array(4));
+
+	return pg_pack_count_after(10, pg_pack_held_units($rows[4] ?? array(), 1, 999, 0));
+}
+
+function test_pack_count_keeps_the_units_of_an_unpaid_order()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	pg_assert_same(0, _pack_short_held(array(array('complete', 'online', 0, 11, 1, 10, 10, 0))), 'a bank transfer nobody has paid yet');
+	pg_assert_same(0, _pack_short_held(array(array('complete', 'online', 0, 11, 1, 5, 10, 0)), 2), 'five sets of two of it');
+	pg_assert_same(10, _pack_short_held(array(array('incomplete', 'online', 0, 11, 1, 10, 'NULL', 0))), 'an open cart took nothing');
+	pg_assert_same(10, _pack_short_held(array(array('cancelled', 'online', 0, 11, 1, 10, 10, 0))), 'a cancelled one gave its units back');
+}
+
+function test_pack_count_keeps_the_units_of_an_order_without_an_address()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	pg_assert_same(0, _pack_short_held(array(array('complete', 'online', 9, 0, 1, 10, 10, 0))), 'paid, no shipping address');
+	pg_assert_same(0, _pack_short_held(array(array('complete', 'online', 9, 0, 1, 5, 10, 0)), 2), 'five sets of two of it');
+	pg_assert_same(6, _pack_short_held(array(array('complete', 'online', 9, 0, 1, 10, 10, 6))), 'six handed over');
+	pg_assert_same(10, _pack_short_held(array(array('complete', 'local', 9, 0, 1, 10, 10, 0))), 'a counter sale was handed over as it was rung up');
+}
+
+function test_pack_count_keeps_orders_without_an_address_apart_by_location()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$here = array('complete', 'online', 9, 0, 1, 4, 4, 0);
+	$here_too = array('complete', 'online', 0, 0, 1, 2, 2, 0);
+	$there = array('complete', 'online', 9, 0, 2, 3, 3, 0);
+
+	pg_assert_same(4, _pack_short_held(array($here, $here_too, $there)), 'six are held here, the three of the other location are not');
+	pg_assert_same(4, _pack_short_held(array($there, $here, $here_too)), 'in whatever order they are read');
+}
 
 function test_pack_short_state_keeps_missing_lines()
 {

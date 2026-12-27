@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * A cart recipient's address and shipping method as the express order page
- * and the storefront API write them. Loaded by its callers, shipping.php
+ * A cart recipient's address, requested arrival date and shipping method as
+ * the express order page and the storefront API check and write them. Loaded by its callers, shipping.php
  * before it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -33,6 +33,87 @@ function pg_ship_to_address_needs($country)
             LIMIT 1"),
         'zip_code' => (bool) db_value("SELECT zip_code_required FROM countries WHERE code = '" . e($country) . "'"),
     );
+}
+
+/**
+ * The arrival dates a recipient may ask for today, by id. While there is one,
+ * the checkout asks every recipient for a date.
+ *
+ * @return array id => id, name, description, arrival_date, code, custom, custom_maximum_arrival_date
+ */
+function pg_arrival_dates_offered()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
+
+    return (array) db_items(
+        "SELECT id, name, description, arrival_date, code, custom, custom_maximum_arrival_date
+        FROM arrival_dates
+        WHERE
+            " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME) . "
+        ORDER BY sort_order, arrival_date, id",
+        'id');
+}
+
+/**
+ * The arrival date a recipient asked for, checked against the ones offered.
+ * Pure.
+ *
+ * @param array      $offered pg_arrival_dates_offered()
+ * @param int|string $id      the one chosen
+ * @param string     $day     the day typed for one that takes any day, Y-m-d
+ * @param bool       $typed   whether a day was typed at all
+ * @return array date    id, code and arrival_date to store, all '' when it is not offered
+ *               error   HTML, '' for none
+ *               custom  whether the error is about the typed day
+ *               read_as the typed day when its year of two digits was read as four, else ''
+ */
+function pg_arrival_date_choice(array $offered, $id, $day = '', $typed = false)
+{
+    $choice = array('date' => array('id' => '', 'code' => '', 'arrival_date' => ''), 'error' => '', 'custom' => false, 'read_as' => '');
+
+    if (!isset($offered[$id])) {
+        $choice['error'] = lang('Sorry, that arrival date is not currently available.');
+
+        return $choice;
+    }
+
+    $choice['date'] = $offered[$id];
+
+    if (!$offered[$id]['custom']) {
+        return $choice;
+    }
+
+    $choice['custom'] = true;
+    $choice['date']['arrival_date'] = $day;
+
+    if (!$typed) {
+        $choice['error'] = lang(array('string' => 'A custom arrival date is required, because you selected {var:1}.', 'vars' => h($offered[$id]['name'])));
+
+        return $choice;
+    }
+
+    list($year, $month, $date) = array_pad(explode('-', $day), 3, '');
+
+    if (mb_substr($year, 0, 2) == '00') {
+        $year = '20' . mb_substr($year, 2, 2);
+        $day = $year . '-' . $month . '-' . $date;
+        $choice['date']['arrival_date'] = $day;
+        $choice['read_as'] = $day;
+    }
+
+    $latest = (string) $offered[$id]['custom_maximum_arrival_date'];
+
+    if (!is_numeric($month) || !is_numeric($date) || !is_numeric($year) || !checkdate((int) $month, (int) $date, (int) $year)) {
+        $choice['error'] = lang('The custom arrival date is not valid.');
+    } elseif (($latest != '0000-00-00') && ($day > $latest)) {
+        $choice['error'] = lang(array('string' => 'The custom arrival date that you entered is after the latest allowed arrival date. Please enter a date that is on or before {var:1}.', 'vars' => prepare_form_data_for_output($latest, 'date')));
+    }
+
+    if ($choice['error'] !== '') {
+        $choice['date']['arrival_date'] = '';
+    }
+
+    return $choice;
 }
 
 /**

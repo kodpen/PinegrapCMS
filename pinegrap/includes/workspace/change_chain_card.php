@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
 
 /**
  * The record a step made or found once it was applied; null for none.
@@ -136,7 +137,9 @@ function ws_change_chain_marks($row, $types)
     );
     $keys = (array) ($types[$type]['marks'][$action] ?? array());
 
-    if (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+    if (ws_change_no_way_back($row, $types)) {
         $keys[] = 'lasting';
     }
 
@@ -219,7 +222,7 @@ function ws_change_chain_money($row)
  *   position it stands at, 0 when it is done), asker (a name), proposer
  * - head: html and text of the record it is about, meta (its buyer, total
  *   and the like, where the reader may read them)
- * - steps: position, change_id, type, type_label, action, action_label,
+ * - steps: position, change_id, type, type_label, action, action_label, title,
  *   record_html, record_label, fields (label, from, to, html), reason,
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
@@ -233,9 +236,11 @@ function ws_change_chain_money($row)
  *
  * @param array $viewer
  * @param int   $chain_id
+ * @param array|null $entries the ws_changes_map() entries of its answer for
+ *                            this viewer, when they were read already
  * @return array|null null for no such chain, or one this reader may not see
  */
-function ws_change_chain_card($viewer, $chain_id)
+function ws_change_chain_card($viewer, $chain_id, $entries = null)
 {
     $first = pg_schema_has('ws_ai_changes', 'chain_id') ? db_item("SELECT * FROM ws_ai_changes WHERE id = '" . (int) $chain_id . "' AND chain_id = id") : null;
 
@@ -251,7 +256,7 @@ function ws_change_chain_card($viewer, $chain_id)
 
     $rows = ws_change_chain_read((int) $chain_id, (int) $first['requested_by']);
     $by = ((int) $first['message_id'] > 0) ? 'message_id' : 'request_id';
-    $entries = array_column((array) (ws_changes_map($viewer, array((int) $first[$by]), $by)[(int) $first[$by]] ?? array()), null, 'id');
+    $entries = array_column((array) ($entries ?? (ws_changes_map($viewer, array((int) $first[$by]), $by)[(int) $first[$by]] ?? array())), null, 'id');
     $types = ws_change_types();
     $state = ws_change_chain_state($rows);
     $asker = ((int) $first['requested_by'] === (int) $viewer['id']);
@@ -312,7 +317,7 @@ function ws_change_chain_card($viewer, $chain_id)
             }
         }
 
-        $gives = ($asker && $pending && !$entry['hidden']) ? ws_change_chain_money($row) : null;
+        $gives = ($asker && in_array($row['status'], array('pending', 'failed', 'stale'), true) && !$entry['hidden']) ? ws_change_chain_money($row) : null;
 
         if ($gives) {
             $money[] = array('position' => $position) + $gives;
@@ -333,6 +338,7 @@ function ws_change_chain_card($viewer, $chain_id)
             'type_label'   => $entry['type_label'],
             'action'       => $entry['action'],
             'action_label' => $entry['action_label'],
+            'title'        => ws_change_chain_step_title($row, $entry),
             'record_html'  => ($entry['record_html'] === '') && !empty($meta['on']) && !$entry['hidden']
                 ? h(ws_change_new_of_step($entry['type_label'], (int) $meta['on'])) : $entry['record_html'],
             'record_label' => $entry['record_label'],
@@ -340,7 +346,10 @@ function ws_change_chain_card($viewer, $chain_id)
             'reason'       => $entry['reason'],
             'warning'      => $entry['warning'],
             'hidden'       => !empty($entry['hidden']),
-            'marks'        => ws_change_chain_marks($row, $types),
+            // To who may not see the record, only that it is for good.
+            'marks'        => array_values(array_filter(ws_change_chain_marks($row, $types), function ($mark) use ($entry) {
+                return empty($entry['hidden']) || ($mark['key'] === 'lasting');
+            })),
             'after'        => $after,
             'after_text'   => $after ? lang(array('string' => 'after step {var:1}', 'vars' => implode(', ', $after))) : '',
             'state'        => $said[(string) $row['status']] ?? 'failed',
@@ -440,6 +449,11 @@ function ws_change_chain_does($step)
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
         $words = ws_order_document_done_words();
+    }
+
+    // Several moves of one return would all read "changed".
+    if ((string) $step['record_type'] === 'return') {
+        return ws_change_chain_moved_to($step);
     }
 
     return $words[(string) $step['action']] ?? lang('changed');

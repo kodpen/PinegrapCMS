@@ -265,6 +265,12 @@ function ws_api_requests_refs($viewer, $texts, $read, $people = array())
 
     ws_people($people);
 
+    // Claude's queue holds requests of several places: a tag is named as
+    // everybody may read it; the brief names the place's own.
+    if (ws_api_is_claude()) {
+        $viewer = array('answers_in' => ws_api_claude_read_place(0, 0)) + $viewer;
+    }
+
     if ($tokens) {
         $read['refs'] += ws_refs_resolve($viewer, $tokens);
     }

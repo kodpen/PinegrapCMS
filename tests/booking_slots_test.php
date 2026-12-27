@@ -74,7 +74,7 @@ function test_booking_step()
 		pg_assert_contains("install_create_table('" . $table . "', \"CREATE TABLE " . $table . ' (', $step);
 	}
 
-	pg_assert_contains('UNIQUE KEY idx_staff_slot (staff_id, slot_at)', $step);
+	pg_assert_contains('UNIQUE KEY idx_staff_slot (staff_id, lane, slot_at)', $step);
 	pg_assert_contains('slot_at       INT UNSIGNED NULL DEFAULT NULL,', $step);
 	pg_assert_false(strpos($step, 'idx_staff_start') !== false, 'the key is on slot_at, not start_at');
 	pg_assert_contains('UNIQUE KEY idx_user (user_id)', $step);

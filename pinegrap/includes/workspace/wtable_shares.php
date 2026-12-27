@@ -220,16 +220,19 @@ function ws_wtable_share_rows($table_id)
 function ws_wtable_reach_through($viewer, $table, $allowed)
 {
     $home = ws_wtable_home($table);
+    // In an answer others read the person's own reach is no reason, only a
+    // channel's.
+    $others = ws_viewer_answers_others($viewer);
 
     // The owner's own table, a person's share at edit, or the table of a
     // channel that passes.
-    if (($home === null) ? ((string) $table['access'] !== 'view') : (bool) $allowed((int) $home['id'])) {
+    if (($home === null) ? (!$others && ((string) $table['access'] !== 'view')) : (bool) $allowed((int) $home['id'])) {
         return true;
     }
 
     foreach (ws_wtable_share_rows((int) $table['id']) as $share) {
         if ((string) $share['target_type'] === 'user') {
-            if ((int) $share['target_id'] === (int) $viewer['id']) {
+            if (!$others && ((int) $share['target_id'] === (int) $viewer['id'])) {
                 return true;
             }
 

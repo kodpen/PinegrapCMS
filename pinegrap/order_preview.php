@@ -88,6 +88,7 @@ if (
 // A gift card code typed and sent with the purchase button, "Apply" not
 // clicked, is taken as "Apply" takes it and the page shown again: the order is
 // never charged in full with the card left in its box.
+pg_widget_load('express_order');
 $gift_card_sent_with_purchase = !$is_gateway_return && !isset($_POST['submit_apply_gift_card'])
     && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE);
 

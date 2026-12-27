@@ -528,17 +528,18 @@ function api_orders_answers_update($params) {
 
 	$answers = api_order_item_answers($id);
 
-	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array()));
+	api_ok(api_order_answers_present($id, $item_id, $unit, $saved['changed'], isset($answers[$item_id]) ? $answers[$item_id] : array(), $order['order_number']));
 
 }
 
 // The answer of the correction: how many answers it changed, 0 when they
 // already read as sent, and the piece's answers as GET /orders/{id} gives
 // them, without those about a bundle's products, whose pieces count apart. Pure.
-function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers) {
+function api_order_answers_present($order_id, $item_id, $unit, $changed, $answers, $order_number = '') {
 
 	return array(
 		'order_id'      => (int)$order_id,
+		'order_number'  => ((int)$order_number > 0) ? (string)$order_number : null,
 		'order_item_id' => (int)$item_id,
 		'unit'          => (int)$unit,
 		'changed'       => (int)$changed,
@@ -554,6 +555,7 @@ function api_order_answers_schema() {
 
 	return array(
 		'order_id'      => 'integer',
+		'order_number'  => 'string?',
 		'order_item_id' => 'integer',
 		'unit'          => 'integer',
 		'changed'       => 'integer',

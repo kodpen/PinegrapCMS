@@ -77,7 +77,7 @@ function pg_dashboard_v2_bookings_view($rows, $staff, $scope, $requested, $now, 
     foreach (pg_dashboard_v2_bookings_pick($rows, $now, PG_DASHBOARD_V2_BOOKINGS_ROWS) as $row) {
         $status = (string) $row['status'];
         $name = trim((string) $row['name']);
-        $who = ($scope === null) ? pg_booking_agenda_staff_label($staff, (int) $row['staff_id']) : '';
+        $who = (($scope === null) && ((int) $row['staff_id'] > 0)) ? pg_booking_agenda_staff_label($staff, (int) $row['staff_id']) : '';
         $service = trim((string) $row['service_name']);
 
         $list[] = array(

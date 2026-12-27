@@ -6,7 +6,7 @@ module: product_insights
 
 ## What does "Also sold in bundles: N" on the Performance card count?
 - The product's pieces that went out inside sold bundles in the card's period: the part's quantity per bundle times the line's quantity, from `order_item_components`, the parts a bundle's line kept when it was sold. A later change of the bundle changes no figure.
-- The orders and lines are the card's own (`pg_product_insights_counted_sql()`, active lines): a cancelled or fully refunded order is out, a returned piece stays counted, as in Units sold.
+- The orders and lines are the card's own (`pg_product_insights_counted_sql()`, active lines): a cancelled or fully refunded order is out, a returned piece stays counted, as in Units sold; a piece taken back in an exchange is taken off, on the exchange's day ([[order-exchange-revenue]]).
 - The card's other figures do not change: Units sold, Revenue, Orders and the chart count the product's own lines, and on the bundle's card a bundle counts as one.
 
 ## When does the line stand?

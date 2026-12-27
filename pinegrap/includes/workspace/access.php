@@ -321,6 +321,38 @@ function ws_rights_for_id($user_id)
 }
 
 /**
+ * A reader with every right a record's tag asks for named: one that is
+ * missing is a right the reader does not have, a missing role a User's and a
+ * missing id nobody's. ws_rights_for_id() names the Workspace's own rights
+ * alone; those on the site's modules are ws_viewer_rights()'s. Pure.
+ *
+ * @param array $viewer ws_viewer(), ws_rights() or a part of them
+ * @return array
+ */
+function ws_viewer_filled($viewer)
+{
+    return (array) $viewer + array(
+        'id'           => 0,
+        'role'         => 3,
+        'member'       => false,
+        'assign'       => false,
+        'board'        => false,
+        'settings'     => false,
+        'replies'      => false,
+        'ecommerce'    => false,
+        'contacts'     => false,
+        'erp'          => false,
+        'erp_cash'     => false,
+        'erp_readonly' => false,
+        'forms'        => false,
+        'calendars'    => false,
+        'users'        => false,
+        'emails'       => false,
+        'designs'      => false,
+    );
+}
+
+/**
  * ws_rights_for_id() for several accounts, in one query: ws_rights() is
  * handed what it would read for each and decides as ever.
  *
@@ -960,9 +992,12 @@ function ws_can_see_task($rights, $task, $assignees = null)
         return false;
     }
 
-    if (isset($rights['answers_in']) && ws_viewer_answers_others($rights) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])
-        && (((int) $task['channel_id'] <= 0) || !ws_answer_draws_on($rights['answers_in'], (array) ws_channel($task['channel_id'])))) {
-        return false;
+    if (isset($rights['answers_in']) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        if (((int) $task['channel_id'] > 0) ? !ws_answer_tells_of($rights, (int) $task['channel_id']) : ws_viewer_answers_others($rights)) {
+            return false;
+        }
     }
 
     if ((int) $task['creator_id'] === (int) $rights['id']) {

@@ -109,7 +109,7 @@ function ws_canvas_save_refusal($found)
     }
 
     if (!empty($found['binned'])) {
-        return lang('That folder is in the recycle bin.');
+        return lang('That folder is in the Recycle Bin.');
     }
 
     if (empty($found['edit'])) {
@@ -258,6 +258,7 @@ function ws_canvas_save_write($viewer, $values)
 
     if (isset($values['description']) && ((string) $values['description'] !== '')) {
         db("UPDATE files SET description = '" . e((string) $values['description']) . "' WHERE id = '" . (int) $saved['id'] . "' LIMIT 1");
+        pg_tr_owner_auto_saved('gallery_photo', (int) $saved['id'], (int) $viewer['id']);
     }
 
     ws_change_log(lang(array('string' => 'File ({var:1}) was saved from a canvas in the Workspace.', 'vars' => $saved['name'])));

@@ -25,3 +25,8 @@ description: What stops a cancel under a send in flight and a hand-over to GİB 
 - The screen still offers Cancel past the window: disabling it before the press needs the window's start and length decided (`erp-edoc-cancel-paths.md`, `docs/erp_malimusavir_sorulacaklar.md`), or a record read per screen open.
 
 Related: erp-edoc-send-and-cancel.md, erp-edoc-cancel-paths.md, erp-isbasi-poll-documents-screens.md
+
+## What holds two hand-overs of one invoice at once?
+- `erp_edoc_invoice_submit()` takes a named lock of the invoice without waiting (`erp_start_lock('edoc_submit', $id, 0)`), reads the row after it and calls the driver in `erp_edoc_invoice_submit_now()`. The second request is refused with a sentence. Screens, the bulk action, the order's flow and the Site API all pass here (#21889). Before, both read `created` and both reached the provider.
+- The lock goes with the database connection, so a process that dies leaves none.
+- The e-Delivery Note has its own (`erp_waybill_addresses_send()`); no driver sends one yet (`send_waybill`).

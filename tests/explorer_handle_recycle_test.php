@@ -109,7 +109,7 @@ function test_explorer_restore_notes()
 	pg_assert_same(array(), pg_explorer_restore_notes('about', ''), 'not parked, own folder');
 	pg_assert_same(array('about came back as about[1] because its name was taken.'), pg_explorer_restore_notes('about', '', 'about[1]'), 'renamed');
 	pg_assert_same(array('logo.png went to the root folder because its folder is gone.'), pg_explorer_restore_notes('logo.png', 'gone'), 'gone');
-	pg_assert_same(array('Docs went to the root folder because its folder is in the recycle bin.'), pg_explorer_restore_notes('Docs', 'binned', 'Docs'), 'binned');
+	pg_assert_same(array('Docs went to the root folder because its folder is in the Recycle Bin.'), pg_explorer_restore_notes('Docs', 'binned', 'Docs'), 'binned');
 	pg_assert_same(array(
 		'Çay & Kahve came back as Çay & Kahve[1] because its name was taken.',
 		'Çay & Kahve[1] went to the root folder because its folder is gone.'), pg_explorer_restore_notes('Çay & Kahve', 'gone', 'Çay & Kahve[1]'), 'both, plain text');
@@ -139,7 +139,7 @@ function test_explorer_restore_reports_changes()
 	pg_assert_contains('$target[\'reason\']', $handler, 'root reason reported');
 	pg_assert_contains('pg_explorer_restore_notes($restore_short_link[\'name\'], \'\', $restore_short_link_name)', $handler, 'short link rename');
 	pg_assert_contains('pg_explorer_restore_notes($restored_style[\'original_name\'], \'\', $restored_style[\'name\'])', $handler, 'style rename');
-	pg_assert_contains("which stays in the recycle bin until a designer restores it.", $handler, 'page without its style');
+	pg_assert_contains("which stays in the Recycle Bin until a designer restores it.", $handler, 'page without its style');
 	pg_assert_same(3, substr_count($names, "return array('from' => \$original, 'to' => \$name);"), 'release name returns what it wrote');
 	pg_assert_contains("\$out['original_name'] = \$name;", $styles, 'style restore returns its names');
 }
@@ -151,7 +151,7 @@ function test_explorer_restore_style_note()
 {
 	pg_assert_same(array(), pg_explorer_restore_style_note('pg-test-photo.png', ''), 'no style left');
 	pg_assert_same(
-		array('The page about came back without its style Blue, which stays in the recycle bin until a designer restores it.'),
+		array('The page about came back without its style Blue, which stays in the Recycle Bin until a designer restores it.'),
 		pg_explorer_restore_style_note('about', 'Blue'), 'style left in the bin');
 
 	$handler = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');

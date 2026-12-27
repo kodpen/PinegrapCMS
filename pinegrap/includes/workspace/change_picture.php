@@ -306,8 +306,8 @@ function ws_cp_file_refusal($viewer, $id, $kind, $types = array())
 
     if (!is_array($file) || empty($file['id']) || pg_files_beyond_folder(array($file))) {
         return $types
-            ? lang(array('string' => '{var:1} is not a picture you may use here: it must be a {var:2} file on the site, not in the recycle bin, and not another record\'s upload.', 'vars' => array((string) (int) $id, implode(', ', $types))))
-            : lang(array('string' => '{var:1} is not a file you may use here: it must be on the site, not in the recycle bin, and not another record\'s upload.', 'vars' => (string) (int) $id));
+            ? lang(array('string' => '{var:1} is not a picture you may use here: it must be a {var:2} file on the site, not in the Recycle Bin, and not another record\'s upload.', 'vars' => array((string) (int) $id, implode(', ', $types))))
+            : lang(array('string' => '{var:1} is not a file you may use here: it must be on the site, not in the Recycle Bin, and not another record\'s upload.', 'vars' => (string) (int) $id));
     }
 
     // Its bytes may be in the object storage (pg_file_kept()).

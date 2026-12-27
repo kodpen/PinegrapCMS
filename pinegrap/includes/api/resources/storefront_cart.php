@@ -61,7 +61,9 @@ function api_storefront_cart_schema() {
 			),
 			'shipping_method_id'   => 'integer?',
 			'shipping_method_name' => 'string?',
-			'shipping'             => 'integer?'
+			'shipping'             => 'integer?',
+			'arrival_date_id'      => 'integer?',
+			'arrival_date'         => 'date?'
 		)),
 		'coupon' => 'string?',
 		'offers' => array(array('id' => 'integer', 'name' => 'string')),
@@ -99,6 +101,13 @@ function api_storefront_cart_line_present($row, $tax) {
 
 }
 
+// A day as Y-m-d, null for none and for one "as soon as possible". Pure.
+function api_storefront_cart_day($day) {
+
+	return in_array((string)$day, array('', '0000-00-00'), true) ? null : (string)$day;
+
+}
+
 // One recipient; $cost is what they are charged (pg_order_shipping_costs()),
 // told once a method is chosen. Pure.
 function api_storefront_cart_recipient_present($row, $cost) {
@@ -122,7 +131,9 @@ function api_storefront_cart_recipient_present($row, $cost) {
 		),
 		'shipping_method_id'   => $chosen ? (int)$row['shipping_method_id'] : null,
 		'shipping_method_name' => $chosen ? (string)pg_tr_data_text((string)$row['method_name']) : null,
-		'shipping'             => $chosen ? api_money($cost) : null
+		'shipping'             => $chosen ? api_money($cost) : null,
+		'arrival_date_id'      => ((int)$row['arrival_date_id'] > 0) ? (int)$row['arrival_date_id'] : null,
+		'arrival_date'         => api_storefront_cart_day($row['arrival_date'])
 	);
 
 }

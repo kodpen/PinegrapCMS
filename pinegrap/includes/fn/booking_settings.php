@@ -535,11 +535,14 @@ function pg_booking_settings_service_blank($row)
  * needed, the buffers are at most eight hours. A row that carries the deposit
  * boxes (drawn once the deposit columns exist and the store is on) also
  * gives deposit and deposit_product_id (pg_booking_deposit_clean()); a row
- * without them leaves the stored deposit as it is.
+ * without them leaves the stored deposit as it is. In the same way a row whose
+ * "No staff member takes this service" was drawn (alone_seen) gives own_hours:
+ * the weekly hours as JSON text, '' while staff members take the service.
  *
  * @param array $row name, description, length, before, after, price, enabled,
- *                   order, and deposit, deposit_product when drawn
- * @return array values => columns, error => box key or ''
+ *                   order, and deposit, deposit_product, alone when drawn
+ * @return array values => columns, error => box key, 'hours' for no hours at
+ *               all, or ''
  */
 function pg_booking_settings_service_clean($row)
 {
@@ -586,7 +589,38 @@ function pg_booking_settings_service_clean($row)
         }
     }
 
+    if (!empty($row['alone_seen'])) {
+        $hours = empty($row['alone']) ? array('hours' => array(), 'bad' => array()) : pg_booking_settings_hours_from_fields($row);
+
+        $values['own_hours'] = $hours['hours'] ? (string) json_encode($hours['hours']) : '';
+
+        if (($error === '') && !empty($row['alone']) && ($hours['bad'] || !$hours['hours'])) {
+            $error = $hours['bad'] ? $hours['bad'][0] : 'hours';
+        }
+    }
+
     return array('values' => $values, 'error' => $error);
+}
+
+/**
+ * The services no staff member takes once the save is done: as posted, else as
+ * stored. Pure.
+ *
+ * @param array $rows  id or 'new' => columns (as pg_booking_settings_service_clean() values)
+ * @param array $known id => stored row
+ * @return array ids, and 'new'
+ */
+function pg_booking_settings_unstaffed($rows, $known)
+{
+    $unstaffed = array();
+
+    foreach ($rows + $known as $id => $service) {
+        if (pg_booking_unstaffed(array_key_exists('own_hours', $service) ? $service : ($known[$id] ?? array()))) {
+            $unstaffed[] = $id;
+        }
+    }
+
+    return $unstaffed;
 }
 
 /**
@@ -640,9 +674,9 @@ function pg_booking_settings_error_drawer($list, $row, $error)
     $known = ($row === 'new') || (preg_match('/^[1-9]\d*$/', $row) === 1);
 
     if ($list === 'booking_service') {
-        $boxes = array('name', 'length', 'before', 'after', 'price', 'deposit', 'deposit_product', 'description', 'enabled');
+        $boxes = array('name', 'length', 'before', 'after', 'price', 'deposit', 'deposit_product', 'description', 'enabled', 'alone');
 
-        return ($known && in_array($error, $boxes, true)) ? pg_booking_settings_service_drawer($row) : '';
+        return ($known && (in_array($error, $boxes, true) || (preg_match('/^h[1-7][a-z]\d*$/', $error) === 1))) ? pg_booking_settings_service_drawer($row) : '';
     }
 
     if ($list === 'booking_staff') {
@@ -778,6 +812,10 @@ function pg_booking_settings_service_line($service, $separators, $currency)
     }
 
     $parts[] = lang('Can be booked');
+
+    if (pg_booking_unstaffed($service)) {
+        $parts[] = lang('No staff member');
+    }
 
     return implode(' · ', $parts);
 }
@@ -1431,16 +1469,25 @@ function pg_booking_settings_save_services($rows, $new, $now)
         return true;
     };
 
+    // Carried only by a row whose drawer had the switch: the column is there.
+    $own_hours = function ($id, $values) {
+        if (((int) $id > 0) && array_key_exists('own_hours', $values)) {
+            return (bool) db_q("UPDATE booking_services SET own_hours = NULLIF(?, '') WHERE id = ?", array($values['own_hours'], (int) $id));
+        }
+
+        return true;
+    };
+
     foreach ($rows as $id => $values) {
         $written = db_q("UPDATE booking_services SET name = ?, description = ?, length_minutes = ?, buffer_before = ?, buffer_after = ?, price = ?, enabled = ?, sort_order = ?, updated_at = ? WHERE id = ?",
             array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $id))
-            && $deposit($id, $values) && $written;
+            && $deposit($id, $values) && $own_hours($id, $values) && $written;
     }
 
     foreach ($new as $values) {
         $written = db_q("INSERT INTO booking_services (name, description, length_minutes, buffer_before, buffer_after, price, capacity, enabled, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
             array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $now))
-            && $deposit(mysqli_insert_id(db::$con), $values) && $written;
+            && (($id = (int) mysqli_insert_id(db::$con)) > 0) && $deposit($id, $values) && $own_hours($id, $values) && $written;
     }
 
     return $written;

@@ -38,6 +38,8 @@ if (!pg_booking_resources_ready()) {
                         <div class="alert theme-secondary mb-0 py-3 small">' . $booking_not_ready . '</div>
                     </div>';
     $booking_add_resource = '';
+    $booking_typed = array();
+    $booking_later = null;
     $booking_needs_part = function ($key) {
         return '';
     };

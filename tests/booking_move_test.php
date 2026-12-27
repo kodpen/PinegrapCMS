@@ -73,9 +73,9 @@ function test_booking_move_targets_give_the_service_and_take_bookings()
 		5 => booking_move_test_member(5, array(1), true, false),
 	);
 
-	pg_assert_same(array(3, 1), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(), null)), 'the present member first; off and other services left out');
-	pg_assert_same(array(3), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(), 3)), 'an own-bookings viewer hands none over');
-	pg_assert_same(array(1, 3), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(array('staff_id' => 5)), null)), 'a member whose account is off is no target for their own booking');
+	pg_assert_same(array(3, 1), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(), null, array('id' => 1))), 'the present member first; off and other services left out');
+	pg_assert_same(array(3), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(), 3, array('id' => 1))), 'an own-bookings viewer hands none over');
+	pg_assert_same(array(1, 3), array_keys(pg_booking_move_targets($staff, booking_move_test_booking(array('staff_id' => 5)), null, array('id' => 1))), 'a member whose account is off is no target for their own booking');
 	pg_assert_same(true, pg_booking_move_member_gone($staff, 4));
 	pg_assert_same(true, pg_booking_move_member_gone($staff, 5));
 	pg_assert_same(true, pg_booking_move_member_gone($staff, 9), 'taken off the list');
@@ -89,9 +89,9 @@ function test_booking_move_target_shown()
 	pg_assert_same(1, pg_booking_move_target(1, $targets, 3));
 	pg_assert_same(3, pg_booking_move_target(0, $targets, 3));
 	pg_assert_same(3, pg_booking_move_target(8, $targets, 3), 'an unknown id falls back to the present member');
-	pg_assert_same(0, pg_booking_move_target(0, $targets, 5), 'a present member who is no target: one must be chosen');
+	pg_assert_same(null, pg_booking_move_target(0, $targets, 5), 'a present member who is no target: one must be chosen');
 	pg_assert_same(1, pg_booking_move_target(0, array(1 => array()), 5), 'the only one there is');
-	pg_assert_same(0, pg_booking_move_target(0, array(), 5));
+	pg_assert_same(null, pg_booking_move_target(0, array(), 5));
 }
 
 function test_booking_move_own_start_is_no_move()
@@ -179,7 +179,7 @@ function test_booking_move_write_guards()
 	pg_assert_contains("AND bookings.id <> '\" . (int) \$except . \"'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php'));
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
-	pg_assert_contains('pg_booking_move_targets($booking_staff, $booking, $booking_scope)', $page, 'the viewer\'s scope bounds the hand-over');
+	pg_assert_contains('pg_booking_move_targets($booking_staff, $booking, $booking_scope, ', $page, 'the viewer\'s scope bounds the hand-over');
 }
 
 // A service of 24 hours is a whole day: on the day the clocks go back it is

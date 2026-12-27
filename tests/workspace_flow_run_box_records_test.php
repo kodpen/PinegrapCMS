@@ -21,8 +21,31 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
 
 // A graph of boxes given as id => array(kind, config).
+// A person who sees every record, and an application of theirs with these scopes.
+function ws_flow_box_records_reader($scopes)
+{
+	$whole = array_values(array_unique(array_merge(array('erp:read', 'erp_cash:read'), array_map('ws_change_own_scope', ws_change_types()), array_column(ws_change_named_kinds(), 'scope'))));
+
+	return array_merge(array(array('scopes' => $whole, 'open' => array(), 'channels' => array('names' => array(), 'ids' => array()))), ($scopes === null) ? array() : array(array('scopes' => $scopes, 'open' => array())));
+}
+
+function ws_flow_box_records_read($steps, $graph, $scopes, $run = null)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+	return ws_flow_steps_as_read(array(), $steps, $graph, $scopes, $run, ws_flow_box_records_reader($scopes));
+}
+
+function ws_flow_box_records_tried($tried, $graph, $scopes)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+
+	return ws_flow_tried_as_read(array(), array($tried), $graph, $scopes, null, ws_flow_box_records_reader($scopes))[0];
+}
+
 function ws_flow_box_records_graph($boxes)
 {
 	$nodes = array();
@@ -62,7 +85,7 @@ function test_workspace_flow_box_every_kind_is_named()
 	pg_assert_same(null, ws_flow_box_reads('nosuch', array()));
 	pg_assert_same(array('n'), ws_flow_box_records_held(array('n' => array('nosuch', array())), array('workspace:read')));
 
-	$read = ws_flow_steps_as_read(array(ws_flow_box_records_step('n', 'Zelda Quux', array('name' => 'Zelda'))),
+	$read = ws_flow_box_records_read(array(ws_flow_box_records_step('n', 'Zelda Quux', array('name' => 'Zelda'))),
 		ws_flow_box_records_graph(array('n' => array('nosuch', array()))), array('workspace:read'));
 	pg_assert_same(false, strpos($read[0]['result'], 'Zelda'));
 	pg_assert_true(ws_flow_result_text($read[0]['result']) !== '');
@@ -145,7 +168,7 @@ function test_workspace_flow_box_loop_over_records()
 		ws_flow_box_records_step('note', 'Let Quux know', array('told' => 1)),
 		ws_flow_box_records_step('end', 'Went through 1 item', array('count' => 1, 'done' => 1, 'list' => '["Quux"]')),
 	);
-	$read = ws_flow_steps_as_read($steps, $graph, array('workspace:read'));
+	$read = ws_flow_box_records_read($steps, $graph, array('workspace:read'));
 	$data = array_map(function ($step) {
 		return json_decode($step['result'], true)['data'];
 	}, $read);
@@ -157,9 +180,9 @@ function test_workspace_flow_box_loop_over_records()
 	pg_assert_same('The list holds 1 item.', ws_flow_result_text($read[1]['result']));
 	pg_assert_same(ws_flow_kinds()['notify']['label'], ws_flow_result_text($read[2]['result']));
 	pg_assert_same(lang('Records were looked for.'), ws_flow_result_text($read[0]['result']));
-	pg_assert_same($read, ws_flow_steps_as_read($read, $graph, array('workspace:read')));
-	pg_assert_same($steps, ws_flow_steps_as_read($steps, $graph, array('customers:read')));
-	pg_assert_same($steps, ws_flow_steps_as_read($steps, $graph, null));
+	pg_assert_same($read, ws_flow_box_records_read($read, $graph, array('workspace:read')));
+	pg_assert_same($steps, ws_flow_box_records_read($steps, $graph, array('customers:read')));
+	pg_assert_same($steps, ws_flow_box_records_read($steps, $graph, null));
 }
 
 // The box a contact's run starts at names the contact in its sentence.
@@ -169,8 +192,8 @@ function test_workspace_flow_box_start_that_names_its_contact()
 	$step = array(ws_flow_box_records_step('n', 'Started on its own for Zelda.'));
 	$run = ws_flow_box_records_run(array('trigger' => 'no_order'), 'contact');
 
-	pg_assert_same(lang('When a customer stops ordering'), ws_flow_result_text(ws_flow_steps_as_read($step, $graph, array('workspace:read'), $run)[0]['result']));
-	pg_assert_same('Started on its own for Zelda.', ws_flow_result_text(ws_flow_steps_as_read($step, $graph, array('workspace:read', 'customers:read', 'orders:read'), $run)[0]['result']));
+	pg_assert_same(lang('When a customer stops ordering'), ws_flow_result_text(ws_flow_box_records_read($step, $graph, array('workspace:read'), $run)[0]['result']));
+	pg_assert_same('Started on its own for Zelda.', ws_flow_result_text(ws_flow_box_records_read($step, $graph, array('workspace:read', 'customers:read', 'orders:read'), $run)[0]['result']));
 }
 
 // The record a run started for is named by its kind; a run's own context
@@ -244,25 +267,25 @@ function test_workspace_flow_box_tried_as_the_run_is_read()
 {
 	$graph = ws_flow_box_records_graph(array('rec' => array('record_get', array('record' => 'contact')), 'mail' => array('email', array('subject' => '{{node.rec.last_name}}'))));
 	$tried = array('node_id' => 'mail', 'kind' => 'email', 'said' => 'E-mail “Quux”', 'outcome' => 'done', 'refusal' => '', 'texts' => array(array('key' => 'subject', 'text' => 'Quux')), 'values' => array('sent' => 1));
-	$read = ws_flow_tried_as_read($tried, $graph, array('workspace:read'));
+	$read = ws_flow_box_records_tried($tried, $graph, array('workspace:read'));
 
 	pg_assert_same(ws_flow_kinds()['email']['label'], $read['said']);
 	pg_assert_same(array(), $read['texts']);
 	pg_assert_same(array('sent' => 1), $read['values']);
-	pg_assert_same($tried, ws_flow_tried_as_read($tried, $graph, array('customers:read')));
-	pg_assert_same($tried, ws_flow_tried_as_read($tried, $graph, null));
+	pg_assert_same($tried, ws_flow_box_records_tried($tried, $graph, array('customers:read')));
+	pg_assert_same($tried, ws_flow_box_records_tried($tried, $graph, null));
 
-	$refused = ws_flow_tried_as_read(array('said' => '', 'refusal' => 'Quux takes no mail') + $tried, $graph, array('workspace:read'));
+	$refused = ws_flow_box_records_tried(array('said' => '', 'refusal' => 'Quux takes no mail') + $tried, $graph, array('workspace:read'));
 	pg_assert_same('', $refused['said']);
 	pg_assert_true($refused['refusal'] !== '');
 	pg_assert_same(false, strpos(json_encode($refused), 'Quux'));
 
-	$got = ws_flow_tried_as_read(array('node_id' => 'rec', 'said' => 'Reads', 'values' => array('record_id' => 3, 'found' => 1, 'last_name' => 'Quux')), $graph, array('workspace:read'));
+	$got = ws_flow_box_records_tried(array('node_id' => 'rec', 'said' => 'Reads', 'values' => array('record_id' => 3, 'found' => 1, 'last_name' => 'Quux')), $graph, array('workspace:read'));
 	pg_assert_same(array('record_id' => 3, 'found' => 1), $got['values']);
 
 	// A tag a value brought into the text.
 	$graph = ws_flow_box_records_graph(array('p' => array('post', array('body' => 'x'))));
-	$tagged = ws_flow_tried_as_read(array('node_id' => 'p', 'said' => 'Write “Quux”', 'texts' => array(array('key' => 'body', 'text' => 'See <#contact:3>'))), $graph, array('workspace:read'));
+	$tagged = ws_flow_box_records_tried(array('node_id' => 'p', 'said' => 'Write “Quux”', 'texts' => array(array('key' => 'body', 'text' => 'See <#contact:3>'))), $graph, array('workspace:read'));
 	pg_assert_same(false, strpos(json_encode($tagged), 'Quux'));
 }
 
@@ -274,24 +297,27 @@ function test_workspace_flow_box_an_event_carries()
 	$run = ws_flow_box_records_run(array('trigger' => 'manual'));
 	$box = array('node_id' => 'mail', 'kind' => 'email', 'name' => 'Welcome', 'status' => 'failed', 'outcome' => null, 'outputs' => (object) array('sent' => 0, 'address' => 'q@example.com'), 'result' => 'q@example.com takes no mail');
 	$payload = array('id' => 1, 'flow_name' => 'New customers', 'run' => array('id' => 1), 'result' => $box);
-	$read = ws_flow_event_as_read($payload, array('workspace:read'), $run, $graph);
+	$as = function ($payload, $scopes) use ($run, $graph) {
+		return ws_flow_event_as_read($payload, $scopes, array(), $run, $graph, array(), ws_flow_box_records_reader($scopes));
+	};
+	$read = $as($payload, array('workspace:read'));
 
 	pg_assert_same(false, strpos(json_encode($read), 'q@example.com'));
 	pg_assert_same(ws_flow_kinds()['email']['label'], $read['result']['result']);
 	pg_assert_same('{"sent":0}', json_encode($read['result']['outputs']));
 	pg_assert_same('Welcome', $read['result']['name']);
 	pg_assert_same('New customers', $read['flow_name']);
-	pg_assert_same($payload, ws_flow_event_as_read($payload, array('customers:read'), $run, $graph));
+	pg_assert_same($payload, $as($payload, array('customers:read')));
 
 	$waiting = array('waiting' => $box) + array_diff_key($payload, array('result' => 1));
-	pg_assert_same(false, strpos(json_encode(ws_flow_event_as_read($waiting, array('workspace:read'), $run, $graph)), 'q@example.com'));
+	pg_assert_same(false, strpos(json_encode($as($waiting, array('workspace:read'))), 'q@example.com'));
 
 	$silent = array('result' => array('outputs' => null, 'result' => null) + $box) + $payload;
-	pg_assert_same($silent, ws_flow_event_as_read($silent, array('workspace:read'), $run, $graph));
-	pg_assert_same(array('id' => 1), ws_flow_event_as_read(array('id' => 1), array('workspace:read'), $run, $graph));
+	pg_assert_same($silent, $as($silent, array('workspace:read')));
+	pg_assert_same(array('id' => 1), $as(array('id' => 1), array('workspace:read')));
 
 	// A run that is gone tells nothing of what it was about.
-	$gone = ws_flow_event_as_read(array('run' => array('id' => 0)) + $payload, array('customers:read'));
+	$gone = ws_flow_event_as_read(array('run' => array('id' => 0)) + $payload, array('customers:read'), array(), null, null, array(), ws_flow_box_records_reader(array('customers:read')));
 	pg_assert_same(false, strpos(json_encode($gone), 'q@example.com'));
 }
 
@@ -305,25 +331,25 @@ function test_workspace_flow_box_an_inbox_line_quotes()
 	$told = 'Flow "New customers": q@example.com takes no mail';
 	$without = array('workspace:read');
 
-	$read = ws_flow_notice_scoped($told, $run, $graph, $failed, $without);
+	$read = ws_flow_notice_scoped($told, $run, $graph, $failed, ws_flow_box_records_reader($without));
 	pg_assert_same(false, strpos($read, 'q@example.com'));
 	pg_assert_same(true, strpos($read, 'New customers') !== false && strpos($read, '7') !== false && strpos($read, ws_flow_kinds()['email']['label']) !== false);
-	pg_assert_same($told, ws_flow_notice_scoped($told, $run, $graph, $failed, array('customers:read')));
+	pg_assert_same($told, ws_flow_notice_scoped($told, $run, $graph, $failed, ws_flow_box_records_reader(array('customers:read'))));
 
 	// A run that went on since may still be told of by the line of its failure.
-	pg_assert_same(false, strpos(ws_flow_notice_scoped($told, array('status' => 'done') + $run, $graph, null, $without), 'q@example.com'));
-	pg_assert_same('', ws_flow_notice_scoped($told, array('status' => 'waiting') + $run, $graph, null, $without));
+	pg_assert_same(false, strpos(ws_flow_notice_scoped($told, array('status' => 'done') + $run, $graph, null, ws_flow_box_records_reader($without)), 'q@example.com'));
+	pg_assert_same('', ws_flow_notice_scoped($told, array('status' => 'waiting') + $run, $graph, null, ws_flow_box_records_reader($without)));
 
 	// Nothing is known of a run that is gone.
-	pg_assert_same('', ws_flow_notice_scoped($told, null, null, null, array('customers:read')));
+	pg_assert_same('', ws_flow_notice_scoped($told, null, null, null, ws_flow_box_records_reader(array('customers:read'))));
 
 	// A flow that touches no record is told as it is.
 	$plain = ws_flow_box_records_graph(array('say' => array('notify', array('message' => 'Hello'))));
-	pg_assert_same($told, ws_flow_notice_scoped($told, $run, $plain, array('node_id' => 'say') + $failed, $without));
+	pg_assert_same($told, ws_flow_notice_scoped($told, $run, $plain, array('node_id' => 'say') + $failed, ws_flow_box_records_reader($without)));
 
 	// An assistant's job says why it failed in words of its own.
 	$job = ws_flow_box_records_graph(array('job' => array('assist', array())));
-	pg_assert_same(false, strpos(ws_flow_notice_scoped($told, $run, $job, array('node_id' => 'job') + $failed, $without), 'q@example.com'));
+	pg_assert_same(false, strpos(ws_flow_notice_scoped($told, $run, $job, array('node_id' => 'job') + $failed, ws_flow_box_records_reader($without)), 'q@example.com'));
 }
 
 // A condition's sentence names the record its field is compared with too.

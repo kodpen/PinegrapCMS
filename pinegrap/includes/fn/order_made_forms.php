@@ -169,17 +169,18 @@ function pg_order_made_forms_api($order_id, array $owner, array $scopes)
 function pg_order_made_forms_api_select()
 {
     return pg_order_made_forms_ready()
-        ? ", forms.made_by_order_item_id, (SELECT order_items.order_id FROM order_items WHERE order_items.id = forms.made_by_order_item_id) AS made_by_order_id"
+        ? ", forms.made_by_order_item_id, (SELECT order_items.order_id FROM order_items WHERE order_items.id = forms.made_by_order_item_id) AS made_by_order_id,
+            (SELECT orders.order_number FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE order_items.id = forms.made_by_order_item_id) AS made_by_order_number"
         : '';
 }
 
 /**
  * The order and the line that made a submission, for a caller that holds
- * orders:read; both null otherwise, and where the line is gone.
+ * orders:read; all null otherwise, and where the line is gone.
  *
  * @param array $row    a row of pg_order_made_forms_api_select()
  * @param array $scopes the caller's scopes
- * @return array made_by_order_id, made_by_order_item_id
+ * @return array made_by_order_id, made_by_order_number, made_by_order_item_id
  */
 function pg_order_made_forms_api_record(array $row, array $scopes)
 {
@@ -187,6 +188,7 @@ function pg_order_made_forms_api_record(array $row, array $scopes)
 
     return array(
         'made_by_order_id'      => $shown ? (int) $row['made_by_order_id'] : null,
+        'made_by_order_number'  => ($shown && ((int) ($row['made_by_order_number'] ?? 0) > 0)) ? (string) $row['made_by_order_number'] : null,
         'made_by_order_item_id' => $shown ? (int) $row['made_by_order_item_id'] : null,
     );
 }

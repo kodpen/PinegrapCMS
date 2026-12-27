@@ -8,7 +8,7 @@
  * reaches a country (includes/fn/commerce_settings_fold.php), the payment
  * step of a site that sells whatever its purpose
  * (includes/fn/launch_journey.php), and a page with no design to be drawn
- * in (includes/forms/page_form.php).
+ * in (includes/fn/page_no_design.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -98,5 +98,5 @@ function test_shop_opened_page_without_a_design_is_told()
 	pg_assert_false(pg_page_form_design_missing(0, 7, ''), 'its folder\'s style');
 	pg_assert_false(pg_page_form_design_missing(0, 0, '<div></div>'), 'drawn in the Page Design Studio');
 	pg_assert_contains('pg_page_form_design_missing(', file_get_contents(PG_FUNCTIONS_DIR . '/add_page.php'), 'Create Page asks it after the save');
-	pg_assert_contains('pg_page_form_design_missing(', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'Edit Page asks it when it opens');
+	pg_assert_contains('pg_page_design_missing_stored(', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'Edit Page asks it when it opens');
 }
