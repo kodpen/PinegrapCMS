@@ -1868,6 +1868,14 @@ function ws_ai_step($row)
         return 'held';
     }
 
+    // What the browser's check found of the pages, before the model goes on
+    // or the answer that waited for it is written.
+    if (!empty($state['browser_check'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+
+        return ws_design_browser_step($row, $state, $steps);
+    }
+
     // A scheduled action the model asked for (propose_scheduled_action) is
     // drafted in a call of its own (scheduled_draft.php) before the
     // conversation goes on; with no turn left for it, it is left out.
@@ -2200,6 +2208,8 @@ function ws_ai_step($row)
                     continue;
                 }
             }
+
+            $state['answer_args'] = array_diff_key($call['args'], array('text' => 1));
 
             // Shown once its changes are applied where a leave stands.
             ws_talk_job_settle($row);
@@ -2796,6 +2806,14 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     if (!empty($state['proposals']['pages']) && !ws_digest_ai_is_request($row) && ((int) ($row['mcp_server_id'] ?? 0) === 0) && ws_design_ai()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
         $looked = ws_design_look_answer($row, $state);
+
+        // Then by the browser of the Studio that is open on the page: the
+        // answer waits for it, held (design_look_browser.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+
+        if (($looked === '') && ws_design_browser_holds($row, $state, $steps, array('text' => $text, 'content' => $content, 'call_id' => $call_id, 'said' => $said, 'echo' => $echo))) {
+            return 'step';
+        }
     }
 
     // A request that asks for a task, answered without proposing one: sent
@@ -2844,6 +2862,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     }
 
     if ($result['ok']) {
+        if (!empty($state['browser_seen'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+            ws_design_browser_stored($row, $state);
+        }
+
         return 'done';
     }
 
@@ -2886,7 +2909,9 @@ function ws_ai_proposed_words($text, $state)
         return rtrim((string) $text) . "\n\n" . lang('Nothing runs until you press Open as a flow on the card below and publish it.');
     }
 
-    return rtrim((string) $text) . "\n\n" . lang('Nothing is changed until you press Apply under the proposal.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
+
+    return rtrim((string) $text) . "\n\n" . ws_ai_proposal_said($state, true);
 }
 
 /**
@@ -2918,7 +2943,9 @@ function ws_ai_proposed_line($state)
         return lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.');
     }
 
-    return lang('I propose it below. Nothing is changed until you press Apply under it.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
+
+    return ws_ai_proposal_said($state);
 }
 
 /**
@@ -4110,7 +4137,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     $errors = array();
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
         $action = 'update';
     }
 
@@ -4227,7 +4254,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true) && !(in_array($action, array('ship', 'waybill'), true) && ($field === ''))) {
+    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true) && !(in_array($action, array('ship', 'waybill', 'label'), true) && ($field === ''))) {
         $known = ' A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
             return ws_change_field_called($type, $key);
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
@@ -4610,6 +4637,7 @@ function ws_ai_type_scope($type)
         'erp_account'    => 'erp:read',
         'invoice'        => 'erp:read',
         'waybill'        => 'erp:read',
+        'label'          => 'orders:read',
         'receipt'        => 'erp_cash:read',
         'edoc'           => 'erp:read',
         'erp_quote'      => 'erp:read',
@@ -5152,7 +5180,8 @@ function ws_ai_changes_guide($asker, $channel_id)
         // Marked as shipped: View Order's button, with its own fields.
         if (($key === 'order') && !empty($type['ship'])) {
             $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one'
-                . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose; no e-Delivery Note is sent from here, so propose the paper one';
+                . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose; no e-Delivery Note is sent from here, so propose the paper one'
+                . '. label buys the shipping label of one address, which the service may charge for: with several addresses and none named, ask the person which with address_id; never choose it yourself. With status cancelled, restock (true when left out) and restock_sent (false when left out) put the units not sent and the sent ones back to stock';
         }
 
         // Added whole: the rows are one field, given at once.
@@ -6445,7 +6474,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
@@ -6630,7 +6659,7 @@ function ws_ai_tool_groups()
         'change' => array(
             'tools' => array('propose_change', 'propose_bulk_change', 'match_product_pictures'),
             'about' => 'propose a change to records',
-            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over', 'irsaliye', 'iade', 'waybill', 'delivery note', 'return'),
+            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over', 'irsaliye', 'iade', 'waybill', 'delivery note', 'return', 'etiket', 'label'),
         ),
         'task' => array(
             'tools' => array('propose_task', 'add_task_note', 'propose_bulk_change'),
@@ -7361,7 +7390,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');
             }
 
-            if ($type === 'order') {
+            if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
                 $present = ws_change_order_now_added($present, $asker, $type, (int) ($args['id'] ?? 0), (array) (ws_ai_app()['scopes'] ?? array()));
             }

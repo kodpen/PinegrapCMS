@@ -282,7 +282,7 @@ function ws_ai_content_folder_refusal($action, $record, $values, $system, $conte
         }
 
         if (in_array((int) $values['parent_id'], $system, true)) {
-            return lang('A folder in the recycle bin cannot be used here.');
+            return lang('A folder in the Recycle Bin cannot be used here.');
         }
     }
 
@@ -836,7 +836,7 @@ function ws_change_write_short_link($viewer, $action, $record, $values)
             db("DELETE FROM recycle_bin WHERE (item_type = 'short_link') AND (item_id = '" . $id . "')");
             db("INSERT INTO recycle_bin (item_type, item_id, original_parent_id, deleted_at, deleted_by)
                 VALUES ('short_link', '" . $id . "', '0', UNIX_TIMESTAMP(), '" . $user_id . "')");
-            ws_change_log(lang(array('string' => 'Short link ({var:1}) was moved to the recycle bin in the Workspace.', 'vars' => array((string) $record['name']))));
+            ws_change_log(lang(array('string' => 'Short link ({var:1}) was moved to the Recycle Bin in the Workspace.', 'vars' => array((string) $record['name']))));
 
             return array('ok' => true, 'error' => '', 'id' => $id, 'binned' => true);
         }
@@ -919,6 +919,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
         }
 
         ws_change_log(lang(array('string' => 'Folder ({var:1}) was created in the Workspace.', 'vars' => array($name))));
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
 
         return array('ok' => true, 'error' => '', 'id' => $id);
     }
@@ -952,6 +953,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     if (isset($values['name'])) {
         db("UPDATE folder SET folder_name = '" . e(trim((string) $values['name'])) . "', folder_timestamp = UNIX_TIMESTAMP(), folder_user = '" . $user_id . "'
             WHERE folder_id = '" . $id . "'");
+        pg_tr_owner_auto_saved('gallery_album', $id, $user_id);
     }
 
     ws_change_log(lang(array('string' => 'Folder ({var:1}) was modified in the Workspace.', 'vars' => array(trim((string) ($values['name'] ?? $record['folder_name']))))));

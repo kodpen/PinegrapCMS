@@ -137,7 +137,9 @@ function ws_change_chain_marks($row, $types)
     );
     $keys = (array) ($types[$type]['marks'][$action] ?? array());
 
-    if (ws_change_row_tier($row, $types) === WS_TIER_IRREVERSIBLE) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+    if (ws_change_no_way_back($row, $types)) {
         $keys[] = 'lasting';
     }
 
@@ -447,6 +449,11 @@ function ws_change_chain_does($step)
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
         $words = ws_order_document_done_words();
+    }
+
+    // Several moves of one return would all read "changed".
+    if ((string) $step['record_type'] === 'return') {
+        return ws_change_chain_moved_to($step);
     }
 
     return $words[(string) $step['action']] ?? lang('changed');

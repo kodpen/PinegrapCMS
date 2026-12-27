@@ -12,11 +12,10 @@ module: designer_ai_browser
 - `pg_design_ai_proposal_present()` gives `browser` (`pg_design_ai_browser_present()`): green "Checked in the browser · 14 clicks, no errors", amber "Checked in the browser · 2 things to look at" with up to six lines (a failed try, the Console's first error with its place, a file that did not load, what is wider than the phone, the time limit), or amber "Not tried in a browser" on an open page proposal nobody checked. Nothing on a shared component's proposal or a closed one never checked.
 - `drawBrowser()` in `designer_ai.js`, under the server's line; while it runs, "Checking in the browser · 3 of 12" with a turning mark (`.sd-ai-check-run`).
 - Not tried and its page on the canvas (board C4): "Check it now" is the filled button, Apply quiet beside it; once checked Apply is the filled one again.
-- A request that ends while the Studio watches it (the poll sees waiting turn to answered) has its proposals for the canvas's page checked at once (`checkAll()`). A proposal found when the Studio opens waits for "Check it now".
+- A request that ends while the Studio watches it (the poll sees waiting turn to answered) has its proposals for the canvas's page checked at once (`checkAll()`). A proposal found when the Studio opens waits for "Check it now". One the browser checked before the answer has its result already and is not run again (`designer/studio-assistant-check-in-request.md`).
 
 ## What is left for a later step?
 - The assistant giving its own steps: the runner takes them, but no tool or API field passes them yet.
-- Pinegrap AI reading the result inside the same request: it waits the way SA9's Console line does, held on `held_until` while the loop goes on (`workspace/agent-browser-wait.md`), not built yet.
 - Board C1's "Check this page" with its two lists, board B4's set head "2 pages not tried in a browser", other pages of a set (only the canvas's page is checked).
 
 ## Where are the tests?

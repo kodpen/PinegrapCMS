@@ -149,6 +149,9 @@ function workspace_record_kinds_test_lists()
 	// customer and frees or takes its slot (pg_booking_changed()).
 	$tag_only['booking'] = 'a booking is changed on the staff agenda (edit_booking.php), where a status move mails the customer and frees or takes its slot: no kind of ws_change_types() writes it';
 
+	// A label is bought and cancelled as its order's change (change_order_label.php).
+	$tag_only['label'] = 'a shipping label is made through its order (action label) and cancelled on the order screen: no kind of ws_change_types() writes it';
+
 	$records = array();
 
 	foreach (ws_ref_types($all) as $kind => $info) {
@@ -243,7 +246,7 @@ function workspace_record_kinds_test_lists()
 		'events' => array(
 			'where'  => 'an event of ws_events_catalog() in includes/workspace/watch.php',
 			'kinds'  => array_values(array_unique(workspace_record_kinds_test_events())),
-			'except' => array_fill_keys(array('product_group', 'offer', 'erp_account', 'waybill', 'file'),
+			'except' => array_fill_keys(array('product_group', 'offer', 'erp_account', 'waybill', 'label', 'file'),
 				'no event a scheduled action starts on is about it'),
 			'others' => array('task', 'channel', 'approval'),
 		),
@@ -273,7 +276,7 @@ function workspace_record_kinds_test_lists()
 		'customers' => array(
 			'where'  => 'ws_customer_types() in includes/workspace/customer.php',
 			'kinds'  => ws_customer_types(),
-			'except' => array_fill_keys(array('order', 'product', 'product_group', 'offer', 'cart_quote', 'invoice', 'waybill', 'receipt', 'edoc', 'erp_quote', 'form', 'calendar_event', 'booking', 'file', 'page'),
+			'except' => array_fill_keys(array('order', 'product', 'product_group', 'offer', 'cart_quote', 'invoice', 'waybill', 'label', 'receipt', 'edoc', 'erp_quote', 'form', 'calendar_event', 'booking', 'file', 'page'),
 				'a record about a customer, not one: a customer is a contact, a user or a current account'),
 			'others' => array(),
 		),
@@ -282,6 +285,7 @@ function workspace_record_kinds_test_lists()
 			'kinds'  => workspace_record_kinds_test_screen_kinds(),
 			'except' => array(
 				'file' => 'the file manager draws no Workspace button',
+				'label' => 'a label is a document with no screen; its order\'s screen has the button',
 				'page' => 'the page screens draw no Workspace button',
 			),
 			'others' => array(),

@@ -164,7 +164,7 @@ function test_assistant_cards_bulk_change_card()
 	pg_assert_contains("'step' => 'ws_ai_bulk_step'", pg_test_function_source('ws_talk_decide_actions'));
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askQuestion(data.confirm, words)', $script, 'Apply asks with the look\'s confirm');
+	pg_assert_contains('askQuestion(data.confirm, words, data.yes)', $script, 'Apply asks with the look\'s confirm');
 	pg_assert_contains('decide(data.id, "step")', $script, 'the card carries the work on');
 }
 
@@ -278,7 +278,7 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
-	pg_assert_contains('askApply(words, bulk.apply, list)', $cards, 'Apply all asks first, with the cards whose switch it would leave behind');
+	pg_assert_contains('askApply(words, bulk, list)', $cards, 'Apply all asks first, with the cards whose switch it would leave behind');
 	pg_assert_contains('run("dismiss");', $cards, 'Dismiss all does not');
 	pg_assert_contains('busy(true);', $cards, 'every button is off while it runs');
 	pg_assert_contains('message_id: messageId, all: 1', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js'));

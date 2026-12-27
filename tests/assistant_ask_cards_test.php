@@ -160,7 +160,7 @@ var tell = function (node) {
 		last: foot ? node.children[node.children.length - 1] === foot : null,
 		ranks: foot ? foot.children.map(function (one) { return has(one, "pg-button-fill") ? "yes" : (has(one, "pg-assistant-card-dismiss") ? "no" : (has(one, "pg-button-quiet") ? "other" : "?")); }) : [],
 		words: foot ? foot.children.map(function (one) { return one.textContent; }) : [],
-		line: (node.find("pg-assistant-card-done") || {}).textContent
+		line: ((node.find("pg-assistant-card-done") || {}).textContent || "").replace(/\u00A0/g, " ")
 	};
 };
 var out = {kinds: window.pgAssistantAsk.kinds, ask: {}, done: {}};
@@ -299,15 +299,15 @@ function test_assistant_ask_cards_say_what_a_yes_does()
 	pg_assert_same('Gone for good.', ws_talk_change_does(array('type' => 'product', 'action' => 'delete', 'warning' => 'Gone for good.')));
 	pg_assert_same('Changes the whole site.', ws_talk_change_does(array('type' => 'setting', 'action' => 'update')));
 	pg_assert_contains('cannot be undone', ws_talk_change_does(array('type' => 'mcp_call', 'action' => 'call')));
-	pg_assert_same('Deletes these 4 records at once.', ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('total' => 4, 'delete' => true))));
+	pg_assert_same('Deletes these 4 records for good.', ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('total' => 4, 'delete' => true))));
 
 	// One record is spoken of as one.
-	foreach (array('Deletes this record.' => array('delete' => true), 'Adds this new record.' => array('create' => true), 'Writes the new values to this record.' => array(), 'Does this to the record.' => array('work' => true, 'open' => 1, 'total' => 3)) as $words => $bulk) {
+	foreach (array('Deletes this record for good.' => array('delete' => true), 'Adds this new record.' => array('create' => true), 'Writes the new values to this record.' => array(), 'Does this to the record.' => array('work' => true, 'open' => 1, 'total' => 3)) as $words => $bulk) {
 		pg_assert_same($words, ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => $bulk + array('total' => 1))));
 	}
 
 	$source = pg_test_function_source('ws_changes_map');
-	pg_assert_contains("'lasting'      => \$pending && (ws_change_row_tier(\$row, \$types) === WS_TIER_IRREVERSIBLE)", $source);
+	pg_assert_contains("'lasting'      => \$pending && ws_change_no_way_back(\$row, \$types)", $source);
 }
 
 // Decided by whom and when, as far as it is known.

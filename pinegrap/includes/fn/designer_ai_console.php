@@ -407,7 +407,8 @@ function pg_design_ai_wait_of($state)
  *
  * @param array  $state
  * @param string $call_id
- * @param array  $wait  kind, line, why
+ * @param array  $wait  kind (console, or check: design_look_browser.php),
+ *                      line, why, seconds
  * @param int    $now
  * @return array
  */
@@ -419,7 +420,7 @@ function pg_design_ai_wait_start($state, $call_id, $wait, $now)
         'kind'  => (string) ($wait['kind'] ?? 'console'),
         'line'  => (string) ($wait['line'] ?? ''),
         'why'   => (string) ($wait['why'] ?? ''),
-        'until' => (int) $now + PG_DESIGN_AI_WAIT_SECONDS,
+        'until' => (int) $now + (int) ($wait['seconds'] ?? PG_DESIGN_AI_WAIT_SECONDS),
     );
 
     return $state;
@@ -565,6 +566,14 @@ function pg_design_ai_wait_step($row, &$state)
 
     if ($due === 'expired') {
         $wait = pg_design_ai_wait_of($state);
+
+        if ((string) $wait['kind'] === 'check') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+            $state = ws_design_browser_got($state, 'timeout', null);
+
+            return 'go';
+        }
+
         $state = pg_design_ai_wait_answer($state, $wait['id'], ws_ai_tool_message(pg_design_ai_wait_call($wait), pg_design_ai_console_result_tool('timeout')));
         pg_design_ai_work_console($row, $wait, 'timeout', array());
     }
@@ -627,9 +636,10 @@ function pg_design_ai_work_console($row, $wait, $outcome, $rows)
  * @param array      $user
  * @param string     $call_id the wait's own id, as the Studio was given it
  * @param int        $now
+ * @param string     $kind the kind of wait that is answered
  * @return string '' when taken, else why not (gone | not_yours | not_waiting)
  */
-function pg_design_ai_console_answer_check($row, $user, $call_id, $now)
+function pg_design_ai_console_answer_check($row, $user, $call_id, $now, $kind = 'console')
 {
     if (!is_array($row) || !pg_design_ai_is_design_request($row) || !pg_design_ai_in_steps($row['agent'] ?? '')) {
         return 'gone';
@@ -642,7 +652,7 @@ function pg_design_ai_console_answer_check($row, $user, $call_id, $now)
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
     $wait = pg_design_ai_wait_of($state);
 
-    if (((string) $row['status'] !== 'running') || !$wait || ((string) $wait['id'] !== (string) $call_id) || ((int) $wait['until'] <= (int) $now)) {
+    if (((string) $row['status'] !== 'running') || !$wait || ((string) $wait['id'] !== (string) $call_id) || ((string) $wait['kind'] !== $kind) || ((int) $wait['until'] <= (int) $now)) {
         return 'not_waiting';
     }
 
@@ -685,18 +695,34 @@ function pg_design_ai_console_answer($user, $request_id, $call_id, $outcome, $ro
     $state = json_decode((string) $row['ai_state'], true);
     $wait = pg_design_ai_wait_of($state);
     $state = pg_design_ai_wait_answer($state, (string) $call_id, ws_ai_tool_message((string) pg_design_ai_wait_call($wait), pg_design_ai_console_result_tool($outcome, $rows)));
-    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
 
-    db("UPDATE ws_ai_requests SET ai_state = '" . e((string) json_encode($state, $flags)) . "', held_until = 0, claimed_at = '" . $now . "'
-        WHERE id = '" . (int) $row['id'] . "' AND status = 'running' AND ai_state = '" . e((string) $row['ai_state']) . "'");
-
-    if (mysqli_affected_rows(db::$con) < 1) {
+    if (!pg_design_ai_wait_write($row, $state, $now)) {
         return array('ok' => false, 'error' => pg_design_ai_console_late_text($outcome));
     }
 
     pg_design_ai_work_console($row, $wait, $outcome, $rows);
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * Writes the state an answered wait leaves and ends the hold, unless the
+ * request moved on since it was read.
+ *
+ * @param array $row   the request as it was read
+ * @param array $state
+ * @param int   $now
+ * @return bool written
+ */
+function pg_design_ai_wait_write($row, $state, $now)
+{
+    $now = (int) $now;
+    $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | (defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined()
+
+    db("UPDATE ws_ai_requests SET ai_state = '" . e((string) json_encode($state, $flags)) . "', held_until = 0, claimed_at = '" . $now . "'
+        WHERE id = '" . (int) $row['id'] . "' AND status = 'running' AND ai_state = '" . e((string) $row['ai_state']) . "'");
+
+    return mysqli_affected_rows(db::$con) > 0;
 }
 
 /**

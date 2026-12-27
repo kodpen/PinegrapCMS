@@ -763,7 +763,7 @@ function api_folder_destination_or_fail($folder_id, $field) {
 
 	if (in_array($folder_id, api_folder_bin_ids(), true)) {
 
-		api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), $field);
+		api_fail_validation(lang('A folder in the Recycle Bin cannot be used here.'), $field);
 
 	}
 
@@ -857,6 +857,8 @@ function api_folders_create($params) {
 		'vars'   => array($name, $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	pg_tr_owner_auto_saved('gallery_album', $id, (int)$app['owner']['id']);
+
 	api_folder_answer($id, 201);
 
 }
@@ -923,7 +925,7 @@ function api_folders_update($params) {
 
 	if ($system) {
 
-		api_fail(409, 'system_folder_protected', lang('The recycle bin and the drafts folder are kept by their own screens and are not changed through the API.'));
+		api_fail(409, 'system_folder_protected', lang('The Recycle Bin and the drafts folder are kept by their own screens and are not changed through the API.'));
 
 	}
 
@@ -1106,6 +1108,12 @@ function api_folders_update($params) {
 		'vars'   => array($row['folder_name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	if (isset($params['name'])) {
+
+		pg_tr_owner_auto_saved('gallery_album', $id, (int)$app['owner']['id']);
+
+	}
+
 	api_folder_answer($id);
 
 }
@@ -1126,7 +1134,7 @@ function api_folders_delete($params) {
 
 	if (($id === api_folder_drafts_id()) || in_array($id, api_folder_bin_ids(), true)) {
 
-		api_fail(409, 'system_folder_protected', lang('The recycle bin and the drafts folder are kept by their own screens and are not changed through the API.'));
+		api_fail(409, 'system_folder_protected', lang('The Recycle Bin and the drafts folder are kept by their own screens and are not changed through the API.'));
 
 	}
 

@@ -35,4 +35,4 @@ module: widgets_photo_gallery
 ## What is left out?
 - The page's `number_of_columns` and `thumbnail_max_size` (the starter's grid is the designer's), the classic script viewer and image edit buttons. A layout file converts (LE8a). No PHP default tree, only the JS starter.
 
-Related: docs/memory/designer/photo-gallery-classic-page.md
+Related: docs/memory/designer/photo-gallery-classic-page.md, [[content-translation-photo-gallery]]

@@ -433,6 +433,7 @@
 - decisions-made-product-408.md: Decisions made, product part 408 (2026-12-26): an agent sets its own door after the security test; no person in a dump; share links stopped all at once, an application's lasts a day
 - decisions-made-product-409.md: Decisions made, product part 409 (2026-12-27): the Site keeper (one a site, one permission, the site's allowance, its wakes, what it must have); an answer waits for the request's files
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
+- decisions-made-product-410.md: Decisions made, product part 410 (2026-12-27): where the Site keeper is offered, an outside keeper and deletions, whose allowance asked work spends, the digest as a duty, a site's Content rules
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design

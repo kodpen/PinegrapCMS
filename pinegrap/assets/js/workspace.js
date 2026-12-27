@@ -9857,7 +9857,7 @@
     function hashKinds(types) {
         var order = [
             ['message', 'violet'], ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
-            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'],
+            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'], ['label', 'teal'],
             ['product', 'amber'], ['product_group', 'amber'],
             ['contact', 'blue'], ['user_account', 'blue'], ['erp_account', 'blue'],
             ['invoice', 'rose'], ['waybill', 'rose'], ['receipt', 'rose'], ['edoc', 'rose'],
@@ -24612,6 +24612,18 @@
                         done.appendChild(see);
                     }
 
+                    // The document it made, by its name to who may open it.
+                    if (change.made) {
+                        var made = el(change.made.url ? 'a' : 'span', '', change.made.text);
+
+                        if (change.made.url) {
+                            made.href = change.made.url;
+                        }
+
+                        done.appendChild(document.createTextNode((change.flow_id || change.decision_id) ? '\u00A0· ' : ''));
+                        done.appendChild(made);
+                    }
+
                     card.appendChild(done);
 
                     (change.chosen || []).forEach(function (line) {
@@ -29334,7 +29346,7 @@
             head.appendChild(document.createTextNode(card.only_you));
             box.appendChild(head);
             box.appendChild(el('div', 'ws-talk-ask-question', card.question));
-            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.waits));
+            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.memory + ' ' + card.waits));
             foot.appendChild(yes);
             foot.appendChild(no);
             foot.appendChild(el('span', 'ws-talk-ask-once', card.once));
