@@ -179,7 +179,7 @@ function ws_api_claude_wider_stop($route, $params, $place)
     $readers = ws_api_claude_wider_readers($place, (int) $place['asker'], $target);
 
     if ($readers === 'outside') {
-        api_fail(403, 'outside_the_team', lang('Somebody outside the team reads that place, so a person has to put this there: say so to the person who asked.'));
+        api_fail(403, 'outside_the_team', lang('Somebody outside the team reads that place, so only a person puts this there: propose it as channel_message in changes of your answer.'));
     }
 
     if ($readers === '') {

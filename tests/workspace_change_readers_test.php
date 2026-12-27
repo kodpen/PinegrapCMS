@@ -245,7 +245,7 @@ function test_workspace_change_readers_bulk_kinds()
 // record of a folder is read by whoever reaches that place.
 function test_workspace_change_readers_place_of_the_record()
 {
-	foreach (array('mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word', 'task', 'task_note', 'task_file', 'task_copy',
+	foreach (array('mail_reply', 'channel', 'channel_file', 'channel_note', 'channel_message', 'memory', 'note_word', 'task', 'task_note', 'task_file', 'task_copy',
 		'task_item', 'task_repeat', 'task_handover', 'task_timer') as $type) {
 		pg_assert_false(workspace_change_readers_test_sees($type, 6), $type . ' that names no place');
 		pg_assert_true(workspace_change_readers_test_sees($type, 5), $type . ' for the person who asked');

@@ -851,7 +851,7 @@ function test_page_cache_ws_change_dirties()
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
 		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
-		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
+		'note_keep', 'note_copy', 'channel_note', 'channel_message', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
 		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval', 'memory_record',
 		'board_column', 'board_statuses', 'board_field', 'board_import',
 		'glossary_term', 'translation_update', 'group_members');

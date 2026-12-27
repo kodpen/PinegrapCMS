@@ -163,7 +163,7 @@ function test_site_content_rules_every_kind_placed()
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
 		'memory', 'memory_record', 'mail_reply', 'mail_state', 'channel_file', 'message_file', 'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover',
 		'task_time', 'task_timer', 'board_column', 'board_statuses', 'board_field', 'board_import', 'message_mark', 'message_task', 'approval', 'note_keep', 'note_copy',
-		'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan');
+		'channel_note', 'channel_message', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan');
 	$kinds = ws_content_rules_kinds();
 
 	pg_assert_same(array(), array_values(array_diff(array_keys($all), array_keys($kinds), $other)), 'a new kind goes into ws_content_rules_kinds() when a visitor reads what it writes, else into the list of this test');

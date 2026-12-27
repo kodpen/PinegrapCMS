@@ -180,3 +180,17 @@ function test_workspace_claude_wider_refused_told_and_done()
 	$send = pg_test_function_source('api_send');
 	pg_assert_true(strpos($send, 'ws_api_claude_wider_line(false)') > strpos($send, 'throw new ApiAnswerCaptured'), 'written when the write went through, not by a rehearsal');
 }
+
+// The card that carries such a write: a person presses it every time, at no
+// tier at once, and it says who will read it.
+function test_workspace_claude_wider_the_card()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
+	$source = pg_test_function_source('ws_ai_nk_kinds');
+	$kind = substr($source, (int) strpos($source, "\$kinds['channel_message']"));
+	pg_assert_contains("'person_only' => true", substr($kind, 0, 1400));
+	pg_assert_contains('ws_change_person_only($type, $types)', pg_test_function_source('ws_change_apply'), 'no tier, leave or job applies it');
+	pg_assert_false(ws_change_person_only('channel_message', array('channel_message' => array())), 'the mark is what is asked');
+	pg_assert_same('', ws_ai_nk_message_warning('channel_note', array()), 'another kind');
+	pg_assert_contains('propose it as channel_message', pg_test_function_source('ws_api_claude_wider_stop'));
+}
