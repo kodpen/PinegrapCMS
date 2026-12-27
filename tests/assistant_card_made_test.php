@@ -142,17 +142,21 @@ function test_assistant_card_made_on_the_line()
 	}
 
 	$dot = "\u{00A0}· ";
-	pg_assert_same(' Issue the Invoice · Order #1707 · ' . $cards[0]['line'] . $dot . 'Invoice SAT-12', $lines[0]['text']);
+	$line = function ($text) use ($dot) {
+		return str_replace(' · ', $dot, $text);
+	};
+	pg_assert_same($line(' Issue the Invoice · Order #1707 · ' . $cards[0]['line'] . $dot . 'Invoice SAT-12'), $lines[0]['text']);
 	pg_assert_same(array(array('Invoice SAT-12', '/edit_erp_invoice.php?id=7')), $lines[0]['links']);
-	pg_assert_same(' Issue the Delivery Note · Order #1707 · ' . $cards[1]['line'] . $dot . 'Delivery Note', $lines[1]['text']);
+	pg_assert_same($line(' Issue the Delivery Note · Order #1707 · ' . $cards[1]['line'] . $dot . 'Delivery Note'), $lines[1]['text']);
 	pg_assert_same(array(), $lines[1]['links'], 'no address for who may not open it');
-	pg_assert_same(' Order #1707 · ' . $cards[2]['line'] . $dot . 'Undo', $lines[2]['text'], 'an edit is told by its record');
-	pg_assert_same(' Issue the Invoice · Order #1707 · It is not possible.', $lines[3]['text']);
+	pg_assert_same($line(' Order #1707 · ' . $cards[2]['line'] . $dot . 'Undo'), $lines[2]['text'], 'an edit is told by its record');
+	pg_assert_same($line(' Issue the Invoice · Order #1707 · It is not possible.'), $lines[3]['text']);
 
 	// The icon, one part that wraps, the arrow: never a dot or a link of its
 	// own that could begin a line.
-	foreach ($lines as $line) {
-		pg_assert_same(array('i', 'span', 'button'), $line['parts']);
+	foreach ($lines as $one) {
+		pg_assert_same(array('i', 'span', 'button'), $one['parts']);
+		pg_assert_true(strpos($one['text'], ' · ') === false, 'a dot that could begin a line: ' . $one['text']);
 	}
 }
 

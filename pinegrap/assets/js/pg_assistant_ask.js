@@ -151,12 +151,12 @@
     function line(spec, look) {
         var decided = spec.decided;
         var node = el(look.lineTag || "p", look.line + (decided.trouble ? " is-trouble" : ""));
-        var text = el("span", "", (decided.name ? decided.name + " · " : "") + decided.text);
+        var text = el("span", "", ((decided.name ? decided.name + " · " : "") + decided.text).replace(/ · /g, "\u00A0· "));
 
         node.appendChild(icon(decided.icon));
         node.appendChild(document.createTextNode(" "));
-        // The ways run on in the sentence. The dot holds on to the word
-        // before it, so a way that begins a line begins it without one.
+        // The ways run on in the sentence. Every dot holds on to the word
+        // before it, so no line begins with one.
         (decided.ways || []).forEach(function (one) {
             text.appendChild(document.createTextNode("\u00A0· "));
             text.appendChild(one.quiet ? el("span", "", one.text) : control(one, look.way));

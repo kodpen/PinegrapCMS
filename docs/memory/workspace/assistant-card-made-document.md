@@ -17,6 +17,6 @@ description: The document an applied change made (invoice, delivery note, quote'
 
 ## How does the line wrap?
 - `line()` of `pg_assistant_ask.js`: icon, ONE span holding the sentence and its links, the arrow. The line itself never wraps, so the icon cannot stand alone above its sentence (#21853).
-- The dot before a link is held to the word before it by a no-break space: it may end a line, never begin one. A new way goes into the span, not beside it.
+- Every dot, in the sentence and before a link, is held to the word before it by a no-break space: it may end a line, never begin one. A new way goes into the span, not beside it.
 
 Test: `tests/assistant_card_made_test.php`.
