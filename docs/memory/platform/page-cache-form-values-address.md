@@ -12,6 +12,6 @@ module: page_cache_forms
 - A signed-in person's call empties no cache (`pg_page_cache_request_dirties()`).
 
 ## What is its limit?
-- Bucket `form_values`, 240 a minute an address (`WAF_FORM_VALUES_RATE_LIMIT`), never the sensitive allowance: a 429 without running it, no offence. `waf_rate_small_bucket()` is shared with the walk-in queue's read. Firewall off or in Monitor mode: no limit, as for any page.
+- Bucket `form_values`, 240 a minute an address (`WAF_FORM_VALUES_RATE_LIMIT`), never the sensitive or the general allowance (`waf_counted_alone()`): a 429 without running it, no offence. `waf_rate_small_bucket()` is shared with the walk-in queue's read. Firewall off or in Monitor mode: no limit, as for any page.
 
 Related: docs/memory/platform/page-cache-form-values.md, docs/memory/waf/waf-queue-status-bucket.md

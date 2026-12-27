@@ -183,7 +183,7 @@ function test_page_cache_forms_gate_order()
 	$apply = pg_test_function_source('pg_page_cache_apply');
 	$order = array(
 		"require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');", 'pg_page_cache_strip_token(', 'pg_page_cache_forms_taken(',
-		'pg_page_cache_decide(', 'return $content;', 'return $stripped;');
+		'pg_page_cache_decide(', 'return $content;', 'return pg_page_cache_back_inject($stripped);');
 	$at = -1;
 
 	foreach ($order as $line) {
@@ -321,6 +321,17 @@ function test_page_cache_forms_bucket()
 	pg_assert_same(240, WAF_FORM_VALUES_RATE_LIMIT);
 	pg_assert_same('pass', waf_beacon_bucket_answer(240, WAF_FORM_VALUES_RATE_LIMIT));
 	pg_assert_same('log', waf_beacon_bucket_answer(241, WAF_FORM_VALUES_RATE_LIMIT));
+
+	// Counted there alone: with the general allowance as well, half as many
+	// people behind one address could open a page and touch its form.
+	pg_assert_true(waf_counted_alone('form_values.php'));
+
+	foreach (array('page_view.php', 'catalog_detail.php', 'index.php', 'router.php', 'form_values.php.bak', '') as $script) {
+		pg_assert_false(waf_counted_alone($script), $script);
+	}
+
+	$global = pg_test_function_source('waf_handle_rate_global');
+	pg_assert_true(strpos($global, 'waf_counted_alone(waf_script_name())') < strpos($global, 'waf_rate_exceeded('));
 
 	$waf = pg_test_read_source(PG_FUNCTIONS_DIR . '/waf.php');
 	pg_assert_same(1, substr_count($waf, 'waf_handle_rate_form_values($ip, $blocking);'), 'asked once a request');
