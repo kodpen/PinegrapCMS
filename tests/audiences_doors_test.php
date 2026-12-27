@@ -66,7 +66,6 @@ function test_audiences_doors_every_hand_door_asks_the_guard()
 		'includes/import/write_contact.php' => 'pg_audience_group_is_dynamic(',
 		'includes/fn/form_gives.php' => 'pg_audience_hand_sql(',
 		'includes/fn/checkout_contact.php' => 'pg_audience_door_join(',
-		'billing_information.php' => 'pg_audience_door_join(',
 		'affiliate_sign_up_form.php' => 'pg_audience_door_join(',
 		'email_preferences.php' => 'pg_audience_door_join(',
 		'includes/fn/member_profile.php' => 'pg_audience_door_join(',

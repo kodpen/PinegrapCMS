@@ -278,11 +278,13 @@ function ws_api_requests_refs($viewer, $texts, $read, $people = array())
     // Such a key's queue holds requests of several places: a tag is named as
     // everybody may read it; the brief names the place's own.
     if (ws_api_asked_key() !== '') {
-        $viewer = array('answers_in' => ws_api_claude_unnamed_place()) + $viewer;
+        $viewer = array('answers_in' => ws_api_claude_open_place()) + $viewer;
     }
 
     // Read once for all the requests, by the same reader.
     if (isset($read['forwards_of'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $read['forwards'] = ws_api_message_forwards_map($viewer, $read['forwards_of']);
         unset($read['forwards_of']);
     }

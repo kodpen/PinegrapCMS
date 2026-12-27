@@ -48,6 +48,7 @@ function ws_assist_rd_types()
     return array(
         'review_date' => array(
             'label'   => lang('Review date of a page'),
+            'area'    => 'pages', 'hint' => 'a page\'s',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',
@@ -60,6 +61,7 @@ function ws_assist_rd_types()
         // checked, as the Content review screen lists none.
         'record_review_date' => array(
             'label'   => lang('Review date of a record'),
+            'area'    => 'forms',
             'right'   => 'forms',
             'tag'     => 'form',
             'table'   => 'forms',

@@ -170,7 +170,6 @@ function workspace_mail_room_hidden_test_readers()
 		// (assistant_talk_picture.php); the File Manager's send from it.
 		'includes/workspace/assistant_talk_picture.php::ws_talk_picture_named' => array('talk'),
 		'includes/workspace/library.php::ws_library_file'                  => array('talk'),
-		'includes/workspace/answer_readers.php::ws_ai_file_of_talk'         => array('talk'),
 		// The questions of a talk answered one after the other, and the
 		// requests asked in one, by the kind.
 		'includes/workspace/assistant_talk_ask.php::ws_talk_queue_free_sql' => array('talk'),
@@ -248,9 +247,6 @@ function workspace_mail_room_hidden_test_readers()
 		// A table whose channel_id names no public or private channel stays
 		// its maker's: the room is no home for a table.
 		'includes/workspace/wtables.php::ws_wtable_own_sql'                => array('kinds'),
-		// The File Manager drops the folders of the direct messages and
-		// talks the signed-in account is not one of the people of.
-		'view_folder_and_files_f.php::pg_explorer_direct_folders_hidden'   => array('own'),
 	);
 }
 

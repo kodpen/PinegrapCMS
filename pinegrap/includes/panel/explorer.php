@@ -82,9 +82,19 @@ function pg_panel_file_explorer($request, $action)
         $folder_table_view_type = 'list';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    $folder_hidden = ($explorer_catalog_request == false) && pg_folder_hidden($folder_id);
+
+    // The session never stays in a folder this person is not shown: a request
+    // that names it is refused, one that names none starts at the top.
+    if ($folder_hidden) {
+        $_SESSION['software']['explorer']['folder']['folder_id'] = $folder_id = '';
+        $folder_hidden = !empty($request['folder_id']);
+    }
+
     // A catalog request never carries a folder, so the folder the session
     // happens to have open is none of its business.
-    if (($explorer_catalog_request == false) && (check_view_access($folder_id) == false)) {
+    if (($explorer_catalog_request == false) && ($folder_hidden || (check_view_access($folder_id) == false))) {
         $response = array(
             'status' => 'error',
             'request' => $request['type'],
@@ -414,7 +424,7 @@ function pg_panel_file_explorer($request, $action)
                          FROM folder
                          LEFT JOIN style ON folder.folder_style = style.style_id
                          LEFT JOIN user ON folder.folder_user = user.user_id
-                         WHERE folder.folder_parent = ?
+                         WHERE folder.folder_parent = ?" . pg_folders_hidden_sql('folder.folder_id') . "
                          ORDER BY folder.folder_order, folder.folder_name";
                 $result = db_q($query, array((string) $parent_folder_id)) or output_error('Query failed.');
                 $output = '';
@@ -453,7 +463,7 @@ function pg_panel_file_explorer($request, $action)
                         $parent_folder_query = "SELECT
                         folder_id
                         FROM folder
-                        WHERE folder.folder_parent = ? OR folder.folder_id = ?";
+                        WHERE (folder.folder_parent = ? OR folder.folder_id = ?)" . pg_folders_hidden_sql('folder.folder_id');
                         $parent_folder_result = db_q($parent_folder_query, array((string) $folder["folder_id"], (string) $folder["folder_id"])) or output_error('Query failed.');
                         while ($parent_folder = mysqli_fetch_assoc($parent_folder_result)) {
 

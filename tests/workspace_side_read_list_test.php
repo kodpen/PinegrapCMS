@@ -37,7 +37,11 @@ function side_read_site($count, &$calls, $slid = false)
 		$calls[] = $name . ' ' . ($args['cursor'] ?? ($args['id'] ?? ''));
 
 		if ($name === 'read_record') {
-			return array('tag' => '<#product:' . $args['id'] . '>', 'fields' => array('name' => 'P' . $args['id'], 'full_description' => '<p>Text of <b>' . $args['id'] . '</b></p>' . str_repeat('long ', 200)));
+			return array('tag' => '<#product:' . $args['id'] . '>', 'fields' => array('name' => 'P' . $args['id'], 'full_description' => '<p>Text of <b>' . $args['id'] . '</b></p>' . str_repeat('long ', 200)), 'note' => 'fields holds the fields a change card can set.');
+		}
+
+		if (isset($args['id'])) {
+			return array('read' => array('id' => $args['id'], 'name' => 'P' . $args['id'], 'empty' => null, 'parts' => array()));
 		}
 
 		$from = (int) ($args['cursor'] ?? 0);
@@ -61,7 +65,9 @@ function test_a_list_first_tells_its_fields()
 	$told = ws_side_read_list_open(side_read_site(123, $calls), $aside, array(), 'read_site', array('kind' => 'products'), time() + 60);
 	pg_assert_same(array('id', 'name', 'price', 'stock.quantity'), array_keys($told['fields']), 'an amount once, in words');
 	pg_assert_same(array('stock.note', 'empty'), $told['never_filled']);
-	pg_assert_contains('full_description', $told['more_fields'], 'what only the record has');
+	pg_assert_same('full_description', $told['more_fields'], 'what comes when it is named, and not the words about the record');
+	pg_assert_same('parts: read_site with its id', $told['only_in_the_single_record']);
+	pg_assert_contains('from more_fields too', $told['now']);
 	pg_assert_same('123', $told['in_all']);
 	pg_assert_true(!isset($aside['list']), 'nothing is on the way yet');
 
@@ -71,6 +77,8 @@ function test_a_list_first_tells_its_fields()
 	// A list that fits is given at once and counted.
 	$told = ws_side_read_list_open(side_read_site(9, $calls), $aside, array(), 'read_site', array('kind' => 'products'), time() + 60);
 	pg_assert_same(9, count($told['rows']));
+	pg_assert_same('full_description: call this list again with these in fields', $told['more_fields']);
+	pg_assert_true(!isset($told['rows'][0]['price_minor']), 'an amount once');
 	pg_assert_same(9, count($aside['read']['products']));
 }
 
@@ -261,14 +269,14 @@ function test_the_reader_has_no_cursor_and_its_own_note_tool()
  *
  * @return array|null null when PHP cannot be started again
  */
-function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false)
+function side_read_scripted($question, $turns, $asides = 1, $count = 121, $no_total = false, $guest = false)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
 	}
 
 	$lines = array();
-	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total)));
+	$run = base64_encode((string) json_encode(array('question' => $question, 'turns' => $turns, 'asides' => $asides, 'count' => $count, 'no_total' => $no_total, 'guest' => $guest)));
 	exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr ' . escapeshellarg(__DIR__ . '/helpers/side_read_run.php') . ' ' . $run . ' 2>&1', $lines);
 	$got = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($got), 'the script ran: ' . (is_array($got) ? '' : implode("\n", array_slice($lines, 0, 8))));
@@ -305,7 +313,9 @@ function test_a_list_is_gone_through_again_for_fields_not_read_yet()
 	if (!$got) { return; }
 
 	pg_assert_same('full_description, details, meta_description, meta_keywords, short_description', $got['told'][0]['the_question_names'] ?? '', 'the sheet points to them');
-	pg_assert_same('First call note_found for what you have.', $got['told'][3]['error']);
+	pg_assert_contains('First call note_found for what you have.', $got['told'][3]['error']);
+	pg_assert_contains('call the list again with the fields you still need', $got['told'][3]['error'], 'and what comes then');
+	pg_assert_contains('for other fields call the list again', $got['told'][2]['now'], 'the last rows');
 	pg_assert_same('All 121 products were looked at. Read of each: short_description, nothing else.', $got['told'][4]['done']);
 
 	// The second pass, its fields written as JSON text.
@@ -466,4 +476,205 @@ function test_fields_after_the_twelfth_are_told_and_read_in_a_second_pass()
 	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
 	pg_assert_true(!isset($done['not_read_yet']));
 	pg_assert_contains('You went through this list already', $open()['error']);
+}
+
+// A site of so many orders, each sent to an address without a postal code, the
+// second one nowhere; $guest: somebody outside the team reads the answer.
+function side_read_orders($count, &$asked, $guest = false)
+{
+	return function ($name, $args) use ($count, &$asked, $guest) {
+		$asked[] = array($name) + $args;
+
+		if ($name === 'read_record') {
+			return array('tag' => '<#order:' . $args['id'] . '>', 'fields' => array('po_number' => ''), 'total' => '$1.50');
+		}
+
+		if (isset($args['id'])) {
+			return array('read' => array('id' => $args['id'], 'order_number' => '9', 'items' => array(), 'shipments' => array()));
+		}
+
+		$rows = array();
+		$from = (int) ($args['cursor'] ?? 0);
+		$to = min($count, $from + $args['limit']);
+
+		for ($i = $from; $i < $to; $i++) {
+			$row = array('id' => 900 - $i, 'order_number' => (string) (5000 - $i), 'status' => 'complete', 'totals' => array('total' => '$1.50'), 'placed_at' => '2026-12-01', 'placed_at_unix' => 1790000000);
+
+			if (!$guest) {
+				$row['billing_address'] = array('city' => 'Izmir', 'zip' => '35000');
+				$row += in_array('delivery_addresses', explode(',', (string) ($args['fields'] ?? '')), true)
+					? array('delivery_addresses' => ($i === 1) ? array() : array(array('id' => 7, 'line_1' => 'Secret Lane 5', 'line_2' => '', 'district' => 'Konak', 'city' => 'Izmir', 'state' => '', 'zip' => '', 'country' => 'TR'))) : array();
+			}
+
+			$rows[] = $row;
+		}
+
+		return array('read' => array('data' => $rows, 'next_cursor' => ($to < $count) ? (string) $to : ''), 'total' => $count) + ($guest ? array('note' => WS_SIDE_READ_OUTSIDE) : array());
+	};
+}
+
+function test_a_list_of_orders_brings_the_delivery_address_when_it_is_named()
+{
+	$asked = array();
+	$read = side_read_orders(60, $asked);
+	$aside = array('messages' => array());
+	$open = function ($args) use ($read, &$aside) {
+		return ws_side_read_list_open($read, $aside, array(), 'read_site', $args + array('kind' => 'orders'), time() + 60);
+	};
+
+	$told = $open(array());
+	pg_assert_same('filled in 49 of 50, each with line_1, district, city, state, zip, country', $told['fields']['delivery_addresses'], 'its parts by name');
+	pg_assert_same(false, strpos(json_encode($told), 'Secret Lane'), 'no address in the sheet');
+	pg_assert_same('items, shipments: read_site with its id', $told['only_in_the_single_record']);
+	pg_assert_same('po_number', $told['more_fields'], 'not a total the list has');
+	pg_assert_true(!isset($told['fields']['placed_at_unix']));
+
+	// Named by a part of it too; every page is asked for it, no record is opened.
+	$asked = array();
+	$told = $open(array('limit' => 55, 'fields' => 'delivery_addresses.zip'));
+	pg_assert_same(array('line_1' => 'Secret Lane 5', 'district' => 'Konak', 'city' => 'Izmir', 'state' => '', 'zip' => '', 'country' => 'TR'), $told['rows'][0]['delivery_addresses'], 'the missing part is there and empty');
+	pg_assert_contains('sent nowhere', $told['rows'][1]['delivery_addresses']);
+	pg_assert_same(55, count($told['rows']));
+	pg_assert_contains('never the address itself', $told['now']);
+	pg_assert_same(array('delivery_addresses'), array_values(array_unique(array_column($asked, 'fields'))));
+	pg_assert_same(array('read_site'), array_values(array_unique(array_column($asked, 0))));
+
+	// The rows are put away; the ids stay, the addresses do not.
+	ws_side_read_table_at($aside);
+	$aside['messages'][] = array('role' => 'tool', 'content' => json_encode($told));
+	$done = ws_side_read_noted($read, $aside, array('found' => array(array('id' => '900', 'note' => 'postal code missing'))), 5, time() + 60);
+	pg_assert_same('900 to 846', $done['ids_to_open_one']);
+	pg_assert_same(false, strpos(json_encode($aside), 'Secret Lane'));
+	$end = ws_side_read_told('One order has no postal code.', '', array('orders' => 55), false, $aside);
+	pg_assert_contains('- 900 (5000): postal code missing', $end);
+	pg_assert_contains('Read of each: delivery_addresses, nothing else.', $end);
+	pg_assert_contains('Their ids: 900 to 846', ws_side_read_folded(array('messages' => array(array(), array())) + $aside)['messages'][2]['content']);
+
+	// Other fields: the list is not asked for the addresses, nor told how to note them.
+	$asked = array();
+	$aside = array('messages' => array());
+	$told = $open(array('fields' => array('totals.total')));
+	pg_assert_same(false, strpos($told['now'], 'address'));
+	pg_assert_same(1, count(array_column($asked, 'fields')), 'the first page alone, for the sheet');
+
+	// A few orders come at once, without the addresses but with their name.
+	$asked = array();
+	$few = side_read_orders(3, $asked);
+	$aside = array('messages' => array());
+	$told = ws_side_read_list_open($few, $aside, array(), 'read_site', array('kind' => 'orders', 'status' => 'complete'), time() + 60);
+	pg_assert_same(3, count($told['rows'] ?? array()));
+	pg_assert_true(!isset($told['rows'][0]['delivery_addresses']));
+	pg_assert_contains('delivery_addresses, po_number: call this list again', $told['more_fields']);
+}
+
+function test_a_guests_side_read_says_that_an_address_is_kept_and_not_given()
+{
+	$asked = array();
+	$aside = array('messages' => array());
+	$told = ws_side_read_list_open(side_read_orders(60, $asked, true), $aside, array(), 'read_site', array('kind' => 'orders', 'fields' => array('delivery_addresses', 'billing_address.zip', 'colour')), time() + 60);
+	pg_assert_same('colour', $told['no_such_field']);
+	pg_assert_same('delivery_addresses, billing_address.zip', $told['not_given_here']);
+	pg_assert_contains('kept by the site but not given here', $told['note']);
+	pg_assert_true(!isset($told['fields']['delivery_addresses']));
+	pg_assert_same('(not given here)', ws_side_read_addresses(null));
+
+	// The words for who writes the answer reach the request, not the reader.
+	$got = side_read_scripted('Which have no price?', array(array(array('read_site', array('kind' => 'products', 'fields' => array('price')))), array(array('note_found', array('found' => array()))), 'None.'), 1, 20, false, true);
+
+	if (!$got) { return; }
+
+	pg_assert_contains('kept by the site but not given here', $got['told'][0]['note']);
+	pg_assert_same(false, strpos(json_encode($got['told']), 'End the answer'));
+	pg_assert_contains('Somebody outside the team reads this answer', $got['messages'][0]);
+	pg_assert_contains('End the answer with this sentence: "In our own talk."', $got['messages'][0]);
+}
+
+function test_the_ids_of_a_list_are_told_in_runs()
+{
+	$ids = function ($ids, $looked = null) {
+		return ws_side_read_ids_told(array('ids' => array_fill_keys($ids, ''), 'looked' => $looked ?? count($ids)));
+	};
+	pg_assert_same('9 to 7, 5, 3 to 4', $ids(array(9, 8, 7, 5, 3, 4)));
+	pg_assert_same('5, 3 to 4', $ids(array(9, 8, 7, 5, 3, 4), 3), 'only those looked at');
+	pg_assert_same('', $ids(array('row 1', 'row 2')));
+	pg_assert_same('', $ids(array(1, 2), 0));
+	$long = $ids(range(1000, 3000, 2));
+	pg_assert_true((bool) preg_match('/ and (\d+) more$/', $long, $more) && (mb_strlen($long) < WS_SIDE_READ_IDS + 20));
+	pg_assert_same(1001, (int) $more[1] + substr_count($long, ',') + 1);
+}
+
+function test_an_order_sent_to_many_addresses_shows_them_whole()
+{
+	$one = array('id' => 1, 'line_1' => 'A', 'line_2' => 'B', 'district' => '', 'city' => 'C', 'state' => '', 'zip' => '1', 'country' => 'TR');
+	$told = ws_side_read_addresses(array($one, $one));
+	pg_assert_same(array_diff_key($one, array('id' => 1)), $told[1]);
+	$told = ws_side_read_addresses(array_fill(0, 23, $one));
+	pg_assert_same('and 3 more addresses, not shown', $told[20]);
+}
+
+// What is written for who speaks to the person is not told to the reader.
+function test_a_side_read_is_not_given_the_words_for_an_ordinary_caller()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+	pg_assert_contains('Read them with read_record', ws_ai_reads_texts_left_out('products', false));
+	pg_assert_same('', ws_ai_reads_texts_left_out('products', false, true), 'the list brings them');
+	pg_assert_same('', ws_ai_reads_texts_left_out('product_groups', false, true));
+	pg_assert_contains('read_record', ws_ai_reads_texts_left_out('products', true, true), 'one product read by its id');
+
+	$left = array('cancelled' => array('page' => array('total' => 2)));
+	pg_assert_contains('Tell the person', ws_ai_reads_left_out_note($left, array()));
+	$told = ws_ai_reads_left_out_note($left, array(), true);
+	pg_assert_contains('2 cancelled orders are not listed', $told);
+	pg_assert_contains('Say so in the summary', $told);
+	pg_assert_same(false, strpos($told, 'the person'));
+
+	$tool = function ($name, $about, $properties, $required = array()) {
+		return array('type' => 'function', 'function' => array('name' => $name, 'description' => $about, 'parameters' => array('properties' => $properties)));
+	};
+	$tools = ws_side_read_reader_tools(ws_ai_reads_tools($tool, array('orders')));
+	pg_assert_same(false, strpos($tools[0]['function']['description'], '_minor'));
+	pg_assert_contains('tell it as it is written. Nothing is changed.', $tools[0]['function']['description']);
+	pg_assert_same(array('price' => '$1.50', 'at' => '2026', 'left_unix' => 5), ws_side_read_lean(array('price' => '$1.50', 'price_minor' => 150, 'at' => '2026', 'at_unix' => 1, 'left_unix' => 5)));
+
+	$query = array();
+	$run = function ($asked) use (&$query) {
+		$query = $asked;
+
+		return array('status' => 200, 'body' => array());
+	};
+	ws_side_read_whole($run, array('limit' => 5), array(), 'delivery_addresses');
+	pg_assert_same('delivery_addresses', $query['fields']);
+	ws_side_read_whole($run, array('limit' => 5), array(), array('status'));
+	pg_assert_true(!isset($query['fields']), 'only what the list gives by name');
+}
+
+// A text cut in a list: how many, and which when not all, until each is read whole.
+function test_a_side_read_says_how_many_texts_it_saw_cut()
+{
+	$read = function ($name, $args) {
+		$rows = array();
+
+		for ($id = 1; $id <= 5; $id++) {
+			$rows[] = array('id' => $id, 'text' => str_repeat('word ', ($id < 3) ? 100 : 10));
+		}
+
+		return array('read' => array('order' => 'last added first', 'data' => $rows, 'next_cursor' => ''));
+	};
+	$aside = array('messages' => array());
+	$open = function ($fields) use ($read, &$aside) {
+		return ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => $fields), time() + 60);
+	};
+
+	pg_assert_same('last added first', $open('nothing')['order'], 'the sheet says the order');
+	pg_assert_same('last added first', $open('text')['order']);
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_contains('In 2 of them a text goes on after the 400 characters that were read', $done['done']);
+	pg_assert_same('1 to 2', $done['ids_with_a_cut_text']);
+
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => 1));
+	pg_assert_contains('In 1 of them', ws_side_read_looked($aside['lists'][0]));
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'others', 'id' => 2));
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => '2'));
+	pg_assert_same(false, strpos(ws_side_read_looked($aside['lists'][0]), 'goes on'), 'read whole one by one');
+	pg_assert_same(false, ws_side_read_is_cut(array('a' => 'x', 'b' => array('y'), 'c' => 3)));
 }

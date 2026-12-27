@@ -113,7 +113,7 @@ function test_bell_opened_every_screen_calls_it()
 		'return'          => array('view_return.php', 'validate_ecommerce_access($user);'),
 		'comment_id'      => array('edit_comment.php', 'if (pg_page_edit_access($row[\'page_id\'], $folder_id) == false) {'),
 		'product_id'      => array('edit_product.php', 'validate_ecommerce_access($user);'),
-		'booking'         => array('edit_booking.php', 'pg_booking_agenda_scope_sql($booking_scope));'),
+		'booking'         => array('edit_booking.php', 'pg_booking_agenda_scope_sql($booking_scope)'),
 		'bundle'          => array('page_bundles.php', 'validate_area_access($user, \'designer\');'),
 		'page'            => array('content_changes.php', 'pg_content_proposals_order('),
 		'connection'      => array('connections.php', 'validate_area_access($user, \'manager\');'),

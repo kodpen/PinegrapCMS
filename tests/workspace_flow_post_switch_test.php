@@ -123,6 +123,38 @@ function test_workspace_flow_post_switch_in_a_patch()
 	pg_assert_true($person['ok'] && workspace_flow_post_switch_of($person['graph']));
 }
 
+// The switch of an assistant's box that lets words from outside reach visitors
+// is a person's in the same way.
+function test_workspace_flow_post_switch_of_an_assistants_box()
+{
+	$graph = function ($on, $kind = 'assist') {
+		return ws_flow_graph_normalize(array('nodes' => array(array('id' => 's', 'kind' => 'manual', 'x' => 0, 'y' => 0),
+			array('id' => 'a', 'kind' => $kind, 'label' => 'Renew', 'x' => 300, 'y' => 0, 'config' => array('assistant' => 'ai', 'instruction' => 'Renew it', 'outside_texts' => $on))), 'edges' => array()));
+	};
+	$of = function ($graph) {
+		return array_column($graph['nodes'], 'config', 'id')['a']['outside_texts'];
+	};
+
+	foreach (array(array(null, true, false, array('a')), array(false, true, false, array('a')), array(true, false, true, array('a')), array(true, true, true, array()), array(null, false, false, array())) as $n => $case) {
+		$kept = ws_step_post_box_switch_kept($graph($case[1]), ($case[0] === null) ? null : $graph($case[0]));
+		pg_assert_same($case[2], $of($kept['graph']), 'case ' . $n);
+		pg_assert_same($case[3], $kept['kept'], 'case ' . $n . ' told');
+	}
+
+	$warnings = ws_step_post_box_switch_warnings($graph(false), array('a'));
+	pg_assert_same(1, count($warnings));
+	pg_assert_contains('Permissions tab', $warnings[0]['text']);
+
+	$set = workspace_flow_post_switch_patch($graph(false), array(array('op' => 'set', 'id' => 'a', 'settings' => array('instruction' => 'Other', 'outside_texts' => true))));
+	pg_assert_false($of($set['graph']));
+	pg_assert_same(array('instruction' => 'Other'), $set['ops'][0]['settings'], 'the card opened later has no switch to turn on');
+	pg_assert_same(array('a'), $set['kept']);
+	pg_assert_true($of(workspace_flow_post_switch_patch($graph(true), array(array('op' => 'set', 'id' => 'a', 'settings' => array('outside_texts' => false, 'instruction' => 'Other'))))['graph']), 'a person\'s switch stays on');
+	pg_assert_true($of(workspace_flow_post_switch_patch($graph(false), array(array('op' => 'set', 'id' => 'a', 'settings' => array('outside_texts' => true))), true)['graph']), 'a person\'s own session turns it');
+	pg_assert_false($of(workspace_flow_post_switch_patch($graph(null, 'manual'), array(array('op' => 'remove', 'id' => 'a'),
+		array('op' => 'add', 'id' => 'a', 'kind' => 'assist', 'settings' => array('instruction' => 'X', 'outside_texts' => '1'))))['graph']), 'a new box');
+}
+
 function test_workspace_flow_post_switch_in_a_new_flow()
 {
 	$made = ws_flow_ai_graph(array(

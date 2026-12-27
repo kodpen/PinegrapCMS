@@ -236,6 +236,8 @@ function ws_api_claude_voice($params)
     });
 
     if (!$checked['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         ws_api_voice_message_refuse($checked);
     }
 
@@ -245,6 +247,8 @@ function ws_api_claude_voice($params)
     ws_api_claude_made_listed($talk['row'], 'send_voice_message', array(), $sent['ok'] ? array('ok' => true) : array('error' => $sent['error']));
 
     if (!$sent['ok']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         ws_api_voice_message_refuse($sent);
     }
 

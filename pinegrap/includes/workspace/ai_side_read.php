@@ -40,6 +40,9 @@ define('WS_SIDE_READ_SUMMARY', 6000);
 /** Seconds the reads of one turn may take; what is left is asked again. */
 define('WS_SIDE_READ_SECONDS', 45);
 
+/** What the reader is told in place of WS_CONTACT_VALUES_OUTSIDE, which is for who writes the answer. */
+define('WS_SIDE_READ_OUTSIDE', 'E-mail addresses, telephone numbers, postal addresses, tax numbers and bank accounts are kept by the site but not given here, as somebody outside the team reads the answer: say so of them, never that they are missing.');
+
 /** From this many rows asked for on, a cut list is pointed to the side read. */
 define('WS_SIDE_READ_MANY', 15);
 
@@ -323,7 +326,7 @@ function ws_side_read_step($row, $state, $steps, $model)
         $name = $call['function']['name'];
 
         if (!in_array($name, $names, true)) {
-            $result = array('error' => ($rows || $fold) ? 'First call note_found for what you have.' : $name . ' is not one of your tools: you only read.');
+            $result = array('error' => ($rows || $fold) ? 'First call note_found for what you have.' . ($rows ? ' After the last rows call the list again with the fields you still need.' : ' Then read on.') : $name . ' is not one of your tools: you only read.');
         } elseif ($call['args'] === null) {
             $result = array('error' => 'The arguments were not valid JSON. Call the tool again with valid JSON' . (($name === 'note_found') ? ' and shorter notes.' : '.'));
         } elseif ($name === 'note_found') {
@@ -407,7 +410,7 @@ function ws_side_read_said($response, $turn)
  * for the request, whose answer it stands under (ws_ai_permission_stop()).
  *
  * @param array $state by reference: seen, so a change may be proposed for what was read
- * @param array $aside by reference: card
+ * @param array $aside by reference: card, outside
  * @return callable the tool's name and arguments in, its answer out
  */
 function ws_side_read_reader($row, &$state, &$aside)
@@ -430,6 +433,14 @@ function ws_side_read_reader($row, &$state, &$aside)
         if (isset($result['card'])) {
             $aside['card'] = (string) $result['card'];
             unset($result['card']);
+        }
+
+        // The words on the answer are kept for the request, who writes it.
+        $at = is_string($result['note'] ?? null) ? strpos($result['note'], WS_CONTACT_VALUES_OUTSIDE) : false;
+
+        if ($at !== false) {
+            $aside['outside'] = substr($result['note'], $at);
+            $result['note'] = trim(substr($result['note'], 0, $at) . ' ' . WS_SIDE_READ_OUTSIDE);
         }
 
         return $result;
@@ -459,6 +470,8 @@ function ws_side_read_run($read, &$aside, $before, $name, $args, $until, $left)
         return $result;
     }
 
+    ws_side_read_uncut($aside, $name, $args);
+
     foreach (ws_side_read_things($name, $args, $result) as $kind => $ids) {
         $aside['read'][$kind] = array_values(array_unique(array_merge((array) ($aside['read'][$kind] ?? array()), $ids)));
     }
@@ -486,6 +499,9 @@ function ws_side_read_folded($aside)
 {
     list($notes, $more) = ws_side_read_notes_told((array) ($aside['found'] ?? array()), (int) (WS_SIDE_READ_ROOM / 3));
     $lists = array_map('ws_side_read_looked', (array) ($aside['lists'] ?? array()));
+    $last = array_slice((array) ($aside['lists'] ?? array()), -1);
+    $ids = $last ? ws_side_read_ids_told($last[0]) : '';
+    $lists = array_merge($lists, ($ids !== '') ? array('Their ids: ' . $ids) : array());
     $aside['messages'] = array_slice($aside['messages'], 0, 2);
     $aside['messages'][] = array('role' => 'user', 'content' => 'The records you read were shown to you here and are taken out to make room. You wrote these notes from them. ' . WS_SIDE_READ_STANDS . "\n"
         . pg_ai_data_block('notes', trim(implode("\n", array_merge($lists, array($notes), $more ? array('… ' . $more . ' more are kept.') : array(), (array) ($aside['remarks'] ?? array())))))
@@ -495,8 +511,21 @@ function ws_side_read_folded($aside)
 }
 
 /**
- * An answer without its fields that hold nothing (null, '', an empty list);
- * 0 and false stand. Pure.
+ * Whether a field says once more what stands beside it as it is written: an
+ * amount in minor units, which only a change takes, a time in seconds. Pure.
+ *
+ * @param string|int $key
+ * @param array      $data what it stands in
+ * @return bool
+ */
+function ws_side_read_again($key, $data)
+{
+    return preg_match('/^(.+)_(?:minor|unix)$/', (string) $key, $of) && array_key_exists($of[1], $data);
+}
+
+/**
+ * An answer without its fields that hold nothing (null, '', an empty list)
+ * and what is there twice (ws_side_read_again()); 0 and false stand. Pure.
  *
  * @param array $data
  * @return array
@@ -507,6 +536,10 @@ function ws_side_read_lean($data)
     $list = (array_values($data) === $data);
 
     foreach ($data as $key => $value) {
+        if (ws_side_read_again($key, $data)) {
+            continue;
+        }
+
         if (is_array($value)) {
             $value = ws_side_read_lean($value);
         }
@@ -619,7 +652,7 @@ function ws_side_read_end($row, $state, $steps, $summary, $failed, $limit = fals
         }
     }
 
-    $state['messages'][] = array('role' => 'user', 'content' => $told . (isset($aside['card']) ? "\nA read lacked a permission. " . $aside['card'] : ''));
+    $state['messages'][] = array('role' => 'user', 'content' => $told . (isset($aside['card']) ? "\nA read lacked a permission. " . $aside['card'] : '') . (isset($aside['outside']) ? "\n" . $aside['outside'] : ''));
 
     $result = array('aside' => $count) + (($failed !== '') ? array('error' => $failed) : array());
     ws_talk_work_tool($row, 'read_aside', array(), $result);

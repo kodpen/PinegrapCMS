@@ -12,13 +12,17 @@ description: The mark of an assistant's job that knows words from outside the te
 - Its list goes through records that are not inside, or its instruction is filled from a box that is not inside.
 - It calls a tool that reads them: a form record, a comment, an order, a mail, a message, a file of a message, an outside source. Set before the read, so a refused read sets it too.
 - The try before it in the same run had it.
+- It is given a memory record an application wrote: `assistant-memory-outside.md`.
+- It is given a working note of its box that no job vouches for (`ws_assist_notes_inside()`): written by a job with the mark, by one that is gone, or by hand on the Memory tab. A job without the mark, and a person who adds a rule, vouch for the note as it is written (`notes_inside` of the job's `config`).
 - Without being set: an outside assistant's job (Claude, an app agent, an MCP server) and one with web search, as what they read is not seen here.
 
 ## What counts as inside?
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
+- `read_watch` is inside as counts, outside with an id (`watch-reads.md`).
 
 ## Who asks it?
-- `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft, other changes go as the box allows.
+- `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.
+- `ws_content_rules_stamp()` for what people outside the team read (`job-outside-words-kinds.md`): it waits unless the box's switch allows it (`job-outside-words-switch.md`). Other changes go as the box allows.
 - The journal: "Not applied at once, left as a proposal · … · it read words from outside, so a person publishes it" (`ws_assist_pn_held_why()`).
 - The Site keeper is to use the same mark (`plans/site-keeper-permission.md`).
 

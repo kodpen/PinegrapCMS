@@ -1106,6 +1106,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-411.md: What happens to full card numbers kept in saved Order Reports? (owner, 2026-12-27, poll 10479)
 - decisions-made-product-411.md: Does "Remember" hold in a channel a guest reads? (owner, 2026-12-27, poll 10483)
 - decisions-made-product-411.md: For whom does the key of the application chosen for Claude work? (owner, 2026-12-27, poll 10491)
+- decisions-made-product-412.md: Does the AI Chat stay? (owner, 2026-12-27, agent channel)
+- decisions-made-product-412.md: Does the release wait until a booking's deposit and a form's fee can be paid with iyzico? (owner, 2026-12-27, poll 11065)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
 - decisions-made-product-42.md: Are the picker's drawn screens approved? (owner, 2026-11-10)
 - decisions-made-product-42.md: When does a clip edit change the image editor document's length? (owner, 2026-11-10)
@@ -1414,6 +1416,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-130.md: Where is an agent's vote kept? (architect, 2026-12-26, for the owner's word in `decisions-made-product-406.md`)
 - decisions-made-schema-131.md: Where does a task's note keep the connection it was written through? (architect, 2026-12-26)
 - decisions-made-schema-132.md: Does the switch "Look in my past conversations" get a column? (owner, 2026-12-27, poll 605)
+- decisions-made-schema-133.md: Which tables does the Site keeper get? (owner, 2026-12-27, with the plan)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1930,8 +1933,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-shipping-state.md: shipping_state on GET /orders, GET /orders/{id} and each shipment: the panel's Shipping pill as a fixed value, its values, null, and what it costs on a page of 250 orders
 - api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
+- api/api-storefront-confirm.md: POST /storefront/checkout/confirm: places an order paid offline or with nothing due; what it asks in which order, what refuses it, what differs from the website's page, two calls at once
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
-- api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm needs
+- api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
+- api/api-storefront-payment-services.md: Paying at Stripe or PayTR over the storefront API, not built yet: when a service may be turned on, what the two drivers give, what is missing, what a round in test mode has to show
+- api/api-storefront-return-hosts.md: Return addresses after a payment on Application Access: the hosts an application may send a shopper back to, where the list is kept, how an address is compared, what a test key may do
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
@@ -2118,6 +2124,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-line-answers-edit.md: "Edit the answers" on View Order: staff correct a typing mistake in a line's product form (the engraved name) after the order, until that piece has left; what may be changed, by whom, the trail
 - commerce/order-line-product-title.md: An order line keeps the product's name as the buyer saw it when the order was placed (order_items.product_title); which function reads a line's name, who writes it, what an older line shows
 - commerce/order-line-proofs-model.md: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made"
+- commerce/order-line-proofs.md: Proofs of order lines, start here: a proof per line with versions, the buyer's answer by a signed link, an order that waits, the reminder; which file holds what, PF1 to PF4 with PRs, left out
 - commerce/order-line-tax-reason.md: order_items.tax_reason, the short code that says why an order line was sold without tax: the codes, their order, who writes it, why an empty one says nothing
 - commerce/order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 - commerce/order-own-tax-number.md: The tax number and tax office an order keeps itself (orders.tax_number, orders.tax_office): who writes them, the one reader, how the orders placed before were filled
@@ -2157,6 +2164,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/payment-no-payment-unheard.md: A second payment of an order (Stripe, PayTR, PayPal, iyzico) is told to the store: which driver says what, how another store on the same account is told apart, one alert a payment
 - commerce/payment-refunds.md: Money back through payment drivers (PRs #873, #903): the order's driver for the order screen's refund and the cancellation's void, log_name, the outcome lines
 - commerce/payment-return-keeps-customer.md: A payment return with nobody signed in completes the order for the account and contact it left with (submit_order.php), as the payment service's own message does
+- commerce/payment-step-payer-fields.md: The payment step of a deposit and a form's fee has its own list of ways and asks for what a way needs and the order lacks: iyzico's name and address, prefill, no scripts [decision]
 - commerce/payment-stripe-blik-deferred.md: BLIK on the Stripe checkout: not in the deferred Payment Element, so the checkout draws its own code field, authorize() confirms with the code and a waiting page follows (PR #12123)
 - commerce/payment-stripe-local-methods.md: Start file for Stripe local payment methods and pay-later (iDEAL, Klarna, SEPA Direct Debit, BLIK...): what binds them, which file holds what, how a method is added
 - commerce/phone-number-that-can-exist.md: Which phone number the checkout, the address book, My Account's profile and the storefront API take (4 to 15 digits, the usual marks, an extension), who checks it, and what an old bad number does
@@ -2171,6 +2179,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
 - commerce/place-packs.md: Country place packs (includes/geo/places/<CC>.json): the file format, how a pack is found and matched, which forms suggest from it, how to add a country
 - commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left
+- commerce/price-changed-while-checkout-open.md: What a checkout page left open does when a price, a tax or an offer changes meanwhile: which change goes through at the amount shown and which sends the shopper back
 - commerce/product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock
 - commerce/product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086)
 - commerce/product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, which pages ask and show them (#19159)
@@ -2255,6 +2264,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/three-decimal-currencies.md: The seven currencies counted in thousandths (BHD, IQD, JOD, KWD, LYD, OMR, TND) keep amounts to two decimals, print three (1.250) and refuse a typed third decimal other than 0
 - commerce/tiktok-shop-package-change.md: A TikTok Shop package whose id changes after import (a package given later, a split) comes back from the pull cancelled and its order is cancelled; a combine is a known gap (#13096)
 - commerce/tiktok-shop-privacy-rule.md: Privacy centre rule "TikTok Shop orders" (tiktok_shop_orders, off, 30 days at most) built on Amazon's; a revoked authorization starts nothing
+- commerce/timed-entry-tickets.md: Timed entry for a museum, a tour or a venue, start here: kinds of ticket sharing an event's places, a moved date, the door's day, a closed day; which file holds what, TT1 to TT9 with PRs, left out
 - commerce/tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far
 - commerce/tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district
 - commerce/transfer-buyer-bank-account.md: The shop's bank and IBAN or account number a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes
@@ -2269,12 +2279,14 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, then SMS, then e-mail; kind queue as a service message; the texts
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
+- commerce/withdrawal-online.md: Online withdrawal from a contract, start here: the function EU law asks of a shop since 19 June 2026, behind a switch that starts off; which file holds what, WD1 to WD5 with PRs, left out
 - commerce/withdrawal-page-shop-off.md: withdraw.php while Commerce is switched off: it answers as long as an order placed before can still be withdrawn from; what is asked, how the answer is kept and what ends it
 - commerce/zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
 - core/account-email-changed-by-staff.md: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API and the Workspace say the same
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
 - core/account-existence-doors.md: The setting "Do not say whether an address has an account": the one function that answers it, when its switch is drawn, the doors it covers by step
+- core/account-existence-setting.md: The setting that never says whether an e-mail address has an account, start here: why, the owner's decision, what every door keeps while it is on, which file holds what, AE1 to AE4 with PRs
 - core/account-own-workspace-rows.md: What only one account had in the Workspace and goes with it when the account is deleted or its person erased - profile, inbox, reads, choices, shares, notes, Data tables
 - core/account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address
 - core/address-columns-exact-collation.md: Addresses of returned mail, application reviewers and Workspace blocked senders sit in exact columns (utf8mb4_bin): how readers fold them, and the MariaDB subquery cache trap
@@ -2328,6 +2340,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records
 - core/erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted
 - core/erasure-workspace-stays.md: What a personal data erasure leaves in the Workspace and says on "What stays in the Workspace": conversations, customer notes, boards, shared changes, flow results, places that tag the contact
+- core/folder-shown-to-who-opens-its-files.md: The File Manager shows a Workspace channel's or note's folder to whoever may open its files, whatever their rank; the one list of hidden folders and the doors that ask it
 - core/form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797)
 - core/form-paid-link.md: The signed link in the payer's e-mail of a paid form sent signed out with a known address: who may use it, what it gives, once, and what staff read meanwhile
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log
@@ -2721,6 +2734,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-expense-recurring-source-cancelled.md: Cancelling the expense a repeat was started from stops that repeat in the cancel itself, with the reason kept and said in the cancel's message; an expense the repeat wrote does not stop it
 - erp/erp-expense-tax-only.md: An expense that is all tax, paid at customs (import VAT, GST): the switch on New Expense, net 0, what refuses it, its line in the tax report and workbook, tax_only in the API
 - erp/erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
+- erp/erp-fine-unit-prices.md: ERP unit prices and stock costs finer than a hundredth, start here: why, the rules every part keeps, which file holds what, FP1 to FP5 with PRs, what stays in whole hundredths
 - erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
 - erp/erp-fx-two-positions.md: The exchange difference of an ERP account with a held deposit: two positions, the ordinary rows and the deposits, each at zero by itself; old combined differences, doc types, speed (#21606)
@@ -2875,6 +2889,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits
 - platform/organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it
 - platform/page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718)
+- platform/page-cache-forms.md: Pages with a form in the page cache, start here: why, what was decided, how a kept page gets its token and CAPTCHA, which file holds what, FC1 to FC11 with PRs, what was not taken
 - platform/page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item
 - platform/page-cache-starter-sites.md: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit
 - platform/page-number-in-request.md: A script given a page's number names the page only to a visitor who may open it, else one "not found" (404): pg_page_for_visitor(), which root scripts ask it, which read a number otherwise
@@ -2968,6 +2983,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view
 - ui/chat-entry-drawing.md: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, where talks are stored (poll 274), what waits
 - ui/chat-select-many.md: Panel chat's "Select" mode (#19141): several conversations picked, then closed or deleted together; who is left out and named, the time limit of a request, the chat page and the Workspace list
+- ui/chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links; the AI Chat that is gone
 - ui/connections-accounting-provider-gate.md: Xero, QuickBooks and Paraşüt keep the gate of Site Settings › Accounting on Connections and connect.php (connections_accounting_may_manage()); today it passes every manager (#17020)
 - ui/connections-chat-notify-page.md: Slack's, Microsoft Teams' and Telegram's pages on Connections (CX11j2): each lists its chat notification targets and adds one; the Chat notifications card only leads there
 - ui/connections-claude-page.md: Claude's page on Connections (CX11k2): the routine's address and token in Connection details, Save and try; Claude's row in Assistants and agents and set-up step 4 only lead there
@@ -3334,6 +3350,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/pr-text-generated-footer.md: A cloud session's GitHub path appends a generated-by footer to a PR text on every REST write; one update through the GitHub MCP tool stores the text clean; the label is never held for it
 - workflow/queue-limit.md: The queue limit: no new task while more than 80 PRs carry the ready label, on condition that the coordinators agree who gives out which area; plan steps first; where the number is written
 - workflow/quota-use-measured.md: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, every call reading the whole context again, the time after the ready label; changes of 2026-11-19 and 11-23, what is open
+- workflow/readme-ai-section.md: The README's section on Pinegrap AI, Claude, a site's own assistant and the Site keeper: what its pictures show, where its figures come from, what is told before it lands
+- workflow/readme-screenshots.md: The README's pictures in .github/readme/: which files, why light only, the 3D look and the phones, the script that takes them again
 - workflow/ready-pr-stuck-on-conflict.md: A finished PR that conflicts with development gets no CI run and no ready label; a worker of its coordinator, or of the one that took its queue, continues the branch (architect 2026-12-08)
 - workflow/ready-pr-waits-merger.md: A ready, green PR that waits unmerged: its coordinator names the merging session in the agent channel after 30 minutes, takes over an hour later; the architect looks in turns it already has
 - workflow/repository-holds-standing-rules.md: The repository holds the standing rules; a message or a memory record of the agent channel is a short-lived instruction and never replaces them
@@ -3412,6 +3430,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725)
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
+- workspace/assistant-chains-rules.md: The rules of an assistant's chain of changes: what the owner asked, what a chain is, what every new action of a chain keeps, what a chain may do with money, what stays out
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
 - workspace/assistant-claude-asker-right.md: A write of Claude's, and a read of the site's records for a request, need the application owner's right and the asker's; how each is asked, what is refused and in which words
 - workspace/assistant-claude-request-reads.md: Claude's general reads and writes over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, what a record kept back answers (#21837)
@@ -3420,6 +3439,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order.
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over
 - workspace/assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line
 - workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
@@ -3497,6 +3517,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/channel-settings-drawer.md: The Channel settings drawer (channelForm(), #9616): four tabs, icon and colour popovers by the name, switches at the row end, one versions list; what stays in Channel info
 - workspace/channel-state-lines.md: The system lines a channel writes when the channel itself changes: name, a discussion's title, topic, customer, department, watch switch, summary, group (#15893)
 - workspace/channel-tie-lines.md: The lines a channel gets when a mailbox, a table, a GitHub repository or a flow's home is tied to it or taken away, a mailbox room's reader lines, and a guest's link running out (#15842)
+- workspace/claude-key-reach.md: The key of Claude's application works for Claude's requests alone from a new choice on; a site that had one keeps it until one press; where the state is kept, System Status's line, the agents' press
 - workspace/claude-not-channel-agent.md: Claude is no channel agent: never offered in a channel's Agents list, refused with 422 on the add route, its old ws_channel_agents rows unread but removable
 - workspace/claude-talk-canvas-third-run.md: Claude's three canvas trials run again on the dev site after #16537 (2026-12-19): what drew, and the three faults given out (a picture of Files, the tab-drawn card, the window shift)
 - workspace/claude-talk-canvas.md: Claude and the Artifact Canvas in a talk, tried on the dev site: what failed on 2026-12-18, the wider open-canvas steps that answered the trials, and what is left after the free photos
@@ -3510,7 +3531,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it
 - workspace/data-tables-of-deleted-account.md: Who gets a person's own Data tables when their account is deleted - hand over or delete at every door, the API's fields, an erasure, tables left by earlier deletions
 - workspace/direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team
-- workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no "AI Chat", only its two people's session over the API, no talk of three or agent; typing line, Mark as unread
+- workspace/direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, only its two people's session over the API, no talk of three or agent; typing line, Mark as unread
 - workspace/direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept
 - workspace/direct-messages.md: Direct messages on the server: the channel kind direct (step 11.0.294), who may talk, the pair's row, the read/post/manage gates, the action classes, what never reads one, files and notices
 - workspace/discussion-agents-panel.md: A discussion's drawers: "People in the discussion" only shows; "Edit discussion" holds name, Bring people in, its agents; the menu; the head's faces
@@ -3522,6 +3543,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/flow-web-address-after-takeover.md: A flow taken over asks once, before it goes live, whether the web address its owner before knew is renewed or kept; its outside address boxes carry a line: the mark, the window, the API
 - workspace/gone-person-flows.md: A deleted account's live flows are paused and its waiting scheduled messages and actions cancelled at the deletion; who is told, the sentence, the Flows list's "The owner's account was deleted"
 - workspace/hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with
+- workspace/job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not
+- workspace/keeper-setup-screen.md: The Site keeper's screen (site_keeper.php): what opens it, what it shows before a keeper can be had, the set-up steps "Assistant" and "Duties", which assistant may be the keeper, the ready duties
 - workspace/leave-corrected-and-told.md: Who changes or removes a leave on the Workspace plan, which of the two people concerned hears of it in the inbox, and days in a row read as a range in the warnings
 - workspace/mail-api-priority.md: Changing and filtering a mail conversation's priority over the API: 1..4, 503 before the step, 422 on a plain (non-support) box's conversation
 - workspace/mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps
@@ -3594,8 +3617,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate
+- workspace/site-keeper-allowance.md: The Site keeper's allowance (site_keeper_allowance.php): its share of the day, a run's token ceiling, when a duty waits, what counts as a failed run and pauses a duty, which mail tells it
+- workspace/site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one
+- workspace/site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal
+- workspace/site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week
 - workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
+- workspace/site-keeper-summary.md: The Site keeper's summary by e-mail (site_keeper_summary.php): when it is due, how each figure is counted, what was not done and why, the month against the estimate, the trial week's mail
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)
@@ -3604,6 +3632,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/task-run-read-scope.md: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500)
 - workspace/task-timer-forgotten.md: A task timer left running (#19143, PR #19552): when it counts as forgotten, the question Stop asks, the entry kept not billable (billable = 2), who is told, the correction, what is left out
 - workspace/tasks-merge-census-2.md: MC6 census, second part: what the task rows, bars and reads build twice, what differs for no reason, the other places that draw a task, the proposal with sizes and what needs the owner's word
+- workspace/watch-reads.md: read_watch, what a flow's assistant job reads of the site's own watchers (alerts, firewall, backups, missing pages, jobs): who gets it, what it tells, what is not counted
 - workspace/workflow-table-channel.md: A workflow table of a channel (ws_wtables.channel_id, 11.0.191): rights from the channel, made in or moved to a channel, lists, bin, screen card, API, webhooks
 - workspace/workflow-table-key-column.md: The key column of a workflow table (wtable_keys.php, PR #8509): text or number, filled in and unique, refusals, the lock, by: key, the API ?key=, the import matching by key
 - workspace/workflow-table-row-numbers.md: The stable # number of workflow table rows (11.0.183, PR #8461): counter in ws_wtables.next_number, the row's number, kept through the bin, shown in #, found by by: number
@@ -3625,7 +3654,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-agent-settings.md: Workspace agents card in Site Settings (Assistants and agents): rows, drawers, field and button names, form by kind, what a save keeps, check and write
 - workspace/workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock
 - workspace/workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits
-- workspace/workspace-ai-token-counter.md: Pinegrap AI's daily token counter of the licence under the licence card's days and on the Pinegrap AI settings row: where the figure comes from, when it is asked again, when the day ends
+- workspace/workspace-ai-token-counter.md: Pinegrap AI's daily token counter on the licence card and the Pinegrap AI settings row: where the figure and the tokens read from the cache come from, when it is asked again, when the day ends
 - workspace/workspace-api-callers.md: Which Workspace API writes the person must make themselves: ws_api_person_only() vs ws_api_own_words_only(), whose name a write carries, refusals, which are no MCP tools
 - workspace/workspace-api-person-card.md: GET /workspace/channels/{id}/members/{user_id}, the person card of a channel in the API and MCP (api_person_card.php): what it returns, who may call it, seen only for a manager
 - workspace/workspace-api-sync-inbox.md: Keeping a Workspace app current through the API: GET /workspace/sync cursor marks, inbox deletions and reach changes for changed_since, hidden messages and touched_at, assistants carried on
@@ -3696,6 +3725,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-editor-pasted-files.md: A file pasted, dropped or picked into a Workspace writing box waits as a chip until Send: which box takes it, the chip and its remove button, words with the first file
 - workspace/workspace-everyone-agent-notice.md: How an agent learns that its @herkes wakes no agent: the instructions' line, the brief's "Who wakes here" closing line, the everyone_notice of a message, poll or answer write (#14091)
 - workspace/workspace-everyone-mention.md: The @herkes tag (AE5 #9571, AE5b #9578, DE1): who gets a mention line, which agents it wakes, the discussion hint when it woke nobody, the reserved handles, the @ menu's Everyone row
+- workspace/workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
 - workspace/workspace-file-groups-limits.md: Files sent together: the bounds of a group (10 files, 10 minutes), what never joins one, what was left out, what the screens description asked and is not done, how the close-out was tried
 - workspace/workspace-file-text-encoding.md: The text window of a conversation saves a file in the encoding it was read in (UTF-16 with its BOM, UTF-8 with or without one, its country's code page), or refuses the save
 - workspace/workspace-file-video-frame.md: A video in a Workspace message (#14734): its frame, play mark and length on the message file card, a group's tile and the Files tab; the 320 px frame after the channel file gate
@@ -3704,11 +3734,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-flow-layer.md: flowLayer() in workspace.js: the whole Flows editor in a full-screen layer over a channel; ways in, Add › New flow, bar, inert page, Escape, Close with flush
 - workspace/workspace-flows-adding.md: Recipe for a new flow box or start event, never one example: is it there already, then every place it is named (server, canvas, Pinegrap AI, bundle, tests)
 - workspace/workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5
-- workspace/workspace-flows-assist-area-keys.md: The thirteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
+- workspace/workspace-flows-assist-area-keys.md: The fourteen areas of the assistant box's Permissions tab by key and label (Page information … Workspace): change kinds, actions, narrowing, default level
 - workspace/workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first
 - workspace/workspace-flows-assist-form-new.md: Creating forms area of the assistant box: kind form_new (a draft page holding one Custom Form block), tool propose_form, its checks, who applies, undo while no record, the new form's drawer
 - workspace/workspace-flows-assist-job-read.md: GET /workspace/assist-jobs/{id}, an assistant box's job read (state, progress, log, questions, tokens); assist on a run step; job_id on WorkspaceChange and its list filter
 - workspace/workspace-flows-assist-job-scope.md: A job of the "Complete with an assistant" box on the external API and the MCP server: the job token, how a call carrying it is narrowed, the job's write route, the refusals
+- workspace/workspace-flows-assist-readers.md: Who reads what the flow box "Complete with an assistant" makes, and so which memory records its job is handed: the places, the line on the box, the box that waits for the flow's person
+- workspace/workspace-flows-assist-readings.md: What a flow's job may read of the site beside the memory (messages, notes, tasks, files, meetings): what may be told in every place its answer goes to; the warning, the run's line, the box that waits
 - workspace/workspace-flows-assist-rules.md: What every change to the "Complete with an assistant" box (kind assist) keeps: one gate, the run's actor's rights, data marked as data, a refusal is a log line, settings read in one place, its files
 - workspace/workspace-flows-assist-told.md: Who is told an assistant job's own words (reason, summary, reply, working note, offered rule): by what the job was given to read; the one function, its readers, notes kept with the box
 - workspace/workspace-flows-assist-translations-undo.md: Undo of an assistant job's translation change puts each text back with the engine that wrote it (Google keeps its -x-mtfrom- mark); from_engines in the change's fields JSON
@@ -3752,7 +3784,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-mcp-servers-card.md: Workspace "MCP servers" card (mcp.php, mcp_catalogue.php): ready-made connectors, adding by address, read-only tools on at first read, the form kept after an error, Pinegrap AI failing
 - workspace/workspace-memory-form-drawer.md: The Memory screen's record drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start
 - workspace/workspace-memory-tab.md: The rows of the Memory screen (GM3a, MS3): folding project headings, the search box, a row's columns, Move, ws_memory_list's answer
-- workspace/workspace-menu-chats.md: The Workspace list's "Chats" (people, assistants, AI Chat), its fold key and shut sum, the Unread count, "Site visitors" only with a talk, the empty group's line, Channels "+"
+- workspace/workspace-menu-chats.md: The Workspace list's "Chats" (people, assistants), its fold key and shut sum, the Unread count, "Site visitors" only with a talk, the empty group's line, Channels "+"
 - workspace/workspace-menu-list.md: The Workspace list in the main menu (#2545, #6281, redrawn #11079-#11141): workspace_side.js draws ws_side_payload(): order, All / Unread, tools dock, who sees what, data, hooks; no Notifications row
 - workspace/workspace-menu-read-all.md: Mark all as read in the Workspace list: button, confirm "Mark N conversations as read?", ws_read_all() and its API route, direct messages and assistant talks included
 - workspace/workspace-menu-tools.md: The tools dock of the Workspace list (#3817, #6281, dock #11101): places (My Tasks first), short names, tones, a cell's count, More as a card, the tour opening hidden places

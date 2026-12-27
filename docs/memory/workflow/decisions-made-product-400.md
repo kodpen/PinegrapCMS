@@ -26,4 +26,4 @@ description: Decisions made, product part 400 (2026-12-26, owner polls 570, 572,
 - "En yakın kuruşa yuvarlansın": the shop, the cart, the counter sale, an API order and a subscription charge it rounded to the nearest hundredth; the ERP invoice keeps the fine price. Not chosen: not applied in the shop; rounded down.
 - Architect: a price that rounds to 0.00 is never read as "no price".
 
-Related: docs/memory/workflow/decisions-made-schema-127.md, docs/memory/plans/erp-fine-unit-prices.md
+Related: docs/memory/workflow/decisions-made-schema-127.md, docs/memory/erp/erp-fine-unit-prices.md

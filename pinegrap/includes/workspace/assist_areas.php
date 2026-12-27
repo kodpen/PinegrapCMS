@@ -103,6 +103,9 @@ function ws_assist_area_rows()
     return array(
         'page_info'    => $area(array('page' => array('update')), true, 'folder'),
         'page_text'    => $area(array('page_text' => array('update')), true, 'folder'),
+        // The page tools' proposals (assist_design.php): they are no change of
+        // the catalogue, so it holds no kind.
+        'page_design'  => $area(array(), true, 'folder'),
         'page_new'     => $area(array('page_new' => array('create'), 'page_publish' => array('update')), true, 'folder'),
         'records'      => $area(array('form' => array('update'), 'record_new' => array('create')), true, 'forms'),
         'form_new'     => $area(array('form_new' => array('create')), true),
@@ -143,6 +146,7 @@ function ws_assist_areas()
     $words = array(
         'page_info'    => array(lang('Page information'), lang('title, description, search')),
         'page_text'    => array(lang('Page text'), lang('the words in the visual designer')),
+        'page_design'  => array(lang('Page design'), lang('layout, sections and look in the visual designer')),
         'page_new'     => array(lang('New page'), lang('always opened as a draft')),
         'records'      => array(lang('Blog and collection records'), lang('update, new record')),
         'form_new'     => array(lang('Creating forms and fields'), ''),
@@ -223,8 +227,8 @@ function ws_assist_area_level_kept($key, $level)
 /**
  * The level of each area in a box saved before the Permissions tab: page
  * information and records proposed, as the first gate did, and
- * translations, page text, comments, a new page and pictures and designs
- * too, so such a box still reads as "Content editor"; the rest read.
+ * translations, page text, page design, comments, a new page and pictures
+ * and designs too, so such a box still reads as "Content editor"; the rest read.
  * A new page is made only once its template page is chosen. Pure.
  *
  * @return array key => level
@@ -234,7 +238,7 @@ function ws_assist_area_defaults()
     $out = array();
 
     foreach (array_keys(ws_assist_area_rows()) as $key) {
-        $out[$key] = in_array($key, array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments', 'makes'), true) ? 'propose' : 'read';
+        $out[$key] = in_array($key, array('page_info', 'page_text', 'page_design', 'page_new', 'records', 'translations', 'comments', 'makes'), true) ? 'propose' : 'read';
     }
 
     return $out;
@@ -251,8 +255,8 @@ function ws_assist_preset_keys()
 }
 
 /**
- * The levels a preset sets: "Reads only" reads every area and makes
- * nothing; "Content editor" proposes in the page and record areas,
+ * The levels a preset sets: "Reads only" reads every area but the
+ * late ones, which are off; "Content editor" proposes in the page and record areas,
  * translations and comments, makes pictures and designs and reads the
  * rest; "Full" gives every area the highest level offered, no
  * more than the site's highest. Pure.
@@ -270,11 +274,11 @@ function ws_assist_preset_levels($preset, $ceiling)
     foreach (array_keys(ws_assist_area_rows()) as $key) {
         switch ((string) $preset) {
             case 'reads':
-                $out[$key] = 'read';
+                $out[$key] = in_array($key, ws_assist_areas_late(), true) ? 'off' : 'read';
                 break;
 
             case 'editor':
-                $writes = in_array($key, array('page_info', 'page_text', 'page_new', 'records', 'translations', 'comments', 'makes'), true);
+                $writes = in_array($key, array('page_info', 'page_text', 'page_design', 'page_new', 'records', 'translations', 'comments', 'makes'), true);
                 $out[$key] = ws_assist_level_min($writes ? 'propose' : 'read', $top);
                 break;
 
@@ -339,37 +343,67 @@ function ws_assist_preset_label($preset)
 }
 
 /**
- * May a box saved before the area "Pictures and designs" make them? It
- * keeps what its preset means: Content editor and Full access make, Reads
- * only and a box of its own levels do not. The site's highest level at the
- * save is not known here, so a box fits a preset at any of them. Pure.
+ * The areas added after the Permissions tab: a box saved before one of them
+ * has no level for it. Pure.
  *
- * @param array $areas every other area's level
- * @return string off or propose
+ * @return string[]
  */
-function ws_assist_area_makes_before($areas)
+function ws_assist_areas_late()
 {
-    unset($areas['makes']);
+    return array('makes', 'page_design');
+}
+
+/**
+ * Every set of levels a preset gives at any of the site's highest levels,
+ * each once: what a box saved before an area is held against, here and on
+ * the Permissions tab. Pure.
+ *
+ * @return array[] area => level
+ */
+function ws_assist_area_maps()
+{
+    $out = array();
 
     foreach (ws_assist_preset_keys() as $preset) {
         foreach (array('apply', 'propose', 'read') as $ceiling) {
             $levels = ws_assist_preset_levels($preset, $ceiling);
-            $makes = $levels['makes'];
-            unset($levels['makes']);
 
-            if ($levels == $areas) {
-                return $makes;
+            if (!in_array($levels, $out, true)) {
+                $out[] = $levels;
             }
         }
     }
 
-    return 'off';
+    return $out;
+}
+
+/**
+ * The levels of the late areas a box lacks. It keeps what its preset means
+ * now; a box of its own levels has them off. The site's highest level at the
+ * save is not known here, so a box fits a preset at any of them. Pure.
+ *
+ * @param array    $areas   the box's levels, of every area it has one for
+ * @param string[] $missing the late areas it lacks
+ * @return array key => level
+ */
+function ws_assist_areas_before($areas, $missing)
+{
+    $missing = array_fill_keys((array) $missing, 'off');
+    $areas = array_diff_key((array) $areas, $missing);
+
+    foreach (ws_assist_area_maps() as $levels) {
+        if (array_diff_key($levels, $missing) == $areas) {
+            return array_intersect_key($levels, $missing);
+        }
+    }
+
+    return $missing;
 }
 
 /**
  * The level of every area as the box keeps them: a missing area, or one of
- * an unknown level, takes its default; "Pictures and designs" what the
- * box's preset means (ws_assist_area_makes_before()). Pure.
+ * an unknown level, takes its default; a late one what the box's preset
+ * means (ws_assist_areas_before()). Pure.
  *
  * @param mixed $areas key => level
  * @return array key => level
@@ -377,6 +411,7 @@ function ws_assist_area_makes_before($areas)
 function ws_assist_areas_normalize($areas)
 {
     $out = ws_assist_area_defaults();
+    $missing = array();
 
     if (!is_array($areas)) {
         return $out;
@@ -385,16 +420,12 @@ function ws_assist_areas_normalize($areas)
     foreach ($out as $key => $level) {
         if (isset($areas[$key]) && is_string($areas[$key]) && in_array($areas[$key], ws_assist_levels(), true)) {
             $out[$key] = ws_assist_area_level_kept($key, $areas[$key]);
-        } elseif ($key === 'makes') {
-            $out[$key] = '';
+        } elseif (in_array($key, ws_assist_areas_late(), true)) {
+            $missing[] = $key;
         }
     }
 
-    if ($out['makes'] === '') {
-        $out['makes'] = ws_assist_area_makes_before($out);
-    }
-
-    return $out;
+    return $missing ? array_merge($out, ws_assist_areas_before($out, $missing)) : $out;
 }
 
 /**
@@ -824,35 +855,11 @@ function ws_assist_areas_offer($viewer)
         // The languages translations may be narrowed to.
         'languages' => ws_assist_tr_languages_offered(),
         // The new page area's template pages and "May publish" (assist_page_new.php).
-        // The levels an older box had where it makes pictures now, for the tab.
-        'makes_before' => ws_assist_area_makes_maps(),
+        // What a box saved before a late area has there, for the tab.
+        'late'      => ws_assist_areas_late(),
+        'late_maps' => ws_assist_area_maps(),
         'page_new'  => function_exists('ws_assist_pn_offer') ? ws_assist_pn_offer($viewer) : null,
     );
-}
-
-/**
- * Every set of the other areas' levels that ws_assist_area_makes_before()
- * answers with Makes, so the Permissions tab shows an older box as the job
- * takes it. Pure.
- *
- * @return array[] area => level, without makes
- */
-function ws_assist_area_makes_maps()
-{
-    $out = array();
-
-    foreach (ws_assist_preset_keys() as $preset) {
-        foreach (array('apply', 'propose', 'read') as $ceiling) {
-            $levels = ws_assist_preset_levels($preset, $ceiling);
-            unset($levels['makes']);
-
-            if ((ws_assist_area_makes_before($levels) !== 'off') && !in_array($levels, $out, true)) {
-                $out[] = $levels;
-            }
-        }
-    }
-
-    return $out;
 }
 
 /**
@@ -922,11 +929,12 @@ function ws_assist_folder_tree($folder_id)
  * @param string $action
  * @param int    $id     0 for a new record, which no narrowing reaches yet
  * @param string[] $fields the fields a change writes (a translation's languages)
+ * @param string $area   the area of what is no kind of change, '' for the kind's own
  * @return bool
  */
-function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array())
+function ws_assist_scope_reaches($scope, $type, $action, $id, $fields = array(), $area = '')
 {
-    $key = ws_assist_area_of($type, $action);
+    $key = ((string) $area !== '') ? (string) $area : ws_assist_area_of($type, $action);
     $narrowed = ($key !== '') ? ($scope[$key] ?? null) : null;
 
     // A translation's fields are its languages.

@@ -750,6 +750,8 @@ function ws_api_canvases_create($params)
 
     $row = ws_message($result['message_id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     // The words posted with it ask as a message's do: a person's, or an
     // application's, which wake only the registry's agents.
     if (function_exists('ws_message_ask_written')) {
@@ -1306,11 +1308,8 @@ function ws_api_canvas_save($params)
     // The person the file is saved for is told, whatever the text says.
     $text = trim((string) ($params['text'] ?? ''));
     $text = ($text !== '') ? $text : lang(array('string' => 'Save the canvas into Files as {var:1}.', 'vars' => $name));
-    $mention = '<@user:' . (int) $viewer['id'] . '>';
-
-    if (strpos($text, $mention) === false) {
-        $text = $mention . ' ' . $text;
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+    $text = ws_answer_mentioned($text, (int) $viewer['id']);
 
     $app_id = ws_api_writer_app_id();
     $checked = ws_message_send_check($viewer, $channel, $text, array('app_id' => $app_id));

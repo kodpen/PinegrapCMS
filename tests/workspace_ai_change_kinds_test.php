@@ -64,12 +64,87 @@ function test_ws_ai_change_kinds_named_by_the_words()
 	pg_assert_same(array('x'), ws_ai_change_kinds_named('Zımbayı düzelt', array('x' => array('label' => 'X', 'words' => array('zımba')))), 'a new kind brings its words in its row');
 }
 
+// An account of the ERP, by its everyday names and by a reminder of what is
+// owed; "fatura" and "hatırlatma" alone are of other things too.
+function test_ws_ai_change_kinds_an_account_and_its_reminder()
+{
+	$types = ws_change_types() + array('erp_account' => array('label' => 'ERP carisi'), 'erp_invoice' => array('label' => 'Fatura'));
+
+	foreach (array(
+		'Vadesi geçmiş faturası olan herkese hatırlatma gönder',
+		'VADESİ GEÇMİŞ FATURASI OLAN HERKESE HATIRLATMA GÖNDER',
+		'Vadesi gecmis faturasi olan herkese hatirlatma gonder',
+		'Vadesi geçmiş faturası olan bütün carilere tek kartta, toplu ödeme hatırlatması hazırla',
+		'Yıldız Ltd ve Ada Ticaret carilerine hatırlatma at',
+		'Yildiz Ltd ve Ada Ticaret carilerine hatirlatma at',
+		'Müşterilere ödeme hatırlatması gönder',
+		'Musterilere odeme hatirlatmasi gonder',
+		'Faturası geciken müşterileri uyar',
+		'Gecikmiş faturalar için müşterilere mail at',
+		'Gecikmis faturalar icin musterilere mail at',
+		'Bana borcu olan herkese hatırlatma yolla',
+		'Bize ödeme yapmayanlara hatırlatma gönder',
+		'Ödemesini geciktiren firmalara hatırlatma yaz',
+		'Tahsilat için carilere hatırlatma maili at',
+		'Alacaklarımızı hatırlatalım',
+		'Kurtuluş Ltd\'ye borcunu hatırlat',
+		'Vadesi geçen faturaları hatırlat',
+		'Ada Ticaret carisinin telefonunu değiştir',
+		'Cari hesabın vergi dairesini düzelt',
+		'Yeni bir cari kart aç',
+		'Send a reminder to everybody with an overdue invoice',
+		'Send payment reminders to all customers who owe us money',
+		'Remind Ada Ltd and Yildiz Ltd of their unpaid invoices',
+		'Send dunning letters to the overdue accounts',
+		'Chase the accounts that are late with their payments',
+		'Change the phone of the current account Ada Ltd',
+	) as $words) {
+		pg_assert_same('erp_account', ws_ai_change_kinds_named($words, $types)[0] ?? '', $words);
+	}
+
+	foreach (array(
+		'1741 numaralı siparişe fatura kes',
+		'1741 numarali siparise fatura kes',
+		'Son faturayı bul',
+		'Bu ayın faturalarını listele',
+		'Fatura adresini değiştir',
+		'Yarın için bana bir hatırlatma kur',
+		'Yarin icin bana bir hatirlatma kur',
+		'Yarın saat 10\'da fatura kesmeyi bana hatırlat',
+		'Kira ödemesi için takvime hatırlatma ekle',
+		'Cuma günkü toplantı için ekibe hatırlatma gönder',
+		'Göreve hatırlatma ekle',
+		'Vadesi geçmiş görevleri Ayşe\'ye hatırlat',
+		'Vadesi gecmis gorevleri Ayse\'ye hatirlat',
+		'Yarın randevusu olan müşterilere hatırlatma gönder',
+		'Rezervasyonu olan müşterilere hatırlatma maili at',
+		'Etkinliğe kayıtlı müşterilere hatırlatma yolla',
+		'Sepetini bırakan müşterilere hatırlatma gönder',
+		'Geciken siparişleri kargolandı yap',
+		'Geciken kargolar için müşterilere mail at',
+		'Cari yılın hedeflerini not al',
+		'Cari ay raporunu sayfaya ekle',
+		'Invoice order 1741',
+		'Find the last invoice of Ada',
+		'Remind me tomorrow to issue the invoice',
+		'Add a reminder to the calendar event',
+		'Remind the customers of their booking on Friday',
+		'Remind the team of the overdue tasks',
+		'Change the password of my account',
+	) as $words) {
+		pg_assert_false(in_array('erp_account', ws_ai_change_kinds_named($words, $types), true), $words);
+	}
+
+	pg_assert_same(array(), ws_ai_change_kinds_named('Vadesi geçmiş faturası olan herkese hatırlatma gönder', array('task' => array('label' => 'Task'))), 'not a kind the person may not change');
+}
+
 function test_ws_ai_change_kinds_first_call_gets_the_rules()
 {
 	$state = array('change_kinds' => array('stock'));
 	$told = ws_ai_change_kinds_test_gate(array('id' => 1, 'ai_steps' => 2), $state, array('product'), array('price' => 50));
 
 	pg_assert_same('RULES OF product', $told['rules']);
+	pg_assert_contains('product (' . ws_change_types()['product']['label'] . ')', $told['note'], 'with the label its short line leaves out');
 	pg_assert_false(isset($told['error']), 'no failed try');
 	pg_assert_true(ws_ai_holds_answer('propose_change', $told), 'an answer of the same turn waits');
 	pg_assert_true(ws_ai_change_kinds_test_gate(array('id' => 1, 'ai_steps' => 2), $state, array('product')) !== null, 'a second call of the turn was written before they were read');
@@ -102,6 +177,124 @@ function test_ws_ai_change_kinds_on_the_last_turn()
 
 	pg_assert_same(null, ws_ai_change_kinds_test_gate($row, $state, array('contact'), array('first_name' => 'Ada')));
 	pg_assert_contains('No turn is left', ws_ai_change_kinds_test_gate($row, $state, array('product'), array('price' => 50))['error']);
+}
+
+// What propose_change says on a site with every kind there is.
+function ws_ai_change_kinds_test_guides()
+{
+	static $guides = null;
+
+	if ($guides === null) {
+		$guides = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' guides 2>&1'), true);
+	}
+
+	return (array) $guides;
+}
+
+// A kind not told is its key alone, on the line of its area, with a word where
+// the key does not say what it is.
+function test_ws_ai_change_kinds_by_area()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+	$areas = ws_ai_change_areas();
+	$named = array();
+
+	pg_assert_true(count($guides['kinds']) >= 100, 'every kind there is');
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		pg_assert_true(isset($areas[$entry['area'] ?? '']), $kind . ' says its area, a key of ws_ai_change_areas(), beside its label');
+		pg_assert_true(strlen($entry['hint'] ?? '') <= 40, $kind . ': a word or two');
+
+		// The memory has tools of its own.
+		if ($kind !== 'memory_record') {
+			$named[$entry['area']][] = $kind . (isset($entry['hint']) ? ' (' . $entry['hint'] . ')' : '');
+		}
+	}
+
+	pg_assert_same(array(), array_diff(array_keys($areas), array_keys($named)), 'no area without a kind');
+
+	foreach ($named as $area => $kinds) {
+		pg_assert_contains("\n" . $areas[$area] . ': ' . implode(', ', $kinds) . "\n", $guides['short'], $areas[$area]);
+	}
+
+	pg_assert_false(strpos($guides['short'], "\n- ") !== false, 'no kind has a line of its own');
+	pg_assert_same(array('Orders: order', 'Other: some_new, x (y)'), ws_ai_change_areas_lines(array('' => array('some_new'), 'nope' => array('x (y)'), 'orders' => array('order'))), 'a kind with no known area is listed all the same');
+}
+
+// A kind that is made in, or from, a record of another area says so in its key
+// or in the words beside it: its own area's line would not lead to it.
+function test_ws_ai_change_kinds_say_the_record_of_another_area()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+	$met = array();
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		foreach ((array) ($entry['required'] ?? array()) as $field) {
+			$of = preg_replace('/_ids?$/', '', $field);
+
+			if (($of !== $field) && isset($guides['kinds'][$of]) && ($guides['kinds'][$of]['area'] !== $entry['area'])) {
+				$met[] = $kind;
+				pg_assert_contains($of, $kind . ' ' . ($entry['hint'] ?? ''), $kind . ' needs a ' . $of . ' and says so');
+			}
+		}
+	}
+
+	pg_assert_true(in_array('note_word', $met, true), 'a note sent to a channel is one of them: ' . implode(', ', $met));
+}
+
+// Who reads every kind whole reads no word of the areas.
+function test_ws_ai_change_kinds_whole_guide_as_it_was()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+
+	pg_assert_true(strlen($guides['whole']) > 60000, 'the whole guide');
+	pg_assert_same($guides['plain'], $guides['whole'], 'the same with and without the areas');
+
+	foreach (ws_ai_change_areas() as $title) {
+		pg_assert_false(strpos($guides['whole'], "\n" . $title . ': ') !== false, $title);
+	}
+}
+
+// The rules hold what the short line leaves out: the actions with the fields.
+function test_ws_ai_change_kinds_rules_name_the_actions()
+{
+	$guides = ws_ai_change_kinds_test_guides();
+
+	foreach ($guides['kinds'] as $kind => $entry) {
+		pg_assert_true((string) $entry['label'] !== '', $kind . ' has a label');
+
+		if ($kind !== 'memory_record') {
+			pg_assert_same(0, strpos($guides['told'][$kind], '- ' . $kind . ' (' . implode(', ', $entry['actions']) . '): '), $kind);
+			pg_assert_contains($guides['told'][$kind], $guides['whole'], $kind . ' is told in the words of the whole guide');
+		}
+	}
+}
+
+// An action a kind does not have: the kind not told yet is answered with its
+// rules and the actions it takes, a told one with its actions.
+function test_ws_ai_change_kinds_an_action_it_does_not_have()
+{
+	if (!function_exists('ws_ai_change_kinds_test_propose')) {
+		eval(str_replace(
+			array('function ws_ai_propose_change(', 'ws_ai_asker($row)', 'ws_ai_change_kinds_gate('),
+			array('function ws_ai_change_kinds_test_propose(', "array('id' => 3)", 'ws_ai_change_kinds_test_gate('),
+			pg_test_function_source('ws_ai_propose_change')
+		));
+	}
+
+	$state = array('change_kinds' => array());
+	$call = array('type' => 'stock', 'action' => 'delete', 'id' => 5);
+	$first = ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 1), $state, $call);
+
+	pg_assert_same('RULES OF stock', $first['rules'] ?? '');
+	pg_assert_contains('A stock takes these actions: update.', $first['note']);
+	pg_assert_false(isset($first['error']), 'no failed try');
+
+	$second = ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 2), $state, $call);
+	pg_assert_same(array('error' => 'A stock takes these actions: update.'), $second);
+
+	$whole = array();
+	pg_assert_same($second, ws_ai_change_kinds_test_propose(array('id' => 1, 'ai_steps' => 1), $whole, $call), 'as before for who was given every rule');
 }
 
 function test_ws_ai_change_kinds_are_asked_before_a_card()

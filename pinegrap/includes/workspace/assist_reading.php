@@ -77,6 +77,10 @@ function ws_assist_reading_rows()
             'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
+        // Only the kinds the box names (watch_reads.php).
+        'read_watch'             => $of(array(
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+        )),
     );
 }
 
@@ -103,6 +107,21 @@ function ws_assist_reading_of($tool, $kind = '')
 }
 
 /**
+ * What the gate is told of a reading in no area beside its empty area: the
+ * kind, where a permission names it by itself (what the site watches,
+ * "own:watch"); nothing for any other, which holds more than one name says.
+ * Pure.
+ *
+ * @param array|null $of   ws_assist_reading_of()
+ * @param string     $kind
+ * @return string[]
+ */
+function ws_assist_reading_watched($of, $kind)
+{
+    return ($of && ($of['about'] === 'watch') && ((string) $kind !== '')) ? array((string) $kind) : array();
+}
+
+/**
  * The name of the argument a reading tool's kind is given in, '' for a tool
  * without kinds. Pure.
  *
@@ -111,14 +130,15 @@ function ws_assist_reading_of($tool, $kind = '')
  */
 function ws_assist_reading_argument($tool)
 {
-    $names = array('read_module' => 'kind', 'read_site' => 'kind', 'read_report' => 'report');
+    $names = array('read_module' => 'kind', 'read_site' => 'kind', 'read_report' => 'report', 'read_watch' => 'kind');
 
     return $names[(string) $tool] ?? '';
 }
 
 /**
  * The groups load_tools and an instruction's words call the reading tools
- * in. The words are narrower than the windows' (ws_ai_tool_groups()): most
+ * in (named: the tools load_tools tells of, where not all). The words are
+ * narrower than the windows' (ws_ai_tool_groups()): most
  * instructions speak of pages, posts, products or forms as the records the
  * job already reads with its own tools, and only what those cannot read is
  * called for. Every other tool of a job is always given. Pure.
@@ -127,6 +147,8 @@ function ws_assist_reading_argument($tool)
  */
 function ws_assist_reading_groups()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
     return array(
         'module' => array(
             'tools' => array('read_module'),
@@ -144,6 +166,11 @@ function ws_assist_reading_groups()
             'tools' => array('read_site'),
             'about' => 'store and content lists',
             'words' => array('envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
+        ),
+        'watch' => array(
+            'tools' => array('read_watch'),
+            'about' => 'the site\'s health',
+            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
         ),
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
@@ -173,12 +200,24 @@ function ws_assist_reading_groups()
         // assist_making.php
         'make' => array(
             'tools' => array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'),
+            // Nothing is there to read or edit before one is drawn.
+            'named' => array('find_photos', 'draw_picture', 'draw_canvas'),
             'about' => 'pictures and designs',
             // Words of making one: a job that writes pictures' descriptions
             // does not pay for the drawing tools.
             'words' => array('fotoğraf seç', 'fotoğraf bul', 'görsel çiz', 'görsel hazırla', 'görsel oluştur', 'görseli hazırla', 'görseli oluştur', 'resim çiz', 'resmi çiz',
                 'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
                 'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
+        ),
+        // assist_design.php. Its words name a page's design: a job on a page's
+        // words or details has tools of its own.
+        'design' => array(
+            'tools' => array_keys(ws_assist_design_tool_kinds()),
+            // One name brings them all, so the first step stays small.
+            'named' => array('read_page'),
+            'about' => 'a page\'s design',
+            'words' => array('sayfa tasarım', 'sayfanın tasarım', 'sayfanın düzen', 'sayfa düzen', 'sayfanın görünüm', 'sayfayı yeniden tasarla', 'sayfaya bölüm', 'bölüm ekle', 'görsel tasarımcı',
+                'page design', 'page\'s design', 'design of the page', 'page layout', 'layout of the page', 'look of the page', 'redesign the page', 'a section', 'visual design'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.
         'drawing3d' => array(
@@ -215,12 +254,19 @@ function ws_assist_reading_kinds($job, $tool, $kinds)
 {
     $open = array();
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
     foreach ((array) $kinds as $kind) {
-        $area = ws_assist_reading_of($tool, $kind)['area'];
-        $open[$area] = $open[$area] ?? (ws_assist_gate($job, '', 'read', 0, array(), $area) !== 'off');
+        if (ws_keeper_job_is($job) && ws_keeper_reading_not($tool, $kind)) {
+            continue;
+        }
 
-        if ($open[$area]) {
+        $of = ws_assist_reading_of($tool, $kind);
+        $watched = ws_assist_reading_watched($of, $kind);
+        $asked = $of['area'] . ':' . implode('', $watched);
+        $open[$asked] = $open[$asked] ?? (ws_assist_gate($job, '', 'read', 0, $watched, $of['area']) !== 'off');
+
+        if ($open[$asked]) {
             $out[] = $kind;
         }
     }
@@ -240,6 +286,7 @@ function ws_assist_reading_kinds($job, $tool, $kinds)
 function ws_assist_reading_tools($row, $job, $actor)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -260,6 +307,7 @@ function ws_assist_reading_tools($row, $job, $actor)
         ws_ai_module_reads_tools($tool, ws_assist_reading_kinds($job, 'read_module', ws_ai_module_reads_offered($asked, $actor))),
         ws_report_ai_tools($tool, ws_assist_reading_kinds($job, 'read_report', ws_report_ai_offered($asked, $actor))),
         ws_ai_reads_tools($tool, ws_assist_reading_kinds($job, 'read_site', ws_ai_reads_offered($asked, $actor))),
+        ws_watch_tools($tool, ws_assist_reading_kinds($job, 'read_watch', ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor))),
         ws_ai_posts_tools($tool, $asked, $actor),
         ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
         ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
@@ -318,6 +366,10 @@ function ws_assist_reading_pick($tools, $state)
         }
     }
 
+    foreach ($left as $key => $names) {
+        $left[$key] = $groups[$key]['named'] ?? $names;
+    }
+
     if (!empty($left)) {
         $offered[] = ws_ai_load_tools_tool($left, $groups);
     }
@@ -350,7 +402,9 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     $kind = (($argument !== '') && is_scalar($args[$argument] ?? null)) ? strtolower(trim((string) $args[$argument])) : '';
     $of = ws_assist_reading_of($name, $kind);
 
-    if (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) === 'off') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if ((ws_keeper_job_is($job) && ws_keeper_reading_not($name, $kind)) || (ws_assist_gate($job, '', 'read', 0, ws_assist_reading_watched($of, $kind), $of['area']) === 'off')) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'reading' => $kind, 'action' => 'read'));
 
         return array('error' => 'Outside the job\'s permission: this cannot be read in this job. Leave it and go on.');
@@ -388,6 +442,11 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
         case 'read_site':
             $read = ws_ai_rt_seen($state, ws_ai_reads_read($asked, $actor, $args));
+            break;
+
+        case 'read_watch':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+            $read = ws_watch_read($actor, ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor), $args);
             break;
 
         case 'find_post_homes':
@@ -474,6 +533,7 @@ function ws_assist_reading_label($tool, $kind)
         'campaigns'  => lang('Campaigns'),
         'orders'     => lang('Orders and sales'),
         'store'      => lang('Store settings'),
+        'watch'      => lang('The site\'s own watch'),
     );
 
     if (isset($tools[$tool])) {

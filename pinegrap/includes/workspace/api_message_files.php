@@ -194,6 +194,8 @@ function ws_api_library_files_create($params)
         api_fail_validation($result['error'], 'file_id');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     // The words beside it ask as a message's do: the person's ask the
     // assistants (asked by ws_message_send_file_bytes()), an application's
     // wake only the registry's agents it names or answers.
@@ -244,6 +246,8 @@ function ws_api_message_file_replace($params)
     if (!$ready['ok']) {
         api_fail_validation($ready['error']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $upload = ws_api_upload_input(array('content_base64' => $params['content_base64'] ?? '', 'name' => ((string) ($params['name'] ?? '') !== '') ? $params['name'] : $message['file_name']));
     $bytes = isset($upload['bytes']) ? $upload['bytes'] : ws_upload_decode($upload['base64']);

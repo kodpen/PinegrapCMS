@@ -22,7 +22,7 @@ description: Who is told an assistant job's own words (reason, summary, reply, w
 
 ## What of a working note?
 - Architect (2026-12-27): a note of a job the channel is not told stays with the box (`kept_notes` in the job's config) and only the box's next jobs for the same person read it; a note of public things goes into the channel's memory as before (`workspace-flows-assist-notes.md`).
-- A job given such a note takes over its job's `read`, so the words cannot travel on.
+- A job given such a note takes over its job's `read`, so the words cannot travel on. Whether it is given it goes by who reads its words: `workspace-flows-assist-readers.md`.
 - The box lists them under "Keep working notes" with Delete, for whoever is told that job's words (`ws_flow_assist_notes`, `workspace_flow_assist_notes.js`). "Take over" drops them (`ws_assist_notes_kept_forget()`).
 
 ## What stays as it was?

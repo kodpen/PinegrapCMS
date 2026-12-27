@@ -356,6 +356,8 @@ function ws_api_plan_item_input($params, $current = null)
     }
 
     if (array_key_exists('people', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $data['people'] = ws_api_user_ids($params['people'], 'people');
     }
 
@@ -685,6 +687,7 @@ function ws_api_search($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $found = ws_palette_search($viewer, $q, array(
         'channel_id'   => $channel_id,
@@ -959,6 +962,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         'questions_count'  => 0,
         'inbox_unread'     => ws_inbox_unread_count($me),
     );
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     if ($tasks_read) {
         $counts = db_item("SELECT COUNT(*) AS open_count,

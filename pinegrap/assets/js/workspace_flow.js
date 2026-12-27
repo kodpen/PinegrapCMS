@@ -7012,6 +7012,14 @@
             }
         });
 
+        Array.prototype.forEach.call(ui.root.querySelectorAll('[data-assist-left]'), function (part) {
+            var node = nodeById(part.getAttribute('data-assist-left'));
+
+            if (node) {
+                fillAssistLeft(part, node);
+            }
+        });
+
         Array.prototype.forEach.call(ui.svg.querySelectorAll('.pgc-edge'), function (group) {
             group.classList.toggle('wsf-bad', !!byEdge[group.getAttribute('data-edge')]);
         });
@@ -14668,6 +14676,7 @@
         return {
             assistants: assist.assistants || [],
             memory: assist.memory || [],
+            general: !!assist.general,
             sources: assist.sources || [],
             filters: assist.filters || [],
             days: assist.look_days || 30,
@@ -15285,6 +15294,48 @@
         box.appendChild(part);
     }
 
+    // What a box's job leaves out of what it reads: its report channel, and
+    // the chosen records, each reason a line, by the names
+    // this person may read (ws_assist_memory_warnings()): as of the last save.
+    function fillAssistLeft(part, node) {
+        var memory = (node.config || {}).memory || {};
+        var lines = [];
+
+        state.warnings.forEach(function (warning) {
+            if ((warning.node === node.id) && (warning.code === 'readings_left_out')) {
+                lines.push(t((warning.held === 'guest') ? 'fl_assist_held_guest' : 'fl_assist_held_place'));
+            }
+
+            if ((warning.node !== node.id) || (warning.code !== 'memory_left_out')) {
+                return;
+            }
+
+            if (!warning.left) {
+                lines = lines.concat((memory.kind === 'tag') ? [t('fl_assist_mem_left_tag')] : []);
+                return;
+            }
+
+            (memory.ids || []).forEach(function (id) {
+                var entry = assistLists().memory.filter(function (item) { return item.id === id; })[0];
+                var name = entry ? '“' + entry.title + '”' : '#' + id;
+
+                if (warning.left.readers.indexOf(id) !== -1) {
+                    lines.push(t('fl_assist_mem_left_readers', name));
+                } else if (warning.left.assistant.indexOf(id) !== -1) {
+                    lines.push(t('fl_assist_mem_left_assistant', name));
+                }
+            });
+        });
+        K.clear(part);
+        lines.forEach(function (line) {
+            var row = el('div', 'd-flex gap-2 small mt-2 text-break');
+
+            row.appendChild(K.icon('bi-exclamation-circle fg-warning flex-shrink-0'));
+            row.appendChild(el('span', '', line));
+            part.appendChild(row);
+        });
+    }
+
     // Memory: the segmented choice, then the entries chosen as chips with
     // the add row under them (as the leave rules have) or the tag, and a line
     // on which memory the job reads.
@@ -15363,7 +15414,7 @@
                 var chip = K.lookButton('pg-button pg-button-quiet pg-button-sm', '', 'bi-bookmark-fill');
 
                 // A long title is cut; its whole name is the chip's label.
-                chip.appendChild(el('span', 'text-truncate', titleOf(id)));
+                chip.appendChild(el('span', 'text-truncate lh-sm', titleOf(id)));
                 chip.appendChild(K.icon('bi-x'));
                 chip.title = titleOf(id);
                 chip.setAttribute('aria-label', t('fl_assist_mem_remove', titleOf(id)));
@@ -15407,6 +15458,13 @@
                 part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_empty')));
             }
         }
+
+        var left = el('div', 'wsf-assist-left');
+
+        left.setAttribute('data-assist-left', node.id);
+        left.setAttribute('role', 'status');
+        fillAssistLeft(left, node);
+        part.appendChild(left);
 
         // "Keep working notes" (assist_notes.php): on unless turned off.
         var notes = K.form.switchRow(t('fl_assist_notes'), config.notes !== false);
@@ -15851,6 +15909,11 @@
         var picked = values[rule.ref] || null;
         var ops = valueOps(picked);
 
+        // A comparison kept from before the value had its list stays shown.
+        if (rule.op && picked && picked.values && (ops.indexOf(rule.op) === -1)) {
+            ops = ops.concat([rule.op]);
+        }
+
         if (fields.length) {
             var group = el('optgroup');
 
@@ -16045,7 +16108,14 @@
         var input;
 
         if (meta && (meta.kind === 'enum') && ((rule.op === 'eq') || (rule.op === 'neq'))) {
-            input = K.select([['', t('fl_cond_value_pick')]].concat((meta.values || []).map(function (item) {
+            var listed = (meta.values || []);
+
+            // A value typed before the list was there stays shown as it is.
+            if (rule.value && (listed.indexOf(rule.value) === -1)) {
+                listed = listed.concat([rule.value]);
+            }
+
+            input = K.select([['', t('fl_cond_value_pick')]].concat(listed.map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
             })), rule.value || '');
             input.addEventListener('change', function () {
@@ -17272,7 +17342,7 @@
             // As ws_step_assist_normalize() keeps an empty box; the report
             // goes to the flow's channel at first.
             helpers = helpers.filter(function (item) { return !item.off; });
-            config = { assistant: (helpers.length === 1) ? helpers[0].key : '', mode: 'single', instruction: '', memory: { kind: 'none', ids: [], tag: '' },
+            config = { assistant: (helpers.length === 1) ? helpers[0].key : '', mode: 'single', instruction: '', memory: { kind: assistLists().general ? 'general' : 'none', ids: [], tag: '' },
                 channel_id: homeChannelId(), source: '', filters: [], resume: true, per_run: 20, skip_same: true, closes_in: 24 };
         }
 

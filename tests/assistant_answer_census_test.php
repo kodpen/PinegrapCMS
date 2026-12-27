@@ -175,6 +175,7 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'asked'  => 'the line the answer replies to',
 		'voices' => 'a voice message the person asked for in so many words, heard on its card and kept in the talk alone',
 		'drawing' => 'whether a piece is still to be drawn, no thing drawn',
+		'redrawn' => 'the design of an earlier answer this one changed, drawn on the card where it stands',
 	);
 	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'pages' => 'live_page', 'links' => 'links', 'feedback' => 'feedback', 'permission' => 'permission');
 

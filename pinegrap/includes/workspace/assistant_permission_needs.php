@@ -72,7 +72,7 @@ function ws_ai_permission_tool_register()
             'read_channel', 'read_task', 'view_image', 'propose_task', 'add_task_note', 'propose_scheduled_action',
             'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page',
             'pin_message', 'unpin_message', 'react_message', 'post_message', 'edit_message', 'delete_message', 'set_channel_summary', 'set_channel_topic', 'send_voice_message'),
-        'none'    => array('answer', 'fail', 'load_tools', 'read_aside', 'read_talk', 'read_card', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
+        'none'    => array('answer', 'fail', 'load_tools', 'read_aside', 'read_talk', 'read_card', 'search_past_talks', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
             'read_my_plans', 'read_ai_allowance', 'read_memory', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person', 'ask_to_watch_screen'),
     );
 }
@@ -296,8 +296,8 @@ function ws_ai_permission_tools_with($tools, $reach, $app)
 function ws_ai_request_tools($row)
 {
     if (ws_ai_test_site($row)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
-        return ws_model_test_tools();
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+        return ws_model_test_tools((string) (ws_model_test_now()['job']['key'] ?? ''));
     }
 
     $tools = ws_ai_tools($row);

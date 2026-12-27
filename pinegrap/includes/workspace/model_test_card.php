@@ -22,7 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
 
 // Roughly what a run spends, in tokens: the words sent and answered of a
 // passing run, at four characters a token. A model that thinks spends more.
-define('WS_MODEL_TEST_TOKENS', 30000);
+define('WS_MODEL_TEST_TOKENS', 35000);
 
 /**
  * Every model assistant's monthly token limit and, where it has one, its
@@ -335,6 +335,11 @@ function ws_model_test_card_script()
                     }
 
                     draw(id, data.html);
+
+                    // For a screen that lists what has passed (site_keeper.js).
+                    if (data.state === 'done') {
+                        document.dispatchEvent(new CustomEvent('ws-model-test-done', { detail: { id: id } }));
+                    }
 
                     if (runs[id] === run) {
                         window.setTimeout(function () {

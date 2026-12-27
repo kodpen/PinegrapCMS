@@ -24,6 +24,8 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/sale_flag_gate.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 // The two fields with the values that switch them on and off.
 function sale_flags_ask_test_fields()

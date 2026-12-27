@@ -59,6 +59,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['revisions'])) {
         $kinds['page_restore'] = $page + array(
             'label'  => lang('Earlier version of a page'),
+            'area'   => 'pages', 'hint' => 'earlier version',
             'fields' => array('revision' => array('int', array(1, 2147483647), lang('Revision'), '__revision')),
             'tier3'  => array('revision'),
             'guide'  => 'Puts an earlier version of a page back, live at once unless the page is a draft. id is the page\'s (search_records type page); revision is one of the numbers search_records gives for type page_restore with the page\'s id as the query. The page\'s name, title, settings and times stay, and what it shows now stays in its History. Only a person applies it, by its own button',
@@ -68,6 +69,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['times'])) {
         $kinds['page_times'] = $page + array(
             'label'  => lang('Publish times of a page'),
+            'area'   => 'pages', 'hint' => 'goes on, comes off',
             'fields' => array(
                 'publish_at'   => array('text', 40, lang('Goes on the site'), '__publish_at'),
                 'unpublish_at' => array('text', 40, lang('Comes off the site'), '__unpublish_at'),
@@ -80,6 +82,7 @@ function ws_ai_dk_kinds($ready = null)
     if (!empty($ready['bundles'])) {
         $kinds['bundle_publish'] = array(
             'label'       => lang('Release bundle'),
+            'area'        => 'pages', 'hint' => 'a release',
             'right'       => 'designs',
             'tag'         => '',
             'scope'       => 'design:read',

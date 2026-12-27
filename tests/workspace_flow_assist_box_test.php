@@ -149,9 +149,12 @@ function test_workspace_flow_assist_box_settings()
 		'checks'        => array(),
 		'publish'       => false,
 		'template'      => 0,
+		'outside_texts' => false,
 	), ws_step_assist_normalize(array()), 'an empty box');
 	pg_assert_true(ws_step_assist_normalize(array('publish' => true))['publish'], '"May publish" kept');
 	pg_assert_false(ws_step_assist_normalize(array('publish' => 'yes'))['publish'], 'only a true value lets it publish');
+	pg_assert_true(ws_step_assist_normalize(array('outside_texts' => true))['outside_texts'], '"May change the site, answer and publish after reading from outside" kept');
+	pg_assert_false(ws_step_assist_normalize(array('outside_texts' => 'yes'))['outside_texts'], 'only a true value turns it on');
 	pg_assert_same(0, ws_step_assist_normalize(array('template' => 'home'))['template'], 'a template page is a page id');
 	pg_assert_true(ws_step_assist_normalize(array('tier3' => true))['tier3'], '"Changes that cannot be undone" kept');
 	pg_assert_false(ws_step_assist_normalize(array('tier3' => 'yes'))['tier3'], 'only a true value turns it on');
@@ -358,7 +361,7 @@ function test_workspace_flow_assist_box_canvas()
 	pg_assert_contains("((item[0] !== 'assist') || !!stepLists().assist)", $source, 'offered while the server offers it');
 	pg_assert_contains("assist: [['instruction', 'fl_assist_instruction', 4000]],", $source, 'the instruction takes values');
 	pg_assert_contains("var tabs = (kind === 'assist') ? ['settings', 'perm', 'limits', 'outputs', 'links'] : ['settings', 'links'];", $source, 'the Permissions, Limits and Outputs tabs');
-	pg_assert_contains("memory: { kind: 'none', ids: [], tag: '' },", $source, 'a new box hands no memory over');
+	pg_assert_contains("memory: { kind: assistLists().general ? 'general' : 'none', ids: [], tag: '' },", $source, 'a new box starts at the general memory where the person reads it');
 	pg_assert_contains('channel_id: homeChannelId(), source:', $source, 'and reports in the flow\'s channel');
 
 	foreach (array('assistFields', 'assistMemoryField', 'assistOutputs', 'assistMeta') as $function) {

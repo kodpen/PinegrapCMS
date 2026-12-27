@@ -1445,11 +1445,41 @@ function ws_note_lock_leave_out($rows, $user_id, $view)
  */
 function ws_note_lock_folder_closed($folder_id, $user_id)
 {
-    if (((int) $folder_id <= 0) || ((int) $user_id <= 0) || !function_exists('ws_note_lock_ready') || !ws_note_lock_ready()) {
-        return false;
+    return ws_note_lock_folders_closed(array($folder_id), $user_id) !== array();
+}
+
+/**
+ * The folders among these whose note the person meets behind their closed
+ * lock, read together.
+ *
+ * @param int[] $folder_ids
+ * @param int   $user_id
+ * @return int[]
+ */
+function ws_note_lock_folders_closed($folder_ids, $user_id)
+{
+    $folder_ids = array_filter(array_map('intval', (array) $folder_ids), function ($id) {
+        return $id > 0;
+    });
+
+    if (!$folder_ids || ((int) $user_id <= 0) || !function_exists('ws_note_lock_ready') || !ws_note_lock_ready()) {
+        return array();
     }
 
-    $note = db_item("SELECT id, user_id, locked FROM ws_notes WHERE folder_id = '" . (int) $folder_id . "' LIMIT 1");
+    $row = ws_note_lock_row($user_id);
+    $behind = $row ? ws_note_lock_behind_sql($user_id, true, ws_note_lock_group_note_ids($user_id)) : '';
 
-    return is_array($note) && ws_note_behind_lock((int) $user_id, $note) && !ws_note_lock_is_open((int) $user_id, (int) $note['id']);
+    if ($behind === '') {
+        return array();
+    }
+
+    $closed = array();
+
+    foreach ((array) db_items("SELECT n.id, n.folder_id FROM ws_notes n WHERE n.folder_id IN (" . implode(',', $folder_ids) . ") AND " . $behind) as $note) {
+        if (!ws_note_lock_open_holds(ws_note_lock_session(), $user_id, (int) $row['open_minutes'], time(), (int) $note['id'])) {
+            $closed[] = (int) $note['folder_id'];
+        }
+    }
+
+    return $closed;
 }

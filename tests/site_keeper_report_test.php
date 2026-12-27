@@ -68,13 +68,14 @@ function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
+function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
 function ws_scheduled_draft_int($value) { return is_numeric($value) ? (int) $value : 0; }
 function ws_scheduled_draft_addresses($list) { return array_values(array_unique(array_filter((array) $list, function ($a) { return is_string($a) && filter_var($a, FILTER_VALIDATE_EMAIL); }))); }
 require $pg_dir . '/includes/fn/quiet_hours.php';
 eval(str_replace("PG_FUNCTIONS_DIR . '/data/temp/ops_alerts_state.json'", '$GLOBALS["state_file"]', substr((string) file_get_contents($pg_dir . '/includes/fn/ops_alerts.php'), 5)));
 foreach (array('site_keeper', 'site_keeper_plan', 'site_keeper_report') as $file) { require $pg_dir . '/includes/workspace/' . $file . '.php'; }
 $both = array('ada@shop.example', 'out@else.example');
-$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('allowed' => array('report_to' => $both)));
+$keeper = array('id' => 3, 'living' => true, 'state' => 'set_up', 'allowed_at' => 1000, 'report' => array('to' => $both), 'permission' => array('v' => 1, 'allowed' => array('v' => 1, 'report_to' => $both, 'duties' => array())));
 $failed = function ($id) { return array('code' => 'payment_failed', 'type' => 'order', 'id' => $id); };
 $out = array();
 PHP
@@ -240,7 +241,8 @@ function test_site_keeper_report_adds_no_address()
 		$out["to"] = array_column($mails, "to");
 		$none = $keeper; $none["id"] = 5; $none["permission"] = array();
 		$out["not_allowed_yet"] = array(ws_keeper_report_to($none), ws_keeper_tell_now($none, $matter, 0, $noon)["why"], ws_keeper_report_problem($none) !== "");
-		$none["permission"] = array("allowed" => array("report_to" => array("ada@shop.example"))); $none["report"]["to"][] = "late@else.example";
+		$none["permission"] = array("v" => 1, "allowed" => array("v" => 1, "report_to" => array("ada@shop.example"), "duties" => array()));
+		$out["later"] = ws_keeper_report_to(array("permission" => array("v" => 2) + $none["permission"]) + $none); $none["report"]["to"][] = "late@else.example";
 		$out["both"] = array(ws_keeper_report_to($none), ws_keeper_report_problem($none));
 		$none["living"] = false;
 		$out["ended"] = array(ws_keeper_tell_now($none, $matter, 0, $noon)["why"], ws_keeper_report_problem($none));
@@ -255,6 +257,7 @@ function test_site_keeper_report_adds_no_address()
 	pg_assert_same(array('sent' => true, 'why' => ''), $out['one']);
 	pg_assert_same(array(array('out@else.example')), $out['to']);
 	pg_assert_same(array(array(), 'no_address', true), $out['not_allowed_yet']);
+	pg_assert_same(array(), $out['later'], 'a permission of another version sends to nobody');
 	pg_assert_same(array(array('ada@shop.example'), ''), $out['both']);
 	pg_assert_same(array('no_keeper', ''), $out['ended']);
 	pg_assert_same('', $out['fresh']);
@@ -327,6 +330,7 @@ function test_site_keeper_report_names_the_allowed_duties()
 {
 	$plan = array('v' => WS_KEEPER_PLAN_VERSION, 'duties' => array(array('key' => 'a1', 'can' => true, 'name' => 'Watch the site', 'text' => 'x'), array('key' => 'a2', 'can' => true, 'text' => 'Follow the orders'), array('key' => 'a3', 'name' => 'Cannot')));
 
-	pg_assert_same(array('a1' => 'Watch the site', 'a2' => 'Follow the orders'), ws_keeper_report_duties(array('permission' => array('allowed' => $plan))));
+	pg_assert_same(array('a1' => 'Watch the site', 'a2' => 'Follow the orders'), ws_keeper_report_duties(array('permission' => array('v' => 1, 'allowed' => $plan))));
 	pg_assert_same(array(), ws_keeper_report_duties(array('permission' => array())));
+	pg_assert_same(array(), ws_keeper_report_duties(array('permission' => array('v' => 2, 'allowed' => $plan))), 'a permission of another version names none');
 }

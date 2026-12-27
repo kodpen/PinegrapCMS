@@ -45,7 +45,7 @@ function ws_ai_tk_scopes()
 function ws_ai_tk_kinds()
 {
     $on_task = function ($label, $fields, $guide, $more = array()) {
-        return $more + array('label' => $label, 'right' => '', 'tag' => 'task', 'scope' => 'tasks:read', 'table' => 'ws_tasks',
+        return $more + array('label' => $label, 'area' => 'tasks', 'right' => '', 'tag' => 'task', 'scope' => 'tasks:read', 'table' => 'ws_tasks',
             'actions' => array('update'), 'names' => array('title'), 'fields' => $fields, 'guide' => $guide);
     };
     $task = array('task_id' => array('ids', 'task', lang('Task'), ''));
@@ -54,6 +54,7 @@ function ws_ai_tk_kinds()
     if (ws_task_work_ready()) {
         $kinds['task_note_edit'] = array(
             'label'       => lang('Task note'),
+            'area'        => 'tasks',
             'right'       => '',
             'tag'         => '',
             'scope'       => 'tasks:read',
@@ -71,7 +72,7 @@ function ws_ai_tk_kinds()
     if (ws_task_bin_ready()) {
         $kinds['task_restore'] = $on_task(lang('Deleted task'), array(
             'restore' => array('bool', 0, lang('Restore'), ''),
-        ), 'restore true brings a deleted task back as it was: id is one read_module task_bin gave', array('tag' => '', 'done_tag' => 'task'));
+        ), 'restore true brings a deleted task back as it was: id is one read_module task_bin gave', array('hint' => 'deleted', 'tag' => '', 'done_tag' => 'task'));
     }
 
     $kinds['task_copy'] = $on_task(lang('Copy of a task'), array(
@@ -82,7 +83,7 @@ function ws_ai_tk_kinds()
     if (ws_subtasks_ready()) {
         $kinds['task_item'] = $on_task(lang('Make a task'), array(
             'item' => array('int', array(0, 999), lang('Checklist item'), ''),
-        ), 'Makes one item of a task\'s own checklist a sub-task: id is the task\'s, item counted from 0 as read_module task_parts lists them. The item\'s words are read as /task reads them (people, days, times)');
+        ), 'Makes one item of a task\'s own checklist a sub-task: id is the task\'s, item counted from 0 as read_module task_parts lists them. The item\'s words are read as /task reads them (people, days, times)', array('hint' => 'checklist item to sub-task'));
     }
 
     if (ws_recurrence_ready()) {
@@ -100,12 +101,13 @@ function ws_ai_tk_kinds()
             'agent'       => array('text', 32, lang('Assistant'), ''),
             'instruction' => array('long', WS_DELEGATION_INSTRUCTION_MAX, lang('Instruction'), ''),
             'stop'        => array('enum', array('stop', 'take_back'), lang('Stop'), ''),
-        ), 'Hands an open task to an assistant: id is the task\'s, agent its key (ai, claude, agent:ID, model:ID, mcp:ID), instruction what it should do. stop alone: stop ends the run under way, take_back also takes the task back. Only when the person asks for it', array('person_only' => true));
+        ), 'Hands an open task to an assistant: id is the task\'s, agent its key (ai, claude, agent:ID, model:ID, mcp:ID), instruction what it should do. stop alone: stop ends the run under way, take_back also takes the task back. Only when the person asks for it', array('hint' => 'to an assistant', 'person_only' => true));
     }
 
     if (ws_task_time_ready()) {
         $kinds['task_time'] = array(
             'label'             => lang('Time entry'),
+            'area'              => 'tasks', 'hint' => 'time worked',
             'right'             => '',
             'tag'               => '',
             'scope'             => 'tasks:read',
@@ -125,7 +127,7 @@ function ws_ai_tk_kinds()
         );
         $kinds['task_timer'] = $on_task(lang('Time spent'), array(
             'timer' => array('enum', array('start', 'stop'), lang('Timer'), ''),
-        ), 'The timer of the person who applies it, on a task: id is the task\'s. start stops and keeps the one running on another task; stop only on the task it runs on');
+        ), 'The timer of the person who applies it, on a task: id is the task\'s. start stops and keeps the one running on another task; stop only on the task it runs on', array('hint' => 'start, stop'));
     }
 
     return $kinds;

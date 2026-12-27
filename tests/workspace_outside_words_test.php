@@ -35,7 +35,7 @@ function test_workspace_outside_words_the_list_by_name()
 	pg_assert_same(array('page', 'page_text', 'product', 'product_group', 'variant_set', 'offer', 'file', 'folder', 'setting', 'translation'), $inside['records']);
 	pg_assert_same(array('manual', 'schedule'), $inside['starts']);
 	pg_assert_same(array('constants'), $inside['boxes']);
-	pg_assert_same(array('read_module', 'read_site', 'read_report'), array_keys($inside['kinds']));
+	pg_assert_same(array('read_module', 'read_site', 'read_report', 'read_watch'), array_keys($inside['kinds']));
 
 	foreach (array('form', 'comment', 'order', 'contact', 'task', 'label', 'all', '', 'nobody_placed_it') as $type) {
 		pg_assert_true(ws_outside_words_tool('read_record', array('type' => $type)), 'a record of ' . $type);
@@ -49,10 +49,28 @@ function test_workspace_outside_words_the_list_by_name()
 	pg_assert_true(ws_outside_words_tool('read_site', array('kind' => 'comments')));
 	pg_assert_true(ws_outside_words_tool('read_report', array('report' => 'search')), 'what visitors typed');
 	pg_assert_true(ws_outside_words_tool('read_site', array()), 'no kind given');
+
+	foreach (array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs') as $kind) {
+		pg_assert_false(ws_outside_words_tool('read_watch', array('kind' => $kind, 'days' => 7)), $kind . ' as counts');
+		pg_assert_false(ws_outside_words_tool('read_watch', array('kind' => $kind, 'id' => '')), $kind . ', no id');
+
+		foreach (array(5, '5', 0, '0', array(5), false) as $id) {
+			pg_assert_true(ws_outside_words_tool('read_watch', array('kind' => $kind, 'id' => $id)), $kind . ' opened by ' . json_encode($id));
+		}
+	}
+
+	pg_assert_true(ws_outside_words_tool('read_watch', array('kind' => 'a_new_kind')));
 	pg_assert_false(ws_outside_words_tool('read_record', array('type' => 'Page')));
 	pg_assert_false(ws_outside_words_tool('search_records', array('type' => 'product')));
 	pg_assert_false(ws_outside_words_tool('read_site', array('kind' => 'menus')));
 	pg_assert_false(ws_outside_words_tool('propose_page', array('title' => 'x')));
+
+	// The page and 3D tools of a job write and read what the team made.
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+	foreach (array_merge(array_keys(ws_assist_design_tool_kinds()), array('read_3d_guide', 'draw_3d')) as $tool) {
+		pg_assert_false(ws_outside_words_tool($tool, array('page_id' => 7)), $tool);
+	}
 }
 
 function test_workspace_outside_words_what_started_and_filled_it()

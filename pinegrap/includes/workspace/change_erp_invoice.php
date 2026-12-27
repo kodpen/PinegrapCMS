@@ -255,9 +255,10 @@ function ws_erp_invoice_mailed($id, $mode = '')
  *
  * @param string $action issue, edocument, email, payment
  * @param int    $id
+ * @param bool   $names  why may name an order (ws_erp_payment_order_refusal())
  * @return array why, key, invoice (the row or null), lines (its rows, of a draft)
  */
-function ws_erp_invoice_read($action, $id)
+function ws_erp_invoice_read($action, $id, $names = false)
 {
     $out = array('why' => '', 'key' => '', 'invoice' => null, 'lines' => array());
 
@@ -296,13 +297,21 @@ function ws_erp_invoice_read($action, $id)
         return array('why' => $never) + $out;
     }
 
+    // Asked of a draft too: issuing it first would not end this refusal.
+    if ($action === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $why = ws_erp_payment_order_refusal($invoice, $names);
+
+        if ($why !== '') {
+            return array('why' => $why) + $out;
+        }
+    }
+
     if ($draft) {
         return array('why' => lang('A draft is not a document yet; issue it first.'), 'key' => 'not_issued') + $out;
     }
 
     if ($action === 'payment') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
-
         return array('why' => ws_erp_payment_invoice_refusal($invoice)) + $out;
     }
 
@@ -367,9 +376,11 @@ function ws_erp_invoice_never($action)
  * @param string     $action
  * @param array|null $record
  * @param array      $values
+ * @param array      $viewer whom it is told to; an order is named only where
+ *                           names_order says who reads the answer allows it
  * @return string
  */
-function ws_erp_invoice_check($action, $record, $values)
+function ws_erp_invoice_check($action, $record, $values, $viewer = array())
 {
     if ($action === 'create') {
         return ws_erp_invoice_draft_refusal($values);
@@ -382,7 +393,7 @@ function ws_erp_invoice_check($action, $record, $values)
         }
     }
 
-    $read = ws_erp_invoice_read($action, (int) ($record['id'] ?? 0));
+    $read = ws_erp_invoice_read($action, (int) ($record['id'] ?? 0), !empty($viewer['names_order']) && !empty($viewer['ecommerce']));
 
     if (($action === 'payment') && is_array($read['invoice'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
@@ -459,7 +470,7 @@ function ws_erp_invoice_moved($action, $record, $fields)
         $read = ws_erp_invoice_read('payment', (int) $record['id']);
 
         return ($read['why'] !== '') ? $read['why']
-            : ws_erp_payment_moved($was['amount']['seen']['open'] ?? null, ws_erp_payment_open($read['invoice']), (string) $read['invoice']['currency']);
+            : ws_erp_payment_moved((array) ($was['amount']['seen'] ?? array()), ws_erp_payment_seen($read['invoice']), (string) $read['invoice']['currency']);
     }
 
     $now = array_column(ws_erp_invoice_fill($action, $record, array()), null, 'name');
@@ -501,10 +512,10 @@ function ws_erp_invoice_step_moved($step, $wrote, $list)
 {
     if ((string) $step['action'] === 'payment') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
-        $values = array_column($list, 'to', 'name');
-        $open = array_column($list, 'seen', 'name')['amount']['open'] ?? 0;
+        $was = array_column((array) json_decode((string) $step['fields'], true), 'seen', 'name')['amount'] ?? array();
+        $now = array_column($list, 'seen', 'name')['amount'] ?? array();
 
-        return ws_erp_payment_moved(array_column((array) json_decode((string) $step['fields'], true), 'seen', 'name')['amount']['open'] ?? null, $open, (string) ($values['currency'] ?? ''));
+        return ws_erp_payment_moved((array) $was, (array) $now, (string) (array_column($list, 'to', 'name')['currency'] ?? ''));
     }
 
     if ((string) $step['action'] !== 'issue') {

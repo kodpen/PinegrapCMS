@@ -7,7 +7,7 @@ description: Which files a Site API call loads: every route's rows, a handler's 
 - The rows of every route (`schema.php` and the modules' own), so that a route can be found, its right asked and the OpenAPI document written.
 - The file of a route's handler only when that route is called: `api_route_files()` (`includes/api/route_files.php`) names the file of `includes/api/resources/` by route id. A key ending in a dot stands for every id that begins with it; the longest key counts.
 - `includes/api/bootstrap.php` keeps `resources/meta.php` and `resources/discovery.php` alone: what they hold is asked before a route is known.
-- A module's routes (Workspace, accounting, translation) are not listed: the module loads its own files.
+- A module's routes (Workspace, accounting, translation) are not listed: the module loads its own files, or its row names the handler's (`file`), as the Workspace's own rows do (`ws_api_route_files()`).
 
 ## How does a caller get a handler?
 - `api_route_load($route)` before the call: the router's two calls, `POST /batch`, the `If-Match` check, an MCP tool, a Workspace report's rows, the assistant's posts.
@@ -30,7 +30,7 @@ description: Which files a Site API call loads: every route's rows, a handler's 
 - With the routes built, PHP 7.1, Workspace and accounting on: any call 174.7 before; now 158.7 to 160.1 for most (`orders.list` 160.1), 162.5 for `design.pages.list`.
 
 ## What is left?
-- The Workspace: its `bootstrap.php` about 41 MB (`workspace/workspace-files-apart.md`: what left it, what could go next) and its `api_*.php` route files about 7, loaded for every call while the module is on.
+- The Workspace: its `bootstrap.php` about 41 MB (`workspace/workspace-files-apart.md`: what left it, what could go next) and its `api_*.php` route files that hold rows about 5, loaded for every call while the module is on.
 - The rows of all 963 routes, about 11 MB, built for a call of one.
 
 Related: docs/memory/platform/request-memory-limit.md, docs/memory/workspace/workspace-assistant-load.md, docs/memory/api/api-endpoint-rules.md

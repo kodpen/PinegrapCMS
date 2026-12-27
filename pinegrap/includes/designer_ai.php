@@ -4753,7 +4753,7 @@ function pg_design_ai_proposal_create($args)
         'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : '', $result['css_moved']),
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
-        'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
+        'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place']), $page_id));
 
     // The findings it names, for the card's lines.
     if ($fix) {
@@ -4925,6 +4925,12 @@ function pg_design_ai_proposal_present($row, $with_ops = false, $page = null)
 function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = '')
 {
     $row = pg_design_ai_proposal($id);
+
+    // Where the box asks for more than one yes, it is pressed under the card.
+    if ($row && (pg_design_ai_job_id($row) > 0) && (!pg_design_ai_decides($user, $row) || pg_design_ai_job_several($row))) {
+        return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
+    }
+
     $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_editor($tree_json, $details_json));
 
     if (!$plan['ok']) {
@@ -4933,6 +4939,7 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = ''
 
     db("UPDATE design_proposals SET status = 'applied', applied_to = 'editor', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "', error = ''
         WHERE id = '" . (int) $row['id'] . "'");
+    pg_design_ai_job_told($row);
 
     return array('ok' => true, 'error' => '', 'tree' => $plan['tree'], 'steps' => $plan['steps'], 'dropped' => $plan['dropped'], 'removed' => $plan['removed'], 'details' => $plan['details'],
         'place' => $plan['place']);
@@ -5074,8 +5081,9 @@ function pg_design_ai_apply_plan($user, $row, $target)
     } else {
         // Written to the live page, like a record change: by the person who
         // asked, with their own rights.
-        if ((int) $row['requested_by'] !== (int) $user['id']) {
-            return $fail(lang('Only the person who asked can apply this change to the page. Anybody who designs pages can preview it in the editor.'), 'refused');
+        if (!pg_design_ai_decides($user, $row)) {
+            return $fail((pg_design_ai_job_id($row) > 0) ? lang('Only the people the job names decide on this change.')
+                : lang('Only the person who asked can apply this change to the page. Anybody who designs pages can preview it in the editor.'), 'refused');
         }
 
         if ($row['status'] !== 'pending') {
@@ -5419,12 +5427,20 @@ function pg_design_ai_apply_to_page($user, $id)
 
     $row = pg_design_ai_proposal($id);
     $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_page($row));
+    // A flow's job may ask for more than one yes: this one is counted.
+    $counted = $plan['ok'] ? pg_design_ai_job_press($user, $row, 'apply') : null;
+
+    if ($counted !== null) {
+        return $counted['ok'] ? array('ok' => true, 'error' => '', 'code' => empty($counted['waiting']) ? 'applied' : 'waiting', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])))
+            : $fail($counted['error']);
+    }
 
     if (!$plan['ok']) {
         // The verdict is kept on the row: the operations no longer find
         // what they name on the page as it is now.
         if ($plan['stale'] !== '') {
             pg_design_ai_mark_stale($row['id'], $plan['stale']);
+            pg_design_ai_job_told($row);
         }
 
         return $fail($plan['error'], $plan['code']);
@@ -5451,6 +5467,7 @@ function pg_design_ai_apply_to_page($user, $id)
         WHERE id = '" . (int) $row['id'] . "'");
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
     ws_after_look_design($row, $page, $plan['before'], $plan['tree']);
+    pg_design_ai_job_told($row);
 
     return array('ok' => true, 'error' => '', 'code' => 'applied', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
 }
@@ -5491,7 +5508,7 @@ function pg_design_ai_revert($user, $id)
         return $fail(lang('Only a change applied to the saved page can be taken back here.'));
     }
 
-    if ((int) $row['decided_by'] !== (int) $user['id']) {
+    if (((int) $row['decided_by'] !== (int) $user['id']) && !pg_design_ai_job_undo($user, $row)) {
         return $fail(lang('Only the person who applied the change can take it back here.'));
     }
 
@@ -5580,6 +5597,16 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
     }
 
+    if ((pg_design_ai_job_id($row) > 0) && !pg_design_ai_decides($user, $row)) {
+        return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'proposal' => null);
+    }
+
+    $counted = pg_design_ai_job_press($user, $row, 'dismiss');
+
+    if ($counted !== null) {
+        return array('ok' => $counted['ok'], 'error' => $counted['error'], 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+    }
+
     // Applied in the meantime, it stays applied.
     db("UPDATE design_proposals SET status = 'dismissed', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('pending', 'stale')");
@@ -5588,7 +5615,126 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('This proposal is closed.'), 'proposal' => null);
     }
 
+    pg_design_ai_job_told($row);
+
     return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+}
+
+/**
+ * The flow's assistant job a proposal was made in, 0 for none.
+ *
+ * @param array $row design_proposals
+ * @return int
+ */
+function pg_design_ai_job_id($row)
+{
+    static $jobs = array();
+    $id = (int) ($row['request_id'] ?? 0);
+
+    if (!isset($jobs[$id])) {
+        $jobs[$id] = (($id > 0) && pg_schema_has('ws_ai_requests', 'assist_job_id')) ? (int) db_value("SELECT assist_job_id FROM ws_ai_requests WHERE id = '" . $id . "'") : 0;
+    }
+
+    return $jobs[$id];
+}
+
+/**
+ * Does a person decide on a proposal? The one who asked for it; on a flow's
+ * job's, whoever may change the page and decides there (assist_design.php).
+ *
+ * @param array $user
+ * @param array $row  design_proposals
+ * @return bool
+ */
+function pg_design_ai_decides($user, $row)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if ($job <= 0) {
+        return (int) $row['requested_by'] === (int) $user['id'];
+    }
+
+    if (!pg_design_ai_workspace()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_may($user, $row, $job);
+}
+
+/**
+ * A press on a flow's job's proposal, counted there where the box asks for
+ * more than one yes (ws_assist_design_press()); null for one that decides.
+ *
+ * @param array  $user
+ * @param array  $row      design_proposals
+ * @param string $decision apply | dismiss
+ * @return array|null ok, error, waiting
+ */
+function pg_design_ai_job_press($user, $row, $decision)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if (($job <= 0) || !pg_design_ai_workspace()) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_press($user, $row, $job, $decision);
+}
+
+/**
+ * Does the box of a proposal's job ask for more than one yes?
+ *
+ * @param array $row design_proposals
+ * @return bool
+ */
+function pg_design_ai_job_several($row)
+{
+    if (!pg_design_ai_workspace()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_several(pg_design_ai_job_id($row));
+}
+
+/**
+ * May a person take back what a flow's job applied itself?
+ *
+ * @param array $user
+ * @param array $row  design_proposals
+ * @return bool
+ */
+function pg_design_ai_job_undo($user, $row)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if (($job <= 0) || !pg_design_ai_workspace()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_undo_open($row, time()) && ws_assist_design_may($user, $row, $job, true);
+}
+
+/**
+ * Tells a flow's job that its proposal was decided, so the flow goes on.
+ *
+ * @param array $row design_proposals
+ */
+function pg_design_ai_job_told($row)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if (($job > 0) && pg_design_ai_workspace()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+        ws_assist_design_decided($row, $job);
+    }
 }
 
 /* ---------------------------------------------------------------------------
@@ -5861,8 +6007,26 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
     };
 
     foreach ((array) db_items("SELECT * FROM design_proposals WHERE message_id IN (" . implode(',', $ids) . ") AND " . PG_DESIGN_AI_ROWS . " ORDER BY id") as $row) {
+        $job = pg_design_ai_job_id($row);
+
+        // A flow's job reports to a channel: who may not open the page there
+        // is not told of it.
+        if (($job > 0) && !ws_assist_record_ref($viewer, 'page', (int) $row['page_id'])) {
+            continue;
+        }
+
         $item = pg_design_ai_proposal_present($row);
-        $asker = ((int) $row['requested_by'] === (int) $viewer['id']);
+        // Who decides on it: the person who asked, on a job's its deciders.
+        $asker = pg_design_ai_decides($viewer, $row);
+        $approved = false;
+
+        if ($job > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+            $approvals = ws_assist_design_approvals(ws_assist_job($job), (int) $row['id']);
+            $item['ask'] = ws_assist_design_several($job) ? lang('Your yes is counted: the change goes live once every yes the job asks for is there. Approve it?') : '';
+            $approved = in_array((int) $viewer['id'], $approvals['ids'], true);
+            $item['told'] = ($approved && ($row['status'] === 'pending')) ? $approvals['label'] : ws_assist_design_told($row, $asker, $designer);
+        }
 
         $item['asker'] = $name($row['requested_by']);
         $item['decider'] = $name($row['decided_by']);
@@ -5870,9 +6034,9 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         // apply or take back; the card says so.
         $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_page((int) $row['page_id']);
         $item['can_open'] = !$item['gone'] && $designer && ($item['style_id'] > 0) && in_array($item['status'], array('pending', 'applied'), true);
-        $item['can_apply'] = !$item['gone'] && $designer && $asker && ($item['status'] === 'pending');
+        $item['can_apply'] = !$item['gone'] && $designer && $asker && !$approved && ($item['status'] === 'pending');
         $item['can_dismiss'] = $designer && $asker && in_array($item['status'], array('pending', 'stale'), true);
-        $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && ((int) $row['decided_by'] === (int) $viewer['id']);
+        $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && (((int) $row['decided_by'] === (int) $viewer['id']) || pg_design_ai_job_undo($viewer, $row));
         $item['edit_url'] = ($item['edit_url'] !== '') ? $base . $item['edit_url'] : '';
         $item['compare_url'] = pg_design_ai_ws_compare_url($item);
         $card = 'design:' . (int) $row['id'];
@@ -6037,7 +6201,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
     } elseif ($action === 'revert') {
         $result = pg_design_ai_revert($viewer, $id);
     } elseif ($action === 'dismiss') {
-        if (($id > 0) && ((int) $row['requested_by'] !== (int) $viewer['id'])) {
+        if (($id > 0) && !pg_design_ai_decides($viewer, $row)) {
             return array('ok' => false, 'error' => lang('Only the person who asked can set this proposal aside.'));
         }
 
@@ -6055,7 +6219,9 @@ function pg_design_ai_ws_action($viewer, $action, $id)
         }
     }
 
-    return array('ok' => $result['ok'], 'error' => $result['error']);
+    // Counted by a flow's job, not written yet.
+    return array('ok' => $result['ok'], 'error' => $result['error'])
+        + ((($result['code'] ?? '') === 'waiting') ? array('said' => lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => 1))) : array());
 }
 
 /* ---------------------------------------------------------------------------
@@ -6588,7 +6754,7 @@ function pg_design_ai_tools($row = null)
             ), 'required' => array('value'))),
         ), array('page_id', 'values')),
         pg_design_ai_recipe_tool(),
-        $tool('check_design', 'Check the pages as your changes of this request leave them: links that lead nowhere, missing files, classes without CSS, CSS that styles nothing; with the Studio open on the page also what the person\'s browser finds: Console errors, files that do not load, what is wider than a phone, menus and tabs that do nothing. The same checks run when you answer, so call it only to know sooner.', array(), array()),
+        $tool('check_design', 'Check the pages as your changes of this request leave them, or the person\'s page as it is when you changed none: links that lead nowhere, missing files, tabs without a pane, classes without CSS, CSS that styles nothing; with the Studio open on the page also Console errors, files that do not load, what is wider than a phone, menus and tabs that do nothing. Your changes are checked the same when you answer.', array(), array()),
     );
 
     // What the site lacks: the kit's parts, a folder, a form, a page.

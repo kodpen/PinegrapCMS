@@ -13,8 +13,8 @@ module: importers
 
 ## Where does it lead?
 - Page: destination page (it follows a later rename; an imported page is a draft until it is published).
-- Product: destination product on the site's first `catalog detail` page outside the Recycle Bin; with none it is skipped with a reason.
-- Record: a URL to its address on the form's first record page outside the bin (pretty name, else `?r=<code>`), with the site's `PATH` in front: a short link's `/x` is read from the host's root, and before #15156 a site at `/cms/` sent it out of the site. An incomplete record gets no redirect.
+- Product: destination product on the page `pg_import_product_page()` gives, designed or classic (`import-record-page.md`); with none it is skipped with a reason.
+- Record: a URL to its address on the form's record page, designed or classic (`import-record-page.md`; its pretty name, else `?r=<code>`), with the site's `PATH` in front: a short link's `/x` is read from the host's root, and before #15156 a site at `/cms/` sent it out of the site. An incomplete record gets no redirect.
 - 301, link mode permanent, `created_user_id` the importing person.
 
 ## When is none added?

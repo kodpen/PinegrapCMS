@@ -129,6 +129,7 @@ function test_market_visitor_designed_product_jsonld()
 {
 	$call = str_replace('pg_page_offer_prices', 'test_offer_prices', pg_test_function_source('_pg_build_product_jsonld')) . '
 function _pg_product_rss_title($product) { return "Chair"; }
+function _pg_product_rss_description($product) { return ""; }
 function pg_catalog_product_open_amount($product) { return $product["selection_type"] === "donation"; }
 function test_offer_prices($member, &$ends) { $ends = array(5 => "2099-12-31"); return array(5 => 8008); }
 $row = array("name" => "CHR", "price" => 10010, "selection_type" => "quantity", "image_name" => "");

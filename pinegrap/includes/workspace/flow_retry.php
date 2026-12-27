@@ -176,7 +176,7 @@ function ws_flow_again_job($job)
     return ws_flow_again_job_why(
         $job,
         (array) db_items("SELECT agent, status, claimed_at, answered_at FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'"),
-        (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'")
+        ws_assist_proposed_count((int) $job['id'])
     );
 }
 

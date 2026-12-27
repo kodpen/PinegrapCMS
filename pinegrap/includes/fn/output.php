@@ -62,7 +62,7 @@ function pg_help_url($properties = array())
  * two addresses); its script is fetched by window.pgCodeEditorUse()
  * (backend.src.js) the first time a code field is drawn.
  */
-function output_control_panel_header_includes($include_assistant = true, $help_topic = '')
+function output_control_panel_header_includes($help_topic = '')
 {
     $help_url = pg_help_url(array('topic' => (string) $help_topic));
 
@@ -81,25 +81,6 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     }
     if (!defined('CUSTOM_CSS')) {
         define('CUSTOM_CSS', '');
-    }
-
-    // The AI chat's UI module is a third-party script. The chat launcher
-    // (chat_backend.src.js) loads it on demand when a staff member opens the
-    // AI conversation, so nothing in the panel depends on it being in <head>.
-    // Fetching it from every panel page would hand the vendor a request per
-    // page view and run remote code on every screen, so the preload is off
-    // unless config.php defines CHAT_AI_PRELOAD as true; the URL then follows
-    // the same CHAT_AI_SCRIPT_URL override the launcher uses.
-    //
-    // Session-less pages (the public API console) are served under a strict
-    // Content Security Policy and to anonymous readers, so the preload is
-    // skipped there in every case.
-    $assistant_snippet = '';
-    if ($include_assistant && defined('CHAT_AI_PRELOAD') && CHAT_AI_PRELOAD) {
-        $assistant_script_url = defined('CHAT_AI_SCRIPT_URL')
-            ? CHAT_AI_SCRIPT_URL
-            : 'https://c8abaf1b-df32-4155-b457-369ebc482dc2.search.ai.cloudflare.com/assets/v0.0.40/search-snippet.es.js';
-        $assistant_snippet = '<script type="module" src="' . h($assistant_script_url) . '"></script>';
     }
 
     // Strings the panel scripts (backend.src.js, via lang() / pgLang()) ask
@@ -347,7 +328,9 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
           const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
           const theme = (storedTheme && storedTheme !== "auto") ? storedTheme : (prefersDark ? "dark" : "light");
           document.documentElement.setAttribute("data-bs-theme", theme);
-        })();   
+        })();
+        // The removed AI Chat\'s talks kept in the browser are cleared.
+        try { localStorage.removeItem("chat-page-sessions"); } catch (e) {}
     </script>
     ' . pg_light_draw_script() . '
     <style>@layer colors, config, root, reboot, layout, content, forms, components, vendor, custom, helpers, utilities;</style>
@@ -364,7 +347,6 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Inputmask-5.x/bindings/inputmask.binding.js"></script>
     <script>window.pgCodeEditorConfig = ' . pg_code_editor_json(pg_code_editor_urls()) . ';</script>
     ' . pg_control_panel_stylesheet_tags() . '
-    ' . $assistant_snippet . '
     ' . pg_js_bundle_tags('assets/js/backend.min.js', false) . '
     <style>' . pg_style_tag_css(CUSTOM_CSS) . '</style>';
 
@@ -2856,7 +2838,7 @@ function output_header_secure($properties = false)
     ' . pg_panel_favicon_secure_links(isset($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '', pg_panel_favicon_staff(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY) . '
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-    ' . output_control_panel_header_includes(false) . pg_secure_rtl_stylesheet($output_html_attrs) . '
+    ' . output_control_panel_header_includes() . pg_secure_rtl_stylesheet($output_html_attrs) . '
 </head>
 <body' . $output_body_class . '>
 ' . pg_output_email_off_open();
@@ -3645,7 +3627,7 @@ function output_header($properties = false)
         ' . $output_favicon . '
         <meta name="theme-color" content="#111111" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#222222" media="(prefers-color-scheme: dark)">
-        ' . output_control_panel_header_includes(true, $help_topic) . '
+        ' . output_control_panel_header_includes($help_topic) . '
         ' . $output_tour_head . '
         ' . $output_ask_script . '
         ' . (isset($properties['head']) ? $properties['head'] : '') . '
@@ -5838,6 +5820,7 @@ function output_menu($properties = false)
         case 'workspace_calendar.php':
         case 'workspace_my_calendar.php':
         case 'workspace_meeting_link.php':
+        case 'site_keeper.php':
         case 'workspace_timeline.php':
         case 'workspace_mcp.php':
         case 'workspace_settings.php':

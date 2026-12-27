@@ -16,7 +16,7 @@ Pinegrap is an open-source, all-in-one website platform written in PHP. A websit
 Pinegrap grew out of LiveSite and has been developed by Kodpen since 2017. It runs wherever PHP runs, from a shared cPanel account to a dedicated IIS server, with no Composer step, no build pipeline and no outside service to set up.
 
 <p align="center">
-  <img src=".github/readme/editor.webp" width="100%" alt="The visual page editor with the Online Store template open: the page tree on the left, the hero block selected on the canvas, its options on the right">
+  <img src=".github/readme/hero.webp" width="100%" alt="A café site open in the Page Design Studio, with the same site on a phone beside it">
 </p>
 
 <p align="center">
@@ -46,6 +46,136 @@ Pinegrap grew out of LiveSite and has been developed by Kodpen since 2017. It ru
 
 ---
 
+## Design templates
+
+A new site starts from a finished design, not from an empty page. Pinegrap ships with more than 50 templates, from a café, a theatre or a travel agency to an online store, a news portal or a clinic. Each one brings its pages, menus and sample content, has a live preview, and stays fully editable in the Page Design Studio.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset=".github/readme/templates-tour-still.webp">
+    <img src=".github/readme/templates-tour.webp" width="100%" alt="Six sites made from the templates, one after another: a café, a conference, a gallery, a marketplace, a theatre and a travel agency">
+  </picture>
+</p>
+
+<p align="center">
+  <img src=".github/readme/templates-wall.webp" width="100%" alt="A wall of home pages made from sixteen different design templates">
+</p>
+<p align="center"><sub>All of these are real pages of a Pinegrap site, photographed as the templates install them.</sub></p>
+
+---
+
+## Pinegrap AI, Claude and your own assistant
+
+Assistants that know the whole site: the shop, the pages, the accounts, the Workspace. Ask in your own words; they answer from the site's records with your permissions, and the changes they suggest wait as cards **until you press Apply**.
+
+<p align="center">
+  <img src=".github/readme/assistant.webp" width="100%" alt="Claude in a Workspace channel: it lists the products that are running out and proposes a task and two product changes, each with an Apply button; beside it the Assistant column with Pinegrap AI chosen">
+</p>
+<p align="center"><sub>Claude answers the order team and proposes the changes; the Assistant column is open beside it.</sub></p>
+
+<table>
+  <tr>
+    <td width="25%" align="center" valign="top"><h3>400+</h3>tools for Claude and other AI apps</td>
+    <td width="25%" align="center" valign="top"><h3>120+</h3>kinds of change they can suggest</td>
+    <td width="25%" align="center" valign="top"><h3>700+</h3>endpoints in the site's API</td>
+    <td width="25%" align="center" valign="top"><h3>10</h3>ready skills for Claude</td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Pinegrap AI</h3>
+      <p>The panel's own assistant, on every screen. Part of Pinegrap Premium.</p>
+      <ul>
+        <li><b>Reads the site for you:</b> sales, stock, orders, visitors, e-mails and reports</li>
+        <li><b>Prepares the change:</b> prices, products, offers, menus, forms and pages, many records at once</li>
+        <li><b>Designs:</b> pages in the Page Design Studio, live pages, posters, slides, pictures and videos</li>
+        <li><b>Writes:</b> blog posts, documents, product texts and replies</li>
+        <li><b>Runs the routine:</b> tasks, reminders and flows drawn from one sentence</li>
+      </ul>
+      <p><a href="https://youtu.be/xpqrF2ETD6k"><strong>Watch Pinegrap AI at work</strong></a></p>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Claude</h3>
+      <p>Your own Claude, connected through the built-in MCP server.</p>
+      <ul>
+        <li><b>Works across the site:</b> store, ERP, content, forms, calendars and Workspace</li>
+        <li><b>Joins the team:</b> a member of your channels that answers, takes tasks and suggests changes</li>
+        <li><b>Builds:</b> live pages and canvases tied to your tables</li>
+        <li><b>Knows the job:</b> skills for orders, products, pages, blog posts, forms, e-mail and your day</li>
+        <li><b>Anywhere you use it:</b> the Claude app and Claude Code; ChatGPT and other MCP apps connect too</li>
+      </ul>
+      <p><a href="https://pinegrap.com/claude"><strong>Connect Claude</strong></a> · <a href="https://github.com/kodpen/pinegrap-claude-plugin">Plugin for Claude</a></p>
+    </td>
+  </tr>
+</table>
+
+### Bring your own assistant
+
+Already paying for ChatGPT, Gemini or another model? Connect it with your own key, on any Pinegrap site. It takes a short test of ability and security once, and then works in the panel with the same tools and the same Apply button as Pinegrap AI.
+
+<p align="center">
+  <b>ChatGPT</b> · <b>Gemini</b> · <b>Claude</b> · <b>Perplexity</b> · <b>Grok</b> · <b>Mistral</b> · <b>DeepSeek</b> · <b>Qwen</b><br>
+  <sub>and OpenRouter, Azure OpenAI or a model on your own server</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Talks with you</b><br>In the Assistant column, in channels, on notes and tasks. It reads the site with your permissions, never more.</td>
+    <td width="33%" valign="top"><b>Prepares changes</b><br>Products, prices, orders, invoices, content and forms, many records at once, as cards you apply.</td>
+    <td width="33%" valign="top"><b>Designs</b><br>Pages in the Page Design Studio, posters and slides on the Artifact Canvas, step by step, each step undoable.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Sees</b><br>The pictures you attach and the design it is working on, when its model reads pictures.</td>
+    <td width="33%" valign="top"><b>Works in flows</b><br>Fills a box of an automation, gives its view on an approval, writes your daily digest.</td>
+    <td width="33%" valign="top"><b>Or connects from outside</b><br>Assistant apps that support MCP sign in to the site and work from their own window.</td>
+  </tr>
+</table>
+
+<p align="center"><sub>Pinegrap AI, 3D drawings and the Site keeper come with Pinegrap Premium; the keeper can run on your own assistant too.</sub></p>
+
+### Site keeper
+
+Give your site a keeper. Say what it should look after in your own words, or pick from the ready duties; allow it once, and it wakes on its own, does the work and writes to you about it, day and night.
+
+<p align="center">
+  <img src=".github/readme/site-keeper.webp" width="100%" alt="Pinegrap's astronaut squirrel in the middle, with eight duties of Site keeper around it: watch the site, watch security, daily digest, write a blog post, follow the orders, keep the catalogue right, answer the comments, keep the site tidy">
+</p>
+
+#### It sets its own alarm
+
+A timetable is only half of it. When something should be looked at again, the keeper picks the time itself, leaves itself a note and wakes then, with nobody signed in: an unpaid order tomorrow at ten, a mended page in an hour, a campaign on the morning it starts. From five minutes to three months ahead; you see every waiting wake and can remove it.
+
+<p align="center">
+  <img src=".github/readme/site-keeper-wakes.webp" width="100%" alt="One matter in four cards: on Monday a new order wakes the keeper and is not paid yet; it sets its own alarm for Tuesday at 10:00; it wakes and sees the order is still unpaid; it writes to the owner and will look again on Friday">
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Watches</b><br>Alerts, error pages, forms that went silent, a full disk, a failed backup, unpaid and late orders, low stock: you hear about it before a customer does.</td>
+    <td width="33%" valign="top"><b>Works</b><br>A blog post a week in every language of the site, broken links and missing texts mended, comments answered in your own voice.</td>
+    <td width="33%" valign="top"><b>Answers to you</b><br>Every run is on record, with an undo. Quiet hours, a spending limit and a trial week are yours to set; prices, stock, roles and keys stay out of its hands.</td>
+  </tr>
+</table>
+
+### More of what the assistants do
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Remembers</b><br>What you tell it stays with the channel, the person or the site, and you can correct it or have it forget.</td>
+    <td width="33%" valign="top"><b>Finishes the job</b><br>An invoice, a waybill and a label for one order come as one card; one approval does them in order.</td>
+    <td width="33%" valign="top"><b>Checks its own work</b><br>It looks at the page or picture it made and mends it before you see it.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Searches the web</b><br>Pinegrap AI answers with its sources, beside what the site itself knows.</td>
+    <td width="33%" valign="top"><b>Picks up where you left</b><br>Past conversations are listed, searched, pinned and continued.</td>
+    <td width="33%" valign="top"><b>Watches your screen</b><br>Switch it on, and it sees what you see and helps with what stands there.</td>
+  </tr>
+</table>
+
+---
+
 ## What's inside
 
 A short overview of the main parts; the full list is on [pinegrap.com/features](https://pinegrap.com/features).
@@ -54,10 +184,15 @@ A short overview of the main parts; the full list is on [pinegrap.com/features](
 
 Build the site visually, and make its pictures, animations, videos and presentations in the same panel.
 
+<p align="center">
+  <img src=".github/readme/artifact-canvas.webp" width="100%" alt="Artifact Canvas with a poster open: a café site inside a phone frame, the tools on the left and the frame's settings on the right; four of the ready designs beside it">
+</p>
+<p align="center"><sub>Artifact Canvas: a ready design opened, its phone filled with a page of the site.</sub></p>
+
 * **Page Design Studio:** drag-and-drop pages on Bootstrap 5 or your own CSS, with looks and colour palettes, background layers (colour, gradients and pictures), shared components, interactions (entrance effects, hover and click, sticky, parallax), video heroes, and responsive images sent as AVIF or WebP at the width each screen needs. A code editor beside the canvas opens the page's HTML and the design's CSS and JS files, with Emmet and find and replace.
 * **Publish with care:** drafts, a revision history that compares any earlier publish with the page and loads it back, a time to go on the site and a time to come off it, A/B experiments, content for chosen audiences, and clickable prototypes shared by a link where reviewers pin comments on the pages.
 * **Start fast:** describe the site in a few words and Pinegrap plans the pages, then makes them with the menu, header, footer and theme as a draft design. Or choose one of more than 50 design templates (Online Store, Restaurant, Hotel, Clinic, Law Firm, News Portal, Online Courses and many more), each with a live preview, or import an HTML / ZIP design or an export from WordPress, WooCommerce or Shopify.
-* **Artifact Canvas:** Pinegrap's own image editor, written from scratch and used wherever a picture is edited. Photo and vector tools, layers and groups, Remove background, redaction that pixelates, blurs or covers an area, SVG in and out, thirty ready designs, text styles and font pairs, icons, and photos from Unsplash and Openverse; one design resized to other sizes in a click.
+* **Artifact Canvas:** Pinegrap's own image editor, written from scratch and used wherever a picture is edited. Photo and vector tools, layers and groups, Remove background, redaction that pixelates, blurs or covers an area, SVG in and out, more than forty ready designs, Canva designs opened as layers (.pptx), text styles and font pairs, icons, and photos from Unsplash and Openverse; one design resized to other sizes in a click.
 * **Animation, video and slides:** layers animated on a timeline, moves recorded by dragging a layer while time runs, a layer that follows an area of a video, and music and sounds. The result is saved as GIF, animated WebP, APNG, MP4 or WebM; scenes are saved as a PowerPoint (.pptx) presentation.
 * **Pictures in every language:** the texts in an Artifact Canvas picture are translated together with the site, and each language's page shows its own picture, drawn again with the translated texts.
 * **Files:** a file manager with previews of Word, Excel and PowerPoint files (Word and Excel files can also be edited), one picker for files, pictures and pages on every screen, files picked from Google Drive, OneDrive and Dropbox, and S3-compatible storage.
@@ -113,80 +248,46 @@ Open to the AI apps and services you already use.
 <table>
   <tr>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/dashboard-dark.webp">
-        <img src=".github/readme/dashboard-light.webp" alt="The dashboard: today's orders and visits, goals, System Status and a Connect Claude card">
-      </picture>
+      <img src=".github/readme/dashboard.webp" alt="The dashboard: today's orders and visits, goals and System Status">
       <p align="center"><sub>Dashboard: the day's figures, goals and System Status</sub></p>
     </td>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/workspace-dark.webp">
-        <img src=".github/readme/workspace-light.webp" alt="Workspace: a team channel with a checklist, mentions, and tabs for decisions, tasks and files">
-      </picture>
+      <img src=".github/readme/workspace.webp" alt="Workspace: a team channel with its messages, and tabs for the board, decisions and files">
       <p align="center"><sub>Workspace: team channels with tasks, decisions and files</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/store.webp" alt="A store home page made from the Online Store template: search, category menu, campaign blocks and categories">
-      <p align="center"><sub>A store made from the Online Store template</sub></p>
+      <img src=".github/readme/orders.webp" alt="The orders screen: sales totals, a top-products chart, payment methods and the order list">
+      <p align="center"><sub>Orders with sales charts and filters</sub></p>
     </td>
     <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset=".github/readme/orders-dark.webp">
-        <img src=".github/readme/orders-light.webp" alt="The orders screen: sales totals, a top-products chart, payment methods and the order list">
-      </picture>
-      <p align="center"><sub>Orders with sales charts and filters</sub></p>
+      <img src=".github/readme/erp-dashboard.webp" alt="The ERP overview: receivables, payables, the month's sales and profit, cash and bank">
+      <p align="center"><sub>ERP: cash, bank and receivables</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src=".github/readme/workspace-board.webp" alt="The planning board: each team member's week and how full it is">
+      <p align="center"><sub>Planning board: everyone's week, and how full it is</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src=".github/readme/page-designer.webp" alt="The Page Design Studio: the parts on the left, the page on the canvas, the settings of the chosen heading on the right">
+      <p align="center"><sub>Page Design Studio</sub></p>
     </td>
   </tr>
 </table>
 
 <p align="center">
-  <img src=".github/readme/phone-store.webp" width="24%" alt="The store's home page on a phone">
-  <img src=".github/readme/phone-products.webp" width="24%" alt="The store's products with prices and Add to Cart buttons on a phone">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/phone-dashboard-dark.webp">
-    <img src=".github/readme/phone-dashboard-light.webp" width="24%" alt="The dashboard on a phone">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/phone-workspace-dark.webp">
-    <img src=".github/readme/phone-workspace-light.webp" width="24%" alt="A Workspace channel on a phone">
-  </picture>
+  <img src=".github/readme/phones.webp" width="100%" alt="Four phones: a store, the dashboard, a travel site and a Workspace channel">
 </p>
-<p align="center"><sub>On a phone: the store, its products, the dashboard and Workspace</sub></p>
+<p align="center"><sub>On a phone: a store, the dashboard, a travel site and Workspace</sub></p>
+
+<details>
+<summary><strong>More screens</strong></summary>
+<br>
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/dashboard-visitor-map.webp" alt="The dashboard: the day&#039;s figures, a visitor map, goals and the latest orders">
-      <p align="center"><sub>Dashboard with the visitor map</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/agent-chat.webp" alt="Claude answering a question from the team in a Workspace channel">
-      <p align="center"><sub>Claude in a channel</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/erp-dashboard.webp" alt="The ERP overview: receivables, payables, the month&#039;s sales and profit, cash and bank, aging">
-      <p align="center"><sub>ERP: cash, bank and receivables</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/erp-invoices.webp" alt="The invoice list: number, dates, account, status and the amount still due">
-      <p align="center"><sub>ERP invoices</sub></p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <img src=".github/readme/workspace-calendar.webp" alt="The Workspace calendar: the month&#039;s tasks, plan items and each person&#039;s load">
-      <p align="center"><sub>Workspace calendar</sub></p>
-    </td>
-    <td width="50%" valign="top">
-      <img src=".github/readme/workspace-board.webp" alt="The planning board: each team member&#039;s week and how full it is">
-      <p align="center"><sub>Planning board</sub></p>
-    </td>
-  </tr>
   <tr>
     <td width="50%" valign="top">
       <img src=".github/readme/automation-flow.webp" alt="An automation flow: a time trigger, a low-stock condition and a notification">
@@ -199,15 +300,17 @@ Open to the AI apps and services you already use.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src=".github/readme/page-designer.webp" alt="The Page Design Studio: a heading is selected on the canvas and its text is rewritten in place">
-      <p align="center"><sub>Page Design Studio</sub></p>
+      <img src=".github/readme/erp-invoices.webp" alt="The invoice list: number, dates, account, status and the amount still due">
+      <p align="center"><sub>ERP invoices</sub></p>
     </td>
     <td width="50%" valign="top">
-      <img src=".github/readme/artifact-canvas.webp" alt="Artifact Canvas: text layers over a photo, with font pairs to choose from">
-      <p align="center"><sub>Artifact Canvas</sub></p>
+      <img src=".github/readme/dashboard-visitor-map.webp" alt="The dashboard: the day's figures, a visitor map, goals and the latest orders">
+      <p align="center"><sub>Dashboard with the visitor map</sub></p>
     </td>
   </tr>
 </table>
+
+</details>
 
 ---
 

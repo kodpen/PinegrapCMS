@@ -10,7 +10,7 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 
 ## What does the page show?
 - `#pg-chat-root.ws-app.pg-chat-page`: the Workspace frame's box with two parts, the list column (`.pg-chat-list`) and the talk (`.pg-chat-talk`), down to the window's bottom (the foot is hidden).
-- The list: head "Chat", the bell (sound) and a round "+" (New conversation: the people list with presence, a back arrow); the field "Search a person or a conversation" filters the drawn rows; groups "Direct messages" (`channel` backend) and "Site visitors" (site); staff's "AI Chat" last.
+- The list: head "Chat", the bell (sound) and a round "+" (New conversation: the people list with presence, a back arrow); the field "Search a person or a conversation" filters the drawn rows; groups "Direct messages" (`channel` backend) and "Site visitors" (site).
 - The talk (lines in a Workspace channel's classes, as in the frame: `PGChat.mount` with `both`): head with Close, Delete conversation, Make a support request by the old rules; lines, typing line, composer). Nothing chosen: "Choose a conversation or start one."
 - Below 576 px one part fills the screen: `.pg-chat-talking` on the root shows the talk, whose back arrow (`.pg-chat-back`, a phone's only) returns to the list.
 - The list refreshes every 15 s, also beside an open talk; an open talk polls every 5 s.

@@ -1054,8 +1054,9 @@ function ws_claude_api_base()
 }
 
 /**
- * After a request of Claude's closed: a line of the talk no call told it is
- * asked as the next question (assistant_talk_added.php). It starts no run:
+ * After a request of Claude's or an application agent's closed: a line its
+ * asker added and no call told is asked as the next question
+ * (assistant_talk_added.php). It starts no run:
  * the one under way reads the queue again before it stops.
  *
  * @param array $row ws_ai_requests
@@ -2275,8 +2276,9 @@ Work through the queue:
       do in their talk, ask before you make anything, once a job, with
       POST /workspace/claude/requests/{id}/questions: it ends the request
       instead of an answer, and what they chose comes in a new one's brief.
-      What they write there while you work is read between your steps, and once
-      before you answer, with POST /workspace/claude/requests/{id}/added.
+      What they write there while you work, or in a channel as a reply under
+      their question, is read between your steps, and once before you answer,
+      with POST /workspace/claude/requests/{id}/added.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
@@ -2481,8 +2483,10 @@ Work through the queue:
           cash_account_id (GET /erp/cash-accounts; ask the person which, never
           choose), optionally doc_date, payment_method (cash, transfer, card,
           cheque, other), exchange_rate, description; it needs the cash right.
-          An order's invoice is the order's action invoice, and it is paid with
-          Mark as paid on the order's screen.
+          Propose it with what was said before you ask: the answer says what to
+          ask, or why it cannot be recorded. An order's invoice is made by the
+          order's action invoice and paid here too; an order that waits for its
+          payment takes the order's action paid instead.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of
@@ -2695,6 +2699,8 @@ function ws_claude_js_strings()
 {
     return array(
         'claude_meta'           => lang('AI assistant'),
+        'added_waiting'         => lang('Waiting for the next step'),
+        'added_taken'           => lang('Taken into the work'),
         'claude_member'         => lang('AI assistant · asked with @Claude'),
         'claude_reply_hint'     => lang('Claude answers this without @Claude.'),
         'claude_not_ready'      => lang('Not connected yet: send it to see how to set it up'),
@@ -2757,7 +2763,7 @@ function ws_claude_js_strings()
  * a new secret.
  *
  * @param array    $viewer
- * @param string   $action claude | claude_test | claude_key_create | claude_key_reset
+ * @param string   $action claude | claude_test | claude_key_create | claude_key_reset | claude_key_narrow
  * @param liveform $liveform
  * @param array    $user   validate_user(): whose rights cap a key made here
  * @param bool     $after_save the Site Settings dialog ran a button after its
@@ -2789,6 +2795,12 @@ function ws_claude_settings_post($viewer, $action, $liveform, $user, $after_save
 
     if (($action === 'claude_key_create') || ($action === 'claude_key_reset')) {
         ws_claude_key_post($action, $liveform, $user, $username, $refuse);
+        return;
+    }
+
+    if ($action === 'claude_key_narrow') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+        ws_claude_key_narrow_post($liveform, $username, $refuse);
         return;
     }
 
@@ -2919,6 +2931,15 @@ function ws_claude_settings_save($input)
         return array('refused' => $refused);
     }
 
+    // A newly chosen application's key works for Claude's requests alone.
+    if ((int) $input['app_id'] !== (int) ws_claude_config(true)['app_id']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+
+        if (!ws_claude_key_narrow_write()) {
+            return array('refused' => array('app_id' => lang('The setting could not be saved. Please try again.')));
+        }
+    }
+
     $sets = array(
         "ws_claude_enabled = '" . ($input['enabled'] ? 1 : 0) . "'",
         "ws_claude_app_id = '" . (int) $input['app_id'] . "'",
@@ -3007,6 +3028,14 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
 
         if (empty($scopes)) {
             $refuse(lang('Claude\'s key needs writing in the Workspace and the Tasks, which your account cannot hand on.'));
+            return;
+        }
+
+        // A new key works for Claude's requests alone.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+
+        if (!ws_claude_key_narrow_write()) {
+            $refuse(lang('The setting could not be saved. Please try again.'));
             return;
         }
 
@@ -3147,6 +3176,13 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
 
     if ($config['hold_until'] > time()) {
         $notices[] = array('tone' => 'warning', 'text' => lang(array('string' => 'Requests wait until {var:1}.', 'vars' => pg_short_time_text($config['hold_until']))), 'prompt' => false);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude_key_reach.php');
+    $reach = ws_claude_key_notice();
+
+    if ($reach !== null) {
+        $notices[] = $reach;
     }
 
     // The grey line beside the buttons: the newest request and how it stands.
@@ -3299,11 +3335,15 @@ function ws_claude_row_html($v)
 
     $notices = '';
 
+    $tones = array('danger' => 'danger', 'info' => 'primary');
+
     foreach ((array) $v['notices'] as $notice) {
+        $press = $admin ? ($notice['press'] ?? null) : null;
         $notices .= '
-                <div class="alert theme-' . (($notice['tone'] === 'danger') ? 'danger' : 'warning') . ' small py-3 d-flex flex-wrap align-items-center gap-3">
+                <div class="alert theme-' . ($tones[$notice['tone']] ?? 'warning') . ' small py-3 d-flex flex-wrap align-items-center gap-3">
                     <span class="ws-grow">' . h($notice['text']) . '</span>'
-                    . (!empty($notice['prompt']) ? $drawer('pgset-ws-claude-setup', 'bi-arrow-repeat', lang('Show the new prompt')) : '') . '
+                    . (!empty($notice['prompt']) ? $drawer('pgset-ws-claude-setup', 'bi-arrow-repeat', lang('Show the new prompt')) : '')
+                    . ($press ? $button($press['action'], 'pg-button pg-button-quiet pg-button-sm', h($press['label']), $press['confirm']) : '') . '
                 </div>';
     }
 
@@ -3329,7 +3369,7 @@ function ws_claude_row_html($v)
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
                             ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
-                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
+                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('A new choice works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
                             }, $form !== null) . '

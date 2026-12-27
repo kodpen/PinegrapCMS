@@ -41,6 +41,7 @@ function ws_memory_record_kind($scope)
 {
     return array(
         'label'    => lang('Memory'),
+        'area'     => 'own',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scope,
@@ -310,11 +311,14 @@ function ws_memory_record_said($words, $text)
  * Whether a write goes with the answer, or a card asks the person first. A
  * channel's memory and a person's own: when they asked, or said it
  * themselves; the general one: when they asked for it in so many words and
- * said it. What an assistant claims of it counts for nothing. Pure.
+ * said it. What an assistant claims of it counts for nothing. Once words from
+ * outside the team were read, asking is not enough for a channel's memory
+ * either: the person said the content themselves. Pure.
  *
  * @param string $text    what is to be kept: the new title, text and project
+ * @param bool   $outside ws_memory_record_outside(), of a channel's memory
  */
-function ws_memory_record_goes($words, $action, $general, $text)
+function ws_memory_record_goes($words, $action, $general, $text, $outside = false)
 {
     $asked = ws_memory_record_asked($words, $action, $general);
 
@@ -326,7 +330,7 @@ function ws_memory_record_goes($words, $action, $general, $text)
         return $asked && ws_memory_record_said($words, $text);
     }
 
-    return $asked || ws_memory_record_said(ws_memory_record_unquoted($words), $text);
+    return ($asked && !$outside) || ws_memory_record_said(ws_memory_record_unquoted($words), $text);
 }
 
 /**
@@ -356,7 +360,67 @@ function ws_memory_record_at_once($request, $change)
     $to = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
 
     return ws_memory_record_goes(ws_memory_record_own_words($request), (string) $change['action'], ws_memory_kind($of) === 'general',
-        implode("\n", array_filter(array($to['title'] ?? '', $to['text'] ?? '', $to['tags'] ?? '', $to['project'] ?? ''), 'strlen')));
+        implode("\n", array_filter(array($to['title'] ?? '', $to['text'] ?? '', $to['tags'] ?? '', $to['project'] ?? ''), 'strlen')),
+        ($of['channel_id'] > 0) && ws_memory_record_outside($request));
+}
+
+/**
+ * Keeps in a request's work file that it read words from outside the team
+ * (outside_words.php): by the tool and what it reads, or, of a channel, a
+ * task or messages, by an author the answer names as outside.
+ *
+ * @param int    $request_id
+ * @param string $name       the tool
+ * @param array  $args
+ * @param mixed  $result     its answer
+ */
+function ws_memory_outside_seen($request_id, $name, $args, $result)
+{
+    if ((preg_match('/^(?:read|search|list|view|look|find)_/', (string) $name) !== 1) || in_array((string) $name, array('read_ai_allowance', 'read_3d_guide', 'read_my_plans'), true)) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $named = in_array((string) $name, array('read_channel', 'read_task', 'search_messages'), true);
+
+    if ($named ? (strpos((string) json_encode($result), 'outside the team') !== false) : ws_outside_words_tool($name, (array) $args)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+        ws_ai_own_plans_mark_read((int) $request_id, 'outside_words_read');
+    }
+}
+
+/**
+ * Whether a request knows words from outside the team: it read them, one of
+ * the last requests answered beside it did, whose answer it is told, its
+ * channel or its task holds a guest's line, an e-mail or a copy of one, or
+ * it is asked of an assistant that reads where the site does not see.
+ *
+ * @param array $request ws_ai_requests
+ * @return bool
+ */
+function ws_memory_record_outside($request)
+{
+    $id = (int) ($request['id'] ?? 0);
+    $agent = (string) ($request['agent'] ?? '');
+
+    if ((($agent !== 'ai') && (strpos($agent, 'model:') !== 0)) || !empty(ws_talk_work_file($id)['outside_words_read'])) {
+        return true;
+    }
+
+    $task_id = (int) ($request['task_id'] ?? 0);
+    $task = ($task_id > 0) ? ws_task($task_id) : null;
+    $parent = ws_thread_parent_channel(ws_channel((int) ($request['channel_id'] ?? 0)));
+    $channels = implode(', ', array_unique(array_filter(array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0), (int) ($parent['id'] ?? 0))))) ?: '0';
+
+    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE channel_id IN (" . $channels . ")" . (($task_id > 0) ? " AND task_id = '" . $task_id . "'" : '') . "
+        AND id < '" . $id . "' AND status = 'answered' ORDER BY id DESC LIMIT 40") as $before) {
+        if (!empty(ws_talk_work_file((int) $before)['outside_words_read'])) {
+            return true;
+        }
+    }
+
+    return (bool) db_value("SELECT id FROM ws_messages WHERE (channel_id IN (" . $channels . ") OR id = '" . (int) ($task['source_message_id'] ?? 0) . "') AND sender_kind IN ('guest', 'mail') LIMIT 1")
+        || (bool) db_value("SELECT f.message_id FROM ws_message_forwards f JOIN ws_messages m ON m.id = f.message_id WHERE m.channel_id IN (" . $channels . ") AND f.source_sender_kind IN ('guest', 'mail') LIMIT 1");
 }
 
 /* ---------------------------------------------------------------------------
@@ -539,7 +603,7 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
 
     return array('ok' => true, 'note' => $goes
         ? 'Done with your answer: a line under it shows it, with an Undo. Leave it out of proposals.'
-        : 'Not done: a card under your answer asks the person first: they did not ask for it in so many words, or their own plans or memory were read here. Say that it waits for them; leave it out of proposals.');
+        : 'Not done: a card under your answer asks the person first: they did not ask for it in so many words, their own plans or memory were read here, or words from outside the team were and they did not say this themselves. Say that it waits for them; leave it out of proposals.');
 }
 
 /* ---------------------------------------------------------------------------

@@ -43,6 +43,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/agent_request_records.p
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mcp.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
 
 function test_ws_api_routes_reach_a_handler()
 {

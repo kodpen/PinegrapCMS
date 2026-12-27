@@ -58,8 +58,8 @@ function test_mpsop_widget_of_a_switched_off_feature_is_not_on_the_page()
 // here, so the shop's switch is asked in this one place.
 function test_mpsop_page_lookup_asks_the_switch()
 {
-	pg_assert_contains('_pg_find_drawn_system_widget_in_list(', _mpsop_function('includes/fn/widgets_catalog.php', '_pg_find_system_widget_on_page'));
-	pg_assert_contains('pg_sw_feature_off(', _mpsop_function('includes/fn/widgets_catalog.php', '_pg_find_drawn_system_widget_in_list'));
+	pg_assert_contains('_pg_find_drawn_system_widget_in_list(', _mpsop_function('includes/fn/widget_helpers.php', '_pg_find_system_widget_on_page'));
+	pg_assert_contains('pg_sw_feature_off(', _mpsop_function('includes/fn/widget_helpers.php', '_pg_find_drawn_system_widget_in_list'));
 }
 
 // ── An ended membership ─────────────────────────────────────────────────────

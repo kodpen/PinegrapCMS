@@ -7,13 +7,14 @@ description: An assistant reads the page with its own changes (read_page), runs 
 - `read_page` gives the page with the operations of this request and says so; `saved` true gives the saved page (`pg_design_ai_read_now()`, pure). The page's rights are asked at every read. An element keeps its id from one read to the next.
 - `check_design` runs the server's two checks on the tree with the request's operations: classes and CSS that draw nothing or lose to Bootstrap (`ws_design_look_css()`), and links, files, bound data and components (`pg_design_ai_check()`). A shared component is checked on the pages that place it.
 - With the Studio open on the page the browser's own check comes after it, in the same count of rounds: `designer/studio-assistant-check-in-request.md`.
-- Only what the change brought is told; a page's old fault is not.
+- Only what the change brought is told; a page's old fault is not. With nothing changed, all is told: `studio-assistant-check-unchanged-page.md`.
 
 ## How are look and mend counted?
 - `includes/workspace/design_look.php` over `ai_look_rounds.php`, the same count a canvas has (`workspace/assistant-looks-at-canvas.md`): two rounds a request, two model calls more for each, apart from the request's own calls (`ws_ai_request_turns()`).
 - All pages of a request are one thing, `pages:0`; its version is the number of operations.
 - The answer is looked at too (`ws_design_look_answer()` in `ws_ai_finish_answer()`): it goes back while a round is left. When nothing changed since the last look it is delivered.
-- A clean look costs no round. After the second round the answer goes out, what is left stands on the proposal's card, and no round starts by itself.
+- A clean look costs no round. After the second round no round starts by itself and what is left stands on the proposal's card.
+- What is left is said in the answer too: every finding ends with that request, and an answer written before the last finding was known goes back once for its words alone (`left_told`), when a call is left.
 
 ## How many calls may a request make?
 - `ws_ai_request_turns($row, $state)`: an assistant job's own number (`ws_assist_turns()`), else `WS_AI_MAX_STEPS`, plus the calls of the rounds and of the side reads (workspace/assistant-side-read.md).

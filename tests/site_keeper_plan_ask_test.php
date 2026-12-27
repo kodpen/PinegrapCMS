@@ -237,4 +237,10 @@ function test_site_keeper_plan_holder_holds_by_their_own_rights()
 	pg_assert_same(array(), array_intersect($plain['areas'], array('propose', 'apply')), 'no area to change');
 	pg_assert_same(array(), $plain['reads'], 'no orders to read');
 	pg_assert_same(array(), $plain['events'], 'no form to hear of');
+
+	// The site's own watchers are held by who opens their screens.
+	$watch = array('reads' => array('firewall_counts' => 'Firewall', 'backup_state' => 'Backup')) + $lists;
+	pg_assert_same(array(), ws_keeper_holder(array('role' => 3) + array('id' => 9, 'member' => false, 'ecommerce' => false, 'contacts' => false, 'erp' => false, 'erp_cash' => false, 'forms' => false, 'calendars' => false, 'users' => false, 'emails' => false, 'designs' => false), $watch)['reads']);
+	pg_assert_contains('ws_watch_open_to($viewer) ? ws_watch_labels() : array()', pg_test_function_source('ws_keeper_holder'));
+	pg_assert_contains('ws_watch_assistant($assistant) && ws_watch_open_to($viewer) && ws_assist_site_outside_allows($site, $assistant,', pg_test_function_source('ws_keeper_lists'));
 }

@@ -32,11 +32,15 @@ function ws_outside_words_inside()
         'starts'  => array('manual', 'schedule'),
         'boxes'   => array('constants'),
         'tools'   => array('propose_change', 'write_translation', 'propose_page_text', 'propose_form', 'propose_record', 'propose_page', 'mark_checks', 'ask_question',
-            'note_for_next_time', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'),
+            'note_for_next_time', 'load_tools', 'read_memory', 'read_flow', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d',
+            'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many', 'find_components',
+            'find_collections', 'read_recipe', 'check_design', 'place_component', 'bind_list', 'place_photo', 'draw_illustration'),
         'kinds'   => array(
-            'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events', 'memory'),
+            'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events'),
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
+            // Counts and ids; an opened record is outside (below).
+            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
         ),
     );
 }
@@ -51,6 +55,11 @@ function ws_outside_words_tool($name, $args)
 
     if (in_array((string) $name, array('read_record', 'search_records'), true)) {
         return !in_array(strtolower(trim((string) ($args['type'] ?? ''))), $inside['records'], true);
+    }
+
+    // One record of the site's watchers opened: its text may be a visitor's.
+    if (($name === 'read_watch') && (($args['id'] ?? '') !== '')) {
+        return true;
     }
 
     if (isset($inside['kinds'][(string) $name])) {

@@ -424,6 +424,12 @@ function ws_assist_notes_run($job, $args)
     }
 
     ws_assist_notes_carry((int) $job['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+
+    if (!ws_outside_words_read($job)) {
+        ws_assist_notes_vouch((int) $job['id'], $note);
+    }
+
     ws_assist_log((int) $job['id'], 'note', array('note' => mb_substr($note, 0, 160)));
 
     return array('ok' => true, 'note' => 'Kept for the next jobs of this box (' . $kept['count'] . ' notes).');
@@ -461,13 +467,64 @@ function ws_assist_notes_private($job, $entry)
 }
 
 /**
+ * Whose memory a note kept with a box may repeat: its job's report channel's,
+ * and what that job was given (assist_readers.php). Pure.
+ *
+ * @param array $job ws_assist_jobs, the one that wrote it
+ * @return int[] channel ids, 0 for the general memory
+ */
+function ws_assist_notes_kept_of($job)
+{
+    return array_values(array_unique(array_map('intval', array_merge((array) (json_decode((string) $job['config'], true)['memory_of'] ?? array()), array($job['channel_id'])))));
+}
+
+/**
+ * Keeps with a job that a note it wrote holds no words from outside
+ * (outside_words.php): the job knew none as it wrote, or a person added it.
+ *
+ * @param int    $job_id
+ * @param string $note
+ */
+function ws_assist_notes_vouch($job_id, $note)
+{
+    ws_assist_config_change((int) $job_id, function ($config) use ($note) {
+        $config['notes_inside'] = array_values(array_unique(array_merge((array) ($config['notes_inside'] ?? array()), array(md5(ws_assist_notes_line($note))))));
+
+        return $config;
+    });
+}
+
+/**
+ * Whether every one of a box's notes is known to hold no words from outside.
+ * One no job of the box vouches for (its job knew such words, is gone, or
+ * the line was written on the Memory tab) counts as outside.
+ *
+ * @param array    $job   ws_assist_jobs, of the box
+ * @param string[] $notes
+ * @return bool
+ */
+function ws_assist_notes_inside($job, $notes)
+{
+    $open = array_fill_keys(array_map('md5', array_map('ws_assist_notes_line', (array) $notes)), true);
+
+    if ($open) {
+        foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "'
+            AND config LIKE '%\"notes_inside\":%' ORDER BY id DESC LIMIT 500") as $row) {
+            $open = array_diff_key($open, array_flip((array) (json_decode((string) $row['config'], true)['notes_inside'] ?? array())));
+        }
+    }
+
+    return !$open;
+}
+
+/**
  * The memory entries a job reads, the box's working notes last while the
  * box keeps them and the person the flow runs for may read them.
  *
  * @param array[] $entries ws_assist_memory_entries()
  * @param array   $job
  * @param array   $actor
- * @return array[] id, title, text
+ * @return array[] id, channel_id, title, text
  */
 function ws_assist_notes_with($entries, $job, $actor)
 {
@@ -478,20 +535,31 @@ function ws_assist_notes_with($entries, $job, $actor)
     }
 
     $row = ws_assist_notes_entry($job);
+    $given = ($row && ws_memory_can_read($actor, $row)) ? ws_assist_notes_lines((string) $row['text']) : array();
 
     if ($row && !in_array((int) $row['id'], array_map('intval', array_column($entries, 'id')), true) && ws_memory_can_read($actor, $row)) {
         if (ws_assist_notes_private($job, $row)) {
             ws_content_rules_job_mark((int) $job['id']);
         }
 
-        $entries[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
+        $entries[] = array('id' => (int) $row['id'], 'channel_id' => (int) $row['channel_id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
     }
 
     // The notes kept with the box carry what their jobs read: who is told
     // this job's words is asked for those too.
     $kept = ws_assist_notes_kept((int) $job['flow_id'], (string) $job['node_id'], (int) $job['actor_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+    $places = $kept ? ws_assist_job_places($job) : array();
+    // Handed over only where the channel its job reported to and the memory
+    // that job read may be opened by everybody who reads what this one writes.
+    $kept = array_filter($kept, function ($one) use ($places) {
+        return ws_assist_read_open(ws_assist_notes_kept_of($one['job']), $places);
+    });
 
     if ($kept) {
+        ws_assist_memory_note((int) $job['id'], array_merge(...array_values(array_map(function ($one) {
+            return ws_assist_notes_kept_of($one['job']);
+        }, $kept))));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
         $reads = array();
@@ -506,9 +574,15 @@ function ws_assist_notes_with($entries, $job, $actor)
         }
 
         ws_assist_told_keep($job, array_values(array_unique($reads)));
-        $entries[] = array('id' => 0, 'title' => ws_assist_notes_title(''), 'text' => implode("\n", array_map(function ($one) {
+        $entries[] = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'title' => ws_assist_notes_title(''), 'text' => implode("\n", array_map(function ($one) {
             return '- ' . $one['note'];
         }, $kept)));
+    }
+
+    // A note that may repeat words from outside makes this job know them.
+    if (!ws_assist_notes_inside($job, array_merge($given, array_column($kept, 'note')))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+        ws_outside_words_mark($job);
     }
 
     return $entries;
@@ -676,6 +750,8 @@ function ws_assist_notes_rule_add($viewer, $job_id)
         return array('ok' => false, 'error' => $kept['error']);
     }
 
+    // A person read the rule and added it.
+    ws_assist_notes_vouch((int) $job['id'], $offer['rule']);
     ws_assist_log((int) $job['id'], 'rule_added', array('by' => (int) $viewer['id']));
 
     return array('ok' => true, 'error' => '');

@@ -10,7 +10,7 @@ module: recipient_answers
 - The right is that of reading the order (`orders:read`).
 
 ## Which answers of the API have it?
-- Every one that gives shipments, all through `api_order_shipments()`: `GET /orders/{id}` and its MCP tool, `POST /orders/{id}/shipment`. `GET /orders` gives no shipments, so no answers.
+- Every one that gives shipments, all through `api_order_shipments()`: `GET /orders/{id}` and its MCP tool, `POST /orders/{id}/shipment`. `GET /orders` gives no shipments, so no answers; the addresses alone when `fields` names `delivery_addresses` (`api-fields-parameter.md`).
 
 ## Which shape has an answer?
 - That of a line's `answers` (docs/memory/commerce/product-form-upload-api-csv-completion.md), declared once in `api_order_answer_schema()`. `unit` is always 1 and `file` always null: the form is filled in once per address and takes no upload.

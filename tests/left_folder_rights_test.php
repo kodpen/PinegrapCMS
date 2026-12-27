@@ -149,6 +149,8 @@ function test_left_folder_rights_user_form()
 	pg_assert_same(array(6 => '1 ', 60 => '1 ', 70 => '2 ') + $kept, $run['form']['manager'], 'left as it was, neither given nor lost');
 	pg_assert_same(array(6 => '1 ', 60 => '1 ', 70 => '1 ') + $kept, $run['form']['author'], 'the author changes the note\'s folder alone');
 
+	pg_assert_same(array(60 => '2 ', 70 => '1 '), $run['form']['hidden'], 'a folder the File Manager keeps from who saves stays as it was');
+
 	pg_assert_same(array(6 => '1 ', 60 => '1 '), $run['form_new']['manager'], 'a new account is given none');
 	pg_assert_same(array(6 => '1 ', 60 => '1 ', 62 => '1 2099-12-31', 70 => '1 '), $run['form_new']['administrator']);
 
@@ -158,7 +160,7 @@ function test_left_folder_rights_user_form()
 
 function test_left_folder_rights_user_form_tells()
 {
-	pg_assert_same(array('administrator' => array(false, false, false), 'manager' => array(true, false, false), 'author' => array(true, false, false)), left_folder_rights_test_run()['form_told'],
+	pg_assert_same(array('administrator' => array(false, false, false), 'manager' => array(true, false, false), 'author' => array(true, false, false), 'hidden' => false), left_folder_rights_test_run()['form_told'],
 		'told only when another right was asked for than the one kept, never for a staff account');
 
 	pg_assert_true(preg_match('/use \([^)]*\$rights_left_out/', left_folder_rights_test_source('edit_user.php')) === 1, 'the notice of Edit User is given it');

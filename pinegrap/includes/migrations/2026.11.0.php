@@ -431,6 +431,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
 	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
+	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
+	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
+	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
 
 }
 
@@ -16026,5 +16029,125 @@ function upgrade_2026_11_0_talks_of_gone_accounts() {
 	if ($count > 0) {
 		install_note(lang(array('string' => 'Workspace: the conversations with assistants of deleted accounts are deleted for good by the scheduled job. Conversation spaces found: {var:1}.', 'vars' => $count)));
 	}
+
+}
+
+// 11.0.445 - Every Card Number filter of a saved Order Report with more than
+// four digits keeps its last four, whatever its operator, by the rule a save
+// uses (includes/fn/order_report_saved_filters.php). This cannot be undone:
+// the rest of the number is kept nowhere. A second run finds nothing to cut.
+function upgrade_2026_11_0_report_card_numbers() {
+
+	if (!install_table_exists('order_report_filters')) {
+
+		install_skipped('order_report_filters does not exist, skipped');
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_saved_filters.php');
+
+	$reports = array();
+
+	foreach ((array) db_items("SELECT id, order_report_id, value FROM order_report_filters WHERE field = 'card_number' ORDER BY id") as $row) {
+
+		$value = (string) $row['value'];
+
+		// The rule drops what is not UTF-8, so the digits are counted first: a
+		// value with four or fewer stays byte for byte.
+		if ((int) preg_match_all('/\p{Nd}/u', mb_convert_encoding($value, 'UTF-8', 'UTF-8')) <= 4) {
+
+			continue;
+
+		}
+
+		try {
+
+			db("UPDATE order_report_filters SET value = '" . e(pg_order_report_card_number_last_four($value)) . "' WHERE id = '" . (int) $row['id'] . "'");
+
+		} catch (InstallQueryException $e) {
+
+			// The statement and the server's message may hold the digits.
+			throw new InstallUpgradeException(lang(array('string' => 'MySQL error {var:1}: {var:2}', 'vars' => array($e->errno, 'order_report_filters.value, id ' . (int) $row['id']))));
+
+		}
+
+		$reports[(int) $row['order_report_id']] = true;
+
+	}
+
+	if (!$reports) {
+
+		install_skipped('order_report_filters.value: no card number to cut');
+
+		return;
+
+	}
+
+	install_ran((count($reports) === 1)
+		? lang('Order Reports: 1 saved report now keeps only the last four digits of a card number.')
+		: lang(array('string' => 'Order Reports: {var:1} saved reports now keep only the last four digits of a card number.', 'vars' => count($reports))));
+
+}
+
+// 11.0.446 - Claude's key works for Claude's requests alone from the moment
+// an application is chosen (includes/workspace/claude_key_reach.php). A site
+// that has one chosen keeps its key as it was: its application's id goes into
+// the config_text row, once. A site without a choice gets no row, and one
+// that is there, a later choice or the administrator's button, stays.
+function upgrade_2026_11_0_ws_claude_key_before() {
+
+	if (!install_table_exists('config_text') || !install_column_exists('config', 'ws_claude_app_id')) {
+
+		install_skipped('config_text does not exist, skipped');
+
+		return;
+
+	}
+
+	$app_id = (int) db_value("SELECT ws_claude_app_id FROM config LIMIT 1");
+
+	if ($app_id <= 0) {
+
+		install_skipped('no application is chosen for Claude, skipped');
+
+		return;
+
+	}
+
+	if (db_value("SELECT name FROM config_text WHERE name = 'ws_claude_key_before'")) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'config_text ws_claude_key_before')));
+
+		return;
+
+	}
+
+	db("INSERT INTO config_text (name, value) VALUES ('ws_claude_key_before', '" . $app_id . "')");
+
+	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'config_text ws_claude_key_before')));
+
+	install_note(lang('Claude\'s key reaches what it did before. System Status says how to set it to work for Claude\'s requests alone.'));
+
+}
+
+// 11.0.447 - ws_profiles.assistant_past: whether assistants may look in the
+// person's earlier conversations with them when asked about something said
+// before (includes/workspace/assistant_past.php), on for everybody at the
+// start.
+function upgrade_2026_11_0_ws_profile_past() {
+
+	if (install_table_exists('ws_profiles')) {
+
+		install_add_column('ws_profiles', 'assistant_past', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_profiles')));
+
+	}
+
+	install_note(lang('Workspace: an assistant can look in a person\'s earlier conversations when that person asks about something said before. Each person can turn it off in the Assistant column\'s menu.'));
 
 }

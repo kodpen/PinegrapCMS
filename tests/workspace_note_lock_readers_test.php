@@ -27,6 +27,7 @@ function workspace_note_lock_readers()
 {
 	return array(
 		'includes/fn/file_open.php'                 => 'ws_note_lock_folder_closed(',
+		'includes/fn/folder_hidden.php'             => 'none: reads the notes\' folder numbers only; pg_file_open_answer() asks the lock',
 		'workspace_file_save.php'                   => 'ws_note_lock_gate(',
 		'workspace_notes_export.php'                => 'ws_note_lock_closed(',
 		'includes/workspace/actions.php'            => 'ws_action_note_locked(',

@@ -60,15 +60,18 @@ function ws_erp_reminder_never()
 /**
  * What a reminder of an account would say now, and why it cannot be sent.
  *
- * @param int $account_id
+ * @param int  $account_id
+ * @param bool $names_orders the reason may name an order: it is told to a
+ *                           person who may see orders, and kept for no other
  * @return array why ('' when it can), key ('already' where today's went),
  *               documents (rows of erp_overdue_money_owed()), mailed (when the
- *               last reminder went, 0 for never)
+ *               last reminder went, 0 for never), kind (why in general words,
+ *               where there is nothing to remind of)
  */
-function ws_erp_reminder_read($account_id)
+function ws_erp_reminder_read($account_id, $names_orders = false)
 {
     $id = (int) $account_id;
-    $out = array('why' => ws_erp_reminder_never(), 'key' => '', 'documents' => array(), 'mailed' => 0);
+    $out = array('why' => ws_erp_reminder_never(), 'key' => '', 'documents' => array(), 'mailed' => 0, 'kind' => '');
 
     if ($out['why'] !== '') {
         return $out;
@@ -96,11 +99,13 @@ function ws_erp_reminder_read($account_id)
         return array('why' => lang('A payment reminder was already e-mailed to this account today. The next one can go tomorrow.'), 'key' => 'already') + $out;
     }
 
-    $rows = erp_overdue_notify_candidates($now, $id, true)['new'];
+    $candidates = erp_overdue_notify_candidates($now, $id, true);
+    $rows = $candidates['new'];
     $out['documents'] = erp_overdue_money_owed(erp_overdue_unpaid_documents($rows, erp_overdue_orders($rows)));
 
     if (!$out['documents']) {
-        $out['why'] = lang('There is nothing to remind this account of: it has no overdue sales invoice, or what is overdue is paid, put off, or covered by money on the account or by what you owe it.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/reminder_reasons.php');
+        $out = ws_reminder_reasons_read($id, $candidates, $now, $names_orders) + $out;
     }
 
     return $out;

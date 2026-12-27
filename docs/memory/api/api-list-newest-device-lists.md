@@ -8,6 +8,9 @@ description: Which cursor-paged lists a team device reads take sort=newest (M8a)
 - Also `GET /files` (upload time, then id), `GET /inventory` (product id), `GET /marketplaces/{account}/repricing` (product id), `GET /product-attributes` (id), `GET /product-groups` (last change, then id), `GET /products/{id}/price-history` (change time, then id).
 - Each declares the `sort` row with `oldest` the default and walks through `list_order.php` (`api-list-newest-first.md`); the default walk and its cursors are unchanged. `tests/api_list_order_test.php` names each handler.
 
+## Which lists got it for Pinegrap AI's read_site? (#22211)
+- `GET /pages` and `GET /offers` (last change, then id), `GET /folders` and `GET /menus` (id). `GET /pages` also takes `recycled`: only the pages in the Recycle Bin, or only the others; both without it, as before.
+
 ## Which device lists are newest first already, with no sort row?
 - `GET /comments` and `GET /products/{id}/reviews`, `GET /cart-quotes`, `GET /customers/{id}/consents`, `/subscriptions` and `/wishlist`, `GET /inventory/moves`, `GET /notifications`, `GET /shipments/problems`, `GET /store/verified-addresses`, `GET /returns`; `GET /orders` has `sort=placed_desc`.
 - Workspace: `GET /workspace/inbox`, `/changes`, `/decisions`, `/assistant-requests`, `/time`, `/flows/{id}/runs` and `/flows/{id}/versions`.

@@ -8,8 +8,9 @@ module: assistant_panel
 - One or two sentences of the assistant: what will be done with the line, or the answer to a plain question. It applies and proposes nothing; the work itself takes the line in at its next step (`assistant-talk-line-while-working.md`). #22070. Before, the line had its mark alone until the whole answer came.
 
 ## What is the call given?
-- `includes/workspace/assistant_talk_short.php`, loaded by its two callers alone: the panel's action `assistant_talk_short` and the Studio's `ai_short`.
+- `includes/workspace/assistant_talk_short.php`, loaded by its callers alone: the panel's actions `assistant_talk_short` and `ws_added_short` (a channel) and the Studio's `ai_short`.
 - The first question, the work list so far (its last 20 rows), the line, the line's own language (`ai-answer-language.md`), a small system text of its own ending with the assistant's rules (`core/ai-prompt-rules.md`); the line is the `request` block, the rest is data. No tools in the payload, 700 tokens, 20 seconds (`WS_TALK_SHORT_WAIT`). Pinegrap AI's long system text is not in it.
+- The lines the request holds before this one, read as the work reads them (`ws_talk_short_before()`): the last two, 500 characters each (`WS_TALK_SHORT_BEFORE`), told as said later than the question, a later line over an earlier one; the answer speaks of the new line alone. Before, the answer after a correction repeated the corrected wording (#22235). In a channel it may repeat a contact value those lines were typed with, never one a tag in them stands for.
 - An answer cut in its middle, one that writes a tool's name, or one that says a change was made is dropped: the mark stands alone.
 
 ## Which lines get the mark alone?

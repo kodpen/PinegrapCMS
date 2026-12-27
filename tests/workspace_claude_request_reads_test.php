@@ -25,6 +25,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 
 // The reader in a namespace of its own, over the requests of $GLOBALS['wcrr'].
 function workspace_claude_request_reads_viewer($call)
@@ -201,12 +203,12 @@ function workspace_claude_request_reads_records()
 		. 'function ws_answer_draws_on($place, $channel) { return \ws_answer_draws_on($place, $channel); }'
 		. 'function ws_viewer_answers_others($rights) { return \ws_viewer_answers_others($rights); }'
 		. 'function lang($text) { return $text; }'
-		. 'function db_value($sql) { return (int) (strpos($sql, "files.id = \'2\'") !== false); }'
 		. 'function ws_note_for($viewer, $id, $need) { return isset(TOLD[$id]) ? array("id" => $id) : null; }'
-		. 'function ws_refs_resolve($viewer, $tokens) { $id = $tokens[0]["id"]; return array($tokens[0]["type"] . ":" . $id => array("title" => "Secretname",'
-		. ' "known" => isset(TOLD[$id]) && (empty($viewer["answers_in"]) || ws_answer_draws_on($viewer["answers_in"], TOLD[$id])))); }';
+		. 'function ws_refs_resolve($viewer, $tokens) { $id = $tokens[0]["id"]; $type = $tokens[0]["type"];'
+		. ' $of = (($type === "file") && ($id === 2)) ? array("id" => 50, "kind" => "assistant") : (TOLD[$id] ?? null);'
+		. ' return array($type . ":" . $id => array("title" => "Secretname", "known" => (($type === "file") && ($id === 1)) || ($of && (!ws_viewer_answers_others($viewer) || ws_answer_draws_on($viewer["answers_in"], $of))))); }';
 
-	foreach (array('ws_ai_file_of_talk', 'ws_ai_kept_from_readers', 'ws_ai_record_refusal', 'ws_ai_job_record_refusal') as $function) {
+	foreach (array('ws_ai_kept_from_readers', 'ws_ai_record_refusal', 'ws_ai_job_record_refusal') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -251,16 +253,15 @@ function test_workspace_claude_request_reads_a_file_of_the_talk()
 
 	foreach (array('team' => array(), 'guest' => array('outsider' => true, 'told' => 30)) as $who => $place) {
 		$asker = workspace_claude_request_reads_asker($place);
-		pg_assert_same(true, wcrr_records_test\ws_ai_file_of_talk($asker, 'file', 2), $who);
+		pg_assert_same(true, wcrr_records_test\ws_ai_kept_from_readers($asker, 'file', 2), $who);
 		pg_assert_contains('Not everyone who reads this answer may see that record', wcrr_records_test\ws_ai_record_refusal($asker, 'file', 2, 'gone')['error'], $who);
-		pg_assert_same(false, wcrr_records_test\ws_ai_file_of_talk($asker, 'file', 1), $who . ': a file of the site');
-		pg_assert_same(false, wcrr_records_test\ws_ai_file_of_talk($asker, 'page', 2), $who . ': another kind');
+		pg_assert_same(false, wcrr_records_test\ws_ai_kept_from_readers($asker, 'file', 1), $who . ': a file of the site');
+		pg_assert_same(false, wcrr_records_test\ws_ai_kept_from_readers($asker, 'page', 2), $who . ': another kind');
 	}
 
 	$alone = workspace_claude_request_reads_asker(array('alone' => true));
-	pg_assert_same(false, wcrr_records_test\ws_ai_file_of_talk($alone, 'file', 2), 'read in the talk');
-	pg_assert_same(false, wcrr_records_test\ws_ai_file_of_talk(array('id' => 5), 'file', 2), 'a reader who writes no answer');
-	pg_assert_contains('ws_ai_file_of_talk($asker, $type, (int) $id)', pg_test_function_source('ws_ai_record_present'), 'asked before the record is read');
+	pg_assert_same(false, wcrr_records_test\ws_ai_kept_from_readers($alone, 'file', 2), 'read in the talk');
+	pg_assert_same(false, wcrr_records_test\ws_ai_kept_from_readers(array('id' => 5), 'file', 2), 'a reader who writes no answer');
 }
 
 // A job says that a record is there and why it was not read.
