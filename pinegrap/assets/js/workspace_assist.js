@@ -88,6 +88,7 @@
         close.insertAdjacentHTML('beforebegin', answer.head || '');
         body.removeAttribute('aria-busy');
         body.innerHTML = answer.body || '';
+        keepChoices(body);
 
         if (!answer.body) {
             body.appendChild(diff.h.el('p', 'pg-text-2', diff.h.t('assist_gone')));
@@ -175,18 +176,26 @@
         }
     }
 
+    // What the person set before this drawing is set again
+    // (pg_assistant_cards.js).
+    function keepChoices(place) {
+        if (window.pgAssistantCards) {
+            window.pgAssistantCards.choices(place);
+        }
+    }
+
     // What the person set beside the button (change_choices.php), or null
     // while a tick the change needs is not set.
     function chosen(place) {
-        var missing = place ? place.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+        var missing = place ? place.querySelector('[data-ws-choice]:invalid') : null;
 
         if (missing) {
             missing.reportValidity();
             return null;
         }
 
-        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
-            return box.getAttribute('data-ws-choice');
+        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
         });
     }
 
@@ -320,6 +329,7 @@
 
         // Server-drawn: every word was escaped in assist_card.php.
         wrap.innerHTML = card.html || '';
+        keepChoices(wrap);
 
         var all = function () {
             return Array.prototype.slice.call(wrap.querySelectorAll('button[data-ws-assist]'));

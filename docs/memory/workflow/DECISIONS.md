@@ -1889,6 +1889,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 
 ## Topic files that record a dated owner or architect decision
 
+- api/accounting-sync-exchange.md: What a return paid of an exchange order in Xero and QuickBooks with the ERP off: one refund from the exchange order's row, its tax, the clearing account, a cancelled exchange, a retry
 - api/accounting-sync-rules.md: Accounting sync rules: out only, the site's own app, one service at a time, the source record, one record per order, customers, items, currency, tax, refunds, only the job sends
 - api/ad-conversions-click-ids.md: Ad click ids of the landing address (fbclid, gclid, ttclid, #10781): read list, value bound, held in the session only, into a purchase row's ids with consent, cleared on refusal, page cache
 - api/ad-conversions-counter-sales.md: The choices block of the Meta, GA4 and TikTok pages (event switches, Lead forms, counter sales) and "Send counter sales": a local order's purchase without any personal data
@@ -2037,6 +2038,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/eu-vat-checkout.md: The EU VAT check at checkout: when it runs, what each VIES answer does to tax_exempt and the three orders.vat_* columns, where the customer, the order screen, the API and the ERP invoice show it
 - commerce/eu-vat-oss-hunt.md: Bug hunt of the EU VAT id check, the reverse charge and its order, receipt and API views (2026-12-17): nothing fixed, what read clean, the per-line reverse charge sent to #16096
 - commerce/eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096)
+- commerce/event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets
 - commerce/event-ticket-only-by-date.md: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say
 - commerce/event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets
 - commerce/event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets
@@ -2163,9 +2165,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/preorder-limit.md: "How many may be pre-ordered" (products.preorder_limit): what counts as sold (unpaid and unsent orders too), how the last piece goes to one buyer, who asks what is left
 - commerce/product-attribute-several.md: The attributes no shopper chooses by (qualities, views) and the mark "A product can have several of these": which readers ask which question, what is refused, the lock
 - commerce/product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086)
-- commerce/product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, the three PRs, how far it is (#19159)
+- commerce/product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, which pages ask and show them (#19159)
 - commerce/product-bundles-one-location.md: A bundle's stock is the most one location a web order can use can give (issue #19842): the one function, the places (pg_stock_web_places), what refreshes it, the Bundle card's line
 - commerce/product-fields-printed.md: Which of a product's four custom fields the buyer's papers print (packing slip, Print Order): the tick per field in Site Settings, its config_text row, who asks it and who does not
+- commerce/product-form-asked-before-payment.md: An order is not paid while a required field of a product's own form, or of a set's part, is empty; every road that starts a payment, what a payment's return does, what View Order says (#21899)
 - commerce/product-form-line-quantity-limit.md: A cart line of a "One Form per Quantity" product holds at most 100 pieces; every door refuses more with one sentence, and a placed order over it says how many pieces have no text (#19158)
 - commerce/product-form-upload-field.md: The File Upload field of product forms: its rule in form_fields.rules, the check, place and keep functions, who opens the file in get_file.php, the one remove function
 - commerce/product-form-upload-sweep.md: The general job's sweep of a product form's uploaded files in carts that never became an order: 30 days after the cart's last touch, what counts as a touch, how the pass walks, orders never swept
@@ -3365,6 +3368,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-files-unread-refusal.md: An app agent's first answer is refused with 409 files_unread while its request's files were never fetched; a fetch or the second answer passes
 - workspace/agent-flows-hunt.md: Bug hunt of the Ask an agent box and agent-started runs (flow_agent_box.php, 2026-12-19): assistant and summary box tiers, a paused agent's key, a late answer; what read clean
 - workspace/agent-gone-request-and-schedule.md: Decided, not built yet: a claimed app agent request silent for a day is closed as failed; an agent in no channel keeps its schedule but gets no wake
+- workspace/agent-instructions-contact-details.md: What an application agent may do with contact details it reads over the API: for its own work, the field named and never the value where others read
 - workspace/agent-instructions.md: How an application agent learns its work from the site: GET /workspace/agent-instructions with its own key, the text's parts, the three doors, the version and the brief's line, the Start text box
 - workspace/agent-key-trial-memory.md: Channel memory written live on dev (2026-11-11) with an application agent's key: create, read, list, update and delete by POST, dry runs, refusals, the entry's line in the brief
 - workspace/agent-last-seen.md: An agent's last seen: ws_agents.seen_at set by every call with an app agent's own key, once a minute at most, and the words on the Agents card and in "Agents in this channel" (#8828)
@@ -3378,7 +3382,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/agent-request-closed-by-site.md: When the site closes an app agent's request itself: unclaimed for a day (cancelled), claimed and silent for a day (failed)
 - workspace/agent-risk-tiers.md: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when an application agent's proposal is applied at once, the undo journal in ws_ai_changes (step 11.0.174), who may undo and when
 - workspace/agent-role.md: An agent's role from a fixed list (ws_agents.role, step 11.0.195, #9302): the list in code, an unknown key as no role, form, Agents card, member list, API; report columns for AP2
-- workspace/agent-sets-own-door.md: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; closed until the security test; every knock goes only to a public address
+- workspace/agent-sets-own-door.md: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; open while it holds a passed security test; every knock goes only to a public address
 - workspace/agent-shown.md: How a registry agent shows (A4b2): the line under its waking message ("saw it · no answer needed", #8919), its tag and @ picker entry, kept off tasks, its own edits, two applications' lines kept apart
 - workspace/agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name
 - workspace/agent-tasks.md: A task handed to an app or model agent its channel allows (agent:<id> / model:<id>): the request and its brief, answer, fail, Stop, the drawer and holder tag (AF4a #9792, AF4b #9826)
@@ -3396,9 +3400,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
-- workspace/assistant-claude-request-reads.md: Claude's general reads over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, and what a record kept back answers (#21837)
+- workspace/assistant-claude-request-reads.md: Claude's general reads and writes over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, what a record kept back answers (#21837)
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line
 - workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
@@ -3417,7 +3422,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-talk-channel-consent.md: A channel's first naming of Pinegrap AI or Claude: the card only the writer sees, the held request, the choice kept, Channel info's group, what a channel request is told and reads
 - workspace/assistant-talk-channel-hunt.md: Bug hunt of the "Remember" choice when Pinegrap AI or Claude is named in a channel: what was read, the fault fixed, what holds
 - workspace/assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply
-- workspace/assistant-talk-overview.md: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out
+- workspace/assistant-talk-overview.md: Start of the assistant talk, a person's one private talk with it: decisions, which file holds each part, what was left out
 - workspace/assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out
 - workspace/assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header for Pinegrap AI, the brief line for Claude and an app agent, the foot "Thought deeply"
 - workspace/assistant-talk-workspace-screen.md: An assistant in the Workspace: its row in the list's "Chats" opens the panel's Assistant column, the roads that open it, its width beside the right panels, the unread dot, the search heading
@@ -3568,6 +3573,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
+- workspace/site-keeper-actor.md: A keeper's duty is a flow with one start box and one assistant box; who acts in its runs, and what the code would need for an actor that is no user (read, not tried)
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
 - workspace/tags-neutral-in-shared-texts.md: Texts read by others than their writer (a discussion's title, a task made of a reply, webhook and flow texts) read a # tag as a neutral word, a message tag as its number (PR #16901)

@@ -1547,6 +1547,7 @@ function pg_contact_form_affiliate_code_change_refusal($post, $contact_id, $affi
  */
 function pg_contact_form_affiliate_code_loses($affiliate_code, $contact_id)
 {
+    pg_widget_load('affiliate_sign_up');
     $result = db_q("SELECT affiliate_code FROM contacts WHERE id = ? AND affiliate_code <> '' AND affiliate_code <> ?", array((string) (int) $contact_id, (string) $affiliate_code)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 

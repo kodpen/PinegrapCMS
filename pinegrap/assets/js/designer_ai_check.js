@@ -96,14 +96,15 @@
     // The script written first into the checked page's head: it keeps the
     // Console's rows and the failed loads apart from the editor's
     // (designer/designer-canvas-console-capture.md) and stops what would
-    // leave the page.
+    // leave the page. An element with an empty address asks for no file and
+    // is no failed load, as in the Studio's Console (_sdConsoleHook()).
     function hookSource(max) {
         return '(function(){var K=window.__pgAiCheck={rows:[],loads:[],sent:[],links:0};var M=' + (max | 0) + ';' +
             'function s(v){try{return typeof v==="string"?v:(v instanceof Error?v.name+": "+v.message:JSON.stringify(v));}catch(e){return String(v);}}' +
             'function at(){var t=String((new Error()).stack||"").split("\\n");for(var i=0;i<t.length;i++){var m=t[i].match(/([^\\s(@\\/]+:\\d+)(:\\d+)?\\)?$/);if(m&&!/__pgaicheck/.test(t[i]))return m[1];}return "";}' +
             'function row(l,t,w){if(K.rows.length<M)K.rows.push({level:l,text:String(t).slice(0,300),where:w||""});}' +
             '["log","info","warn","error"].forEach(function(l){var o=console[l];console[l]=function(){var a=[];for(var i=0;i<arguments.length;i++)a.push(s(arguments[i]));row(l,a.join(" "),at());return o.apply(console,arguments);};});' +
-            'window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){if(K.loads.length<M)K.loads.push({url:String(t.src||t.href||"").slice(0,300),status:0});return;}' +
+            'window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){var g=t.getAttribute(t.src===undefined?"href":"src");if(!t.currentSrc&&g!==null&&!g.trim())return;if(K.loads.length<M)K.loads.push({url:String(t.src||t.href||"").slice(0,300),status:0});return;}' +
             'row("error",e.message||"Error",(e.filename?String(e.filename).split("/").pop():"")+(e.lineno?":"+e.lineno:""));},true);' +
             'window.addEventListener("unhandledrejection",function(e){row("error",s(e.reason),"");});' +
             'try{new PerformanceObserver(function(l){l.getEntries().forEach(function(x){if(x.responseStatus>=400&&K.loads.length<M)K.loads.push({url:String(x.name).slice(0,300),status:x.responseStatus});});}).observe({type:"resource",buffered:true});}catch(e){}' +

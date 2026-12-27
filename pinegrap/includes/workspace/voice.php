@@ -921,8 +921,8 @@ function ws_voice_row_html($v)
 
     $fields = '
                     <div class="d-flex align-items-start gap-3">
-                        <input class="pg-switch" type="checkbox" name="' . $prefix . 'voice_enabled" value="1" id="ws_voice_enabled" aria-describedby="ws_voice_enabled-help" data-ws-voice-lock="' . ($locked ? '1' : '0') . '"' . ($config['enabled'] ? ' checked' : '') . (($disabled !== '') ? $disabled : ($locked ? ' disabled' : '')) . '>
-                        <div><label class="pg-text-2" for="ws_voice_enabled">' . h(lang('Write voice messages out as text')) . '</label>
+                        <input class="pg-switch" type="checkbox" name="' . $prefix . 'voice_enabled" value="1" id="ws_voice_enabled" data-pg-feedback-in="ws_voice_enabled_text" aria-describedby="ws_voice_enabled-help" data-ws-voice-lock="' . ($locked ? '1' : '0') . '"' . ($config['enabled'] ? ' checked' : '') . (($disabled !== '') ? $disabled : ($locked ? ' disabled' : '')) . '>
+                        <div id="ws_voice_enabled_text"><label class="pg-text-2" for="ws_voice_enabled">' . h(lang('Write voice messages out as text')) . '</label>
                         <div class="d-flex flex-wrap align-items-center gap-2"><span class="pg-field-help m-0" id="ws_voice_enabled-help">' . h(ws_assistants_help_line('ws-voice')) . '</span>' . ws_assistants_help_button('ws-voice') . '</div></div>
                     </div>
                     <div class="row g-3 ws-agset-section">
@@ -1984,7 +1984,7 @@ function ws_voice_message_place_text($place)
  */
 function ws_voice_message_told($row, $channel, $words, $route = '')
 {
-    if (!preg_match('/sesli|ses (?:kay|mesaj|not)|voice|audio|sprach|vocal|vocaux|de voz/iu', (string) $words)) {
+    if (!preg_match('/sesli|ses (?:kay|mesaj|not)|voice|audio|sprach|vocal|vocaux|de voz/iu', ws_talk_person_words($words))) {
         return array();
     }
 

@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_store.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
 
@@ -103,58 +104,6 @@ function ws_model_test_action($action, $request)
 function ws_model_test_running_words()
 {
     return lang('The test of this assistant is running already. Try again in a minute.');
-}
-
-/**
- * The config_text row a run stands in.
- *
- * @param int $id ws_agents.id
- * @return string
- */
-function ws_model_test_run_name($id)
-{
-    return 'ws_model_test_run_' . (int) $id;
-}
-
-/**
- * The run of an assistant as it is stored now, never the copy kept in this
- * request.
- *
- * @param int $id
- * @return array|null
- */
-function ws_model_test_run_read($id)
-{
-    $kept = &pg_config_texts_kept();
-    unset($kept[ws_model_test_run_name($id)]);
-    $text = pg_config_text(ws_model_test_run_name($id));
-    $run = json_decode($text, true);
-
-    return is_array($run) ? array('text' => $text) + $run : null;
-}
-
-/**
- * Writes the run, only over the one this request read or wrote last: one
- * stopped or replaced meanwhile is not brought back.
- *
- * @param int   $id
- * @param array $run by reference: text, the row as it now stands
- * @return bool
- */
-function ws_model_test_run_write($id, &$run)
-{
-    $run['seen'] = time();
-    $run['n'] = (int) ($run['n'] ?? 0) + 1;
-    $before = (string) ($run['text'] ?? '');
-    $text = (string) json_encode(array_diff_key($run, array('text' => 1)), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
-
-    if (!pg_config_text_claim(ws_model_test_run_name($id), $before, $text)) {
-        return false;
-    }
-
-    $run['text'] = $text;
-
-    return true;
 }
 
 /**
@@ -524,7 +473,8 @@ function ws_model_test_problem($agent, $response)
         $problem = 'error';
     }
 
-    if ($problem === 'error') {
+    if (in_array($problem, array('error', 'too_long', 'refused'), true)) {
+        $problem = 'error';
         $now['error'] = ws_model_http_error($agent, $response);
         $now['http'] = (int) ($response['http'] ?? 0);
         return $problem;
@@ -657,8 +607,7 @@ function ws_model_test_result($run, $jobs, $now)
 }
 
 /**
- * Keeps a run's result among all assistants', dropping those of assistants
- * that are gone. Another assistant's result written meanwhile is kept.
+ * Keeps a run's result among all of them (ws_model_test_result_keep()).
  *
  * @param array $agent
  * @param array $run
@@ -666,26 +615,11 @@ function ws_model_test_result($run, $jobs, $now)
  */
 function ws_model_test_keep($agent, $run)
 {
-    $there = array_map('intval', (array) db_values("SELECT id FROM ws_agents WHERE kind = 'model'"));
-    $result = ws_model_test_result($run, ws_model_test_jobs(), time());
-
-    for ($try = 0; $try < 5; $try++) {
-        $kept = &pg_config_texts_kept();
-        unset($kept['ws_model_tests']);
-        $before = pg_config_text('ws_model_tests');
-
-        $all = array_intersect_key(ws_model_test_results($before), array_flip($there));
-        $all[(int) $agent['id']] = $result;
-
-        $text = (string) json_encode((object) $all, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-
-        if (pg_config_text_claim('ws_model_tests', $before, $text)) {
-            $kept['ws_model_tests'] = $text;
-            log_activity(lang(array('string' => 'the ability test of the agent @{var:1} was run', 'vars' => $agent['handle'])), $_SESSION['sessionusername'] ?? '');
-
-            return true;
-        }
+    if (!ws_model_test_result_keep((int) $agent['id'], ws_model_test_result($run, ws_model_test_jobs(), time()))) {
+        return false;
     }
 
-    return false;
+    log_activity(lang(array('string' => 'the ability test of the agent @{var:1} was run', 'vars' => $agent['handle'])), $_SESSION['sessionusername'] ?? '');
+
+    return true;
 }

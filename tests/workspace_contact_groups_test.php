@@ -103,7 +103,8 @@ function test_ws_refs_resolve_contact_follows_the_groups()
 // groups, so a picker or a search never lists a name the reader may not open.
 function test_ws_ref_search_contact_follows_the_groups()
 {
-	pg_assert_contains('ws_record_search_scope($type, $viewer)', workspace_contact_groups_test_source('ws_ref_search'), 'the search keeps to the reader\'s own records');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', workspace_contact_groups_test_source('ws_ref_search'), 'the search asks the shared conditions');
+	pg_assert_contains('ws_record_search_scope($type, $viewer)', workspace_contact_groups_test_source('ws_ref_search_where'), 'the search keeps to the reader\'s own records');
 	pg_assert_same(' AND ' . pg_contact_owner_sql(7, 'contacts.id'), ws_record_search_scope('contact', array('id' => 7, 'role' => 3)), 'the groups for the user role');
 	pg_assert_same('', ws_record_search_scope('contact', array('id' => 7, 'role' => 2)), 'and only for the user role');
 }

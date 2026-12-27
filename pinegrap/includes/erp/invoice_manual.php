@@ -1012,11 +1012,12 @@ function erp_invoice_issue_party_row($invoice)
  * @param int  $invoice_id
  * @param int  $created_by
  * @param bool $zero_price_ok  The lines at 0 were seen: issue them as they are
+ * @param string $digest  erp_invoice_draft_digest() of the draft the person was shown: a draft changed since is not issued
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
  *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about),
  *               'written_back' => array (erp_waybill_write_back(), on success)]
  */
-function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false)
+function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false, $digest = '')
 {
     $invoice_id = (int) $invoice_id;
     $created_by = (int) $created_by;
@@ -1096,6 +1097,11 @@ function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
+
+    if (($digest !== '') && ($digest !== erp_invoice_draft_digest($invoice, $rows))) {
+        erp_tx_rollback();
+        return $fail(lang('The draft changed after this was proposed, so it was not issued. Read its amount again before you issue it.'));
+    }
     $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {

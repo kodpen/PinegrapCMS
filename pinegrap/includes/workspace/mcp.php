@@ -2726,14 +2726,14 @@ function ws_mcp_settings_card($self_url, $viewer, $liveform = null, $form = null
 
     // Pinegrap AI not connected, or connected but failing (its gateway
     // answered 5xx or could not be reached): the aliases it answers wait, and
-    // its last error says why.
+    // its last error says why. A request it refused holds none of them.
     $ai_alert = '';
 
     if (function_exists('ws_ai_ready') && !ws_ai_ready()) {
         $ai_alert = '<div class="alert theme-warning small py-3">' . h($agents
             ? lang('Pinegrap AI is not connected yet, so only the aliases of servers that answer on their own can be asked. Connect it on the Pinegrap AI card.')
             : lang('Pinegrap AI is not connected yet, so the aliases cannot be asked. Connect it on the Pinegrap AI card.')) . '</div>';
-    } elseif (function_exists('ws_ai_config') && ((string) ws_ai_config()['error'] !== '')) {
+    } elseif (function_exists('ws_ai_config') && ((string) ws_ai_config()['error'] !== '') && (ws_ai_config()['hold_until'] > 0)) {
         $ai_alert = '<div class="alert theme-warning small py-3">'
             . h(lang('Pinegrap AI is set up, but its last call failed, so the aliases it answers wait until it answers again. Meanwhile their tools that read can be run with a form under My MCP connections.'))
             . '<div class="mt-1 fg-secondary">' . h((string) ws_ai_config()['error']) . '</div></div>';

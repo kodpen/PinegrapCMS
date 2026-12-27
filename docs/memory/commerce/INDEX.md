@@ -17,6 +17,7 @@
 - address-line-widths-step.md: Upgrade step that widens Address 1 and Address 2 of orders, recipients, address book and contacts from 50 to 255; pg_address_line_length() says the limit, 50 until all ten are wide; measured times [decision: decisions-made-schema-80.md]
 - address-not-shipped-to-hunt.md: Bug hunt of a buyer whose address no shipping method covers (2026-12-23): checks on a finished recipient, the recipient asked next, the arrival date blamed, the designer cart's Checkout
 - address-text-lengths.md: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than 50 characters does [decision: decisions-made-schema-80.md]
+- address-warnings-by-country.md: The words a server warning uses for an address's city and state box: those of pg_address_labels() for the country sent with the form (İlçe and İl for Turkey), at every door that takes an address
 - affiliate-application-waiting.md: An affiliate application waiting for approval: the form says it was received, its button changes the application, the stored code stays in the box, an unchanged send mails nobody
 - affiliate-approval-and-commission-edit.md: approve_affiliate.php checks the contact's groups and does not approve twice; the commission and recurring profile edit screens print a summary of the record
 - affiliate-code-on-order.md: Which affiliate code an order is credited to: the visitor's session/cookie code, else the code the cart stored on the order; pg_order_submit_affiliate_code()
@@ -154,6 +155,7 @@
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
 - card-kept-by-order.md: What an order keeps of its card while a payment gateway is chosen, whether or not anything was charged, and where a saved card's digits come from when Stripe's message completes the order
 - card-last-four-with-gateway.md: With a payment gateway chosen an order keeps the card's last four digits: where the panel names the orders staff bring to that, who may, what is asked first and what is kept
+- card-number-filter-last-four.md: Order Report's Card Number filter: a save keeps the last four digits, every operator offered compares them for everybody, no size operator, the help line, how a saved value is shown
 - card-orders-without-payment.md: System Status and the daily maintenance scan name placed card orders that carry neither a card nor a payment: which orders count, what the line says, its cost
 - card-payment-disputed-hunt.md: Bug hunt of a card payment the buyer's bank takes back (2026-12-25): finding the order, the proof, a won, lost and partial case, how each is recorded today; what was fixed, read clean, left [decision: decisions-made-product-362.md, decisions-made-product-367.md]
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
@@ -190,6 +192,7 @@
 - carrier-webhook-hunt.md: Bug hunt of carrier labels and the carrier webhook (2026-12-18, #16182): created over a parcel on its way fixed, what read clean, what was left
 - carrier-webhook-retired-keys.md: Carrier webhook keys dropped at a switch-off or Disconnect, or replaced for newly typed keys, are remembered (last 5), so an old address still posting gets 403 off instead of a firewall offence
 - carrier-webhook.md: carrier_webhook.php (2026.11.0, #3245): a label service's parcel status messages written through the tracking write-back, key in the URL, optional signature check, registration, answers, firewall
+- cart-bundle-part-forms.md: Both carts ask the product forms of a set's parts, no order is paid without a required answer, a line holds at most 100 pieces of a part, what it costs (#19159)
 - cart-checkout-shipping-closed.md: Checkout in the cart, classic and designed, tells the buyer on the shipping step which arrival day or shipping method closed since it was chosen, by name and per recipient (#20348)
 - cart-checkout-wording.md: The saved-cart sentence above the ?r= link (no cart label in it) and the cart starter's "Order summary" card heading (#17159, PR #17175).
 - cart-code-conditions-not-met.md: Designed cart: an offer code (Special Offer Code box) whose offer's conditions are not met is said to be valid, not "applied" (#18973); with Checkout it holds the cart once
@@ -302,6 +305,7 @@
 - counter-sale-cash-and-add-quantity.md: Counter sale (add_order.php): cash received short of the total is refused before the sale is claimed; the next product's quantity is a whole 1-9999 and a line never passes 9999 (#5772, #5774)
 - counter-sale-cash-rounding.md: A cash payment is rounded to the smallest coin of the currency it is paid in: which payments and refunds, the one list of rules with its sources, what the ERP writes, the switch [decision: here]
 - counter-sale-contact-rule.md: A counter sale is billed to a contact its maker may open: the one rule, the doors that ask it, the answer outside it, what an account shows, a customer who leaves the cart
+- counter-sale-event-date.md: Create Order reserves an event's date for a kind of ticket: which products ask for a date, the window, what is refused, how two sales at once share the last places
 - counter-sale-keyboard-focus.md: Create Order screen (add_order.js): focus kept on the cart row, quick-amount chip and customer card when a server answer redraws them; Enter in a quantity box keeps the box
 - counter-sale-order-history.md: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
 - counter-sale-order-screen.md: Order screen of a counter sale (type local): Walk-in customer, no Opt-In or IP row, the operator as "Sold by", Payment from the ERP receipts or "Paid at the counter"
@@ -423,6 +427,7 @@
 - event-page-head.md: The head of a designed event page: canonical address, title and description per event and date; 404 for a date that is not there, noindex for the bare page (#20674)
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
+- event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets [decision: here]
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
 - event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind
 - event-ticket-kinds.md: Ticket kinds of a calendar event (Edit Event, "Ticket kinds"): several products sharing a date's places, "Places per piece", "Most per date", "Bookings close", the function that answers them
@@ -801,7 +806,7 @@
 - order-report-by-offer.md: Order Reports' "Offer" level: an order stands under every offer that changed it, by the marks of the offer's use count; names, order, shares, the Discount column [decision: decisions-made-product-324.md]
 - order-report-default-period.md: Order Report: the period it opens on is 31 calendar days ago to today (pg_order_report_default_range()), also across a clock change; the screen reads the clock once
 - order-report-empty-and-sort.md: Order Report: a period with no order says so in place of the table, a share of a zero whole is a dash, the sort choice "Name or date" (stored as alphabet)
-- order-report-filters.md: Order Report filters: each Field's column, a filter with no field skipped and refused, "does not contain" on Product Name and Shipping fields (no line may match)
+- order-report-filters.md: Order Report filters: each Field's column, one with no field refused, "does not contain" on lines (none may match), what the Card Number level reads (its filter: card-number-filter-last-four.md)
 - order-report-hunt.md: Bug hunt of the Order Report, its ready reports and GET /reports/sales, 2026-12-12: what was fixed, what was left, what read clean
 - order-report-level-storage.md: A new "Summarize by" level of Order Reports needs a schema step (order_reports.summarize_by_1..3 are ENUMs, an unknown level is saved as ''); which stored rows tell what an offer brought
 - order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691) [decision: decisions-made-panel-5.md]
@@ -1029,7 +1034,7 @@
 - product-bundle-card-states.md: The Product screen's Bundle card: the empty-bundle notice, the discount field only under the summed price, a refused save's error page naming the refused product (issue #15086) [decision: here]
 - product-bundle-life-hunt.md: Bug hunt of a product bundle from its first sale to its end (2026-12-24, PR #19827): what each place says of one bundle after it was changed or deleted; what was right, fixed and left open [decision: decisions-made-schema-125.md]
 - product-bundle-part-switched.md: A product a bundle holds cannot be switched to a gift card, a recurring payment, a donation or private access; which screens, lists and files refuse it and with which sentence
-- product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, the three PRs, how far it is (#19159) [decision: here]
+- product-bundle-parts-forms.md: The product forms of a bundle's parts on an order line: how often each is asked, the column that keeps an answer with its part, the one reader, which pages ask and show them (#19159) [decision: here]
 - product-bundle-parts-told.md: What a bundle does with a part that gives something when sold, a part on pre-order and a part with a price of its own in a market or for an account, and where the buyer reads what the bundle held [decision: decisions-made-schema-107.md]
 - product-bundles-backorder.md: A bundle's back order: the merchant's choice in products.bundle_backorder (11.0.176) and products.backorder as a cache of choice and components; what the screen, the refresh and a copy do
 - product-bundles-hunt.md: The product bundles bug hunts (2026-12-11 PR #15079, 2026-12-18 PR #16203): faults fixed, what read clean, what was left
@@ -1055,6 +1060,7 @@
 - product-feeds.md: Product feed builder (includes/fn/product_feeds.php, PR #561): which products go into the OpenAI JSONL/CSV and Google TSV/XML feeds, field rules, skip reasons, variant families, writers
 - product-fields-printed.md: Which of a product's four custom fields the buyer's papers print (packing slip, Print Order): the tick per field in Site Settings, its config_text row, who asks it and who does not [decision: here]
 - product-file-every-week-hunt.md: Bug hunt of the same supplier file imported every week over the shop's products (2026-12-23): yes/no words, blank cells, pictures, repeated codes, renamed products, unchanged rows, a stopped run
+- product-form-asked-before-payment.md: An order is not paid while a required field of a product's own form, or of a set's part, is empty; every road that starts a payment, what a payment's return does, what View Order says (#21899) [decision: here]
 - product-form-line-quantity-limit.md: A cart line of a "One Form per Quantity" product holds at most 100 pieces; every door refuses more with one sentence, and a placed order over it says how many pieces have no text (#19158) [decision: here]
 - product-form-rules-column.md: The older cart and express order layouts read form_fields.rules only where the column exists; before that both pages showed "Query failed" between an update's files and its database steps
 - product-form-upload-api-csv-completion.md: A product form answer's file after the order: the API's answers on order lines, the orders CSV cell, and the copy into a form a product creates at completion
@@ -1497,6 +1503,7 @@
 - withdrawal-page-shop-off.md: withdraw.php while Commerce is switched off: it answers as long as an order placed before can still be withdrawn from; what is asked, how the answer is kept and what ends it [decision: here]
 - withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - withdrawal-panel.md: A buyer's online statement of withdrawal in the panel: the Withdrawals tab of the Returns screen, one statement's screen, its moves, who is told, the reminders, what two people at once leave
+- withdrawal-return-money-day.md: "A return opened from a statement of withdrawal: in time when the statement was, its money due on the statement's day, which may wait for the goods; readers, bells (#21937, #21939)"
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

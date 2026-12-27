@@ -96,6 +96,17 @@ function mp_invoice_push_package($row, $invoice) {
 
 }
 
+// The name of the lock that lets one invoice link a package be sent at a time.
+// GET_LOCK names belong to the whole database server, so the database is part
+// of the name.
+function mp_invoice_lock_name($map_id) {
+
+	$database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string)db_value('SELECT DATABASE()');
+
+	return 'pg_mp_invoice_' . md5($database) . '_' . (int)$map_id;
+
+}
+
 // Send the link of an invoice's public address for one package. Writes
 // invoice_sent and the log line on success. Answers the connector's result.
 function mp_invoice_push_link($account, $row, $invoice, $automatic) {

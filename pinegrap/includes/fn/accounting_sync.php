@@ -15,7 +15,8 @@
  * so another company starts with rows of its own.
  *
  * The source: without the ERP module the paid order (a sale and its payment)
- * and its order_refunds rows; with it the ERP's sales invoices, return
+ * and its order_refunds rows, and what a return paid of an exchange order
+ * (includes/fn/accounting_sync_exchange.php); with it the ERP's sales invoices, return
  * invoices and receipts, and their cancellations.
  *
  * A service's driver is includes/fn/accounting_sync_<service>.php with
@@ -789,15 +790,20 @@ function pg_accounting_sync_order_line_rates(array $items)
  */
 function pg_accounting_sync_waiting_tax_rates(array $target)
 {
-    $result = db_q("SELECT local_table, local_id FROM accounting_sync
+    $result = db_q("SELECT kind, local_table, local_id FROM accounting_sync
         WHERE service = ? AND company = ? AND status = 'waiting' AND kind IN ('sale', 'refund')
         ORDER BY id DESC LIMIT 500", array((string) $target['service'], (string) $target['company']));
 
     $ids = array('erp_invoices' => array(), 'orders' => array(), 'order_refunds' => array());
+    $exchanges = array();
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         if (isset($ids[$row['local_table']])) {
             $ids[$row['local_table']][(int) $row['local_id']] = (int) $row['local_id'];
+        }
+
+        if (($row['kind'] === 'refund') && ($row['local_table'] === 'orders')) {
+            $exchanges[] = (int) $row['local_id'];
         }
     }
 
@@ -812,6 +818,15 @@ function pg_accounting_sync_waiting_tax_rates(array $target)
     }
 
     $orders = $ids['orders'];
+
+    // The returned goods go back at the rates of the order they were sold on.
+    if ($exchanges) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
+        foreach (pg_accounting_sync_exchange_first_ids($exchanges) as $first_id) {
+            $orders[$first_id] = $first_id;
+        }
+    }
 
     if ($ids['order_refunds']) {
         $refunds = db_q("SELECT DISTINCT order_id FROM order_refunds WHERE id IN (" . implode(',', $ids['order_refunds']) . ")");
@@ -924,8 +939,11 @@ function pg_accounting_sync_order_paid($order_id)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+
     return pg_accounting_sync_write($target, 'sale', 'orders', $order_id)
-        + pg_accounting_sync_write($target, 'payment', 'orders', $order_id);
+        + pg_accounting_sync_write($target, 'payment', 'orders', $order_id)
+        + pg_accounting_sync_exchange_paid($target, $order_id);
 }
 
 /**

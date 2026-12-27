@@ -59,7 +59,7 @@ function test_workspace_digest_ai_request_and_asker()
 
 function test_workspace_digest_ai_tools()
 {
-	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs'), ws_digest_ai_tool_names(array('mail', 'figures')), 'the sheet counts: no list_mail, no read_report, whatever the topics');
+	pg_assert_same(array('answer', 'fail', 'search_records', 'read_record', 'read_task', 'read_flow', 'read_flow_runs', 'read_memory'), ws_digest_ai_tool_names(array('mail', 'figures')), 'the sheet counts: no list_mail, no read_report, whatever the topics');
 
 	foreach (ws_digest_ai_tool_names() as $name) {
 		pg_assert_true(in_array($name, ws_ai_tool_names(), true), $name . ' is one of Pinegrap AI\'s tools');

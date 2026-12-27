@@ -399,6 +399,10 @@ function erp_order_flow_state($order_id)
 
         if ($status === 'accepted') {
             $step['state'] = 'done';
+        } elseif (($status === 'created') && erp_edoc_invoice_hand_over_unclear($invoice)) {
+            // The question is asked, and answered, on the invoice.
+            $step['state'] = 'blocked';
+            $step['reason'] = erp_edoc_invoice_unclear_text('hand_over', (string) $invoice['edoc_provider']);
         } elseif ($status === 'created') {
             $step['state'] = 'ready';
             $step['action'] = 'edoc_submit';
@@ -430,6 +434,9 @@ function erp_order_flow_state($order_id)
                 $step['reason'] = lang(array('string' => 'The invoice is dated {var:1}, but {var:2} already has documents dated {var:3}. GİB takes documents of one type only in date order, so it will refuse this one.', 'vars' => array(prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false), $provider_label, prepare_form_data_for_output($date_latest, 'date', false))));
                 $step['links'][0]['label'] = lang('Fix the date');
                 $step['links'][0]['url'] .= '#edoc_date';
+            } elseif (erp_edoc_invoice_send_unclear($invoice)) {
+                $step['state'] = 'blocked';
+                $step['reason'] = erp_edoc_invoice_unclear_text('send', $gate['provider']);
             } else {
                 $step['state'] = 'ready';
                 $step['action'] = 'edoc_send';
@@ -448,11 +455,6 @@ function erp_order_flow_state($order_id)
                 if ($message !== '') {
                     $step['facts'][] = array('text' => lang(array('string' => 'Last answer: {var:1}', 'vars' => $message)));
                 }
-            }
-
-            // The send that stopped may have left a draft at the provider.
-            if (erp_edoc_invoice_send_stalled($invoice)) {
-                $step['facts'][] = array('text' => lang(array('string' => 'The last send stopped before {var:1} answered, so a draft of the document may already be there. Look on {var:1}\'s screen before sending it again.', 'vars' => $provider_label)));
             }
         }
     }

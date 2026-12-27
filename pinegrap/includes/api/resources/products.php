@@ -478,6 +478,14 @@ function api_products_list($params) {
 
 	}
 
+	// The products whose pictures wait for a text.
+	if (isset($params['without_alt'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_text.php');
+		$where[] = ($params['without_alt'] ? '' : 'NOT ') . '(' . pg_product_pictures_no_text_where(pg_product_pictures_ready()) . ')';
+
+	}
+
 	// The cursor is kept apart from the filters because the count, when it is
 	// asked for, answers "how many rows match" and not "how many are left after
 	// the point you have reached".

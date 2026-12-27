@@ -208,6 +208,7 @@ function file_loads_read($path, $declared = null)
 
 		$inner = (($token[0] === T_FUNCTION) && ($function !== '') && ($inner === null)) ? true : $inner;
 		$before = $tokens[$at - 1] ?? null;
+		$before = (is_array($before) && ($before[1] === '&') && is_array($tokens[$at - 2]) && ($tokens[$at - 2][0] === T_FUNCTION)) ? $tokens[$at - 2] : $before;
 		$member = is_array($before) && in_array($before[0], array(T_OBJECT_OPERATOR, T_DOUBLE_COLON), true);
 
 		if (($token[0] === T_VARIABLE) && !$member && (($set = file_loads_set($tokens, $at)) !== null)) {
@@ -215,9 +216,8 @@ function file_loads_read($path, $declared = null)
 		}
 
 		if (($token[0] === T_FUNCTION) && ($own === '')) {
-			// Functions that give a reference are read under one name, "&":
-			// what only such a function loads or names is not judged by itself.
-			$name = $tokens[$at + 1];
+			// function &name() gives a reference; the sign is no part of the name.
+			$name = (is_array($tokens[$at + 1]) && ($tokens[$at + 1][1] === '&')) ? $tokens[$at + 2] : $tokens[$at + 1];
 
 			// A method is loaded with its class. "Declare it unless it is
 			// there" declares it too.
@@ -340,12 +340,12 @@ function file_loads_read($path, $declared = null)
 			}
 
 			$out['begins'][$own][] = array(strtolower($string[1]), $blocks, count($out['loads'][$own] ?? array()), $looked ? FILE_LOADS_LOOKED : ($given ? FILE_LOADS_GIVEN : FILE_LOADS_KEPT), $token[2], strtolower($end));
-		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('/^[\'"]\\\\{0,2}([a-z][a-z0-9_]*)[\'"]$/i', $token[1], $string)) {
+		} elseif (($token[0] === T_CONSTANT_ENCAPSED_STRING) && preg_match('/^[\'"]\\\\{0,2}(_*[a-z][a-z0-9_]*)[\'"]$/i', $token[1], $string)) {
 			$text = file_loads_text($tokens, $at, 5);
 			$given = preg_match('/' . $at_once . '/i', $text) || ((($tokens[$at + 1] ?? null) === ')') && preg_match('/\b(?:usort|uasort|uksort|array_filter|array_walk|array_reduce|preg_replace_callback)\(/i', file_loads_text($tokens, $at, 12)));
 
 			// A word without an underscore is a name only where one is given.
-			if ($given || strpos($string[1], '_')) {
+			if ($given || (strpos($string[1], '_') !== false)) {
 				// "Load it unless it is there": the load may stand in the
 				// block that follows, but it has to be there.
 				$how = preg_match('/if\(!function_exists\($/', $text) ? FILE_LOADS_ASKED : (preg_match('/' . $looks . '/i', $text) ? FILE_LOADS_LOOKED : ($given ? FILE_LOADS_GIVEN : FILE_LOADS_KEPT));

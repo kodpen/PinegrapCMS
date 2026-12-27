@@ -54,6 +54,7 @@ function pg_log_lang($value) { return lang($value); }
 function log_activity($text, $user = '') { db::$said['log'][] = $user . ': ' . $text; }
 function pg_announce($event, array $data) { db::$said['event'][] = $data['previous_status'] . ' > ' . $data['status'] . ' ' . $data['amount']; }
 function pg_schema_has($table, $column = '') { return true; }
+function pg_event_number($number) { return ((string) $number === '') ? null : (string) $number; }
 function pg_referral_code_shaped($code) { return strpos($code, 'ref') === 0; }
 function pg_referral_commission_kind($code) { return pg_referral_code_shaped($code) ? 'referral' : 'affiliate'; }
 function pg_referral_row_sql($column, $referral = true) { return '(' . $column . ($referral ? '' : ' NOT') . " LIKE 'ref%')"; }
@@ -124,6 +125,7 @@ function shop($saved, $status = 'paid', array $row = array())
 
 	db::$con->exec('CREATE TABLE commissions (id INT, reference_code TEXT, affiliate_code TEXT, order_id INT, amount INT, status TEXT,
 		created_timestamp INT, last_modified_timestamp INT, last_modified_user_id INT, status_before_cancel TEXT)');
+	db::$con->exec('CREATE TABLE orders (id INT, order_number INT)');
 	db::$con->exec('CREATE TABLE currencies (id INT, code TEXT, base INT)');
 	db::$con->exec("INSERT INTO currencies VALUES (1, 'TRY', 1)");
 	db::$con->exec('CREATE TABLE user (user_id INT, user_username TEXT)');

@@ -9,6 +9,17 @@ description: When Pinegrap AI's answer is refused as a claim of a change it neve
 - `change`, or a proposal made or refused in this request: every word of the list refuses, but a state told as one ("Durumu tamamlandı") when the request did not ask for that state.
 - `open`: the same, and a sentence with a day or an hour, or a record's number beside its state, tells a record.
 - The assistant's own act ("güncelledim", "I have changed") is never read as a record's.
+- Every other verb is recognised only as the assistant's own act (`ws_ai_done_own_told()`): "I have taken it off sale", "iptal ettim". Before, "I have cancelled the order" passed above a card that still waited (#21909). The passive ("has been cancelled", "iptal edildi") and "we shipped" also tell a record, so they pass.
+
+## A new action of a change kind: what must be added?
+- Its words in `ws_ai_done_acts()` (action => English, Turkish) and its line in `workspace_ai_done_claim_acts()` of the test, which fails without them. A new verb of `update` is seen by no test: add it by hand.
+
+## What does `ws_ai_done_own_told()` leave alone?
+- A question, a condition ("once I have …"), quoted or reported words, what the person applied ("after you pressed Apply", "onayınızla"), and a sentence naming the proposal, its card or the answer ("I have put it on a card below").
+- A note: `add_task_note` writes at once and leaves no trace in the state. "Notu ekledim" is still refused by the older list.
+
+## What is not caught?
+- "Fiyatı değiştirdin mi?" answered "Evet, değiştirdim" with nothing done: a question is `read`. Refusing it needs to know whether the person applied a card earlier in the talk, which the state does not hold.
 - A state's name comes from the language files (`ws_ai_done_states()`), once a request (the whole Turkish file is read, about 60 ms without opcache), by its stem: the panel says "Tamamlanmış", a model writes "tamamlandı".
 
 ## Why is the request read, and not more words of the answer?

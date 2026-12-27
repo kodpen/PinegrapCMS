@@ -269,7 +269,7 @@ function ws_record_kinds()
             'prefixes'   => array('fat', 'fatura', 'invoice', 'f'),
             'right'      => 'erp',
             'scope'      => 'erp:read',
-            'change'     => '',
+            'change'     => 'erp_invoice',
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
@@ -752,7 +752,8 @@ function ws_record_search_scope($kind, $reader)
 
     switch ($kind) {
         case 'page':
-            return $folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder');
+            // A draft is found by who may edit the folder it is published to.
+            return (($role >= 3) ? ' AND ' . pg_page_judged_folder_sql($reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) $reader['id'])) : '') . pg_designer_not_binned_sql('page.page_folder');
 
         case 'file':
             // Design files for designers and up only, never a document the
@@ -1963,6 +1964,44 @@ function ws_order_ref_customer($row)
 }
 
 /**
+ * What an order is called: "Order #1729"; one nobody has placed has no
+ * number and is called as View Order titles it (pg_order_view_head_title()),
+ * so two of them are told apart, or "Open cart" while it holds no line. Pure
+ * but for lang().
+ *
+ * @param array $row orders row (id, order_number, status), and cart_kept
+ *                   (ws_order_ref_kept_sql())
+ * @return string
+ */
+function ws_order_ref_label($row)
+{
+    $number = (string) ($row['order_number'] ?? '');
+
+    if (($number !== '') && ($number !== '0')) {
+        return lang('Order') . ' #' . $number;
+    }
+
+    if (($row['status'] ?? '') !== 'incomplete') {
+        return lang('Order');
+    }
+
+    return !empty($row['cart_kept']) ? pg_order_view_head_title('', $row['id'] ?? 0) : lang('Open cart');
+}
+
+/**
+ * The column that says whether an order is one the Orders list shows: placed,
+ * or a cart that holds a line (pg_order_cart_lines_sql()).
+ *
+ * @return string SQL over `orders`
+ */
+function ws_order_ref_kept_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    return pg_order_cart_lines_sql() . ' AS cart_kept';
+}
+
+/**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
  * company, else the address, never the label a second time. One known by a
@@ -2183,13 +2222,13 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country, " . ws_order_ref_kept_sql()
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
 
         foreach ($rows as $row) {
-            $label = lang('Order') . ' #' . $row['order_number'];
+            $label = ws_order_ref_label($row);
 
             if ($viewer['ecommerce']) {
                 $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');
@@ -2309,9 +2348,10 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['page'])) {
         $waiting = ws_refs_pages_waiting($viewer, $in('page'));
+        $judged = ((int) $viewer['role'] >= 3) ? pg_page_draft_judged_folders() : array();
 
         foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . $in('page') . ")") as $row) {
-            if ($folder_open($row['page_folder'])) {
+            if ($folder_open($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
                 $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '',
                     ws_refs_page_status($viewer, $row, $waiting), true, 'bi-window');
             } else {
@@ -2664,7 +2704,8 @@ function ws_refs_resolve($viewer, $tokens)
 
             // Seen by whoever it is about, and by whoever sees the board of
             // one of the people in it.
-            $open = $viewer['member'] && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
+            // Not in an answer a guest reads along (ws_ai_asker()).
+            $open = $viewer['member'] && empty($viewer['answers_in']['outsider']) && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {
@@ -2982,6 +3023,44 @@ function ws_form_ref_name($form_name, $code, $title)
 }
 
 /**
+ * The kinds whose search holds the reader's scope in its own query
+ * (ws_record_search_scope()), so every row it matches is one they may see.
+ * Pure.
+ *
+ * @return string[]
+ */
+function ws_ref_search_scoped_kinds()
+{
+    return array('order', 'product', 'product_group', 'offer', 'contact', 'user_account', 'form', 'booking', 'file', 'page');
+}
+
+/**
+ * What ws_ref_search() asks of a kind of ws_ref_search_scoped_kinds(): the
+ * words, then the reader's scope.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $query
+ * @return string SQL after WHERE, over the kind's search from
+ */
+function ws_ref_search_where($viewer, $type, $query)
+{
+    $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
+        return ws_ref_search_like_sql($words, $names, $exact);
+    }) . ws_record_search_scope($type, $viewer);
+
+    // Files with no folder are the ones other modules keep for themselves
+    // (ERP documents, a channel's attachments before channels had folders);
+    // the Workspace folder's files belong to the conversation or note they
+    // were posted in.
+    if ($type === 'file') {
+        $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
+    }
+
+    return $where;
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -2989,11 +3068,14 @@ function ws_form_ref_name($form_name, $code, $title)
  * @param string $type
  * @param string $query
  * @param int    $limit
+ * @param array|null $only the kinds asked among, for every kind at once
+ * @param bool   $cut   by reference: there may be more than were returned
  * @return array[] token, type, id, label, meta, icon, badge; and for the #
  *                 list detail, end and status (ws_ref_search_row())
  */
-function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
+function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut = false)
 {
+    $cut = ($type === 'all');
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
@@ -3012,6 +3094,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 }
 
                 if (count($out) >= $limit) {
+                    $cut = true;
                     break;
                 }
             }
@@ -3085,17 +3168,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             }
 
             $search = ws_record_kinds()[$type]['search'];
-            $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
-                return ws_ref_search_like_sql($words, $names, $exact);
-            }) . ws_record_search_scope($type, $viewer);
-
-            // Files with no folder are the ones other modules keep for
-            // themselves (ERP documents, a channel's attachments before
-            // channels had folders); the Workspace folder's files belong to
-            // the conversation or note they were posted in.
-            if ($type === 'file') {
-                $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
-            }
+            $where = ws_ref_search_where($viewer, $type, $query);
 
             // A number typed: the record named by that very number first, then
             // those starting with it, then the one with it as its id, so
@@ -3232,6 +3305,9 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
     $tokens = array();
 
+    // The kinds whose rights are asked below read three pages of rows.
+    $cut = (count((array) $found) >= $limit * (in_array($type, array('task', 'channel', 'calendar_event', 'plan'), true) ? 3 : 1));
+
     foreach ((array) $found as $id) {
         $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
     }
@@ -3258,6 +3334,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         ) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
+            $cut = $cut || (count($tokens) > $limit);
             break;
         }
     }

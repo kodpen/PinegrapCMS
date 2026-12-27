@@ -107,6 +107,6 @@ function test_erp_kitchen_first_guest_link_mail()
 {
 	$page = erp_kitchen_test_source('edit_erp_quote.php');
 
-	pg_assert_contains('$had_link = (erp_quote_link_live($quote_id) !== null);', $page);
-	pg_assert_contains("\$had_link ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')", $page);
+	pg_assert_contains("\$answer['had_link'] = (erp_quote_link_live(\$quote_id) !== null);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quote_links.php'));
+	pg_assert_contains("\$sent['had_link'] ? lang('The quote was e-mailed with a new guest link. The earlier guest link no longer works.') : lang('The quote was e-mailed with a guest link.')", $page);
 }

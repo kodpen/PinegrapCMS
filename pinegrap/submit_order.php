@@ -581,7 +581,7 @@ function submit_order($type) {
             $liveform->validate_required_field('billing_first_name', lang('First Name is required.'));
             $liveform->validate_required_field('billing_last_name', lang('Last Name is required.'));
             $liveform->validate_required_field('billing_address_1', lang('Address 1 is required.'));
-            $liveform->validate_required_field('billing_city', lang('City is required.'));
+            $liveform->validate_required_field('billing_city', pg_address_required_error('city', $liveform->get('billing_country')));
             $liveform->validate_required_field('billing_country', lang('Country is required.'));
 
             // If a country has been selected and then determine if state and zip code are required.
@@ -594,7 +594,7 @@ function submit_order($type) {
                     WHERE countries.code = '" . e($liveform->get('billing_country')) . "'
                     LIMIT 1")
                 ) {
-                    $liveform->validate_required_field('billing_state', lang('State/Province is required.'));
+                    $liveform->validate_required_field('billing_state', pg_address_required_error('state', $liveform->get('billing_country')));
                 }
 
                 // If this country requires a zip code, then require it.
@@ -1619,6 +1619,17 @@ function submit_order($type) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
         foreach (pg_product_form_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') as $over_line_id => $over_line_error) {
             $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
+        }
+
+        // A line, or a part of its set, without a required answer of its product form: one put into
+        // the cart since the cart's Checkout asked, a cart that came back, a field made required or a
+        // part put into the set since. The answers of a part taken out of the set go first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        pg_bundle_part_answers_gone_drop($_SESSION['ecommerce']['order_id'] ?? 0);
+        foreach (pg_product_form_missing_told($_SESSION['ecommerce']['order_id'] ?? 0) as $form_field_name => $form_field_error) {
+            if (!$liveform->check_field_error($form_field_name)) {
+                $liveform->mark_error($form_field_name, $form_field_error);
+            }
         }
     }
     

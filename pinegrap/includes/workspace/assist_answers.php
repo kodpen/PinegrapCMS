@@ -464,9 +464,11 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
         }
 
         $question = json_decode((string) $item['question'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
         return array('ok' => true, 'error' => '', 'item' => $item, 'brief' => $brief . "\n\n"
-            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array())));
+            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array()));
     }
 
     $types = ws_change_types();
@@ -573,10 +575,11 @@ function ws_assist_followup_failed($row, $job, $reason)
 
     $item = ($kind === 'answer') ? ws_assist_request_item($row) : null;
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     if ($item) {
-        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(mb_substr((string) $reason, 0, 500), time(), (int) $item['id']));
+        db_q("UPDATE ws_assist_items SET status = 'failed', note = ?, finished_at = ? WHERE id = ?", array(ws_fail_short($reason, 500), time(), (int) $item['id']));
     } else {
         ws_assist_reply_post($job, (int) $row['message_id'], lang(array('string' => 'The assistant could not answer: {var:1}', 'vars' => (string) $reason)));
     }

@@ -49,6 +49,7 @@
 - assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
 - assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
+- assistant-conversations-delete.md: Step ACH4 of plans/assistant-conversations.md, its edges: an applied change's Undo, the line on an outside service, a working assistant, the one-time sweep, the two PRs
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6
@@ -57,6 +58,7 @@
 - assistant-looks-back-steps-2.md: Steps ALB7-ALB12 of the assistant looks back plan: drafts inside the asker's rights, a page as a visitor meets it, web search through the platform, sources, trimming, side reads
 - assistant-looks-back-steps.md: Steps ALB1-ALB6 of the assistant looks back plan, and what an assistant sees of its own work today: the Studio as text and in the browser, the canvas, after a card is applied
 - assistant-looks-back.md: Plan (owner 2026-12-26): an assistant looks at what it made and mends it in the same request within a limit, reads drafts inside the asker's rights, searches the web; steps ALB1-ALB12
+- assistant-memory-kinds-flows.md: Step ME8b of plans/assistant-memory-kinds.md: which memory records a flow's assistant box hands its job, by the readers of every channel the job's outputs are written into
 - assistant-memory-kinds-screen.md: The screens of plans/assistant-memory-kinds.md in words: the Memory screen's three tabs, a record's row and drawer, the line "Added to memory", the switch, Application Access's two permissions
 - assistant-memory-kinds-steps.md: Steps ME1-ME11 of plans/assistant-memory-kinds.md: the columns and gates, the secret check, reading and writing by assistants, the Memory screen, API and MCP, privacy, the test job, the close-out
 - assistant-memory-kinds.md: Plan (owner 2026-12-26): three kinds of lasting memory, a channel's, a person's and the site's general one, that every assistant and an MCP agent reads, adds to and corrects; steps ME1-ME11
@@ -129,6 +131,7 @@
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
 - flow-draft-in-assistant-steps.md: Steps FA1-FA5 of plans/flow-draft-in-assistant.md: the permission card, the tools that raise it, the Flows gallery card, the windows' list of abilities
 - flow-draft-in-assistant.md: Plan (owner 2026-12-24): an assistant asks for a permission it lacks with a card in every assistant window; the Flows gallery card opens the Assistant column; steps FA1-FA5
+- flow-job-same-abilities-page-design.md: Step FJ5 of plans/flow-job-same-abilities.md cut in three (FJ5a the area with Off, Reads, Proposes; FJ5b Applies and its Undo; FJ5c live pages), and who decides a design proposal
 - flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
 - flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant

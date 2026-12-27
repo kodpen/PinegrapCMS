@@ -23,7 +23,7 @@ module: designer
 - The code view (`_sdPageFrameRows()`) shows the rows as written.
 
 ## What is not covered?
-- The editor's Preview (`_sdPreviewDocHtml()`) and the template preview (`_pg_tpl_preview_assets()` in `includes/fn/designer.php`) were left as they were.
+- The editor's Preview (`_sdPreviewDocHtml()`) fills a linked script row's address alone; its stylesheets, inline code and markup (a picture `{path}name.jpg` answers 404) are not filled. The template preview (`_pg_tpl_preview_assets()` in `includes/fn/designer.php`) was left as it was.
 
 ## Tests?
 - `tests/design_asset_path_placeholders_test.php`: the page's address (filled, kept, refused, a literal `$1\b` path, both rows wired) and, under Node, the canvas twin (`_sdPathFill`, `_sdSitePath`, `_sdPathProps`, `_sdAssetHref`) and where it is wired; the Node tests skip without Node.

@@ -1,10 +1,10 @@
 ---
 name: workspace-flow-draft-card-heading
-description: How a message's flow draft cards are headed (PR #14309): Flows Pinegrap AI drafts or Flows Claude drafts, the flow icon, the waiting line others read; older scheduled cards keep theirs
+description: How a message's flow draft cards are headed (PR #14309): Flows Pinegrap AI, Claude or a model assistant (by name) drafts, the flow icon, the waiting line others read; older scheduled cards keep theirs
 ---
 
 ## How is a message of flow draft cards headed?
-- When every change of the message is a draft of type `flow`, `changesNode()` in workspace.js heads it "Flows Pinegrap AI drafts" (`fd_drafts_ai`, the sender is Pinegrap AI or an assistant: `message.sender.ai`) or "Flows Claude drafts" (`fd_drafts_claude`). An application's proposal keeps "Changes <application> proposes" (`proposal_changes`).
+- When every change of the message is a draft of type `flow`, `changesNode()` in workspace.js heads it "Flows Pinegrap AI drafts" (`fd_drafts_ai`), "Flows Claude drafts" (`fd_drafts_claude`) or, for a model assistant, "Flows <name> drafts" (`fd_drafts_named`): `proposerText()`, `workspace-proposer-name.md`. An application's proposal keeps "Changes <application> proposes" (`proposal_changes`).
 - Each flow card's head shows `bi-diagram-3`, the flow icon, while it waits.
 - Before PR #14309 every draft message was headed "Scheduled actions Pinegrap AI drafts" (`ai_scheduled`) with an alarm icon, Claude's flows too, a leftover of the scheduled action form retired in R4.
 

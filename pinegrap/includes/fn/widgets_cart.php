@@ -1517,6 +1517,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
         // No picture whose file was deleted, asked once for the cart.
         if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        // part_forms: the forms the parts of a set ask.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        foreach (pg_bundle_order_part_forms($order_id) as $_part_line => $_part_forms) {
+            foreach (array_keys(array_column((array)$rows, 'item_id'), $_part_line) as $_ri) $rows[$_ri]['part_forms'] = $_part_forms;
+        }
         if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
@@ -1577,6 +1582,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         (string)$r['form_quantity_type'],
                         $cart_form_name !== '' ? (string)lang($cart_form_name) : ''
                     );
+                }
+                // The forms of a set's parts after its own.
+                if (!empty($r['part_forms'])) {
+                    $form_blocks = array_merge($form_blocks, pg_bundle_item_part_form_blocks($r));
+                }
+                if ($form_blocks) {
                     // A field the last save refused shows its message.
                     $form_blocks = _pg_cart_item_form_mark_errors($form_blocks, $_pg_cart_lf_snapshot->field_errors());
                     $form_data_html = _pg_render_cart_item_form_html((int)$r['item_id'], $form_blocks, $cart_form_id);
@@ -2583,6 +2594,42 @@ function pg_express_order_live_totals($order_id, $lines, $needs_shipping)
 }
 
 /**
+ * An order's lines as the express order page reads them for its totals.
+ *
+ * @param int $order_id
+ * @return array rows for pg_express_order_total_lines(), with shippable
+ */
+function pg_express_order_total_items($order_id)
+{
+    return (array) db_items(
+        "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total,
+                " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
+                p.shippable, p.gift_card, p.recurring, p.start AS recurring_start_days,
+                p.selection_type, oi.recurring_start_date
+         FROM order_items oi
+         INNER JOIN products p ON p.id = oi.product_id
+         WHERE oi.order_id = '" . (int) $order_id . "'" . pg_order_item_active_sql('oi') . "
+         ORDER BY oi.id ASC"
+    );
+}
+
+/**
+ * pg_express_order_live_totals() of an order's lines, for a caller that
+ * draws no page: the page's tax action and the storefront API.
+ *
+ * @param int   $order_id
+ * @param array $items    pg_express_order_total_items()
+ * @return array
+ */
+function pg_express_order_items_totals($order_id, $items)
+{
+    $needs_shipping = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING === true)
+        && in_array(1, array_map('intval', array_column($items, 'shippable')), true);
+
+    return pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping);
+}
+
+/**
  * What the applied cards could pay of the express order page's total once
  * the shipping changes, for the page's script: their balances, none on an
  * order of gift cards alone, and the part of the total that is gift card
@@ -2657,6 +2704,7 @@ function pg_express_order_live_tax_fields($request, $ship_to_ids, $shipping)
  */
 function pg_express_order_live_tax_answer($totals)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
     $answer = array('status' => 'success');
     foreach (array('subtotal', 'discount', 'tax', 'total', 'total_with_surcharge', 'surcharge', 'shipping_drawn', 'shipping',
         'gift_card_discount', 'gift_card_credit', 'gift_card_cards', 'gift_card_lines') as $key) {
@@ -5442,6 +5490,8 @@ function pg_sw_currency_rows()
  */
 function pg_sw_currency_picker(&$tree, $widget_id, $rows, $current)
 {
+    pg_widget_load('account');
+
     if (count((array)$rows) < 2) {
         _pg_member_drop_control($tree, 'currency_id');
         _pg_member_drop_control($tree, 'currency_update');

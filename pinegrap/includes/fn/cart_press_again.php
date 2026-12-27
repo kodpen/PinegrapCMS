@@ -10,6 +10,10 @@
  * Drawing the shop page afresh would lose the card pressed in a list and
  * the options chosen.
  *
+ * The page is read with GET, what was posted waiting in the visitor's own
+ * session: Back from the cart finds the page again, where the answer to a
+ * post is one the browser cannot show twice.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -23,34 +27,107 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Which post it is, and the way back for one that names no product.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
 
+// How many posts wait in a session for their small page.
+define('PG_CART_PRESS_KEPT', 5);
+
 /**
- * catalog_detail.php, before validate_token_field(): answers the post of a
- * kept page without its values and ends the request. Returns for any other.
+ * catalog_detail.php, before validate_token_field(): keeps the post of a
+ * kept page without its values, sends the browser to the small page, draws
+ * that page, and ends the request. Returns for any other request, and for a
+ * page whose post the session no longer has, which the token check refuses.
  *
  * @return void
  */
 function pg_cart_press_again()
 {
-    if (!pg_form_values_kept_post($_POST, $_GET, $_SERVER)) {
+    $posted = pg_form_values_kept_post($_POST, $_GET, $_SERVER);
+    $kept = $posted ? array('post' => $_POST, 'file' => pg_upgrade_post_has_file($_FILES))
+        : ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') ? pg_cart_press_kept($_GET['press_again'] ?? null) : null);
+
+    if ($kept === null) {
         return;
     }
 
-    $product = pg_cart_press_product($_POST);
+    $post = $kept['post'];
+    $product = pg_cart_press_product($post);
 
     // The options name no product, or one that is not shown: the page says
     // so, as it does after a press that had its token.
     if (!$product) {
-        header('Location: ' . pg_form_values_again('catalog_detail',
-            is_string($_POST['current_url'] ?? null) ? $_POST['current_url'] : '',
-            lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.')));
+        $page = is_string($post['current_url'] ?? null) ? $post['current_url'] : '';
+        header('Location: ' . ($posted ? pg_form_values_again('catalog_detail', $page,
+            lang('Sorry, we could not determine which item you wanted to add. Please make sure you complete the selections.'))
+            : URL_SCHEME . HOSTNAME . pg_safe_redirect_path($page)));
+        exit();
+    }
+
+    $key = $posted ? pg_cart_press_keep($post, $kept['file']) : '';
+
+    if ($key !== '') {
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_cart_press_address(PATH . SOFTWARE_DIRECTORY . '/', $key, $post), true, 303);
         exit();
     }
 
     pg_small_page_answer(lang('One more step'), pg_cart_press_html(
-        PATH . SOFTWARE_DIRECTORY . '/catalog_detail.php', $_POST,
+        PATH . SOFTWARE_DIRECTORY . '/catalog_detail.php', $post,
         (string) pg_tr_data_text(pg_product_store_name($product['short_description'], $product['name'])),
-        pg_cart_press_options($product['id'], $_POST), pg_cart_press_quantity($_POST),
-        pg_upgrade_post_has_file($_FILES), get_token_field()));
+        pg_cart_press_options($product['id'], $post), pg_cart_press_quantity($post),
+        $kept['file'], get_token_field()));
+}
+
+/**
+ * Keeps a post in the visitor's session for the small page: the last
+ * PG_CART_PRESS_KEPT of them, without the token, a password or a card.
+ *
+ * @param array $post
+ * @param bool  $file a file had been chosen
+ * @return string its key; '' for one too long for a session, whose page is
+ *                then the answer to the post itself
+ */
+function pg_cart_press_keep(array $post, $file)
+{
+    foreach (array_keys($post) as $name) {
+        if (($name === 'pg_kept') || (pg_upgrade_post_field_kind($name) !== 'keep')) {
+            unset($post[$name]);
+        }
+    }
+
+    if (strlen(serialize($post)) > 65536) {
+        return '';
+    }
+
+    $all = $_SESSION['software']['cart_press'] ?? array();
+    $key = bin2hex(random_bytes(16));
+    $all[$key] = array('post' => $post, 'file' => (bool) $file);
+    $_SESSION['software']['cart_press'] = array_slice($all, -PG_CART_PRESS_KEPT, null, true);
+
+    return $key;
+}
+
+/**
+ * The post kept under a key.
+ *
+ * @param mixed $key
+ * @return array|null post, file
+ */
+function pg_cart_press_kept($key)
+{
+    return is_string($key) ? ($_SESSION['software']['cart_press'][$key] ?? null) : null;
+}
+
+/**
+ * The small page's address, in the language of the page the form was on. Pure.
+ *
+ * @param string $folder the software folder's address, a slash at both ends
+ * @param string $key
+ * @param array  $post
+ * @return string
+ */
+function pg_cart_press_address($folder, $key, array $post)
+{
+    $language = is_string($post['pg_lang'] ?? null) ? $post['pg_lang'] : '';
+
+    return $folder . 'catalog_detail.php?press_again=' . $key . (($language !== '') ? '&pg_lang=' . rawurlencode($language) : '');
 }
 
 /**

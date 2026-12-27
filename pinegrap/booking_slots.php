@@ -55,6 +55,7 @@
  */
 
 include('init.php');
+pg_widget_load('booking');
 
 pg_error_throws(true);
 

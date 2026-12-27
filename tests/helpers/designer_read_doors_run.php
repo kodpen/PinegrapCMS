@@ -54,6 +54,9 @@ final class PgReadDoors
 {
 	public static $user = array();
 	public static $queries = 0;
+	// The pages whose lock was asked for, and given up.
+	public static $claimed = array();
+	public static $released = array();
 	// page => folder; folder 7 is the Recycle Bin and never listed.
 	public static $pages = array(1 => 5, 2 => 6);
 	public static $trees = array(1 => '{"sharedId":10}', 2 => '{"sharedId": "20"},{"sharedId":10}');
@@ -116,6 +119,7 @@ function db_value($sql)
 {
 	PgReadDoors::$queries++;
 	if (preg_match("/page_name FROM page WHERE page_id = '(\d+)'/", $sql, $m)) return isset(PgReadDoors::$pages[(int) $m[1]]) ? 'page' . $m[1] : null;
+	if (preg_match("/^SELECT page_folder FROM page WHERE page_id = '(\d+)'/", $sql, $m)) return isset(PgReadDoors::$pages[(int) $m[1]]) ? PgReadDoors::$pages[(int) $m[1]] : 0;
 	if (preg_match("/page_style FROM page\s+WHERE page_id = '(\d+)'/", $sql, $m)) return isset(PgReadDoors::$pages[(int) $m[1]]) ? 9 : 0;
 	if (preg_match("/shared_components WHERE id = '(\d+)'/", $sql, $m)) return '{"kind":' . (int) $m[1] . '}';
 	return 0;
@@ -134,6 +138,7 @@ function validate_user() { return PgReadDoors::$user; }
 function check_edit_access($folder) { return PgReadDoors::$user['role'] < 3 || in_array((int) $folder, PgReadDoors::$user['folders'], true); }
 function get_access_control_type($folder) { return ((int) $folder === 5) ? 'public' : 'private'; }
 function pg_page_is_draft($folder) { return false; }
+function pg_page_draft_judged_folders() { return array(); }
 function pg_schema_has($table, $column = '') { return true; }
 function pg_page_visual_design_sql() { return '1'; }
 function pg_designer_not_binned_sql($column = '') { return ''; }
@@ -150,8 +155,9 @@ function pg_page_base_with_settings($hash, $page) { return 'h'; }
 function pg_page_base_is_stale($page, $hash, $json) { return true; }
 function pg_page_tree_json($page) { return ''; }
 function pg_collab_ready() { return true; }
+function pg_collab_release_page($key, $page) { PgReadDoors::$released[] = $page; }
 function pg_collab_beat($key, $style, $page, $user) {}
-function pg_collab_claim_page($key, $page, $style, $user, $take = false) { return array('held' => false, 'holder' => array('user_id' => 4, 'acquired_at' => 1)); }
+function pg_collab_claim_page($key, $page, $style, $user, $take = false) { PgReadDoors::$claimed[] = $page; return array('held' => false, 'holder' => array('user_id' => 4, 'acquired_at' => 1)); }
 function pg_collab_user_brief($id) { return array('name' => 'Holder', 'avatar' => ''); }
 function pg_collab_peers($key, $style, $open = null) { return $open === null ? 'every page' : array_keys($open); }
 function pg_collab_note_stamps($style) { return array('1' => 5, '2' => 6); }
@@ -187,6 +193,7 @@ $people = array(
 	'manager'       => array('id' => 3, 'role' => 2, 'folders' => array()),
 	'both'          => array('id' => 4, 'role' => 3, 'folders' => array(5, 6)),
 	'one'           => array('id' => 5, 'role' => 3, 'folders' => array(5)),
+	'neither'       => array('id' => 6, 'role' => 3, 'folders' => array()),
 );
 
 $ask = function ($sub, $body, $handler = 'pg_panel_designer') {
@@ -224,8 +231,10 @@ foreach ($people as $name => $user) {
 		$got['page_load'][$page] = $pick($ask('page_load', array('page_id' => $page)), 'status');
 		$clicks = $ask('page_clicks', array('page_id' => $page));
 		$got['page_clicks'][$page] = is_string($clicks) ? $clicks : $clicks['message'];
+		PgReadDoors::$claimed = PgReadDoors::$released = array();
 		$beat = $ask('presence', array('page_id' => $page, 'style_id' => 9, 'session_key' => 'k', 'base_hash' => 'x'));
 		$got['presence'][$page] = array($beat['may_edit'], $beat['holder'] ? $beat['holder']['name'] : '');
+		$got['locks'][$page] = array('claimed' => PgReadDoors::$claimed, 'released' => PgReadDoors::$released);
 		$got['peers'] = $beat['peers'];
 		$got['notes'] = array_keys($beat['notes']);
 		$got['ghost_page'][$page] = $pick($ask('widget_ghosts', array('page_id' => $page, 'widget' => array('id' => 10))), 'rows')['page'];

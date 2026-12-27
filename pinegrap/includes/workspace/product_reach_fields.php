@@ -78,6 +78,7 @@ function ws_pf_not_ready()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
     $ready = array(
+        'image_alts'        => pg_schema_has('products_images_xref', 'sort_order'),
         'hs_code'           => pg_product_customs_ready(),
         'origin_country'    => pg_product_customs_ready(),
         'preorder_date'     => pg_product_preorder_ready(),
@@ -240,6 +241,12 @@ function ws_pf_pair($field, $from, $to)
         return ws_cp_pair($field, $from, $to);
     }
 
+    if ($field[0] === 'image_alts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
+        return ws_pt_pair($from, $to);
+    }
+
     if (!in_array($field[0], array('stock_places', 'shelves'), true)) {
         return array('from' => $from, 'to' => $to);
     }
@@ -269,6 +276,12 @@ function ws_pf_now($field, $now, $was)
 {
     if (in_array($field[0], ws_cp_types(), true)) {
         return ws_cp_now($field, $now, $was);
+    }
+
+    if ($field[0] === 'image_alts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
+        return ws_pt_now($now, $was);
     }
 
     if (!in_array($field[0], array('stock_places', 'shelves'), true)) {

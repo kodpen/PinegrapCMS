@@ -285,8 +285,10 @@ function ws_api_note_group_id($note)
  */
 function ws_api_note_groups_shared_ids($viewer)
 {
-    $me = (int) $viewer['id'];
-    $where = array("s.user_id = '" . $me . "'");
+    // In an answer others read, the groups of its channels, whoever's.
+    $others = ws_viewer_answers_others($viewer);
+    $me = $others ? 0 : (int) $viewer['id'];
+    $where = $others ? array('1 = 0') : array("s.user_id = '" . $me . "'");
     $channels = ws_api_readable_channel_ids($viewer);
 
     if ($channels) {
@@ -335,7 +337,9 @@ function ws_api_note_groups_reached($viewer, $ids)
     foreach ((array) db_items("SELECT g.*, " . ws_note_group_owner_count_sql('g') . " AS notes
         FROM ws_note_groups g WHERE g.id IN (" . $list . ") ORDER BY g.name, g.id") as $group) {
         $own = $shares[(int) $group['id']] ?? array();
-        $access = ws_note_group_reach_of((int) $viewer['id'], $group, $own, $channels);
+        $access = ws_viewer_answers_others($viewer)
+            ? (array_intersect(array_map('intval', array_column($own, 'channel_id')), $channels) ? 'view' : '')
+            : ws_note_group_reach_of((int) $viewer['id'], $group, $own, $channels);
 
         if ($access === '') {
             continue;
@@ -425,7 +429,7 @@ function ws_api_note_group_lock_closed($viewer, $group)
  */
 function ws_api_note_groups_own($viewer)
 {
-    $groups = ws_note_groups($viewer);
+    $groups = ws_viewer_answers_others($viewer) ? array() : ws_note_groups($viewer);
     $shared = array();
 
     if ($groups) {
@@ -499,7 +503,7 @@ function ws_api_note_group_owned_or_404($viewer, $group_id)
 {
     ws_api_note_groups_ready_or_503();
 
-    $group = ws_note_group_for($viewer, (int) $group_id);
+    $group = ws_viewer_answers_others($viewer) ? null : ws_note_group_for($viewer, (int) $group_id);
 
     if (!$group) {
         api_fail_not_found(lang('Group'));
@@ -561,6 +565,8 @@ function ws_api_note_groups_create($params)
 
     ws_api_note_groups_ready_or_503();
 
+    ws_api_own_things_stop($viewer);
+
     $data = ws_api_note_group_input($params);
     $checked = ws_note_group_save_check($viewer, $data);
 
@@ -606,6 +612,7 @@ function ws_api_note_groups_order($params)
     $viewer = ws_api_viewer();
 
     ws_api_note_groups_ready_or_503();
+    ws_api_own_things_stop($viewer);
 
     $ids = array_values(array_map('intval', (array) ($params['group_ids'] ?? array())));
 
@@ -666,7 +673,7 @@ function ws_api_notes_place($params)
 
     // A group the owner does not reach is a wrong value, not a refusal of
     // the shared group's gate.
-    if (($group_id > 0) && !ws_note_group_reached($viewer, $group_id)) {
+    if (($group_id > 0) && (!ws_note_group_reached($viewer, $group_id) || (ws_viewer_answers_others($viewer) && !ws_api_note_groups_reached($viewer, array($group_id))))) {
         api_fail_validation(lang('That group could not be found.'), 'group_id');
     }
 

@@ -6,11 +6,13 @@ module: cart_press_again, page_cache_forms
 
 ## Which shop forms does the page cache keep?
 - While `page_cache_forms` is on these carry `pg_form_values_mark('cart')`: the card's Add to Cart form (Catalog widget), the product page's form (Catalog Item View), its back-in-stock form and the currency form (`pg_sw_currency_form_html()`).
+- An event page's Reserve button, its ticket kinds and its waiting line too: `page-cache-event-address.md`.
 - The currency form of a cart or checkout is marked too; those pages hold other tokens, so they stay out. "Stop waiting" is drawn from the session and is not marked.
 - A new form that needs the token alone: its script into the kind `cart` (`pg_form_values_kinds()`), the mark into its tag, its file into `test_page_cache_forms_renderers_that_mark()`.
 
 ## What does Add to Cart answer without scripts, or when the values did not come?
 - `pg_cart_press_again()` (`includes/fn/cart_press_again.php`), before `validate_token_field()`: nothing is added, no order is made. A small page "One more step" names the product, the options chosen and the quantity, with one button.
+- The post is answered with a 303 to `catalog_detail.php?press_again=<key>`, read with GET, so Back from the cart finds the page again (the answer to a post ended on the browser's error page). What was posted waits in the visitor's own session (`software.cart_press`, the last five, at most 64 KB each); the address holds only the key. Without cookies that address ends on the usual refusal.
 - Its form carries every posted field, lists too, with a fresh token and without `pg_kept`; no password, no card. A chosen file cannot come along, and one sentence says so.
 - The product is found as `catalog_detail.php` finds it: options chosen without a script decide over the hidden `product_id`. No product, one switched off or one closed to the visitor: back to the page with the sentence a normal press gets, so a closed product is not named.
 - Its answer is `no-store` and `noindex`.

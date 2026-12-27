@@ -97,7 +97,7 @@ function ws_assistant_abilities()
         'own_plans'    => ws_ai_own_plans_tool_names(),
         'memory'       => ws_assistant_memory_tool_names(),
         'feedback'     => ws_ai_feedback_tool_names(),
-        'ask'          => array('ask_person'),
+        'ask'          => array('ask_person', 'ask_to_watch_screen'),
         'voice'        => array('send_voice_message'),
         'page_start'   => array('ask_page_design'),
         'design'       => array(
@@ -197,7 +197,7 @@ function ws_assistant_window_kinds()
             'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
             'screen_look'  => 'left_out: no person\'s tab stands behind a job',
             'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone',
-            'memory'       => 'left_out: a job is handed the records its box chooses, whole',
+            'memory'       => 'left_out: a job writes none of the memory; read_memory reads it where its box says General',
             'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
@@ -239,6 +239,7 @@ function ws_assistant_window_starters()
         'ws_agent_wait_add'              => 'a turn kept until the agent is free; the window that asked it is the message\'s own',
         'ws_agent_waiting_turn'          => 'a turn kept until the agent is free; the window that asked it is the message\'s own',
         'ws_agent_activity_retry_locked' => 'a failed turn of an agent run again; the window that asked it is the message\'s own',
+        'ws_agent_test_id'               => 'a number for a request of the security test; the row asks nothing and is deleted at once',
         'ws_agent_wake_request'          => 'an agent is woken by its own schedule; no person asks',
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
         'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
@@ -266,7 +267,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.talk'          => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.drafts'        => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
-        'workspace.claude.requests.memory'        => array('ability' => 'memory', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
+        'workspace.claude.requests.memory'        => array('ability' => 'memory', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note', 'job')),
         'workspace.claude.requests.drawing_guide' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
         'workspace.claude.requests.drawing_draft' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
         'workspace.claude.requests.drawing_picture' => array('ability' => 'drawing3d', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
@@ -357,6 +358,11 @@ function ws_assistant_window_refuses($name, $kind)
 
     if ($kind === 'channel') {
         unset($lacks['talk_read']);
+    }
+
+    // A flow's job reads the memory its box chooses (assist_reading.php).
+    if (($kind === 'job') && ((string) $name === 'read_memory')) {
+        return false;
     }
 
     foreach (array_intersect_key(ws_assistant_abilities(), $lacks) as $names) {

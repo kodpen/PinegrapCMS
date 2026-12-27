@@ -56,10 +56,12 @@
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
- * covers it (below 1200 px), never where it is docked. Where it covers the
- * screen (below 768 px) the top bar, the menu and the screen behind it are
- * inert while it is open, so Tab stays in the column; dialogs, drawers and
- * menus opened from it sit outside them and still take the keys.
+ * covers it (below 1200 px), never where it is docked, and only when no
+ * window, drawer, menu or box stands over it: that one goes first. Where
+ * it covers the screen (below 768 px) the top bar, the menu and the screen
+ * behind it are inert while it is open, so Tab stays in the column;
+ * dialogs, drawers and menus opened from it sit outside them and still
+ * take the keys.
  *
  * While a modal window is open (Site Settings, any panel dialog) the column
  * lives in it, above its backdrop and inside its focus loop; Escape there
@@ -255,14 +257,77 @@
             if (!watching) {
                 watch(true);
             }
-            picture.start(function () {
+            pictureStart("");
+        }
+
+        // refused: what is said when the person or the browser said no.
+        function pictureStart(refused) {
+            return picture.start(function () {
                 // Stopped in the browser: the text stays.
                 pictureSay("");
             }).then(function () {
                 pictureSay("");
             }, function (error) {
                 var kind = error ? (error.message || error.name || "") : "";
-                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : ""));
+                pictureSay((kind === "not_tab") ? watchWords.picture_tab : ((kind === "unsupported") ? watchWords.picture_none : refused));
+            });
+        }
+
+        // The first frame, once the covers of the secret parts stand still;
+        // the answer does not wait longer than this for it, milliseconds.
+        var FRAME = 3000;
+
+        function firstFrame(since) {
+            var frame = screenPicture();
+
+            if (frame || !watching || !picture || !picture.on() || (Date.now() - since > FRAME)) {
+                return Promise.resolve(frame);
+            }
+            return new Promise(function (go) {
+                window.setTimeout(go, 200);
+            }).then(function () {
+                return firstFrame(since);
+            });
+        }
+
+        // The person's yes to an assistant's question about the screen
+        // (pg_assistant_questions.js), called in their press: the browser
+        // asks for the tab only there. What is read goes with the answer,
+        // which turns the switch on. Resolves with fields for the answer and
+        // done(on), called with what came of it; null once "Stop" was pressed
+        // meanwhile.
+        function watchAsked(kind) {
+            var before = watching;
+
+            watching = true;
+            drawWatch();
+
+            return ((picture && kind === "picture") ? pictureStart(watchWords.picture_no).then(function () {
+                return firstFrame(Date.now());
+            }) : Promise.resolve("")).then(function (frame) {
+                if (!watching) {
+                    return null;
+                }
+
+                var text = screenText();
+                var fields = text ? {screen_view: text, screen_form: screenForm()} : {};
+
+                if (text && frame) {
+                    fields.screen_picture = frame;
+                }
+
+                return {fields: fields, done: function (on) {
+                    if (on) {
+                        if (tabs && watching) {
+                            tabs.postMessage({on: true});
+                        }
+                        lookLater(0);
+                    } else if (!before) {
+                        watching = false;
+                        pictureNote = "";
+                        drawWatch();
+                    }
+                }};
             });
         }
 
@@ -881,6 +946,7 @@
 
                         return text ? {text: text, form: screenForm()} : "";
                     },
+                    watchAsked: watchButton ? watchAsked : null,
                     // With "Also as a picture", a frame beside it.
                     lookPicture: function () {
                         return screenPicture();
@@ -1039,12 +1105,25 @@
             open(account || item);
         });
 
+        // A window or drawer that stands over the column: one it does not
+        // live in.
+        function windowAbove() {
+            return Array.prototype.some.call(document.querySelectorAll("dialog[open]"), function (node) {
+                return !node.contains(column);
+            });
+        }
+
         // Escape shuts the column where it lies over the page or covers it;
         // a dialog or menu open in it takes the key first. Inside a window the
         // key is the window's: it closes the window, not the column; the
         // flow layer leaves the column its own.
         document.addEventListener("keydown", function (event) {
             if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || (host() && (host().tagName === "DIALOG")) || !over()) {
+                return;
+            }
+            // The key goes to the topmost thing only: a window is closed after
+            // this, by pg_ui.js; a menu or box takes it here.
+            if (windowAbove() || pgAssistantTalk.escapeOpen(document, column)) {
                 return;
             }
             if (column.contains(document.activeElement) || (document.activeElement === document.body)) {

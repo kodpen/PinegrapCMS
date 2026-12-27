@@ -66,6 +66,7 @@ function log_activity($text, $name) {}
 function pg_explorer_folder_visible($folder, $folders) { return true; }
 function pg_explorer_page_type_name($type) { return $type; }
 function check_edit_access($folder) { return (int) $folder !== 2; }
+function pg_page_judged_folder($page, $folder) { return (int) $folder; }
 function validate_calendars_access($user, $quiet) { return false; }
 function validate_calendar_event_access($id) { return false; }
 function get_items_user_can_edit($kind, $id) { return array(4); }

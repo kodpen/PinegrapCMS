@@ -98,6 +98,21 @@ function test_change_after_look_post_text()
 	pg_assert_same(array('field_empty'), array_column($read['faults'], 'kind'), 'an editor left empty');
 }
 
+function test_change_after_look_post_code()
+{
+	$body = change_after_look_test_field('body');
+	$kinds = function ($data, $type = 'standard') use ($body) {
+		$read = ws_after_look_post_read(array($body), array($body['id'] => array(array('type' => $type) + change_after_look_test_answer($data))));
+
+		return array_column($read['faults'], 'kind');
+	};
+
+	pg_assert_same(array('field_code'), $kinds('Text <a href="/x">First</a>'), 'tags in a plain field are read as code');
+	pg_assert_same(array(), $kinds('a < b &lt;'), 'a sign is text');
+	pg_assert_same(array(), $kinds('Text <a href="/x">First</a>', 'html'), 'an answer stored as HTML is printed as it');
+	pg_assert_contains('Body', implode(' ', ws_after_look_lines(array('n' => 1, 'found' => array(array('kind' => 'field_code', 'scene' => 0, 'layer' => 'body', 'words' => 'Body'))))), 'the line names the field');
+}
+
 function test_change_after_look_post_wrote()
 {
 	$change = array('fields' => json_encode(array(array('name' => 'answers', 'from' => array('title' => 'A', 'media' => 'm'), 'to' => array('title' => 'B', 'media' => 'm', 'note' => 'n')))));
@@ -265,5 +280,5 @@ function test_change_after_look_own_cards_of_a_chain()
 	pg_assert_false(isset($told[1]['on']), 'no other change names a step');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
-	pg_assert_contains("'card' => ws_change_cards_fields_told(", pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
+	pg_assert_contains('$cards = ws_change_cards_fields_told(', pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
 }

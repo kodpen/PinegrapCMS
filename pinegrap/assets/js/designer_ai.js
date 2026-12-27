@@ -782,6 +782,28 @@
                 el.agentBtn.focus();
             }
         });
+        // A press on a box's plain text leaves the focus on the page's body,
+        // and the key would close the panel under the open box instead.
+        document.addEventListener('keydown', function (e) {
+            if (e.key !== 'Escape' || document.activeElement !== document.body || document.querySelector('dialog[open]')) {
+                return;
+            }
+
+            if (!el.agentMenu.hidden) {
+                agentMenu(false);
+                el.agentBtn.focus();
+            } else if (el.plusMenu && !el.plusMenu.hidden) {
+                plusMenu(false);
+                el.plus.focus();
+            } else if (state.ringOpen) {
+                state.ringOpen = false;
+                drawContext();
+                el.ring.focus();
+            } else {
+                return;
+            }
+            e.preventDefault();
+        }, true);
         document.addEventListener('mousedown', function (e) {
             if (!el.agentMenu.hidden && !(e.target.closest && e.target.closest('.sd-ai-agent-wrap'))) {
                 agentMenu(false);
@@ -2867,6 +2889,7 @@
 
         el.halt.hidden = !joins;
         el.hint.hidden = !joins || runs.agent !== state.agent;
+        el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
@@ -3090,7 +3113,7 @@
         }
 
         if (req.status === 'failed' && req.error) {
-            html += '<div class="sd-ai-answer">' + esc(req.error) + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.error) + '</div>';
         }
 
         // Only the newest request offers to take it up: one filled button

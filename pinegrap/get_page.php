@@ -248,7 +248,7 @@ if ((ECOMMERCE == true) && (AFFILIATE_PROGRAM == true) && ((isset($_GET['a']) ==
 
 // An affiliate's or a customer's referral link: the code kept for the visit
 // when visitor tracking is off, and a referral's friend offer in the cart
-// (includes/fn/widgets_affiliate_sign_up.php, includes/fn/referral.php).
+// (includes/fn/widget_helpers.php, includes/fn/referral.php).
 if ((ECOMMERCE == true) && isset($_GET['a']) && ($_GET['a'] != ''))
 {
 	pg_aff_link_arrival($_GET['a']);

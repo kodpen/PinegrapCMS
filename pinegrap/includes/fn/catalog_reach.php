@@ -1002,8 +1002,9 @@ function pg_catalog_reach_notice($type, $id, $user)
 
     if ((int) $user['role'] >= 3) {
         $folders = array_flip(array_map('intval', get_folders_that_user_has_access_to($user['id'])));
-        $rows = array_filter($rows, function ($row) use ($folders) {
-            return isset($folders[(int) $row['page_folder']]);
+        $judged = pg_page_draft_judged_folders();
+        $rows = array_filter($rows, function ($row) use ($folders, $judged) {
+            return isset($folders[(int) ($judged[(int) $row['page_id']] ?? $row['page_folder'])]);
         });
     }
 

@@ -8601,6 +8601,28 @@
         };
     }
 
+    // The name of the one that proposed what stands under a message, as the
+    // message shows it; '' for Claude and Pinegrap AI, whose texts carry
+    // their own names. A name is free text: set it as text. Pure.
+    function proposerName(message, channel) {
+        var sender = (message && message.sender) || {};
+        var marks = messageAgentMarks(message, channel);
+
+        if (marks) {
+            return marks.name;
+        }
+
+        return (sender.app && !sender.claude && !sender.ai) ? (sender.name || '') : '';
+    }
+
+    // A text that says who proposed what stands under a message. texts: its
+    // keys for Pinegrap AI (ai), for Claude (claude) and with a name (named).
+    function proposerText(message, channel, texts) {
+        var name = proposerName(message, channel);
+
+        return name ? t(texts.named, name) : t((message.sender && message.sender.ai) ? texts.ai : texts.claude);
+    }
+
     // The application a message is a plain line of, 0 when it is anything
     // else: a one-line message of an application that is no agent, with
     // nothing on it a reader acts on (a file, a poll, an approval, a
@@ -11115,7 +11137,8 @@
     // (app.changesNode()), with what a decision sets off done by the holder.
     // holder: task_id, sync() after a decision or a bulk change's slice,
     // told(answer, change) in place of the channel's words on Apply. Answers
-    // node(changes, ai), the cards of one answer.
+    // node(changes, ai, name), the cards of one answer: Pinegrap AI's, or of
+    // the assistant shown with this name ('' for Claude).
     function changeCards(holder) {
         var view = Object.create(app);
 
@@ -11128,8 +11151,8 @@
         view.sync = holder.sync;
         view.applied = holder.told;
 
-        return function (changes, ai) {
-            return view.changesNode({ changes: changes, sender: { ai: ai } });
+        return function (changes, ai, name) {
+            return view.changesNode({ changes: changes, sender: { ai: ai, app: !!name, name: name } });
         };
     }
 
@@ -17786,6 +17809,7 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
                 self.takeQuestions(data.question_stack || null);
+                self.doorAsks = data.door_asks || null;
 
                 // Opening a channel reads it and its notifications; the sidebar
                 // and the menu's count say so at once rather than on the next
@@ -18706,6 +18730,9 @@
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
                 self.questionHolder();
+                if (window.PGWsAgentDoor) {
+                    window.PGWsAgentDoor.hold(self, api);
+                }
                 self.drawSelectBar();
                 self.fit();
 
@@ -23618,7 +23645,9 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
+                var says = el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to');
+
+                value.appendChild(field.picture ? self.changeBeside(field, says) : says);
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23796,6 +23825,31 @@
                 });
                 tell();
                 box.appendChild(fold);
+            }
+
+            return box;
+        },
+
+        // A row of words about a picture: the small picture beside them, and
+        // under them a quiet line about it (product_picture_texts.php).
+        changeBeside: function (field, says) {
+            var box = el('div', 'ws-change-beside');
+
+            if (field.picture.url) {
+                var picture = el('img');
+
+                picture.alt = '';
+                picture.addEventListener('error', function () { picture.remove(); });
+                picture.src = field.picture.url;
+                box.appendChild(picture);
+            }
+
+            var words = box.appendChild(el('div'));
+
+            words.appendChild(says);
+
+            if (field.about) {
+                words.appendChild(el('div', 'ws-draft-meta', field.about));
             }
 
             return box;
@@ -24258,11 +24312,13 @@
             // Drafts are flows since scheduled actions became flows: headed
             // by who drafted them; only an older scheduled card keeps its
             // own heading.
-            var byAi = !!(message.sender && message.sender.ai);
             var flows = drafts && message.changes.every(function (change) { return change.type === 'flow'; });
-            var heading = flows ? (byAi ? 'fd_drafts_ai' : 'fd_drafts_claude') : (drafts ? 'ai_scheduled' : (byAi ? 'ai_changes' : 'claude_changes'));
+            var own = agent ? 'mcp_agent_changes' : ((drafts && !flows) ? 'ai_scheduled' : '');
+            var texts = flows
+                ? { ai: 'fd_drafts_ai', claude: 'fd_drafts_claude', named: 'fd_drafts_named' }
+                : { ai: 'ai_changes', claude: 'claude_changes', named: 'proposal_changes' };
 
-            box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : t(agent ? 'mcp_agent_changes' : heading)));
+            box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : (own ? t(own) : proposerText(message, self.channel, texts))));
 
             message.changes.forEach(function (change) {
                 // The steps of a chain stand on one card, at its first step
@@ -24273,7 +24329,8 @@
                             done: function () { self.sync(); },
                             found: function (found) {
                                 var place = el('div');
-                                self.foundNode(place, place, found);
+                                // The chain's own line has the money's words already.
+                                self.foundNode(place, found.owed ? null : place, found);
 
                                 return place;
                             }
@@ -24362,12 +24419,18 @@
                             // What a deleted record held.
                             value.appendChild(el('span', 'ws-change-held', field.from));
                         } else {
+                            var says = field.picture ? el('span') : value;
+
                             if (field.from !== '') {
-                                value.appendChild(el('span', 'ws-change-from', field.from));
-                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                                says.appendChild(el('span', 'ws-change-from', field.from));
+                                says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
                             }
 
-                            value.appendChild(el('span', 'ws-change-to', field.to));
+                            says.appendChild(el('span', 'ws-change-to', field.to));
+
+                            if (field.picture) {
+                                value.appendChild(self.changeBeside(field, says));
+                            }
                         }
 
                         list.appendChild(value);
@@ -24377,6 +24440,20 @@
 
                     if (fold) {
                         card.appendChild(fold);
+                    }
+
+                    // A value too long for its row is read whole beside the
+                    // one from before.
+                    if (!many && window.pgAssistantCards && change.fields.some(function (field) { return field.cut; })) {
+                        var whole = lookButton('pg-button pg-button-quiet pg-button-sm ws-change-compare', t('change_compare'), 'bi-arrow-left-right');
+                        whole.addEventListener('click', function () {
+                            window.pgAssistantCards.compare({
+                                id: change.id,
+                                name: change.record_label,
+                                compare: change.fields
+                            }, S.change_compare_words);
+                        });
+                        card.appendChild(whole);
                     }
                 }
 
@@ -24429,6 +24506,12 @@
                 if (change.choices_html) {
                     choices = el('div', 'ws-change-choices');
                     setHtml(choices, change.choices_html);
+
+                    // Set before this drawing, it is set again.
+                    if (window.pgAssistantCards) {
+                        window.pgAssistantCards.choices(choices);
+                    }
+
                     card.appendChild(choices);
                 }
 
@@ -24454,7 +24537,7 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
-                        var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+                        var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.
                         if (missing) {
@@ -24464,13 +24547,15 @@
 
                         // The question before a deletion says what was chosen too.
                         if (question && choices) {
-                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
-                                return said.textContent;
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-choice'), function (row) {
+                                var typed = row.querySelector('[data-ws-choice][type=email]');
+
+                                return typed ? row.querySelector('label').textContent + ': ' + typed.value + '.' : row.querySelector('.ws-change-warning').textContent;
                             })).join(' ');
                         }
 
-                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
-                            return box.getAttribute('data-ws-choice');
+                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+                            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
                         });
                         var go = question ? ask(question, allow, true) : Promise.resolve(true);
 
@@ -24595,7 +24680,8 @@
                     account.appendChild(off);
                     card.appendChild(account);
                 } else if (change.status === 'applied') {
-                    var done = el('div', 'ws-draft-done', (change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
+                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided))
+                        + ((change.bulk && change.bulk.progress && change.bulk.progress.outcome) ? ' · ' + change.bulk.progress.outcome : '') + ' ');
 
                     if (change.flow_id) {
                         var flow = el('a', '', t('sa_draft_flow_see'));
@@ -24662,7 +24748,7 @@
                 } else if (change.status === 'dismissed') {
                     card.appendChild(el('div', 'ws-draft-done', (change.error && !change.decided_by) ? change.error : t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
-                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : t((message.sender && message.sender.ai) ? 'ai_change_stale' : 'change_stale')));
+                    card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : proposerText(message, self.channel, { ai: 'ai_change_stale', claude: 'change_stale', named: 'proposal_change_stale' })));
                 } else if (change.status === 'failed') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-danger', t('change_failed', change.error)));
                 }
@@ -24682,7 +24768,9 @@
                 return;
             }
 
-            line.appendChild(el('span', '', ' · ' + found.line));
+            if (line) {
+                line.appendChild(el('span', '', ' · ' + found.line));
+            }
 
             var list = el('ul', 'pg-text-meta mt-1 mb-0');
 
@@ -24690,6 +24778,13 @@
                 list.appendChild(el('li', '', one));
             });
             card.appendChild(list);
+
+            // The order whose money is still to be given back.
+            if (found.link) {
+                var link = el('a', '', found.link.text);
+                link.href = found.link.url;
+                card.appendChild(link);
+            }
 
             if (!found.fix) {
                 return;
@@ -24717,12 +24812,7 @@
             var self = this;
             var box = el('div', 'ws-drafts ws-changes ws-design');
 
-            var sender = message.sender || {};
-            var marks = messageAgentMarks(message, self.channel);
-            var name = marks ? marks.name : ((sender.agent && !sender.claude) ? sender.name : '');
-            var title = sender.ai ? t('design_title_ai') : (name ? t('design_title_agent', name) : t('design_title_claude'));
-
-            box.appendChild(el('div', 'ws-drafts-title', title));
+            box.appendChild(el('div', 'ws-drafts-title', proposerText(message, self.channel, { ai: 'design_title_ai', claude: 'design_title_claude', named: 'design_title_agent' })));
 
             message.design.forEach(function (proposal) {
                 var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
@@ -24870,7 +24960,7 @@
             var self = this;
             var box = el('div', 'ws-drafts');
 
-            box.appendChild(el('div', 'ws-drafts-title', t((message.sender && message.sender.ai) ? 'ai_drafts' : 'claude_drafts')));
+            box.appendChild(el('div', 'ws-drafts-title', proposerText(message, self.channel, { ai: 'ai_drafts', claude: 'claude_drafts', named: 'proposal_drafts' })));
 
             message.drafts.forEach(function (draft) {
                 var card = el('div', 'ws-draft ws-draft-' + draft.status);
@@ -33295,6 +33385,8 @@
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
                 // The stamp of the stack of agent questions the screen holds.
                 question_stack: self.questionsAsked(),
+                // The same of the cards of the agents' push doors.
+                door_asks: (window.PGWsAgentDoor && !self.isThread && !self.era && self.doorAsks) ? self.doorAsks.stamp : undefined,
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0,
                 // The reader's own writing, for the others' typing line.
@@ -33522,6 +33614,10 @@
                 }
 
                 self.questionsLook(data.question_stack, data.messages);
+                if (window.PGWsAgentDoor && data.door_asks) {
+                    self.doorAsks = data.door_asks;
+                    window.PGWsAgentDoor.hold(self, api);
+                }
 
                 // The Activity tab of Channel info reads again after a
                 // message, a vote or an answer of the channel changed.
@@ -41092,7 +41188,8 @@
                     chain = chain.then(function () {
                         return api('ws_note_claude_deliver', { note_id: note.id, request_id: request.id }).then(function (data) {
                             if (request.status === 'failed' && request.error) {
-                                toast(request.error, 'warning');
+                                // Up for as long as its words take to read.
+                                toast(request.error, 'warning', { delay: Math.min(60000, Math.max(5000, request.error.length * 60)) });
                             }
 
                             // What it proposed or made stands in the asker's

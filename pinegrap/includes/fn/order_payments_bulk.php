@@ -388,8 +388,11 @@ function pg_order_payments_record_one_held($order_id, array $options)
 
         $out['receipt'] = 'recorded';
     } else {
-        if (!pg_order_payments_mark($order_id, $user_id)) {
-            return array('reason' => 'paid') + $out;
+        if (!pg_order_payments_mark($order_id, $user_id, (int) $read['order']['total'])) {
+            // Its total changed since it was read, or somebody else paid it.
+            $now = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
+
+            return array('reason' => (is_array($now) && pg_order_awaiting_payment($now)) ? 'changed' : 'paid') + $out;
         }
 
         // The payment may have issued the order's invoice just now.
@@ -419,11 +422,13 @@ function pg_order_payments_record_one_held($order_id, array $options)
  *
  * @param int $order_id
  * @param int $user_id
- * @return bool false when somebody else recorded the payment meanwhile
+ * @param int|null $total the order's total as it was read, null not to compare
+ * @return bool false when somebody else recorded the payment meanwhile, or
+ *              the order asks for another total now
  */
-function pg_order_payments_mark($order_id, $user_id)
+function pg_order_payments_mark($order_id, $user_id, $total = null)
 {
-    $recorded = pg_order_record_payment((int) $order_id, (int) $user_id);
+    $recorded = pg_order_record_payment((int) $order_id, (int) $user_id, '', $total);
 
     if ($recorded) {
         $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");

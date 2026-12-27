@@ -28,6 +28,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The agenda narrowed to the bookings no staff member takes. Not 0, which is
+// every booking.
+const PG_BOOKING_AGENDA_UNSTAFFED = -1;
+
 /**
  * The agenda view asked for: 'day', 'week' or 'list'; anything else is the
  * week.
@@ -271,8 +275,9 @@ function pg_booking_agenda_scope_allows($scope, $staff_id)
 
 /**
  * The staff member the agenda is narrowed to: the one asked for when the
- * viewer may see them, the viewer's own when they see only themselves, else
- * 0 (every staff member).
+ * viewer may see them, the viewer's own when they see only themselves,
+ * PG_BOOKING_AGENDA_UNSTAFFED for the bookings no staff member takes, else 0
+ * (every booking).
  *
  * @param mixed    $value     the filter's value
  * @param int|null $scope     pg_booking_agenda_scope()'s answer (not false)
@@ -283,6 +288,10 @@ function pg_booking_agenda_staff_filter($value, $scope, $staff_ids)
 {
     if ($scope !== null) {
         return (int) $scope;
+    }
+
+    if ($value === (string) PG_BOOKING_AGENDA_UNSTAFFED) {
+        return PG_BOOKING_AGENDA_UNSTAFFED;
     }
 
     $id = (is_scalar($value) && ctype_digit((string) $value)) ? (int) $value : 0;
@@ -656,6 +665,18 @@ function pg_booking_agenda_takers($service, $offered, $scope)
 }
 
 /**
+ * Is there anything the agenda's "No staff member" would show: a service that
+ * needs none, or a booking of one from before.
+ *
+ * @return bool
+ */
+function pg_booking_agenda_unstaffed_used()
+{
+    return (pg_schema_has('booking_services', 'own_hours') && (bool) db_value("SELECT 1 FROM booking_services WHERE own_hours <> '' LIMIT 1"))
+        || (bool) db_value("SELECT 1 FROM bookings WHERE staff_id = '0' LIMIT 1");
+}
+
+/**
  * The services, by id, in their order.
  *
  * @return array id => row
@@ -718,7 +739,7 @@ function pg_booking_agenda_scope_sql($scope)
  *
  * @param int  $start     unix, inclusive
  * @param int  $end       unix, exclusive
- * @param int  $staff_id  0 for every staff member
+ * @param int  $staff_id  as pg_booking_agenda_staff_filter() answers
  * @param bool $under_way
  * @return array sql, params
  */
@@ -736,6 +757,8 @@ function pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way)
 
     if ((int) $staff_id > 0) {
         $sql .= " AND bookings.staff_id = '" . (int) $staff_id . "'";
+    } elseif ((int) $staff_id === PG_BOOKING_AGENDA_UNSTAFFED) {
+        $sql .= " AND bookings.staff_id = '0'";
     }
 
     return array('sql' => $sql, 'params' => $params);
@@ -748,7 +771,8 @@ function pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way)
  *
  * @param int      $start    unix, inclusive
  * @param int      $end      unix, exclusive
- * @param int      $staff_id 0 for every staff member
+ * @param int      $staff_id 0 for every booking, PG_BOOKING_AGENDA_UNSTAFFED
+ *                           for those no staff member takes
  * @param string[] $statuses
  * @param bool     $under_way
  * @return array
@@ -845,6 +869,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until, $exceptions = '')
                 ws_events.yearly = 1
                 AND ws_events.starts_at < '" . (int) $until . "'
                 AND " . $whose);
+        pg_widget_load('booking');
         $rows = array_merge($rows, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }
 

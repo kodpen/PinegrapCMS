@@ -17,7 +17,7 @@ module: referral_report
 - Top referrers (`pg_referral_report_top()`, ten): rows grouped by the contact the signed code names (`pg_referral_code_contact()`, a bad signature dropped), only those with a kept reward, by rewards kept, then credit, then lower contact id.
 
 ## What is referral.rewarded?
-- Announced by `pg_referral_order_completed()` once per reward, after `RELEASE_LOCK` (`api-webhook-events.md`: announce after the lock). Data from `pg_referral_rewarded_event()`: `id` (the commission row), `reference_code`, `affiliate_code`, `order_id`, `amount`, `customer_id` and `account_id` (the referrer), `card_id`.
+- Announced by `pg_referral_order_completed()` once per reward, after `RELEASE_LOCK` (`api-webhook-events.md`: announce after the lock). Data from `pg_referral_rewarded_event()`: `id` (the commission row), `reference_code`, `affiliate_code`, `order_id`, `order_number`, `amount`, `customer_id` and `account_id` (the referrer), `card_id`.
 - Not announced: the take-back (cancel, refund) and the restore's giving again; those cards are `credit.issued` only.
 - Flows: in `pg_event_workspace_events()`, the start box values (`flow_anchors.php`), the watch catalogue about the referrer's contact (`watch.php`, listed once `pg_referral_ready()`), the Customers area of the quick start (`flow_quick.php`). Its area on "New subscription" is Store credit (`api_app_event_area()`).
 

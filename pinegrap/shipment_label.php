@@ -54,6 +54,18 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     include_once('liveform.class.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+    // A label service may take seconds an address; the browser's other
+    // requests do not wait for it. What the session no longer holds back, a
+    // second press of the same button, the locks of includes/fn/
+    // shipment_labels.php and includes/api/outbound/labels.php do. The
+    // outcome is written back before each redirect.
+    $label_session = pg_session_release();
+    $label_go = function ($url) use ($label_session) {
+        pg_session_settle($label_session);
+        go($url);
+    };
 
     // label_request: create-<ship_to_id> (with label_driver from the
     // carrier chooser), return-<ship_to_id>,
@@ -74,7 +86,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$bulk['ok']) {
             $liveform = new liveform('view_orders');
             $liveform->mark_error('_error', h($bulk['error']));
-            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
+            $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
         }
 
         header('Cache-Control: private, no-store');
@@ -95,7 +107,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!$bulk['ok']) {
             $liveform = new liveform('view_orders');
             $liveform->mark_error('_error', h($bulk['error']));
-            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
+            $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
         }
 
         foreach (pg_shipment_label_headers('zpl', 'labels', true) as $line) {
@@ -120,7 +132,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         pg_bulk_result_errors($liveform, pg_shipment_label_bulk_refusals($bulk));
 
-        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
+        $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php');
     }
 
     // A pickup for the active labels of the selected orders (bulk_pickup)
@@ -153,7 +165,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
         pg_bulk_result_errors($liveform, $result['failed']);
 
-        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . ($ship_to_id ? '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')) : '/view_orders.php'));
+        $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . ($ship_to_id ? '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')) : '/view_orders.php'));
     }
 
     if (!preg_match('/^(create|return|cancel|marketplace)-([1-9][0-9]*)$/', $request, $match)) {
@@ -219,7 +231,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (isset($confirm_names[$result['code'] ?? ''])) {
             pg_shipment_label_confirm_keep($order_id, $match[0], $chosen, $result['error'], array_merge($confirmed, array($confirm_names[$result['code']])));
             $liveform->add_warning(h($result['error']));
-            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')));
+            $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')));
         }
     }
 
@@ -235,7 +247,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $liveform->mark_error('_error', h($result['error']));
     }
 
-    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')));
+    $label_go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode(pg_send_to_url('')));
 }
 
 $id = is_scalar($_GET['id'] ?? null) ? (int) $_GET['id'] : 0;
@@ -259,6 +271,11 @@ if ($packer_only) {
 if (!$row) {
     output_error(lang('Record not found.'), 404);
 }
+
+// A document that is not kept is asked of its service. Nothing below writes
+// into the session.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+pg_session_release();
 
 $document = pg_shipment_label_document($row);
 

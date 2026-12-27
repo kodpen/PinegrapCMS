@@ -41,6 +41,11 @@ if (pg_cron_is_background_run()) {
 include_once('liveform.class.php');
 $liveform = new liveform('view_currencies');
 
+// The feeds may take seconds; the browser's other requests do not wait for
+// them. The marks and notices are written back at the end.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+$rates_session = pg_session_release();
+
 // The rates are written through the shared refresh, which the API's
 // POST /store/currencies/rates runs as well.
 $refresh = pg_store_currency_rates_refresh($user_id);
@@ -107,7 +112,10 @@ if (($_GET['send_to'] ?? '')) {
         )));
     }
 
+    pg_session_settle($rates_session);
+
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_GET['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_currencies.php'));
     exit();
 }
 
+pg_session_settle($rates_session);

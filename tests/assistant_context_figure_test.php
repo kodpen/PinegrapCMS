@@ -48,6 +48,7 @@ function assistant_context_figure_run($assistant, $turns, $talk = array(), $call
 		// No file of the tools is read: the tools are given here.
 		file_put_contents($folder . "/includes/workspace/ai_tool_files.php", "<?php\n");
 		file_put_contents($folder . "/includes/workspace/ai_request_asks.php", "<?php\nfunction ws_ai_groups_kept(\$request, \$earlier) { return \$earlier; }\n");
+		file_put_contents($folder . "/includes/workspace/ai_change_kinds.php", "<?php\nfunction ws_ai_change_kinds_start() { return array(); }\n");
 		copy($pg_dir . "/includes/workspace/assistant_talk_context.php", $folder . "/includes/workspace/assistant_talk_context.php");
 		register_shutdown_function(function () use ($folder) {
 			array_map("unlink", glob($folder . "/includes/workspace/*.php"));
@@ -61,6 +62,9 @@ function assistant_context_figure_run($assistant, $turns, $talk = array(), $call
 		function ws_assistant_window_tools($tools, $kind) { return $tools; }
 		function ws_ai_tools_offered($row, $state, $tools) { global $asked; $asked[count($asked) - 1][] = $state; return array_slice($tools, 0, (strpos((string) $state["request"], "product") !== false) ? 71 : 6); }
 		function ws_ai_viewer($id) { return array("id" => $id, "member" => 1); }
+		function ws_talk_person_words($text, $tag = "") { return $text; }
+		function ws_talk_rows_words($rows, $key) { return array_column($rows, $key); }
+		function ws_talk_screen_groups($tag) { return ($tag === "") ? array() : array($tag); }
 		function ws_ai_readable_types($asker) { return array(); }
 		function ws_record_ai_kinds($row, $asker) { return array(); }
 		function ws_ai_system_prompt($row, $asker, $readable) { return str_repeat("s", 7000); }
@@ -119,6 +123,8 @@ function test_assistant_context_figure_follows_the_tools_sent()
 	list($all, $asked) = assistant_context_figure_run('ai', array(assistant_context_figure_turn(1, 'hello'), assistant_context_figure_turn(3, 'change the product')));
 
 	pg_assert_same(array('hello'), $asked[0][1]['groups_kept'], 'the earlier lines are asked for the groups a line goes on with');
+	list(, $on_report) = assistant_context_figure_run('ai', array(array('asked_on' => 'panel:visitors.php') + assistant_context_figure_turn(1, 'hello')));
+	pg_assert_same(array('panel:visitors.php'), $on_report[0][1]['groups_kept'], 'the screen it was asked on is asked too');
 	pg_assert_true($all['kinds']['tools'] > 10 * $few['kinds']['tools'], 'a request that is sent more tools reads more');
 	pg_assert_true($all['percent'] > $few['percent'], 'and so does the whole');
 

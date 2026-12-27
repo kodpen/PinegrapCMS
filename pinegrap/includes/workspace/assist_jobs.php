@@ -309,10 +309,11 @@ function ws_assist_memory_text($entries, $max)
  * own entry, the actor's neither: what the job writes others read.
  *
  * @param array $actor
- * @param array $memory ws_step_assist_normalize() memory
+ * @param array $memory  ws_step_assist_normalize() memory
+ * @param int   $only_of a channel whose own entries alone are taken, 0 for any
  * @return array[] id, title, text
  */
-function ws_assist_memory_entries($actor, $memory)
+function ws_assist_memory_entries($actor, $memory, $only_of = 0)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -345,7 +346,7 @@ function ws_assist_memory_entries($actor, $memory)
     $out = array();
 
     foreach ($rows as $row) {
-        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row)) {
+        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row) && (($only_of <= 0) || ((int) $row['channel_id'] === (int) $only_of))) {
             $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
         }
     }
@@ -405,7 +406,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
  *
  * @param string $name        the actor's name
  * @param string $instruction filled with the run's values
- * @param array  $memory      ws_assist_memory_text()
+ * @param array  $memory      ws_assist_memory_given()
  * @param string $today       Y-m-d
  * @param string $language    the site's language name
  * @return string
@@ -415,11 +416,11 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
     $parts = array('The instruction of ' . $name . ' for this job:', trim((string) $instruction), '');
 
     if ((string) $memory['text'] !== '') {
-        $parts[] = 'Memory entries chosen for this job, as background to the instruction:';
+        $parts[] = !empty($memory['rule']) ? (string) $memory['rule'] : 'Memory entries chosen for this job, as background to the instruction:';
         $parts[] = pg_ai_data_block('memory', (string) $memory['text']);
 
         if (!empty($memory['cut'])) {
-            $parts[] = 'Some chosen entries did not fit and were left out.';
+            $parts[] = 'Some entries did not fit and were left out.';
         }
 
         $parts[] = '';
@@ -1286,7 +1287,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $allowed = $channel && ws_step_assist_channel_allowed((string) $action['assistant'], $model, $channel);
 
     if (!$allowed) {
-        $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], $channel ? (string) $channel['name'] : '?', false));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], ws_channel_said($actor, $channel), false));
         return;
     }
 
@@ -1296,7 +1298,6 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $flow = ws_flow((int) $run['flow_id']);
     $config += array(
         'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
-        'memory_max'   => WS_ASSIST_MEMORY_MAX,
         'box_title'    => mb_substr(trim((string) ($node['label'] ?? '')), 0, 160),
         'flow_name'    => $flow ? mb_substr((string) $flow['name'], 0, 160) : '',
     );
@@ -1314,7 +1315,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         $why = ws_flow_again_job($before);
 
         if ($why !== '') {
-            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $before['error']))) . ' ' . ws_flow_again_sentence($why), null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => ws_fail_job_said($before)))) . ' ' . ws_flow_again_sentence($why), null);
             return;
         }
 
@@ -1637,7 +1639,8 @@ function ws_assist_start($row, $asker)
 
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($asker, (array) ($config['memory'] ?? array())), $job, $asker), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
@@ -1684,8 +1687,9 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+        $brief .= "\n\n" . ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
@@ -1806,7 +1810,16 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
                 $refusal = ws_assist_chain_refusal($job, $state, $args);
 
-                return ($refusal !== '') ? array('error' => $refusal) : ws_ai_propose_chain($row, $state, $args);
+                if ($refusal !== '') {
+                    return array('error' => $refusal);
+                }
+
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+                $args = ws_assist_picture_args($row, $state, $job, $args);
+
+                return isset($args['error']) ? $args : ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                    return ws_ai_propose_chain($row, $state, $args);
+                });
             }
 
             $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
@@ -1843,6 +1856,14 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refusal;
             }
 
+            // A picture it made or chose, by the job's own id (assist_picture.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+            $args = ws_assist_picture_args($row, $state, $job, $args);
+
+            if (isset($args['error'])) {
+                return $args;
+            }
+
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
             if (!empty($job['trial'])) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
@@ -1861,7 +1882,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return array('error' => $over);
             }
 
-            $proposed = ws_ai_propose_change($row, $state, $args);
+            $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+                return ws_ai_propose_change($row, $state, $args);
+            });
             $rule = trim(mb_substr((string) ($args['rule'] ?? ''), 0, WS_ASSIST_RULE_MAX));
 
             // The rule it followed is shown in the proposal's drawer (assist_diff.php).
@@ -1972,6 +1995,17 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
         case 'load_tools': return null;
 
+        case 'read_memory':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+            $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
+            $read = ws_assistant_memory_run($actor, ws_assistant_memory_place($row, $actor), $args);
+
+            if (isset($read['id'])) {
+                ws_assist_log((int) $job['id'], 'memory_read', array('ids' => array((int) $read['id']), 'cut' => false));
+            }
+
+            return $read;
+
         case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
@@ -1993,13 +2027,17 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
     $chains = array_filter((array) $changes, function ($change) {
         return isset($change['chain']);
     });
 
     // The steps of a chain count, so it is a batch of its own.
     foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
-        $checked = ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        $checked = ws_assist_picture_within((int) ($row['assist_job_id'] ?? 0), function () use ($batch, $row) {
+            return ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
+        });
 
         if (!$checked['ok']) {
             return $checked;
@@ -2214,15 +2252,16 @@ function ws_assist_request_failed($row, $reason)
     }
 
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     // A list keeps a record's reason on its item; the job's error is the
     // last request's once every record failed.
     if (!$item) {
-        db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
+        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
     }
 
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
+    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
@@ -2247,7 +2286,7 @@ function ws_assist_request_failed($row, $reason)
     // time stopped it: then this record waits for the next run too.
     $stopped = $spent || in_array('stopped', array_column(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")), 'kind'), true);
 
-    ws_assist_item_done($item, $stopped ? 'left' : 'failed', (string) $reason);
+    ws_assist_item_done($item, $stopped ? 'left' : 'failed', ws_fail_short($reason, 500));
 
     if ($spent) {
         ws_assist_job_stop(ws_assist_job((int) $job['id']), 'tokens');
@@ -2469,8 +2508,10 @@ function ws_assist_step_settle($job)
 
     if ($outcome === 'failed') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+        $job['error'] = ws_fail_job_said($job);
 
-        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error']))),
+        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error']))),
             ws_assist_result_data($job, $items), function () use ($job) {
                 return ws_flow_again_sentence(ws_flow_again_job($job));
             });

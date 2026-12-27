@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * An assistant's read of a module is made with the rights of the person who
- * asked (includes/workspace/report_ai.php): each record kind of read_module
- * and each report is run with the function that takes the asker, where its
+ * asked (includes/workspace/report_ai.php): each record kind of read_site and
+ * read_module and each report is run with the function that takes the asker, where its
  * handler has one, and any other handler only when it is known to read no
  * application. Run by every step that moves a file out of a general load
  * (docs/memory/api/api-route-files-load.md).
@@ -57,7 +57,9 @@ function test_load_by_entry_point_asker_rights_chosen()
 
 	pg_assert_same(array(), array_values(array_diff($result['plain'], $plain)), 'every route run as it is belongs to a read, and its handler has no function that takes the asker');
 	pg_assert_same('refused', $result['unknown'], 'any other route is refused');
-	pg_assert_true($asked >= 40, 'reads with a function that takes the asker: ' . $asked);
+	pg_assert_same(array_fill(0, 12, 'refused'), $result['nobody'] ?? null, 'nothing is read for an asker who is not known');
+	pg_assert_same('api_orders_get_for', $result['reads']['read_site orders get']['chosen'] ?? '', 'an order is read for the person who asked');
+	pg_assert_true($asked >= 41, 'reads with a function that takes the asker: ' . $asked);
 }
 
 function test_load_by_entry_point_asker_rights_calendars()

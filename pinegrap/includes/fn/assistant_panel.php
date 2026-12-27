@@ -301,7 +301,7 @@ function pg_assistant_panel_column($open, $screen)
                 ' . pg_assistant_panel_watch_menu();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_no' => lang('The browser did not share this tab, so only its text is read.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . $watch_button . '
@@ -398,6 +398,7 @@ function pg_assistant_panel_words()
         'working'    => lang('Working…'),
         // Over the box while the assistant works, and under a line written then.
         'hint_working'  => lang('The assistant is working. What you write is taken into the work.'),
+        'hint_waiting'  => lang('Your question waits. What you write is taken into it.'),
         'added_waiting' => lang('Waiting for the next step'),
         'added_taken'   => lang('Taken into the work'),
         'late'       => lang('No answer yet. It will be here when it comes.'),
@@ -447,6 +448,7 @@ function pg_assistant_panel_words()
         'apply_row'     => lang(array('string' => 'Apply {var:1} alone', 'vars' => '{name}')),
         'compare_title' => lang('Before and after'),
         'field_name'    => lang('Field'),
+        'field_value'   => lang('Value'),
         'before'        => lang('Before'),
         'after'         => lang('After'),
         'nothing'       => lang('Empty'),
@@ -1388,8 +1390,8 @@ function pg_assistant_talk_questions_kit($data)
  * before a job, all in one call (ws_talk_questions_send()).
  *
  * @param array $user    from validate_user()
- * @param array $request assistant, request_id, answers (list of poll_id, option_ids, other_text), skip ("Go on without answering")
- * @return array status, message, data (lines, questions, running; a refusal: poll_id, questions)
+ * @param array $request assistant, request_id, answers (list of poll_id, option_ids, other_text), skip ("Go on without answering"); with a yes to the question about the screen: watch, place, screen_view, screen_form, screen_picture
+ * @return array status, message, data (lines, questions, running, watch: the switch went on; a refusal: poll_id, questions)
  */
 function pg_assistant_talk_answers($user, $request)
 {
@@ -1403,7 +1405,7 @@ function pg_assistant_talk_answers($user, $request)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_questions.php');
 
-    $done = ws_talk_questions_send($viewer, $talk, (int) ($request['request_id'] ?? 0), $request['answers'] ?? null, !empty($request['skip']));
+    $done = ws_talk_questions_send($viewer, $talk, (int) ($request['request_id'] ?? 0), $request['answers'] ?? null, !empty($request['skip']), empty($request['watch']) ? null : $request);
 
     // A refusal brings the questions as they stand, for the screen to draw.
     if (!$done['ok']) {
@@ -1418,6 +1420,7 @@ function pg_assistant_talk_answers($user, $request)
         'lines'     => ws_talk_view_lines($viewer, $rows),
         'questions' => ws_talk_questions_view($viewer, $talk),
         'running'   => $done['request_id'] > 0,
+        'watch'     => $done['watch'],
     ));
 }
 

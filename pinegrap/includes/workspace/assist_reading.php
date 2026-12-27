@@ -67,14 +67,14 @@ function ws_assist_reading_rows()
             'redirects'      => array('short_links'),
             'comments'       => array('comments'),
             'files'          => array('files', 'artifacts'),
-            'products'       => array('products', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
+            'products'       => array('products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
             'own:orders'     => array('orders', 'returns', 'withdrawals', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards'),
             'own:store'      => array('shipping_methods', 'zones', 'tax_zones', 'countries', 'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
         )),
         'read_report'            => $of(array(
             'page_info'      => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues'),
             'redirects'      => array('not_found'),
-            'own:orders'     => array('sales', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
+            'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
     );
@@ -266,12 +266,18 @@ function ws_assist_reading_tools($row, $job, $actor)
 
     // draft_post comes with the posts' tools and is no reading; a tool with
     // kinds had each of them asked above.
-    return array_values(array_filter($tools, function ($one) use ($job) {
+    $tools = array_values(array_filter($tools, function ($one) use ($job) {
         $name = (string) $one['function']['name'];
         $of = ws_assist_reading_of($name);
 
         return ($of !== null) && ((ws_assist_reading_argument($name) !== '') || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) !== 'off'));
     }));
+
+    // The memory is the box's own choice, no area's (assistant_memory.php). A
+    // job reads it and writes none of it: no person stands behind the turn.
+    return array_merge($tools, array_values(array_filter(ws_assistant_memory_tools($tool, $row, $actor), function ($one) {
+        return $one['function']['name'] === 'read_memory';
+    })));
 }
 
 /**
@@ -347,6 +353,8 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
     // Read again: a person who left the team after the gate reads nothing.
     $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
     $asked = ws_assist_reading_row($row);
@@ -365,7 +373,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             break;
 
         case 'read_module':
-            $read = ws_ai_pk_seen($state, ws_ai_module_reads_read($asked, $actor, $args));
+            $read = ws_ai_rt_seen($state, ws_ai_pk_seen($state, ws_ai_module_reads_read($asked, $actor, $args)));
             break;
 
         case 'read_report':
@@ -373,7 +381,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             break;
 
         case 'read_site':
-            $read = ws_ai_reads_read($asked, $actor, $args);
+            $read = ws_ai_rt_seen($state, ws_ai_reads_read($asked, $actor, $args));
             break;
 
         case 'find_post_homes':

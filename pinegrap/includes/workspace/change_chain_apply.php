@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_files.php');
 
 /**
  * Writes what the chain keeps of a step into its row, beside whatever else
@@ -86,6 +87,14 @@ function ws_change_chain_already($row)
     $type = (string) $row['record_type'];
     $action = (string) $row['action'];
     $kind = ws_change_types()[$type] ?? null;
+
+    // A return this very step opened before it died.
+    if (($type === 'return') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+        return ws_return_open_already(array_column((array) json_decode((string) $row['fields'], true), 'to', 'name'), (int) $row['requested_by'], (int) (ws_change_chain_meta($row)['began'] ?? 0));
+    }
+
     $record = ($kind && ($action !== 'create') && ((int) $row['record_id'] > 0)) ? ws_change_record($type, (int) $row['record_id']) : null;
     $fields = json_decode((string) $row['fields'], true);
 
@@ -111,12 +120,30 @@ function ws_change_chain_already($row)
         return (($now > 0) && ($now === (int) pg_contact_merged_into($contact_id))) ? $same : null;
     }
 
+    if (($type === 'return') && ($action === 'label')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+        return ws_return_label_read($record)['made'];
+    }
+
     if (ws_order_document_is($type, $action)) {
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
 
+    if ($type === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+
+        return (ws_erp_invoice_read($action, (int) $record['id'])['key'] === 'already') ? $same : null;
+    }
+
     if (($type === 'erp_quote') && ($action === 'invoice')) {
         return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
+    }
+
+    if (($type === 'erp_quote') && ($action !== 'update')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+
+        return ws_quote_already($row, $record) ? $same : null;
     }
 
     if (($action !== 'update') || !$fields) {
@@ -237,18 +264,38 @@ function ws_change_chain_ready($step, $steps, $viewer)
     }
 
     $item['id'] = (int) ($made['new:step' . (int) $meta['on']] ?? 0);
-    $checked = ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    $ask = function () use ($item, $viewer, $step) {
+        return ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    };
+
+    // A job's step may name the pictures of that job.
+    if ((int) ($step['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $checked = ws_assist_picture_within((int) $step['assist_job_id'], $ask);
+    } else {
+        $checked = $ask();
+    }
 
     if (!$checked['ok']) {
-        return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => !empty($checked['same']), 'step' => array('record_id' => $item['id']) + $step);
+        $step = array('record_id' => $item['id']) + $step;
+        // Refused because the label it makes is there: the step is done.
+        $same = !empty($checked['same']) || (((string) $step['action'] === 'label') && ws_change_chain_already($step));
+
+        return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => $same, 'step' => $step);
     }
 
     $row = $checked['rows'][0];
+    $before = $step;
     $step['record_id'] = (int) $row['record_id'];
     $step['fields'] = json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     db_q("UPDATE ws_ai_changes SET record_id = ?, fields = ? WHERE id = ? AND status = 'pending'", array($step['record_id'], $step['fields'], (int) $step['id']));
 
-    return array('ok' => true, 'error' => '', 'same' => false, 'step' => $step);
+    if ((string) $step['record_type'] === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $why = ws_erp_invoice_step_moved($before, (array) (ws_change_chain_meta((array) (array_column($steps, null, 'chain_position')[(int) $meta['on']] ?? array()))['made'] ?? array()), $row['fields']);
+    }
+
+    return array('ok' => (($why ?? '') === ''), 'error' => $why ?? '', 'same' => false, 'step' => $step);
 }
 
 /**
@@ -331,8 +378,9 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
     $done = ws_change_apply($viewer, (int) $step['id'], false, $choices, (int) $step['chain_id']);
     unset($meta['began']);
 
-    // An order's document somebody else wrote in the same moment is there.
-    if (!$done['ok'] && ws_order_document_is($step['record_type'], $step['action']) && ($found = ws_change_chain_already($step))) {
+    // A document, or a return's label, somebody else made in the same moment
+    // is there.
+    if (!$done['ok'] && (ws_change_document_is($step['record_type'], $step['action']) || ((string) $step['action'] === 'label')) && ($found = ws_change_chain_already($step))) {
         return $close($found, 'failed');
     }
 
@@ -389,9 +437,11 @@ function ws_change_chain_logged($step, $total, $end)
  *                           the one left out; a chain that moved on meanwhile
  *                           runs nothing
  * @param string[] $choices  what the person set for that step
+ * @param bool|null $files   whether the documents go into the channel, null
+ *                           to leave it as it was
  * @return array ok, error, warnings, chain (ws_change_chain_card())
  */
-function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = array())
+function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = array(), $files = null)
 {
     $chain_id = (int) $chain_id;
 
@@ -415,6 +465,10 @@ function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = 
     }
 
     try {
+        if ($files !== null) {
+            ws_change_chain_files_keep(ws_change_chain_read($chain_id, (int) $viewer['id'])[0], $files);
+        }
+
         $steps = ws_change_chain_read($chain_id, (int) $viewer['id']);
         $chain = ws_change_chain_state($steps);
         $step = $chain['step'];
@@ -461,6 +515,7 @@ function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = 
 
         if (($chain['state'] === 'done') && ($chain['applied'] > 0)) {
             ws_change_chain_told($viewer, $steps);
+            $result['warnings'] = array_merge($result['warnings'], ws_change_chain_files_post($viewer, $steps));
         }
 
         ws_message_touch($steps[0]['message_id']);

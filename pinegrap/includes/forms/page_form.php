@@ -3905,9 +3905,11 @@ function pg_page_form_type_properties_from_post($page_type, $page_id, $source = 
 function pg_page_form_offered_form_list_views($user)
 {
     $folders_that_user_has_access_to = array();
+    $judged = array();
 
     if ($user['role'] == 3) {
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+        $judged = pg_page_draft_judged_folders();
     }
 
     $form_list_views = db_items(
@@ -3935,7 +3937,7 @@ function pg_page_form_offered_form_list_views($user)
     $offered = array();
 
     foreach ($form_list_views as $form_list_view) {
-        if ((check_folder_access_in_array($form_list_view['folder_id'], $folders_that_user_has_access_to) == true) && (isset($form_fields[$form_list_view['custom_form_page_id']]) == true)) {
+        if ((check_folder_access_in_array($judged[(int) $form_list_view['page_id']] ?? $form_list_view['folder_id'], $folders_that_user_has_access_to) == true) && (isset($form_fields[$form_list_view['custom_form_page_id']]) == true)) {
             $form_list_view['form_fields'] = $form_fields[$form_list_view['custom_form_page_id']];
             $offered[] = $form_list_view;
         }

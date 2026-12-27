@@ -235,8 +235,80 @@
         return node;
     }
 
+    // One side of a compared value: its words, those that differ marked
+    // (ws_change_compare_rows()). Text alone, markup in it is read, not drawn.
+    function side(parts, words) {
+        var cell = el("td", parts.length ? "" : "pg-text-meta", parts.length ? "" : words.nothing);
+        parts.forEach(function (part) {
+            cell.appendChild((part.kind === "same") ? document.createTextNode(part.text) : el(part.kind, "", part.text));
+        });
+
+        return cell;
+    }
+
+    // The compared fields of a change; a new record has one column of values.
+    function compared(answer, words) {
+        var node = table(answer.create ? [words.field_name, words.field_value] : [words.field_name, words.before, words.after], [], words);
+        node.classList.add("is-marked");
+        (answer.rows || []).forEach(function (row) {
+            var line = el("tr", "");
+            var name = el("th", "", row.label);
+            name.scope = "row";
+            line.appendChild(name);
+            if (!answer.create) {
+                line.appendChild(side(row.from, words));
+            }
+            line.appendChild(side(row.to, words));
+            node.tBodies[0].appendChild(line);
+        });
+
+        return node;
+    }
+
+    var keptChoices = {};
+
+    // What a person set beside "Apply" (ws_change_choices_html()) is set
+    // again when its card is drawn again: the server's HTML is always off.
+    // Kept by the change's id and the choice's key until the page is left,
+    // and the same on every card of that change. A tick a step needs is an
+    // answer to its sentence, so beside other words it is asked again.
+    // Called on the holder, right after the HTML is put into it.
+    function keepChoices(holder) {
+        Array.prototype.forEach.call(holder.querySelectorAll("[data-ws-choice]"), function (box) {
+            var name = box.getAttribute("aria-describedby");
+            if (keptChoices[name]) {
+                setChoice(box, keptChoices[name]);
+            }
+            box.addEventListener("change", function () {
+                keptChoices[name] = box.checked ? choiceWords(box) : "";
+                Array.prototype.forEach.call(document.querySelectorAll("[data-ws-choice]"), function (other) {
+                    if ((other !== box) && (other.getAttribute("aria-describedby") === name)) {
+                        setChoice(other, keptChoices[name]);
+                    }
+                });
+            });
+        });
+    }
+
+    function setChoice(box, words) {
+        box.checked = !!words && (!box.required || (words === choiceWords(box)));
+        // The sentence beside it is worded by the box's own handler.
+        if (box.onchange) {
+            box.onchange();
+        }
+    }
+
+    function choiceWords(box) {
+        var said = box.closest(".ws-change-choice").firstElementChild;
+        return said.getAttribute("data-off") + "\n" + said.getAttribute("data-on");
+    }
+
+    // End of the kept choices.
+
     // A change's fields before and after, or every row of a card that holds
     // a list (data.table: a variant set, a bulk change, a new record's lines).
+    // The card holds its values cut: the whole ones are asked for here, but
+    // for a card that carries them (data.whole).
     function compare(data, words) {
         if (!window.pgUI) {
             return;
@@ -253,10 +325,6 @@
         }
 
         var list = data.table;
-        var head = list ? list.head : [words.field_name, words.before, words.after];
-        var rows = list ? list.rows : data.compare.map(function (row) {
-            return [row.label, row.from, row.to];
-        });
 
         compareDialog.title.textContent = list ? words.rows_title : words.compare_title;
         compareDialog.body.textContent = "";
@@ -266,8 +334,30 @@
         // A variant set's columns are its attributes: a wide one scrolls in
         // its own box, never the window.
         var box = el("div", "table-responsive");
-        box.appendChild(table(head, rows, words, list && list.keep));
         compareDialog.body.appendChild(box);
+        if (list) {
+            box.appendChild(table(list.head, list.rows, words, list.keep));
+        } else if (data.whole) {
+            box.appendChild(compared(data.whole, words));
+        } else {
+            box.appendChild(el("p", "pg-text-meta", words.working));
+            post({action: "ws_change_compare", change_id: data.id}).then(function (answer) {
+                box.textContent = "";
+                box.appendChild(compared(answer, words));
+                // A long text opens at what changed in it.
+                var first = box.querySelector("del, ins");
+                if (first) {
+                    first.scrollIntoView({block: "nearest"});
+                }
+            }, function (message) {
+                // Not read: what the card says stands in its place.
+                box.textContent = "";
+                box.appendChild(el("p", "pg-text-meta", message || words.failed));
+                box.appendChild(table([words.field_name, words.before, words.after], (data.compare || []).map(function (row) {
+                    return [row.label, row.from, row.to];
+                }), words));
+            });
+        }
         if (list && list.more) {
             compareDialog.body.appendChild(el("p", "pg-text-meta", count(words, "more_one", "more", list.more)));
         }
@@ -416,6 +506,19 @@
 
         data.rows.forEach(function (row, index) {
             var line = el("div", "pg-assistant-card-row");
+            var drawn = line;
+            // The words about a picture stand beside it.
+            if (row.picture) {
+                line.className += " ws-change-beside";
+                if (row.picture.url) {
+                    var small = el("img", "");
+                    small.alt = "";
+                    small.addEventListener("error", function () { small.remove(); });
+                    small.src = row.picture.url;
+                    line.appendChild(small);
+                }
+                line = line.appendChild(el("div", ""));
+            }
             if (row.label) {
                 line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
             }
@@ -435,6 +538,10 @@
             } else if (row.state !== "refused") {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
+            if (row.about) {
+                line.appendChild(el("div", "pg-text-meta", row.about));
+            }
+            line = drawn;
             // What a row of a card of work came to (bulk_work.php).
             if (row.mark) {
                 line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
@@ -535,6 +642,7 @@
         if (data.choices_html && pending) {
             choices = el("div");
             choices.innerHTML = data.choices_html;
+            keepChoices(choices);
             notes.push(choices);
         }
         (data.chosen || []).forEach(function (line) {
@@ -635,13 +743,13 @@
 
         if (data.can_apply) {
             var applying = function (word) {
-                var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
+                var missing = choices ? choices.querySelector("[data-ws-choice]:invalid") : null;
                 if (missing) {
                     missing.reportValidity();
                     return;
                 }
-                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
-                    return box.getAttribute("data-ws-choice");
+                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked, [data-ws-choice][type=email]") : [], function (box) {
+                    return box.getAttribute("data-ws-choice") + (box.type === "email" ? "=" + encodeURIComponent(box.value) : "");
                 });
                 var apply = word + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
@@ -731,7 +839,7 @@
             buttons: buttons,
             open: words.card_open,
             decided: pending ? null : {
-                icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
+                icon: (data.status === "applied" && !data.nothing) ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
@@ -784,6 +892,12 @@
             list.appendChild(el("li", "", one));
         });
         box.appendChild(list);
+        // The order whose money is still to be given back.
+        if (data.link) {
+            var link = el("a", "", data.link.text);
+            link.href = data.link.url;
+            box.appendChild(link);
+        }
         if (data.fix && mend) {
             var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
             fix.addEventListener("click", function () {
@@ -2094,5 +2208,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, told: told, cardsOf: cardsOf, watch: watch};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, compare: compare, told: told, cardsOf: cardsOf, choices: keepChoices, watch: watch};
 })();

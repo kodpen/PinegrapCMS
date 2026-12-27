@@ -157,6 +157,11 @@ function test_booking_agenda_staff_filter_keeps_to_the_scope()
 	pg_assert_same(0, pg_booking_agenda_staff_filter('9', null, array(4, 7)));
 	pg_assert_same(7, pg_booking_agenda_staff_filter('', 7, array(4, 7)));
 	pg_assert_same(7, pg_booking_agenda_staff_filter('4', 7, array(4, 7)));
+	pg_assert_same(PG_BOOKING_AGENDA_UNSTAFFED, pg_booking_agenda_staff_filter('-1', null, array(4, 7)), 'the bookings no staff member takes');
+	pg_assert_same(7, pg_booking_agenda_staff_filter('-1', 7, array(4, 7)), 'not for who sees only their own');
+	pg_assert_same('view_bookings.php?staff=-1', pg_booking_agenda_link(array('staff' => PG_BOOKING_AGENDA_UNSTAFFED)), 'the choice stays in the links');
+	pg_assert_contains("bookings.staff_id = '0'", pg_booking_agenda_rows_where(1, 2, PG_BOOKING_AGENDA_UNSTAFFED, false)['sql']);
+	pg_assert_same(false, strpos(pg_booking_agenda_rows_where(1, 2, 0, false)['sql'], 'staff_id'), 'every booking');
 }
 
 function test_booking_agenda_cancel_reason_goes_into_the_notes()

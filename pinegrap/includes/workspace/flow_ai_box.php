@@ -938,6 +938,13 @@ function ws_step_ai_call($step_id)
 
     $read = !empty($reply['ok']) ? ws_step_ai_parse($config, (string) $reply['text']) : array('ok' => false);
 
+    // The same request can only be refused again: the box fails at once.
+    if (!empty($reply['refused'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', ws_step_ai_unread($reply), ws_step_result_data('ai', $config, array()) + (!empty($tries) ? array('tries' => $tries) : array()), null);
+    }
+
     if (empty($read['ok'])) {
         return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply));
     }

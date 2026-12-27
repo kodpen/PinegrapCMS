@@ -85,7 +85,7 @@ function ws_ai_parity()
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
             'area'   => 'workspace',
             'routes' => array('workspace.claude.requests.talk', 'workspace.claude.requests.talk.card', 'workspace.claude.requests.drafts', 'workspace.claude.requests.document', 'workspace.claude.requests.work', 'workspace.claude.requests.questions'),
-            'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person'),
+            'tools'  => array('read_talk', 'read_card', 'write_document', 'ask_person', 'ask_to_watch_screen'),
         ),
         'pins' => array(
             'label'  => 'Pins',
@@ -142,7 +142,7 @@ function ws_ai_parity()
             'label'  => 'Memory',
             'area'   => 'workspace',
             'routes' => array('workspace.memory.*', 'workspace.claude.requests.memory'),
-            'tools'  => array('read_memory', 'read_module', 'propose_change'),
+            'tools'  => array('read_memory', 'remember', 'correct_memory', 'forget_memory', 'read_module', 'propose_change'),
         ),
         'ai_allowance' => array('label' => 'What is left of today\'s AI allowance', 'area' => 'workspace', 'routes' => array('workspace.ai_allowance.get'), 'tools' => array('read_ai_allowance')),
         // Read only in the person's own talk, while they let it (ai_own_plans.php).

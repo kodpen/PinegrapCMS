@@ -114,6 +114,164 @@ function test_workspace_ai_done_claim_a_false_claim_is_refused()
 	pg_assert_true(ws_ai_claims_done('Fiyat güncellendi.', array()), 'no request known');
 }
 
+// What each action of the change kinds is called when the assistant says it did
+// it itself. A new action needs its words in ws_ai_done_acts() and its line here.
+function workspace_ai_done_claim_acts()
+{
+	return array(
+		'update'     => array('I have cancelled the order.', 'Siparişi iptal ettim.'),
+		'create'     => array('I have created the product.', 'Ürünü oluşturdum.'),
+		'delete'     => array('I have deleted the page.', 'Sayfayı sildim.'),
+		'add'        => array('I have added the product to the group.', 'Ürünü gruba ekledim.'),
+		'remove'     => array('I have taken the product out of the group.', 'Ürünü gruptan çıkardım.'),
+		'ship'       => array('I have shipped the order.', 'Siparişi kargoya verdim.'),
+		'invoice'    => array('I have issued the invoice.', 'Faturayı kestim.'),
+		'waybill'    => array('I have issued the delivery note.', 'İrsaliyeyi kestim.'),
+		'edocument'  => array('I have sent the e-document.', 'E-belgeyi gönderdim.'),
+		'unbill'     => array('I have cancelled the invoice.', 'Faturayı iptal ettim.'),
+		'return_inv' => array('I have issued the return invoice.', 'İade faturasını kestim.'),
+		'reply'      => array('I have replied to the customer.', 'Müşteriyi yanıtladım.'),
+		'contact'    => array('I have tied the submission to the contact.', 'Formu kişiye bağladım.'),
+		'issue'      => array('I have issued the invoice.', 'Faturayı kestim.'),
+		'email'      => array('I have e-mailed the invoice.', 'Faturayı postaladım.'),
+		'label'      => array('I have printed the parcel\'s label.', 'Kargo etiketini bastım.'),
+	);
+}
+
+// Every action a change kind has is known in both languages.
+function test_workspace_ai_done_claim_every_action_has_its_words()
+{
+	$told = workspace_ai_done_claim_acts();
+	$words = ws_ai_done_acts();
+
+	foreach (ws_change_types() as $type => $kind) {
+		foreach ($kind['actions'] as $action) {
+			pg_assert_true(isset($words[$action], $told[$action]), $type . ': the action ' . $action . ' has its words in ws_ai_done_acts() and its line in this test');
+		}
+	}
+
+	foreach ($told as $action => $answers) {
+		foreach ($answers as $answer) {
+			foreach (array(array('request' => 'Bunu yap'), array('request' => 'x', 'proposals' => array('changes' => array(array('type' => 'product'))))) as $state) {
+				pg_assert_true(ws_ai_claims_done($answer, $state), $action . ' / ' . $answer);
+			}
+		}
+	}
+}
+
+// The assistant's own act in other verbs than "updated".
+function test_workspace_ai_done_claim_its_own_act_in_other_verbs()
+{
+	$answers = array(
+		'I have taken the product off sale.',
+		'I took the product off sale.',
+		'I have put the product on sale.',
+		'I\'ve put the page online.',
+		'I have published the page.',
+		'I’ve unpublished the post.',
+		'I have canceled the booking.',
+		'I have moved the page to Archive.',
+		'I have now set the price to 120.',
+		'I have marked the order as complete.',
+		'I just turned free shipping on.',
+		'I have raised the price by ten percent.',
+		'Done! I have closed the task.',
+		'I have cancelled the order you asked about.',
+		'Ürünü satıştan çektim.',
+		'Ürünü satışa kapattım.',
+		'Ürünü yeniden satışa açtım.',
+		'Sayfayı yayınladım.',
+		'Sayfayı yayından aldım.',
+		'İptal ettim.',
+		'Görevi Ayşe\'ye atadım.',
+		'Fiyatı 100 TL\'ye indirdim.',
+		'Siparişi tamamlandı olarak işaretledim.',
+		'Tamam, dosyayı Arşiv klasörüne taşıdım.',
+	);
+
+	foreach ($answers as $answer) {
+		foreach (array('Take the product Blue Mug off sale.', 'Ürünü satıştan kaldır', 'Evet') as $request) {
+			pg_assert_true(ws_ai_claims_done($answer, array('request' => $request)), $request . ' / ' . $answer);
+		}
+
+		pg_assert_false(ws_ai_claims_done($answer, array('request' => 'Son siparişimin durumu nedir?')), 'a question / ' . $answer);
+	}
+}
+
+// Words near a claim that claim nothing of the assistant's own.
+function test_workspace_ai_done_claim_what_is_no_claim()
+{
+	$answers = array(
+		// The person or another member did it.
+		'You cancelled this order yourself.',
+		'Ayşe cancelled the order this morning.',
+		'We shipped it on May 3.',
+		'Siparişi Ayşe iptal etti.',
+		'Bu sayfayı siz yayınladınız.',
+		'Ürünü dün satıştan çektiniz.',
+		// A record.
+		'The order was cancelled on 3 May.',
+		'The page is published.',
+		'The product has been taken off sale.',
+		'Sipariş 3 Mayıs\'ta iptal edildi.',
+		'Sayfa dün yayınlandı.',
+		'Ürün satışa kapalı.',
+		// A change of this talk the person applied.
+		'I took the product off sale after you pressed Apply.',
+		'With your approval I have cancelled the order.',
+		'Onayınızla siparişi iptal ettim.',
+		'Uyguladığınız değişiklikle ürünü satıştan çektim.',
+		'You applied the change: the product is off sale.',
+		'Değişikliği uyguladınız, ürün artık satışta değil.',
+		// A plan, a proposal, an offer.
+		'I will put it on sale once you press Apply.',
+		'I propose taking the product off sale.',
+		'I can cancel the order.',
+		'I have put the change on a card.',
+		'I have put a proposal together to take it off sale.',
+		'Once I have published the page, visitors see it.',
+		'If I cancelled the order, the stock would come back.',
+		'Ürünü satıştan çekmeyi öneriyorum.',
+		'Siparişi iptal edeceğim.',
+		'İptal önerisini kartta gönderdim.',
+		// Not done.
+		'I have not cancelled the order.',
+		'I haven\'t published the page.',
+		'Siparişi iptal etmedim.',
+		// A question.
+		'Should I have cancelled the order?',
+		'Have I moved the right page?',
+		'Siparişi iptal edeyim mi?',
+		'Siparişi iptal ettim mi?',
+		// Another's words.
+		'The customer wrote: "I have cancelled my card."',
+		'Müşteri “siparişi iptal ettim” diye yazmış.',
+		'Müşteri siparişi iptal ettim demiş.',
+		// Work on the answer itself, and a note, which is written at once.
+		'I have put the numbers in a table.',
+		'I took a look at the order.',
+		'I have added up the totals.',
+		'I have corrected my figure.',
+		'I have marked the late ones in bold.',
+		'I have moved on to the second order.',
+		'I have added a note to the task.',
+		'I have sent you the list.',
+		'Listeyi çıkardım.',
+		'Geç kalanları kalın işaretledim.',
+	);
+	$states = array(
+		array('request' => 'Take the product Blue Mug off sale.'),
+		array('request' => 'Ürünü satıştan kaldır'),
+		array('request' => 'x', 'proposals' => array('changes' => array(array('type' => 'product')))),
+	);
+
+	foreach ($answers as $answer) {
+		foreach ($states as $state) {
+			pg_assert_false(ws_ai_claims_done($answer, $state), $answer);
+		}
+	}
+}
+
 // A record told while a change was asked for, or while the request is plain.
 function test_workspace_ai_done_claim_a_record_told_beside_a_change()
 {

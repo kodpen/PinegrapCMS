@@ -46,6 +46,6 @@ Plan: `plans/assistant-chains.md`. Read before a step: `workspace/assistant-chai
 
 - CHN21 (M) after CHN6 and CHN8b: the return invoice, a return's store credit. `ws/ai_store_kinds.php`, `erp/returns.php`.
 
-- CHN22 (S) after CHN6: a booking's chain that holds its order's refund; its link sent again. `ws/ai_agenda_kinds.php`, `fn/booking_link_again.php`.
+- CHN22 (S) after CHN6b: a booking's chain that holds its order's refund; its link sent again. `ws/ai_agenda_kinds.php`, `fn/booking_link_again.php`.
 
 - CHN23 (M) after CHN2: a submission's reply, a contact tied to a stored one. `ws/ai_agenda_kinds.php`, `fn/form_reply.php`, `fn/submission_customer.php`. A part of it waits for CHN6: a paid form's offline payment, through the same function.

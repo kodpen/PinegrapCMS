@@ -477,10 +477,10 @@ function pg_sms_message_settings_fields()
 
         $html .= '
                                         <div class="col-12">
-                                            <div class="d-flex align-items-center gap-5">
-                                                <input type="checkbox" class="pg-switch" name="' . h($name) . 'on" id="' . h($name) . 'on" value="1"' . ($settings[$event]['on'] ? ' checked="checked"' : '') . '/>
+                                            <div id="' . h($name) . 'on_cell"><div class="d-flex align-items-center gap-5">
+                                                <input type="checkbox" class="pg-switch" name="' . h($name) . 'on" id="' . h($name) . 'on" data-pg-feedback-in="' . h($name) . 'on_cell" value="1"' . ($settings[$event]['on'] ? ' checked="checked"' : '') . '/>
                                                 <label class="pg-text-2" for="' . h($name) . 'on" id="' . h($name) . 'label">' . h($definition['label']) . '</label>
-                                            </div>
+                                            </div></div>
                                             <textarea name="' . h($name) . 'text" id="' . h($name) . 'text" aria-labelledby="' . h($name) . 'label" class="form-control mt-3" rows="2" maxlength="' . (int) pg_sms_message_max_length() . '">' . h($text) . '</textarea>
                                             <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>
                                             ' . pg_built_in_text_note($settings[$event]['text'], $english[$event]) . (isset($definition['note']) ? '

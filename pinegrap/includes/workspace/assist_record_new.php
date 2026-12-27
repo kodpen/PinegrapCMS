@@ -892,7 +892,9 @@ function ws_assist_rn_refusal($row, $state, $calls)
     $out = array();
 
     foreach ($calls as $call) {
-        $out = ws_ai_propose_change($row, $state, $call);
+        $out = ws_assist_picture_within((int) $row['assist_job_id'], function () use ($row, &$state, $call) {
+            return ws_ai_propose_change($row, $state, $call);
+        });
 
         if (!empty($out['error'])) {
             return (string) $out['error'];
@@ -1013,6 +1015,17 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
             unset($list[$key], $state['proposals']['changes'][$key], $state['trial_changes'][$key]);
         }
 
+        // Its pictures by the job's own ids (assist_picture.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+        foreach ($calls as $at => $call) {
+            $calls[$at] = ws_assist_picture_args($row, $state, $job, $call);
+
+            if (isset($calls[$at]['error'])) {
+                return $calls[$at];
+            }
+        }
+
         $probe = $state;
         $probe['proposals']['changes'] = $list;
         $refusal = ws_assist_rn_refusal($row, $probe, $calls);
@@ -1099,6 +1112,11 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $list = '';
 
         foreach ($rows as $name => $value) {
+            // Its pictures stand as pictures under the values.
+            if (isset($data['pictures'][$name])) {
+                continue;
+            }
+
             // A product's value as the card prints it: a price is kept in
             // minor units and a switch as true or false.
             // It comes as plain text: a "<" in it is part of the value.
@@ -1120,6 +1138,12 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
         $body = '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h($product ? lang('The product to make') : lang('The record to make')) . '</h6>'
             . '<table class="ws-fn-table"><thead><tr><th scope="col">' . h(lang('Field')) . '</th><th scope="col">' . h(lang('Value')) . '</th></tr></thead>'
             . '<tbody>' . $list . '</tbody></table></div>';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+
+        foreach ((array) ($data['pictures'] ?? array()) as $sides) {
+            $body .= '<div class="ws-fn-fields"><h6 class="pg-field-label">' . h(lang('Pictures')) . '</h6>' . ws_assist_picture_list_html($sides['to']) . '</div>';
+        }
 
         $notes = '';
         $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(
@@ -1176,6 +1200,9 @@ function ws_assist_rn_diff($data)
     if (!is_array($change) || !in_array((string) $change['record_type'], array('record_new', 'product_new'), true)) {
         return null;
     }
+
+    // Its pictures in words, as this reader sees them.
+    $change['fields'] = $data['fields'] ?? $change['fields'];
 
     $labels = array();
     $where = '';

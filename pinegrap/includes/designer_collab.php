@@ -365,7 +365,7 @@ function pg_collab_note_save($page_id, $node_id, $note, $user)
     $row = db_item("SELECT page_tree_json, page_folder FROM page
                     WHERE page_id = '$page_id' AND " . pg_page_visual_design_sql() . " LIMIT 1");
     if (!is_array($row)) return false;
-    if (function_exists('check_edit_access') && !check_edit_access($row['page_folder'])) return false;
+    if (!pg_page_edit_access($page_id, $row['page_folder'])) return false;
 
     $tree = json_decode((string)$row['page_tree_json'], true);
     if (!is_array($tree)) return false;

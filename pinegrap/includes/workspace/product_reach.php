@@ -44,7 +44,7 @@ function ws_pr_load()
  */
 function ws_pr_field_names()
 {
-    return array('images', 'options', 'compare_at_price', 'market_prices', 'address', 'zone_ids');
+    return array('images', 'image_alts', 'options', 'compare_at_price', 'market_prices', 'address', 'zone_ids');
 }
 
 /**
@@ -328,6 +328,11 @@ function ws_pr_value($field, $value)
 
             return ws_pr_images_value($value, $field[1], $base);
 
+        case 'image_alts':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
+            return ws_pt_value($value, $field[1], defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH') ? URL_SCHEME . HOSTNAME_SETTING . PATH : '');
+
         case 'options':
             return ws_pr_options_value($value, $field[1]);
 
@@ -385,7 +390,10 @@ function ws_pr_record($row)
     $prices = pg_market_prices_for_product($id);
     ksort($prices);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
     $row['__images'] = $images;
+    $row['__image_alts'] = ws_pt_record($images, pg_product_image_alts(array($id))[$id] ?? array());
     $row['__options'] = $options;
     $row['__option_images'] = $option_images;
     $row['__market_prices'] = $prices;
@@ -478,10 +486,24 @@ function ws_pr_check($viewer, $action, $record, $values)
             $found = array_merge($found, array_keys(ws_talk_picture_named($names, (int) $viewer['id'])));
         }
 
+        // Those of the assistant's job whose change this is, by its own ids.
+        if (function_exists('ws_assist_picture_known') && preg_grep('/^[mp][1-9][0-9]*$/D', $names)) {
+            $found = array_merge($found, ws_assist_picture_known());
+        }
+
         foreach ($names as $name) {
             if (!in_array($name, $found, true)) {
                 return lang(array('string' => '{var:1} is not a picture of the file manager you may use.', 'vars' => $name));
             }
+        }
+    }
+
+    if (!empty($values['image_alts'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+        $refusal = ws_pt_refusal($values['image_alts'], array_merge($creates ? array() : (array) $record['__images'], (array) ($values['images'] ?? array())));
+
+        if ($refusal !== '') {
+            return $refusal;
         }
     }
 
@@ -580,7 +602,18 @@ function ws_pr_show($field, $value, $limit = 300)
     switch ($field[0]) {
         case 'images':
             $names = array_values(array_map('strval', (array) $value));
+
+            // A picture of an assistant's job, told to it as a person reads it.
+            if (function_exists('ws_assist_picture_job') && (ws_assist_picture_job() > 0)) {
+                $names = preg_replace('/^[mp][1-9][0-9]*$/D', lang('A picture'), $names);
+            }
+
             $parts = $names ? array(lang(array('string' => '{var:1} picture{suffix:1}', 'vars' => count($names), 'suffix' => (count($names) === 1) ? '' : 's')) . ': ' . implode(', ', $names)) : array();
+            break;
+
+        case 'image_alts':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+            $parts = ws_pt_show($value);
             break;
 
         case 'options':
@@ -706,11 +739,13 @@ function ws_pr_write($record, $values)
     $id = (int) $record['id'];
     $alts_was = array();
 
-    if (array_key_exists('images', $values)) {
+    if (array_key_exists('images', $values) || !empty($values['image_alts'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
         $alts = pg_product_image_alts(array($id))[$id] ?? array();
-        $alts_was = ws_pr_alts_taken($alts, (array) $values['images']);
-        pg_product_images_write($id, (array) $values['images'], 'db', array(), array_diff_key($values['__alts_back'] ?? array(), $alts));
+        // A change of texts alone leaves the pictures and their order.
+        $images = (array) ($values['images'] ?? pg_product_images_stored($id));
+        $alts_was = ws_pr_alts_taken($alts, $images);
+        pg_product_images_write($id, $images, 'db', array(), array_merge(array_diff_key($values['__alts_back'] ?? array(), $alts), (array) ($values['image_alts'] ?? array())));
     }
 
     if (array_key_exists('options', $values)) {

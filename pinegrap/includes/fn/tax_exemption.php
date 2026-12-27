@@ -166,6 +166,13 @@ function pg_checkout_exempt_contact($order_id)
             return 0;
         }
 
+        $buyer = function_exists('pg_buyer') ? pg_buyer() : array('named' => false);
+
+        // The shopper a storefront API call names.
+        if ($buyer['named']) {
+            return $buyer['signed_in'] ? $buyer['contact_id'] : 0;
+        }
+
         $viewer = pg_preview_as_viewer();
 
         if ($viewer['signed_in'] || $viewer['preview'] || !pg_cart_tax_waits()) {

@@ -297,7 +297,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones', 'record_files', 'page_picture'), true)
+        if (in_array((string) $field[0], array('images', 'image_alts', 'options', 'market_prices', 'zones', 'record_files', 'page_picture'), true)
             || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }
@@ -473,7 +473,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     // Typed, bounded, checked by the kind's rules and laid against the record
     // as it is now; a field that already holds the value is left out, so a
     // save that changes nothing is refused here.
-    $input = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id);
+    $input = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[[0-9]+\]: /', '', (string) $input['error']));
@@ -541,13 +541,15 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         $shown = $named ? array() : $site;
         $told = array_merge($told, $shown ? ws_change_site_said($types[$row['type']], $row['type'], 'update', $row['fields'], $shown) : array());
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
 
             if ($field !== null) {
                 $lines[] = ((string) $field[3] === '')
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
-                    : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
+                    : $field[2] . ': “' . implode('” → “', ws_change_pair_said($row['type'], $field, $item, 120)) . '”';
 
                 $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', $named, $own);
 
@@ -987,7 +989,7 @@ function ws_quick_create_input($viewer, $type, $fields, $channel_id = 0)
         return $fail(ws_quick_create_missing_error($type, ($field !== null) ? (string) $field[2] : $name));
     }
 
-    $input = ws_changes_input(array($change), (int) $viewer['id'], (int) $channel_id);
+    $input = ws_changes_input(array($change), (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
 
     if (!$input['ok'] || empty($input['rows'])) {
         return $fail(preg_replace('/^changes\[[0-9]+\]: /', '', (string) $input['error']));

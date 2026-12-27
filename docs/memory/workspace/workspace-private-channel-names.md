@@ -22,6 +22,13 @@ description: "Who reads the name of a private channel in a kept sentence: those 
 ## Why are names matched, not "#words"?
 - A channel's name holds spaces and one name may begin another: the longest known name wins. Two channels of one name are named only where both are open. A name of digits alone is held by the box's settings only, since "#12" is a task's number too.
 
+## And a name that is filled into a text?
+- The channel somebody joined (`{{trigger.channel_name}}`, `{{channel}}`, the line of the start) comes from `ws_channel_filled($owner, $channel_id)`: a name is judged when it is filled, with the rights of the flow's owner or the action's creator at that moment; what is written stays. An owner who is gone reads "a private channel".
+- So does the sentence of a post box, and of an assistant's job that may not be asked in its channel: `ws_channel_said()` with that person.
+
+## Is a result a box passes on judged again?
+- No. A flow's builder chose where `{{source_result}}` or a box's result goes, and who may read a sentence may pass it on. Judging it again at the far end would break the posts, mails and webhooks that carry a result on purpose.
+
 ## What does it cost?
 - 2 queries for a list (the names, the memberships), none without a "#": 50 sentences on a site of 2,000 channels 4 ms (measured 2026-12-26).
 

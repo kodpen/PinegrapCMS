@@ -88,11 +88,13 @@ function pg_designer_is_full($user)
  * to know about, and a tab strip listing "prices-2027" tells them plenty
  * without ever opening it.
  *
- * @param array|int $page page row (page_id, page_folder) or a page id
+ * @param array|int $page          page row (page_id, page_folder) or a page id
  * @param array     $user
+ * @param int|null  $judged_folder the folder a draft is published to, where the
+ *                                 caller read it (pg_page_draft_judged_folders())
  * @return string 'edit' | 'locked' | 'hidden'
  */
-function pg_designer_page_access($page, $user)
+function pg_designer_page_access($page, $user, $judged_folder = null)
 {
     if (pg_designer_is_full($user)) return 'edit';
 
@@ -114,7 +116,9 @@ function pg_designer_page_access($page, $user)
     // taken off the site (pg_page_draft_publish_folder()).
     if (function_exists('pg_page_is_draft') && pg_page_is_draft($folder_id)) {
         $draft_page_id = is_array($page) ? (int)(isset($page['page_id']) ? $page['page_id'] : 0) : (int)$page;
-        if ($draft_page_id > 0) $folder_id = pg_page_draft_publish_folder($draft_page_id);
+        if ($draft_page_id > 0) {
+            $folder_id = ($judged_folder === null) ? pg_page_judged_folder($draft_page_id, $folder_id) : (int)$judged_folder;
+        }
     }
 
     // check_edit_access() answers true for every folder at role < 3, which is
@@ -257,19 +261,58 @@ function pg_designer_pages_open($user)
 
     $open    = array();
     $folders = array();
+    // A draft is judged by the folder it goes to, read for all of them at once.
+    $judged  = pg_page_draft_judged_folders();
     foreach ((is_array($rows) ? $rows : array()) as $row) {
-        $folder = (int)$row['page_folder'];
-        // A draft is judged by the folder it goes to, so page by page.
-        if (function_exists('pg_page_is_draft') && pg_page_is_draft($folder)) {
-            $answer = pg_designer_page_access($row, $user);
-        } else {
-            if (!isset($folders[$folder])) $folders[$folder] = pg_designer_page_access($row, $user);
-            $answer = $folders[$folder];
-        }
-        if ($answer !== 'hidden') $open[(int)$row['page_id']] = true;
+        $goes_to = $judged[(int)$row['page_id']] ?? null;
+        $folder  = ($goes_to === null) ? (int)$row['page_folder'] : $goes_to;
+        if (!isset($folders[$folder])) $folders[$folder] = pg_designer_page_access($row, $user, $goes_to);
+        if ($folders[$folder] !== 'hidden') $open[(int)$row['page_id']] = true;
     }
 
     return $kept[$who] = $open;
+}
+
+/**
+ * Which of a design's pages the editor opens on: the page its address asks
+ * for when this operator may edit it, else the design's front page among
+ * those they may edit, as its card on the home shows it.
+ *
+ * @param array $pages pg_designer_load_pages()
+ * @param int   $asked the page the address names, 0 for none
+ * @param array $user
+ * @return array 'page_id' => the page to open, 0 when the design has pages
+ *               and this operator may edit none of them;
+ *               'refused' => '' or why the page asked for is not the one open
+ */
+function pg_designer_open_page($pages, $asked, $user)
+{
+    $asked  = (int)$asked;
+    $rows   = array();
+    $locked = '';
+    foreach ($pages as $key => $page) {
+        $access = pg_designer_page_access($page, $user);
+        if ($access === 'edit') {
+            if ($asked === (int)$page['page_id']) return array('page_id' => $asked, 'refused' => '');
+            $rows[$key] = array('type' => $page['page_type'], 'home' => $page['page_home'], 'draft' => $page['page_draft'], 'folder' => $page['page_folder']);
+        } elseif ($access === 'locked' && $asked === (int)$page['page_id']) {
+            $locked = (string)$page['page_name'];
+        }
+    }
+    if (!$rows) return array('page_id' => 0, 'refused' => '');
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
+    $open = $pages[pg_design_front_page_key($rows)];
+    $out  = array('page_id' => (int)$open['page_id'], 'refused' => '');
+    // A designer edits every page: the page asked for is not in this design.
+    if ($asked <= 0 || pg_designer_is_full($user)) return $out;
+
+    // A page in a folder this person does not reach is not named.
+    $out['refused'] = ($locked !== '')
+        ? lang(array('string' => 'The page "{var:1}" was not opened: you do not have the right to edit its folder. "{var:2}" is open instead.', 'vars' => array($locked, $open['page_name'])))
+        : lang(array('string' => 'The page of this address is not one you can edit in this design. "{var:1}" is open instead.', 'vars' => array($open['page_name'])));
+
+    return $out;
 }
 
 /**

@@ -100,6 +100,12 @@
     var EVERY_LATE = 10000;
     var LATE = 60000;
 
+    // The line under the box: what becomes of a line written now. waits: why
+    // the question is held, "" while it is worked on. Pure.
+    function boxHint(joins, waits, words) {
+        return !joins ? words.hint : (waits ? words.hint_waiting : words.hint_working);
+    }
+
     function apiSend(request) {
         request.token = (typeof software_token !== "undefined") ? software_token : "";
 
@@ -553,6 +559,9 @@
                     send: function (request) {
                         return send($.extend({action: "assistant_talk_answers", assistant: assistant.key}, request));
                     },
+                    // A yes to the question about the screen, in the press.
+                    screen: opts.watchAsked,
+                    place: opts.place || "",
                     sent: function (data) {
                         asked = data.questions || asked;
                         lines = merge(lines, data.lines || []);
@@ -2259,8 +2268,8 @@
                 }
                 halt.hidden = !joins;
                 hintMark.hidden = joins;
-                hintText.textContent = joins ? words.hint_working : words.hint;
             }
+            hintText.textContent = boxHint(joins, held || waitsFor, words);
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);
@@ -2884,5 +2893,33 @@
         };
     }
 
-    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows};
+    // Escape for the menu, list or box that stands open last in root and does
+    // not hold the node besides. One that lost the focus (a press on its plain
+    // text, or its focused button drawn again) never gets the key, and what
+    // lies under it would close instead: the key is handed to it here. True
+    // when it was taken; one that takes no key (a drawn example of a menu)
+    // holds nothing back.
+    var handing = false;
+
+    function escapeOpen(root, besides) {
+        if (handing) {
+            return true;
+        }
+
+        var open = Array.prototype.filter.call(root.querySelectorAll(".menu.show, .pg-assistant-pick-list:not([hidden]), .pg-assistant-pop:not([hidden]), .pg-assistant-past:not([hidden])"), function (node) {
+            return !(besides && node.contains(besides)) && (node.getClientRects().length > 0);
+        }).pop();
+
+        if (!open) {
+            return false;
+        }
+        handing = true;
+        try {
+            return !open.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}));
+        } finally {
+            handing = false;
+        }
+    }
+
+    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};
 })();

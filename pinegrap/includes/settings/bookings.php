@@ -113,9 +113,9 @@ $booking_number = function ($name, $id, $label, $value, $unit, $min, $max, $help
 // the settings form.
 $booking_switch = function ($name, $id, $label, $checked, $help = '', $form = '') {
     return '
-                    <div class="col-12">
+                    <div class="col-12" id="' . $id . '_cell">
                         <div class="d-flex align-items-center gap-3">
-                            <input type="checkbox" class="pg-switch" value="1"' . ($checked ? ' checked="checked"' : '') . ' id="' . $id . '" name="' . $name . '"' . (($form !== '') ? ' form="' . h($form) . '"' : '') . (($help !== '') ? ' aria-describedby="' . $id . '_help"' : '') . '/>
+                            <input type="checkbox" class="pg-switch" value="1"' . ($checked ? ' checked="checked"' : '') . ' id="' . $id . '" name="' . $name . '" data-pg-feedback-in="' . $id . '_cell"' . (($form !== '') ? ' form="' . h($form) . '"' : '') . (($help !== '') ? ' aria-describedby="' . $id . '_help"' : '') . '/>
                             <label class="pg-text-2" for="' . $id . '">' . $label . '</label>
                         </div>' . (($help !== '') ? '
                         <div class="form-text" id="' . $id . '_help">' . $help . '</div>' : '') . '

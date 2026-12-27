@@ -22,7 +22,8 @@ description: The hold of a spent daily Pinegrap AI allowance is asked again befo
 - Lifted: the waiting questions run in the order they were asked. Spent again: the next refusal writes a new hold with its own `room`.
 
 ## Which screens say why a question waits?
-- `ws_request_waits_line()` gives the label of `ws_ai_request_state()` (Claude's own line for its hold) while the hold lasts, '' otherwise. Read by the Assistant column and every screen that mounts `pg_assistant_talk.js` (`waits` of `_open` and `_sync`), the Studio's Assistant tab (`waits` of a request) and a note's line; the note's row in the list says "Waiting" with the line as its tooltip.
+- `ws_request_waits_line()` gives the label of `ws_ai_request_state()` (Claude's own line for its hold) while the hold lasts; also for a model assistant that waits out its provider's failure, and for a queued question while the same assistant runs another one (#21975); '' otherwise.
+- Read by the Assistant column and every screen that mounts `pg_assistant_talk.js` (`waits` of `_open` and `_sync`), the Studio's Assistant tab (`waits` of a request) and a note's line; the note's row in the list says "Waiting" with the line as its tooltip.
 - A channel, a direct conversation and a task read the state's label themselves.
 
 ## Tests

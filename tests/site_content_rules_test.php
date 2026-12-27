@@ -156,12 +156,12 @@ function test_site_content_rules_every_kind_placed()
 	pg_assert_true(is_array($all) && (count($all) > 80), 'the catalogue is read');
 
 	// Seen by the team, by one customer or in a mail; or no words of its own.
-	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'channel', 'user', 'file', 'offer', 'task', 'task_note', 'task_file', 'note',
+	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'file', 'offer', 'task', 'task_note', 'task_file', 'note',
 		'review_date', 'record_review_date', 'comment', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
-		'memory', 'mail_reply', 'mail_state', 'channel_file', 'message_file', 'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover',
+		'memory', 'memory_record', 'mail_reply', 'mail_state', 'channel_file', 'message_file', 'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover',
 		'task_time', 'task_timer', 'board_column', 'board_statuses', 'board_field', 'board_import', 'message_mark', 'message_task', 'approval', 'note_keep', 'note_copy',
 		'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan');
 	$kinds = ws_content_rules_kinds();

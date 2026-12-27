@@ -1846,9 +1846,12 @@ function pg_order_record_payment_plan(array $order): string
  *                     and nothing when another path recorded it since the
  *                     caller read the order and the order now waits for the
  *                     other; '' records what the plan names
+ * @param int|null $total the order's total the operator was shown: nothing is
+ *                     recorded once the order asks for another amount; null
+ *                     for a caller that showed none
  * @return bool whether anything was recorded
  */
-function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
+function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = '', $total = null): bool
 {
     // Under the cancel lock, so no payment is recorded on an order that is
     // being cancelled: the order is read as that left it.
@@ -1863,7 +1866,8 @@ function pg_order_record_payment(int $order_id, int $user_id = 0, string $only =
 
         $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
 
-        if (($only !== '') && ($plan !== $only)) {
+        if ((($only !== '') && ($plan !== $only))
+            || (($total !== null) && ((int) $total !== (int) db_value("SELECT total FROM orders WHERE id = '" . $order_id . "'")))) {
             return false;
         }
 
@@ -2953,11 +2957,11 @@ function pg_ship_to_active_sql()
 
 // Whether a line coming back from "saved for later" joins the line the cart
 // already holds of the same product, as a second add does. A line with
-// answers of its own (a product form, gift card recipients, a payment
-// schedule) and an offer's gift stay lines of their own. Pure.
+// answers of its own (a product form, its own or a set's part's, gift card
+// recipients, a payment schedule) and an offer's gift stay lines of their own. Pure.
 function pg_cart_restore_joins($line)
 {
-    foreach (array('added_by_offer', 'form', 'gift_card', 'recurring') as $own) {
+    foreach (array('added_by_offer', 'form', 'part_form', 'gift_card', 'recurring') as $own) {
         if ((int) ($line[$own] ?? 0) !== 0) {
             return false;
         }
@@ -3126,6 +3130,12 @@ function pg_cart_restore_line($order_item_id)
     }
 
     $into = 0;
+
+    if (pg_bundles_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        list($joins, $where) = pg_bundle_part_asks_sql();
+        $line['part_form'] = db_value("SELECT COUNT(*) FROM product_bundle_items " . $joins . " WHERE (product_bundle_items.bundle_id = '" . (int) $line['product_id'] . "') AND " . $where);
+    }
 
     if (pg_cart_restore_joins($line)) {
         $into = (int) db_value("SELECT id FROM order_items
@@ -4973,6 +4983,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
     // The search pages' tag clouds offer the set's own keywords.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
     pg_tag_cloud_follow_set($group_id);
+
+    if ($open['reason'] !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+    }
 
     return array('group_id' => $group_id, 'product_ids' => $product_ids, 'name' => $name, 'errors' => array(),
         'parent_note' => ($open['reason'] !== '') ? pg_catalog_restore_note($name, $open, $open['live'], $open['binned']) : '');
@@ -15566,6 +15580,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     pg_order_freed_return_log($order_id, $order_log_number);
 
+    // What its return paid of it is taken back in the accounting service.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+    pg_accounting_sync_exchange_changed($order_id);
+
     // ── Cancel the subscriptions the order started ─────────────────────
     // Before the payment is voided, so a slow payment service there cannot
     // keep the card from being let go. One that could not be cancelled (a
@@ -16511,6 +16529,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     }
 
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
+
+    // And sent there again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+    pg_accounting_sync_exchange_changed($order_id);
 
     $restored_commissions = pg_order_restore_commissions($order_id);
     $commission_line = pg_order_commission_restore_line(pg_order_log_number($cancelled_order), $restored_commissions['restored'], $restored_commissions['started']);

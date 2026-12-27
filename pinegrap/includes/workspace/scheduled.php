@@ -558,7 +558,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,7 +578,7 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'erp_invoice', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'memory_record', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
@@ -590,7 +590,7 @@ function ws_scheduled_record_types()
         // only a kind's card sets (`card`) is not offered either. The staff's note
         // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
+            return !in_array($field[0], array('answers', 'images', 'image_alts', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values', 'record_files', 'page_picture'), true)
                 && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 
@@ -996,6 +996,7 @@ function ws_scheduled_fill($text, $context)
         return $text;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
     $row = $context['row'] ?? array();
     $names = function_exists('ws_recurrence_weekday_names') ? ws_recurrence_weekday_names() : array();
     $values = array(
@@ -1010,7 +1011,7 @@ function ws_scheduled_fill($text, $context)
         '{{source_result}}' => (string) ($context['source_result'] ?? ''),
         '{{newcomer}}'      => ((int) ($context['newcomer'] ?? 0) > 0) ? '<@user:' . (int) $context['newcomer'] . '>' : '',
         '{{newcomer_name}}' => ((int) ($context['newcomer'] ?? 0) > 0) ? ws_person_name((int) $context['newcomer']) : '',
-        '{{channel}}'       => ((int) ($context['join_channel_id'] ?? 0) > 0) ? '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . (int) $context['join_channel_id'] . "'") : '',
+        '{{channel}}'       => ws_channel_filled($context['viewer'] ?? null, (int) ($context['join_channel_id'] ?? 0)),
     );
 
     // An action started by an event: the record and what is known of it,
@@ -4528,10 +4529,11 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     if ($triggered && ((int) ($context['newcomer'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $fill['newcomer'] = (int) $context['newcomer'];
         $fill['join_channel_id'] = (int) ($context['join_channel_id'] ?? 0);
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => '{var:1} joined {var:2}', 'vars' => array(
-            ws_person_name($fill['newcomer']), '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . $fill['join_channel_id'] . "'")))));
+            ws_person_name($fill['newcomer']), ws_channel_filled($viewer, $fill['join_channel_id'])))));
     }
 
     if ($triggered && ((string) ($context['event'] ?? '') !== '')) {
@@ -5144,7 +5146,8 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
             if (!$sent['ok']) {
-                return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+                return $fail(lang(array('string' => 'Could not write in {var:1}: {var:2}', 'vars' => array(ws_channel_said($viewer, $channel), $sent['error']))));
             }
 
             // A tag in it asks as in the flow owner's own message; the
@@ -6218,7 +6221,7 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
             'action' => (string) $action['action'],
             'id'     => $id,
             'fields' => (array) $action['fields'],
-        )), (int) $viewer['id'], (int) $channel_id);
+        )), (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
     }
 
     $record = empty($input['same']) ? null : ws_change_record($type, $id);
@@ -6292,7 +6295,7 @@ function ws_scheduled_change($viewer, $row, $action)
         'action' => (string) $action['action'],
         'id'     => (int) $action['id'],
         'fields' => (array) $action['fields'],
-    )), (int) $viewer['id'], (int) $row['channel_id']);
+    )), (int) $viewer['id'], (int) $row['channel_id'], 0, false, false, array(), null, array(), true);
 
     $held = $input['ok'] ? '' : ws_scheduled_change_held($viewer, (int) $row['channel_id'], $action, $input);
 
@@ -6343,11 +6346,13 @@ function ws_scheduled_change($viewer, $row, $action)
     $name = ws_change_record_name($type, $record);
     $lines = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
     foreach ($change['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
 
         if ($field !== null) {
-            $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
+            $lines[] = $field[2] . ': “' . implode('” → “', ws_change_pair_said($type, $field, $item, 120)) . '”';
         }
     }
 

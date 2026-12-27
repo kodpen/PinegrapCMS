@@ -7,6 +7,8 @@ description: Staff record a return request on the panel (add_return.php, source 
 - `add_return.php?order_id=` (gate as `view_return.php`: `validate_user()`, `validate_ecommerce_access()`, `ECOMMERCE`). For a customer who asked by phone, e-mail or in the shop.
 - Entry points: the order screen's Returns card (`pg_returns_panel_card()`), drawn also for an order without returns when `pg_return_recordable()` (complete/exported, something left on a line; counter-sale-returns.md); and **Record a Return** in the `view_returns.php` toolbar, which opens an order number step (`orders.order_number`, then the id; `#` and spaces allowed, `pg_return_order_number_input()`; a cart is refused there).
 
+- An assistant's card: `../workspace/assistant-chain-return-open-label.md` (`pg_return_staff_asked()`).
+
 ## What does the form hold?
 - One delivery at a time (`pg_return_staff_deliveries()`: only deliveries with something left; a toolbar select switches when there are several; an unknown `ship_to_id` falls back to the first). Labelled by the recipient's name, else `ship_tos.ship_to_name`, else "Delivery N"; a name two deliveries share gets the number too.
 - A box per line named `qty_<order item id>` (`pg_return_staff_quantities()`): liveform refills flat names, never `qty[<id>]`.
@@ -30,4 +32,4 @@ description: Staff record a return request on the panel (add_return.php, source 
 - `remove_form()` comes before every redirect but the one back to the form, and before "Record not found.": a customer's words never refill another order's form.
 
 ## Tests?
-- `tests/returns_staff_request_test.php` (helpers, the check's use of the rule, wrapper and screen source order), the card in `tests/returns_test.php`. Sandbox (one and two deliveries, late, unsent, undated, double click, refill, mail on/off/failed, busy lock, gate): PR #1616 body.
+- `tests/returns_staff_request_test.php`, the card in `tests/returns_test.php`. Sandbox: PR #1616 body.

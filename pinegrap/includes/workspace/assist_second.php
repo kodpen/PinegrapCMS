@@ -405,13 +405,14 @@ function ws_assist_second_name($assistant)
  * person may not use or that is switched off, one not allowed in the
  * report channel, or one the site sends nothing to; '' when they may.
  *
+ * @param array $viewer
  * @param array $config     ws_step_assist_normalize()
  * @param array $assistants ws_step_assist_assistants()
  * @param array $channel    the report channel
  * @param string|null $type a list's kind of record
  * @return string
  */
-function ws_assist_second_refusal($config, $assistants, $channel, $type)
+function ws_assist_second_refusal($viewer, $config, $assistants, $channel, $type)
 {
     foreach (array($config['fallback']['assistant'], $config['second']['assistant']) as $key) {
         if ($key === '') {
@@ -423,7 +424,8 @@ function ws_assist_second_refusal($config, $assistants, $channel, $type)
         }
 
         $model = (strpos($key, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($key)) : null;
-        $refusal = ws_step_assist_channel_refusal((string) $assistants[$key]['name'], (string) $channel['name'], ws_step_assist_channel_allowed($key, $model, $channel));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        $refusal = ws_step_assist_channel_refusal((string) $assistants[$key]['name'], ws_channel_said($viewer, $channel), ws_step_assist_channel_allowed($key, $model, $channel));
         $refusal = ($refusal !== '') ? $refusal : ws_assist_site_outside_refusal(ws_assist_site_settings(), $key, (string) $assistants[$key]['name'], $type);
 
         if ($refusal !== '') {
@@ -493,11 +495,12 @@ function ws_assist_fallback_run($job, $now)
     // One that may no longer be asked there is not tried again; the job
     // goes on waiting for the first.
     if (!$channel || !ws_step_assist_channel_allowed($to, $model, $channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $config['passed']['refused'] = 1;
         ws_assist_config_change((int) $job['id'], function ($now_kept) use ($config) {
             return array('passed' => $config['passed']) + $now_kept;
         });
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'fallback', 'error' => ws_step_assist_channel_refusal($config['passed']['to_name'], $channel ? (string) $channel['name'] : '?', false)));
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'fallback', 'error' => ws_step_assist_channel_refusal($config['passed']['to_name'], ws_channel_said(ws_ai_viewer((int) $job['actor_id']), $channel), false)));
 
         return false;
     }
@@ -590,6 +593,7 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
     $proposals = array();
     $seen = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
     foreach (empty($ids) ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
         $type = ws_assist_item_type((string) $change['record_type']);
@@ -605,13 +609,18 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
             $fields = ws_ai_record_present($actor, $type, (int) $change['record_id']);
 
             if (empty($fields['error'])) {
-                $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_assist_fields_text(ws_ai_money_record($type, $fields)['fields'] ?? array()));
+                $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_ai_record_text($type, $fields));
             }
         }
 
         $fields = json_decode((string) $change['fields'], true);
         $proposals[] = array('id' => (int) $change['id'], 'type' => (string) $change['record_type'], 'action' => (string) $change['action'],
             'record_id' => (int) $change['record_id'], 'fields' => is_array($fields) ? ws_ai_money_card((string) $change['record_type'], $fields) : array(), 'reason' => (string) $change['reason']);
+    }
+
+    // Said once, after the last record.
+    if ($records) {
+        $records[] = ws_ai_record_note('', 0, false, array());
     }
 
     return array('ok' => true, 'error' => '', 'records' => array_keys($seen), 'text' => ws_assist_second_handover_text(array(
@@ -840,9 +849,10 @@ function ws_assist_second_failed($row, $reason)
     }
 
     $verdicts = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach ((array) ws_assist_second_ids((string) $row['note_text']) as $id) {
-        $verdicts[$id] = array('ok' => false, 'reason' => mb_substr(lang(array('string' => 'The second assistant could not look: {var:1}', 'vars' => (string) $reason)), 0, WS_ASSIST_SECOND_REASON_MAX));
+        $verdicts[$id] = array('ok' => false, 'reason' => ws_fail_short(lang(array('string' => 'The second assistant could not look: {var:1}', 'vars' => (string) $reason)), WS_ASSIST_SECOND_REASON_MAX));
     }
 
     ws_assist_second_keep($row, $verdicts);

@@ -842,6 +842,8 @@ if (!$_POST) {
 
     if ($edit_user_sessions) {
 
+        pg_widget_load('account');
+
         foreach ($edit_user_sessions as $edit_user_session) {
 
             $edit_user_sessions_count++;

@@ -352,9 +352,12 @@ function pg_select_page_options($page_id = '', $page_type = '')
 {
     global $user;
     $folders_that_user_has_access_to = array();
+    $judged = array();
     // if user is a basic user, then get folders that user has access to
     if (isset($user['role']) && $user['role'] == 3) {
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+        // A draft is offered to who may edit the folder it is published to.
+        $judged = pg_page_draft_judged_folders();
     }
     // A posted value can be anything; only a whole id is kept.
     $keep_id = is_scalar($page_id) ? (int) $page_id : 0;
@@ -363,7 +366,7 @@ function pg_select_page_options($page_id = '', $page_type = '')
     $options = array();
     foreach (pg_select_page_rows($page_type) as $page) {
         // if user has access to folder that page is in, then output option
-        if (check_folder_access_in_array($page['folder_id'], $folders_that_user_has_access_to) != true) {
+        if (check_folder_access_in_array($judged[(int) $page['id']] ?? $page['folder_id'], $folders_that_user_has_access_to) != true) {
             continue;
         }
         $kept = ((int) $page['id'] === $keep_id);
@@ -1445,7 +1448,8 @@ function get_forgot_password_screen()
     } else {
         // A site built in the visual page editor keeps this form on the page
         // that carries the forgot password widget. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('forgot password') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('forgot password');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -1476,7 +1480,8 @@ function get_login_screen()
         // that carries the login widget, so the control panel sends its
         // visitors there too, and after the sign-in they come back to the
         // screen they asked for. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('login') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('login');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();

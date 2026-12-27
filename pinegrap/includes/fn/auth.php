@@ -1460,6 +1460,7 @@ function pg_account_only_this_device($devices, $current_selector)
 // CSRF token and re-enforces the only-way-in guard server-side.
 function pg_account_security_section()
 {
+    pg_widget_load('account');
     $user_id = (int) ($_SESSION['sessionuserid'] ?? 0);
     if ($user_id <= 0) {
         return '';
@@ -4646,6 +4647,7 @@ function pg_form_captcha_issue($answer, $form = '')
     $pending[$key] = array('answer' => (int) $answer, 'issued' => $now, 'form' => (string) $form);
 
     $_SESSION['software']['form_captcha'] = $pending;
+    pg_captcha_questions($key);
 
     // The question is this visitor's: the page that prints it is never kept,
     // though the session that holds it stays anonymous until a form is sent
@@ -4655,6 +4657,73 @@ function pg_form_captcha_issue($answer, $form = '')
     }
 
     return $key;
+}
+
+/**
+ * The questions this request issued: with a key, notes it, and with $drawn how
+ * get_captcha_fields() printed it (html, form, answer_id). A question that was
+ * only issued stays null: nobody knows how it stands in the page.
+ *
+ * @param string|null $key
+ * @param array|null  $drawn
+ * @return array key => array|null
+ */
+function pg_captcha_questions($key = null, $drawn = null)
+{
+    static $questions = array();
+
+    if ($key !== null) {
+        $questions[$key] = $drawn;
+    }
+
+    return $questions;
+}
+
+/**
+ * A new question for a form: its words, the key the session keeps the answer
+ * under and the fake answer for the hidden field.
+ *
+ * @param string $form liveform "name/index"
+ * @return array question, key, fake
+ */
+function pg_captcha_question_new($form)
+{
+    $first_number = rand(0, 9);
+    $second_number = rand(0, 9);
+
+    return array(
+        'question' => lang(array('string' => 'What is {var:1} + {var:2} ?', 'vars' => array($first_number, $second_number))),
+        'key' => pg_form_captcha_issue($first_number + $second_number, $form),
+        'fake' => (string) get_fake_captcha_answer($first_number + $second_number),
+    );
+}
+
+/**
+ * Whether a question this session was given can still be answered for as long
+ * as the values of a form count ($left seconds). Pure.
+ *
+ * @param mixed $pending $_SESSION['software']['form_captcha']
+ * @param mixed $key
+ * @param int   $now
+ * @param int   $left
+ * @return bool
+ */
+function pg_form_captcha_held($pending, $key, $now, $left = 600)
+{
+    return is_string($key) && is_array($pending) && isset($pending[$key]['issued'])
+        && ((int) $pending[$key]['issued'] + 3600 - (int) $left >= (int) $now);
+}
+
+/**
+ * Whether this visitor is asked the built-in question: the CAPTCHA is on, no
+ * provider takes its place and the visitor is not staff.
+ *
+ * @return bool
+ */
+function pg_captcha_question_asked()
+{
+    return defined('CAPTCHA') && CAPTCHA && !pg_user_has_panel_access()
+        && !(function_exists('pg_captcha_active') && is_array(pg_captcha_active()));
 }
 
 /**
@@ -4716,6 +4785,61 @@ function pg_user_has_panel_access()
     return function_exists('waf_user_is_staff') && waf_user_is_staff();
 }
 
+/**
+ * The built-in question as it stands in a form: its hidden fields, the line
+ * above it, the words as the label of the answer box, and the box.
+ *
+ * @param string $hidden
+ * @param string $answer_id
+ * @param string $words HTML
+ * @param string $box
+ * @param string $label more attributes of the label, a space before each
+ * @return string
+ */
+function pg_captcha_question_html($hidden, $answer_id, $words, $box, $label = '')
+{
+    return $hidden . '<div class="software_captcha_label" style="font-weight: bold; margin-bottom: .5em">' . lang('To prevent spam, please tell us') . ':</div>'
+        . '<label class="software_captcha_question" for="' . h($answer_id) . '"' . $label . '>' . $words . '</label>' . $box;
+}
+
+// The box the built-in question is answered in.
+function pg_captcha_answer_box($liveform, $answer_id)
+{
+    return $liveform->output_field(array(
+                        'type' => 'number',
+                        'name' => 'captcha_submitted_answer',
+                        'id' => $answer_id,
+                        'maxlength' => '2',
+                        'size' => '2',
+                        'required' => 'true',
+                        'min' => '0',
+                        'max' => '18',
+                        'class' => 'software_input_text software_captcha_answer'
+                    ));
+}
+
+/**
+ * The place of a question in a page the page cache keeps: the same block
+ * without a question, which assets/js/pg_form_values.js puts in when the form
+ * is touched. The box is read-only until then, as a disabled one takes no
+ * touch. A browser without scripts reads that the question comes after the
+ * button: the page is then drawn afresh with one.
+ *
+ * @param array $drawn pg_captcha_questions()
+ * @return string
+ */
+function pg_captcha_place_html(array $drawn)
+{
+    return pg_captcha_question_html(
+        '<input type="hidden" name="captcha_correct_answer" value="" autocomplete="off"><input type="hidden" name="captcha_validation" value="" autocomplete="off">',
+        $drawn['answer_id'],
+        ' <span class="pg-captcha-place">' . h(lang('The question appears when you start filling in the form.')) . '</span>'
+            . '<noscript><style>.pg-captcha-place{display:none}</style>' . h(lang('The question comes after you press the button.')) . '</noscript>',
+        str_replace('<input ', '<input readonly autocomplete="off" ', pg_captcha_answer_box($drawn['form'], $drawn['answer_id'])),
+        ' data-pg-captcha')
+        . ' <span role="status" data-pg-captcha-changed="' . h(lang('The question has changed. Please answer the new one.')) . '"></span>';
+}
+
 function get_captcha_fields($liveform)
 {
     // How many CAPTCHAs this request has printed (pg_captcha_answer_id()).
@@ -4746,13 +4870,11 @@ function get_captcha_fields($liveform)
             </div>';
     // Everyone but staff answers the question (pg_user_has_panel_access()).
     } else if (!pg_user_has_panel_access()) {
-        // randomly generate the numbers to add and the question to be asked
-        $first_number = rand(0, 9);
-        $second_number = rand(0, 9);
+        $captcha_question = pg_captcha_question_new($liveform->form . '/' . $liveform->index);
         // The hidden field carries only the key the session stores the answer under.
-        $liveform->assign_field_value('captcha_validation', pg_form_captcha_issue($first_number + $second_number, $liveform->form . '/' . $liveform->index));
+        $liveform->assign_field_value('captcha_validation', $captcha_question['key']);
         // store incorrect, fake answer in hidden form field
-        $liveform->assign_field_value('captcha_correct_answer', get_fake_captcha_answer($first_number + $second_number));
+        $liveform->assign_field_value('captcha_correct_answer', $captcha_question['fake']);
         // set the value for the submitted answer field to blank
         $liveform->assign_field_value('captcha_submitted_answer', '');
         // The body field is a honeypot field which we will use to determine if the submitter is a bot.
@@ -4761,8 +4883,19 @@ function get_captcha_fields($liveform)
         // classic themes style (input#captcha_submitted_answer); a second
         // CAPTCHA on the same page numbers its own.
         $answer_id = pg_captcha_answer_id(++$captcha_count);
-        $captcha_label_box = '<div class="software_captcha_label" style="font-weight: bold; margin-bottom: .5em">' . lang('To prevent spam, please tell us') . ':</div>';
-        $captcha_question_box = '<label class="software_captcha_question" for="' . h($answer_id) . '"> ' . lang(array('string' => 'What is {var:1} + {var:2} ?', 'vars' => array($first_number, $second_number))) . '</label>';
+        $captcha_block = pg_captcha_question_html(
+            $liveform->output_field(array(
+                        'type' => 'hidden',
+                        'name' => 'captcha_correct_answer'
+                    )) . '
+
+                ' . $liveform->output_field(array(
+                        'type' => 'hidden',
+                        'name' => 'captcha_validation'
+                    )),
+            $answer_id, ' ' . $captcha_question['question'], pg_captcha_answer_box($liveform, $answer_id));
+        // A page the page cache keeps shows the question's place instead.
+        pg_captcha_questions($captcha_question['key'], array('html' => $captcha_block, 'form' => $liveform, 'answer_id' => $answer_id));
         $output_captcha_fields = '<div class="captcha">
 
                 <div style="display: none">' . $liveform->output_field(array(
@@ -4773,25 +4906,7 @@ function get_captcha_fields($liveform)
                         'class' => 'software_textarea'
                     )) . '</div>
 
-                ' . $liveform->output_field(array(
-                        'type' => 'hidden',
-                        'name' => 'captcha_correct_answer'
-                    )) . '
-
-                ' . $liveform->output_field(array(
-                        'type' => 'hidden',
-                        'name' => 'captcha_validation'
-                    )) . $captcha_label_box . $captcha_question_box . $liveform->output_field(array(
-                        'type' => 'number',
-                        'name' => 'captcha_submitted_answer',
-                        'id' => $answer_id,
-                        'maxlength' => '2',
-                        'size' => '2',
-                        'required' => 'true',
-                        'min' => '0',
-                        'max' => '18',
-                        'class' => 'software_input_text software_captcha_answer'
-                    )) . '
+                ' . $captcha_block . '
 
             </div>';
     }

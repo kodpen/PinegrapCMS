@@ -474,7 +474,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         respond(array('status' => 'error', 'message' => lang('Page not found.')));
     }
 
-    if (pg_explorer_folder_visible($usage_page['page_folder'], $folders_that_user_has_access_to) == false) {
+    if (pg_explorer_folder_visible(pg_page_judged_folder($usage_page['page_id'], $usage_page['page_folder']), $folders_that_user_has_access_to) == false) {
         log_activity(lang('access denied to page usage because user does not have access to page'), $_SESSION['sessionusername']);
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }

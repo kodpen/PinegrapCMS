@@ -56,6 +56,22 @@ $home_currency = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+    // A test and a first read download into one file a feed, so they run one
+    // at a time.
+    $feed_read = function ($id, $read) {
+        $lock = 'pg_supplier_feed_read_' . md5(DB_DATABASE . '@' . DB_HOST) . '_' . (int) $id;
+
+        if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+            return array('ok' => false, 'error' => lang('This feed is being read already. Try again in a moment.'));
+        }
+
+        $answer = $read();
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+        return $answer;
+    };
 
     if (($feed !== null) && isset($_POST['submit_delete'])) {
         pg_supplier_feed_delete($feed_id);
@@ -89,6 +105,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($feed_self . '?id=' . $feed_id);
         }
 
+        // The browser's other requests do not wait for the supplier.
+        $feed_session = pg_session_release();
         $pull = pg_supplier_feed_pull_now($feed);
         $run = $pull['run'];
         log_activity('supplier feed "' . $feed['name'] . '" was pulled by hand');
@@ -105,14 +123,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $liveform->add_error(h(lang('The feed is off. Save its fields to switch it on.')));
         }
 
+        pg_session_settle($feed_session);
         go($feed_self . '?id=' . $feed_id);
     }
 
     if (($feed !== null) && isset($_POST['test_pull'])) {
         // Drawn on this answer, not kept: a test pull writes nothing.
+        // The browser's other requests do not wait for the supplier; the
+        // screen is drawn with the session open again.
+        $feed_session = pg_session_release();
         $feed_test = $feed_mapping['confirmed']
-            ? pg_supplier_feed_test_pull($feed)
+            ? $feed_read($feed_id, function () use ($feed) {
+                return pg_supplier_feed_test_pull($feed);
+            })
             : array('ok' => false, 'error' => lang('Save the fields first, then try a test pull.'));
+        pg_session_settle($feed_session);
+        pg_session_install_open();
 
         if (!$feed_test['ok']) {
             $liveform->add_error(h($feed_test['error']));
@@ -195,7 +221,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (isset($_POST['read_feed']) || $read_again) {
                 $saved = pg_supplier_feed_get($saved_id);
-                $read = pg_supplier_feed_first_read($saved, $path_changed ? $posted_path : (($feed_mapping['record_path'] !== '') ? $feed_mapping['record_path'] : null), $posted_set);
+                $read_path = $path_changed ? $posted_path : (($feed_mapping['record_path'] !== '') ? $feed_mapping['record_path'] : null);
+                $feed_session = pg_session_release();
+                $read = $feed_read($saved_id, function () use ($saved, $read_path, $posted_set) {
+                    return pg_supplier_feed_first_read($saved, $read_path, $posted_set);
+                });
+                // Read again: the feed may have been switched on or off meanwhile.
+                $saved = pg_supplier_feed_get($saved_id) ?? $saved;
 
                 if ($read['ok']) {
                     // New fields wait for a person's Save before a pull uses them.
@@ -207,6 +239,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $liveform->assign_field_value('encoding', $posted_set);
                     $liveform->add_error(h($read['error']));
                 }
+
+                pg_session_settle($feed_session);
             } else {
                 $liveform->add_notice(h(lang('The supplier feed was saved.')));
             }

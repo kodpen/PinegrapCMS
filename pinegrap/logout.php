@@ -95,7 +95,7 @@ if (($_REQUEST['send_to'] ?? '') != '') {
     // here from a page in another language (pg_lang), the redirect gets that
     // language's directory (pg_tr_redirect_hook(), set up by init.php). A
     // visitor kept off the site's pages (maintenance mode) stays here.
-    $pg_logout_page = (function_exists('pg_sw_page_type_widget_url') && !pg_page_type_screen_kept_to_panel()) ? pg_sw_page_type_widget_url('logout') : '';
+    $pg_logout_page = !pg_page_type_screen_kept_to_panel() ? pg_sw_page_type_widget_url('logout') : '';
     if ($pg_logout_page !== '') {
         header('Location: ' . URL_SCHEME . HOSTNAME . $pg_logout_page . '?logged_out=true');
         exit();

@@ -176,7 +176,7 @@ function test_search_shared_kinds_scope()
 
 	// What asks the database is read from source.
 	$source = pg_test_function_source('ws_record_search_scope');
-	pg_assert_contains("\$folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by folder, none binned');
+	pg_assert_contains("pg_page_judged_folder_sql(\$reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) \$reader['id'])) : '') . pg_designer_not_binned_sql('page.page_folder')", $source, 'pages by the folder that judges them, none binned');
 	pg_assert_contains("\$folder('files.folder') . pg_designer_not_binned_sql('files.folder')", $source, 'files by folder, none binned');
 	pg_assert_contains("(\$role > 1) ? ' AND files.design = 0'", $source, 'design files for designers');
 	pg_assert_contains("waf_table_has_column('files', 'erp_doc_type')", $source, 'ERP column guarded');
@@ -199,6 +199,8 @@ function test_search_shared_kinds_both_boxes_read_the_list()
 	$workspace = pg_test_function_source('ws_ref_search');
 
 	pg_assert_contains('pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader)', $panel, 'the panel');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', $workspace, 'the Workspace');
+	$workspace .= pg_test_function_source('ws_ref_search_where');
 	pg_assert_contains('ws_record_search_scope($type, $viewer)', $workspace, 'the Workspace');
 	pg_assert_contains('ws_record_search_where($type, $query,', $workspace, 'the Workspace');
 

@@ -152,11 +152,39 @@ function erp_api_profit_sent_again_present($order)
 }
 
 /**
- * @param array $report  erp_profit_report()
- * @param int   $limit   How many product, account and sent-again order rows to list
+ * The products of the profit report, all of them, highest first by a figure;
+ * equal ones stay in the report's order. Pure.
+ *
+ * @param array  $products erp_profit_report()'s
+ * @param string $sort     profit (the report's own order), revenue or quantity
  * @return array
  */
-function erp_api_profit_report_present($report, $limit)
+function erp_api_profit_products_sorted($products, $sort)
+{
+    $products = array_values((array) $products);
+
+    if (!in_array($sort, array('revenue', 'quantity'), true)) {
+        return $products;
+    }
+
+    $places = array_keys($products);
+
+    usort($places, function ($a, $b) use ($products, $sort) {
+        return ($products[$b][$sort] <=> $products[$a][$sort]) ?: ($a <=> $b);
+    });
+
+    return array_map(function ($place) use ($products) {
+        return $products[$place];
+    }, $places);
+}
+
+/**
+ * @param array  $report  erp_profit_report()
+ * @param int    $limit   How many product, account and sent-again order rows to list
+ * @param string $sort    erp_api_profit_products_sorted()
+ * @return array
+ */
+function erp_api_profit_report_present($report, $limit, $sort = 'profit')
 {
     return array(
         'from' => (string) $report['from'],
@@ -164,7 +192,7 @@ function erp_api_profit_report_present($report, $limit)
         'currency' => erp_base_currency(),
         'totals' => erp_api_profit_figures_present($report['totals']),
         'months' => array_values(array_map('erp_api_profit_month_present', array_keys($report['months']), array_values($report['months']))),
-        'products' => array_values(array_map('erp_api_profit_product_present', array_slice($report['products'], 0, $limit))),
+        'products' => array_values(array_map('erp_api_profit_product_present', array_slice(erp_api_profit_products_sorted($report['products'], $sort), 0, $limit))),
         'products_count' => count($report['products']),
         'accounts' => array_values(array_map('erp_api_profit_account_present', array_slice($report['accounts'], 0, $limit))),
         'accounts_count' => count($report['accounts']),
@@ -286,7 +314,7 @@ function erp_api_reports_profit($params)
     // each time.
     $report = erp_profit_report($period['from'], $period['to'], array('orders' => !empty($params['orders'])));
 
-    api_ok(erp_api_profit_report_present($report, $limit));
+    api_ok(erp_api_profit_report_present($report, $limit, (string) ($params['sort'] ?? 'profit')));
 }
 
 /* ---------------------------------------------------------------------------

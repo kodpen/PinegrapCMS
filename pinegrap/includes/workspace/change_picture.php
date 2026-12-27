@@ -675,6 +675,13 @@ function ws_cp_thumb($name)
  */
 function ws_cp_rows($row, $field, $item, $action)
 {
+    // The texts of a product's pictures stand beside them.
+    if ($field[0] === 'image_alts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
+        return ws_pt_rows($item, $action);
+    }
+
     if (!in_array($field[0], ws_cp_types(), true)) {
         return null;
     }
@@ -747,6 +754,26 @@ function ws_cp_row($name, $label, $from, $to)
         'html'     => '',
         'pictures' => array('from' => $from, 'to' => $to),
     );
+}
+
+/**
+ * What a card's rows say the press does beside setting a file, for a place
+ * that shows the pictures without those rows (assist_card.php). Pure.
+ *
+ * @param array|null $entry ws_changes_map()'s entry
+ * @return string[]
+ */
+function ws_cp_told($entry)
+{
+    $told = array();
+
+    foreach ((array) ($entry['fields'] ?? array()) as $field) {
+        if (in_array($field['name'] ?? '', array('old_file', 'old_tags', 'share_after', 'file_closed'), true)) {
+            $told[] = (string) $field['to'];
+        }
+    }
+
+    return $told;
 }
 
 /**

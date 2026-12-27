@@ -155,7 +155,9 @@ function workspace_ai_money_routes()
 	}
 
 	foreach (ws_report_ai_catalogue() as $key => $report) {
-		if (isset($routes[$report['route']])) {
+		// products_sold names the route it shares its right with and answers its
+		// own shape (ws_report_ai_products_present()), told below.
+		if (($key !== 'products_sold') && isset($routes[$report['route']])) {
 			$out[] = array('report:' . $key, $routes[$report['route']]);
 		}
 	}
@@ -184,16 +186,29 @@ function test_workspace_ai_money_no_reading_tool_gives_a_bare_amount()
 	pg_assert_true($bare_before > 300, 'and the walk sees the amounts of the routes: ' . $bare_before);
 }
 
+// The products sold: revenue as text, units as a number.
+function test_workspace_ai_money_products_sold()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_products.php');
+
+	$body = ws_report_ai_products_present(array(array('id' => '7', 'name' => 'Mug', 'units' => '19', 'revenue' => '122970')), array('products' => '1', 'units' => '19', 'revenue' => '122970'), 'units', 20);
+	$told = workspace_ai_money_told($body, 'report:products_sold');
+
+	pg_assert_same(array(), workspace_ai_money_bare($told, 'report:products_sold'));
+	pg_assert_true(is_string($told['revenue']) && is_string($told['products'][0]['revenue']), 'revenue is text');
+	pg_assert_same(19, $told['products'][0]['units'], 'units stay a number');
+}
+
 // A name an API answer writes with api_money() is one the tools know, also
 // where the name does not say money ("in", "open", "position").
 function test_workspace_ai_money_knows_the_names_the_api_writes_as_money()
 {
 	// Answers no reading tool reads: late fees, transfers, repricing, price
 	// history, a counter sale's cash, a reconciliation letter, the shipping
-	// methods of a visitor's cart.
+	// methods of a visitor's cart, what their checkout charges.
 	$unread = array('cash_to_take', 'average', 'fee', 'uncharged_total', 'unallocated_off', 'own_debt_off', 'amount_received', 'amount_base_received', 'from_balance', 'to_balance',
 		'previous', 'own_price', 'old_price', 'new_price', 'list_price', 'net_price', 'floor', 'buybox_price', 'held_before', 'held_after', 'payment', 'owed', 'owed_fc',
-		'original_cost');
+		'original_cost', 'card_surcharge', 'total_with_card', 'store_credit');
 	$names = ws_ai_money_names();
 	$found = 0;
 

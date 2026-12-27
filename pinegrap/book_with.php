@@ -18,6 +18,7 @@
  */
 
 include('init.php');
+pg_widget_load('booking');
 
 foreach (pg_booking_link_page_headers() as $bw_header) {
     header($bw_header);

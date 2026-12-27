@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+pg_widget_load('account');
 
 // if user is not logged in, send user to registration entrance screen to login or register
 if (pg_session_signed_in() == false) {

@@ -368,6 +368,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
+            // A product still to be made is named by its own Product ID, as
+            // "See the difference" names it: it has no record to read it from.
+            $named = ($seen && ($type === 'product_new')) ? array_column((array) ($entry['fields'] ?? array()), 'to', 'name') : array();
+            $row['title'] = ((string) ($named['name'] ?? '') !== '') ? (string) $named['name'] : $row['title'];
+
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
                 $row['title'] = ws_assist_tr_card_title($title, $change);
@@ -606,6 +611,18 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['approvals'];
     }
 
+    // Pressed once and left waiting, as a picture of it could not be put.
+    if (($status === 'pending') && $sees && ((string) ($change['error'] ?? '') !== '')) {
+        $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+    }
+
+    // What the press does beside: an upload it deletes for good, who does
+    // not see the new file.
+    if ($pending && $sees) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+        $row['line'] = implode(' · ', array_filter(array_merge(array((string) $row['line']), ws_cp_told($entry)), 'strlen'));
+    }
+
     // A step of a chain is applied with the others, never on its own.
     if ($pending && !empty($entry['chain'])) {
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['blocked'];
@@ -667,7 +684,8 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['line'] = lang(array('string' => 'Applied · approved by {var:1}', 'vars' => $by));
         }
 
-        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array()));
+        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array(),
+            !empty($entry['found']['owed']) ? array((string) $entry['found']['line']) : array()));
 
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
@@ -872,7 +890,7 @@ function ws_assist_card_row_html($row, $pill)
     return '<div class="pg-card-inner-row ws-assist-row' . (!empty($row['for_good']) ? ' ws-assist-row-long' : '') . '" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['choices_html'] ?? '')
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['pictures_html'] ?? '') . ($row['choices_html'] ?? '')
         . (!empty($row['for_good']) ? '<span class="pg-text-meta">' . h($row['for_good']['help']) . '</span>' : '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
@@ -948,6 +966,23 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }
 
     $made = $made ? ws_assist_made_rows($viewer, $made) : array();
+    $pictures = array();
+    $holders = array();
+
+    // The proposals of a kind that takes a picture (assist_picture_card.php).
+    foreach ($proposed as $list) {
+        foreach ($list as $change) {
+            if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group'), true)) {
+                $holders[] = (int) $change['id'];
+            }
+        }
+    }
+
+    if ($holders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
+        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, action, fields
+            FROM ws_ai_changes WHERE id IN (" . implode(',', $holders) . ")")));
+    }
 
     foreach ($jobs as $job) {
         $message_id = (int) $job['message_id'];
@@ -972,12 +1007,27 @@ function ws_assist_cards_map($viewer, $ids, $changes)
                 }
             }
         }
+
+        // A failed job's line says the assistant's reason whole.
+        if ((string) $job['status'] === 'failed') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $job['error'] = ws_fail_job_said($job);
+        }
+
         $card = ws_assist_card_data($job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array(), $entries, $reader, $now);
         // The hand-over and the second pair of eyes (assist_second.php).
         $card = ws_assist_second_card($card, $job);
         // Each record's checks of the instruction (assist_record_new.php).
         $card = function_exists('ws_assist_checks_card') ? ws_assist_checks_card($card, $job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array()) : $card;
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
+
+        // The pictures a proposal puts, for a reader of its values.
+        foreach ($card['rows'] as $at => $row) {
+            if (isset($pictures[(int) $row['change']]) && empty($row['closed']) && empty($entries[(int) $row['change']]['hidden'])) {
+                $card['rows'][$at]['pictures_html'] = $pictures[(int) $row['change']];
+            }
+        }
+
         $config = json_decode((string) $job['config'], true);
 
         // A working card that shows no progress keeps to its line and Stop.

@@ -14,8 +14,8 @@
  * pg_form_data_part_sql(0).
  *
  * pg_bundle_order_part_forms() is the other side: what the sets of an order
- * still open ask as they are now, for both Express Orders. Loaded by its
- * callers.
+ * still open ask as they are now, for both carts and both Express Orders.
+ * Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -395,6 +395,8 @@ function pg_order_line_with_part_reviews(array $item, array $forms)
     $headed = function (array $review, $legend, $piece) {
         if ($legend !== '') {
             array_unshift($review['fields'], array('type' => 'information', 'information' => '<p><strong>' . h($legend) . '</strong></p>'));
+            // For a page that leaves the information fields out.
+            $review['heading'] = $legend;
         }
 
         return array('quantity_number' => $piece) + $review;
@@ -586,8 +588,57 @@ function pg_order_parts_unasked($order_id)
 }
 
 /**
- * The one line View Order says about them, while a line that holds such a
- * part still waits to be sent; '' for none.
+ * The lines of an order whose own product form has a required field without
+ * an answer: a payment that came back is never stopped for one, and an order
+ * of a marketplace or the API was not asked.
+ *
+ * @param int|string $order_id
+ * @return array order item id => list of "Product: Field" for the staff, plain
+ *               text
+ */
+function pg_order_lines_unasked($order_id)
+{
+    $lines = array();
+    $fields = array();
+    $answers = array();
+    $out = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.quantity, products.form_quantity_type, products.name AS code, " . pg_order_line_title_sql() . " AS short_description,
+            form_fields.id AS field_id, form_fields.name, form_fields.label, form_fields.type, form_fields.required
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        INNER JOIN form_fields ON (form_fields.product_id = products.id) AND (form_fields.form_type = 'product')
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (products.form = '1')
+            AND (form_fields.type != 'information')" . pg_order_item_active_sql('order_items') . "
+        ORDER BY order_items.id, form_fields.sort_order, form_fields.id") as $row) {
+        $lines[(int) $row['id']] = $row;
+        $fields[(int) $row['id']][(int) $row['field_id']] = array('id' => $row['field_id']) + $row;
+    }
+
+    if (!$lines) {
+        return array();
+    }
+
+    foreach ((array) db_items(
+        "SELECT order_item_id, quantity_number, form_field_id, name, data, file_id
+        FROM form_data
+        WHERE (order_item_id IN (" . implode(',', array_keys($lines)) . "))" . pg_form_data_part_sql(0)) as $answer) {
+        $answers[(int) $answer['order_item_id']][] = $answer;
+    }
+
+    foreach ($lines as $id => $line) {
+        foreach (pg_product_form_sold_missing($fields[$id], pg_product_form_pieces($line['form_quantity_type'], $line['quantity'], 0), $answers[$id] ?? array()) as $field) {
+            $out[$id][] = pg_order_part_name($line['short_description'], $line['code'], 'both') . ': ' . $field;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The one line View Order says about them and about the lines' own forms,
+ * while such a line still waits to be sent; '' for none.
  *
  * @param int|string $order_id
  * @param string     $status   orders.status
@@ -595,7 +646,17 @@ function pg_order_parts_unasked($order_id)
  */
 function pg_order_parts_unasked_html($order_id, $status)
 {
-    if (in_array((string) $status, array('incomplete', 'cancelled'), true) || !($unasked = pg_order_parts_unasked($order_id))) {
+    if (in_array((string) $status, array('incomplete', 'cancelled'), true)) {
+        return '';
+    }
+
+    $unasked = pg_order_parts_unasked($order_id);
+
+    foreach (pg_order_lines_unasked($order_id) as $order_item_id => $names) {
+        $unasked[$order_item_id] = array_merge($names, $unasked[$order_item_id] ?? array());
+    }
+
+    if (!$unasked) {
         return '';
     }
 
@@ -605,7 +666,7 @@ function pg_order_parts_unasked_html($order_id, $status)
 
     foreach ($unasked as $order_item_id => $parts) {
         if (($units[$order_item_id]['to_send'] ?? 0) > 0) {
-            $names += $parts;
+            $names = array_merge($names, array_values($parts));
         }
     }
 
@@ -616,7 +677,7 @@ function pg_order_parts_unasked_html($order_id, $status)
     return '<div class="alert theme-warning d-flex align-items-center gap-3 pg-print-none" role="alert" data-pg-parts-unasked>
                 <i class="bi bi-pencil-square" aria-hidden="true"></i>
                 <div class="flex-grow-1 text-break">'
-        . h(lang(array('string' => 'The buyer was not asked for the details of {var:1}. Ask for them before you prepare the order.', 'vars' => array(implode(', ', $names))))) . '</div>
+        . h(lang(array('string' => 'The buyer was not asked for the details of {var:1}. Ask for them before you prepare the order.', 'vars' => array(implode(', ', array_unique($names)))))) . '</div>
             </div>';
 }
 
@@ -690,7 +751,7 @@ function pg_bundle_part_forms_grouped(array $rows)
 }
 
 /**
- * The forms an Express Order asks on a line, each as a line of its own: the
+ * The forms a cart or an Express Order asks on a line, each as a line of its own: the
  * line itself when its product has a form, then its parts in the set's order.
  * A part's line has the part as product_id and part_product_id, its pieces
  * over the whole line as quantity, and never a submitted form to update: that
@@ -808,6 +869,7 @@ function pg_bundle_part_answers_gone_drop($order_id)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     list($joins, $where) = pg_bundle_part_asks_sql();
 
     foreach ((array) db_items(
@@ -823,6 +885,71 @@ function pg_bundle_part_answers_gone_drop($order_id)
         pg_pfu_remove_files_where($gone);
         db("DELETE FROM form_data WHERE " . $gone);
     }
+}
+
+/**
+ * The required fields the parts of an order's sets still leave empty, one
+ * entry a field and piece, as pg_product_form_cart_missing() gives the lines'
+ * own. Three queries more for any number of sets, none without one that asks.
+ *
+ * @param int|string $order_id
+ * @return array list of name (the field's control name), label ("Part: Field")
+ */
+function pg_bundle_order_parts_missing($order_id)
+{
+    $parts = pg_bundle_order_part_forms($order_id);
+
+    if (!$parts) {
+        return array();
+    }
+
+    $fields = pg_cart_form_fields(pg_bundle_part_form_products($parts));
+    $answers = array();
+    $missing = array();
+
+    foreach ((array) db_items(
+        "SELECT order_item_id, part_product_id, quantity_number, form_field_id, data, file_id
+        FROM form_data
+        WHERE (order_item_id IN (" . pg_cart_form_id_list(array_keys($parts)) . ")) AND (part_product_id > 0)") as $answer) {
+        $answers[(int) $answer['order_item_id']][(int) $answer['part_product_id']][] = $answer;
+    }
+
+    foreach ((array) db_items("SELECT id, quantity FROM order_items WHERE id IN (" . pg_cart_form_id_list(array_keys($parts)) . ") ORDER BY id") as $line) {
+        foreach (pg_bundle_line_forms($line, $parts[(int) $line['id']]) as $form) {
+            $asked = array_column($fields[$form['product_id']] ?? array(), null, 'id');
+            $pieces = pg_product_form_pieces($form['form_quantity_type'], $form['quantity'], 0);
+
+            foreach (pg_product_form_missing($asked, $pieces, $answers[(int) $line['id']][$form['product_id']] ?? array()) as $empty) {
+                $missing[] = array(
+                    'name' => 'order_item_' . (int) $line['id'] . '_quantity_number_' . $empty['piece'] . '_form_field_' . $empty['field_id'],
+                    'label' => pg_bundle_form_field($asked[$empty['field_id']], $form)['label'],
+                );
+            }
+        }
+    }
+
+    return $missing;
+}
+
+/**
+ * The one part's form a posted field belongs to on a line, null for a field
+ * no part of the line asks. Pure.
+ *
+ * @param array $line  id, quantity
+ * @param array $parts the line's rows of pg_bundle_order_part_forms()
+ * @param int   $product_id the product the field belongs to
+ * @return array|null a line of pg_bundle_line_forms(), `each` the pieces of
+ *                    the part in one set
+ */
+function pg_bundle_posted_part_form(array $line, array $parts, $product_id)
+{
+    if (((int) $product_id <= 0) || !isset($parts[(int) $product_id])) {
+        return null;
+    }
+
+    $part = $parts[(int) $product_id];
+
+    return array('each' => (int) $part['quantity']) + pg_bundle_line_forms(array('form' => 0) + $line, array($part))[0];
 }
 
 /**
@@ -914,4 +1041,30 @@ function pg_bundle_item_part_forms_html(array $item, $form_id)
     }
 
     return $html;
+}
+
+/**
+ * The same forms as the blocks the designed cart draws and gives its lists,
+ * each with a key of its own: a part's first piece has the number the line's own
+ * first piece has. A key of an own piece ends in 001 to 127 (pg_sw_list_cart_form_rows()).
+ *
+ * @param array $item item_id, quantity, part_forms
+ * @return array blocks of _pg_cart_item_form()
+ */
+function pg_bundle_item_part_form_blocks(array $item)
+{
+    $blocks = array();
+
+    foreach (pg_bundle_line_forms(array('form' => 0) + $item, $item['part_forms'] ?? array()) as $form) {
+        if ($form['quantity'] < 1) {
+            continue;
+        }
+
+        foreach (_pg_cart_item_form((int) $item['item_id'], $form['product_id'], pg_product_form_pieces($form['form_quantity_type'], $form['quantity'], 0),
+            $form['part_name'], $form['form_quantity_type'], $form['form_name']) as $block) {
+            $blocks[] = $block + array('key' => (int) $item['item_id'] . sprintf('%05d', count($blocks) + 1) . '900');
+        }
+    }
+
+    return $blocks;
 }

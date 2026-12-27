@@ -7,7 +7,9 @@
  * record's name and state, so an assistant took a figure that was missing
  * for one the record does not keep. The sentence names the tool that reads
  * the rest where the request has it (ai_reads.php, ai_module_reads.php).
- * Nothing is read or written here.
+ * The answers that are put together from the parts of a record (the text a
+ * turn of an assistant job starts from, the record route Claude reads) take
+ * an order's number and amounts from here too, by the same functions.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -61,6 +63,8 @@ function ws_ai_record_reads($row, $asker)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
     return array('read_site' => ws_ai_reads_offered($row, $asker), 'read_module' => ws_ai_module_reads_offered($row, $asker));
 }
 
@@ -100,4 +104,52 @@ function ws_ai_record_noted($present, $type, $id, $reads)
     }
 
     return $present + array('note' => ws_ai_record_note($type, $id, isset($present['fields']), $reads));
+}
+
+/**
+ * What read_record tells of an order beside its fields: the number its
+ * screens and e-mails show, and the amounts of its Payment card. Nothing for
+ * another record.
+ *
+ * @param array      $present a record read for the person who asks
+ *                            (ws_ai_record_present()), so its number may be told
+ * @param array|null $told ws_ai_money_record() of it, when read already
+ * @return array order_number (null for a cart) and amounts; an empty list for no order
+ */
+function ws_ai_record_order_told($present, $told = null)
+{
+    $tag = (string) ($present['tag'] ?? '');
+
+    if (isset($present['error']) || !preg_match('/^<#order:\d+>$/D', $tag)) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $numbered = ws_ai_record_numbered(array('order' => $tag), array('order' => true));
+
+    return array(
+        'order_number' => $numbered['order_number'] ?? null,
+        'amounts'      => array_diff_key($told ?? ws_ai_money_record('order', $present), $present),
+    );
+}
+
+/**
+ * A record's fields as the text of a job's turn holds them, one a line: the
+ * amounts written with their currency, an order's number first and its
+ * amounts last. The minor units beside an amount are left out: a turn's text
+ * holds what the record's screen shows.
+ *
+ * @param string $type    the kind asked for, or its tag
+ * @param array  $present ws_ai_record_present()
+ * @return string
+ */
+function ws_ai_record_text($type, $present)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $told = ws_ai_money_record($type, $present);
+    $order = ws_ai_record_order_told($present, $told);
+    $number = $order ? array('order_number' => $order['order_number'] ?? 'none, it is a cart') : array();
+
+    return ws_assist_fields_text($number + ($told['fields'] ?? array()) + array_filter($order['amounts'] ?? array(), 'is_string'));
 }

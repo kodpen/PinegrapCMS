@@ -10,7 +10,8 @@ description: Page Design Studio autosave: one browser entry per design, page and
 - A pending write is flushed before a save and before a tab switch (`_sdAutosaveFlush()`); the tab switch used to drop it.
 
 ## Who offers it back?
-- The "Unsaved work" prompt (`checkAutosaveRestore()`) only for a page never saved (the blank first tab of a new design, key `new:new1`), refusing entries older than 7 days.
+- The "Unsaved work" prompt (`checkAutosaveRestore()`) only for a page never saved (the blank first tab of a new design, key `new:new1`) and for a shared component opened on its own (`?component=`, tab key `c<id>`), refusing entries older than 7 days.
+- Both name what is open (`_sdAutosaveName()`): the design, or for a component opened on its own that component. The entry's `styleName` is always the design behind it (#21927).
 - For a saved page the History panel's Autosave rows, one a window, newest first, each saying "this window" or "another window, or before a reload" (`_readAutosavesAsSnapshots()` in `openSnapshotsPanel()`). Their Load and Delete, and a snapshot's Load, ask with `pgConfirm()`; a press in that question leaves the History panel open (`onOutside()`).
 
 ## When is an entry removed?
@@ -23,7 +24,7 @@ description: Page Design Studio autosave: one browser entry per design, page and
 - One warning per editor session that stays until closed: "Autosave is not working: this browser did not keep the changes (its storage for this site may be full). Save to keep them." Before, `_doAutosave()` swallowed the error; one browser held 68 entries filling 5.2 MB of its 5 MB, and no autosave fitted (#8998).
 
 ## What does a new design offer?
-- The newest entry of `new:new1`; the prompt names the time and design name and offers "No, Delete". Older ones are in History's Autosave rows of a new design's first tab.
+- The newest entry of `new:new1`; the prompt offers "No, Delete". Older ones are in History's Autosave rows of a new design's first tab.
 
 ## What does a save reply that is not JSON say?
 - A 200 that is not the editor's JSON is the token check's page or the sign-in page: the toast says the session may have ended or another user signed in, and to sign in again in another tab and save again, or reload and load the Autosave from History. "Publishing failed." stays for a JSON reply without a message.

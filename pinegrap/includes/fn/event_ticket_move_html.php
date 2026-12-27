@@ -47,6 +47,28 @@ function pg_event_ticket_move_button($order_item_id, $event_id, $status, array $
 }
 
 /**
+ * "Fewer pieces" beside it, on a line of an order that awaits its payment. A
+ * line that cannot take fewer for another reason keeps it: the page it opens
+ * says why (event_ticket_fewer.php).
+ *
+ * @param int    $order_item_id
+ * @param mixed  $event_id the line's
+ * @param mixed  $quantity the line's
+ * @param bool   $awaiting pg_order_awaiting_payment()
+ * @param string $name     the line's product, plain text
+ * @return string HTML, '' for a line without it
+ */
+function pg_event_ticket_fewer_button($order_item_id, $event_id, $quantity, $awaiting, $name)
+{
+    if (!defined('CALENDARS') || !CALENDARS || ((int) $event_id <= 0) || ((int) $quantity < 2) || !$awaiting) {
+        return '';
+    }
+
+    return '<a class="pg-button pg-button-quiet pg-button-sm pg-print-none mt-4 me-2" href="fewer_event_tickets.php?order_item_id=' . (int) $order_item_id . '&amp;send_to=' . urlencode(pg_send_to_url('')) . '"'
+        . ' aria-label="' . h(lang('Fewer pieces') . ': ' . $name) . '"><i class="bi bi-dash-circle" aria-hidden="true"></i>' . h(lang('Fewer pieces')) . '</a>';
+}
+
+/**
  * The window's frame and its script, once on a screen that has the button.
  *
  * @return string HTML
@@ -140,11 +162,13 @@ function pg_event_ticket_move_pick_html(array $line, array $user, $from, $now)
  * @param string $from
  * @param int    $limit
  * @param int    $now
+ * @param bool   $full  the dates without enough places too, which cannot be
+ *                      picked and say why
  * @return string HTML
  */
-function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit, $now)
+function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit, $now, $full = false)
 {
-    $found = pg_event_ticket_move_dates($line, $user, $from, $limit, $now);
+    $found = pg_event_ticket_move_dates($line, $user, $from, $limit, $now, $full);
     $time_format = pg_calendar_event_notice_time_format();
     $date_format = pg_sw_default_date_format('date');
     $html = '';
@@ -168,7 +192,9 @@ function pg_event_ticket_move_dates_html(array $line, array $user, $from, $limit
             : date($time_format, $start) . (($end > $start) ? ' – ' . trim(((date('Y-m-d', $end) !== $day) ? date($date_format, $end) : '') . ' ' . date($time_format, $end)) : '');
         $series = $many ? lang(array('string' => 'Every date until {var:1}', 'vars' => array(date($date_format, end($date['windows'])[0])))) : '';
         $spots = ($date['spots'] === null) ? '' : lang(array('string' => '{var:1} left', 'vars' => array(pg_format_number($date['spots'], 0))));
-        $html .= '<li class="pg-list-row pg-dc-row"><input type="radio" class="radio" name="pg_ticket_move_to" id="pg_tm_' . $i . '" value="' . $date['event_id'] . '-' . $date['number'] . '" data-tm-date>'
+        $words = array('full' => lang(array('string' => 'Full (no places left)', 'if_known' => true)) ?? lang('Full'), 'kind' => lang('Sold out for this kind'), 'few' => lang('Not enough left'));
+        $spots = ($date['full'] === '') ? $spots : $words[$date['full']] . (($date['full'] === 'few') ? ' · ' . $spots : '');
+        $html .= '<li class="pg-list-row pg-dc-row"><input type="radio" class="radio" name="pg_ticket_move_to" id="pg_tm_' . $i . '" value="' . $date['event_id'] . '-' . $date['number'] . '" data-tm-date' . (($date['full'] === '') ? '' : ' disabled') . '>'
             . '<label class="pg-list-row-main" for="pg_tm_' . $i . '"><span class="pg-list-row-title">' . h($hours) . '</span><span class="pg-list-row-text">'
             . h(implode(' · ', array_filter(array(pg_calendar_event_notice_line($event['name']), $series, trim(strip_tags((string) $event['location']))), 'strlen'))) . '</span></label>'
             . (($spots !== '') ? '<span class="pg-text-2 pg-tabular flex-shrink-0">' . h($spots) . '</span>' : '') . '</li>';

@@ -167,11 +167,13 @@ $import_choices = function ($type) {
     };
 
     if ($type === 'form') {
+        $judged = pg_page_draft_judged_folders();
+
         foreach ((array) db_items("SELECT custom_form_pages.page_id, custom_form_pages.form_name, page.page_name, page.page_folder
             FROM custom_form_pages
             JOIN page ON custom_form_pages.page_id = page.page_id
             ORDER BY custom_form_pages.form_name, page.page_name") as $row) {
-            if (!$hidden_folder($row['page_folder']) && check_edit_access($row['page_folder'])) {
+            if (!$hidden_folder($row['page_folder']) && check_edit_access($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
                 $form_name = (string) $row['form_name'];
                 $page_name = (string) $row['page_name'];
                 $choices[(string) (int) $row['page_id']] = (($form_name !== '') && ($form_name !== $page_name)) ? $form_name . ' (' . $page_name . ')' : $page_name;
@@ -647,6 +649,7 @@ if ($import === null) {
         $exempt = pg_import_writer_load('contact') ? pg_import_tax_exempt_contacts($import, 50) : array('total' => 0, 'gone' => 0, 'no_contact' => 0);
 
         if (($exempt['total'] > 0) || (($status !== 'undone') && ($exempt['gone'] + $exempt['no_contact'] > 0))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
             $names = '';
 
             foreach ($exempt['contacts'] as $contact) {

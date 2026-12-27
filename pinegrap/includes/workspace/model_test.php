@@ -26,7 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 if (!function_exists('ws_model_test_passed')) {
     /**
      * The kept results: the config_text row ws_model_tests, one JSON object for
-     * all assistants. Written only by a run that finished (ws_model_test_keep()).
+     * all assistants. Written only by a run that finished (ws_model_test_result_keep()).
      *
      * @param string $text the row's value, null to read it
      * @return array[] ws_agents.id => provider, model, base, version, at, by, ok,
@@ -83,8 +83,10 @@ if (!function_exists('ws_model_test_passed')) {
                 unset($kept['ws_model_tests']);
             }
 
+            // An application agent's security test is kept beside them
+            // (agent_security_test.php) and opens no talk.
             $passed = array_filter(ws_model_test_results(), function ($result) {
-                return ($result['ok'] ?? 0) === 1;
+                return (($result['ok'] ?? 0) === 1) && !isset($result['app']);
             });
             $held = null;
             $read_at = $asks;

@@ -398,7 +398,7 @@
             if (item.changes && item.changes.length) {
                 cards = cards || h.changeCards({ task_id: task.id, sync: decided, told: told });
 
-                var box = cards(item.changes, item.agent === 'ai');
+                var box = cards(item.changes, item.agent === 'ai', (item.agent === 'claude') ? '' : item.assistant.name);
 
                 box.classList.add('ws-task-delegate-changes');
                 main.appendChild(box);

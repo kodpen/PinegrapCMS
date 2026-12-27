@@ -1,6 +1,6 @@
 ---
 name: order-report-filters
-description: Order Report filters: each Field's column, a filter with no field skipped and refused, "does not contain" on Product Name and Shipping fields (no line may match)
+description: Order Report filters: each Field's column, one with no field refused, "does not contain" on lines (none may match), what the Card Number level reads (its filter: card-number-filter-last-four.md)
 module: order_report
 ---
 
@@ -8,8 +8,8 @@ module: order_report
 - `pg_order_report_filter_column($field, $from, $to, $user)` (`includes/fn/order_report.php`): `orders.*` for the order's own fields, `order_items.product_name` for Product Name, `ship_tos.*` for the Shipping fields, the order date in site time (`pg_site_time_sql()`), the card number as shown. `''` for an empty or unknown field.
 - Every field the filter row offers has a column (`tests/order_report_filters_test.php` reads the screen's `$field_options`).
 
-## What do the Card Number filter and level read?
-- The number as the screen shows it to that person: `pg_order_card_number_sql($user)`, the Orders list's own rule (`orders-filters-one-module.md`), for every operator. A new reader of `orders.card_number` that filters, sorts, counts or groups uses it too.
+## What do the Card Number level and a size comparison read?
+- The number as the screen shows it to that person: `pg_order_card_number_sql($user)`, the Orders list's own rule (`orders-filters-one-module.md`). A new reader of `orders.card_number` that filters, sorts, counts or groups uses it too.
 - "Summarize by Card Number" has one group for each number shown: a masked level is left out of the query's ORDER BY, each row's value goes through `pg_order_card_number_shown()`, then `pg_order_report_sort_names()` puts the groups in order. For whoever may see card data the query is the plain column.
 
 ## What happens to a filter with no field?
@@ -27,3 +27,4 @@ module: order_report
 - The cart picking (`$sql_picked_carts`) reads the same WHERE (`order-report-screen.md`).
 
 Tests: `tests/order_card_number_filter_test.php`, `tests/order_report_filters_test.php`.
+Related: docs/memory/commerce/card-number-filter-last-four.md

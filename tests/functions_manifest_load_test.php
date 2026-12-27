@@ -42,7 +42,8 @@ function functions_manifest_load_test_out()
 		'drawing_3d', 'drawing_3d_layer', 'drawing_3d_things', 'problem_report',
 		'problem_report_send', 'push_broker',
 		// Loaded a family at a time by pg_widget_load() (includes/fn/widget_load.php).
-		'widgets_accessibility', 'widgets_ad_region', 'widgets_billing_information',
+		'widgets_accessibility', 'widgets_account', 'widgets_ad_region',
+		'widgets_affiliate_sign_up', 'widgets_billing_information', 'widgets_booking',
 		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_comments',
 		'widgets_comments_recent', 'widgets_data_view',
 		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_google_reviews',
@@ -213,7 +214,7 @@ function test_a_module_taken_out_is_loaded_on_every_way_to_it()
 // Every way of naming, from a file functions.php loads and from one beside it.
 function test_every_way_of_naming_a_module_is_seen()
 {
-	$module = 'function pg_apart_door() {} define("PG_APART_LIMIT", 5); class PgApartReader {}';
+	$module = 'function pg_apart_door() {} function _pg_apart_inner() {} define("PG_APART_LIMIT", 5); class PgApartReader {}';
 	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php");';
 	$ways = array(
 		'a call' => array('pg_apart_door();', 'pg_apart_door'),
@@ -222,6 +223,8 @@ function test_every_way_of_naming_a_module_is_seen()
 		'a class\'s method' => array('PgApartReader::read();', 'pgapartreader'),
 		'call_user_func()' => array('call_user_func("pg_apart_door", 1);', 'pg_apart_door'),
 		'a table of handlers' => array('$hooks = array("save" => "pg_apart_door");', 'pg_apart_door'),
+		'a table of inner handlers' => array('$hooks = array("save" => "_pg_apart_inner");', '_pg_apart_inner'),
+		'an inner one in call_user_func()' => array('call_user_func("_pg_apart_inner", 1);', '_pg_apart_inner'),
 		'a guard' => array('if (function_exists("pg_apart_door") && !pg_apart_door()) { return; }', 'pg_apart_door'),
 		'a guard alone' => array('$may = !function_exists("pg_apart_door");', 'pg_apart_door'),
 		'a constant\'s guard' => array('$limit = defined("PG_APART_LIMIT") ? 1 : 0;', 'pg_apart_limit'),
@@ -250,7 +253,7 @@ function test_every_way_of_naming_a_module_is_seen()
 			pg_assert_same(array(), $product('', $code($load)), $name . 'loaded before it');
 
 			// A table may name the file beside the function.
-			if ($way === 'a table of handlers') {
+			if (strpos($way, 'a table of ') === 0) {
 				continue;
 			}
 
@@ -324,6 +327,27 @@ function test_a_load_after_a_return_is_not_there_for_the_caller()
 	pg_assert_same(array(), $product('function pg_kept_told() { ' . $load), 'a load at once');
 	pg_assert_same(array(), $product('function pg_kept_told() { $one = function () { return 1; }; ' . $load), 'what an inner function returns');
 	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load), 'a loader that ran before');
+}
+
+// function &name() gives a reference. PHP 8.1 reads its sign as a token of its
+// own, before it was a character: the function has its own name on both.
+function test_a_function_that_gives_a_reference_is_read_by_its_name()
+{
+	$product = function ($work) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function &pg_kept_one() { ' . $work . ' } function & pg_kept_other() { static $row = 1; return $row; }',
+			'includes/fn/pg_apart.php' => 'function &pg_apart_door() { static $door = 1; return $door; }',
+			'pg_screen.php' => 'include("init.php"); pg_kept_other(); $one = &pg_kept_one();',
+		), 'includes/fn/pg_apart.php');
+	};
+	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php"); ';
+
+	pg_assert_same(array('functions.php pg_kept_one() names pg_apart_door of pg_apart.php'), $product('$door = &pg_apart_door(); return $door;'), 'named without its file');
+	pg_assert_same(array(), $product($load . '$door = &pg_apart_door(); return $door;'), 'its own load counts for it');
+
+	$read = file_loads_file('includes/workspace/model_test_run.php');
+	pg_assert_true(isset($read['functions']['ws_model_test_now']) && !isset($read['functions']['&']), 'no function is called &');
 }
 
 // A question that loads before it says yes: "is the ERP on". What stands
