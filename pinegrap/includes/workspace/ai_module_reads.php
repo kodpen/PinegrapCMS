@@ -658,9 +658,16 @@ function ws_ai_module_reads_read($row, $asker, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
     $sums = !empty($row['whole_rows']);
-    $run = function ($query) use ($route, $effective, $key, $readable, $sums) {
+    $orders = isset($readable['order']) && ws_change_allowed($asker, 'order');
+    $run = function ($query) use ($route, $effective, $key, $readable, $sums, $orders) {
         $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        // Whose payment an invoice's is, where the reader may act on it.
+        if (($key === 'invoices') && !$sums && ((int) $done['status'] === 200) && is_array($done['body'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $done['body'] = ws_erp_payment_orders_told($done['body'], $orders);
+        }
 
         return $done;
     };
