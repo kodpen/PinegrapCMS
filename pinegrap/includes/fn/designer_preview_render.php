@@ -782,6 +782,22 @@ function pg_preview_as_view_access($folder_id, $always_grant = false)
 }
 
 /**
+ * pg_preview_as_view_access() asked of a page: outside a Preview widget a
+ * draft follows pg_page_view_access().
+ *
+ * @param int  $page_id
+ * @param int  $page_folder  the folder the page sits in
+ * @param bool $always_grant check_view_access()'s second argument
+ * @return bool
+ */
+function pg_preview_as_page_view_access($page_id, $page_folder, $always_grant = false)
+{
+    if (pg_preview_as_viewer()['preview']) return pg_preview_as_view_access($page_folder, $always_grant);
+
+    return pg_page_view_access($page_id, $page_folder, $always_grant);
+}
+
+/**
  * pg_preview_as_view_access()'s rule from the folder's access control
  * type. Pure.
  *

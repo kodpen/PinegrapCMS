@@ -394,11 +394,30 @@ function api_storefront_cart_unsupported($product) {
 
 }
 
+// Whether a set holds a part whose own form asks something.
+function api_storefront_cart_parts_ask($product_id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+	if (!pg_bundles_ready() || !pg_form_data_part_ready()) {
+
+		return false;
+
+	}
+
+	list($joins, $where) = pg_bundle_part_asks_sql();
+
+	return (bool)api_value("SELECT product_bundle_items.id FROM product_bundle_items " . $joins . "
+		WHERE (product_bundle_items.bundle_id = '" . (int)$product_id . "') AND " . $where . "
+		LIMIT 1");
+
+}
+
 // Whether a product asks the shopper for more than a quantity: a gift card
-// its recipient, a product form its answers.
+// its recipient, a product form its answers, a set what its parts ask.
 function api_storefront_cart_asks_details($product_id) {
 
-	return (bool)api_value("SELECT products.id FROM products
+	return api_storefront_cart_parts_ask($product_id) || (bool)api_value("SELECT products.id FROM products
 		WHERE (products.id = '" . (int)$product_id . "')
 			AND ((products.gift_card = 1) OR ((products.form = 1) AND EXISTS (
 				SELECT 1 FROM form_fields WHERE (form_fields.product_id = products.id) AND (form_fields.form_type = 'product'))))");

@@ -73,7 +73,7 @@ function ws_ai_permission_tool_register()
             'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page',
             'pin_message', 'unpin_message', 'react_message', 'post_message', 'edit_message', 'delete_message', 'set_channel_summary', 'set_channel_topic', 'send_voice_message'),
         'none'    => array('answer', 'fail', 'load_tools', 'read_aside', 'read_talk', 'read_card', 'find_screen', 'look_at_screen', 'fill_screen', 'change_canvas', 'find_photos', 'read_3d_guide', 'draw_3d',
-            'read_my_plans', 'read_ai_allowance', 'read_memory', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person'),
+            'read_my_plans', 'read_ai_allowance', 'read_memory', 'draft_feedback', 'match_product_pictures', 'draw_picture', 'make_video', 'write_document', 'ask_person', 'ask_to_watch_screen'),
     );
 }
 
@@ -331,11 +331,12 @@ function ws_ai_request_tools($row)
  */
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;
 
     if (!$app) {
-        return ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+        return ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
     }
 
     if ($name === 'propose_flow') {
@@ -358,7 +359,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
         }
     }
 
-    $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+    $result = ws_ai_permission_stop($row, ws_contact_values_refused($row, $name, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)), $args));
 
     return ($name === 'search_records') ? ws_ai_permission_search_note($result, (array) $args, ws_ai_permission_waiting($reach['records'], (array) $app['scopes'])) : $result;
 }

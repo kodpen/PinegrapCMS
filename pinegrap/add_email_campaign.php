@@ -148,7 +148,7 @@ if ($_POST) {
                 $errors['page_id'] = lang('Please select a page for the body of the campaign.');
 
             // if the user does not have view access to the selected page's folder, then log activity and refuse
-            } elseif (check_view_access($row['page_folder']) == false) {
+            } elseif (pg_page_view_access($_POST['page_id'], $row['page_folder']) == false) {
                 log_activity(lang('access denied for user to send a page for a campaign, because user does not have view access to the page'), $_SESSION['sessionusername']);
                 $errors['page_id'] = lang('You are not authorized to send that page for the body of the campaign.');
             }
@@ -289,9 +289,9 @@ if ($output_page_id !== '0') {
     $result = db_q("SELECT page_name, page_folder, page_style FROM page WHERE page_id = ?", array($output_page_id)) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
-    if ($row && check_view_access($row['page_folder'])) {
+    if ($row && pg_page_view_access($output_page_id, $row['page_folder'])) {
         $output_preview = OUTPUT_PATH . encode_url_path($row['page_name']) . '?edit=no&email=true';
-        $output_edit_url = check_edit_access($row['page_folder']) ? pg_page_edit_url(array('page_id' => $output_page_id, 'page_style' => $row['page_style'])) : '';
+        $output_edit_url = pg_page_edit_access($output_page_id, $row['page_folder']) ? pg_page_edit_url(array('page_id' => $output_page_id, 'page_style' => $row['page_style'])) : '';
     } else {
         // A page the user may not view is not drawn chosen again.
         $output_page_id = '';

@@ -25,7 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param int      $order_id
  * @param string[] $scopes   the permissions of the application that reads:
  *                           the documents need erp:read
- * @return array status (now, may_become), ship (possible, why_not), and
+ * @return array status (now, may_become), ship (possible, why_not), return
+ *               (what can still come back: ws_return_open_now()), and
  *               documents for whoever may use the ERP: step, state, can
  *               (what may be done now), propose (the action it is proposed
  *               as), and why_not, warning or note (ws_order_step_words());
@@ -35,7 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_change_order_now($asker, $order_id, $scopes)
 {
-    $order = !empty($asker['ecommerce']) ? db_item("SELECT id, status FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+    $order = !empty($asker['ecommerce']) ? db_item("SELECT id, status, type FROM orders WHERE id = '" . (int) $order_id . "'") : null;
 
     if (!is_array($order)) {
         return array();
@@ -65,6 +66,9 @@ function ws_change_order_now($asker, $order_id, $scopes)
         'ship'   => array('possible' => ($why === '')) + (($why !== '') ? array('why_not' => $why) : array('addresses_left' => $open)),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+    $out['return'] = ws_return_open_now((int) $order_id, $status, (string) $order['type']);
+
     // The label and Paraşüt's own documents ask for the order's right alone.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
     $rows = ws_order_label_now((int) $order_id, $addresses);
@@ -73,6 +77,9 @@ function ws_change_order_now($asker, $order_id, $scopes)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
         $rows = array_merge($rows, ws_order_parasut_now((int) $order_id));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+    $rows = array_merge($rows, ws_order_money_now((int) $order_id, $asker));
 
     $out += $rows ? array('documents' => $rows) : array();
 

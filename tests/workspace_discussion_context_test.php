@@ -62,6 +62,7 @@ function test_workspace_discussion_context_thread()
 			'text'        => '@Ayşe the list is ready',
 			'transcript'  => null,
 			'files'       => array(),
+			'forwards'    => array(),
 			'task_id'     => null,
 			'created_at'  => api_time(1792580000),
 		),

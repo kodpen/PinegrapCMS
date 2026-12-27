@@ -514,7 +514,8 @@ function ws_ai_new_settle($row, $state)
             $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], ((int) ($row['task_id'] ?? 0) > 0) ? 0 : (int) $row['channel_id'], (int) ($row['task_id'] ?? 0), false, false, $names);
 
             if (!$checked['ok']) {
-                $why = preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+                $why = ws_contact_values_refusal($row, preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), $change);
                 $left[$key] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array(), (string) $change['type']));
                 continue;
             }

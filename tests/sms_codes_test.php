@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 // A code is six digits, kept only as a hash, used once.
 function test_sms_codes_keep_and_check()
 {
@@ -298,7 +300,7 @@ function test_sms_codes_queued_with_plus()
 // are asked again, and given back when the units cannot be held.
 function test_sms_codes_cod_checked_after_the_order_checks()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 	$verify = strpos($source, "pg_sms_code_verify('cod'");
 	$offers = strpos($source, 'pg_order_offer_use_check(');
 	$hold = strpos($source, 'pg_stock_hold_place(');

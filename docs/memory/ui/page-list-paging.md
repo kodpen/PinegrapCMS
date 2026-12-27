@@ -18,7 +18,7 @@ module: page_list
 - #6088: a page without its own style called `get_style()` (one query per folder level) and read the style name per row; the archive view ran 4,592 queries.
 
 ## How are folder access and access-type views done?
-- In SQL: `pg_page_list_folder_ids()` gives the folders a basic user can edit and/or whose `get_access_control_type()` matches the view (public, private…); the condition is `page.page_folder IN (…)`, `(1 = 0)` when none. `null` means no restriction (manager and above, no access-type view). Before, these were filtered row by row in PHP.
+- In SQL: `pg_page_list_folder_ids()` gives the folders whose `get_access_control_type()` matches the view (public, private…), `null` without such a view; `pg_page_list_rights_where()` keeps a basic user to the pages they can edit, a draft by the folder it is published to (`pages-list-draft-folder.md`). `(1 = 0)` when no folder is left. Before, these were filtered row by row in PHP.
 
 ## How is the style column built?
 - `pg_page_list_folder_styles()` walks the folder chain in memory (as `get_style()` does) for desktop and mobile from one `SELECT … FROM folder` per request; names come from one `IN (…)` query per page window.

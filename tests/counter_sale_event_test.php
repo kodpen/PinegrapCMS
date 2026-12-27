@@ -75,6 +75,29 @@ function test_counter_sale_event_set_and_joined()
 	pg_assert_same('', $run['raised without a date']);
 }
 
+function test_counter_sale_event_window_counts_the_cart()
+{
+	$run = counter_sale_event_test_run();
+	$free = array('10 left', true);
+
+	pg_assert_same(array(array($free, array('3 left', true)), array(true, '')), $run['window with room'], 'ten places less a family of four and three adults');
+	pg_assert_same(array(array($free, array('Not enough left · 2 left', false)), array(false, 'Tickets left on this date: 2. Lower the quantity or choose another date.')), $run['window without enough'], 'the refusal says how many more fit, not how large the joined line may be');
+	pg_assert_same(array(array($free, array('Full', false)), array(false, 'This date is full. Choose another one.')), $run['window of a full date']);
+}
+
+function test_counter_sale_event_held_by_a_cart()
+{
+	$kinds = array(array('product_id' => 1, 'places' => 1), array('product_id' => 2, 'places' => 4), array('product_id' => 3, 'places' => 0));
+	$line = function ($product, $quantity, $event, $date) {
+		return array('product_id' => (string) $product, 'quantity' => (string) $quantity, 'calendar_event_id' => (string) $event, 'recurrence_number' => (string) $date);
+	};
+	$lines = array($line(1, 2, 5, 3), $line(2, 1, 5, 3), $line(3, 6, 5, 4), $line(1, 9, 6, 3), $line(8, 9, 5, 3), $line(1, 9, 0, 0));
+
+	pg_assert_same(array(3 => array(6, 2), 4 => array(0, 0)), pg_event_ticket_move_held($lines, 5, $kinds, 1), 'another event, a stranger product and an undated line hold nothing');
+	pg_assert_same(array(3 => array(6, 0), 4 => array(0, 6)), pg_event_ticket_move_held($lines, 5, $kinds, 3), 'a piece without a place still counts for its most per date');
+	pg_assert_same(array(), pg_event_ticket_move_held(array(), 5, $kinds, 1));
+}
+
 function test_counter_sale_event_locks()
 {
 	$run = counter_sale_event_test_run();

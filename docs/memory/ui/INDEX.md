@@ -138,6 +138,7 @@
 - campaign-fields-not-filled.md: Which mail-merge fields (^^first_name^^) each kind of campaign fills, the one list, and the warning on the screens, in the API and on an assistant's card about the others
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
 - campaigns-list-channel-warnings.md: When Communication › Campaigns warns "SMS is not set up" and when it says the server cannot send e-mail: only about a channel one of the listed campaigns uses
+- cancellation-question-closing-button.md: The question before a cancellation closes with "Do Not Cancel" ("Vazgeç"), never "Cancel" ("İptal Et"): pgConfirm({cancels: true}), data-confirm-cancels, the Workspace's ask()
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - canvas-video-hunt.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
@@ -1064,6 +1065,7 @@
 - page-style-null-from-folder.md: A page row whose page_style is NULL, '' or 0 takes its folder's style: who wrote NULL (Create Page, a basic user), how readers ask, what is seen without any style; #21762
 - page-style-screen-guards.md: Page style screens: which styles the custom edit screen opens, where View Source returns, how bulk delete reads its selection
 - pages-list-bulk-edit-fixes.md: Pages list and Mass Edit fixes (#5288-#5293): a deleted page in Delete Selected, too long values, Find & Replace skips, stale SEO scores, column names and row labels
+- pages-list-draft-folder.md: Every list, picker and gate of the panel judges a draft by the folder it is published to, as the Studio does; a page a person may not edit is not opened by its address (#21943, #21944).
 - panel-accessible-names.md: Names screen readers get in the panel: translated aria-labels, labels that point at a field, the one required marker, chip and select2 inputs, the settings autofill decoy, user-coloured badges (#2063)
 - panel-account-button-phone.md: Account button of the panel top bar on a phone: the 34px avatar is the button, no second disc at rest, and the licence gem on its rim clear of the initials, at every width [decision: here]
 - panel-avatar-sites.md: Where the panel draws people as the Bootstrap 6 Avatar (step B9j slices) and where the picture of letters (pg_initials_avatar_url()) stays
@@ -1244,7 +1246,7 @@
 - rich-text-overview.md: Start file of the rich text editor (CKEditor 4) memory: which file answers what, from the library and its build to languages, dialogs, output and Source view
 - rich-text-path-placeholder.md: How rich text is stored with the {path} placeholder (prepare_rich_text_editor_content_for_input()): which addresses fold, why a //host address (Media Embed's YouTube player) keeps its two slashes [decision: here]
 - rich-text-source-dialog.md: The rich text editor's Source dialog with the code editor: isolated in a shadow root (the dialog resets every element), sized like its textarea, Enter, Tab and used keys kept from the dialog
-- row-end-switch-feedback.md: Where the error sentence of a switch at the end of a list row goes: in the row's text column the switch names with data-pg-feedback-in (#16503)
+- row-end-switch-feedback.md: Where the error sentence of a switch in a flex row goes: a row-end switch's text column (#16503), or the cell under a switch standing before its label (#21977), named with data-pg-feedback-in
 - save-bar-helper.md: pg_save_bar() (SH6a): the framed bar's markup, options, .pg-savebar frame, screens that took it; the buttons' order ghost, quiet, filled and the hidden Return button (SH6b)
 - save-bar-phone.md: The save bar below 576 px (SH6c): three actions share one row with their icons hidden, others two per row, .pg-bar-rows keeps kept screens on two per row
 - save-shortcut-outside-form.md: Ctrl+S with a save bar outside its form (form="..."): how pgSaveShortcutButton() finds the button, View Source and a stock count, the screens the lookup reaches and leaves

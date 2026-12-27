@@ -80,6 +80,10 @@ require PG_FUNCTIONS_DIR . '/includes/fn/lang_files.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/lang.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php';
 require PG_FUNCTIONS_DIR . '/includes/file_sign_in.php';
+// Asked once without a connection: a site without a Drafts folder.
+db::$con = false;
+pg_page_draft_ready();
+db::$con = true;
 echo pg_file_sign_in_url($argv[2], '/a file.pdf?x=1', 'CLASSIC', $site['maintenance']);
 PHP;
 

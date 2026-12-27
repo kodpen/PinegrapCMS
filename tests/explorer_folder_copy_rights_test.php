@@ -61,7 +61,7 @@ function test_explorer_page_paste_checks_the_right_first()
 	$body = substr($source, $start, strpos($source, 'respond(', $start) - $start);
 
 	$check = strpos($body, 'pg_explorer_can_copy_pages($user)');
-	$access = strpos($body, "check_edit_access(\$page['folder'])");
+	$access = strpos($body, "pg_page_edit_access(\$page['id'], \$page['folder'])");
 	$call = strpos($body, 'duplicate_page(array(');
 
 	pg_assert_true($check !== false, 'paste checks the right');

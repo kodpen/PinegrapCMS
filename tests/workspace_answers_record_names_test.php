@@ -238,8 +238,8 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 				array('id' => 4, 'task_id' => 2, 'note_text' => 'do it') + $request,
 				array('id' => 3, 'task_id' => 2, 'note_text' => 'Earlierask', 'note_reply' => 'Earlierwords', 'status' => 'answered', 'answered_at' => $at) + $request,
 			),
-			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 1, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'step_id' => 1, 'actor_id' => 5, 'assistant' => 'claude', 'mode' => 'single', 'trial' => 0,
-				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{}', 'log' => $log, 'summary' => 'Sumwords', 'decide_until' => $at + 9, 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
+			'ws_assist_jobs' => array(array('id' => 1, 'flow_id' => 1, 'run_id' => 1, 'node_id' => 'job', 'channel_id' => 1, 'message_id' => 1, 'step_id' => 1, 'actor_id' => 5, 'assistant' => 'ai', 'mode' => 'single', 'trial' => 0,
+				'status' => 'waiting', 'outcome' => '', 'error' => '', 'config' => '{"read":["page:4","product:7","comment:9"]}', 'log' => $log, 'summary' => 'Sumwords', 'decide_until' => $at + 9, 'created_at' => $at, 'started_at' => $at, 'updated_at' => $at)),
 			'ws_assist_items' => array($asked, array('id' => 2, 'position' => 2, 'record_type' => 'product', 'record_id' => 7, 'title' => 'Bluebike') + $item,
 				array('id' => 3, 'position' => 3, 'record_type' => 'comment', 'record_id' => 9, 'title' => 'Nicewords') + $item),
 		),
@@ -442,7 +442,10 @@ function test_workspace_answers_record_names_every_request_field()
 	// The person's words, spelled out by the reader's scopes where they are
 	// tags; the Workspace's own things; states of the request.
 	$words = array('status', 'channel.name', 'channel.kind', 'message.text', 'message.body', 'message.reply_to_text', 'message.transcript', 'message.reply_to_transcript',
-		'message.files[].name', 'message.files[].kind', 'message.files[].api_url', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
+		'message.files[].name', 'message.files[].kind', 'message.files[].api_url',
+		// Held by test_workspace_forward_told_is_not_the_askers_word().
+		'message.forwards[].source_channel_name', 'message.forwards[].sender', 'message.forwards[].text', 'message.forwards[].file_name',
+		'message.reply_to_forwards[].source_channel_name', 'message.reply_to_forwards[].sender', 'message.reply_to_forwards[].text', 'message.reply_to_forwards[].file_name', 'note.title', 'note.body', 'design.node_id', 'design.scope', 'task.number', 'wake.kind', 'wake.note',
 		'requested_by.name', 'requested_by.app_handle', 'requested_by.app_name', 'error', 'progress.text',
 		'poll.question', 'poll.options[].label', 'poll.options[].description');
 	// Held by test_workspace_answers_record_names_request().

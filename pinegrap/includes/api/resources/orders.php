@@ -3287,6 +3287,7 @@ function api_order_schema() {
 		'booking_note' => 'string',
 		// The answer of a restore only, when another order has its key code.
 		'key_code_note' => 'string',
+		'buyer_mailed' => 'boolean?',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',

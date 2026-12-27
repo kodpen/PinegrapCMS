@@ -91,7 +91,7 @@ function test_ws_command_run_route_is_declared()
 		return $param['name'];
 	}, $found['params']);
 
-	pg_assert_same(array('channel_id', 'text', 'confirm', 'force', 'assignees', 'from', 'decision', 'on_sale', 'parent_id'), $names, 'the composer\'s options');
+	pg_assert_same(array('channel_id', 'text', 'confirm', 'force', 'assignees', 'from', 'decision', 'on_sale', 'parent_id', 'request', 'wider'), $names, 'the composer\'s options');
 }
 
 // What the composer would post as a message is no command here.

@@ -90,7 +90,7 @@ function ws_change_bin_label($bin)
  */
 function ws_change_no_way_back_actions()
 {
-    return array_merge(array('ship', 'reply', 'contact', 'call', 'email'), ws_order_document_actions());
+    return array_merge(array('ship', 'reply', 'contact', 'call', 'issue', 'email', 'remind'), ws_order_document_actions());
 }
 
 /**
@@ -136,6 +136,11 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
     }
 
     if ($action === 'bulk') {
+        // A row each with an action of its own (bulk_orders.php).
+        if (array_intersect(array_filter(array_column((array) ($fields['rows'] ?? array()), 'action'), 'is_string'), ws_change_no_way_back_actions())) {
+            return true;
+        }
+
         // One rule for many records: what it sets, by name.
         $action = ((string) ($fields['action'] ?? '') !== '') ? (string) $fields['action'] : 'update';
         $values = (array) ($fields['values'] ?? array());
@@ -155,7 +160,7 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
         return true;
     }
 
-    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen'), true)) {
+    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen', 'payment'), true)) {
         return true;
     }
 
@@ -171,4 +176,71 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
     }
 
     return false;
+}
+
+/**
+ * What a card says of the fields it empties with no Undo. Pure but for lang().
+ *
+ * @param int $count filled fields it empties
+ * @return string '' for none
+ */
+function ws_change_empties_said($count)
+{
+    return ($count > 0)
+        ? lang(array('string' => 'This empties {var:1} filled field{suffix:1}, and that cannot be undone.', 'vars' => array((int) $count), 'suffix' => ((int) $count === 1) ? '' : 's'))
+        : '';
+}
+
+/**
+ * How many filled fields one record's change empties; of a form's answers
+ * and a record's translations each text counts. An empty choice is a choice.
+ * Pure.
+ *
+ * @param array $kind   ws_change_types() row
+ * @param array $fields the change's fields: name, from, to
+ * @return int
+ */
+function ws_change_empties($kind, $fields)
+{
+    $count = 0;
+
+    foreach ((array) $fields as $item) {
+        $field = ws_change_field($kind, (string) ($item['name'] ?? ''));
+
+        if (!$field || ($field[0] === 'enum') || ((string) $field[3] === '')) {
+            continue;
+        }
+
+        $from = in_array($field[0], array('answers', 'texts'), true) ? (array) ($item['from'] ?? array()) : array($item['from'] ?? '');
+        $to = in_array($field[0], array('answers', 'texts'), true) ? (array) ($item['to'] ?? array()) : array($item['to'] ?? '');
+
+        foreach ($from as $key => $was) {
+            if (!in_array($was, array('', '0000-00-00', array()), true) && ws_change_value_empty($to[$key] ?? $was)) {
+                $count++;
+            }
+        }
+    }
+
+    return $count;
+}
+
+/**
+ * The sentence of a waiting change of one record that empties fields, or ''
+ * where a person's Apply can be undone on its card.
+ *
+ * @param array $row    ws_ai_changes
+ * @param array $types  ws_change_types()
+ * @param array $fields the change's fields: name, from, to
+ * @return string
+ */
+function ws_change_empties_line($row, $types, $fields)
+{
+    $type = (string) ($row['record_type'] ?? '');
+    $count = ((string) ($row['action'] ?? '') === 'update') ? ws_change_empties($types[$type] ?? array(), $fields) : 0;
+
+    if (($count === 0) || ((in_array($type, ws_agent_undo_always(), true) || ws_agent_undo_asked($row, $types)) && (ws_agent_undo_reverse($row, $types) !== null))) {
+        return '';
+    }
+
+    return ws_change_empties_said($count);
 }

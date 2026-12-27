@@ -83,7 +83,7 @@ function pg_sw_drawn_name($name, $kind)
 // The System regions of a classic page between marks: the page type that
 // draws in each, or the page it names. A standard page's own region draws
 // nothing by nature and is not marked. A page the visitor may not see is not
-// named; $shown (page name => bool) asks that, by the page's folder when null.
+// named; $shown (page name => bool) asks that, by the page's own rule when null.
 function pg_sw_drawn_regions($content, $page_type, $shown = null)
 {
     if (!pg_sw_drawn_marks()) return $content;
@@ -91,8 +91,8 @@ function pg_sw_drawn_regions($content, $page_type, $shown = null)
         $named = strip_tags($m[2]);
         if ($m[1] !== '' || ($named === '' && $page_type === 'standard')) return $m[0];
         if ($named === '') return pg_sw_drawn_mark($m[0], 'the page\'s own content (' . $page_type . ')');
-        $folder = $shown ? 0 : (int)db_value("SELECT page_folder FROM page WHERE page_name = '" . e($named) . "' LIMIT 1");
-        $open   = $shown ? $shown($named) : ($folder > 0 && check_view_access($folder));
+        $page = $shown ? null : db_item("SELECT page_id, page_folder FROM page WHERE page_name = '" . e($named) . "' LIMIT 1");
+        $open = $shown ? $shown($named) : ($page && pg_page_view_access($page['page_id'], $page['page_folder']));
         return pg_sw_drawn_mark($m[0], $open ? 'the content of the page ' . $named : 'the content of another page');
     }, $content);
 }

@@ -262,6 +262,7 @@
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
+- import-check-comments-records.md: Import from another platform: which comments, records and files the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
 - import-cut-file.md: Content import: an XML export that ends early or is damaged: the check screen's warning, the status "Done, but the file ended early", how the reader knows, what a CSV cannot tell
@@ -360,6 +361,7 @@
 - kiosk-warning-and-tabs.md: Kiosk mode's page script (software.kiosk, frontend.src.js): the time-out warning as a modal dialog with real buttons, one activity clock and one reset for all tabs, what counts as activity
 - landlord-rents-flats-hunt.md: Bug hunt of a small firm that lets flats (2026-12-24, #20235): the list of free flats, viewings, monthly rents and late payers, a rent that goes up, moving out; what was fixed, read clean, left
 - language-address-prefix.md: A target language's address prefix (/en/, /pt-br/): lower case everywhere, fallback to the lower-cased code, collision check in the languages save, router matching [decision: decisions-made-product-299.md]
+- language-copy-asks-its-source.md: A picture's copy in a language of the site (file_translation) opens to whoever may open its source: the three places that ask, a source that is gone, caching, what it costs a request [decision: here]
 - language-old-addresses.md: Short links the languages save writes for the old addresses of a language switched off, removed or given another prefix, and how it tells its own
 - language-redirect-choice-cache.md: The automatic language redirect's remembered choice (pg_language cookie) and the page cache: a language switch is never answered from a stored copy; what the 2026-12-18 hunt of the redirect read clean
 - language-redirect-hunt.md: Second hunt of the automatic language redirect (2026-12-18): a page shown at a short link's address now keeps that address in the other languages; what read clean
@@ -534,6 +536,7 @@
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-calendar-page.md: Page cache: a page with a calendar is kept at its own address (FC7, PR #21910), which condition its event page has to meet, when the copy ends, why ?view= and ?date= are drawn each time
 - page-cache-cart-forms.md: Add to Cart, back-in-stock and currency forms on a page of the page cache (PR #21797): which forms are marked, the small page "One more step" without scripts, form.submit() of the currency list
+- page-cache-classic-pages.md: Page cache on classic catalog, product, form, calendar and event pages and the comment form: the question in a layout, "Back" kept by the browser tab, what stays in the session
 - page-cache-consent-answer.md: A visitor who answered the cookie notice gets the kept page: one copy, drawn as unanswered; the head's line and pg_consent.js read the answer's cookie
 - page-cache-customer-posts.md: Which POST of a signed-in customer empties the page cache and which does not: the list of cart and checkout scripts, what a sale, a cancellation or a comment marks itself, the test a new script fails
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
@@ -541,7 +544,7 @@
 - page-cache-feeds.md: Page cache and RSS feeds (?rss=true): a public feed is kept like a page and answers 200 and 304 without being built; which feed, for how long, what is never kept, why get_page.php reads it
 - page-cache-form-question.md: The built-in CAPTCHA question on a page the page cache keeps: the copy has its place, the question comes at the first touch, when a new one is given, no layout shift, without scripts
 - page-cache-form-values-address.md: form_values.php, which hands a kept page's forms their token: whom it answers, which host names count, what it refuses, its limit of 240 a minute an address (PR #21718)
-- page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718)
+- page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718) [decision: here]
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL

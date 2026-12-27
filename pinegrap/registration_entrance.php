@@ -35,7 +35,7 @@ if (
     // Get the folder for the registration entrance page, so we can determine if
     // the user has edit access to the page.
     // A page in the Recycle Bin does not count.
-    $row = pg_page_type_live_row('registration entrance', 'page_folder AS folder_id');
+    $row = pg_page_type_live_row('registration entrance', 'page_id, page_folder AS folder_id');
     $folder_id = $row ? $row['folder_id'] : '';
 
     // If there is not a registration entrance page or if the user does not have
@@ -44,7 +44,7 @@ if (
     // because we want to allow them to view this screen in case they want to edit it.
     if (
         ($folder_id == '')
-        || (check_edit_access($folder_id) == false)
+        || (pg_page_edit_access($row['page_id'], $folder_id) == false)
     ) {
         send_user_to_login_home();
     }

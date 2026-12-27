@@ -36,8 +36,11 @@ function pg_widget_load($family)
     $loaded[$family] = true;
     $families = array(
         'accessibility' => array('/includes/fn/widgets_accessibility.php'),
+        'account' => array('/includes/fn/widgets_account.php'),
         'ad_region' => array('/includes/fn/widgets_ad_region.php'),
+        'affiliate_sign_up' => array('/includes/fn/widgets_affiliate_sign_up.php'),
         'billing_information' => array('/includes/fn/widgets_billing_information.php'),
+        'booking' => array('/includes/fn/widgets_booking.php'),
         'calendar' => array('/includes/fn/widgets_calendar.php'),
         'cart' => array('/includes/fn/widgets_cart.php'),
         'cart_link' => array('/includes/fn/widgets_cart_link.php'),

@@ -357,6 +357,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Asked you before the job');
     }
 
+    if ($tool === 'ask_to_watch_screen') {
+        return lang('Asked to see your screen');
+    }
+
     if ($tool === 'draft_feedback') {
         return lang('Drafted feedback to Kodpen');
     }
@@ -790,6 +794,13 @@ function ws_talk_change_card($change, $icon)
             ));
         }
 
+        // Nothing written, or some that could not be: said on the folded line.
+        if (($status === 'applied') && is_array($progress)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+            $outcome = ws_bulk_outcome($progress, !empty($bulk['create']));
+            $line .= ($outcome !== '') ? ' · ' . $outcome : '';
+        }
+
         if (($status === 'applying') && is_array($progress)) {
             $reached = (int) ($progress['done'] ?? 0) + (int) ($progress['skipped'] ?? 0) + (int) ($progress['failed'] ?? 0);
             $line .= ' ' . lang(array('string' => '{var:1} of {var:2} done', 'vars' => array($reached, (int) ($progress['total'] ?? 0))));
@@ -860,6 +871,8 @@ function ws_talk_change_card($change, $icon)
             'vars'   => (int) ($bulk['total'] ?? 0),
             'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
         ));
+        // What it empties for good is said first.
+        $confirm = trim((string) ($bulk['empties'] ?? '') . ' ' . $confirm);
     }
 
     return array(
@@ -904,6 +917,7 @@ function ws_talk_change_card($change, $icon)
         'note'        => $note,
         // The note says what a bulk change came to.
         'outcome'     => $bulk && ($status !== 'pending'),
+        'nothing'     => ($status === 'applied') && is_array($progress) && ((int) ($progress['done'] ?? 0) === 0),
         // A bulk change and an MCP call are each decided on their own card,
         // never by "Apply all".
         'alone'       => !empty($change['alone']) || $bulk || $mcp,

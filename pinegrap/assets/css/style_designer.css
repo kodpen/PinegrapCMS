@@ -8786,15 +8786,16 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 /* The list "Conversations" in the tab's place (pg_assistant_conversations.js):
    the panel's own parts with the editor's colours, dark in both schemes. */
 .sd-ai-panel.is-past > :not(.pg-assistant-past) { display: none; }
-.sd-ai-panel > .pg-assistant-past {
+.sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) {
     --pg-fg-body: var(--sd-text); --pg-fg-2: var(--sd-label); --pg-fg-3: var(--sd-text-muted); --pg-accent: var(--sd-accent);
     --pg-border-color: var(--sd-panel-border); --pg-hover: var(--sd-raised-bg-2); --pg-surface-1: var(--sd-input-bg);
     color-scheme: dark; color: var(--sd-text); font-size: 12.5px;
 }
-.sd-ai-panel > .pg-assistant-past .pg-assistant-me { background: var(--sd-raised-bg-2); color: var(--sd-text); }
-.sd-ai-panel > .pg-assistant-past .pg-card-inner { border: 1px solid var(--sd-border-strong); background: var(--sd-input-bg); }
-.sd-ai-panel > .pg-assistant-past .menu { border: 1px solid var(--sd-border-strong); background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 12.5px; }
-.sd-ai-panel > .pg-assistant-past a { color: var(--sd-accent); }
+.sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .pg-assistant-me { background: var(--sd-raised-bg-2); color: var(--sd-text); }
+.sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .pg-card-inner { border: 1px solid var(--sd-border-strong); background: var(--sd-input-bg); }
+.sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) .menu { border: 1px solid var(--sd-border-strong); background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 12.5px; }
+.sd-ai-panel .pg-assistant-past-menu .fg-emphasis-danger { color: var(--sd-danger) !important; }
+.sd-ai-panel :is(.pg-assistant-past, .pg-assistant-past-above) a { color: var(--sd-accent); }
 .sd-ai-ctx:hover { color: var(--sd-text); }
 .sd-ai-ctx:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
 .sd-ai-ctx b { font-weight: 600; color: var(--sd-text); }
@@ -8835,6 +8836,25 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-reading .pg-button.no-popover { border: 1px solid var(--sd-border-strong); box-shadow: none; text-shadow: none; border-radius: 6px; padding: .2rem .6rem; background: none; color: var(--sd-label); font-size: 11.5px; cursor: pointer; }
 .sd-ai-reading .pg-button.no-popover:hover { color: var(--sd-text); background: var(--sd-raised-bg-2); }
 .sd-ai-reading .pg-button.no-popover:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--sd-accent); }
+/* "Watch my screen": the panel column's eye and menu in the editor's own
+   colours, and "Watching this screen" with Stop under the Context row. */
+.sd-ai-top .pg-icon-button.no-popover { flex: none; width: 30px; height: 30px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--sd-label); }
+.sd-ai-top .pg-icon-button.pg-assistant-watch-more { width: 20px; font-size: 10px; }
+.sd-ai-top .pg-icon-button.no-popover:hover, .sd-ai-top .pg-assistant-watch[aria-pressed="true"] { color: var(--sd-text); }
+.sd-ai-top .pg-icon-button.no-popover:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--sd-accent); }
+.sd-ai-top .menu {
+    --pg-fg-body: var(--sd-text); --pg-fg-2: var(--sd-label); --pg-fg-3: var(--sd-text-muted); --pg-hover: var(--sd-raised-bg-2);
+    color-scheme: dark; max-width: 260px; border: 1px solid var(--sd-border-strong); background: var(--sd-raised-bg-2); color: var(--sd-text); font-size: 12.5px;
+}
+.sd-ai-top .menu .pg-text-meta { color: var(--sd-text-muted); white-space: normal; }
+.sd-ai-watching { flex: none; padding: 5px 12px; border-bottom: 1px solid var(--sd-panel-border); font-size: 11.5px; }
+.sd-ai-watching[hidden] { display: none; }
+.sd-ai-watching .pg-assistant-watching { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px; padding: 0; }
+.sd-ai-watching .pg-pill { padding: 2px 7px; color: var(--sd-text); font-size: 11px; }
+.sd-ai-watching .pg-text-meta { flex-basis: 100%; order: 1; color: var(--sd-text-muted); }
+.sd-ai-watching .pg-button.no-popover { margin-left: auto; border: 1px solid var(--sd-border-strong); box-shadow: none; text-shadow: none; border-radius: 6px; padding: .2rem .6rem; background: none; color: var(--sd-label); font-size: 11.5px; cursor: pointer; }
+.sd-ai-watching .pg-button.no-popover:hover { color: var(--sd-text); background: var(--sd-raised-bg-2); }
+.sd-ai-watching .pg-button.no-popover:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--sd-accent); }
 /* "Older steps were summarised", a quiet line over the list it folded into. */
 .sd-ai-sum { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: .45rem; color: var(--sd-text-muted); font-size: 11px; }
 /* "Show earlier" above the oldest card: a quiet row, the link muted until hovered. */

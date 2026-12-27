@@ -153,15 +153,15 @@ function test_comment_watcher_mail_sender_access()
 	$filter = strpos($body, 'pg_comment_watchers_with_access($watchers, ');
 	pg_assert_true($filter !== false, 'the watchers are held to the page\'s access');
 	pg_assert_true(($filter !== false) && ($filter < strpos($body, 'foreach (pg_comment_watcher_addresses(')), 'before the addresses are chosen');
-	pg_assert_contains('pg_comment_watcher_page_public(get_access_control_type($page_folder), ', $body, 'a public page needs nobody asked');
+	pg_assert_contains('pg_comment_watcher_page_public(pg_page_is_draft($page_folder) ? \'private\' : get_access_control_type($page_folder), ', $body, 'a public page needs nobody asked');
 	pg_assert_contains("(\$item_type == 'submitted_form') ? pg_comment_record_view_access(\$page_id) : null", $body, 'a form record asks the record view of the thread\'s own page');
-	pg_assert_contains('pg_comment_watcher_can_view($page_folder, $user_id)', $body, 'each watcher\'s user through the page\'s own access');
+	pg_assert_contains('pg_comment_watcher_can_view($page_folder, $user_id, $page_id)', $body, 'each watcher\'s user through the page\'s own access');
 
 	$comments = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/comments.php');
 	$start = strpos($comments, 'function pg_comment_watcher_can_view(');
 	$end = ($start === false) ? false : strpos($comments, "\nfunction ", $start + 1);
 	$check = (($start === false) || ($end === false)) ? '' : substr($comments, $start, $end - $start);
-	pg_assert_contains('pg_folder_view_access(', $check, 'the rule check_view_access() applies');
+	pg_assert_contains('pg_page_person_view_access(', $check, 'the rule pg_page_view_access() applies');
 	pg_assert_contains('pg_user_id_is_disabled(', $check, 'a disabled account opens nothing');
 	pg_assert_contains('pg_load_user_row(', $check, 'the watcher\'s own role and membership');
 }

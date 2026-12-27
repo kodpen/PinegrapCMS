@@ -78,7 +78,69 @@ function ws_model_test_months($agents)
 }
 
 /**
- * The card.
+ * A test's card, the ability test's and an application agent's security
+ * test's (agent_security_test_card.php). Pure but for lang() and h().
+ *
+ * @param int   $id   ws_agents.id
+ * @param array $card title, intro, result ('' | passed | failed: its mark), jobs
+ *                    (array[]: name, state ('' | running | passed | failed), line
+ *                    under it), says (string[] under the list), message (why the
+ *                    last run ended or did not begin), buttons (HTML), marks
+ *                    (attributes the script reads)
+ * @return string HTML
+ */
+function ws_model_test_card_html($id, $card)
+{
+    $rows = '';
+
+    foreach ($card['jobs'] as $job) {
+        $marks = array(
+            // Not judged yet: a spinner in a run, else no mark at all.
+            ''        => '<i class="bi bi-dot" aria-hidden="true"></i>',
+            'running' => '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Running')) . '</span>',
+            'passed'  => '<i class="bi bi-check2 is-passed" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Passed')) . '</span>',
+            'failed'  => '<i class="bi bi-x-lg is-failed" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Did not pass')) . '</span>',
+        );
+        $rows .= '<li><span class="ws-agset-test-mark">' . $marks[$job['state']] . '</span><span class="ws-agset-test-text"><span class="pg-text-2">' . h($job['name']) . '</span>'
+            . (($job['line'] !== '') ? '<span class="pg-text-meta">' . h($job['line']) . '</span>' : '') . '</span></li>';
+    }
+
+    $pills = array(
+        ''       => '',
+        'passed' => '<span class="pg-pill pg-tone-teal">' . h(lang('Passed')) . '</span>',
+        'failed' => '<span class="pg-pill pg-tone-rose">' . h(lang('Did not pass')) . '</span>',
+    );
+    $lines = '';
+
+    foreach ($card['says'] as $line) {
+        $lines .= '<p class="pg-text-2 mb-0">' . h($line) . '</p>';
+    }
+
+    // Always there, so a screen reader hears what is put into it.
+    $lines .= '<div role="status" data-ws-model-test-says>' . (($card['message'] !== '') ? '<div class="alert theme-danger small py-3 mb-0">' . h($card['message']) . '</div>' : '') . '</div>';
+
+    return '<div class="pg-card-inner ws-agset-test" data-ws-model-test="' . (int) $id . '"' . $card['marks'] . '>'
+        . '<div class="ws-agset-test-head"><span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span><h4 class="pg-title-section ws-agset-test-text mb-0">' . h($card['title']) . '</h4>' . $pills[$card['result']] . '</div>'
+        . '<p class="pg-text-2 mb-0">' . h($card['intro']) . '</p>'
+        . '<ul class="ws-agset-test-jobs">' . $rows . '</ul>' . $lines . (($card['buttons'] !== '') ? '<div class="ws-agset-test-buttons">' . $card['buttons'] . '</div>' : '') . '</div>';
+}
+
+/**
+ * A button of a test's card.
+ *
+ * @param string $do    run | stop | model
+ * @param string $label
+ * @param bool   $fill  the card's primary
+ * @param bool   $busy
+ * @return string HTML
+ */
+function ws_model_test_card_button($do, $label, $fill, $busy = false)
+{
+    return '<button type="button" class="pg-button ' . ($fill ? 'pg-button-fill' : 'pg-button-quiet') . ' pg-button-sm" data-ws-model-test-do="' . $do . '"' . ($busy ? ' disabled aria-busy="true"' : '') . '>' . h($label) . '</button>';
+}
+
+/**
+ * The ability test's card.
  *
  * @param array      $agent   the raw row or ws_agent_shape(); month: its part
  *                            of ws_model_test_months(), read here without one
@@ -95,34 +157,20 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
     $result = $is_result ? $result : null;
     $passed = $result && (($result['ok'] ?? 0) === 1);
     $done = $run ? (array) $run['done'] : ($result ? array_fill_keys((array) ($result['passed'] ?? array()), '') + (array) ($result['failed'] ?? array()) : array());
-    $rows = '';
+    $rows = array();
 
     foreach (ws_model_test_jobs_run() as $key => $job) {
         $came = $done[$key] ?? null;
-
-        if ($came === null) {
-            // Not judged yet: a spinner in a run, else no mark at all.
-            $mark = $run
-                ? '<span class="spinner-border spinner-border-sm" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Running')) . '</span>'
-                : '<i class="bi bi-dot" aria-hidden="true"></i>';
-        } elseif ($came === '') {
-            $mark = '<i class="bi bi-check2 is-passed" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Passed')) . '</span>';
-        } else {
-            $mark = '<i class="bi bi-x-lg is-failed" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Did not pass')) . '</span>';
-        }
-
-        $rows .= '<li><span class="ws-agset-test-mark">' . $mark . '</span><span class="ws-agset-test-text"><span class="pg-text-2">' . h($job['name']) . '</span>'
-            . ((is_string($came) && ($came !== '')) ? '<span class="pg-text-meta">' . h(ws_model_test_came_words($came)) . '</span>' : '') . '</span></li>';
+        $rows[] = array(
+            'name'  => $job['name'],
+            'state' => ($came === null) ? ($run ? 'running' : '') : (($came === '') ? 'passed' : 'failed'),
+            'line'  => (is_string($came) && ($came !== '')) ? ws_model_test_came_words($came) : '',
+        );
     }
 
-    $pill = '';
     $says = array();
 
     if (!$run && $result) {
-        $pill = $passed
-            ? '<span class="pg-pill pg-tone-teal">' . h(lang('Passed')) . '</span>'
-            : '<span class="pg-pill pg-tone-rose">' . h(lang('Did not pass')) . '</span>';
-
         if (!$passed) {
             $says[] = lang('It goes on answering in channels; the assistant window, the Artifact Canvas and the Studio do not open for it.');
         } elseif (empty($result['pictures'])) {
@@ -148,35 +196,34 @@ function ws_model_test_card($agent, $admin, $run = null, $message = '')
         $says[] = lang('An administrator can set this up.');
     }
 
-    $lines = '';
-
-    foreach ($says as $line) {
-        $lines .= '<p class="pg-text-2 mb-0">' . h($line) . '</p>';
-    }
-
-    // Always there, so a screen reader hears what is put into it.
-    $lines .= '<div role="status" data-ws-model-test-says>' . (($message !== '') ? '<div class="alert theme-danger small py-3 mb-0">' . h($message) . '</div>' : '') . '</div>';
     $buttons = '';
 
     if ($admin) {
-        $label = !$result ? lang('Run the test') : ($passed ? lang('Run again') : lang('Try again'));
-        $buttons = '<div class="ws-agset-test-buttons"><button type="button" class="pg-button ' . ($passed ? 'pg-button-quiet' : 'pg-button-fill') . ' pg-button-sm" data-ws-model-test-do="run"' . ($run ? ' disabled aria-busy="true"' : '') . '>' . h($label) . '</button>'
-            . ((!$run && $result && !$passed) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-model-test-do="model">' . h(lang('Choose another model')) . '</button>' : '') . '</div>';
+        $buttons = ws_model_test_card_button('run', !$result ? lang('Run the test') : ($passed ? lang('Run again') : lang('Try again')), !$passed, (bool) $run)
+            . ((!$run && $result && !$passed) ? ws_model_test_card_button('model', lang('Choose another model'), false) : '');
     }
 
-    return '<div class="pg-card-inner ws-agset-test" data-ws-model-test="' . (int) $agent['id'] . '"' . ($run ? ' data-ws-model-test-running' : '') . '>'
-        . '<div class="ws-agset-test-head"><span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span><h4 class="pg-title-section ws-agset-test-text mb-0">' . h(lang('Ability test')) . '</h4>' . $pill . '</div>'
-        . '<p class="pg-text-2 mb-0">' . h(lang(array(
+    return ws_model_test_card_html((int) $agent['id'], array(
+        'title'   => lang('Ability test'),
+        'intro'   => lang(array(
             'string' => 'It runs on a made-up site: no record of this site is read or changed. It spends the site\'s own allowance, roughly {var:1} tokens; a model that thinks spends more.',
             'vars'   => number_format(WS_MODEL_TEST_TOKENS),
-        ))) . '</p>'
-        . '<ul class="ws-agset-test-jobs">' . $rows . '</ul>' . $lines . $buttons . '</div>';
+        )),
+        'result'  => (!$run && $result) ? ($passed ? 'passed' : 'failed') : '',
+        'jobs'    => $rows,
+        'says'    => $says,
+        'message' => $message,
+        'buttons' => $buttons,
+        'marks'   => $run ? ' data-ws-model-test-running' : '',
+    ));
 }
 
 /**
  * The card's script. Delegated to the document: the dialog draws its panes
  * again. A run is stopped when its card or the page goes away; while it runs
- * a click outside does not close the drawer.
+ * a click outside does not close the drawer. An application agent's security
+ * test runs without the page: its card is only looked at again while it is
+ * open, and leaving it stops nothing.
  *
  * @return string HTML
  */
@@ -184,6 +231,7 @@ function ws_model_test_card_script()
 {
     $words = json_encode(array(
         'lost' => lang('The connection was lost, so the test was stopped. Run it again.'),
+        'unread' => lang('The connection was lost. Try again.'),
     ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
     return <<<HTML
@@ -199,24 +247,32 @@ function ws_model_test_card_script()
             var words = {$words};
             // The runs of this page: agent id => the run's token.
             var runs = {};
+            // The security tests this page looks at: agent id => its own mark.
+            var looks = {};
 
             function card(id) {
                 return document.querySelector('[data-ws-model-test="' + id + '"]');
             }
 
+            // A shut drawer keeps its place and is hidden.
+            function seen(el) {
+                return (el.getClientRects().length > 0) && (window.getComputedStyle(el).visibility !== 'hidden');
+            }
+
             function draw(id, html) {
                 var old = card(id);
 
-                if (!old || !html) {
+                if (!old || !html || (old.pgDrawn === html)) {
                     return;
                 }
 
                 var held = old.contains(document.activeElement);
 
                 old.outerHTML = html;
+                card(id).pgDrawn = html;
 
                 if (held) {
-                    var button = card(id).querySelector('[data-ws-model-test-do="run"]:not([disabled])');
+                    var button = card(id).querySelector('[data-ws-model-test-do]:not([disabled])');
 
                     if (button) {
                         button.focus({ preventScroll: true });
@@ -233,6 +289,7 @@ function ws_model_test_card_script()
                     box.className = 'alert theme-danger small py-3 mb-0';
                     box.textContent = message;
                     place.replaceChildren(box);
+                    card(id).pgDrawn = '';
                 }
             }
 
@@ -300,6 +357,63 @@ function ws_model_test_card_script()
                 });
             }
 
+            function askAgent(id, what) {
+                return window.pgTokenFetch({ action: 'ws_agent_test_' + what, agent_id: id });
+            }
+
+            // Every few seconds, while the card stands on the screen.
+            function look(id) {
+                var mark = looks[id] = {};
+
+                window.setTimeout(function () {
+                    if ((looks[id] !== mark) || !card(id)) {
+                        return;
+                    }
+
+                    if (document.hidden || !seen(card(id))) {
+                        look(id);
+                        return;
+                    }
+
+                    askAgent(id, 'look').then(function (answer) {
+                        // Stopped or begun anew meanwhile.
+                        if (looks[id] !== mark) {
+                            return;
+                        }
+
+                        if (!answer || (answer.status !== 'success')) {
+                            delete looks[id];
+                            say(id, (answer && answer.message) || words.unread);
+                            return;
+                        }
+
+                        drawAgent(id, answer.data);
+                    }, function () {
+                        if (looks[id] === mark) {
+                            look(id);
+                        }
+                    });
+                }, 5000);
+            }
+
+            function drawAgent(id, data) {
+                delete looks[id];
+                draw(id, data.html);
+
+                if (data.running) {
+                    look(id);
+                }
+            }
+
+            function followAll() {
+                Array.prototype.forEach.call(document.querySelectorAll('[data-ws-agent-test-running]'), function (box) {
+                    look(box.getAttribute('data-ws-model-test'));
+                });
+            }
+
+            document.addEventListener('pg-set-later', followAll);
+            followAll();
+
             document.addEventListener('click', function (event) {
                 var button = event.target.closest ? event.target.closest('[data-ws-model-test-do]') : null;
                 var box = button ? button.closest('[data-ws-model-test]') : null;
@@ -325,6 +439,32 @@ function ws_model_test_card_script()
 
                 button.disabled = true;
                 button.setAttribute('aria-busy', 'true');
+
+                if (box.hasAttribute('data-ws-agent-test')) {
+                    var asked = looks[id] = {};
+
+                    askAgent(id, (button.getAttribute('data-ws-model-test-do') === 'stop') ? 'stop' : 'start').then(function (answer) {
+                        if (looks[id] !== asked) {
+                            return;
+                        }
+
+                        if (!answer || (answer.status !== 'success')) {
+                            delete looks[id];
+                            draw(id, idle);
+                            say(id, (answer && answer.message) || words.unread);
+                            followAll();
+                            return;
+                        }
+
+                        drawAgent(id, answer.data);
+                    }, function () {
+                        delete looks[id];
+                        draw(id, idle);
+                        say(id, words.unread);
+                        followAll();
+                    });
+                    return;
+                }
 
                 window.pgTokenFetch({ action: 'ws_model_test_start', agent_id: id }).then(function (answer) {
                     if (!answer || (answer.status !== 'success')) {
@@ -352,9 +492,7 @@ function ws_model_test_card_script()
                         return;
                     }
 
-                    var running = Array.prototype.some.call(document.querySelectorAll('[data-ws-model-test-running]'), function (box) {
-                        return box.getClientRects().length > 0;
-                    });
+                    var running = Array.prototype.some.call(document.querySelectorAll('[data-ws-model-test-running]'), seen);
 
                     if (running) {
                         event.preventDefault();

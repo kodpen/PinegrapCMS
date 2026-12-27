@@ -839,7 +839,7 @@
             buttons: buttons,
             open: words.card_open,
             decided: pending ? null : {
-                icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
+                icon: (data.status === "applied" && !data.nothing) ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
                 name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
@@ -892,6 +892,12 @@
             list.appendChild(el("li", "", one));
         });
         box.appendChild(list);
+        // The order whose money is still to be given back.
+        if (data.link) {
+            var link = el("a", "", data.link.text);
+            link.href = data.link.url;
+            box.appendChild(link);
+        }
         if (data.fix && mend) {
             var fix = button("pg-button-quiet", words.found_fix, "bi-magic");
             fix.addEventListener("click", function () {

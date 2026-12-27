@@ -423,7 +423,7 @@ function ws_ai_posts_scope_refusal($scope, $app_has)
  * the record gets no Open and a line saying where the draft is kept. Pure
  * but for lang().
  *
- * @param array $post  id, title, home, url
+ * @param array $post  id, title, home, url, near (the article the site had on its subject)
  * @param bool  $opens whether the reader may open the post's address
  * @return array
  */
@@ -433,6 +433,12 @@ function ws_ai_posts_card($post, $opens = true)
     $line = (!$opens && (ws_ai_posts_record_id((string) ($post['url'] ?? '')) > 0))
         ? lang('Saved as a draft in Submitted Forms. It is opened there by someone who manages this form\'s records.')
         : lang('Saved as a draft. It is published only from its own screen.');
+    $rows = array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => ''));
+
+    if (preg_match('~^https?://~i', (string) ($post['near']['url'] ?? ''))) {
+        $rows[] = array('label' => lang('Already on the site'), 'from' => '', 'to' => (string) $post['near']['title'],
+            'html' => '<a href="' . h($post['near']['url']) . '" target="_blank" rel="noopener">' . h($post['near']['title']) . '</a>');
+    }
 
     return array(
         'id'          => 0,
@@ -443,7 +449,7 @@ function ws_ai_posts_card($post, $opens = true)
         'action'      => lang('Draft'),
         'name'        => ((string) ($post['title'] ?? '') !== '') ? (string) $post['title'] : lang('Untitled'),
         'record_html' => '',
-        'rows'        => array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => '')),
+        'rows'        => $rows,
         'more'        => 0,
         'hidden'      => false,
         'warning'     => '',
@@ -542,9 +548,9 @@ function ws_ai_posts_reader_opens($viewer, $url)
         return false;
     }
 
-    $folder = (int) db_value("SELECT page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
+    $page = db_item("SELECT forms.page_id, page.page_folder FROM forms LEFT JOIN page ON forms.page_id = page.page_id WHERE forms.id = '" . $id . "'");
 
-    return ($folder > 0) && pg_folder_edit_access($folder, (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
+    return !empty($page['page_folder']) && pg_page_person_edit_access($page['page_id'], $page['page_folder'], (int) ($viewer['id'] ?? 0), (int) ($viewer['role'] ?? 3));
 }
 
 /**
@@ -579,6 +585,9 @@ function ws_ai_posts_offered($row, $asker)
  */
 function ws_ai_posts_tools($tool, $row, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+    $tool = ws_content_look_tool($tool);
+
     if (!ws_ai_posts_offered($row, $asker)) {
         return array();
     }
@@ -1088,13 +1097,15 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => $written['error']);
     }
 
-    $post = $written['post'];
+    $post = $written['post'] + (empty($state['content_look_near']) ? array() : array('near' => $state['content_look_near'][0]));
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
 
     $record = ws_ai_rt_posts($asker, $home['kind'], array(array('id' => $post['id'])))[0];
     ws_ai_rt_seen($state, $record);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+    $cover = (($home['kind'] === 'page') || !isset($record['change'])) ? '' : ws_change_cover_draft_told($home['__fields'], $values, (int) $post['id']);
 
     return array('drafted' => true) + $record + array(
         'visible' => $written['visible'],
@@ -1103,7 +1114,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         'note'    => ($home['kind'] === 'page')
             ? 'Made as a draft page, a copy of the folder\'s newest article with its title and body written; nothing is live. Say so in one or two sentences, that its other texts (a date, an author, a lead) are still that article\'s to look over, that the person publishes it from the page editor, and name what removed lists, if anything.'
             : 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
-    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array());
+    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array()) + (($cover !== '') ? array('cover' => $cover) : array());
 }
 
 /* ---------------------------------------------------------------------------

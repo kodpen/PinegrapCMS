@@ -36,7 +36,7 @@ The plan's holder marks lines `free`; a line without the word waits.
 - CHN3 (M) after CHN2a: the card in every assistant window and under a channel answer.
 - CHN4 (M) after CHN2: the order's documents (invoice, e-document, delivery note, cancelling an invoice, return invoice).
 - CHN5 (S) after CHN4: the shipping label and its tag, Cancel's stock switch, Paraşüt's older road.
-- CHN6 (M) after CHN5: refund, store credit, Mark as paid. Deleting an order stays off.
+- CHN6 (M) after CHN5: Mark as paid, store credit. CHN6b (S) after it: the provider's refund. Deleting an order stays off.
 - CHN7 (S) after CHN3 and CHN4: the documents' PDFs in the result.
 - CHN8a (S): the census of other areas.
 - CHN8b (S) after CHN4: the chains of a return and of a quote.
@@ -44,4 +44,4 @@ The plan's holder marks lines `free`; a line without the word waits.
 - CHN10 (S) after CHN4: the routes an application lacks.
 - CHN12 (S) the close-out, the architect's.
 
-CHN4 to CHN6 and CHN9 change the order kind's files: one at a time lands.
+CHN4 to CHN6b and CHN9 change the order kind's files: one at a time lands.

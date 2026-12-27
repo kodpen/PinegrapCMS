@@ -6,7 +6,7 @@
  * connection, its key, the connection test, the latest requests and the
  * setup steps), Pinegrap AI in the channels (its switch, application, key,
  * connection test and the latest requests), the daily digest (who writes it,
- * when, where and on what), the Workspace agents (each edited in a drawer with
+ * when, where and on what), the site's content rules, the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
  * the canvas templates, the assistant jobs
@@ -89,6 +89,14 @@ if (ws_claude_schema_ready()) {
     $ws_parts['ws-digest'] = array('html' => ws_digest_settings_card_html($ws_digest, (int) $ws_viewer['role'] === 0)) + $ws_digest['fold'];
 }
 
+// ── Content rules ──
+// The site's own text an assistant reads before it writes what visitors read.
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $ws_rules = ws_content_rules();
+    $ws_parts['ws-content-rules'] = array('html' => ws_content_rules_card_html($ws_rules, (int) $ws_viewer['role'] === 0)) + ws_content_rules_fold($ws_rules);
+}
+
 // ── Workspace agents ──
 // Each agent's activity and form, and Add an agent, open in drawers whose
 // fields and buttons join the settings form by its id.
@@ -122,14 +130,16 @@ if ($ws_card !== '') {
     }
 
     // Each drawer's Requests (its figures and its waiting and failed
-    // requests, read a row at a time) come when the drawer first opens.
+    // requests, read a row at a time) come when the drawer first opens; so
+    // does an application agent's Security test.
     foreach ($ws_agents as $ws_agent) {
         if (isset($ws_months[(int) $ws_agent['id']])) {
             $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
         }
 
         $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
-            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
+            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)),
+            pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
     }
 
     if ((int) $ws_viewer['role'] === 0) {
@@ -153,6 +163,15 @@ if ($ws_card !== '') {
     $ws_parts['ws-ai'] = array('html' => $ws_card) + ws_assistants_fold_ai(ws_assistants_fold_facts_ai());
     // The newest requests, opened from the row.
     $pg_settings_modals[] = ws_settings_ai_requests_drawer($ws_viewer, !empty($pg_settings_in_dialog));
+}
+
+// ── Site keeper ──
+// Nothing before the keeper is open (WS_SITE_KEEPER_OPEN).
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
+$ws_keeper = ws_site_keeper_part($ws_viewer);
+
+if ($ws_keeper !== null) {
+    $ws_parts['ws-keeper'] = $ws_keeper;
 }
 
 // ── Voice message transcripts ──

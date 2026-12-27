@@ -147,6 +147,16 @@ function webhook_payloads_test_builders()
 
 			return pg_check_in_ticket_event(array('id' => 3, 'order_id' => 1, 'order_number' => 1001, 'order_item_id' => 9, 'unit' => 2, 'product_id' => 5, 'calendar_event_id' => 4, 'recurrence_number' => 0, 'used_at' => 1000, 'used_by' => 7));
 		},
+		'pg_event_ticket_line_event' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_move.php');
+
+			return pg_event_ticket_line_event(array('order_item_id' => 9, 'order_id' => 1, 'order_number' => 1001, 'contact_id' => 4, 'pieces' => 2), 3, 0, array('shared' => false, 'windows' => array(0 => array(1000, 2000))));
+		},
+		'pg_calendar_day_close_event' => function () {
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_day_close.php');
+
+			return pg_calendar_day_close_event('2026-11-22', array('off' => array('3:1')));
+		},
 		'pg_campaign_sent_event' => function () {
 			return pg_campaign_sent_event('email', 4, 'manual');
 		},

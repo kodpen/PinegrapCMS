@@ -30,7 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The most characters the rules of the kinds a request starts with take
  * together; an answer that gives rules keeps under what a tool may answer.
  */
-define('WS_AI_CHANGE_KINDS_ROOM', 9000);
+define('WS_AI_CHANGE_KINDS_ROOM', 8300);
 
 /**
  * The everyday names of the kinds most asked for, as word beginnings; several

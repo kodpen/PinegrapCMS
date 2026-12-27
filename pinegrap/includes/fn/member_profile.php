@@ -43,6 +43,8 @@ function pg_member_profile_columns()
  */
 function pg_member_profile_check($liveform, $controls)
 {
+    pg_widget_load('account');
+
     // Every column written takes a single value. The timezone is left out: an
     // array is refused below as an invalid timezone.
     pg_liveform_single_values($liveform, array_merge(pg_member_profile_columns(), array('tax_number', 'tax_office')));
@@ -81,6 +83,7 @@ function pg_member_profile_check($liveform, $controls)
  */
 function pg_member_profile_save($liveform, $user_id, $controls, $posted = array())
 {
+    pg_widget_load('account');
     $user_id = (int) $user_id;
     $result = db_q("SELECT user_contact, user_email FROM user WHERE user_id = ?", array((string) $user_id));
     $account = $result ? mysqli_fetch_assoc($result) : null;
@@ -156,6 +159,7 @@ function pg_member_profile_save($liveform, $user_id, $controls, $posted = array(
  */
 function pg_member_profile_contact_create($user_email, array $values)
 {
+    pg_widget_load('account');
     $known = ($user_email !== '')
         ? db_item(
             "SELECT

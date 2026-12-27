@@ -15,6 +15,7 @@ Core `includes/designer_collab.php`; endpoints `api.php` -> `designer/presence|l
 - **Lock is taken with one `INSERT ... ON DUPLICATE KEY UPDATE`.** SELECT-then-INSERT races. Takeover condition: `(session_key = <mine> OR last_seen < <stale>)`.
 - **`session_key` goes LAST in the SET list.** MySQL evaluates assignments left to right; if the key updates first, every later condition says "mine" and the lock goes to whoever asks.
 - **The lock is an authority.** `pg_collab_may_edit_page()` is called on the **save path** (`includes/designer_screen.php`). Disabling the Save button is not an authorization check; the POST need not come from that screen. The external API (`includes/api/resources/design.php`) and the AI assistant (`includes/designer_ai.php`) call it with an empty key: they write a page only while no editor tab holds it.
+- Only who may edit a page takes its lock: `designer/presence` checks the right before the claim (`ui/pages-list-draft-folder.md`).
 - **A locked page is skipped, not a save failure**, and reported as a warning. The editor saves all tabs at once.
 - **Staleness (`PG_COLLAB_STALE`, 65 s) is the real retirement mechanism**; `leave` / `lock_release` only speed up handover. A killed browser cannot say goodbye.
 - **A lock claimed again after it lapsed does not make the tab's tree current**: the save also compares the tab's base hash with the stored tree (`designer-collab-base-version.md`).

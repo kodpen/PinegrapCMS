@@ -106,23 +106,63 @@ function ws_change_chain_left_return($record, $values)
  * @param array|null $record   as it is now, null for one not made yet
  * @param string     $own      "kind:id", or "step:<position>"
  * @param int        $position
+ * @param int        $person   who asked: a return is opened as theirs
  * @return array error, after (the step it stands on, 0 for none)
  */
-function ws_change_chain_followed(&$moves, $types, $row, $record, $own, $position)
+function ws_change_chain_followed(&$moves, $types, $row, $record, $own, $position, $person = 0)
 {
     $type = (string) $row['type'];
 
-    if (($type === 'erp_quote') && ((string) $row['action'] !== 'create')) {
+    $action = (string) $row['action'];
+
+    if (($type === 'erp_quote') && ($action !== 'create')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
 
         return ws_quote_chain_followed($moves, $row, $record, $own, $position);
     }
 
-    if (empty($types[$type]['follows']) || ((string) $row['action'] !== 'update')) {
+    if (empty($types[$type]['follows']) || (($action !== 'update') && ($type !== 'return'))) {
         return array('error' => '', 'after' => 0);
     }
 
     $values = array_column((array) $row['fields'], 'to', 'name');
+
+    // A return the chain opens: the steps after it are laid on it as the
+    // opening, and each of them, leaves it.
+    if ($type === 'return') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+
+        if ($action === 'create') {
+            $moves['step:' . (int) $position] = array('at' => (int) $position, 'left' => ws_return_open_left($values, (int) $person));
+
+            return array('error' => '', 'after' => 0);
+        }
+
+        $opened = !is_array($record) && !empty($moves[$own]['left']);
+        $record = $opened ? $moves[$own]['left'] : $record;
+        $refusal = $opened ? ws_return_open_next_refusal($record, $action, $values) : '';
+
+        if (($action === 'label') && isset($moves['labels'][$own])) {
+            $refusal = lang(array('string' => 'Step {var:1} already makes the label of this return.', 'vars' => $moves['labels'][$own]));
+        }
+
+        if (($action === 'return_inv') && isset($moves['return_invoices'][$own])) {
+            $refusal = lang(array('string' => 'Step {var:1} already issues the return invoice of this return.', 'vars' => $moves['return_invoices'][$own]));
+        }
+
+        if ($refusal !== '') {
+            return array('error' => $refusal, 'after' => 0);
+        }
+
+        if (in_array($action, array('label', 'return_inv'), true)) {
+            $after = (int) ($moves[$own]['at'] ?? 0);
+            $moves[($action === 'label') ? 'labels' : 'return_invoices'][$own] = (int) $position;
+            $moves[$own] = array('at' => (int) $position, 'left' => (array) ($moves[$own]['left'] ?? array()));
+
+            return array('error' => '', 'after' => $after);
+        }
+    }
+
     $after = (int) ($moves[$own]['at'] ?? 0);
     $left = (array) ($moves[$own]['left'] ?? array());
     $order = (int) ($record['order_id'] ?? 0);
@@ -193,22 +233,28 @@ function ws_change_chain_moved_to($step)
  * whether its money can go back. The screen's own rules; a sum the payment
  * service would refuse is told when it is proposed.
  *
- * @param array $return an order_returns row
- * @return array status (now, may_become), refund (possible, why_not)
+ * @param array      $return an order_returns row
+ * @param array|null $viewer who asks
+ * @return array status (now, may_become), refund (possible, why_not), label
+ *               and ws_return_money_now()
  */
-function ws_change_return_now($return)
+function ws_change_return_now($return, $viewer = null)
 {
     $open = pg_return_refund_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) ($return['order_id'] ?? 0) . "'"));
     // Both promise money, which a cancelled order's cancellation gives back.
     $may = array_values(array_diff(ws_ai_store_return_moves($return), $open ? array() : array('refunded', 'without_goods')));
     $refund = in_array('refunded', $may, true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_money.php');
+    $label = ws_return_label_read($return);
 
     return array(
         'status' => array('now' => (string) $return['status'], 'may_become' => $may),
         'refund' => array('possible' => $refund) + ($refund ? array() : array('why_not' => $open
             ? pg_return_not_refundable_text()
             : lang('The order was cancelled: its money goes back with the cancellation, not with the return.'))),
-    );
+        'label'  => array('possible' => ($label['why'] === '')) + (($label['why'] !== '') ? array('why_not' => $label['why']) : array()),
+    ) + ws_return_money_now($return, $viewer);
 }
 
 /**

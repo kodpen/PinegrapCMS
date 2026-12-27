@@ -1866,6 +1866,7 @@ $(document).ready(function () {
                 checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
+                cancels: el.is('[data-confirm-cancels]'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary',
                 refused: answer.refused === true
             }).then(function (ok) {
@@ -8437,7 +8438,7 @@ function create_filter(properties) {
 
     // prepare content for field cell
     var field_cell_html =
-        '<select class="form-control" id="filter_' + filter_number + '_field" name="filter_' + filter_number + '_field" aria-label="' + prepare_content_for_html(pg_filter_control_name(lang('Field'), filter_number)) + '" onchange="update_value_cell(' + filter_number + '); update_dynamic_value(' + filter_number + ')">\n\
+        '<select class="form-control" id="filter_' + filter_number + '_field" name="filter_' + filter_number + '_field" aria-label="' + prepare_content_for_html(pg_filter_control_name(lang('Field'), filter_number)) + '" onchange="update_value_cell(' + filter_number + '); update_dynamic_value(' + filter_number + '); update_filter_rules(' + filter_number + ')">\n\
             <option value=""></option>';
 
     // loop through all field options in order to prepare field options for pick list
@@ -8542,6 +8543,7 @@ function create_filter(properties) {
 
     update_value_cell(filter_number, properties['value']);
     update_dynamic_value(filter_number, properties['dynamic_value'], properties['dynamic_value_attribute']);
+    update_filter_rules(filter_number, properties['operator']);
 
     if (problem) {
         show_filter_problem(filter_number, problem, properties);
@@ -8660,6 +8662,50 @@ function update_value_cell(filter_number, value) {
 
             break;
         }
+    }
+}
+
+// What the chosen field asks of its row: a field with 'no_sizes' is not
+// offered the size operators (a saved filter keeps the one it has, stored,
+// until another is chosen), and its 'help' line stands under the value box.
+function update_filter_rules(filter_number, stored) {
+    var field_value = document.getElementById('filter_' + filter_number + '_field').value;
+    var select = document.getElementsByName('filter_' + filter_number + '_operator')[0];
+    var value_box = document.getElementById('filter_' + filter_number + '_value');
+    var chosen = select.value;
+    var rules = {};
+
+    for (var i = 0; i < field_options.length; i++) {
+        if (field_options[i]['value'] == field_value) {
+            rules = field_options[i];
+            break;
+        }
+    }
+
+    // the whole list is kept beside the select, so another field gets it back
+    select.pgOperators = select.pgOperators || Array.prototype.slice.call(select.options);
+    select.pgOperators.forEach(function (option) {
+        if (rules['no_sizes'] && (option.value != stored) && /^is (less|greater) than/.test(option.value)) {
+            option.remove();
+        } else {
+            select.appendChild(option);
+        }
+    });
+
+    select.value = chosen;
+
+    if (select.value != chosen) {
+        select.value = 'is equal to';
+    }
+
+    if (rules['help'] && value_box) {
+        var help = document.createElement('div');
+
+        help.id = 'filter_' + filter_number + '_help';
+        help.className = 'form-text text-start';
+        help.textContent = rules['help'];
+        value_box.setAttribute('aria-describedby', help.id);
+        value_box.parentNode.appendChild(help);
     }
 }
 
@@ -12762,7 +12808,10 @@ function pgConfirmFocusAction(variant) {
     window.pgToast.make = pgToastMake;
 
     /**
-     * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>
+     * pgConfirm({title, message, confirmText, cancelText, cancels, variant, link, look, afterClose}): Promise<bool>
+     * cancels: true where a yes cancels something (an invoice, an order):
+     * the closing button reads "Do Not Cancel", as "Cancel" beside "Cancel
+     * the Document" reads as the yes
      * variant: danger (default) | primary | warning | success; a danger
      * confirm opens with the focus on Cancel (pgConfirmFocusAction())
      * link: optional {href, text}, a link after the message (a bulk
@@ -12789,7 +12838,7 @@ function pgConfirmFocusAction(variant) {
         var message = opts.message != null ? String(opts.message) : '';
         var confirmText = opts.confirmText != null ? String(opts.confirmText) : lang('OK');
         var refused = (opts.refused === true);
-        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : lang('Cancel'));
+        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : (opts.cancels === true ? lang('Do Not Cancel') : lang('Cancel')));
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
         var lookA = (opts.look === 'a');
@@ -15260,6 +15309,27 @@ var pgSettingsModal = (function () {
             review();
         }, true);
 
+        // A button that adds an example line to a text field of the pane
+        // (data-pg-add-line, data-pg-add-to: the field's id). A line that
+        // stands there already is not added again.
+        document.addEventListener('click', function (event) {
+            var button = (event.target && event.target.closest) ? event.target.closest('[data-pg-add-line]') : null;
+            var field = button ? document.getElementById(button.getAttribute('data-pg-add-to')) : null;
+
+            if (!field) {
+                return;
+            }
+
+            var line = button.getAttribute('data-pg-add-line');
+
+            if (field.value.split('\n').indexOf(line) < 0) {
+                field.value = field.value.replace(/\s+$/, '') + (field.value.trim() ? '\n' : '') + line;
+                window.pgSettingsAdopt([field]);
+            }
+
+            field.focus();
+        });
+
         // The browser announces a person's own edit of a field -- a key, a
         // paste, a drop, an input method -- with a trusted beforeinput that
         // names its inputType; a fill raises none. That field's next change
@@ -15275,6 +15345,12 @@ var pgSettingsModal = (function () {
             if (event.isTrusted && inCodeField(event.target)) {
                 touched = true;
                 review();
+            }
+
+            // Nor does keep() hold a text area shut as the pane was painted
+            // (a folded row, a drawer): a person's edit there is the pane's too.
+            if (control && (control.tagName === 'TEXTAREA') && form && (control.form === form) && heldSet && !heldSet.has(control)) {
+                touched = true;
             }
         }, true);
 
@@ -18258,6 +18334,9 @@ function pgConfirmCheckField(form, name, on) {
  * start unless data-confirm-check-on is set, and -content is the question while it is on; after a yes with the
  * switch on, the button's form carries that name with the value 1.
  *
+ * data-confirm-cancels marks a control whose act is a cancellation: the
+ * question then closes with "Do Not Cancel" (pgConfirm()'s cancels).
+ *
  * @param {Element} el
  * @param {Event|jQuery.Event} event
  * @return {boolean} true when the click goes on now
@@ -18298,6 +18377,7 @@ window.pgConfirmClick = function (el, event) {
         links: pgConfirmLinks(el),
         check: check,
         confirmText: label || lang('Confirm'),
+        cancels: el.hasAttribute('data-confirm-cancels'),
         variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',
         look: 'a',
         afterClose: true

@@ -178,7 +178,7 @@ function ws_ai_screen_reach($user_id)
 function ws_ai_screen_refusal($why)
 {
     $reasons = array(
-        'off'  => 'The screen cannot be seen: the person has not turned on "Watch my screen". Only they turn it on; do not ask them to.',
+        'off'  => 'The screen cannot be seen: the person has not turned on "Watch my screen". Only their own press turns it on, so never ask them to in words. Where ask_to_watch_screen is one of your tools (for Claude: where the brief names it), it asks them, once in a conversation; otherwise help as well as you can without the screen.',
         'shut' => 'The screen cannot be seen: the person\'s Assistant column is shut.',
         'late' => 'The screen cannot be seen: the person\'s screen did not answer in time.',
     );
@@ -402,6 +402,11 @@ function ws_ai_screen_tools($tool, $row, $asker)
 {
     if (!ws_ai_screen_offered($row, $asker)) {
         return array();
+    }
+
+    // From the Studio's Assistant tab: the canvas, no fields to fill.
+    if (!empty($row['from_studio'])) {
+        return array($tool('look_at_screen', 'Look at the person\'s Studio again, as it is now, while they have "Watch my screen" on: the page on their canvas, its screen size, the selected element and the canvas\'s outline, unsaved changes too, as text. Use it when they may have selected, changed or opened something else since they asked. It waits a few seconds for the screen.', array(), array()));
     }
 
     return array($tool('look_at_screen', 'Look at the person\'s screen again, as it is now, while they have "Watch my screen" on: the open dialog or drawer, headings, tables, fields with their values as typed, buttons and links, the focused element, as text, and the fields fill_screen can write. Use it when the screen has changed since they asked (they moved on, filled a form, opened a dialog) or to check what a step left on it. It waits a few seconds for the screen.', array(), array()), ws_ai_fill_tool($tool));

@@ -44,9 +44,16 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 // only learn otherwise from the row that appeared. Either one asking is
 // enough: a caller who sent both and meant them differently learns it from an
 // answer that says dry_run, not from a write it did not want.
-function api_dry_run_requested() {
+function api_dry_run_requested($set = null) {
 
 	static $requested = null;
+
+	// A call run as a rehearsal inside another (ws_api_claude_rehearsed()).
+	if ($set !== null) {
+
+		$requested = (bool)$set;
+
+	}
 
 	if ($requested !== null) {
 

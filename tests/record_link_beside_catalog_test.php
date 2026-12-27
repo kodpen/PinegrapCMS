@@ -45,7 +45,7 @@ function record_link_test_functions()
 		. 'function pg_sw_form_pretty_urls($form_page_id) { return $form_page_id === 7; }'
 		. 'function pg_sw_catalog_reads_segment($widgets) { return \pg_sw_catalog_reads_segment($widgets, function ($id) { return $id === 7; }); }'
 		. 'function pg_sw_form_widget_public($cfg) { return true; }'
-		. 'function pg_preview_as_view_access($folder, $guest) { return true; }'
+		. 'function pg_preview_as_page_view_access($page_id, $folder, $guest) { return true; }'
 		. 'function pg_sw_record_view_filters($cfg) { return array(); }'
 		. 'function pg_sw_record_passes_filters($form, $filters, $id, $page) { return true; }'
 		. 'function pg_sw_record_by_address($form, $name) { return $name === "hamlet" ? array("id" => 1, "reference_code" => "AB12", "address_name" => "hamlet") : null; }'

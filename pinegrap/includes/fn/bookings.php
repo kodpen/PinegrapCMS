@@ -927,6 +927,8 @@ function pg_booking_unstaffed($service)
  */
 function pg_booking_service_staff($service, $staff_rows)
 {
+    pg_widget_load('booking');
+
     if (!pg_booking_unstaffed($service)) {
         return pg_booking_staff_for($staff_rows, $service['id']);
     }

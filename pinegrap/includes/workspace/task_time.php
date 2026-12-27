@@ -2013,7 +2013,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         '<#invoice:' . $invoice_id . '>',
     ))));
 
-    $sent = ws_message_send($viewer, $channel, $body, array('kind' => 'decision'));
+    $sent = ws_message_send($viewer, $channel, $body, array('kind' => 'decision', 'unattended' => true));
 
     if ($sent['ok']) {
         db("UPDATE ws_messages SET locked = 1 WHERE id = '" . (int) $sent['message_id'] . "'");

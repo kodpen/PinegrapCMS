@@ -440,7 +440,7 @@ function api_storefront_return_answer($order_id, $return_id, $status = 200) {
 
 	}
 
-	api_fail_not_found(lang('Return'));
+	api_fail_not_found(lang('Return request'));
 
 }
 
@@ -569,7 +569,7 @@ function api_storefront_customer_return_move($params, $target, $tracking_number)
 
 		if ($moved['code'] === 'return_missing') {
 
-			api_fail_not_found(lang('Return'));
+			api_fail_not_found(lang('Return request'));
 
 		}
 

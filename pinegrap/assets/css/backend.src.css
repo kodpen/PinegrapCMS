@@ -16700,7 +16700,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   flex: none;
   place-items: center;
   width: 16px;
-  height: 20px;
+  height: 24px;
   color: var(--pg-fg-3);
 }
 .ws-agset-test-mark .is-passed {
@@ -52864,7 +52864,9 @@ main#content.pg-install {
 .pg-order-ghost { opacity: .4; }
 /* Create and Edit Event, "Ticket kinds" (pg_ticket_kinds.js): with one plain
    row only its product is seen, under its label; with more the head names the
-   columns, and on a phone each box has its own label again. */
+   columns, and where its card is narrow, on a phone or beside a second
+   column of cards, each box has its own label again. */
+.pg-tk { container-type: inline-size; }
 .pg-tk.is-single .pg-tk-more { display: none; }
 .pg-tk .pg-tk-table > * > tr > * { background-color: transparent; }
 .pg-tk-help > :last-child, .pg-tk:not(.is-single) ~ .pg-tk-help > :first-child { display: none; }
@@ -52877,7 +52879,7 @@ main#content.pg-install {
 .pg-tk-close { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pg-tk-close > input { width: 6rem; }
 .pg-tk-close > select { width: 9rem; }
-@media (max-width: 575.98px) {
+@container (max-width: 38rem) {
   .pg-tk:not(.is-single) .pg-tk-table thead { display: none; }
   .pg-tk:not(.is-single) .pg-tk-table tr { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; padding-block: 12px; border-bottom: 1px solid var(--pg-border-color-translucent); }
   .pg-tk:not(.is-single) .pg-tk-table td { padding: 0; border: 0; width: auto; align-self: end; }

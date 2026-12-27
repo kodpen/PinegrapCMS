@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 // The three checkout handlers, white space folded.
 function _checkout_billing_email_sources()
@@ -25,7 +26,7 @@ function _checkout_billing_email_sources()
 	$sources = array();
 
 	foreach (array('billing_information.php', 'submit_order.php', 'express_order.php') as $file) {
-		$sources[$file] = (string) preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+		$sources[$file] = (string) preg_replace('/\s+/', ' ', pg_test_checkout_source($file));
 	}
 
 	return $sources;
@@ -38,7 +39,7 @@ function test_checkout_billing_email_keeps_an_unsubscribe()
 {
 	foreach (_checkout_billing_email_sources() as $file => $source) {
 		pg_assert_contains(
-			"if (!\$opt_in_written['answered'] && " . (($file === 'submit_order.php') ? "!\$contact_made_here" : "empty(\$new_contact_id)") . " && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
+			"if (!\$opt_in_written['answered'] && " . array('submit_order.php' => '!$contact_made_here', 'express_order.php' => "!\$contact_taken['made']", 'billing_information.php' => 'empty($new_contact_id)')[$file] . " && pg_email_given(\$contact_old_email, \$liveform->get_field_value('billing_email_address'))) {"
 				. " pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('billing_email_address'), true, ((int) \$user_id > 0)); }",
 			$source,
 			$file . ': the opt-out holds');
@@ -100,7 +101,7 @@ function test_checkout_opt_in_file_stands_alone()
 function test_checkout_boxes_start_from_one_function()
 {
 	foreach (array('get_billing_information.php' => 1, 'get_express_order.php' => 2, 'includes/fn/widgets_billing_information.php' => 1, 'includes/fn/widgets_express_order.php' => 1) as $file => $times) {
-		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_same($times, substr_count($source, "pg_marketing_box_value('email', "), $file . ': e-mail');
 		pg_assert_same($times, substr_count($source, "pg_marketing_box_value('sms', "), $file . ': SMS');
 		pg_assert_same(0, preg_match("/'opt_in(_sms)?'(, |\\] = )'1'/", $source), $file . ': no tick of its own');
@@ -140,7 +141,7 @@ function test_checkout_opt_in_marker_follows_the_layout()
 
 	// After the form's values are filled in: they hold the last post's marker.
 	foreach (array('get_billing_information.php' => '$output', 'get_express_order.php' => '$content') as $file => $name) {
-		$source = (string) preg_replace('/\s+/', ' ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file));
+		$source = (string) preg_replace('/\s+/', ' ', pg_test_checkout_source($file));
 		pg_assert_contains($name . ' = pg_layout_opt_in_marker($form->prepare(' . $name . '));', $source, $file);
 	}
 }

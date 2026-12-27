@@ -40,12 +40,12 @@ Plan: `plans/assistant-chains.md`. Read before a step: `workspace/assistant-chai
 
 - CHN18 (M) after CHN16: a payment received against an invoice. The ERP kinds file, `erp/cash.php`.
 
-- CHN19 (M) after CHN9 and CHN16: an overdue reminder to one account, then a card of rows. `erp/notify.php`, the ERP kinds file.
+- CHN19 (M) after CHN16: an overdue reminder to one account. CHN19b (S) after it and CHN9: the card of rows. Edges: `assistant-chains-reminder.md`. `erp/notify.php`, the ERP kinds file.
 
 - CHN20 (M) after CHN5 and CHN8b: a return opened, its label. `ws/ai_store_kinds.php`, `fn/returns.php`.
 
 - CHN21 (M) after CHN6 and CHN8b: the return invoice, a return's store credit. `ws/ai_store_kinds.php`, `erp/returns.php`.
 
-- CHN22 (S) after CHN6: a booking's chain that holds its order's refund; its link sent again. `ws/ai_agenda_kinds.php`, `fn/booking_link_again.php`.
+- CHN22 (S) after CHN6b: a booking's chain that holds its order's refund; its link sent again. `ws/ai_agenda_kinds.php`, `fn/booking_link_again.php`.
 
 - CHN23 (M) after CHN2: a submission's reply, a contact tied to a stored one. `ws/ai_agenda_kinds.php`, `fn/form_reply.php`, `fn/submission_customer.php`. A part of it waits for CHN6: a paid form's offline payment, through the same function.

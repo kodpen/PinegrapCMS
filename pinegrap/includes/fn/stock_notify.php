@@ -1707,7 +1707,7 @@ function pg_stock_notify_event_page_name($event_id)
 {
     $event_id = (int) $event_id;
     $open = function ($folder_id) {
-        return in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
+        return !pg_page_is_draft($folder_id) && in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
     };
 
     foreach (pg_sw_widget_pages('calendar_event_view') as $page) {

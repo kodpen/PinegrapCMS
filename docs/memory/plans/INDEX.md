@@ -45,10 +45,12 @@
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
 - assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
+- assistant-chains-reminder.md: Steps CHN19 and CHN19b of the assistant chains plan: an overdue reminder by hand to one ERP account, which invoices it names, what it does to the automatic notices, its limits, the card of rows
 - assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
 - assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
 - assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
 - assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
+- assistant-conversations-delete.md: Step ACH4 of plans/assistant-conversations.md, its edges: an applied change's Undo and reason, the line on an outside service, a working assistant, the sweep of accounts deleted earlier, the two PRs
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
 - assistant-conversations.md: Plan (owner 2026-12-26): New conversation starts clean, a person's past conversations with every assistant stand in one list, one is continued, searched or deleted for good; steps ACH1-ACH6
@@ -56,6 +58,7 @@
 - assistant-looks-back-screen.md: What the assistant looks back plan shows on screen, in words: the work's list lines, the card's line after applying, Sources, the Web search switch, Watch my screen in the Studio
 - assistant-looks-back-steps-2.md: Steps ALB7-ALB12 of the assistant looks back plan: drafts inside the asker's rights, a page as a visitor meets it, web search through the platform, sources, trimming, side reads
 - assistant-looks-back-steps.md: Steps ALB1-ALB6 of the assistant looks back plan, and what an assistant sees of its own work today: the Studio as text and in the browser, the canvas, after a card is applied
+- assistant-looks-back-watch.md: Step ALB3 of the assistant looks back plan, "Watch my screen" outside the panel's column: its two PRs, what the Studio sends as text, what the Workspace never sends
 - assistant-looks-back.md: Plan (owner 2026-12-26): an assistant looks at what it made and mends it in the same request within a limit, reads drafts inside the asker's rights, searches the web; steps ALB1-ALB12
 - assistant-memory-kinds-flows.md: Step ME8b of plans/assistant-memory-kinds.md: which memory records a flow's assistant box hands its job, by the readers of every channel the job's outputs are written into
 - assistant-memory-kinds-screen.md: The screens of plans/assistant-memory-kinds.md in words: the Memory screen's three tabs, a record's row and drawer, the line "Added to memory", the switch, Application Access's two permissions
@@ -130,6 +133,7 @@
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
 - flow-draft-in-assistant-steps.md: Steps FA1-FA5 of plans/flow-draft-in-assistant.md: the permission card, the tools that raise it, the Flows gallery card, the windows' list of abilities
 - flow-draft-in-assistant.md: Plan (owner 2026-12-24): an assistant asks for a permission it lacks with a card in every assistant window; the Flows gallery card opens the Assistant column; steps FA1-FA5
+- flow-job-same-abilities-page-design.md: Step FJ5 of plans/flow-job-same-abilities.md cut in three (the area, Applies and its Undo, live pages), who decides a design proposal, what a job does with a live page
 - flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
 - flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
@@ -227,7 +231,9 @@
 - site-keeper-oversight.md: Site keeper, how people stay over it: a rehearsal, the weekly preview and veto, a second check, one mail a matter, the ageing permission, cost, duty templates, the stop for a faulty model
 - site-keeper-page-mending.md: Site keeper, the duty that mends pages: rage clicks, dead clicks and abandoned forms read from the site's own counts, the fix made in the Studio, measured the week after; what must be counted first
 - site-keeper-permission.md: Site keeper, the one permission: the keeper reads its duties, lists the rights each needs, a person allows once; what is outside is not done and never asked at a run
+- site-keeper-plan-shape.md: Steps SK3 and SK3b of plans/site-keeper.md: the shape of the keeper's plan, which is the permission's shape; reads and tier 3 kinds by name; a deletion; the read-only parts the keeper watches
 - site-keeper-ready-duties.md: Site keeper, the ready duties a person picks at set-up: what each does at a wake, its default rhythm and level, and what it never does; every figure a default the person changes
+- site-keeper-record.md: Steps SK1 and SK1b of plans/site-keeper.md: the table ws_site_keepers, the keeper's own actor as a number no user can have, who reads and changes it, when its row is shown, the channel it reports in
 - site-keeper-research.md: Site keeper, what other products give such an agent (web research, 2026-12-27): what was taken into the plan and in which step, what was left out and why, the sources
 - site-keeper-review.md: Site keeper, what a second reading of the plan changed (2026-12-27): the keeper's own actor, the mark that travels, guards before power, the site's cursor, the stop flag, fair shares, tool hashes
 - site-keeper-runs.md: Site keeper, its wakes (repeating by permission, single ones by itself), the site's allowance and the keeper's share of it, the brakes, the run log and the e-mail report
@@ -239,6 +245,7 @@
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19, started by the owner 2026-12-23): public storefront API (customer sign-in, cart, checkout), base for the OpenAI ACP and Google UCP bindings; steps SF1-SF9
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route
 - storefront-api-cart-token.md: Storefront API design note: the guest cart token (sealed, no table, bound to the incomplete order and its reference code), its lifetime, how a sign-in adopts the cart, what it may not do
+- storefront-api-checkout-steps.md: Step SF5 of the storefront API plan cut in four (SF5a-SF5d): what each builds, the gate between SF5a and SF5b, how an API order completes, the address a shopper comes back to
 - storefront-api-customer-token.md: Storefront API design note: the customer token (auth_tokens row of kind customer, short access token, rotated refresh), how it differs from team-device tokens, and the auth_tokens.kind schema proposal
 - storefront-api-errors.md: Storefront API design note: error codes and HTTP statuses in the existing api_fail() shape, the 409s named by their routes, and the recoverable messages[] on cart and checkout answers
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it

@@ -256,7 +256,8 @@ function test_workspace_ai_channel_told_rule()
 	$source = pg_test_function_source('ws_ai_answer_readers_rule');
 	pg_assert_contains('if (!ws_viewer_answers_others($asker)) {', $source);
 	pg_assert_contains('Something may have been left out', $source);
-	pg_assert_contains("ws_talk_assistant_on(\$agent)", $source);
+	pg_assert_contains('ws_ai_answer_own_talk_says($row)', $source);
+	pg_assert_contains("ws_talk_assistant_on((string) (\$row['agent']", pg_test_function_source('ws_ai_answer_own_talk_says'));
 	pg_assert_contains('ws_ai_answer_readers_rule($row, $asker)', pg_test_function_source('ws_ai_system_prompt'));
 	pg_assert_false(ws_viewer_answers_others(array('id' => 5)), 'a person');
 	pg_assert_false(ws_viewer_answers_others(workspace_ai_channel_told_asker('own_talk')), 'their own talk');
@@ -291,4 +292,95 @@ function test_workspace_ai_channel_told_claude_by_its_own_gate()
 	pg_assert_same(array(false, false), $sees('ai_talk', 6), 'a channel closed on purpose, in the own talk too');
 	pg_assert_same(array(true, true), $sees('', 2, 102), 'the task the request is written on');
 	unset($GLOBALS['wact_running']);
+}
+
+// read_file and view_image for a stored request, through the tool runner
+// itself: the messages (100 + channel a text, 200 + channel a picture) and
+// the lookups stand in, the runner, the place and the gates are the real ones.
+function workspace_ai_channel_told_files_load()
+{
+	static $loaded = false;
+
+	if ($loaded) {
+		return;
+	}
+
+	$loaded = true;
+	workspace_ai_channel_told_load();
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_files.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_images.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+
+	$source = "namespace ws_ai_channel_told_test;\n"
+		. 'function ws_ai_tool_caller() { return null; }'
+		. 'function ws_ai_viewer($id) { return array("id" => $id, "role" => 3, "member" => true, "board" => false); }'
+		. 'function ws_ai_readable_types($asker) { return array(); }'
+		. 'function ws_assistant_window_of($row) { return "channel"; }'
+		. 'function ws_ai_draft_reads_window($row) { return ws_channel($row["channel_id"])["kind"] === "assistant"; }'
+		. 'function ws_change_channel_outsider($channel) { return $channel["id"] === $GLOBALS["wact_guest"]; }'
+		. 'function ws_talk_message_put_away($message, $channel) { return false; }'
+		. 'function ws_ai_app() { return array("scopes" => array("workspace:read")); }'
+		. 'function ws_ai_vision() { return true; }'
+		. 'function ws_message($id) { $text = $id < 200; return array("id" => $id, "channel_id" => $id % 100, "deleted_at" => 0, "file_id" => $id, "file_name" => $text ? "note.txt" : "photo.png"); }'
+		. 'function ws_ai_image_candidates_of($message) { return array(array("message_id" => $message["id"], "file_id" => $message["file_id"], "name" => $message["file_name"])); }'
+		. 'function ws_ai_image_read($candidate) { return "data:image/png;base64,AA=="; }'
+		. 'function ws_file_text_read($id) { return "the words of " . $id; }'
+		. 'function ws_ai_file_path($id) { return ""; }'
+		. 'function ws_ai_file_read_mark($row, &$state, $id) { }';
+
+	foreach (array('ws_ai_tool_run', 'ws_ai_asker', 'ws_ai_answer_place', 'ws_report_ai_request_channel', 'ws_change_told_channel', 'ws_ai_file_tool_run', 'ws_ai_file_channel_reached',
+		'ws_search_ai_channel_reached', 'ws_ai_view_image_run', 'ws_ai_image_can_open') as $function) {
+		$source .= "\n" . str_replace("'ws_ai_image_read'", "__NAMESPACE__ . '\\ws_ai_image_read'", pg_test_function_source($function));
+	}
+
+	eval($source);
+}
+
+// The channels whose file the tool gives to a request of this place, by name.
+function workspace_ai_channel_told_files($tool, $place, $guest = false, $running = null)
+{
+	workspace_ai_channel_told_files_load();
+	$channels = workspace_ai_channel_told_channels();
+	$told = isset($channels[$place]['parent']) ? $channels[$channels[$place]['parent']] : $channels[$place];
+	$GLOBALS['wact_running'] = $running;
+	$GLOBALS['wact_guest'] = $guest ? $told['id'] : 0;
+	$open = array();
+
+	foreach ($channels as $name => $channel) {
+		$state = array();
+		$message = (($tool === 'read_file') ? 100 : 200) + $channel['id'];
+		$answer = ws_ai_channel_told_test\ws_ai_tool_run(array('id' => 9, 'requested_by' => 5, 'channel_id' => $channels[$place]['id']), $state, $tool,
+			($tool === 'read_file') ? array('message' => $message) : array('message_id' => $message));
+
+		if (empty($answer['error'])) {
+			$open[] = $name;
+			pg_assert_same(true, ($tool === 'read_file') ? (strpos(json_encode($answer), 'the words of ' . $message) !== false) : (count($state['images_asked']) === 1), $tool . ' gives the file of ' . $name);
+		} else {
+			pg_assert_same(($tool === 'read_file') ? 'No file you may read is carried by message ' . $message . '.' : 'Message ' . $message . ' carries no picture you may open (PNG, JPEG, GIF or WebP).', $answer['error'], $name);
+			pg_assert_same(array(), $state, $name . ' leaves nothing for the next turn');
+		}
+	}
+
+	unset($GLOBALS['wact_running'], $GLOBALS['wact_guest']);
+
+	return $open;
+}
+
+// A file is given where the words of its channel are: the place's own and
+// the public channels' in an answer others read, the place's alone with a
+// guest among them.
+function test_workspace_ai_channel_told_files_of_other_channels()
+{
+	$model = array('id' => 7);
+
+	foreach (array('read_file', 'view_image') as $tool) {
+		pg_assert_same(array('public', 'public_alone', 'private_ai', 'private_both', 'switched_off', 'ai_talk', 'mailbox'), workspace_ai_channel_told_files($tool, 'ai_talk'), $tool . ': the own talk');
+		pg_assert_same(array('public', 'public_alone', 'switched_off'), workspace_ai_channel_told_files($tool, 'public'), $tool . ': a public channel');
+		pg_assert_same(array('public', 'public_alone', 'private_both', 'switched_off'), workspace_ai_channel_told_files($tool, 'private_both'), $tool . ': a private channel');
+		pg_assert_same(array('public', 'private_thread'), workspace_ai_channel_told_files($tool, 'private_thread', false, $model), $tool . ': a discussion of a private channel');
+		pg_assert_same(array('public'), workspace_ai_channel_told_files($tool, 'public', true), $tool . ': a guest in a public channel');
+		pg_assert_same(array('private_both'), workspace_ai_channel_told_files($tool, 'private_both', true), $tool . ': a guest in a private channel');
+		pg_assert_same(array('private_thread'), workspace_ai_channel_told_files($tool, 'private_thread', true, $model), $tool . ': a guest, a discussion');
+	}
 }

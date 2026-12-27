@@ -67,9 +67,11 @@ function pg_dashboard_v2_card_content($user, $period, $compare)
     );
 
     $pages = array();
+    // A draft is judged by the folder it is published to.
+    $judged = ($role >= 3) ? pg_page_draft_judged_folders() : array();
 
     foreach ((array) $rows as $row) {
-        if (($role >= 3) && !pg_folder_edit_access((int) $row['page_folder'], (int) $user['id'], $role)) {
+        if (($role >= 3) && !pg_folder_edit_access((int) ($judged[(int) $row['page_id']] ?? $row['page_folder']), (int) $user['id'], $role)) {
             continue;
         }
 

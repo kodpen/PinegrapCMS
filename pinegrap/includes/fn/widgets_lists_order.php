@@ -346,7 +346,7 @@ function pg_sw_list_order_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__booking_id', lang('Booking ID')),
-                array('__booking_service', lang('Service')),
+                array('__booking_service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
                 array('__booking_status', lang('Status (raw text)')),
                 array('__booking_status_label', lang('Status')),
                 array('__booking_tone', lang('Status colour (warning, success or secondary)')),
@@ -364,7 +364,7 @@ function pg_sw_list_order_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__booking_id', lang('Booking ID')),
-                array('__booking_service', lang('Service')),
+                array('__booking_service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
                 array('__booking_status', lang('Status (raw text)')),
                 array('__booking_status_label', lang('Status')),
                 array('__booking_tone', lang('Status colour (warning, success or secondary)')),
@@ -1389,12 +1389,15 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
 // Adds the forms of the products inside a bundle to the rows of its line
 // ($rows: pg_sw_list_order_item_parts_rows()), each headed by the product's
 // name and numbered on its own. $part_data: item id => part product id =>
-// form_data rows; $order_forms: pg_order_form_parts(). A block's key is the
-// item, the product and the piece, joined with dashes.
+// form_data rows; $order_forms: pg_order_form_parts(). A block's key is digits,
+// as pg_sw_lists_expand() reads no other: the item id, the block's place in
+// five digits and 900, made as the cart's is (pg_bundle_item_part_form_blocks()).
+// A key of the line's own form ends in 001 to 127, so the two never meet.
 function pg_sw_list_order_item_bundle_rows(&$items, $rows, $part_data, $order_forms)
 {
     foreach ($items as $i => $item) {
         $id = (int)$item['id'];
+        $n  = 0;
         foreach ($order_forms[$id]['parts'] ?? array() as $part) {
             $pid = $part['product_id'];
             $name = pg_order_part_legend(array('pieces' => 1) + $part, 1, false);
@@ -1403,7 +1406,7 @@ function pg_sw_list_order_item_bundle_rows(&$items, $rows, $part_data, $order_fo
                 pg_order_part_form($pid)['fields'], $part_data[$id][$pid] ?? array());
             foreach ($of_part['order.item_forms'][$id] ?? array() as $block) {
                 $key = $block['__form_key'];
-                $block['__form_key'] = $id . '-' . $pid . '-' . $block['__form_number'];
+                $block['__form_key'] = $id . sprintf('%05d', ++$n) . '900';
                 $rows['order.item_forms'][$id][] = $block;
                 if (isset($of_part['order.item_form_fields'][$key])) {
                     $rows['order.item_form_fields'][$block['__form_key']] = $of_part['order.item_form_fields'][$key];

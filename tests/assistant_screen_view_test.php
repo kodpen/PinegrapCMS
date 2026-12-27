@@ -88,7 +88,8 @@ function test_assistant_screen_view_switch()
 	ws_talk_screen_view_keep_switch(true);
 	pg_assert_true(ws_talk_screen_view_on());
 	pg_assert_same("Screen: Orders\nHeading: Orders", ws_talk_screen_view_of_request($request, 'panel'));
-	pg_assert_same('', ws_talk_screen_view_of_request($request, 'workspace'), 'the panel alone');
+	pg_assert_same("Screen: Orders\nHeading: Orders", ws_talk_screen_view_of_request($request, 'workspace'), 'the same column on the Workspace');
+	pg_assert_same('', ws_talk_screen_view_of_request($request, 'dashboard'), 'no other place');
 	pg_assert_same('', ws_talk_screen_view_of_request($request, 'canvas'));
 	pg_assert_same(100, ws_talk_screen_view_tokens($request), 'four characters a token');
 	pg_assert_same(3000, ws_talk_screen_view_tokens(array('watch_chars' => 999999)), 'the ceiling');
@@ -225,11 +226,11 @@ function test_assistant_screen_view_reader()
 // "Stop" in one tab reaches the others, and no sharing outlives the switch.
 function test_assistant_screen_view_switch_reaches_tabs()
 {
-	$script = assistant_screen_view_test_source('assets/js/pg_assistant_panel.js');
+	$script = assistant_screen_view_test_source('assets/js/pg_assistant_watch_switch.js');
 
 	pg_assert_contains('new BroadcastChannel("pg_assistant_watch")', $script);
 	pg_assert_contains('tabs.postMessage({on: kept});', $script);
-	pg_assert_contains("if (!watching && picture && picture.on()) {\n                picture.stop();", $script);
+	pg_assert_contains("if ((!watching || !opts.sees()) && picture.on()) {\n                picture.stop();", $script);
 }
 
 // The key, token and secret fields carry the mark.

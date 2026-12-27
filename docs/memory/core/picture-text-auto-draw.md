@@ -13,7 +13,7 @@ module: picture_translation, picture_server_draw
 ## What still waits for a person?
 - A picture only a shared part, a widget or a menu shows: its row comes with its first visit in another language, as the save reads the page's own code only.
 - A text no engine translates (no "translate on save" or no ready engine): typed on the Translations screen; the written text sets the mark.
-- A row the server cannot draw whole (a photo, a sticker, an effect, a picture layer, a font or letter it has no file of): drawn by the next panel page (`picture-text-auto-server.md`).
+- A row the server cannot draw whole (a photo, a sticker, an effect, a picture layer whose file is closed to visitors, a font or letter it has no file of): drawn by the next panel page (`picture-text-auto-server.md`).
 
 ## Which rules did the architect set?
 - Architect (2026-11-17): nothing waiting costs nothing. One mark, set by the hooks and cleared by an empty queue, says whether a panel page or a job run looks at the queue at all: no request and no query per panel page while it is clear.

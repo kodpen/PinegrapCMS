@@ -304,7 +304,7 @@ pg_page_shell([
                 <div class="container">
                     <div class="btn-group flex-wrap justify-content-center">
                         ' . ($can_cancel
-                            ? '<button type="submit" name="erp_action" value="cancel" class="btn my-1 btn-outline theme-danger" data-confirm-content="' . lang('Cancel this delivery note? It keeps its number and stays in the register as cancelled.') . '"><i class="bi bi-x-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel the Document') . '</span></button>'
+                            ? '<button type="submit" name="erp_action" value="cancel" class="btn my-1 btn-outline theme-danger" data-confirm-cancels data-confirm-content="' . lang('Cancel this delivery note? It keeps its number and stays in the register as cancelled.') . '"><i class="bi bi-x-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel the Document') . '</span></button>'
                             : '') . '
                         ' . ($can_invoice
                             ? '<button type="submit" name="erp_action" value="invoice" class="btn my-1 btn-solid theme-success"><i class="bi bi-receipt me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Invoice the Delivery Note') . '</span></button>'

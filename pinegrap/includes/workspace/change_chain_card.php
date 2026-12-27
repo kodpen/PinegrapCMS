@@ -149,6 +149,9 @@ function ws_change_chain_marks($row, $types)
         if ($action === 'ship') {
             ws_order_ship_load();
             $mails = ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order)) !== '';
+        } elseif (in_array($action, ws_order_money_actions(), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+            $mails = ws_order_money_mails($action, (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $row['record_id'] . "'"));
         } else {
             $mails = (($values['status'] ?? '') === 'cancelled') && pg_order_cancellation_mail_on() && pg_order_cancellation_mails_customer($order);
         }
@@ -156,7 +159,16 @@ function ws_change_chain_marks($row, $types)
         if ($mails) {
             $keys[] = 'mail';
         }
-    } elseif (($type === 'return') && in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true)) {
+    } elseif (($type === 'erp_invoice') && ($action === 'issue')) {
+        // The site may e-mail the invoice by itself.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+
+        if (ws_erp_invoice_mails_itself($row) !== '') {
+            $keys[] = 'mail';
+        }
+    } elseif (($type === 'erp_account') && ($action === 'remind')) {
+        $keys[] = 'mail';
+    } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
         // Completing a submission may write to its visitor.
@@ -202,6 +214,13 @@ function ws_change_chain_money($row)
         );
     }
 
+    if (((string) $row['record_type'] === 'order') && in_array((string) $row['action'], array('credit', 'refund'), true)) {
+        return array(
+            'amount' => ws_change_show('order', 'amount', $values['amount'] ?? 0, 60, (int) $row['record_id']),
+            'where'  => ((string) $row['action'] === 'credit') ? lang('As store credit on the customer\'s account') : lang('Back the way it was paid, through the payment service.'),
+        );
+    }
+
     if (((string) $row['record_type'] === 'order') && (($values['status'] ?? '') === 'cancelled')) {
         $order = (array) db_item("SELECT total" . (pg_schema_has('orders', 'refunded_amount') ? ', refunded_amount' : '') . (pg_order_charged_ready() ? ', charged_currency' : '') . "
             FROM orders WHERE id = '" . (int) $row['record_id'] . "'");
@@ -227,9 +246,11 @@ function ws_change_chain_money($row)
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
  *   made_html, choices (key, form, label, off, on, value), chosen, can_undo, found
- *   (ws_after_look_found(), null where there is nothing to look at)
+ *   (ws_after_look_found(), null where there is nothing to look at), file
+ *   (ws_change_chain_paper_shown(), null for none)
  * - money: position, amount and where of each step that gives money back,
  *   for the person who asked
+ * - files: ws_change_chain_files_offer()
  * - can_apply, can_try, can_leave: which presses ws_change_chain_act() takes
  *   from this reader now
  * - decision_id: the line that says what became of it, decided: when
@@ -292,6 +313,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     $refs = ws_refs_resolve($viewer, $tokens);
     $head = ws_tokens($about) ? array('html' => ws_render_inline($about, $refs), 'text' => ws_plain_text($viewer, $about, $refs)) : array('html' => '', 'text' => '');
     $key = trim($about, '<#>');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_files.php');
+    $papers = ws_change_chain_papers($rows, $refs, $types);
     $head['meta'] = !empty($refs[$key]['known']) ? (string) $refs[$key]['meta'] : '';
 
     foreach ($rows as $row) {
@@ -360,6 +383,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
             'found'        => $entry['found'] ?? null,
+            'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
         );
     }
 
@@ -378,6 +402,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
         'head'        => $head,
         'steps'       => $steps,
         'money'       => $money,
+        'files'       => ($can_post && ($task_id === 0)) ? ws_change_chain_files_offer($viewer, $rows, ws_channel($first['channel_id'])) : null,
         'can_apply'   => $can_post && $may && ($state['state'] === 'waiting'),
         'can_try'     => $can_post && ($state['state'] === 'stopped'),
         'can_leave'   => $open,
@@ -425,6 +450,16 @@ function ws_change_chain_result_text($viewer, $steps, $channel)
         }
 
         $lines[] = (int) $step['chain_position'] . '. ' . $name . ' – ' . $end;
+
+        if (($type === 'order') && ($step['status'] === 'applied')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+            $left = ws_order_money_of_change($step);
+
+            if ($left && $left['lines'] && ws_change_decision_named($viewer, $type, ws_change_record($type, (int) $step['record_id']), $channel,
+                array('action' => (string) $step['action'], 'id' => (int) $step['record_id'], 'values' => array('status' => 'cancelled')))) {
+                $lines[] = implode(' ', $left['lines']);
+            }
+        }
     }
 
     return implode("\n", $lines);
@@ -445,6 +480,8 @@ function ws_change_chain_does($step)
         'reply'   => lang('answered by e-mail'),
         'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
+        'label'   => lang('the return label was created'),
+        'return_inv' => lang('issued'),
     );
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
@@ -452,10 +489,17 @@ function ws_change_chain_does($step)
     } elseif ((string) $step['record_type'] === 'erp_quote') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
         $words += array_combine(array_keys(ws_quote_words()), array_column(ws_quote_words(), 1));
+    } elseif ((string) $step['record_type'] === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $words = array_column(array_map('array_values', ws_erp_invoice_words()), 1);
+        $words = array_combine(array_keys(ws_erp_invoice_words()), $words);
+    } elseif ((string) $step['action'] === 'remind') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+        $words['remind'] = ws_erp_reminder_words()['remind'][1];
     }
 
     // Several moves of one return would all read "changed".
-    if ((string) $step['record_type'] === 'return') {
+    if (((string) $step['record_type'] === 'return') && ((string) $step['action'] === 'update')) {
         return ws_change_chain_moved_to($step);
     }
 

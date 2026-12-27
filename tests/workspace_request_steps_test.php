@@ -251,6 +251,8 @@ function ws_assistant_writer($owner, $asker, $channel) { return $owner ? $owner 
 function ws_talk_answer_send($writer, $channel, $row, $text, $options) { $GLOBALS['log'][] = 'line: ' . $text; return array('ok' => true, 'message_id' => 900); }
 function ws_ai_note_failed($row, $reason, $options) { if ($row['note_id'] > 0) { $GLOBALS['log'][] = 'note told'; } }
 function ws_assist_turns($row) { return 8; }
+// The job here is neither at its budget nor at its last turn.
+function ws_assist_turn_ends() { return false; }
 function ws_assist_request_failed($row, $reason) { $GLOBALS['log'][] = 'job told'; }
 function ws_ai_react($id, $emoji, $on) {}
 function ws_mcp_server($id) { return array('id' => $id, 'alias' => 'helper'); }
@@ -803,7 +805,7 @@ function test_workspace_request_steps_a_proposal_follows_its_note()
 	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
 		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
-	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_change_whole'));
+	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_told', 'ws_ai_card_change_whole'));
 	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));
 	$own .= workspace_request_steps_functions('change_fields.php', array('ws_change_card_row_told'));
 	$own .= workspace_request_steps_functions('notes.php', array('ws_note_for'));

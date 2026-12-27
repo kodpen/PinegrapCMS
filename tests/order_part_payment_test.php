@@ -114,7 +114,7 @@ function test_order_part_payment_is_read_by_both_screens()
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_view_order_screen_content.php');
 
 	pg_assert_contains("\$head_order['part_payment'] = pg_order_part_payment_of(\$row);", $panel);
-	pg_assert_contains('pg_order_part_payment_question($head_order,', $panel);
+	pg_assert_contains('pg_order_payment_question($head_order)', $panel);
 	pg_assert_contains('pg_order_part_payment_rows($head_order,', $panel);
 	pg_assert_contains('pg_order_part_payment_notice(pg_order_part_payment_of($row))', $page);
 }

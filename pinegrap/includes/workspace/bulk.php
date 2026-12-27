@@ -135,7 +135,7 @@ function ws_bulk_delete_allowed()
  */
 function ws_bulk_types()
 {
-    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item');
+    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item', 'order');
 }
 
 /**
@@ -154,6 +154,8 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
+        // An order's own steps, a row each (bulk_orders.php).
+        'run'      => array(),
         // The same with the texts of its pictures (product_picture_texts.php).
         'picture_texts' => array('image_alts'),
     );
@@ -478,7 +480,18 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // New products and variant products: the rows are checked as a single create.
     if ($action === 'create') {
-        return ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        $made = ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+        foreach ($made['ok'] ? array_values((array) ($made['spec']['rows'] ?? array())) : array() as $index => $row) {
+            $markup = ws_plain_fields_values_refusal($type, null, ws_bulk_create_fields($row));
+
+            if ($markup !== '') {
+                return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $markup, 'spec' => null, 'matched' => 0, 'sample' => array());
+            }
+        }
+
+        return $made;
     }
 
     // Pictures for many products: rows of a product and its files.
@@ -545,6 +558,12 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         }
 
         $spec['scope'] = 'ids';
+
+        // A page of a longer search, named on purpose: how many match
+        // (ws_bulk_page_check()). An application's word is not taken for it.
+        if (!$for_proposal && ((int) ($bulk['of'] ?? 0) > count($spec['ids']))) {
+            $spec['of'] = (int) $bulk['of'];
+        }
     }
 
     if ($action === 'update') {
@@ -583,10 +602,15 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
         switch ($operation) {
             case 'set':
-                $value = ws_change_value($field, $bulk['value'] ?? null);
+                // Left out it is a slip; sent empty, it empties the field.
+                if (!array_key_exists('value', $bulk)) {
+                    return $fail(lang('value is the new value; an empty text empties the field.'));
+                }
+
+                $value = ws_change_value($field, $bulk['value']);
 
                 if ($value === null) {
-                    return $fail(ws_change_value_refusal($field, $bulk['value'] ?? null, $names[0]));
+                    return $fail(ws_change_value_refusal($field, $bulk['value'], $names[0]));
                 }
 
                 $spec['value'] = $value;
@@ -679,6 +703,20 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     // and the same ones again on the next proposal: refused instead.
     if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
         return $fail(ws_bulk_reach_refusal((int) $match['total']));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $refusal = ($action === 'update') ? ws_bulk_empty_refusal($asker, $spec, $match['ids']) : '';
+
+    if ($refusal !== '') {
+        return $fail($refusal);
+    }
+
+    // Said before it is applied (ws_bulk_present()).
+    $empties = ($action === 'update') ? ws_bulk_empties($spec, $match['ids']) : 0;
+
+    if ($empties > 0) {
+        $spec['empties'] = $empties;
     }
 
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
@@ -1038,6 +1076,10 @@ function ws_bulk_summary_unnamed($spec, $count)
 {
     $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
 
+    if (ws_bulk_work_is($spec)) {
+        return ws_bulk_work_summary($spec, $count, false);
+    }
+
     if ($spec['action'] === 'delete') {
         return lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
@@ -1141,9 +1183,13 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
         $group = ws_change_record('product_group', $spec['group_id']);
         $where[] = lang(array('string' => 'in the group “{var:1}”', 'vars' => $group ? ws_change_record_name('product_group', $group) : '#' . (int) $spec['group_id']));
     } elseif ($spec['scope'] === 'search') {
-        $where[] = lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
+        $where[] = ($spec['type'] === 'contact')
+            ? lang(array('string' => 'whose name, company or e-mail address holds “{var:1}”', 'vars' => $spec['search']))
+            : lang(array('string' => 'whose name holds “{var:1}”', 'vars' => $spec['search']));
     } elseif ($spec['scope'] === 'ids') {
-        $where[] = lang('the records listed');
+        $where[] = !empty($spec['of'])
+            ? lang(array('string' => 'only {var:1} of the {var:2} that match', 'vars' => array($count, (int) $spec['of'])))
+            : lang('the records listed');
     }
 
     if ($spec['only_empty'] !== '') {
@@ -1181,6 +1227,8 @@ function ws_bulk_present($row)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
@@ -1195,7 +1243,10 @@ function ws_bulk_present($row)
             'failed'  => (int) ($state['failed'] ?? 0),
             'total'   => count((array) $state['ids']),
             'errors'  => array_slice(array_merge(array_filter(array(ws_ai_mk_moved_text($state)), 'strlen'), (array) ($state['errors'] ?? array())), 0, 5),
+            // Beside "Applied by" once it is done.
+            'outcome' => ws_bulk_outcome($state, ($spec['action'] ?? '') === 'create'),
         ) : null,
+        'empties'  => ws_change_empties_said((int) ($spec['empties'] ?? 0)),
         // How an Undo went (ai_mail_kinds.php).
         'undone'   => is_array($state['undone'] ?? null) ? ws_ai_mk_undone_text((int) $state['undone']['done'], (int) $state['undone']['left']) : '',
     );
@@ -1316,6 +1367,8 @@ function ws_bulk_step($change_id)
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
+    $orders = ws_bulk_orders_is($spec);
+    $since = microtime(true);
     $slice = array_slice($state['ids'], (int) $state['pos'], $step);
     $generated = array();
 
@@ -1369,7 +1422,18 @@ function ws_bulk_step($change_id)
         ws_change_source(array('kind' => 'person', 'name' => ws_person_name($viewer['id'])));
     }
 
+    // What a killed run left uncertain is looked up before its other rows.
+    if ($orders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+        ws_bulk_orders_settle($viewer, $spec, $state);
+    }
+
     foreach ($slice as $id) {
+        // A slow carrier: the others wait for the next run.
+        if ($orders && ((microtime(true) - $since) > WS_BULK_ORDERS_SECONDS)) {
+            break;
+        }
+
         $state['pos']++;
 
         if (ws_bulk_work_is($spec)) {
@@ -1429,7 +1493,9 @@ function ws_bulk_step($change_id)
                     $to = ws_bulk_new_value($spec, $field, $record);
                 }
 
-                if (($to !== null) && ($to !== '')) {
+                // An empty text the model wrote is nothing to write; one
+                // that was asked for empties the field.
+                if (($to !== null) && (($to !== '') || ($spec['operation'] !== 'generate'))) {
                     $values[$name] = $to;
                 }
             }
@@ -1440,6 +1506,12 @@ function ws_bulk_step($change_id)
             }
 
             $check = ws_change_check($viewer, $type, 'update', $record, $values);
+
+            // What an assistant wrote for each record.
+            if (($check === '') && ($spec['operation'] === 'generate')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+                $check = ws_plain_fields_values_refusal($type, $record, $values);
+            }
         }
 
         if ($check !== '') {
@@ -1735,7 +1807,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     $body .= ($moved !== '') ? ' ' . $moved : '';
 
     if (!empty($state['lines'])) {
-        $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
+        $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_orders_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
     }
 
     if (!empty($state['said']) && $named) {
@@ -1764,7 +1836,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     }
 
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
         $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
         if ($decision_id > 0) {
@@ -1951,12 +2023,15 @@ function ws_bulk_guide($asker, $told = null, $alone = false)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
 
     $has = function ($kind) use ($kinds, $told) {
         return in_array($kind, $kinds, true) && (($told === null) || in_array($kind, $told, true) || (($kind === 'product') && in_array('variant_set', $told, true)));
     };
     $own = ($has('product') ? ws_bulk_pictures_guide() : '')
         . (($has('task') || $has('plan_item')) ? ws_bulk_work_guide() : '')
+        . ($has('order') ? ws_bulk_orders_guide() : '')
         . ($has('mail_state') ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . ($has('product') ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually product_name (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
             . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '');
@@ -1966,8 +2041,9 @@ function ws_bulk_guide($asker, $told = null, $alone = false)
     }
 
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
-        . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
-        . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
+        . 'scope says which: all for every record of the kind; search for all that hold a word (it looks in ' . ws_bulk_search_told($kinds) . '); group, a product group\'s products (group_id); ids only for records the person named or ticked, never the ids of a list that was cut. '
+        . 'A condition no scope holds (a country, a date) cannot reach them all: say so first in your answer, before what you propose. One bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
+        . 'operation set (value; "" empties the field), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value, "" to empty). '
         . $own
         . (($told !== null) ? 'What else a kind takes in bulk comes back with the first call of its type; then make the call again. ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '

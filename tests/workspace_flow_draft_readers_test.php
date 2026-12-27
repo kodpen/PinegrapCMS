@@ -44,7 +44,7 @@ function workspace_flow_draft_readers_read($case)
 			'flow_shares.php' => array('ws_flow_access_level', 'ws_flow_access_rank', 'ws_flow_share_gives', 'ws_flow_share_levels'),
 			'scheduled.php'     => array('ws_can_schedule'),
 			'change_names.php'  => array('ws_change_values_read', 'ws_change_kind_said'),
-			'ai_cards.php'      => array('ws_ai_card_read', 'ws_ai_card_change_whole'),
+			'ai_cards.php'      => array('ws_ai_card_read', 'ws_ai_card_told', 'ws_ai_card_change_whole'),
 			'api_resources.php' => array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id', 'ws_api_change_fields_present'),
 		) as $file => $names) {
 			$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);

@@ -19,7 +19,7 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 - After a save `spot()` notes the open row and `paint()` opens it again; `pgSettingsFoldPick(keys, asks)` takes the first asked row of the pane. Test: `tests/settings_assistants_fold_test.php`.
 
 ## What does each row of Assistants and agents say?
-- Order: Claude, Pinegrap AI, Daily digest, Workspace agents, MCP servers, Voice, Canvas templates, Assistant jobs in flows (`ws_assistants_fold_order()`).
+- Order: Claude, Pinegrap AI, Daily digest, Content rules, Workspace agents, MCP servers, Voice, Canvas templates, Assistant jobs in flows (`ws_assistants_fold_order()`).
 - Daily digest: "Off", "Every day at 08:00 · Pinegrap AI · #channel" (On), or what is missing (Not ready): `workspace/workspace-daily-digest-setting.md`.
 - Claude: "Ready · last run 14:05" (the date too when not today), "no run yet", the first missing sentence (pill Not ready, attention), or "Switched off" (pill Off). Pinegrap AI and Voice: the same three states with their own ready and off lines.
 - Workspace agents: "3 agents · 1 not seen yet", pill "N waiting" (no attention: a waiting request is work, not a fault).

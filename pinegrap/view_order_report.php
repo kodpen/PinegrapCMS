@@ -433,7 +433,7 @@ if (!$_POST) {
     }
     $field_options[] = array('name' => lang('Card Type'), 'value' => 'card_type');
     $field_options[] = array('name' => lang('Cardholder'), 'value' => 'cardholder');
-    $field_options[] = array('name' => lang('Card Number'), 'value' => 'card_number');
+    $field_options[] = array('name' => lang('Card Number'), 'value' => 'card_number', 'no_sizes' => true, 'help' => lang('Only the last four digits are kept and compared.'));
     $field_options[] = array('name' => '', 'value' => '</optgroup>');
     $field_options[] = array('name' => lang('Billing'), 'value' => '<optgroup>');
     $field_options[] = array('name' => lang('Custom Field #1'), 'value' => 'custom_field_1');
@@ -482,7 +482,9 @@ if (!$_POST) {
             'field_options[' . $count . '] = new Array();
             field_options[' . $count . ']["name"] = "' . escape_javascript($field_option['name']) . '";
             field_options[' . $count . ']["value"] = "' . escape_javascript($field_option['value']) . '";
-            field_options[' . $count . ']["type"] = "' . escape_javascript($field_option['type'] ?? '') . '";' . "\n";
+            field_options[' . $count . ']["type"] = "' . escape_javascript($field_option['type'] ?? '') . '";
+            field_options[' . $count . ']["no_sizes"] = ' . (empty($field_option['no_sizes']) ? 'false' : 'true') . ';
+            field_options[' . $count . ']["help"] = "' . escape_javascript($field_option['help'] ?? '') . '";' . "\n";
         
         // if there are value options, then add value options to javascript array
         if (isset($field_option['value_options']) == true) {
@@ -741,6 +743,10 @@ if (!$_POST) {
         // else a dynamic value was entered, so use dynamic value
         } else {
             $operand_2 = pg_report_dynamic_value($filter['dynamic_value'], $filter['dynamic_value_attribute'], $field_type);
+        }
+
+        if ($filter['field'] === 'card_number') {
+            list($operand_1, $operand_2) = pg_order_report_card_number_operands($operand_1, $filter['operator'], $operand_2);
         }
         
         // if where is blank, then add the start of the where clause
@@ -1516,6 +1522,11 @@ if (!$_POST) {
             if (pg_order_report_filter_column($liveform->get_field_value('filter_' . $i . '_field')) === '') {
                 $liveform->mark_error('filter_' . $i . '_field', lang('Please select a field for each filter.'));
                 continue;
+            }
+
+            // By four digits a size comparison would give other figures.
+            if (($liveform->get_field_value('filter_' . $i . '_field') === 'card_number') && pg_order_report_size_operator($liveform->get_field_value('filter_' . $i . '_operator'))) {
+                $liveform->mark_error('filter_' . $i . '_operator', lang('A Card Number filter does not compare by size. Please choose another operator.'));
             }
 
             if ($liveform->get_field_value('filter_' . $i . '_field') != 'order_date') {

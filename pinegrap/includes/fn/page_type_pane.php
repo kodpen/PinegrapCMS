@@ -578,7 +578,7 @@ function pg_page_type_properties_for_save($page_type, $page_id, $user)
                     WHERE page_id = '" . escape($new_custom_form_page_id) . "'");
                 
                 // if custom form is trying to be changed and user does not have access to custom form, don't allow custom form to be changed
-                if (($new_custom_form_page_id != $current_custom_form_page_id) && (check_edit_access($new_custom_form_folder_id) == false)) {
+                if (($new_custom_form_page_id != $current_custom_form_page_id) && (pg_page_edit_access($new_custom_form_page_id, $new_custom_form_folder_id) == false)) {
                     $new_custom_form_page_id = $current_custom_form_page_id;
 
                     if ($page_type == 'form list view') {
@@ -738,7 +738,7 @@ function pg_page_type_pane_request($user, $page_id)
         }
     }
 
-    if (check_edit_access($row['page_folder']) == false) {
+    if (pg_page_edit_access($row['page_id'], $row['page_folder']) == false) {
         log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
         $reply(403, array('ok' => false, 'message' => lang('Access denied.')));
     }

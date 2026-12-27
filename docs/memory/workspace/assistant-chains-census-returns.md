@@ -7,12 +7,12 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## What holds for every line?
 - Screens `view_return.php`, `add_return.php`; right `validate_ecommerce_access()`. The model functions stand without the screen, ask no right themselves and answer `ok`, `error`, `code`.
-- Kind `return` (`includes/workspace/ai_store_kinds.php`): right `ecommerce`, action `update` alone, tier 3, `ask_always`; writer `ws_change_write_return()` calls the functions below.
+- Kind `return` (`includes/workspace/ai_store_kinds.php`): right `ecommerce`, actions `create`, `update`, `label`, `return_inv`, tier 3, `ask_always`; writer `ws_change_write_return()` calls the functions below.
 - `status_was` refuses a return moved meanwhile. Received, closed, given back and sent back mail nobody.
 
 ## Accept: open it?
-- "Record the Return Request": `pg_return_staff_record()`, over `pg_return_create()`. Refuses an unpaid order, one neither complete nor exported, no reason, no lines left. Only the screen checks each line's quantity (`pg_return_staff_quantity_errors()`) and asks about a return after its time.
-- The customer is mailed only when ticked. Way back: close it. Missing: a kind with `create`.
+- "Record the Return Request": `pg_return_staff_record()`, over `pg_return_create()`. Refuses an unpaid order, one neither complete nor exported, no reason, no lines left. Quantities and a late return: `pg_return_staff_asked()`. Kind: there (`create`, `assistant-chain-return-open-label.md`).
+- The customer is mailed only when ticked. Undo: close it.
 
 ## Accept: approve or reject?
 - `pg_return_staff_move()` to `approved` or `rejected`; a rejection needs a note, an approval too when there is no return code and no address. Mails the decision unless `notify` is false. No way back but closing. Kind: there; it cannot leave the mail out.
@@ -21,7 +21,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 ## Accept: the return label?
 - "Create Return Label": `pg_return_create_label()`, over `pg_shipment_label_create_for_return()` (`includes/fn/shipment_labels.php`). Needs an approved return, no active label and a carrier service that is on; an unclear earlier answer refuses until confirmed. The service may charge.
 - Always mails the code when one came, so approval and label make two mails.
-- Way back: `pg_shipment_label_cancel()` with the label's id (`pg_shipment_label_return_rows()`), on the order's screen; the cancelled code stays on the return. No kind for either.
+- Way back: `pg_shipment_label_cancel()` with the label's id (`pg_shipment_label_return_rows()`), on the order's screen; the cancelled code stays on the return. Kind for the label: there (`label`); none for its cancel.
 
 ## Received: the goods and the stock?
 - `pg_return_staff_move()` to `received`, stock in the same transaction (`pg_return_stock_move()`, `includes/fn/returns_stock.php`). Kind: there (`goods`); without `goods` no stock moves.
@@ -29,11 +29,11 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## Received: the refund?
 - "Refund the Money": `pg_return_refund()`, method `driver`, `manual` or `credit`. Refuses a return not received, a cancelled order, an amount over what is left, `refunded_was` moved. `unclear`: the money may have gone. Mails the customer unless `notify` is false. No way back.
-- Kind: there (`refunded`) with `driver` and `manual`; no store credit, and money that pays another invoice is sent to the screen.
+- Kind: there (`refunded`), all three (`assistant-chain-return-money.md`); money that pays another invoice is sent to the screen.
 
 ## Received: the return invoice?
 - "Create the Return" in `add_erp_return.php`: `erp_invoice_return()` (`includes/erp/returns.php`) with the invoice and its lines' quantities. Issued at once; refuses a draft, a cancelled invoice, more than is left, a locked period. No mail. It moves stock only where the invoice did.
-- From an order: the `return_inv` action, everything left on the invoice of a cancelled or fully refunded order (`assistant-chain-order-documents.md`).
+- Kind: there (`return_inv`, this return's lines). An order's `return_inv` takes everything left (`assistant-chain-order-documents.md`).
 - Right: the ERP's (`validate_erp_access()`), not the shop's.
 - Way back: Cancel on `edit_erp_invoice.php`, first `erp_edoc_invoice_provider_cancel()`, then `erp_invoice_cancel()`; the second alone leaves the document at the provider.
 

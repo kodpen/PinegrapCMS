@@ -93,11 +93,12 @@ function ws_assistant_abilities()
         'messages'     => array('search_messages'),
         'allowance'    => ws_ai_allowance_tool_names(),
         'screen'       => array('find_screen'),
-        'screen_look'  => ws_ai_screen_tool_names(),
+        'screen_look'  => array('look_at_screen'),
+        'screen_fill'  => ws_ai_fill_tool_names(),
         'own_plans'    => ws_ai_own_plans_tool_names(),
         'memory'       => ws_assistant_memory_tool_names(),
         'feedback'     => ws_ai_feedback_tool_names(),
-        'ask'          => array('ask_person'),
+        'ask'          => array('ask_person', 'ask_to_watch_screen'),
         'voice'        => array('send_voice_message'),
         'page_start'   => array('ask_page_design'),
         'design'       => array(
@@ -145,6 +146,7 @@ function ws_assistant_window_kinds()
 
     $others = $studio + $canvas + $job + array(
         'screen_look'  => 'left_out: no screen of the panel stands behind the window',
+        'screen_fill'  => 'left_out: no screen of the panel stands behind the window',
         'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone, as others read this answer',
         'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
         'ask'          => 'left_out: questions before a job are asked in the person\'s own talk; a channel\'s are the agent\'s polls',
@@ -161,7 +163,7 @@ function ws_assistant_window_kinds()
         'talk'    => $talk + $studio + $canvas + $job,
         'canvas'  => $talk + $studio + $job,
         'studio'  => $talk + $canvas + $job + array(
-            'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
+            'screen_fill'  => 'left_out: the page being designed is changed with the page tools, never by filling fields',
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
             'page_start'   => 'left_out: the page tools themselves are here',
             'ask'          => 'left_out: the Studio\'s tab draws no questions; the person is asked in their talk',
@@ -196,6 +198,7 @@ function ws_assistant_window_kinds()
             'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
             'screen'       => 'left_out: nobody stands behind a job to follow the link to a screen',
             'screen_look'  => 'left_out: no person\'s tab stands behind a job',
+            'screen_fill'  => 'left_out: no person\'s tab stands behind a job',
             'own_plans'    => 'left_out: a person\'s own plans are read in their own talk alone',
             'memory'       => 'left_out: a job writes none of the memory; read_memory reads it where its box says General',
             'feedback'     => 'left_out: a message to Kodpen is drafted in the person\'s own talk, where they alone send it',
@@ -282,6 +285,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
         'workspace.claude.requests.questions'     => array('ability' => 'ask', 'kinds' => $talk),
+        'workspace.claude.requests.added'         => array('ability' => '', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
         'workspace.claude.requests.voice'         => array('ability' => 'voice', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),

@@ -193,7 +193,7 @@ function ws_assist_lines_as_read($reader, $lines)
  * The values an ended job left in its box's result, as a reader may read
  * them now: a record they do not open is told by kind and number, without its
  * address, question or missed check; the job's own words go only to who opens
- * every record of it. The stored values stay as they are.
+ * every record of it and is told them (ws_assist_told()). The stored values stay as they are.
  *
  * @param array   $viewer
  * @param array   $job    ws_assist_jobs
@@ -206,8 +206,17 @@ function ws_assist_result_as_read($viewer, $job, $items, $rows, $data)
 {
     $reader = array('sees' => ws_assist_record_kinds($viewer), 'closed' => ws_assist_card_closed($viewer, $job, $rows));
 
-    if (ws_assist_records_open($reader, $rows)) {
-        return array('words' => array(), 'lost' => array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+
+    $open = ws_assist_records_open($reader, $rows);
+    $own = array('answer' => '') + (((string) ($job['mode'] ?? '') === 'list') ? array() : array('summary' => ''));
+    // The error too when they are not told: ws_assist_steps_told() keeps the
+    // box's sentence back by it.
+    $asked = ((string) ($data['error'] ?? '') !== '') || ($open && ((string) ($data['answer'] ?? '') . (string) ($data['summary'] ?? '') !== ''));
+    $own += (!$asked || ws_assist_told($viewer, $job)) ? array() : array('error' => '');
+
+    if ($open) {
+        return array('words' => isset($own['error']) ? array_intersect_key($own, array_filter($data, 'is_string')) : array(), 'lost' => array());
     }
 
     $urls = array();
@@ -249,7 +258,7 @@ function ws_assist_result_as_read($viewer, $job, $items, $rows, $data)
     }
 
     $words = array_intersect_key(ws_assist_result_data(array('log' => implode('', $lines)) + $job, $shown), array_flip(array('report', 'items', 'titles', 'questions', 'checks')));
-    $words += array('answer' => '') + (((string) ($job['mode'] ?? '') === 'list') ? array() : array('summary' => ''));
+    $words += $own;
 
     // What was not kept for its size stays so.
     return array('words' => array_intersect_key($words, array_filter($data, 'is_string')), 'lost' => $lost);
@@ -420,6 +429,13 @@ function ws_assist_steps_told($steps, $graph, $read, $own)
             }
 
             $result['data'] = ($own[(int) $step['id']] ?? array()) + $result['data'];
+
+            // An assistant box's sentence may hold the job's reason, and so do
+            // the tries that failed before it.
+            if (($kind === 'assist') && isset($own[(int) $step['id']]['error'])) {
+                $result['text'] = ws_step_result_shown($kind, (string) ($step['outcome'] ?? ''), (string) ($result['text'] ?? ''), false);
+                unset($result['data']['earlier']);
+            }
 
             // The box's sentence says the value it wrote.
             if (($kind === 'set_variable') && ($result['data'] !== $stored)) {

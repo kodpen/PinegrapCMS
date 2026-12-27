@@ -108,7 +108,7 @@ function test_erp_document_language_readers()
 	$readers = array(
 		'erp_mail_invoice_lang', 'erp_quote_html', 'erp_quote_mail_defaults', 'erp_quote_mail_send',
 		'erp_purchase_order_html', 'erp_purchase_order_mail_defaults', 'erp_purchase_order_mail_send',
-		'erp_overdue_notify_customers', 'erp_overdue_sms_queue',
+		'erp_overdue_notify_customer', 'erp_overdue_sms_queue',
 		'erp_reconciliation_html', 'erp_reconciliation_send',
 	);
 

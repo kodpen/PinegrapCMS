@@ -7,7 +7,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## What holds for every line?
 - Right: `validate_erp_access()`; forms that write also ask `write`. The `erp_*` functions ask no right, run without the screen and answer `success`, `error`. The log line is the screen's own.
-- Kinds: `erp_quote` alone (`includes/workspace/changes.php`), create, `invoice` and the moves below. No kind reaches an invoice, so the `invoice_id` the quote's writer returns is where every chain stops today.
+- Kinds: `erp_quote` (create, `invoice` and the moves below) and `erp_invoice` (draft, issue, e-document, e-mail: `assistant-chain-invoice.md`). A quote's invoice is not yet continued by those steps in one chain; editing, deleting and cancelling an invoice have no kind.
 
 ## A quote: written, mailed, accepted?
 - Write: `erp_quote_save()` (`includes/erp/quotes.php`); kind: there, at most 100 lines.

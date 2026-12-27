@@ -2362,6 +2362,11 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
                 $add['enctype'] = 'multipart/form-data';
             }
 
+            // The page cache may keep the form (pg_form_values_mark()).
+            if (!empty($ctx['values_mark'])) {
+                $add['data-pg-values'] = (string) $ctx['values_mark'];
+            }
+
             $label_slot = (isset($ctx['label_slot']) && is_string($ctx['label_slot']) && preg_match('/^[a-z0-9_]+$/', $ctx['label_slot'])) ? $ctx['label_slot'] : 'pg_comment_form_label';
             $add['data-pg-comment-form'] = '';
             $add['data-pg-comment-label'] = '^^' . $label_slot . '^^';
@@ -2373,7 +2378,7 @@ function _pg_comments_form_walk(&$node, $ctx, $in_form, &$wired, &$found, $shown
             }
 
             _pg_comments_set_attrs($child, array('action' => 1, 'method' => 1, 'enctype' => 1, 'id' => 1, 'novalidate' => 1, 'data-pg-comment-form' => 1, 'data-pg-comment-label' => 1,
-                'data-pg-comment-reply-box' => 1), $add);
+                'data-pg-comment-reply-box' => 1, 'data-pg-values' => 1), $add);
 
             if (!isset($child['children']) || !is_array($child['children'])) {
                 $child['children'] = array();
@@ -5740,7 +5745,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $search = defined('UPDATE_SEARCH_INDEX') && (UPDATE_SEARCH_INDEX === true);
     $background = pg_seo_rendering();
     $as = pg_preview_as_viewer();
-    $audience = pg_comments_widget_audience($search, $background, check_edit_access($page['page_folder']) == true, _pg_acct_signed_in());
+    $audience = pg_comments_widget_audience($search, $background, pg_page_edit_access($page_id, $page['page_folder']) == true, _pg_acct_signed_in());
     // A Preview widget draws for the visitor the operator chose, still as a
     // background render with no session of its own.
     if ($as['preview'] && !$search) $audience['signed_in'] = $as['signed_in'];
@@ -5874,7 +5879,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $folder_access = false;
 
     if ($signed_in && ((string) $role === '3')) {
-        $folder_access = (check_folder_access_in_array($page['page_folder'], get_folders_that_user_has_access_to($user_id)) == true);
+        $folder_access = (check_folder_access_in_array(pg_page_judged_folder($page_id, $page['page_folder']), get_folders_that_user_has_access_to($user_id)) == true);
     }
 
     $record_editor = ($record !== null) && ($user_id > 0) && ((int) $record['form']['form_editor_user_id'] === $user_id);
@@ -6371,10 +6376,12 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
     $form = array(
         'can_comment' => $can_comment,
         'action_url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_comment.php',
         'anchor' => $form_names['anchor'],
+        'values_mark' => ($can_comment && $audience['session'] && (pg_form_values_mark('comment') !== '')) ? 'comment:' . $page_id : '',
         'hidden_html' => $can_comment
             ? pg_comments_form_hidden_html($token, get_request_uri(), $page_id, $post_type, $post_id, ($reply_parent !== null) ? (int) $reply_parent['id'] : 0, $questions ? 'question' : '')
             : '',

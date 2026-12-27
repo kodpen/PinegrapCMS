@@ -196,17 +196,23 @@ function pg_email_campaign_profile_name_taken($name, $except_id = 0)
  * Whether an account may pick the HTML body page, checked from the account
  * rather than the signed-in session: from the manager role up every page; a
  * user-role account a page in a folder open to every signed-in account
- * (public, guest, registration) or one it may edit.
+ * (public, guest, registration) or one it may edit, a draft by
+ * pg_page_draft_view_access().
  *
+ * @param int $page_id
  * @param int $folder_id
  * @param int $user_id
  * @param int $role
  * @return bool
  */
-function pg_email_campaign_profile_owner_page_access($folder_id, $user_id, $role)
+function pg_email_campaign_profile_owner_page_access($page_id, $folder_id, $user_id, $role)
 {
     if ((int) $role < 3) {
         return true;
+    }
+
+    if (pg_page_is_draft($folder_id)) {
+        return pg_page_draft_view_access($page_id, $folder_id, array('signed_in' => true, 'id' => (int) $user_id, 'role' => (int) $role));
     }
 
     if (in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true)) {
@@ -263,7 +269,7 @@ function pg_email_campaign_profile_owner_access_problem($values, $user_id, $role
                 return lang('The custom form does not exist.');
             }
 
-            if (!pg_folder_edit_access($page['page_folder'], $user_id, $role)) {
+            if (!pg_page_person_edit_access($item_id, $page['page_folder'], $user_id, $role)) {
                 return lang('Sorry, you do not have access to that custom form.');
             }
 
@@ -308,7 +314,7 @@ function pg_email_campaign_profile_owner_access_problem($values, $user_id, $role
             return lang('The page does not exist.');
         }
 
-        if (!pg_email_campaign_profile_owner_page_access($folder, $user_id, $role)) {
+        if (!pg_email_campaign_profile_owner_page_access((int) ($values['page_id'] ?? 0), $folder, $user_id, $role)) {
             return lang('You are not authorized to select that page. Please select a different page.');
         }
     }

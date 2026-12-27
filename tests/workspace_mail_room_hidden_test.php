@@ -146,6 +146,11 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
 		// The person's conversations with their assistants, by the kind.
 		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
+		// Those the conversation of now goes on from, by the kind.
+		'includes/workspace/assistant_talk_continue.php::ws_talk_parts_all' => array('talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talks' => array('talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
+		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
 		// The files in a talk folder of the person's own, by the kind; the
 		// line New conversation wrote, by the talk's rows already read.
 		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),
@@ -202,12 +207,9 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
-		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),
 		'includes/workspace/scheduled_draft.php::ws_scheduled_draft_lists' => array('kinds'),
 		'includes/workspace/share_links.php::ws_share_links_sweep'         => array('id'),
-		'includes/workspace/steps.php::ws_step_trigger_values_for'         => array('id'),
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
 		// The channels of the counted tasks, each asked ws_can_read_channel().

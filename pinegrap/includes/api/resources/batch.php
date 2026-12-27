@@ -337,6 +337,8 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 		'body_keys'     => api_request_body_keys(),
 		'route'         => api_current_route(),
 		'headers'       => api_extra_headers(),
+		'app'           => api_current_app(),
+		'scopes'        => api_current_scopes(),
 		'if_none_match' => api_header('If-None-Match'),
 		'fields_set'    => array_key_exists('fields', $_GET),
 		'fields'        => isset($_GET['fields']) ? $_GET['fields'] : null
@@ -413,6 +415,13 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 
 			api_route_load($route);
 
+			// As the router: a read of Claude's asks the asker's right.
+			if (function_exists('ws_api_claude_asker_stop')) {
+
+				ws_api_claude_asker_stop($route, $values);
+
+			}
+
 			call_user_func($route['handler'], $values);
 
 			api_fail_server();
@@ -469,6 +478,14 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 	} finally {
 
 		api_send_capture(false);
+
+		if ($saved['app'] !== null) {
+
+			api_current_app($saved['app']);
+
+		}
+
+		api_current_scopes($saved['scopes']);
 
 		api_request_method($saved['method']);
 

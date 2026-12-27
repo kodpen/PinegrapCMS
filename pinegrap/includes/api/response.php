@@ -119,6 +119,14 @@ function api_send($status_code, $body, $error_code = '') {
 
 	}
 
+	// A write of Claude's that went to a wider place leaves its line
+	// (includes/workspace/api_claude_wider.php).
+	if (($status_code >= 200) && ($status_code < 300) && function_exists('ws_api_claude_wider_line')) {
+
+		ws_api_claude_wider_line(false);
+
+	}
+
 	if (($status_code >= 200) && ($status_code < 300)) {
 
 		$body = api_answer_warned($body, api_answer_warnings());
@@ -768,6 +776,14 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // wrong (api_fail_field_errors()), $id the record already there that a conflict
 // is about, for a client that goes on with it, $more further fields of one code.
 function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null, $more = array()) {
+
+	// Claude's own key without the number of the request it works on is told
+	// to send it (includes/workspace/api_claude.php).
+	if (($status_code === 404) && function_exists('ws_api_claude_request_missing')) {
+
+		$message = ws_api_claude_request_missing() ?: $message;
+
+	}
 
 	$error = array(
 		'code'       => $code,

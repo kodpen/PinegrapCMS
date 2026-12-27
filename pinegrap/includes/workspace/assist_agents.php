@@ -333,9 +333,10 @@ function ws_assist_agents_wakes_later($assistant)
  *
  * @param array $agent ws_agents
  * @param array $row   ws_ai_requests, with assist_job_id
+ * @param bool  $rules ws_assist_claude_brief()
  * @return array ok, error, text
  */
-function ws_assist_agent_brief($agent, $row)
+function ws_assist_agent_brief($agent, $row, $rules = false)
 {
     $assistant = 'agent:' . (int) $agent['id'];
 
@@ -346,7 +347,7 @@ function ws_assist_agent_brief($agent, $row)
             return ws_assist_agents_readable($assistant, $actor);
         },
         'requests'  => '/workspace/agent-requests',
-    ));
+    ), $rules);
 }
 
 /**
@@ -535,7 +536,8 @@ function ws_assist_mcp_run($row)
     }
 
     if (!$server || !ws_assist_agents_channel_allowed((string) $row['agent'], $channel)) {
-        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], (string) $channel['name'], false) : lang('That MCP server could not be found.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], ws_channel_said($actor, $channel), false) : lang('That MCP server could not be found.'));
         return;
     }
 

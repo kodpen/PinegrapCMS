@@ -72,7 +72,7 @@ function test_error_page_pick_takes_a_public_page_of_the_published_design()
 // which reads the folder of every candidate.
 function test_system_page_pickers_check_access()
 {
-	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php');
 	$start = strpos($src, 'function pg_sw_page_type_widget_url(');
 	pg_assert_true($start !== false, 'pg_sw_page_type_widget_url');
 	$body = substr($src, (int) $start, (int) strpos($src, "\nfunction ", (int) $start + 10) - (int) $start);

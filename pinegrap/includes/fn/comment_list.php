@@ -71,7 +71,7 @@ function pg_comment_list_sorts()
 
 /**
  * The condition of the list: no reply to a form submission, the filters, and
- * the folders whose comments the user may see. Pure.
+ * the folders whose comments the user may see.
  *
  * @param array      $filters         pg_comment_list_filters()
  * @param bool       $questions_ready pg_product_questions_ready()
@@ -90,7 +90,7 @@ function pg_comment_list_where(array $filters, $questions_ready, $folder_ids)
     );
 
     if ($folder_ids !== null) {
-        $parts[] = $folder_ids ? 'page.page_folder IN (' . implode(', ', array_map('intval', $folder_ids)) . ')' : '1 = 0';
+        $parts[] = pg_page_judged_folder_sql($folder_ids);
     }
 
     return '(' . implode(') AND (', array_filter($parts, 'strlen')) . ')';
@@ -152,7 +152,7 @@ function pg_comment_list_search($reviews_ready, $questions_ready, array $bin_fol
 
 /**
  * The rows of a batch, in the order given: the whole records are read here,
- * and each one's page folder is asked again (check_edit_access()), once a
+ * and the folder that decides about each one's page is asked again, once a
  * folder.
  *
  * @param array $ids             comment ids
@@ -176,6 +176,8 @@ function pg_comment_list_rows(array $ids, array $quick_edit, array $bin_folders,
 
     $bin_folders = array_flip($bin_folders);
     $may_edit = array();
+    // A draft's comments are judged by the folder it is published to.
+    $judged = pg_page_draft_judged_folders();
     $rows = array();
 
     foreach ($ids as $id) {
@@ -185,10 +187,10 @@ function pg_comment_list_rows(array $ids, array $quick_edit, array $bin_folders,
         }
 
         $comment = $comments[(int) $id];
-        $folder = (string) $comment['page_folder'];
+        $folder = (string) ($judged[(int) $comment['page_id']] ?? $comment['page_folder']);
 
         if (!isset($may_edit[$folder])) {
-            $may_edit[$folder] = (check_edit_access($comment['page_folder']) == true);
+            $may_edit[$folder] = (check_edit_access($folder) == true);
         }
 
         if ($may_edit[$folder]) {

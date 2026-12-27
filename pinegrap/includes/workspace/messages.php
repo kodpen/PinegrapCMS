@@ -1182,6 +1182,28 @@ function ws_flow_writing($flow_id = null)
 }
 
 /**
+ * Is what is written now the site's own for a press on a card: a change
+ * applied, a note's card, a Word file. The person typed none of it, so it is
+ * neither held to how fast they write nor counted. Given a value it takes
+ * that and answers the one before it, which the caller gives back.
+ *
+ * @param bool|null $on null only asks
+ * @return bool
+ */
+function ws_message_pressed($on = null)
+{
+    static $pressed = false;
+
+    $was = $pressed;
+
+    if ($on !== null) {
+        $pressed = (bool) $on;
+    }
+
+    return $was;
+}
+
+/**
  * The tag of a message nobody typed: with the flow that wrote it, whoever it
  * is written as; '' for a message of a person or of an application on its own.
  *
@@ -1201,7 +1223,7 @@ function ws_message_unattended_tag($options, $app_id)
         return WS_MESSAGE_UNATTENDED . ':' . $flow_id;
     }
 
-    return (((int) $app_id === 0) && !empty($options['unattended'])) ? WS_MESSAGE_UNATTENDED : '';
+    return (((int) $app_id === 0) && (!empty($options['unattended']) || ws_message_pressed())) ? WS_MESSAGE_UNATTENDED : '';
 }
 
 /**
@@ -1314,7 +1336,7 @@ function ws_message_send_check($viewer, $channel, $body, $options = array())
         return array('ok' => false, 'error' => lang(array('string' => 'A message can be at most {var:1} characters long.', 'vars' => WS_MESSAGE_MAX)));
     }
 
-    if (((int) ($options['app_id'] ?? 0) === 0) && empty($options['unattended']) && ws_rate_limited($viewer['id'])) {
+    if (((int) ($options['app_id'] ?? 0) === 0) && empty($options['unattended']) && !ws_message_pressed() && ws_rate_limited($viewer['id'])) {
         return array('ok' => false, 'error' => lang('You are sending messages too quickly. Please wait a moment.'));
     }
 

@@ -378,6 +378,8 @@
     }
 
     var B = null;
+    // "Watch my screen" (designer_ai_watch.js), once the tab is built.
+    var watch = null;
     var TEXT = cfg.text || {};
     var AGENT_KEY = 'pg_sd_ai_agent';
 
@@ -547,12 +549,16 @@
         panel.innerHTML =
             // "Conversations" ends the Context row.
             '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            // "Watch my screen": the panel column's own button and menu.
+            ((cfg.watch && cfg.watch.html) || '') +
             '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
             // "Read my plans" and, while it is on, its sign
             // (pg_assistant_plans.js).
             '<div class="sd-ai-plans" hidden></div>' +
             '<div class="sd-ai-reading" hidden></div>' +
+            // "Watching this screen" with Stop, while the switch is on.
+            '<div class="pg-assistant-context sd-ai-watching" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -623,6 +629,11 @@
         el.top = panel.querySelector('.sd-ai-top');
         el.past = panel.querySelector('.sd-ai-past');
         el.past.addEventListener('click', openConversations);
+        watch = cfg.watch ? window.PgAiWatch.attach({
+            panel: panel, words: cfg.watch.words, bridge: bridge, post: post,
+            sees: function () { return state.agents.some(function (a) { return a.agent === state.agent && a.sees_screen; }); },
+            waits: function () { return state.open && waiting().length > 0; }
+        }) : null;
 
         if (el.plus) {
             el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
@@ -699,7 +710,7 @@
 
             var req = !state.sending && running();
 
-            if (req && !takesLines(req)) {
+            if (req && !takesLines()) {
                 cancel(req);
             } else {
                 send();
@@ -1390,12 +1401,38 @@
     var past = null;
 
     function openConversations() {
+        pastList().open(el.past, state.agent);
+    }
+
+    function pastList() {
         past = past || window.pgAssistantConversations.attach({
             holder: el.panel, button: el.past, title: t('conversations'), blank: true, field: el.input,
             post: window.pgAssistantCards.post,
-            closed: function () { state.toEnd = true; draw(); }
+            closed: function () { state.toEnd = true; draw(); },
+            gone: function (began) {
+                began.forEach(function (agent) {
+                    if (tabs) {
+                        tabs.postMessage({ began: agent });
+                    }
+                });
+                if (began.indexOf(state.agent) !== -1) {
+                    load();
+                }
+            },
+            went: function (agent) {
+                if (tabs) {
+                    tabs.postMessage({ began: agent });
+                }
+                state.agent = agent;
+                storeSet(AGENT_KEY, agent);
+                state.toEnd = true;
+                drawAgents();
+                load();
+                el.input.focus();
+            }
         });
-        past.open(el.past, state.agent);
+
+        return past;
     }
 
     // A New conversation pressed in another window of this browser: the tab
@@ -1567,7 +1604,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1639,6 +1676,10 @@
 
         clearTimeout(state.pollTimer);
         setBusyDot();
+
+        if (watch) {
+            watch.follow();
+        }
 
         var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
@@ -2784,6 +2825,11 @@
             return;
         }
 
+        // Whether the chosen one is shown pictures.
+        if (watch) {
+            watch.draw();
+        }
+
         var label = state.agent ? agentLabel(state.agent) : (state.agents.length ? state.agents[0].label : t('title'));
 
         el.agentBtn.innerHTML = '<span class="bi bi-stars" aria-hidden="true"></span><span class="sd-ai-agent-name">' + esc(label) + '</span><span class="bi bi-chevron-down sd-ai-caret" aria-hidden="true"></span>';
@@ -2867,10 +2913,10 @@
         return list.length ? list[0] : null;
     }
 
-    // Whether words sent while the request runs go into its work; for
-    // Claude Send is Stop meanwhile.
-    function takesLines(req) {
-        return req.agent !== 'claude';
+    // Whether words sent while a request runs go into its work; those for
+    // the whole design ask on their own, and Send is Stop meanwhile.
+    function takesLines() {
+        return state.scope !== 'site';
     }
 
     function drawSending() {
@@ -2879,7 +2925,7 @@
         }
 
         var runs = running();
-        var joins = !!runs && takesLines(runs);
+        var joins = !!runs && takesLines();
         var stop = !state.sending && runs && !joins;
 
         // The focus stays in the box when its button goes.
@@ -2889,6 +2935,7 @@
 
         el.halt.hidden = !joins;
         el.hint.hidden = !joins || runs.agent !== state.agent;
+        el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;
@@ -3029,7 +3076,7 @@
 
             // The start, while nothing was asked on this page since the
             // talk's last New conversation: under what was asked elsewhere.
-            if (!state.requests.length && !state.problem && !none) {
+            if (!state.requests.length && !state.problem && !none && !(state.talk && state.talk.continued)) {
                 html += drawStart();
             }
 
@@ -3056,6 +3103,10 @@
         var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
 
         el.list.innerHTML = html;
+        // The conversation the talk goes on from, over its first line.
+        if (state.talk && state.talk.continued && !state.more && !state.loading) {
+            el.list.insertBefore(pastList().above(state.talk.continued, el.list), el.list.firstChild);
+        }
         placePermissions();
         placeRecords();
         watchPieces();
@@ -4076,6 +4127,7 @@
 
         drawScope();
         drawTarget();
+        drawSending();
     }
 
     function onScopeClick(e) {

@@ -142,12 +142,6 @@ function test_workspace_flow_assist_upkeep_title_keeps_less_than()
 	pg_assert_same('"Buy followers now"', ws_assist_up_comment_title('Buy <a href="x">followers</a> now'));
 }
 
-function test_workspace_flow_assist_upkeep_folders_sql()
-{
-	pg_assert_same('0 = 1', ws_assist_up_folders_sql('page.page_folder', array()), 'no folder: no row, and a valid condition');
-	pg_assert_same("page.page_folder IN ('3', '7')", ws_assist_up_folders_sql('page.page_folder', array('3', 7)));
-}
-
 function test_workspace_flow_assist_upkeep_redirect_step()
 {
 	pg_assert_same('insert', ws_assist_up_redirect_step(12, 0), 'a new redirect');

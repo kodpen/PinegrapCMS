@@ -31,10 +31,19 @@ $GLOBALS['holds'] = array('ecommerce' => true, 'erp' => true);
 $GLOBALS['invoice'] = array('id' => 90, 'status' => 'issued', 'full_number' => 'INV-90', 'grand_total' => 4000, 'currency' => 'TRY', 'issue_date' => '2026-12-01');
 // The orders as the shop holds them, over the helper's records.
 db("DROP VIEW IF EXISTS orders");
-db("CREATE VIEW orders AS SELECT id, status, 'local' AS type, 4 AS contact_id, 'buyer@example.com' AS billing_email_address, 4000 AS total, 1000 AS refunded_amount, '' AS charged_currency FROM records WHERE kind = 'order'");
+db("CREATE VIEW orders AS SELECT id, status, 'local' AS type, 4 AS contact_id, 'buyer@example.com' AS billing_email_address, 4000 AS total, 1000 AS refunded_amount, 'manual_required' AS refund_status, '' AS charged_currency FROM records WHERE kind = 'order'");
 function pg_order_cancellation_mail_on() { return true; }
 function pg_order_cancellation_mails_customer($order) { return $order['billing_email_address'] !== ''; }
 function pg_order_charged_ready() { return true; }
+// The payment service gave nothing back.
+define('OUTPUT_PATH', '/');
+define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
+function pg_refund_attempt_open($id) { return null; }
+function pg_order_refund_waits($status) { return $status === 'manual_required'; }
+function pg_order_cancel_refund_owed($order) { return array('payment' => $order['total'] - $order['refunded_amount'], 'gift_card' => 0); }
+function pg_payment_provider_name($order) { return ''; }
+function pg_order_refund_instruction($method, $provider) { return 'NOT refunded.'; }
+function pg_order_refund_refusal_text($provider, $refusal) { return ''; }
 function ws_order_money_out($order, $amount) { return 'TRY ' . $amount; }
 function erp_order_flow_state($id) {
 	$status = db_value("SELECT status FROM records WHERE id = " . (int) $id);
@@ -54,6 +63,7 @@ function erp_lock_refusal($day) { return ''; }
 function erp_invoice_receipt_count($id) { return 0; }
 function erp_order_flow_cancel_refusal($receipts, $cash) { return ''; }
 function ws_change_log($text) { log_activity($text); }
+take('change_order_money_left');
 $cancel = array(array('type' => 'order', 'id' => 7, 'fields' => array('status' => 'cancelled')), array('type' => 'order', 'action' => 'unbill', 'id' => 7));
 $GLOBALS['cards'] = function ($ids) {
 	$out = array();
@@ -67,7 +77,7 @@ $GLOBALS['cards'] = function ($ids) {
 			'fields' => $hidden ? array() : json_decode($row['fields'], true), 'reason' => '', 'warning' => '', 'status' => $row['status'], 'error' => $row['error'], 'asker' => 'Ada', 'proposer' => '', 'can_apply' => $mine && ($row['status'] === 'pending'),
 			'can_dismiss' => $mine, 'can_undo' => $mine && ($row['status'] === 'applied'), 'no_right' => false);
 	}
-	return ws_change_chain_entries($rows, $out);
+	return ws_change_chain_entries($rows, ws_order_money_told($rows, $out));
 };
 $talk = function () { return ws_change_chain_cards($GLOBALS['reader'], $GLOBALS['cards'](array(9))[9], function ($change) { return array('id' => $change['id']); }); };
 SCENE
@@ -100,7 +110,9 @@ return array($before, $press, $half, $talk());');
 	pg_assert_same(array('TRY 3000'), array_column($card['chain']['money'], 'amount'), 'what is left of the payment is asked for first');
 	pg_assert_same(array('ok', 'waiting', 1), $press);
 	pg_assert_same(array('pending', 'done', 'waiting'), array_merge(array($half[0]['status']), array_column($half[0]['chain']['steps'], 'state')));
-	pg_assert_same(array('applied', 'Applied · 2 steps · now'), array($after[0]['status'], $after[0]['line']));
+	pg_assert_same(array('applied', 'Applied · 2 steps · TRY 3000 to give back by hand · now'), array($after[0]['status'], $after[0]['line']));
+	pg_assert_same('To give back by hand: TRY 3000. NOT refunded.', $half[0]['chain']['steps'][0]['found']['lines'][0], 'on its step while the next one waits');
+	pg_assert_contains('To give back by hand: TRY 3000. NOT refunded.', $ran['told'][0], 'and in the line under the answer');
 }
 
 function test_assistant_chain_card_dismissed_whole()
@@ -393,4 +405,43 @@ function test_assistant_chain_card_one_drawing_everywhere()
 	pg_assert_contains('ws_talk_changes_cards(', pg_test_function_source('ws_talk_answer_cards'));
 	pg_assert_contains('ws_changes_map_chains(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php'));
 	pg_assert_contains('ws_changes_map_chains(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/messages.php'));
+}
+
+// Money a cancelled order still owes is read on its step while later steps
+// wait, and once: not a second time under the steps after the press.
+function test_assistant_chain_card_says_the_money_left_once()
+{
+	$left = array('state' => 'done', 'found' => array('line' => 'L', 'lines' => array('Give 81 back.'), 'owed' => true, 'fix' => false));
+	$out = assistant_chain_card_test_page(array(
+		pg_test_chain_card(),
+		pg_test_chain_card(array('state' => 'stopped', 'applied' => 1, 'next' => 2, 'can_apply' => false, 'can_try' => true), 'failed', array(1 => $left)),
+		pg_test_chain_card(array('state' => 'done', 'applied' => 2, 'next' => 0, 'can_apply' => false, 'can_leave' => false), 'done', array(1 => $left)),
+	), <<<'JS'
+given.found = function (found) { var node = new Node("ul"); node.appendChild(document.createTextNode(found.lines.join(" "))); return node; };
+var node = window.pgAssistantChain.card(cards[0], given);
+var times = function (text) { return node.textContent.split(text).length - 1; };
+answers = [function (request) {
+	var answer = refused(cards[1], "No.")(request);
+	answer.warnings = ["Give 81 back.", "Units are back."];
+	return answer;
+}];
+press(node, "Apply 2 steps");
+await settle();
+out.stopped = [times("Give 81 back."), times("Units are back.")];
+// Opened again later, with nothing of the press left.
+out.later = window.pgAssistantChain.card(Object.assign(JSON.parse(JSON.stringify(cards[1])), {id: "chain:12", chain: Object.assign({}, cards[1].chain, {id: 12})}), given).textContent.split("Give 81 back.").length - 1;
+answers = [said(cards[2])];
+press(node, "Try again from here");
+await settle();
+out.over = times("Give 81 back.");
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1), $out['stopped']);
+	pg_assert_same(1, $out['later']);
+	pg_assert_same(1, $out['over']);
 }

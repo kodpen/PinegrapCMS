@@ -197,6 +197,6 @@ function test_widgets_calendar_back_address_has_one_writer()
 {
 	pg_assert_contains('pg_sw_keep_calendar_address($kept);', widgets_record_address_test_source('_render_system_widget_calendar_view'), 'the widget');
 	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php');
-	pg_assert_contains('pg_sw_keep_calendar_address();', $classic, 'the classic page');
+	pg_assert_contains('pg_sw_keep_calendar_address(', $classic, 'the classic page');
 	pg_assert_false(strpos($classic, "['last_calendar_view_url'] =") !== false, 'the classic page writes nothing itself');
 }

@@ -103,5 +103,5 @@ function test_booking_canvas_wiring()
 	pg_assert_contains("_sdBookingFill(w.times, { day: day }) + '. ' + _sdBookingFill(w.zoneNote", $js, 'the canvas joins the status line as the script does');
 	pg_assert_contains('_SD_BOOKING_KEEPS_CHILDREN[_sec]', $js, 'a kept part gets no warning');
 	pg_assert_contains('_sdBookingSectionSample(_sec, doc)', $js);
-	pg_assert_contains("'booking' => (function_exists('pg_booking_canvas_sample')", $screen);
+	pg_assert_contains("? pg_booking_canvas_sample(", $screen);
 }

@@ -203,7 +203,7 @@ function test_workspace_command_create_account_event_rights()
 function test_workspace_command_create_account_erp_module_off()
 {
 	$source = pg_test_function_source('ws_change_types');
-	pg_assert_contains("if (!defined('ERP_ENABLED') || !ERP_ENABLED) {\n        unset(\$types['erp_account'], \$types['erp_quote']);", $source, 'the module off drops the account');
+	pg_assert_contains("if (!defined('ERP_ENABLED') || !ERP_ENABLED) {\n        unset(\$types['erp_account'], \$types['erp_quote'], \$types['erp_invoice']);", $source, 'the module off drops the account');
 	pg_assert_contains("if (defined('CALENDARS') && (CALENDARS !== true)) {\n        unset(\$types['calendar_event']);", $source, 'calendars off drop the event');
 
 	// ws_change_allowed() refuses a kind the catalogue lacks before any

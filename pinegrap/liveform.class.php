@@ -104,6 +104,10 @@ class liveform {
         $_SESSION['software']['liveforms'][$this->form][$this->index][$field]['value'] = '';
     }
 
+    // The forms the session held when the request's first liveform was made:
+    // name => true, false for none.
+    private static $forms_before = null;
+
     // Modern PHP constructor — PHP 4-style `function liveform()` was the only
     // initializer for years, but PHP 8 dropped support for class-name
     // constructors entirely. Without this, `new liveform('catalog_detail')`
@@ -113,6 +117,11 @@ class liveform {
     function __construct($form, $index = 0) {
         $this->form = $form;
         $this->index = $index;
+
+        if (self::$forms_before === null) {
+            $kept = $_SESSION['software']['liveforms'] ?? null;
+            self::$forms_before = is_array($kept) ? array_fill_keys(array_keys($kept), true) : false;
+        }
 
         if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') {
             $this->forget_other_record();
@@ -1733,11 +1742,31 @@ class liveform {
     
     function remove_form() {
         unset($_SESSION['software']['liveforms'][$this->form][$this->index]);
+        $this->leave_no_empty_form();
+    }
+
+    // A form that a page only drew and took away leaves the session as the
+    // page found it: an empty entry of its name would read as a form somebody
+    // sent, and end the page cache for the visit
+    // (pg_page_cache_session_anonymous()). After a post the entry stays.
+    private function leave_no_empty_form()
+    {
+        if ((($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') || isset(self::$forms_before[$this->form])) {
+            return;
+        }
+
+        if (($_SESSION['software']['liveforms'][$this->form] ?? null) === array()) {
+            unset($_SESSION['software']['liveforms'][$this->form]);
+        }
+
+        if ((self::$forms_before === false) && (($_SESSION['software']['liveforms'] ?? null) === array())) {
+            unset($_SESSION['software']['liveforms']);
+        }
     }
 
     // Same function as above but shorter name.
     function remove() {
-        unset($_SESSION['software']['liveforms'][$this->form][$this->index]);
+        $this->remove_form();
     }
 
     function remove_forms() {
