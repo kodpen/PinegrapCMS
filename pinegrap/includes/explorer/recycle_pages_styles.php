@@ -99,9 +99,11 @@ function pg_recycle_page($page_id, $user)
 // permanent one; the caller takes that path itself.
 function pg_recycle_file($file_id, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
     $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e((int) $file_id) . "'");
 
-    if (!$file) {
+    if (!$file || pg_folder_hidden($file['folder'])) {
         return array('status' => 'error', 'message' => lang('File not found'));
     }
 

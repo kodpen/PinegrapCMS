@@ -1804,7 +1804,8 @@ function ws_ref_file_search_where($parents, $workspace)
 /**
  * May this reader edit the folder a file, a page or a form lives in? Asked
  * of the reader, not of whoever is signed in: an API owner reads too. Staff
- * edit every folder; anybody else the ones they were given.
+ * edit every folder but a Workspace one whose files they may not open;
+ * anybody else the ones they were given.
  *
  * @param array $viewer
  * @param int   $folder_id
@@ -1812,10 +1813,6 @@ function ws_ref_file_search_where($parents, $workspace)
  */
 function ws_viewer_folder_open($viewer, $folder_id)
 {
-    if ((int) $viewer['role'] < 3) {
-        return true;
-    }
-
     if (function_exists('pg_folder_edit_access')) {
         return (bool) pg_folder_edit_access((int) $folder_id, (int) $viewer['id'], (int) $viewer['role']);
     }
@@ -2156,7 +2153,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     $folder_open = function ($folder_id) use ($viewer, &$folder_rights) {
         if ((int) $viewer['role'] < 3) {
-            return true;
+            return ws_viewer_folder_open($viewer, $folder_id);
         }
 
         if ($folder_rights === null) {
@@ -2167,7 +2164,15 @@ function ws_refs_resolve($viewer, $tokens)
             ? ws_folder_rights_open(pg_folder_access_tree()['rows'], $folder_rights, (int) $folder_id)
             : null;
 
-        return ($open === null) ? ws_viewer_folder_open($viewer, $folder_id) : $open;
+        if ($open !== true) {
+            return ($open === null) && ws_viewer_folder_open($viewer, $folder_id);
+        }
+
+        if (!function_exists('pg_folder_hidden')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+        }
+
+        return !pg_folder_hidden((int) $folder_id, array('id' => (int) $viewer['id']));
     };
 
     $date_out = function ($value) {

@@ -1648,6 +1648,7 @@
     "Money moving between your own accounts. No customer or supplier is involved.": "De l’argent déplacé entre vos propres comptes. Aucun client ni fournisseur n’est concerné.",
     "Money of order (#{var:1}) went back to the buyer, but it could not be taken out of the till automatically: {var:2}": "L’argent de la commande (n° {var:1}) est revenu à l’acheteur, mais n’a pas pu être sorti automatiquement de la caisse : {var:2}",
     "Money of order (#{var:1}) went back to the buyer: {var:2} was taken out of {var:3} automatically, payment #{var:4}.": "L’argent de la commande (n° {var:1}) est revenu à l’acheteur : {var:2} sortis automatiquement de {var:3}, paiement n° {var:4}.",
+    "Money on the account or what you owe it covers what is overdue.": "L’argent du compte ou ce que vous lui devez couvre le montant en retard.",
     "Money on the account that is matched to no invoice lowered this fee by {var:1}, in its own currency and from the day it came in.": "L’argent du compte rattaché à aucune facture a réduit ces frais de {var:1}, dans sa propre devise et à partir du jour de son arrivée.",
     "Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.": "L’argent de la facture est entré pendant les comptes verrouillés jusqu’au {var:1} et ne peut pas en être retiré ; la facture ne peut donc pas être annulée, une facture de retour la reprend.",
     "Money out": "Sorties d’argent",

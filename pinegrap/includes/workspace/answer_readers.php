@@ -27,7 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $row ws_ai_requests row
  * @return array alone, channel, told, outsider, task, claude (its channel
- *               gate is asked of a task), job (a flow's job answers)
+ *               gate is asked of a task), job (a flow's job answers), and
+ *               also, for a job whose answer is read in more places: those,
+ *               each with alone, channel, told and outsider
  */
 function ws_ai_answer_place($row)
 {
@@ -59,6 +61,12 @@ function ws_ai_answer_place($row)
     if ($told) {
         $place['told'] = (int) $told['id'];
         $place['outsider'] = ws_change_channel_outsider($told);
+    }
+
+    if ($place['job']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
+        return ws_assist_answer_places($place, (int) $row['assist_job_id']);
     }
 
     return $place;
@@ -146,23 +154,6 @@ function ws_answer_tells_of($rights, $channel_id)
 }
 
 /**
- * Whether a record is a file of a person's own talk with an assistant, asked
- * for an answer others read: it is read in that talk alone. "Send to channel"
- * posts a copy, which is a file of the channel.
- *
- * @param array  $asker ws_ai_asker()
- * @param string $type  a tag's type
- * @param int    $id
- * @return bool
- */
-function ws_ai_file_of_talk($asker, $type, $id)
-{
-    return ($type === 'file') && ws_viewer_answers_others($asker)
-        && ((int) db_value("SELECT COUNT(*) FROM files INNER JOIN ws_channels ON ws_channels.folder_id = files.folder
-            WHERE files.id = '" . (int) $id . "' AND files.folder > 0 AND ws_channels.kind = 'assistant'") > 0);
-}
-
-/**
  * Whether a record is kept from an answer only because others read it: the
  * person who asked may open it on their own.
  *
@@ -191,7 +182,7 @@ function ws_ai_kept_from_readers($asker, $type, $id)
 
     $ref = ws_refs_resolve($person, array(array('sigil' => '#', 'type' => (string) $type, 'id' => (int) $id)))[$type . ':' . (int) $id] ?? null;
 
-    return !empty($ref['known']) && (ws_ai_file_of_talk($asker, $type, $id) || empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => (string) $type, 'id' => (int) $id)))[$type . ':' . (int) $id]['known']));
+    return !empty($ref['known']) && empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => (string) $type, 'id' => (int) $id)))[$type . ':' . (int) $id]['known']);
 }
 
 /**

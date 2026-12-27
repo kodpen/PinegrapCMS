@@ -317,9 +317,11 @@ function ws_ai_reads_left_out_queries($kind, $args, $listed)
  * @param array $left   cancelled, carts => the answer of each read of
  *                      ws_ai_reads_left_out_queries()
  * @param array $listed the list route's answer
+ * @param bool  $aside  told to the reader of a side read, who writes a
+ *                      summary and speaks to nobody
  * @return string '' when none was left out
  */
-function ws_ai_reads_left_out_note($left, $listed)
+function ws_ai_reads_left_out_note($left, $listed, $aside = false)
 {
     $cancelled = (int) ($left['cancelled']['page']['total'] ?? 0);
     $carts = (int) ($left['carts']['page']['total'] ?? 0);
@@ -344,7 +346,7 @@ function ws_ai_reads_left_out_note($left, $listed)
     }
 
     return $lines
-        ? 'The panel\'s Orders list opens on Complete or Exported. ' . implode(' ', $lines) . ' Tell the person in one line, and read them with status cancelled or incomplete when asked.'
+        ? 'The panel\'s Orders list opens on Complete or Exported. ' . implode(' ', $lines) . ($aside ? ' Say so in the summary; status cancelled or incomplete lists them.' : ' Tell the person in one line, and read them with status cancelled or incomplete when asked.')
         : '';
 }
 
@@ -569,14 +571,21 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
 
 /**
  * The long texts a read of the kind does not carry, said so that a text that
- * is not there is not told as an empty one. Pure.
+ * is not there is not told as an empty one. The list of a side read brings
+ * them when they are named, which its sheet says (ws_side_read_list_open()):
+ * that they are read elsewhere is not true there. Pure.
  *
- * @param string $key a key of ws_ai_reads_catalogue()
- * @param bool   $one one record, not the list
+ * @param string $key   a key of ws_ai_reads_catalogue()
+ * @param bool   $one   one record, not the list
+ * @param bool   $aside told to the reader of a side read
  * @return string '' when none
  */
-function ws_ai_reads_texts_left_out($key, $one)
+function ws_ai_reads_texts_left_out($key, $one, $aside = false)
 {
+    if ($aside && !$one) {
+        return '';
+    }
+
     $texts = array(
         'products'       => 'full_description, details, meta_description, meta_keywords and keywords',
         'product_groups' => $one ? '' : 'description, meta_description, meta_keywords and keywords',
@@ -680,7 +689,7 @@ function ws_ai_reads_read($row, $asker, $args)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
     }
 
-    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array())));
+    $done = ($id > 0) ? call_user_func($run, array()) : (empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args)) : ws_side_read_whole($run, ws_ai_reads_query($kind, (array) $args), (array) ($route['params'] ?? array()), $args['fields'] ?? null));
 
     if ($done['status'] === 404) {
         return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
@@ -710,7 +719,7 @@ function ws_ai_reads_read($row, $asker, $args)
         $done['body'] = ws_ai_menu_use_site($asker, (array) $done['body'], is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
     }
 
-    $left_out = trim(ws_ai_reads_left_out_note($left, (array) $done['body']) . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
+    $left_out = trim(ws_ai_reads_left_out_note($left, (array) $done['body'], !empty($row['whole_rows'])) . ' ' . ws_ai_reads_texts_left_out($key, $id > 0, !empty($row['whole_rows'])));
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
         + (isset($done['total']) ? array('total' => $done['total']) : array())

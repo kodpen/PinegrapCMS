@@ -113,7 +113,7 @@ function pg_import_collection_mapping($file, $service)
 {
     $rows = array(
         'form'        => array('label' => lang('Form the items become records of'), 'type' => 'form', 'required' => true),
-        'file_folder' => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
+        'file_folder' => pg_import_folder_row('pictures'),
     );
 
     if ($service === 'webflow') {

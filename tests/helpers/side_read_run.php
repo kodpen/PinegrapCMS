@@ -10,7 +10,7 @@
  * argv[1] is JSON in base64: question, turns (each a text, or a list of calls
  * [name, arguments]), count of products, and asides (how many side reads the
  * turns are for, 1 when left out) and no_total (the list does not say how
- * many it has). Prints as JSON what each turn was answered, what the request
+ * many it has) and guest (somebody outside the team reads the answer). Prints as JSON what each turn was answered, what the request
  * was told, the conversation the last call of the model was sent, and the
  * reads the site was asked for.
  *
@@ -111,6 +111,11 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		return array('results' => array(), 'count' => 0);
 	}
 
+	// One product read by its id has its parts too.
+	if (isset($args['id'])) {
+		return array('kind' => 'products', 'read' => array('id' => (int) $args['id'], 'name' => 'CGB-' . (35 + $args['id']), 'parts' => array()));
+	}
+
 	$rows = array();
 	$from = (int) ($args['cursor'] ?? 0);
 	$to = min((int) $GLOBALS['run']['count'], $from + (int) $args['limit']);
@@ -119,12 +124,14 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
 		$rows[] = array('id' => $id, 'name' => 'CGB-' . (35 + $id), 'short_description' => 'Mug ' . $id . str_repeat(' of clay', 8), 'price' => '$1.50');
 	}
 
-	return array('read' => array('data' => $rows, 'next_cursor' => ($to < (int) $GLOBALS['run']['count']) ? (string) $to : ''), 'total' => empty($GLOBALS['run']['no_total']) ? (int) $GLOBALS['run']['count'] : null);
+	return array('read' => array('data' => $rows, 'next_cursor' => ($to < (int) $GLOBALS['run']['count']) ? (string) $to : ''), 'total' => empty($GLOBALS['run']['no_total']) ? (int) $GLOBALS['run']['count'] : null)
+		+ (empty($GLOBALS['run']['guest']) ? array() : array('note' => WS_CONTACT_VALUES_OUTSIDE . ' End the answer with this sentence: "In our own talk."'));
 }
 
 // The tools' own files would bring the site behind them, which stands above.
 eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php')));
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 
 $row = array('requested_by' => 1, 'ai_attempts' => 0);
 

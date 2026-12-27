@@ -27,7 +27,8 @@ function api_storefront_payment_method_schema() {
 		'label'     => 'string',
 		'kind'      => 'string',
 		'surcharge' => 'integer?',
-		'total'     => 'integer?'
+		'total'     => 'integer?',
+		'message'   => 'string?'
 	);
 
 }
@@ -55,7 +56,7 @@ function api_storefront_payment_kind($method, $hosted, $driver, $starts) {
 }
 
 // One method; the surcharge is the card's alone, as at the checkout. Pure.
-function api_storefront_payment_method_present($method, $label, $kind, $totals) {
+function api_storefront_payment_method_present($method, $label, $kind, $totals, $message = null) {
 
 	$card = ($method === 'Credit/Debit Card');
 
@@ -64,8 +65,67 @@ function api_storefront_payment_method_present($method, $label, $kind, $totals) 
 		'label'     => $label,
 		'kind'      => $kind,
 		'surcharge' => ($totals === null) ? null : ($card ? $totals['card_surcharge'] : 0),
-		'total'     => ($totals === null) ? null : ($card ? $totals['total_with_card'] : $totals['total'])
+		'total'     => ($totals === null) ? null : ($card ? $totals['total_with_card'] : $totals['total']),
+		'message'   => $message
 	);
+
+}
+
+// Why an offline payment is not taken by a call: the shop texts a code to who
+// pays at the door, and only the website asks for it.
+function api_storefront_payment_texts_code($order_id) {
+
+	return function_exists('pg_sms_code_on') && pg_sms_code_on('cod') && pg_order_hands_over($order_id);
+
+}
+
+// The ways to pay an order, with those the website alone can take (kind
+// website, message says why). Under pg_storefront_with_cart().
+function api_storefront_payment_rows($order_id, $checkout) {
+
+	$rows = array();
+
+	// Nothing is due: the order is placed without a method.
+	if ($checkout['payment_required'] !== false) {
+
+		$methods = pg_payment_checkout_methods(array(
+			'card_brands'     => true,
+			'recurring'       => pg_payment_order_recurring($order_id),
+			'offline_allowed' => pg_offline_payment_offered(0, api_value("SELECT offline_payment_allowed FROM orders WHERE id = '" . (int)$order_id . "'"))
+		));
+
+		foreach ($methods as $method) {
+
+			$driver = pg_payment_order_driver($method);
+			$kind = api_storefront_payment_kind($method, pg_payment_hosted_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'));
+
+			$message = null;
+
+			if (($kind === 'offline') && api_storefront_payment_texts_code($order_id)) {
+
+				$kind = 'website';
+				$message = lang('The shop confirms this order with a code sent by SMS, which only the website asks for.');
+
+			}
+
+			if ($kind !== '') {
+
+				$rows[] = api_storefront_payment_method_present($method, api_storefront_plain(pg_payment_method_label($method)), $kind, $checkout['totals'], $message);
+
+			}
+
+		}
+
+		if ((pg_buyer()['id'] > 0) && defined('ERP_OPEN_ACCOUNT_PAYMENT') && ERP_OPEN_ACCOUNT_PAYMENT) {
+
+			$rows[] = api_storefront_payment_method_present('On Account', lang('Put it on my account'), 'website', $checkout['totals'],
+				lang('An order is put on a customer\'s account on the website only.'));
+
+		}
+
+	}
+
+	return $rows;
 
 }
 
@@ -74,31 +134,7 @@ function api_storefront_payment_methods($params) {
 
 	api_storefront_checkout_read($params, function ($order_id, $checkout) {
 
-		$rows = array();
-
-		// Nothing is due: the order is placed without a method.
-		if ($checkout['payment_required'] !== false) {
-
-			$methods = pg_payment_checkout_methods(array(
-				'card_brands'     => true,
-				'recurring'       => pg_payment_order_recurring($order_id),
-				'offline_allowed' => pg_offline_payment_offered(0, api_value("SELECT offline_payment_allowed FROM orders WHERE id = '" . (int)$order_id . "'"))
-			));
-
-			foreach ($methods as $method) {
-
-				$driver = pg_payment_order_driver($method);
-				$kind = api_storefront_payment_kind($method, pg_payment_hosted_card_driver(), $driver, ($driver !== '') && pg_payment_can($driver, 'authorize'));
-
-				if ($kind !== '') {
-
-					$rows[] = api_storefront_payment_method_present($method, api_storefront_plain(pg_payment_method_label($method)), $kind, $checkout['totals']);
-
-				}
-
-			}
-
-		}
+		$rows = api_storefront_payment_rows($order_id, $checkout);
 
 		api_ok_list($rows, count($rows), null, count($rows));
 

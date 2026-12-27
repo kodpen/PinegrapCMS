@@ -1891,7 +1891,8 @@ function pg_picker_folder_upload_verdict($kind, $folder, $user)
         return pg_picker_upload_verdict($kind, $folder, false, false, false);
     }
 
-    $usable = pg_picker_folder_allowed($folder, pg_recycle_bin_folder_ids(), pg_picker_granted_folders($user))
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    $usable = !pg_folder_hidden($folder, $user) && pg_picker_folder_allowed($folder, pg_recycle_bin_folder_ids(), pg_picker_granted_folders($user))
         && ((string) db_value("SELECT folder_id FROM folder WHERE folder_id = '" . $folder . "'") !== '');
 
     return pg_picker_upload_verdict(

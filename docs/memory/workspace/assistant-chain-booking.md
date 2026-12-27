@@ -11,7 +11,7 @@ description: A booking cancelled with its deposit given back in one chain card, 
 ## When is the refund refused?
 - The booking has no order, nothing was paid through it, or the money was given back already: a sentence says which and that the cancellation is proposed on its own (`ws_booking_chain_refusal()`). The state is `pg_booking_deposit_view()`'s, as on the booking's screen.
 - Without the shop's right the answer is that right's refusal, never what became of the order's money.
-- A booking without an order: the assistant has no order id to give, so `ws_ai_propose_chain()` says it before "Do not guess ids". Without that the model was sent to look for an order that does not exist.
+- A booking without an order: the assistant has no order id to give, so `ws_ai_propose_chain()` says it before "Do not guess ids". The kind's guide says the same for a request that proposes no refund: nothing was paid, the cancellation alone, no order looked for and no number asked (#22180).
 
 ## Which step comes first?
 - The cancellation first: the refund that follows no longer carries `cancel_booking` (`ws_booking_chain_fields()`), so the booking's cancellation mail goes once. A full refund still cancels the order.
@@ -22,7 +22,7 @@ description: A booking cancelled with its deposit given back in one chain card, 
 
 ## The link, sent again?
 - Action `email` of the kind `booking`, no fields: `pg_booking_link_again_send()`, the function of "Send the link again" on the booking's screen, with the same refusals (closed, no mail) and the booking's right. Tier 3.
-- Neither the card, the answer nor the log holds the address or the link.
+- Neither the card, the answer nor the log holds the address or the link. The model reads the address in the booking's record, so the kind's guide tells it never to write it (#22182).
 - The screen has no limit on repeats, so neither has the action; each one is a press.
 - In a chain that cancels the same booking it is refused: a cancelled booking has no link. A step that died after its mail went is not run again (`pg_booking_message_mailed()`).
 

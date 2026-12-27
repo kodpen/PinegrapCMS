@@ -15294,19 +15294,24 @@
         box.appendChild(part);
     }
 
-    // The chosen records a box leaves out, each reason a line, by the names
+    // What a box's job leaves out of what it reads: its report channel, and
+    // the chosen records, each reason a line, by the names
     // this person may read (ws_assist_memory_warnings()): as of the last save.
     function fillAssistLeft(part, node) {
         var memory = (node.config || {}).memory || {};
         var lines = [];
 
         state.warnings.forEach(function (warning) {
+            if ((warning.node === node.id) && (warning.code === 'readings_left_out')) {
+                lines.push(t((warning.held === 'guest') ? 'fl_assist_held_guest' : 'fl_assist_held_place'));
+            }
+
             if ((warning.node !== node.id) || (warning.code !== 'memory_left_out')) {
                 return;
             }
 
             if (!warning.left) {
-                lines = (memory.kind === 'tag') ? [t('fl_assist_mem_left_tag')] : [];
+                lines = lines.concat((memory.kind === 'tag') ? [t('fl_assist_mem_left_tag')] : []);
                 return;
             }
 

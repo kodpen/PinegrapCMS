@@ -116,7 +116,31 @@ function ws_ai_change_kinds_words()
         'menu_item'       => array('menü', 'menu'),
         'plan_item'       => array('toplantı', 'izin', 'meeting', 'leave plan'),
         'note'            => array('not ', 'note'),
+        'erp_account'     => array('cari hesa', 'cari kart', 'cariler', 'carisi', 'cariye', 'cariyi', 'carinin', 'bu cari', 'yeni cari', 'current account'),
     );
+}
+
+/**
+ * Whether a request asks to remind somebody of what they owe: a word for
+ * reminding, or for writing about what is late, beside one for the money or
+ * who owes it. A reminder for the person, of a task, a booking or an event is
+ * none. Pure.
+ *
+ * @param string $words
+ * @return bool
+ */
+function ws_ai_change_kinds_reminds($words)
+{
+    $said = strtr(mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8'), array('ı' => 'i', 'ş' => 's', 'ğ' => 'g', 'ç' => 'c', 'ö' => 'o', 'ü' => 'u'));
+    $late = '(?:vadesi gec|gecik|overdue|unpaid|odenmemis)';
+
+    if (preg_match('/\b(?:gorev|randevu|rezervasyon|toplanti|etkinli|takvim|sepet|siparis|kargo|kampanya|tasks?\b|booking|appointment|meeting|event\b|events\b|calendar|cart\b|carts\b|orders?\b|campaign)|\bremind (?:me|us)\b|\b(?:bana|bize)\b(?! (?:\w+ ){0,2}(?:borc|odeme))|\bhatirlatma(?:si)? (?:kur|ekle)/', $said)) {
+        return false;
+    }
+
+    return preg_match('/\b(?:hatirlat|uyar|remind|dunning|chase\b)/', $said)
+        ? (bool) preg_match('/\b(?:' . $late . '|fatura|odeme|borc|bakiye|tahsil|alacak|cari(?:ler|ye|si)|musteri|firma|ltd\b|invoice|payment|owe|debt|balance|accounts\b|customer|compan)/', $said)
+        : (bool) preg_match('/^(?=.*\b' . $late . ')(?=.*\b(?:fatura|odeme|borc|invoice|payment))(?=.*\b(?:e-?posta|e-?mail|mail|mesaj)).*$/s', $said);
 }
 
 /**
@@ -167,6 +191,11 @@ function ws_ai_change_kinds_named($words, $types)
         })) {
             unset($score['product']);
         }
+    }
+
+    // Before the invoice and the customer it names as well.
+    if (isset($types['erp_account']) && ws_ai_change_kinds_reminds($words)) {
+        $score['erp_account'] = PHP_INT_MAX;
     }
 
     arsort($score);

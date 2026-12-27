@@ -2420,7 +2420,8 @@ function pg_audience_picker_rows($kind, $where, array $params, $limit)
         case 'folder':
             // Not the site's root folder, which is no interest
             // (pg_lead_interest_topics()).
-            $from = 'SELECT folder_id AS id, folder_name AS name FROM folder WHERE folder_parent <> 0';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+            $from = 'SELECT folder_id AS id, folder_name AS name FROM folder WHERE folder_parent <> 0' . pg_folders_hidden_sql('folder_id');
             break;
         case 'contact_group':
             $from = 'SELECT id, name FROM contact_groups';

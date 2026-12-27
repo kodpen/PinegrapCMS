@@ -211,3 +211,12 @@ function test_workspace_change_booking_chain_says_no_address()
 	pg_assert_same('', ws_booking_chain_warning('update', 21, array('status' => 'confirmed')));
 	pg_assert_same('the link was sent again', ws_change_chain_does(array('record_type' => 'booking', 'action' => 'email')));
 }
+
+// Said before a refund is proposed at all: the model reads the booking first.
+function test_workspace_change_booking_chain_guide_says_nothing_was_paid()
+{
+	$guide = pg_test_function_source('ws_ai_agenda_kinds');
+
+	pg_assert_contains('without an order_id nothing was paid for it: say so, propose the cancellation alone, look for no order and ask for no number', $guide);
+	pg_assert_contains('say that the customer gets the e-mail, never write the address', $guide);
+}

@@ -138,11 +138,14 @@ function pg_checkout_card_names_nobody(array $card)
  */
 function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt_in, $ghost, $liveform, $traced)
 {
+    // The caller names a buyer who is signed in and not one staff shop for.
+    $signed_in = ((int) $user_id > 0) && !$ghost;
+
     // If the user is logged in and not ghosting and the user selected that he/she
     // does not want his/her contact info updated with billing info,
     // then remember that in the session, so if the user comes back
     // to the billing information screen the check box will be unchecked.
-    if (USER_LOGGED_IN and !$ghost and !$liveform->get_field_value('update_contact')) {
+    if ($signed_in && !$liveform->get_field_value('update_contact')) {
         $_SESSION['software']['update_contact'] = false;
     } else {
         unset($_SESSION['software']['update_contact']);
@@ -154,7 +157,7 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
 
     $card = array();
 
-    if (USER_LOGGED_IN && !$ghost && ((string) $liveform->get_field_value('update_contact_displayed') === 'false') && !$liveform->check_form_errors()) {
+    if ($signed_in && ((string) $liveform->get_field_value('update_contact_displayed') === 'false') && !$liveform->check_form_errors()) {
         $card = (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'");
     }
 
@@ -162,7 +165,7 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
 
     // If the user is not logged in or is ghosting or if the user is logged in and wants
     // his/her contact info updated with billing info, then update contact.
-    if (!USER_LOGGED_IN or $ghost or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false) or $names_nobody) {
+    if (!$signed_in or ((isset($_SESSION['software']['update_contact']) ? $_SESSION['software']['update_contact'] : null) !== false) or $names_nobody) {
 
         $sql_fax = '';
 
