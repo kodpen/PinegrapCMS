@@ -18,6 +18,8 @@
 
 function get_my_account($properties) {
 
+    pg_widget_load('account');
+
     $page_id = $properties['page_id'];
 
     // Everything below reads the USER_* constants that initialize_user() defines

@@ -127,6 +127,7 @@ function pg_designer_screen_page_tree($tree_json)
  */
 function pg_designer_screen_render($ctx)
 {
+    pg_widget_load('booking');
     pg_widget_load('order_form');
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
@@ -505,7 +506,7 @@ function pg_designer_screen_render($ctx)
             // The booking widget's words, closing words and sample times,
             // drawn on the canvas in the parts its script fills
             // (pg_booking_canvas_sample()).
-            'booking' => (function_exists('pg_booking_canvas_sample') && function_exists('pg_booking_texts'))
+            'booking' => function_exists('pg_booking_texts')
                 ? pg_booking_canvas_sample(pg_booking_widget_policy(), pg_booking_texts()) : null,
         ),
         // The editor's UI text, resolved through lang() for the site's

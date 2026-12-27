@@ -869,6 +869,7 @@ function pg_booking_agenda_ws_busy($user_id, $from, $until, $exceptions = '')
                 ws_events.yearly = 1
                 AND ws_events.starts_at < '" . (int) $until . "'
                 AND " . $whose);
+        pg_widget_load('booking');
         $rows = array_merge($rows, pg_booking_ws_yearly($yearly, $from, $until, new DateTimeZone(date_default_timezone_get())));
     }
 

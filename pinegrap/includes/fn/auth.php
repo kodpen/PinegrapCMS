@@ -1460,6 +1460,7 @@ function pg_account_only_this_device($devices, $current_selector)
 // CSRF token and re-enforces the only-way-in guard server-side.
 function pg_account_security_section()
 {
+    pg_widget_load('account');
     $user_id = (int) ($_SESSION['sessionuserid'] ?? 0);
     if ($user_id <= 0) {
         return '';

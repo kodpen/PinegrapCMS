@@ -160,6 +160,7 @@ if (!$_POST) {
     // pg_controls lists what the widget drew: the opt-in and the lists it
     // did not draw are left as they are. preferences_drawn says the same of
     // every page, a site's own layout too, and which boxes stood ticked.
+    pg_widget_load('account');
     $pg_return_to = pg_sw_return_to();
     $pg_controls  = pg_sw_posted_controls();
     $boxes_drawn  = pg_email_preferences_drawn_read($_POST['preferences_drawn'] ?? null);

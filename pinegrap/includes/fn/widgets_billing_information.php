@@ -241,6 +241,7 @@ function _pg_bi_page_settings($page_id, $cfg, $write)
 // custom_field_2_label/_required.
 function _render_system_widget_billing_information($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
     pg_widget_load('express_order');
     pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;

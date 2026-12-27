@@ -18,6 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
+pg_widget_load('booking');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.

@@ -249,6 +249,7 @@ if (!$user_id) {
 
         // The welcome e-mail of the site's live registration widget, as
         // for a sign-up through the form.
+        pg_widget_load('account');
         pg_account_email_send_welcome($user_id, 'registration', 0);
     }
 }

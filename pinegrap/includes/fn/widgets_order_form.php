@@ -703,6 +703,7 @@ function pg_of_row_html($row_tree, $product, $posted, $prefill, $schedule, $widg
 // order_list (the box of pg_pasted_site_box() under the widget).
 function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
     pg_widget_load('cart');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';

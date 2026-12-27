@@ -40,6 +40,7 @@ if (!$_POST) {
     // A designed page (the account_profile widget) names itself in
     // return_to and lists the controls it drew in pg_controls: only those
     // are required and written, the rest of the contact stays as it is.
+    pg_widget_load('account');
     $pg_return_to = pg_sw_return_to();
     $pg_controls  = pg_sw_posted_controls();
 
