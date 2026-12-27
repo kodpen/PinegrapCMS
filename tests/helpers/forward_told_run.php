@@ -57,6 +57,11 @@ function ws_guest_sender($id)
 	return array('name' => 'Visitor');
 }
 
+function api_current_route()
+{
+	return array('path' => '/workspace/channels/{id}/context');
+}
+
 function api_current_app()
 {
 	return array('id' => 9, 'owner' => array('id' => 1, 'role' => 0, 'manage_workspace' => 1));
