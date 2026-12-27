@@ -31,5 +31,6 @@ ob_start();
 include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
 
 ws_calendar_feed_serve((isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] : '');

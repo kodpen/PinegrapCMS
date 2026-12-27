@@ -304,6 +304,8 @@ function ws_mail_rule_match($rules, $from_email, $subject)
 {
     $address = ws_mail_rule_address_fold(ws_mail_block_value($from_email, 'address'));
     $domains = ($address !== '') ? array_map('ws_mail_rule_address_fold', ws_mail_block_domains($address)) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     // The four Turkish i letters are one letter here, as in every Workspace
     // search (ws_fold()): "ışık" fits "IŞIK", "AYDIN" fits "Aydın".
     $subject = ws_fold(ws_mail_rule_fold((string) $subject));
@@ -410,6 +412,8 @@ function ws_mail_rule_taken($rules, $rule)
 {
     $field = (string) ($rule['field'] ?? '');
     $value = (string) ($rule['value'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     $value = ($field === 'subject') ? ws_fold($value) : $value;
 
     foreach ((array) $rules as $kept) {

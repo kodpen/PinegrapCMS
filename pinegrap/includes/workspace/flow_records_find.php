@@ -332,6 +332,8 @@ function ws_step_records_find_text_sql($how, $sql, $op, $value)
 
     if (($op === 'eq') || ($op === 'neq')) {
         if (($how === 'text') && preg_match('/[iIıİ]/u', $value)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $is = "(" . $is . " OR " . ws_step_records_find_folded_sql($sql) . " = '" . e(ws_fold($value)) . "')";
         }
 
@@ -348,11 +350,15 @@ function ws_step_records_find_text_sql($how, $sql, $op, $value)
         $found = "(" . $sql . " LIKE '" . $like . "'";
 
         if (($how === 'text') && preg_match('/[iIıİ]/u', $value)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
             $found .= " OR " . ws_step_records_find_folded_sql($sql) . " LIKE '" . e(escape_like(ws_fold($value))) . "%'";
         }
 
         $found .= ')';
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
         $found = ws_text_like_sql($sql, $value);
     }
 

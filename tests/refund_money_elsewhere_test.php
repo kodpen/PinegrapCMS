@@ -265,6 +265,8 @@ function test_refund_elsewhere_names_the_currency()
 {
 	$run = pg_test_php_run(<<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/../tests/helpers/stand_in_files.php';
+pg_test_stand_in_files(array('/includes/erp/bootstrap.php'));
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function erp_money_out_currency($amount, $code) { return ($code === 'CHF') ? number_format($amount / 100, 2) . ' CHF' : '$' . number_format($amount / 100, 2); }

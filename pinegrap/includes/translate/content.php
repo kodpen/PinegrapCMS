@@ -1760,6 +1760,7 @@ function pg_tr_extract_owner($owner_type, $owner_id)
     }
 
     if ($owner_type === 'calendar_event') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
         return pg_tr_extract_calendar_events($owner_id)['segments'];
     }
 

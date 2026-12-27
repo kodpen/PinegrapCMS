@@ -1184,6 +1184,7 @@
 - workspace-file-text-encoding.md: The text window of a conversation saves a file in the encoding it was read in (UTF-16 with its BOM, UTF-8 with or without one, its country's code page), or refuses the save [decision: here]
 - workspace-file-video-frame.md: A video in a Workspace message (#14734): its frame, play mark and length on the message file card, a group's tile and the Files tab; the 320 px frame after the channel file gate [decision: here]
 - workspace-file-where-used.md: The Workspace part of the file manager's "Where used" (ws_file_usage(), files.php): what it reads, who sees what, how a message is named (a direct message by the other person, #13594)
+- workspace-files-apart.md: 40 files of the Workspace that bootstrap.php does not load (mail settings, calendars, flow templates, typed commands, table import …): how a caller gets one, which files stay in and why, what it saved
 - workspace-files-object-storage.md: Workspace channel files, note attachments, guest files and ERP documents in the object store: which functions read them, which places still write the file directory, the guard test
 - workspace-flow-ai-drafts.md: Pinegrap AI drafts a flow (propose_flow, read_flow; D8a #2605): catalogue schema and hints, graph or patch, auto layout, the card's window (D8b), a patch opened onto its flow and marked (D8c)
 - workspace-flow-ai-hints.md: What Pinegrap AI is told beyond the box catalogue when it drafts a flow, what is read for it (a lone retry, next after a step, a post meant as a question), and the hints a retry carries

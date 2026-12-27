@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The record each event's run is about, for the events a test reads it of.
@@ -442,7 +443,6 @@ function test_workspace_flow_quick_wiring()
 {
 	$root = PG_FUNCTIONS_DIR . '/includes/';
 
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');", (string) file_get_contents($root . 'workspace/bootstrap.php'));
 	pg_assert_contains("'ws_flow_quick_setup'", (string) file_get_contents($root . 'panel/actions.php'));
 
 	$actions = (string) file_get_contents($root . 'workspace/actions.php');

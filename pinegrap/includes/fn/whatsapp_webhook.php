@@ -647,6 +647,7 @@ function pg_whatsapp_inbox_wake($notification_id, $inbox_id, $event)
         $unread = array();
 
         foreach ($earlier as $row) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
             if (!pg_notification_is_read($row, $user_id)) {
                 $unread[] = (int) $row['timestamp'];
             }

@@ -650,6 +650,8 @@ function ws_mail_undo_send($viewer, $item_id)
         return $gone;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
     // A new mail's form opens on the channel it was to be kept in.
     $fields = ws_mail_draft_form_fields($draft, $turned['channel_id']);
     $fields['labels'] = array('save' => lang('Save draft'), 'saved' => lang('The draft was saved.'));

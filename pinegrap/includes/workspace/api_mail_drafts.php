@@ -375,6 +375,8 @@ function ws_api_mail_drafts_update($params)
  */
 function ws_api_mail_draft_update_fields($draft, $fields)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
     if (array_key_exists('text', $fields) && !array_key_exists('html', $fields)
         && ((string) ($draft['body_html'] ?? '') !== '') && ws_mail_draft_text_changed($draft, $fields['text'])) {
         $fields['html'] = '';

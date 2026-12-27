@@ -936,6 +936,8 @@ function ws_personal_plan_for_reader($user_id, $plan, $viewer = null)
  */
 function ws_personal_plans_place($days, $plans, $reader = 0, $names = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     foreach ($plans as $plan) {
         foreach (array_keys($days) as $date) {
             $day_start = strtotime($date . ' 00:00:00');
@@ -1142,9 +1144,11 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
  */
 function ws_personal_plan_drawer_js_strings()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
     return ws_personal_plan_js_strings()
         + (function_exists('ws_personal_plan_steps_js_strings') ? ws_personal_plan_steps_js_strings() : array())
-        + (function_exists('ws_personal_plan_contact_js_strings') ? ws_personal_plan_contact_js_strings() : array());
+        + ws_personal_plan_contact_js_strings();
 }
 
 /**

@@ -624,6 +624,7 @@ function pg_panel_push_pending($request, $action)
     if (($quiet <= 0) && (count($array) < 3) && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && !pg_notification_targets_available()) {
 
         if (ws_ready()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
             foreach (ws_push_pending($user, 3 - count($array)) as $item) {
                 $array[] = $item;
             }
