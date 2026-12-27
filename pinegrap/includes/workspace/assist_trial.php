@@ -73,6 +73,7 @@ function ws_assist_trial_tool_kinds()
         'search_messages'     => 'read',
         'find_photos'         => 'read',
         'read_canvas'         => 'read',
+        'read_3d_guide'       => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -84,6 +85,7 @@ function ws_assist_trial_tool_kinds()
         'draw_picture'        => 'send',
         'draw_canvas'         => 'send',
         'edit_canvas'         => 'send',
+        'draw_3d'             => 'send',
         'note_for_next_time'  => 'send',
     );
 }

@@ -759,6 +759,12 @@ function ws_assist_picture_made($one, $user)
         return array('error' => lang('A picture of this change was moved to a folder the person the flow runs for may not open.'));
     }
 
+    // A 3D drawing whose full size was not there in time.
+    if (strpos((string) db_value("SELECT doc_json FROM file_versions WHERE file_id = '" . (int) $file['id'] . "' ORDER BY version_no DESC LIMIT 1"), '"drawing3d"') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+        ws_assist_drawing_settle($file, $user);
+    }
+
     $path = pg_file_local_copy((int) $file['id']);
 
     if (($path === '') || !is_file($path) || !@getimagesize($path)) {

@@ -4,7 +4,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 ---
 
 ## What can a flow's assistant job make?
-- A drawn picture (draw_picture) and a canvas design (draw_canvas), saved in Files in the name of the person the flow runs for; it searches free photos (find_photos) and reads and changes what it made (read_canvas, edit_canvas). Code: `includes/workspace/assist_making.php`, tests `tests/workspace_assist_making_test.php` (#21412).
+- A drawn picture (draw_picture) and a canvas design (draw_canvas), saved in Files in the name of the person the flow runs for; it searches free photos (find_photos) and reads and changes what it made (read_canvas, edit_canvas); 3D drawings for its designs: `workspace-flows-assist-3d.md`. Code: `includes/workspace/assist_making.php`, tests `tests/workspace_assist_making_test.php` (#21412).
 - Pinegrap AI and the model assistants. Claude's brief names none of it.
 - The tools come by the instruction's words or `load_tools`, as the reading ones do (`workspace-flows-assist-reading.md`).
 
@@ -29,7 +29,7 @@ description: What the assistant job of a flow box makes (photos, a picture, a ca
 
 ## What is refused?
 - A picture or design this server cannot draw (`platform/image-server-draw.md`): nobody's browser stands behind a job. It is refused in words, not saved and not counted. Fonts are Google families with a file on the server, Roboto among them; svg shapes need its SVG reader.
-- An Unsplash photo (only a browser draws it), a 3D drawing, a file of Files unless the box's area Files is on, a table's rows while its area Workspace is Off, a design somebody moved to another folder.
+- An Unsplash photo (only a browser draws it), a file of Files unless the box's area Files is on, a table's rows while its area Workspace is Off, a design somebody moved to another folder.
 - A trial holds the makers and makes nothing; the second pair of eyes has none of them.
 
 Related: docs/memory/workspace/workspace-flows-assist-picture.md, docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-reading.md, docs/memory/workspace/workspace-flows-assist-card.md
