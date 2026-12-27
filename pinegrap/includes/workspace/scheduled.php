@@ -6274,11 +6274,13 @@ function ws_scheduled_change($viewer, $row, $action)
     $name = ws_change_record_name($type, $record);
     $lines = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
     foreach ($change['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
 
         if ($field !== null) {
-            $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120) . '”';
+            $lines[] = $field[2] . ': “' . implode('” → “', ws_change_pair_said($type, $field, $item, 120)) . '”';
         }
     }
 

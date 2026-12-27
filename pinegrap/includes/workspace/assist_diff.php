@@ -270,6 +270,18 @@ function ws_assist_diff_text($type, $name, $field, $value, $record_id = 0)
         return $name_text;
     }
 
+    return ws_assist_diff_lines($value);
+}
+
+/**
+ * A text's words, a paragraph or a line of it apart from the next, without
+ * its markup. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_assist_diff_lines($value)
+{
     $text = preg_replace('~<\s*br\s*/?\s*>|</\s*(p|div|li|h[1-6])\s*>~i', "\n", (string) $value);
     $text = html_entity_decode(ws_assist_diff_untag((string) $text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $lines = array();

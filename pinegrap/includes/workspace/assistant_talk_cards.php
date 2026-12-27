@@ -715,6 +715,9 @@ function ws_talk_change_card($change, $icon)
     $fields = array_values((array) ($change['fields'] ?? array()));
     $rows = array();
     $compare = array();
+    // A new record is compared with nothing: "Compare" shows its long values
+    // whole.
+    $cut = false;
 
     foreach ($fields as $field) {
         $from = (string) ($field['from'] ?? '');
@@ -723,7 +726,9 @@ function ws_talk_change_card($change, $icon)
             + (isset($field['steps']) ? array('steps' => $field['steps']) : array())
             + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array());
 
-        if (($from !== '') || ($action === 'update')) {
+        $cut = $cut || !empty($field['cut']);
+
+        if (($from !== '') || ($action === 'update') || !empty($field['cut'])) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
         }
     }
@@ -914,7 +919,7 @@ function ws_talk_change_card($change, $icon)
         // applied with the others.
         'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']))) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
-        'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
+        'compare'     => ($here && !$bulk && !$mcp && (($action !== 'create') || $cut) && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
         'table'       => ($here && !$mcp && (!$folds || $sets) && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );

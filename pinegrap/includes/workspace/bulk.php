@@ -1011,12 +1011,9 @@ function ws_bulk_sample($asker, $spec, $ids)
                 continue;
             }
 
-            $out[] = array(
-                'id'    => (int) $id,
-                'label' => $label,
-                'from'  => ws_change_show($spec['type'], $spec['field'], ws_change_current_value($field, $record), 80),
-                'to'    => ws_change_show($spec['type'], $spec['field'], $to, 80),
-            );
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+            $shown = ws_change_pair_said($spec['type'], $field, array('name' => $spec['field'], 'from' => ws_change_current_value($field, $record), 'to' => $to), 80);
+            $out[] = array('id' => (int) $id, 'label' => $label, 'from' => $shown[0], 'to' => $shown[1]);
         }
 
         if (count($out) >= WS_BULK_ROWS) {

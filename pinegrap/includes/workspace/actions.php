@@ -5570,6 +5570,13 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok($step + array('changed' => (($step['status'] ?? '') === 'applied') ? ws_action_changed(array((int) $request['change_id'])) : array()));
 
+        // "Compare" on a card: the values whole, what differs marked.
+        case 'ws_change_compare':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+            $result = ws_change_compare($viewer, (int) ($request['change_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('create' => $result['create'], 'rows' => $result['rows'])) : ws_action_error($result['error']);
+
         case 'ws_ai_change_dismiss':
             $result = ws_change_dismiss($viewer, (int) ($request['change_id'] ?? 0));
 

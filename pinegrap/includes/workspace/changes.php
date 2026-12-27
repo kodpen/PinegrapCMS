@@ -708,7 +708,7 @@ function ws_change_types()
             'create'   => array(
                 'code'         => array('text', 50, lang('Offer Code'), ''),
                 'require_code' => array('bool', 0, lang('The customer must enter this code'), ''),
-                'conditions'   => array('objects', array(20, 4000), lang('Conditions'), ''),
+                'conditions'   => array('objects', array(20, 4000), lang('Offer Conditions'), ''),
                 'actions'      => array('objects', array(20, 4000), lang('Results'), ''),
             ),
             'guide'    => 'A new one names code and actions (its results), with conditions, status (enabled, the default, or disabled), require_code, description, start_date and end_date as needed. conditions and actions are lists of objects as POST /offers takes them, amounts in minor units: a condition {type: subtotal, amount}, {type: products, product_ids, quantity}, {type: product_group, group_ids, quantity}, {type: cart_quantity, quantity}, {type: usage_limit, total_limit, customer_limit}, {type: new_customer, mode, days}, {type: contact_group, contact_group_id}; a result {type: discount_order, amount or percentage}, {type: discount_product, target, product_id or group_id, amount or percentage, with target cheapest also repeat and from_condition; gift cards and donations are never the cheapest item and do not count toward its conditions}, {type: add_product, product_id, quantity}, {type: discount_shipping, percentage, shipping_method_ids}. An update changes only status, description and the dates',
@@ -5026,9 +5026,10 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
         case 'price_rules':
             return empty($value) ? lang('(empty)') : ((count((array) $value) === 1) ? lang('1 attribute sets the prices') : lang(array('string' => '{var:1} attributes set the prices', 'vars' => count((array) $value))));
 
-        // An offer's conditions or results, each as its keys and values.
+        // An offer's conditions or results as the Offers screen says them.
         case 'objects':
-            $text = implode(' · ', array_map('ws_change_object_text', array_filter((array) $value, 'is_array')));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_offer_words.php');
+            $text = ($type === 'offer') ? ws_change_offer_text($name, $value) : ws_change_steps_text($value);
 
             return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
 
@@ -5050,13 +5051,24 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     // Descriptions may carry markup: the card shows the words. A field that
     // names the record is shown whole, as the record is named.
     $text = ws_change_name_value($types[$type] ?? array(), $field, $value)
-        ?? trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+        ?? ws_change_plain_text($value);
 
     if ($text === '') {
         return lang('(empty)');
     }
 
     return (mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text;
+}
+
+/**
+ * A value's words on one line, without markup. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function ws_change_plain_text($value)
+{
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $value), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
 }
 
 /**
@@ -5109,9 +5121,11 @@ function ws_change_ids_tokens($field, $ids)
  * @param array  $viewer
  * @param int[]  $ids message ids, or request ids
  * @param string $by  message_id | request_id
+ * @param int    $uncut one change of them alone, its values uncut for
+ *                      "Compare" (ws_change_compare())
  * @return array message_id (or request_id) => change[]
  */
-function ws_changes_map($viewer, $ids, $by = 'message_id')
+function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 {
     $by = ($by === 'request_id') ? 'request_id' : 'message_id';
     $ids = array_values(array_filter(array_map('intval', (array) $ids)));
@@ -5120,11 +5134,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         return array();
     }
 
-    $rows = (array) db_items("SELECT * FROM ws_ai_changes WHERE " . $by . " IN (" . implode(',', $ids) . ") ORDER BY id");
+    $rows = (array) db_items("SELECT * FROM ws_ai_changes WHERE " . $by . " IN (" . implode(',', $ids) . ")" . (($uncut > 0) ? " AND id = '" . (int) $uncut . "'" : '') . " ORDER BY id");
 
     if (empty($rows)) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
 
     $types = ws_change_types();
     $people_ids = array();
@@ -5448,18 +5464,18 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
             // A submission's answers, a row each under its label.
             if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
-                $items = array_merge($items, ws_change_answer_rows($action, $item, $form_id));
+                $items = array_merge($items, ws_change_answer_rows($action, $item, $form_id, ($uncut > 0) ? 0 : 300));
                 continue;
             }
 
-            $entry = array(
-                'name'  => $name,
-                'label' => $field[2],
-                // A step on a record its chain has yet to make knows no old value.
-                'from'  => (($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete') ? ws_change_show($type, $name, $item['from'] ?? '', 300, (int) $row['record_id']) : '',
-                'to'    => ($action === 'delete') ? '' : ws_change_item_show($type, $item, 300, (int) $row['record_id']),
-                'html'  => '',
-            );
+            // A step on a record its chain has yet to make knows no old value.
+            $entry = array('name' => $name, 'label' => $field[2], 'html' => '') + ws_change_pair_show($type, $field, $item, ($uncut > 0) ? 0 : 300, (int) $row['record_id'],
+                (($action === 'update') && ($field[3] !== '') && isset($item['from'])) || ($action === 'delete'), $action !== 'delete');
+
+            // Whom a new offer is for is said to whoever reaches the group.
+            if (($type === 'offer') && ($field[0] === 'objects') && ($action !== 'delete')) {
+                $entry = ws_change_pair_line(array('from' => '', 'to' => ws_change_offer_text($name, $item['to'] ?? array(), $viewer), 'source' => null), ($uncut > 0) ? WS_CHANGE_WHOLE_MAX : 300) + $entry;
+            }
 
             // An item made a task names the people it goes to.
             if ((ws_change_moves()[$type] ?? array()) === array('item') && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
@@ -5497,6 +5513,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // How many addresses a new campaign takes, while it waits.
         if ($sees) {
             $items = array_merge($items, ws_ai_cn_card_rows($viewer, $row, $values));
+        }
+
+        // What a new offer gets for the fields nobody named.
+        if ($sees && ($type === 'offer') && ($action === 'create')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_offer_words.php');
+            $items = array_merge($items, ws_change_offer_default_rows($values));
         }
 
         // What an ERP account takes from its contact's card.
@@ -6578,9 +6600,10 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         } elseif ($point !== '') {
             $lines[] = $field[2] . ': ' . $point;
         } elseif ($action === 'update') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
             $lines[] = ($field[3] === '')
                 ? $field[2] . ': “' . ws_change_item_show($type, $item, 120, $record_id) . '”'
-                : $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '” → “' . ws_change_show($type, $item['name'], $item['to'], 120, $record_id) . '”';
+                : $field[2] . ': “' . implode('” → “', ws_change_pair_said($type, $field, $item, 120, $record_id)) . '”';
         } elseif ($action === 'delete') {
             if (!in_array($item['from'], array('', null, false, 0, array()), true)) {
                 $lines[] = $field[2] . ': “' . ws_change_show($type, $item['name'], $item['from'], 120, $record_id) . '”';

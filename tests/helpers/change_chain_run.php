@@ -311,7 +311,7 @@ define('WS_MESSAGE_MAX', 5000);
 // answered above. Without names the whole file is taken.
 function take($file, $names = null, $script = '')
 {
-	$named = array('includes/workspace/agent_tiers.php' => array());
+	$named = array('includes/workspace/agent_tiers.php' => array(), 'includes/workspace/assist_diff.php' => array());
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/change*.php') as $path) {
 		$named['includes/workspace/' . basename($path)] = array();
