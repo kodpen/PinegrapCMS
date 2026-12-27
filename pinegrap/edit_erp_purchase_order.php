@@ -188,7 +188,7 @@ $action_button = function ($action, $label, $icon, $class, $confirm = '') use ($
     $look = (strpos($class, 'pg-button') === 0);
     return '<form method="post" action="' . $self_action . '" class="' . ($menu ? 'disable_shortcut' : 'd-inline') . '">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $order_id . '" /><input type="hidden" name="erp_action" value="' . h($action) . '" />'
-        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
+        . '<button type="submit" class="' . (($menu || $look) ? '' : 'btn btn-sm ') . $class . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . (($action === 'cancelled') ? ' data-confirm-cancels' : '') . '><i class="bi ' . $icon . ($menu ? ' me-3' : ($look ? '' : ' me-1')) . '" aria-hidden="true"></i>' . $label . '</button></form>';
 };
 
 // What has come against each line, and the invoices it came on.

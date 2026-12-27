@@ -10,7 +10,7 @@ description: A control's data-confirm-content question asked in the panel's dial
 
 ## What does the dialog show?
 - A short first sentence ending in "?" (under 90 characters) is the title and the rest the line under it; otherwise the control's label is the title and the question the line (`pgConfirmQuestionParts()`).
-- The main button reads the pressed control's own words: its text, an input's value, its aria-label or title, never "OK" (`pgConfirmButtonLabel()`). The text leaves icons out (`pgConfirmControlText()`): a Material Icons glyph is a word the font draws, and Edit Country's Delete read "deleteDelete" until #12946; an `aria-hidden` element is skipped too. "Cancel" (quiet) comes before it.
+- The main button reads the pressed control's own words: its text, an input's value, its aria-label or title, never "OK" (`pgConfirmButtonLabel()`). The text leaves icons out (`pgConfirmControlText()`): a Material Icons glyph is a word the font draws, and Edit Country's Delete read "deleteDelete" until #12946; an `aria-hidden` element is skipped too. "Cancel" (quiet) comes before it; before a cancellation it is "Do Not Cancel" (`cancellation-question-closing-button.md`).
 - A delete is the soft rose `pg-button pg-button-danger`: `theme-danger` on the control, or a name or value with delete, remove, purge, erase or destroy (`pgConfirmButtonDeletes()`). Anything else gets `pg-button-fill`. `pgConfirm({look: 'a'})` draws these and no close button (Cancel and Esc close it, as the look says); without `look` it keeps the old `btn` buttons and the close button.
 - `data-confirm-check-name`, `-label`, `-content`: a switch in the question, off (`-on`: on), and the question while it is on; a yes posts that name as 1.
 
