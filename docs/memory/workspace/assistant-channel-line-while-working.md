@@ -23,6 +23,9 @@ description: In a channel the asker's own reply under a question an assistant is
 
 ## A reply written while a late one is being answered?
 - It joins the request of the late reply, though it stands beside it under the first question; a second and a third late one after the other stay one conversation (`ws_channel_added_open()`, #22234). Before, it got no mark and no answer.
+- With several assistants asked, each late request takes only what its own assistant works on; no line is taken twice.
+- Written before the late question's request is claimed, it gets no mark: that request's brief reads it with the channel's latest messages, as the first question's does. When nothing runs any more a plain reply asks nobody.
+- A reply with nothing running costs one query, however deep it stands.
 
 ## Who reads the short answer?
 - Everyone who reads the channel, so its call carries the rule of answers others read (`ws_ai_answer_readers_rule()`) and contact values not in the asker's own words are drawn as "…" (`ws_contact_values_refusal()`). The writer's window alone asks for it (`ws_added_short`).
