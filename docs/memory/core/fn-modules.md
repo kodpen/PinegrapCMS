@@ -492,6 +492,7 @@ description: Generated from the module field of the memory files: each includes/
 - `form_option_answers`: [[form-option-renamed-lists]]
 - `form_option_names`: [[form-option-renamed]]
 - `form_paid_link`: [[form-paid-link]]
+- `form_payment_buyer`: [[payment-step-payer-fields]]
 - `form_payment_step`: [[custom-form-payment-step]], [[form-payment-step-hunt]], [[town-hall-winter-hunt]]
 - `form_payments`: [[custom-form-fee-ended]], [[custom-form-fee-gives]], [[custom-form-fee-taken-back]], [[custom-form-payment]], [[custom-form-payment-staff]], [[fee-form-campaign-at-payment]], [[form-payments-hunt]], [[order-completion-mails-language]], [[recycled-product-pickers-tag-cloud]], [[three-decimal-typed-doors]], [[town-hall-winter-hunt]], [[typed-price-one-reading]]
 - `form_record_account`: [[form-record-says-no-account]]
