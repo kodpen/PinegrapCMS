@@ -7268,6 +7268,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 }
             }
 
+            // The date a list is sorted by, and its order (ai_search_dates.php).
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_search_dates.php');
+            $order = empty($found) ? '' : ws_ai_search_order($type, $matched);
+            $found = ($order !== '') ? ws_ai_search_dated($type, $found) : $found;
+
             // The first few come with what they hold, so a figure asked for
             // is read rather than guessed.
             foreach (array_slice(array_keys($found), 0, 5) as $index) {
@@ -7298,7 +7303,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 }
             }
 
-            return array('results' => $found, 'count' => count($found), 'matched' => $matched,
+            return array('results' => $found, 'count' => count($found), 'matched' => $matched) + (($order !== '') ? array('order' => $order) : array()) + array(
                 'note' => empty($found) ? 'Nothing matched. Try one shorter word.' : 'Read a record with read_record before you state its details. A field in left_out is filled and too long for this list, not empty.');
 
         case 'read_record':
