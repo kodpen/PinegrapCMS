@@ -102,7 +102,7 @@ function test_workspace_flow_whatsapp_received_event()
 	pg_assert_true(in_array('whatsapp.received', pg_event_workspace_events(), true), 'the workspace keeps it');
 	pg_assert_same(array('contact', 5), ws_events_record_of('whatsapp.received', $event), 'about the contact of the number');
 	pg_assert_same(array('', 0), ws_events_record_of('whatsapp.received', array('contact_id' => 0)), 'a number no contact has');
-	pg_assert_same(array('from', 'profile_name', 'type', 'body', 'contact_id'), array_column(ws_flow_event_outputs()['whatsapp.received'], 'key'), 'what a start box reads');
+	pg_assert_same(array('from', 'profile_name', 'type', 'body', 'contact_id'), array_values(array_column(array_filter(ws_flow_event_outputs()['whatsapp.received'], function ($output) { return !isset(ws_flow_code_lists()[$output['as'] ?? '']); }), 'key')), 'what a start box reads');
 }
 
 // An approved template with a text header, two message variables and a

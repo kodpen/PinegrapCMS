@@ -263,11 +263,10 @@ function ws_flow_trigger_outputs($kind, $config = array())
  * A value of what started a run as a text prints it: a moment (ISO-8601,
  * kept in UTC) in the site's date order, clock and time zone; the last day
  * something ending at a moment may still be used, one ending at midnight
- * the day before; minor units with the site's currency; a return's reason
- * and the way it was refunded by their names, one without a name as it is.
- * '' for no value.
+ * the day before; minor units with the site's currency; a stored code by its
+ * name, one without a name as it is. '' for no value.
  *
- * @param string $as    moment, last_day, money, return_reason or refund_method
+ * @param string $as    moment, last_day, money or a list of ws_flow_code_lists()
  * @param mixed  $value the raw value
  * @return string
  */
@@ -281,10 +280,10 @@ function ws_flow_trigger_worded($as, $value)
         return is_numeric($value) ? ws_money_out((int) $value) : '';
     }
 
-    if (($as === 'return_reason') || ($as === 'refund_method')) {
-        $names = ($as === 'return_reason') ? pg_return_reasons() : pg_return_refund_methods();
+    if (!in_array($as, array('moment', 'last_day'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
 
-        return (string) ($names[(string) $value] ?? $value);
+        return (string) (ws_flow_code_names($as)[(string) $value] ?? $value);
     }
 
     $time = strtotime((string) $value);
@@ -429,34 +428,39 @@ function ws_flow_event_outputs()
     $worded = function ($key, $from, $as, $label) {
         return array('key' => $key, 'type' => 'text', 'label' => $label, 'from' => $from, 'as' => $as);
     };
+    // A stored code: the code itself, which a condition offers by name, and
+    // its name for a text (flow_code_names.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_code_names.php');
+    $coded = function ($key, $list, $label) use ($value, $worded) {
+        return array($value($key, 'text', $label) + array('values' => ws_flow_code_names($list)),
+            $worded($key . '_text', $key, $list, lang(array('string' => '{var:1}, in words', 'vars' => $label))));
+    };
     $start_text = $worded('start_text', 'start_at', 'moment', lang('Start, as the site writes a time'));
     $end_text = $worded('end_text', 'end_at', 'moment', lang('End, as the site writes a time'));
     $order = $value('order_number', 'text', lang('Order number'));
     // The order an order follows (pg_order_follow_event_fields()); empty for a
     // sale of its own.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
-    $follows = array($value('follows_kind', 'text', lang('Exchange or sent again')) + array('values' => pg_order_follow_kind_labels()),
+    $follows = array($coded('follows_kind', 'follow_kind', lang('Exchange or sent again')),
         $value('follows_order_number', 'text', lang('Follows order')));
-    $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
+    $task = array($value('title', 'text', lang('Title')), $coded('status', 'task_status', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
     $actor = $value('actor_id', 'number', lang('The person who did it'));
-    $return = array($order, $value('return_id', 'number', lang('Return No.')), $value('reason', 'text', lang('Reason')) + array('values' => pg_return_reasons()),
-        $worded('reason_text', 'reason', 'return_reason', lang('Reason, in words')), $value('exchange_order_number', 'text', lang('Exchange order')));
-    $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
-        $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
+    $return = array($order, $value('return_id', 'number', lang('Return No.')), $coded('reason', 'return_reason', lang('Reason')), $value('exchange_order_number', 'text', lang('Exchange order')));
+    $invoice = array($value('number', 'text', lang('Invoice number')), $coded('direction', 'invoice_direction', lang('Direction')), $coded('doc_type', 'invoice_type', lang('Type')),
+        $coded('status', 'invoice_status', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
         $value('issue_date', 'text', lang('Issue date')), $value('due_date', 'text', lang('Due date')), $value('currency', 'text', lang('Currency')),
-        $value('edoc_status', 'text', lang('E-document status')));
-    $quote = array($value('number', 'text', lang('Quote number')), $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')),
+        $coded('edoc_status', 'edoc_status', lang('E-document status')));
+    $quote = array($value('number', 'text', lang('Quote number')), $coded('status', 'erp_quote_status', lang('Status')), $value('account_id', 'number', lang('Current account')),
         $value('issue_date', 'text', lang('Issue date')), $value('valid_until', 'text', lang('Valid until')), $value('currency', 'text', lang('Currency')));
     $credit = array($value('customer_id', 'number', lang('Contact')), $value('account_id', 'number', lang('User')),
-        $value('kind', 'text', lang('Kind')) + array('values' => array_diff_key(pg_credit_kinds(), array('gift' => 1))),
+        $coded('kind', 'credit_kind', lang('Kind')),
         $value('reason', 'text', lang('Reason')), $value('expires_at', 'text', lang('Expires')),
         $value('amount', 'number', lang('Amount in minor units')), $value('balance', 'number', lang('Balance in minor units')),
         $value('source', 'text', lang('Where the credit came from')), $value('name', 'text', lang('The customer\'s name')),
         $worded('amount_text', 'amount', 'money', lang('Amount with its currency')),
         $worded('last_day_text', 'expires_at', 'last_day', lang('Last day it can be used')));
-    $subscription = array($value('customer_id', 'number', lang('Contact')), $value('product_id', 'number', lang('Product')), $value('status', 'text', lang('Status')),
-        $value('previous_status', 'text', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
+    $subscription = array($value('customer_id', 'number', lang('Contact')), $value('product_id', 'number', lang('Product')), $coded('status', 'subscription_status', lang('Status')),
+        $coded('previous_status', 'subscription_status', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
     // The values a shipment mail fills: the tracking values
@@ -467,12 +471,12 @@ function ws_flow_event_outputs()
         $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
-    $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),
-        $value('carrier', 'text', lang('Carrier')), $value('kind', 'text', lang('Kind of problem')) + array('values' => ws_events_problem_kinds()), $value('province', 'text', lang('Province')),
+    $problem = array($order, $coded('order_type', 'order_type', lang('Order type')), $value('number', 'text', lang('Tracking number')),
+        $coded('carrier', 'carrier', lang('Carrier')), $coded('kind', 'problem_kind', lang('Kind of problem')), $value('province', 'text', lang('Province')),
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.
-    $rhythm = array($value('stage', 'text', lang('Rhythm stage')) + array('values' => pg_customer_rhythm_stage_labels()), $value('previous_stage', 'text', lang('Stage before')),
+    $rhythm = array($coded('stage', 'rhythm_stage', lang('Rhythm stage')), $coded('previous_stage', 'rhythm_stage', lang('Stage before')),
         $value('interval_days', 'number', lang('Days between orders')), $value('days_since_last_order', 'number', lang('Days since the last order')),
         $value('chance', 'number', lang('Chance of ordering again (%)')), $value('last_order_number', 'text', lang('Last order number')));
     // A hot or returning contact (pg_lead_event_payload()): the scores and
@@ -480,9 +484,9 @@ function ws_flow_event_outputs()
     $lead = array($value('id', 'number', lang('Contact')), $value('score', 'number', lang('Interest score')), $value('fit', 'number', lang('Fit score')),
         $value('topic', 'text', lang('Strongest interest')));
     // A satisfaction survey's answer (pg_feedback_event_payload()).
-    $feedback = array($value('survey_name', 'text', lang('Survey')), $value('kind', 'text', lang('Kind')), $value('touchpoint', 'text', lang('Touchpoint')),
-        $value('record_type', 'text', lang('Record type')), $value('record_id', 'number', lang('Record')), $value('contact_id', 'number', lang('Contact')),
-        $value('score', 'number', lang('Score')), $value('band', 'text', lang('Band')), $value('comment', 'text', lang('Comment')));
+    $feedback = array($value('survey_name', 'text', lang('Survey')), $coded('kind', 'survey_kind', lang('Kind')), $coded('touchpoint', 'survey_touchpoint', lang('Touchpoint')),
+        $coded('record_type', 'survey_record', lang('Record type')), $value('record_id', 'number', lang('Record')), $value('contact_id', 'number', lang('Contact')),
+        $value('score', 'number', lang('Score')), $coded('band', 'survey_band', lang('Band')), $value('comment', 'text', lang('Comment')));
     // A guest's answer on a prototype share link (pg_proto_verdict_event_payload(),
     // pg_proto_comment_event_payload()): the guest's words are outside text.
     $prototype = array($value('page_name', 'text', lang('Page')), $value('design_id', 'number', lang('Design')), $value('link_id', 'number', lang('Share link')),
@@ -492,13 +496,13 @@ function ws_flow_event_outputs()
     $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start')), $start_text));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
-        $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
+        $value('end_at', 'text', lang('End')), $coded('status', 'booking_status', lang('Status')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         $value('staff_name', 'text', lang('Staff member')));
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
     $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
-        $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
+        $value('desk_name', 'text', lang('Desk')), $coded('state', 'queue_state', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
 
@@ -508,9 +512,9 @@ function ws_flow_event_outputs()
     // A proof of an order line (pg_order_proof_event_payload()).
     $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
-    return array(
+    $events = array(
         'order.created'          => array_merge(array($order), $follows),
-        'order.status_changed'   => array_merge(array($order, $value('status', 'text', lang('Status')), $value('previous', 'text', lang('Previous status'))), $follows),
+        'order.status_changed'   => array_merge(array($order, $coded('status', 'order_status', lang('Status')), $coded('previous', 'order_status', lang('Previous status'))), $follows),
         'order.shipped'          => array_merge(array($order), $tracking, $follows),
         'order.delivered'        => array_merge(array($order, $value('delivery_date', 'text', lang('Delivery date'))), $tracking, $follows),
         'order.cancelled'        => array_merge(array($order), $follows),
@@ -519,51 +523,50 @@ function ws_flow_event_outputs()
         'order.pack_short'       => array_merge(array($order, $value('units', 'number', lang('Units')), $value('scanned', 'number', lang('Units in the box')), $value('wave_id', 'number', lang('Wave'))), $follows),
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
-        'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')) + array('values' => pg_return_refund_methods()),
-            $worded('refund_method_text', 'refund_method', 'refund_method', lang('How it was refunded, in words')))),
+        'order.return.refunded'  => array_merge($return, array($coded('refund_method', 'refund_method', lang('How it was refunded')))),
         'order.withdrawal.received' => $withdrawal,
         'order.withdrawal.handled' => $withdrawal,
         'order.withdrawal.refused' => $withdrawal,
         'order.proof.sent'       => $proof,
-        'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
+        'order.proof.approved'   => array_merge($proof, array($coded('answered_by', 'proof_answered_by', lang('Answered by (buyer or staff)')))),
         'order.proof.changes_requested' => $proof,
-        'marketplace.order.imported' => array($order, $value('provider', 'text', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
+        'marketplace.order.imported' => array($order, $coded('provider', 'marketplace', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
-        'shipment.problem_resolved' => array_merge($problem, array($value('reason', 'text', lang('What settled it')))),
+        'shipment.problem_resolved' => array_merge($problem, array($coded('reason', 'problem_settled', lang('What settled it')))),
         'customer.rhythm_stage_changed' => $rhythm,
         'customer.hot'           => $lead,
         'customer.returned'      => $lead,
         'affiliate.applied'      => $affiliate,
         'affiliate.approved'     => $affiliate,
         'customer.reorder_due'   => array_merge($rhythm, array($value('products_text', 'text', lang('Products due')), $value('reorder_url', 'text', lang('Reorder link')))),
-        'cart_quote.created'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact'))),
-        'cart_quote.ordered'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact')), $order),
+        'cart_quote.created'     => array($coded('status', 'cart_quote_status', lang('Status')), $value('contact_id', 'number', lang('Contact'))),
+        'cart_quote.ordered'     => array($coded('status', 'cart_quote_status', lang('Status')), $value('contact_id', 'number', lang('Contact')), $order),
         'subscription.renewed'   => $subscription,
         'subscription.failed'    => $subscription,
         'subscription.cancelled' => $subscription,
-        'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $value('status', 'text', lang('Status'))),
+        'product.review.created' => array($value('item_id', 'number', lang('Product')), $value('rating', 'number', lang('Rating')), $coded('status', 'review_status', lang('Status'))),
         'form.paid'              => array($value('reference_code', 'text', lang('Reference code')), $value('contact_id', 'number', lang('Contact')), $order),
         'inventory.changed'      => array($value('product_id', 'number', lang('Product')), $value('quantity', 'number', lang('Quantity'))),
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
         // order_id and its number only for a record an order made.
-        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order')), $order),
+        'form.submitted'         => array($coded('source', 'form_source', lang('Where the record came from')), $value('order_id', 'number', lang('Order')), $order),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
-            $value('round', 'number', lang('Round')), $value('decision', 'text', lang('Decision')) + array('values' => ws_flow_application_decisions()), $value('previous_decision', 'text', lang('Previous decision')) + array('values' => ws_flow_application_decisions()), $value('score_raw', 'number', lang('Mean'))),
+            $value('round', 'number', lang('Round')), $coded('decision', 'application_decision', lang('Decision')), $coded('previous_decision', 'application_decision', lang('Previous decision')), $value('score_raw', 'number', lang('Mean'))),
         'contact_group.joined'   => array($value('contact_id', 'number', lang('Contact')), $value('group_id', 'number', lang('Contact group')), $value('group_name', 'text', lang('The name of the contact group'))),
-        'user.created'           => array($value('username', 'text', lang('Username')), $value('email', 'text', lang('E-mail')), $value('role', 'text', lang('Role'))),
-        'customer.consent_changed' => array($value('consent_channel', 'text', lang('Channel')), $value('consent_purpose', 'text', lang('Purpose')), $value('consent_status', 'text', lang('Status')) + array('values' => array('granted' => lang('Granted'), 'refused' => lang('Refused'))), $value('consent_source', 'text', lang('Source'))),
-        'mail.bounced'           => array($value('address', 'text', lang('E-mail')), $value('kind', 'text', lang('Kind')), $value('source', 'text', lang('Source')),
+        'user.created'           => array($value('username', 'text', lang('Username')), $value('email', 'text', lang('E-mail')), $coded('role', 'user_role', lang('Role'))),
+        'customer.consent_changed' => array($coded('consent_channel', 'consent_channel', lang('Channel')), $coded('consent_purpose', 'consent_purpose', lang('Purpose')), $coded('consent_status', 'consent_status', lang('Status')), $coded('consent_source', 'consent_source', lang('Source'))),
+        'mail.bounced'           => array($value('address', 'text', lang('E-mail')), $coded('kind', 'bounce_kind', lang('Kind')), $coded('source', 'bounce_source', lang('Source')),
             $value('suppressed', 'number', lang('Mail to it is stopped')), $value('contact_id', 'number', lang('Contact')), $value('campaign_id', 'number', lang('Campaign'))),
-        'whatsapp.received'      => array($value('from', 'text', lang('Mobile number')), $value('profile_name', 'text', lang('Name on WhatsApp')), $value('type', 'text', lang('Type')),
+        'whatsapp.received'      => array($value('from', 'text', lang('Mobile number')), $value('profile_name', 'text', lang('Name on WhatsApp')), $coded('type', 'whatsapp_type', lang('Type')),
             $value('body', 'text', lang('Message')), $value('contact_id', 'number', lang('Contact'))),
-        'campaign.sent'          => array($value('id', 'number', lang('Campaign')), $value('channel', 'text', lang('Channel')), $value('type', 'text', lang('Type'))),
+        'campaign.sent'          => array($value('id', 'number', lang('Campaign')), $coded('channel', 'campaign_channel', lang('Channel')), $coded('type', 'campaign_type', lang('Type'))),
         'page.created'           => array($value('name', 'text', lang('Page'))),
         'page.updated'           => array($value('name', 'text', lang('Page'))),
-        'content.review_due'     => array($value('kind', 'text', lang('Kind')), $value('name', 'text', lang('Name')), $value('user_id', 'number', lang('Assigned person')),
+        'content.review_due'     => array($coded('kind', 'review_kind', lang('Kind')), $value('name', 'text', lang('Name')), $value('user_id', 'number', lang('Assigned person')),
             $value('person', 'text', lang('The name of the assigned person')), $value('review_on', 'text', lang('Review by'))),
         'prototype.approved'     => $prototype,
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
@@ -585,13 +588,13 @@ function ws_flow_event_outputs()
         'erp.invoice.paid'       => $invoice,
         'erp.invoice.overdue'    => array_merge($invoice, array($value('days_overdue', 'number', lang('Days overdue')))),
         'erp.invoice.edoc_changed' => $invoice,
-        'erp.receipt.created'    => array($value('number', 'text', lang('Document number')), $value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
-            $value('account_id', 'number', lang('Current account')), $value('cash_account_id', 'number', lang('Till or bank account')), $value('payment_method', 'text', lang('Payment method')),
+        'erp.receipt.created'    => array($value('number', 'text', lang('Document number')), $coded('direction', 'receipt_direction', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
+            $value('account_id', 'number', lang('Current account')), $value('cash_account_id', 'number', lang('Till or bank account')), $coded('payment_method', 'receipt_method', lang('Payment method')),
             $value('invoice_id', 'number', lang('Invoice')), $value('invoice_number', 'text', lang('Invoice number')), $value('description', 'text', lang('Description'))),
-        'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
+        'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $coded('invoice_type', 'edoc_invoice_type', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
             $value('supplier_title', 'text', lang('Supplier')), $value('supplier_tax_number', 'text', lang('Tax number')), $value('currency', 'text', lang('Currency'))),
         'erp.quote.accepted'     => $quote,
-        'erp.quote.rejected'     => array_merge($quote, array($value('answered_by', 'text', lang('Answered by')), $value('note', 'text', lang('Note')))),
+        'erp.quote.rejected'     => array_merge($quote, array($coded('answered_by', 'quote_answered_by', lang('Answered by')), $value('note', 'text', lang('Note')))),
         'erp.quote.change_requested' => array_merge($quote, array($value('note', 'text', lang('Note')))),
         'course.completed'       => array($value('name', 'text', lang('Course')), $value('user_id', 'number', lang('User')), $value('contact_id', 'number', lang('Contact')),
             $value('completed_at', 'text', lang('Completed on'))),
@@ -599,7 +602,7 @@ function ws_flow_event_outputs()
         'volunteer.applied'      => array_merge($volunteer, array($value('skills', 'text', lang('Skills')))),
         'volunteer.approved'     => array_merge($volunteer, array($value('approved_by', 'number', lang('Approved by')))),
         'shift.signed_up'        => array_merge($place, array($value('end_at', 'text', lang('End')), $end_text,
-            $value('how', 'text', lang('How')) + array('values' => array('sign_up' => lang('Signed up'), 'waitlist' => lang('Moved up from the waitlist'), 'swap' => lang('Took an offered place'))))),
+            $coded('how', 'shift_how', lang('How')))),
         'shift.unfilled'         => array($value('programme', 'text', lang('Programme')), $value('place', 'text', lang('Place')), $value('start_at', 'text', lang('Start')),
             $value('end_at', 'text', lang('End')), $start_text, $end_text, $value('needed', 'number', lang('Places still free')), $value('asked', 'number', lang('Volunteers asked'))),
         'volunteer.checked_in'   => array_merge($place, array($value('checked_in_at', 'text', lang('Checked in at')))),
@@ -610,8 +613,8 @@ function ws_flow_event_outputs()
         'credit.expired'         => $credit,
         'referral.rewarded'      => array($value('customer_id', 'number', lang('Contact')), $value('order_id', 'number', lang('Order')), $order, $value('amount', 'number', lang('Amount')),
             $value('affiliate_code', 'text', lang('Referral code'))),
-        'workspace.task.completed'      => array_merge($task, array($value('priority', 'text', lang('Priority')), $channel, $actor)),
-        'workspace.task.status_changed' => array_merge($task, array($value('previous_status', 'text', lang('Previous status')), $value('priority', 'text', lang('Priority')), $channel, $actor)),
+        'workspace.task.completed'      => array_merge($task, array($coded('priority', 'task_priority', lang('Priority')), $channel, $actor)),
+        'workspace.task.status_changed' => array_merge($task, array($coded('previous_status', 'task_status', lang('Previous status')), $coded('priority', 'task_priority', lang('Priority')), $channel, $actor)),
         'workspace.task.overdue'        => array_merge($task, array($channel, $value('due_date', 'text', lang('Due date')))),
         'workspace.task.column_changed' => array_merge($task, array($value('stage_id', 'number', lang('Column')), $value('stage_name', 'text', lang('Column name')),
             $value('previous_stage_id', 'number', lang('Previous column')), $value('previous_stage_name', 'text', lang('Previous column name')), $channel, $actor)),
@@ -620,10 +623,21 @@ function ws_flow_event_outputs()
         'workspace.guest.message'       => array($value('guest', 'text', lang('Guest')), $value('text', 'text', lang('What the guest wrote')), $channel, $value('message_id', 'number', lang('Message'))),
         'workspace.mail.received'       => array($value('customer', 'text', lang('Customer')), $value('customer_email', 'text', lang('E-mail')), $value('subject', 'text', lang('Subject')),
             $value('conversation_id', 'number', lang('Conversation')), $channel, $value('message_id', 'number', lang('Message')),
-            $value('transport', 'text', lang('How it came')), $value('customer_phone', 'text', lang('Phone number'))),
+            $coded('transport', 'mail_transport', lang('How it came')), $value('customer_phone', 'text', lang('Phone number'))),
         'workspace.flow.run.failed'     => array($value('flow_id', 'number', lang('Flow')), $value('flow_name', 'text', lang('The name of the flow')), $value('run_id', 'number', lang('Flow run')),
             $value('box', 'text', lang('The box that failed')), $value('sentence', 'text', lang('What went wrong')), $channel),
     );
+
+    // A coded value stands in a list as the two values it gives.
+    return array_map(function ($outputs) {
+        $flat = array();
+
+        foreach ($outputs as $output) {
+            $flat = array_merge($flat, isset($output['key']) ? array($output) : $output);
+        }
+
+        return $flat;
+    }, $events);
 }
 
 /**

@@ -161,7 +161,7 @@ function test_application_report_event_names_the_submission()
 {
 	pg_assert_same(array('form', 2210), ws_events_record_of('application.scored', array('id' => 2210, 'form_id' => 14, 'entry_id' => 88)));
 	pg_assert_same(array('form', 2210), ws_events_record_of('application.decided', array('id' => 2210, 'form_id' => 14, 'entry_id' => 88)));
-	pg_assert_same(array('reference_code', 'program_name', 'category', 'round', 'decision', 'previous_decision', 'score_raw'), array_column(ws_flow_event_outputs()['application.decided'], 'key'));
+	pg_assert_same(array('reference_code', 'program_name', 'category', 'round', 'decision', 'previous_decision', 'score_raw'), array_values(array_column(array_filter(ws_flow_event_outputs()['application.decided'], function ($output) { return !isset(ws_flow_code_lists()[$output['as'] ?? '']); }), 'key')));
 }
 
 function test_application_report_api_presenters()

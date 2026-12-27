@@ -15853,6 +15853,11 @@
         var picked = values[rule.ref] || null;
         var ops = valueOps(picked);
 
+        // A comparison kept from before the value had its list stays shown.
+        if (rule.op && picked && picked.values && (ops.indexOf(rule.op) === -1)) {
+            ops = ops.concat([rule.op]);
+        }
+
         if (fields.length) {
             var group = el('optgroup');
 
@@ -16047,7 +16052,14 @@
         var input;
 
         if (meta && (meta.kind === 'enum') && ((rule.op === 'eq') || (rule.op === 'neq'))) {
-            input = K.select([['', t('fl_cond_value_pick')]].concat((meta.values || []).map(function (item) {
+            var listed = (meta.values || []);
+
+            // A value typed before the list was there stays shown as it is.
+            if (rule.value && (listed.indexOf(rule.value) === -1)) {
+                listed = listed.concat([rule.value]);
+            }
+
+            input = K.select([['', t('fl_cond_value_pick')]].concat(listed.map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
             })), rule.value || '');
             input.addEventListener('change', function () {
