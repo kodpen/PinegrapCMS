@@ -536,3 +536,59 @@ function test_site_keeper_permission_has_one_reader()
 
 	pg_assert_same(array('site_keeper_actor.php', 'site_keeper_permission.php'), $found, 'read it through ws_keeper_permission()');
 }
+
+/**
+ * What ws_site_keeper_duties_sync(), as it stands in the source, does with
+ * the flows of the duties a and gone under this keeper: the duties written
+ * with the flow each had, the flows binned and the ones paused.
+ */
+function site_keeper_permission_test_sync($keeper = null)
+{
+	static $made = false, $now = array(), $did = array();
+
+	if (is_string($keeper)) {
+		$did[] = $keeper;
+
+		return null;
+	}
+
+	if ($keeper === null) {
+		return $now;
+	}
+
+	if (!$made) {
+		$made = true;
+		eval('namespace PgKeeperSyncTest; ' . pg_test_function_source('ws_site_keeper_duties_sync') . '
+			function ws_flows_ready() { return true; }
+			function ws_site_keeper_ready() { return true; }
+			function ws_site_keeper() { return \site_keeper_permission_test_sync(); }
+			function ws_site_keeper_viewer() { return array("id" => PG_SITE_KEEPER_ID, "report_channel" => 5); }
+			function db_items($sql) { return array(array("id" => "7", "status" => "live", "node" => "d_a"), array("id" => "8", "status" => "live", "node" => "d_gone")); }
+			function ws_flow_graph_of($row) { return array("nodes" => array(array("id" => $row["node"], "kind" => "assist"))); }
+			function ws_flow_bin_write($flow, $by) { \site_keeper_permission_test_sync("binned " . $flow["id"]); }
+			function ws_flow_pause_write($flow, $by) { \site_keeper_permission_test_sync("paused " . $flow["id"]); }
+			function ws_site_keeper_duty_write($viewer, $duty, $flow, $now) { \site_keeper_permission_test_sync("wrote " . $duty["key"] . " over " . ($flow["id"] ?? "none")); return ""; }');
+	}
+
+	$now = $keeper;
+	$did = array();
+	call_user_func('PgKeeperSyncTest\ws_site_keeper_duties_sync', 2000);
+
+	return $did;
+}
+
+// The flows follow the permission in the shape it is stored in: an allowed
+// duty keeps its flow, one that is not allowed loses it.
+function test_site_keeper_permission_is_what_the_flows_follow()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+	$keeper = site_keeper_permission_test_allowed(array(site_keeper_permission_test_duty()));
+
+	pg_assert_same(array('wrote a over 7', 'binned 8'), site_keeper_permission_test_sync($keeper));
+
+	$proposed = site_keeper_permission_test_keeper(ws_keeper_permission_propose($keeper, site_keeper_permission_test_plan(array(site_keeper_permission_test_duty(), site_keeper_permission_test_duty(array('key' => 'b')))), 1, 1002));
+	pg_assert_same(array('wrote a over 7', 'binned 8'), site_keeper_permission_test_sync($proposed), 'a mere proposal makes no flow');
+
+	$later = array('permission' => array('v' => 2) + $keeper['permission']) + $keeper;
+	pg_assert_same(array('binned 8', 'binned 7'), site_keeper_permission_test_sync($later), 'a text of another version allows no duty');
+}
