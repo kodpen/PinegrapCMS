@@ -302,6 +302,7 @@
 - job-opening-hunt.md: Bug hunt of a job opening from the notice to the hire (2026-12-23): the notice's closing hour, applications with files, review, interviews, the decision e-mails, export and erasure of the applicants
 - js-bundles.md: Scripts minified from a list (pg_js_bundles(), tools/build_js.php): the bundles, how a screen prints one, src mode, the CI check, the test, the Workspace drawer's loader on record screens.
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
+- js-replace-typed-text.md: JavaScript String.replace() reads a dollar sign in a replacement text, so a typed value goes in as a function answer; the Preview lost CSS with content:"$"; what is searched and what is left
 - json-endpoint-rules.md: Endpoints that speak JSON: rejections and CSRF failures in JSON with the right status, api.php reads a JSON body (FormData gets "Invalid action."), no pg_post_body_discarded() on a JSON body.
 - jsonld-script-escaping.md: How JSON-LD is printed inside <script type="application/ld+json"> so no value can break out of the element or swallow the page.
 - lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php (opcache) and, without OPcache, the word index lang_<code>.idx: speed, the signature that rebuilds them, atomic write, the gate

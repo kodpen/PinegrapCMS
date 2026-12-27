@@ -184,6 +184,7 @@
 - assistant-chain-order-money.md: An order marked as paid (paid) or its refund given as store credit (credit) by an assistant: rights, the amount on the card and at the press, what counts as done, mails
 - assistant-chain-order-refund.md: Money of an order refunded through its payment service by an assistant's change (refund): amounts on the card, the press, an unclear or refused answer, the ERP's lines, what it cancels
 - assistant-chain-overdue-reminder.md: A payment reminder to one ERP account from a Workspace card (erp_account, action remind): which invoices it names, who is refused, the one-a-day limit, what stops the press
+- assistant-chain-overdue-reminders-many.md: Payment reminders to many ERP accounts as one card of rows (erp_account, operation run, value remind): who is found, who is left out, what the confirm counts, limits, a run cut off
 - assistant-chain-payment.md: Money received against an invoice as the assistant proposes it (erp_invoice, action payment): which function it runs, what it asks the person, how one payment is stored once, how it is taken back
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
 - assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
@@ -1287,6 +1288,7 @@
 - workspace-flows-approval-box.md: The approval box of a flow (F5c, PR #2142): asks, waits on approval:<id>, leaves on approved, rejected, expired, withdrawn or failed; deadline in hours, woken by approval.decided or the hourly look
 - workspace-flows-arrow-names.md: Flow canvas: an arrow's outcome name on a pill at its middle (edgeNamed(), edgePill(), FW5 #9251), which arrows carry one, the rose warning mark of a box with a problem
 - workspace-flows-arrows-always.md: Arrows on always in a flow (PR #2249): taken however the box ended, as a scheduled follow-up on always; which boxes have it, routing a failure, the timeout check, canvas
+- workspace-flows-assist-3d.md: A flow's assistant job draws in 3D for the designs it makes: read_3d_guide and draw_3d with made, what counts, the full size nobody waits for, what a job is not offered and why
 - workspace-flows-assist-agents-mcp.md: An MCP server in agent mode (mcp:<server id>) as the assistant of the "Complete with an assistant" box: one request with the preamble, the answer's words and json changes read as the job's
 - workspace-flows-assist-agents.md: App agents (agent:<id>) and agent-mode MCP servers (mcp:<server id>) as the assistant of the "Complete with an assistant" box: their lines, the tier cap, the hand-over, the MCP answer's changes
 - workspace-flows-assist-answers.md: An assistant job's question answered on its card, and a decider's reply under the card as a further instruction: who is read, the replaced proposal, the cap of 5 [decision: here]
