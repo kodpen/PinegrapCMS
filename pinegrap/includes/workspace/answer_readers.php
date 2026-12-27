@@ -90,10 +90,12 @@ function ws_ai_asker($row, $asker = null)
  * that leads to the person's own talk while they can have one.
  *
  * @param array $row
- * @param array $asker ws_ai_asker()
+ * @param array $asker    ws_ai_asker()
+ * @param bool  $own_talk the request may read their own talk too
+ *                        (ws_talk_channel_told_parts())
  * @return string[] lines of the system text
  */
-function ws_ai_answer_readers_rule($row, $asker)
+function ws_ai_answer_readers_rule($row, $asker, $own_talk = false)
 {
     if (!ws_viewer_answers_others($asker)) {
         return array();
@@ -101,7 +103,7 @@ function ws_ai_answer_readers_rule($row, $asker)
 
     $says = ws_ai_answer_own_talk_says($row);
 
-    return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
+    return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels' . ($own_talk ? ', and, as the person who asked chose here, their own talk with you' : '') . '. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
         . (($says !== '') ? ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "' . $says . '"' : ''));
 }
 

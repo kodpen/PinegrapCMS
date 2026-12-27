@@ -872,7 +872,7 @@ function ws_agent_answer_wake_refusal($asker, $body)
  * The text an agent's answer (or its reason for giving up) is written with:
  * the person who asked is mentioned in front unless the text names them; a
  * wake and an application's request mention nobody, as the asking agent is
- * woken only when the text names it. Pure.
+ * woken only when the text names it.
  *
  * @param string $text
  * @param int    $requested_by
@@ -881,14 +881,13 @@ function ws_agent_answer_wake_refusal($asker, $body)
  */
 function ws_agent_answer_text($text, $requested_by, $plain)
 {
-    $text = (string) $text;
-    $mention = '<@user:' . (int) $requested_by . '>';
-
-    if ($plain || (strpos($text, $mention) !== false)) {
-        return $text;
+    if ($plain) {
+        return (string) $text;
     }
 
-    return $mention . ' ' . $text;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+
+    return ws_answer_mentioned($text, (int) $requested_by);
 }
 
 /* ---------------------------------------------------------------------------

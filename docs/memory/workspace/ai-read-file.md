@@ -6,7 +6,7 @@ module: ws_file_groups
 
 ## What does read_file read?
 - Tool `read_file` (message id), `includes/workspace/ai_files.php`, always offered.
-- `ws_ai_file_read_as()`: a text file (`ws_file_is_text()`, not csv/tsv) through `ws_file_text_read()`; an Office file (`pg_office_preview_kind()`: xlsx, docx, pptx, ods, xls, csv) through `pg_office_read()`, flattened by `ws_ai_file_office_text()` (a .docx as its paragraphs, each after its `[p N]`, which a `message_file` change names); a PDF as a file part. A picture is #17190's, not read here; a voice message's words are in the brief.
+- `ws_ai_file_read_as()`: a text file (`ws_file_is_text()`, not csv/tsv) through `ws_file_text_read()`; an Office file (`pg_office_preview_kind()`: xlsx, docx, pptx, ods, xls, csv) through `pg_office_read()`, flattened by `ws_ai_file_office_text()` (a .docx by paragraph, each after its `[p N]`, which a `message_file` change names); a PDF as a file part. A picture is #17190's, not read here; a voice message's words are in the brief.
 - Text given: as much of the start as one tool answer holds, 11,500 characters of its JSON (`WS_AI_ANSWER_MAX`, `ws_ai_file_text_answer()`; `ws_ai_tool_message()` cuts at 12,000). Past it `cut` is true with a note, and the file is not marked seen, so no `message_file` change may rewrite it. The same when the preview's reader stopped at its own limits (`truncated_by_reader`).
 - A .csv or .tsv also gives its `version` and the `separator` it is written with (`ws_ai_file_sheet_facts()`), as a change writes it back as text.
 - A file with no words says so in `note`: "The file is empty.", or, for an Office file, that it may hold pictures alone (a scan).
@@ -21,7 +21,7 @@ module: ws_file_groups
 ## Whose rights?
 - The asker's: the message not deleted, carrying a file, in a channel `ws_search_ai_channel_reached()` passes (`assistant-answer-readers.md`; the asker reads it); a mailbox room (a mail's attachment) by `ws_can_read_channel()` alone, as read_mail_conversation reads it.
 - The app lacking `workspace:read`: the answer names the permission and its place.
-- A `<#file:N>` tag's number given as a message's: `ws_ai_file_number_says()` adds the way to the refusal, the message that carries it or read_record of type file, when read_record would open it for this answer; else one and the same sentence, file or none (#22192).
+- A `<#file:N>` tag's number given as a message's: when the asker may open that file for this answer, `ws_ai_file_number_says()` adds the way: the message that carries it or read_record of type file; else one and the same sentence, file or none (#22192).
 
 ## When is the answer sent back?
 - Claude's `files_unread` rule (`agent-files-unread-refusal.md`) holds for Pinegrap AI: `ws_ai_files_answer_note()` in the answer branch of the loop. The request's files (`ws_ai_request_files()`; a voice message and a picture the model is shown are left out, `ws_ai_files_to_read()`) none read: the answer is sent back once naming each file and read_file (`ws_ai_files_unread_note()`); the next passes. Marks `files_read` / `files_warned` in the request's state.

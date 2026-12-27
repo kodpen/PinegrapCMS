@@ -3462,13 +3462,13 @@ function ws_api_claude_answer($params)
     // A link to a screen the asker may not open, or a made-up panel
     // address, stays text (assistant_talk_screens.php).
     $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(trim((string) $params['text']), (int) $row['requested_by'], (int) $row['channel_id']));
-    $mention = '<@user:' . (int) $row['requested_by'] . '>';
     // A talk's answer is its next line, for its person alone: no mention
     // (ws_talk_answer_send()).
     $talk = ws_channel_is_assistant_talk($channel);
 
-    if (!$summary && !$talk && (strpos($text, $mention) === false)) {
-        $text = $mention . ' ' . $text;
+    if (!$summary && !$talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $text = ws_answer_mentioned($text, (int) $row['requested_by']);
     }
 
     // A drawing left in a file while the open canvas stayed as it was.
@@ -3698,7 +3698,8 @@ function ws_api_claude_fail($params)
     // that closed to Claude meanwhile keeps only the state on the request.
     if ($told) {
         $as = ws_api_message_writer();
-        $sent = ws_talk_answer_send($writer, $channel, $row, (ws_channel_is_assistant_talk($channel) ? '' : '<@user:' . (int) $row['requested_by'] . '> ') . $reason, array(
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_mention.php');
+        $sent = ws_talk_answer_send($writer, $channel, $row, ws_channel_is_assistant_talk($channel) ? $reason : ws_answer_mentioned($reason, (int) $row['requested_by']), array(
             'parent_id'     => (int) $row['message_id'],
             'app_id'        => $as['app_id'],
             'via_client_id' => $as['via_client_id'],
