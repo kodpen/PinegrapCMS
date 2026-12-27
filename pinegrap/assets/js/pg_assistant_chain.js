@@ -161,7 +161,7 @@
     // A step's line: its number (box: the tick before it), its title, the
     // record where it is not the card's own, and its state after rest.
     function lineOf(one, step, box, title, record, rest) {
-        var node = el("li", "d-flex gap-2");
+        var node = el("li", "d-flex align-items-start gap-2");
         var side = el("span", "d-inline-flex align-items-center gap-2 pg-assistant-chain-top");
         var body = el("div", "pg-assistant-chain-body");
         var top = el("div", "d-flex flex-wrap align-items-center pg-assistant-chain-top");
@@ -170,7 +170,7 @@
         if (box) {
             side.appendChild(box);
         }
-        side.appendChild(el("span", "fg-2", step.position + "."));
+        side.appendChild(el("span", "fg-2 pg-assistant-chain-number", step.position + "."));
         top.appendChild(title);
         if (record && record !== one.data.chain.head.html) {
             top.appendChild(markup(record));
