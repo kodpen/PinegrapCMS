@@ -26,6 +26,8 @@ require_once(dirname(__FILE__) . '/visitors.php');
 
 function api_reports_page_clicks($params) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+
 	if (!function_exists('pg_page_clicks_ready') || !pg_page_clicks_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
@@ -54,15 +56,25 @@ function api_reports_page_clicks($params) {
 
 		}
 
-		$page = api_page_clicks_page_present($page_id, (string)$name, pg_page_clicks_page($page_id, $window['first'], $window['last'], $device, $limit));
+		$figures = pg_page_clicks_page($page_id, $window['first'], $window['last'], $device, $limit);
+
+		$figures['trouble'] = pg_page_trouble_page($page_id, $window['first'], $window['last'], $device, $figures['views'], $limit);
+
+		$page = api_page_clicks_page_present($page_id, (string)$name, $figures);
 
 	} else {
 
-		foreach (pg_page_clicks_pages($window['first'], $window['last'], $device, $limit) as $row) {
+		$listed = pg_page_clicks_pages($window['first'], $window['last'], $device, $limit);
+
+		$trouble = pg_page_trouble_pages(array_column($listed, 'page_id'), $window['first'], $window['last'], $device);
+
+		foreach ($listed as $row) {
 
 			$top = pg_page_clicks_page((int)$row['page_id'], $window['first'], $window['last'], $device, 1);
 
 			$row['top'] = $top['elements'] ? $top['elements'][0] : null;
+
+			$row['trouble'] = $trouble[(int)$row['page_id']] ?? array();
 
 			$pages[] = api_page_clicks_row_present($row);
 
@@ -102,6 +114,21 @@ function api_page_clicks_element_present($element) {
 
 }
 
+// An element visitors got stuck at (pg_page_trouble_page()). Pure.
+function api_page_clicks_trouble_present($row) {
+
+	return array(
+		'kind'  => (string)$row['kind'],
+		'area'  => (string)$row['area'],
+		'role'  => (string)$row['role'],
+		'url'   => (string)$row['url'],
+		'label' => (string)$row['label'],
+		'views' => (int)$row['views'],
+		'share' => ($row['share'] === null) ? null : (float)$row['share']
+	);
+
+}
+
 // A page of the period's list. Pure.
 function api_page_clicks_row_present($row) {
 
@@ -110,7 +137,12 @@ function api_page_clicks_row_present($row) {
 		'page_name'  => ((string)$row['page_name'] !== '') ? (string)$row['page_name'] : null,
 		'views'      => (int)$row['views'],
 		'half_tenth' => ($row['half_tenth'] === null) ? null : (int)$row['half_tenth'],
-		'top'        => !empty($row['top']) ? api_page_clicks_element_present($row['top']) : null
+		'top'        => !empty($row['top']) ? api_page_clicks_element_present($row['top']) : null,
+		'trouble'    => array(
+			'rage' => (int)($row['trouble']['rage'] ?? 0),
+			'dead' => (int)($row['trouble']['dead'] ?? 0),
+			'left' => (int)($row['trouble']['left'] ?? 0)
+		)
 	);
 
 }
@@ -142,7 +174,8 @@ function api_page_clicks_page_present($page_id, $name, $figures) {
 		'views'     => (int)$figures['views'],
 		'reach'     => $reach,
 		'elements'  => $elements,
-		'other'     => (int)$figures['other']
+		'other'     => (int)$figures['other'],
+		'trouble'   => array_map('api_page_clicks_trouble_present', $figures['trouble'] ?? array())
 	);
 
 }
@@ -160,7 +193,8 @@ function api_page_clicks_report_schema() {
 			'page_name'  => 'string?',
 			'views'      => 'integer',
 			'half_tenth' => 'integer?',
-			'top'        => 'PageClicksElement?'
+			'top'        => 'PageClicksElement?',
+			'trouble'    => array('rage' => 'integer', 'dead' => 'integer', 'left' => 'integer')
 		)),
 		'page'    => 'PageClicksPage?'
 	);
@@ -181,6 +215,21 @@ function api_page_clicks_element_schema() {
 
 }
 
+// What api_page_clicks_trouble_present() returns.
+function api_page_clicks_trouble_schema() {
+
+	return array(
+		'kind'  => 'string',
+		'area'  => 'string',
+		'role'  => 'string',
+		'url'   => 'string',
+		'label' => 'string',
+		'views' => 'integer',
+		'share' => 'number?'
+	);
+
+}
+
 // What api_page_clicks_page_present() returns.
 function api_page_clicks_page_schema() {
 
@@ -190,7 +239,8 @@ function api_page_clicks_page_schema() {
 		'views'     => 'integer',
 		'reach'     => array(array('tenth' => 'integer', 'share' => 'number?')),
 		'elements'  => 'PageClicksElement[]',
-		'other'     => 'integer'
+		'other'     => 'integer',
+		'trouble'   => 'PageClicksTrouble[]'
 	);
 
 }

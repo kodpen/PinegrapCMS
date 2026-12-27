@@ -1,0 +1,395 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Where visitors get stuck (includes/fn/page_trouble.php): rage clicks, dead
+ * clicks and forms left after a field was filled, counted beside the clicks
+ * in page_click_daily. The beacon part's refusals and folds, its rows, what
+ * is drawn and answered of them, and the script's side
+ * (assets/js/pg_clicks.src.js) in Node; skipped where Node cannot run. The
+ * runner has no connection, so the writes are read from the source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/page_clicks_script_test.php');
+require_once(__DIR__ . '/visitors_clicks_test.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_clicks.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_trouble.php');
+
+function page_trouble_test_parse(array $part)
+{
+	return pg_page_trouble_parse(json_encode($part), 'www.example.com');
+}
+
+function test_page_trouble_part_is_read_and_folded()
+{
+	$read = page_trouble_test_parse(array(
+		'd' => 'mobile',
+		'r' => array(array('main', 'button', '', 'Add to cart')),
+		'x' => array(
+			array('main', 'image', 'https://www.example.com/files/van.jpg?v=2', 'Our van'),
+			array('main', 'title', '', "Our\n services"),
+			array('main', 'text', '', ''),
+		),
+		'f' => array(array('main', 'field', 'https://www.example.com/contact?x=1', 'Phone')),
+	));
+
+	pg_assert_same('mobile', $read['device']);
+	pg_assert_same(array(
+		array('rage', 'main', 'button', '', 'Add to cart'),
+		array('dead', 'main', 'image', '/files/van.jpg', 'Our van'),
+		array('dead', 'main', 'title', '', 'Our services'),
+		array('dead', 'main', 'text', '', ''),
+		array('left', 'main', 'field', '/contact', 'Phone'),
+	), $read['rows'], 'each with its kind, address and label folded as a click\'s; a text without words counts by its page part');
+}
+
+function test_page_trouble_refusals_drop_the_whole_part()
+{
+	$button = array('main', 'button', '', 'Send');
+
+	pg_assert_same(null, pg_page_trouble_parse('{', ''), 'no JSON');
+	pg_assert_same(null, pg_page_trouble_parse(array(), ''), 'an array in place of the part');
+	pg_assert_same(null, pg_page_trouble_parse(json_encode(array('d' => 'mobile', 'r' => array($button), 'z' => str_repeat('a', 8200))), ''), 'over 8 KB');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'tv', 'r' => array($button))), 'an unknown device');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'r' => array(array('main', 'field', '', 'Phone')))), 'a field is no rage click');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'f' => array($button))), 'only a field is a form left');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'x' => array(array('nowhere', 'text', '', '')))), 'an unknown page part');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'x' => array(array('main', 'text', '')))), 'three parts');
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'x' => 'main')), 'no list');
+
+	$many = array();
+
+	for ($i = 0; $i < 11; $i++) {
+		$many[] = array('main', 'button', '', 'Button ' . chr(65 + $i));
+	}
+
+	pg_assert_same(null, page_trouble_test_parse(array('d' => 'mobile', 'r' => $many, 'x' => $many)), 'the three lists together hold no more than a beacon\'s clicks');
+	pg_assert_same(11, count(page_trouble_test_parse(array('d' => 'mobile', 'r' => $many))['rows']));
+}
+
+function test_page_trouble_counts_an_element_once_and_keeps_nothing_personal()
+{
+	$button = array('main', 'button', '', 'Send');
+	$read = page_trouble_test_parse(array('d' => 'desktop', 'r' => array($button, $button), 'x' => array($button)));
+
+	pg_assert_same(2, count($read['rows']), 'once a kind');
+
+	$read = page_trouble_test_parse(array('d' => 'desktop',
+		'r' => array(array('main', 'button', '', 'Call 05551234567')),
+		'x' => array(array('main', 'title', '', 'Write to ayse@example.com'), array('main', 'image', '', '')),
+		'f' => array(array('main', 'field', '', ''))));
+
+	pg_assert_same(array(array('dead', 'main', 'title', '', '')), $read['rows'],
+		'an e-mail address or a long number is never a label; a heading then counts by its page part, what has no name left is dropped');
+}
+
+function test_page_trouble_rows_keep_the_counter_s_key()
+{
+	$rows = pg_page_trouble_rows('2026-12-27', 7, array('device' => 'mobile', 'rows' => array(array('dead', 'main', 'image', '/a.jpg', 'A'))));
+
+	pg_assert_same(array(pg_page_clicks_row('2026-12-27', 7, 'mobile', 'dead', 0, 'main', 'image', '/a.jpg', 'A')), $rows);
+}
+
+// Words of the page's text are kept only where the page is drawn the same
+// for everybody: a receipt or a cart can say a person's name or address.
+function test_page_trouble_words_only_of_a_page_that_is_nobody_s()
+{
+	pg_assert_true(pg_page_trouble_words('standard', array()));
+	pg_assert_true(pg_page_trouble_words('standard', array('captcha', 'calendar')), 'marks most pages carry, which tell nothing of a person');
+	pg_assert_false(pg_page_trouble_words('standard', array('captcha', 'checkout')), 'a part of the page was drawn for this visitor');
+	pg_assert_false(pg_page_trouble_words('standard', array('a_new_reason')), 'a reason nobody has judged');
+	pg_assert_false(pg_page_trouble_words('order receipt', array()));
+	pg_assert_false(pg_page_trouble_words('shopping cart', array()));
+
+	pg_assert_contains(' data-w="1"', pg_page_clicks_beacon_tag('/s.js', '/page_view.php', 7, 'sig', true));
+	pg_assert_true(strpos(pg_page_clicks_beacon_tag('/s.js', '/page_view.php', 7, 'sig'), 'data-w') === false, 'not said: no words');
+}
+
+function test_page_trouble_sums_by_page_and_kind()
+{
+	pg_assert_same(array(4 => array('rage' => 3, 'dead' => 0, 'left' => 2), 9 => array('rage' => 0, 'dead' => 5, 'left' => 0)),
+		pg_page_trouble_by_page(array(
+			array('page_id' => '4', 'kind' => 'rage', 'hits' => '3'),
+			array('page_id' => '4', 'kind' => 'left', 'hits' => '2'),
+			array('page_id' => '9', 'kind' => 'dead', 'hits' => '5'),
+			array('page_id' => '9', 'kind' => 'view', 'hits' => '50'),
+		)));
+	pg_assert_same(array(), pg_page_trouble_pages(array(4), '2026-12-01', '2026-12-27'), 'nothing without the step');
+	pg_assert_same(array(), pg_page_trouble_page(4, '2026-12-01', '2026-12-27', '', 10));
+}
+
+function test_page_trouble_call_sites()
+{
+	$view = page_clicks_test_source_of('page_view.php');
+	$clicks = page_clicks_test_source_of('includes/fn/page_clicks.php');
+	$trouble = page_clicks_test_source_of('includes/fn/page_trouble.php');
+
+	pg_assert_contains("isset(\$_POST['ct'])", $view, 'a form left can come alone, after the clicks were sent');
+	pg_assert_contains("!isset(\$_POST['ct'])", $view, 'the part reads who is signed in, so its request opens the session');
+
+	$beacon = substr($clicks, (int) strpos($clicks, 'function pg_page_clicks_beacon(array $post)'));
+	$gate = strpos($beacon, '!pg_page_clicks_allowed()');
+	$signature = strpos($beacon, 'pg_page_clicks_verify(');
+	$count = strpos($beacon, 'pg_page_trouble_record(');
+	pg_assert_true(($gate !== false) && ($signature !== false) && ($count !== false) && ($gate < $signature) && ($signature < $count),
+		'the switch, the visitor\'s refusal, the rate and the page\'s signature are asked before the part is counted');
+	pg_assert_contains("array('view', 'depth', 'element', 'other', 'rage', 'dead', 'left')", $clicks, 'the 400 days hold for them');
+	pg_assert_contains('PG_PAGE_TROUBLE_ELEMENTS', $trouble);
+	pg_assert_same(100, PG_PAGE_TROUBLE_ELEMENTS, 'rows a page and day beside the clicks\' 200');
+}
+
+function page_clicks_test_source_of($relative)
+{
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
+}
+
+function test_page_trouble_screen_prints_names_as_text()
+{
+	$row = array('kind' => 'dead', 'area' => 'main', 'role' => 'image', 'url' => '/files/van.jpg', 'label' => '<b>Our van</b>', 'views' => 9, 'share' => 0.045);
+	$table = pg_visitors_table(array('Element', 'Views', 'Share'), pg_visitors_trouble_rows(array($row,
+		array('kind' => 'dead', 'area' => 'main', 'role' => 'text', 'url' => '', 'label' => '', 'views' => 4, 'share' => 0.02),
+		array('kind' => 'left', 'area' => 'main', 'role' => 'field', 'url' => '/contact', 'label' => 'Phone', 'views' => 3, 'share' => 0.015))));
+
+	pg_assert_true(strpos($table, '<b>') === false, 'a visitor\'s browser sent it: text, never markup');
+	pg_assert_contains('&lt;b&gt;Our van&lt;/b&gt;', $table);
+	pg_assert_contains(h(lang('Dead click') . ' · ' . pg_visitors_clicks_area('main') . ' · ' . lang('Picture') . ' · /files/van.jpg'), $table);
+	pg_assert_contains('<span class="text-break">' . h(lang('Text')) . '</span>', $table, 'a text without words is named by what it is');
+	pg_assert_contains(h(lang('Form left')), $table);
+
+	$page = array('page_id' => 4, 'page_name' => 'home', 'views' => 200, 'half_tenth' => 6, 'top' => null);
+	$plain = pg_visitors_clicks_page_rows(array($page), visitors_clicks_test_period(), '');
+	$stuck = pg_visitors_clicks_page_rows(array($page + array('trouble' => array('rage' => 3, 'dead' => 12, 'left' => 0))), visitors_clicks_test_period(), '');
+	$line = h(lang(array('string' => 'Rage clicks: {var:1}', 'vars' => array('3'))) . ' · ' . lang(array('string' => 'Dead clicks: {var:1}', 'vars' => array('12'))));
+
+	pg_assert_true(strpos($plain[0][0]['html'], $line) === false);
+	pg_assert_contains($line, $stuck[0][0]['html'], 'the kinds that were counted, no zero');
+}
+
+function test_page_trouble_route_answers()
+{
+	$row = array('kind' => 'left', 'area' => 'main', 'role' => 'field', 'url' => '/contact', 'label' => 'Phone', 'views' => '3', 'share' => 0.015);
+	$page = api_page_clicks_page_present(4, 'home', array('views' => 200, 'reach' => array(), 'elements' => array(), 'other' => 0, 'trouble' => array($row)));
+
+	pg_assert_same(array(array('views' => 3) + $row), array(array('views' => $page['trouble'][0]['views']) + $row));
+	pg_assert_same(array_keys(api_page_clicks_trouble_schema()), array_keys($page['trouble'][0]));
+
+	$listed = api_page_clicks_row_present(array('page_id' => 4, 'page_name' => 'home', 'views' => 200, 'half_tenth' => null, 'top' => null));
+	pg_assert_same(array('rage' => 0, 'dead' => 0, 'left' => 0), $listed['trouble']);
+}
+
+// ── The script ─────────────────────────────────────────────────────────────
+
+// The clicks test's fake page with what the three counts ask of a browser:
+// closest() for the plain selectors the script uses, an observer, a clock
+// and timers run by hand. A real browser is asked in the PR's screen check.
+function page_trouble_test_page($words = true)
+{
+	$page = page_clicks_script_test_page(true);
+	$page = str_replace('"data-s": "sig" }', '"data-s": "sig", "data-w": "' . ($words ? '1' : '') . '" }', $page);
+	$page = str_replace('setTimeout: function (f) { f(); }', 'setTimeout: function (f, ms) { timers.push([now + (ms || 0), f]); },
+	MutationObserver: function (f) { this.observe = function () { watchers.push(f); }; this.disconnect = function () { watchers.splice(watchers.indexOf(f), 1); }; },
+	getSelection: function () { return selection; }, getComputedStyle: function (e) { return { cursor: e.pointer ? "pointer" : "auto", textDecorationLine: "none" }; }', $page);
+	$page = 'var now = 1000000, timers = [], watchers = [], selection = "", RealDate = Date; Date.now = function () { return now; };
+function pass(ms) { now += ms; timers = timers.filter(function (t) { if (t[0] > now) { return true; } t[1](); return false; }); }
+function mutate(record) { watchers.slice().forEach(function (f) { f([record || { type: "childList" }]); }); }' . "\n" . $page;
+
+	return $page . '
+function one(e, s) { var m = /^([a-z0-9]*)((?:\[[^\]]*\]|\.[\w-]+|:not\(.*\))*)$/i.exec(s.trim()); if (!m) { throw new Error("selector " + s); }
+	if (m[1] && e.tagName.toLowerCase() !== m[1]) { return false; }
+	return (m[2].match(/:not\([^)]*\)|\[[^\]]*\]|\.[\w-]+/g) || []).every(function (p) {
+		if (p.indexOf(":not(") === 0) { return !one(e, p.slice(5, -1)); }
+		if (p.charAt(0) === ".") { return (" " + (e.getAttribute("class") || "") + " ").indexOf(" " + p.slice(1) + " ") >= 0; }
+		var a = /^\[([\w-]+)(?:(\^?)="?([^"\]]*)"?)?\]$/.exec(p), v = e.getAttribute(a[1]);
+		return (v !== null) && ((a[3] === undefined) || (a[2] ? v.indexOf(a[3]) === 0 : v === a[3])); }); }
+function real(tag, attrs, parent, text) { var e = el(tag, attrs, parent, text); e.parentNode = e.parentElement; e.childNodes = text ? [{ nodeType: 3, nodeValue: text }] : [];
+	e.src = attrs.src; e.closest = function (s) { for (var n = e; n; n = n.parentElement) { if (n.tagName && s.split(",").some(function (p) { return one(n, p); })) { return n; } } return null; };
+	e.contains = function (o) { for (; o; o = o.parentElement) { if (o === e) { return true; } } return false; }; return e; }
+var place = real("MAIN", {}, null), heading = real("H2", {}, place, "Our services"), picture = real("IMG", { src: "https://www.example.com/files/van.jpg", alt: "Our van" }, place),
+	words = real("P", {}, place, "Dear Jane"), blank = real("DIV", {}, place), send = real("BUTTON", { type: "button" }, place, "Send");
+function tap(t, more) { var e = { target: t, detail: 1, isTrusted: true, clientX: 5, clientY: 5 }; for (var k in more || {}) { e[k] = more[k]; } listeners.dclick[0](e); return e; }
+function stuck() { hide(); var c = beacons.map(function (b) { return b.f.ct ? JSON.parse(b.f.ct) : null; }); return c[c.length - 1] || "nothing"; }';
+}
+
+function page_trouble_test_run($code, $words = true)
+{
+	return page_clicks_script_test_node(page_trouble_test_page($words), $code);
+}
+
+function test_page_trouble_script_counts_rage_within_a_second()
+{
+	$out = page_trouble_test_run('tap(send); pass(400); tap(send); pass(400); tap(send); tap(send); out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('d' => 'desktop', 'r' => array(array('main', 'button', '', 'Send'))), $out, 'three clicks within a second, once a page view');
+
+	foreach (array(
+		'tap(send); pass(600); tap(send); pass(600); tap(send);' => 'slower than a second',
+		'tap(send); tap(send);' => 'a double click',
+		'tap(send); tap(heading); tap(send); tap(heading); tap(send);' => 'not one element',
+		'var f = { isTrusted: false }; tap(send, f); tap(send, f); tap(send, f);' => 'clicks of a script',
+		'var k = { detail: 0 }; tap(send, k); tap(send, k); tap(send, k);' => 'a key held down',
+		'var n = real("INPUT", { type: "text" }, place); tap(n); tap(n); tap(n);' => 'a field, clicked to select its text',
+		'selection = "Our services"; tap(heading); tap(heading); tap(heading);' => 'a heading, clicked to select it',
+	) as $code => $what) {
+		pg_assert_same('nothing', page_trouble_test_run($code . ' out = stuck();'), 'no rage click: ' . $what);
+	}
+}
+
+function test_page_trouble_script_counts_a_dead_click()
+{
+	$out = page_trouble_test_run('[heading, picture, words, send].forEach(function (e) { tap(e); pass(1100); }); tap(picture); pass(1100); out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('d' => 'desktop', 'x' => array(
+		array('main', 'title', '', 'Our services'),
+		array('main', 'image', '/files/van.jpg', 'Our van'),
+		array('main', 'text', '', ''),
+	)), $out, 'a heading, a picture, a text by its page part alone; a button is none; once a page view');
+
+	$out = page_trouble_test_run('words.pointer = true; tap(words); pass(1100); tap(heading); pass(1100); out = stuck();', false);
+	pg_assert_same(array(array('main', 'text', '', ''), array('main', 'title', '', '')), $out['x'], 'a page drawn for one person: no words of it');
+
+	$out = page_trouble_test_run('words.pointer = true; tap(words); pass(1100); out = stuck();');
+	pg_assert_same(array(array('main', 'text', '', 'Dear Jane')), $out['x'], 'a text that looks like a link is named');
+}
+
+function test_page_trouble_script_leaves_what_answers()
+{
+	$cases = array(
+		'tap(heading); mutate(); pass(1100);' => 'the page changed',
+		'var e = tap(heading); e.defaultPrevented = true; pass(1100);' => 'a script took the click',
+		'tap(heading); pass(200); scrollTo(300); pass(1100);' => 'the page scrolled after it',
+		'scrollTo(300); pass(100); tap(heading); pass(1100);' => 'the tap that ends a scroll',
+		'tap(heading); selection = "services"; pass(1100);' => 'a text selected',
+		'listeners.dfocusout[0]({}); tap(heading); pass(1100);' => 'a field left by clicking beside it',
+		'heading.onclick = function () {}; tap(heading); pass(1100);' => 'a handler of its own',
+		'place.onclick = function () {}; tap(heading); pass(1100);' => 'a handler of the part it is in',
+		'window.jQuery = function (e) { return { closest: function (s) { return { length: e.closest(s) ? 1 : 0 }; } }; }; window.jQuery._data = function (n) { return (n === doc) ? { click: [{ selector: "h2" }] } : null; }; heading.parentNode.parentNode = doc; tap(heading); pass(1100);' => 'a jQuery handler handed down from the document',
+		'tap(heading);' => 'the page left before the second is over',
+		'tap(blank); pass(1100);' => 'an empty place',
+		'tap(heading, { isTrusted: false }); pass(1100);' => 'a click of a script',
+	);
+
+	foreach (array('LABEL' => '{}', 'SUMMARY' => '{}', 'VIDEO' => '{}', 'CANVAS' => '{}', 'SELECT' => '{}', 'MODEL-VIEWER' => '{}',
+		'DIV' => '{ "class": "leaflet-container" }', 'LI' => '{ role: "tab" }', 'SPAN' => '{ "data-bs-toggle": "tooltip" }', 'P' => '{ contenteditable: "true" }') as $tag => $attrs) {
+		$cases['tap(real("SPAN", {}, real("' . $tag . '", ' . $attrs . ', place), "Words")); pass(1100);'] = 'inside ' . $tag . ' ' . $attrs;
+	}
+
+	foreach ($cases as $code => $what) {
+		$out = page_trouble_test_run($code . ' out = stuck();');
+
+		if ($out === null) {
+			return;
+		}
+
+		pg_assert_same('nothing', $out, 'no dead click: ' . $what);
+	}
+}
+
+// A site's menu script writes aria-expanded="false" at every tap beside the
+// menu: an attribute written with the value it had changed nothing.
+function test_page_trouble_script_takes_no_unchanged_value_for_an_answer()
+{
+	$out = page_trouble_test_run('var menu = real("DIV", { "aria-expanded": "false" }, null);
+		tap(heading); mutate({ type: "attributes", attributeName: "aria-expanded", oldValue: "false", target: menu }); pass(1100);
+		tap(picture); mutate({ type: "attributes", attributeName: "aria-expanded", oldValue: "true", target: menu }); pass(1100);
+		out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('main', 'title', '', 'Our services')), $out['x'], 'the menu that closed is an answer, the same value again is none');
+}
+
+// An empty layer over a button takes its click: the button is named.
+function test_page_trouble_script_names_the_button_under_a_layer()
+{
+	$out = page_trouble_test_run('doc.elementsFromPoint = function () { return [blank, send, place]; }; tap(blank); pass(1100); out = stuck();');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('main', 'button', '', 'Send')), $out['x']);
+
+	$out = page_trouble_test_run('var box = real("DIV", { role: "dialog" }, place), inside = real("DIV", {}, box); doc.elementsFromPoint = function () { return [inside, box, send]; }; tap(inside); pass(1100); out = stuck();');
+	pg_assert_same('nothing', $out, 'an open window stands over the page on purpose');
+}
+
+function page_trouble_test_form($attrs = '{ action: "/contact", method: "post" }')
+{
+	return 'var form = real("FORM", ' . $attrs . ', place); form.action = "https://www.example.com" + (form.getAttribute("action") || "/"); form.method = form.getAttribute("method") || "get"; form.querySelector = function () { return null; };
+	var phone = real("INPUT", { type: "text", name: "field_12", placeholder: "Phone" }, form); phone.form = form; phone.value = "";
+	function type(e, v) { e.value = v; doc.activeElement = e; listeners.dinput[0]({ target: e, isTrusted: true }); }
+	function away() { listeners.wpagehide[0]({}); }';
+}
+
+function test_page_trouble_script_names_the_field_of_a_form_left()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' type(phone, "0555 123"); away(); out = beacons;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(1, count($out), 'with the clicks, in one request');
+	pg_assert_same(array('d' => 'desktop', 'f' => array(array('main', 'field', '/contact', 'Phone'))), json_decode($out[0]['f']['ct'], true));
+	pg_assert_true(strpos(json_encode($out), '0555') === false, 'what was typed never leaves the page');
+
+	foreach (array(
+		'type(phone, "x"); listeners.dsubmit[0]({ target: form }); away();' => 'sent',
+		'type(phone, "x"); type(phone, ""); away();' => 'emptied again',
+		'type(phone, "x"); listeners.dreset[0]({ target: form }); away();' => 'reset',
+		'type(phone, "x"); hide = function () {}; doc.visibilityState = "hidden"; listeners.dvisibilitychange[0]();' => 'a look at another tab',
+		'phone.value = "x"; doc.activeElement = null; listeners.dinput[0]({ target: phone, isTrusted: true }); away();' => 'filled by the browser',
+	) as $code => $what) {
+		pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form() . $code . ' out = [beacons[0].f.ct || null];'), 'no form left: ' . $what);
+	}
+
+	pg_assert_same(array(null), page_trouble_test_run(page_trouble_test_form('{ action: "/search" }') . 'type(phone, "x"); away(); out = [beacons[0].f.ct || null];'), 'a search or a filter is no form left');
+}
+
+// A visitor who looked at another tab sent the clicks then; the form left
+// later goes alone, with no second view.
+function test_page_trouble_script_sends_a_form_left_after_the_clicks()
+{
+	$out = page_trouble_test_run(page_trouble_test_form() . ' type(phone, "x"); doc.visibilityState = "hidden"; listeners.dvisibilitychange[0](); away(); away(); out = beacons;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(2, count($out));
+	pg_assert_same(array('cp', 'cs', 'ct'), array_keys($out[1]['f']), 'no "c": the view was counted');
+	pg_assert_same(array('Phone'), array_column(json_decode($out[1]['f']['ct'], true)['f'], 3));
+}
+
+// The script and the server hold the same lines: what one sends the other reads.
+function test_page_trouble_server_reads_what_the_script_sends()
+{
+	$out = page_trouble_test_run('[heading, picture, words].forEach(function (e) { tap(e); pass(1100); }); tap(send); tap(send); tap(send); hide(); out = beacons[0].f.ct;');
+
+	if ($out === null) {
+		return;
+	}
+
+	$read = pg_page_trouble_parse($out, 'www.example.com');
+	pg_assert_same(array('rage', 'dead', 'dead', 'dead'), array_column($read['rows'], 0));
+}

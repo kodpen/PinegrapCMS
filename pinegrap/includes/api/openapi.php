@@ -1312,6 +1312,7 @@ function api_openapi_objects()
         'VitalsReport'   => 'api_vitals_report_schema',
         'PageClicksReport' => 'api_page_clicks_report_schema',
         'PageClicksElement' => 'api_page_clicks_element_schema',
+        'PageClicksTrouble' => 'api_page_clicks_trouble_schema',
         'PageClicksPage' => 'api_page_clicks_page_schema',
         'Design'         => 'api_design_schema',
         'DesignPage'     => 'api_design_page_schema',

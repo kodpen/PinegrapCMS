@@ -10,7 +10,9 @@
  * a badge with its share of the page's views, lines at the tenths of the
  * page's height with the share of views reaching each, a device choice.
  * The elements counted for the page that the canvas does not hold are
- * listed beside it, never dropped. While the site's "Clicks and scrolling"
+ * listed beside it, never dropped. Where visitors got stuck (rage clicks,
+ * dead clicks, forms left; includes/fn/page_trouble.php) is listed too, and
+ * marked on the pictures, headings, links and buttons of the canvas. While the site's "Clicks and scrolling"
  * switch is off the layer says what would be kept and what never is, and
  * offers whoever may change Features the button that turns it on (the
  * Visitors section's form post, visitors_clicks_switch.php, which saves
@@ -222,8 +224,10 @@ StyleDesigner.definePart('clicks', function (K) {
     // A link's address as the live page's browser resolves it: against the
     // page's own address, since the canvas is not served from it.
     function addressOf(el, base) {
-        var raw = attr(el, 'href');
+        return resolve(attr(el, 'href'), base);
+    }
 
+    function resolve(raw, base) {
         try {
             return base ? String(new URL(raw, base).href) : raw;
         } catch (e) {
@@ -251,6 +255,46 @@ StyleDesigner.definePart('clicks', function (K) {
 
     function keyOf(parts) {
         return parts.join('\n');
+    }
+
+    // Pictures and headings, which the script counts a dead click on.
+    var STILL = 'img, h1, h2, h3, h4, h5, h6';
+
+    // The canvas elements visitors got stuck at, each with its row: a link
+    // or button by its name, a picture by its address and alt, a heading by
+    // its words, as the script's still() names them. A text and a form's
+    // field are in the list alone.
+    function stuckAt(nodes, rows, siteHost, base) {
+        var out = [];
+
+        (nodes || []).forEach(function (el) {
+            var tag = tagOf(el);
+            var parts = null;
+
+            if (leftOut(el)) {
+                return;
+            }
+
+            if (tag === 'img') {
+                parts = [areaOf(el), 'image', foldUrl(resolve(attr(el, 'src'), base), siteHost), foldLabel(attr(el, 'alt'))];
+            } else if (/^h[1-6]$/.test(tag)) {
+                parts = [areaOf(el), 'title', '', foldLabel(labelOf(el))];
+            } else {
+                parts = nameOf(el, siteHost, base);
+            }
+
+            if (!parts || (!parts[2] && !parts[3])) {
+                return;
+            }
+
+            (rows || []).forEach(function (entry) {
+                if (keyOf(parts) === keyOf([String(entry.area), String(entry.role), String(entry.url), String(entry.label)])) {
+                    out.push({ el: el, row: entry });
+                }
+            });
+        });
+
+        return out;
     }
 
     // The canvas' links and buttons paired with the counted elements by
@@ -346,11 +390,11 @@ StyleDesigner.definePart('clicks', function (K) {
     // who can). HTML.
     function empty(may) {
         return '<div class="sd-clicks-off">'
-            + '<p class="small mb-3">' + esc(_sdT('When it is on, the site counts which links and buttons visitors click on each page and how far down they scroll, per page, day and device.')) + '</p>'
+            + '<p class="small mb-3">' + esc(_sdT('When it is on, the site counts which links and buttons visitors click on each page, how far down they scroll and where they get stuck (rage clicks, dead clicks and forms left unsent), per page, day and device.')) + '</p>'
             + '<p class="small mb-5">' + esc(_sdT('No cookie, no identifier and nothing about a visitor is kept; signed-in members and visitors who refused statistics are never counted.')) + '</p>'
             + (may
                 ? '<button type="button" class="btn btn-sm btn-solid theme-primary" data-sd-clicks-on><i class="bi bi-toggle-on me-1" aria-hidden="true"></i>' + esc(_sdT('Turn on')) + '</button>'
-                : '<p class="small fg-secondary mb-0">' + esc(_sdT('A manager can turn it on in Site Settings, Features.')) + '</p>')
+                : '<p class="small sd-clicks-quiet mb-0">' + esc(_sdT('A manager can turn it on in Site Settings, Features.')) + '</p>')
             + '</div>';
     }
 
@@ -371,7 +415,7 @@ StyleDesigner.definePart('clicks', function (K) {
 
                 html += '<li class="d-flex justify-content-between gap-3 py-1 border-bottom">'
                     + '<span class="text-break"><span class="d-block">' + esc(first) + '</span>'
-                    + '<span class="d-block fg-secondary">' + esc(second) + '</span></span>'
+                    + '<span class="d-block sd-clicks-quiet">' + esc(second) + '</span></span>'
                     + '<span class="text-nowrap">' + esc(pct(entry.share)) + '</span></li>';
             });
 
@@ -379,10 +423,44 @@ StyleDesigner.definePart('clicks', function (K) {
         }
 
         if (other > 0) {
-            html += '<p class="small fg-secondary mt-3 mb-0">' + esc(_sdT('Other elements: {var:1} clicks', String(other))) + '</p>';
+            html += '<p class="small sd-clicks-quiet mt-3 mb-0">' + esc(_sdT('Other elements: {var:1} clicks', String(other))) + '</p>';
         }
 
         return html;
+    }
+
+    function kindName(kind) {
+        return (kind === 'rage') ? _sdT('Rage click') : ((kind === 'left') ? _sdT('Form left') : _sdT('Dead click'));
+    }
+
+    function roleName(role) {
+        var names = { link: _sdT('Link'), button: _sdT('Button'), image: _sdT('Picture'), title: _sdT('Heading'), field: _sdT('Field') };
+
+        return has(names, role) ? names[role] : _sdT('Text');
+    }
+
+    // Where visitors got stuck, beside the canvas: the element, with what
+    // happened, the part and what it is as a quiet line, its share of the
+    // views. HTML; visitors' words only through esc().
+    function stuckList(rows) {
+        if (!rows || !rows.length) {
+            return '';
+        }
+
+        return '<h6 class="small fw-semibold mt-5 mb-1">' + esc(_sdT('Where visitors get stuck')) + '</h6>'
+            + '<ul class="list-unstyled small mb-0 sd-clicks-missing">'
+            + rows.map(function (entry) {
+                var role = roleName(String(entry.role));
+                var first = String(entry.label || '') || String(entry.url || '') || role;
+                var second = [kindName(entry.kind), areaName(String(entry.area)), role, String(entry.url || '')].filter(function (part) {
+                    return part && (part !== first);
+                }).join(' · ');
+
+                return '<li class="d-flex justify-content-between gap-3 py-1 border-bottom">'
+                    + '<span class="text-break"><span class="d-block">' + esc(first) + '</span>'
+                    + '<span class="d-block sd-clicks-quiet">' + esc(second) + '</span></span>'
+                    + '<span class="text-nowrap">' + esc(pct(entry.share)) + '</span></li>';
+            }).join('') + '</ul>';
     }
 
     // ── The layer on the canvas ─────────────────────────────────────────
@@ -467,6 +545,21 @@ StyleDesigner.definePart('clicks', function (K) {
             layer.appendChild(badge);
         });
 
+        // A mark at the element's foot; a clicked one's share is at its head.
+        var stands = {};
+
+        stuckAt(nodes.concat(Array.prototype.slice.call(doc.querySelectorAll(STILL))), page.trouble, siteHost(), pageBase(activePage())).forEach(function (pair) {
+            var rect = pair.el.getBoundingClientRect();
+            var badge = doc.createElement('span');
+            var spot = Math.round(rect.left + x) + ':' + Math.round(rect.bottom + y);
+
+            stands[spot] = (stands[spot] || 0) + 1;
+            badge.className = 'sd-clicks-badge sd-clicks-stuck';
+            badge.textContent = kindName(pair.row.kind) + ' ' + pct(pair.row.share);
+            badge.style.cssText = 'position:absolute;left:' + Math.max(0, Math.round(rect.left + x)) + 'px;top:' + Math.max(0, Math.round(rect.bottom + y) - 10 + (stands[spot] - 1) * 20) + 'px;background:#a61e4d;';
+            layer.appendChild(badge);
+        });
+
         lines(page.reach, height).forEach(function (line) {
             var mark = doc.createElement('div');
 
@@ -517,7 +610,7 @@ StyleDesigner.definePart('clicks', function (K) {
         }
 
         var page = state.report;
-        var head = deviceChoice() + '<p class="small fg-secondary mb-3">' + esc(_sdT('Last 30 days. Every variant of an experiment on this page is counted together.')) + '</p>';
+        var head = deviceChoice() + '<p class="small sd-clicks-quiet mb-3">' + esc(_sdT('Last 30 days. Every variant of an experiment on this page is counted together.')) + '</p>';
 
         if (!page) {
             clearCanvas();
@@ -533,7 +626,7 @@ StyleDesigner.definePart('clicks', function (K) {
 
         var paired = drawCanvas();
 
-        drawPanel(head + '<p class="small mb-0">' + esc(_sdT('{var:1} views', String(page.views))) + '</p>' + list(paired.missing, page.other));
+        drawPanel(head + '<p class="small mb-0">' + esc(_sdT('{var:1} views', String(page.views))) + '</p>' + stuckList(page.trouble) + list(paired.missing, page.other));
     }
 
     // Asks the report for the active page and device; an answer to an
@@ -581,7 +674,7 @@ StyleDesigner.definePart('clicks', function (K) {
                     return null;
                 }
 
-                state.report = body.page ? body.page : { views: 0, reach: [], elements: [], other: 0 };
+                state.report = body.page ? body.page : { views: 0, reach: [], elements: [], other: 0, trouble: [] };
                 refresh();
 
                 return state.report;
@@ -697,6 +790,8 @@ StyleDesigner.definePart('clicks', function (K) {
         foldLabel: foldLabel,
         name: nameOf,
         match: match,
+        stuckAt: stuckAt,
+        stuckList: stuckList,
         lines: lines,
         ask: ask,
         deviceOf: deviceOf,
