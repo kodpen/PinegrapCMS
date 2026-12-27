@@ -57,6 +57,8 @@ function ws_assist_tools_api_covers($owner, $person)
         return false;
     }
 
+    pg_api_panel_require('scopes');
+
     return ((int) $owner['id'] === (int) $person['id'])
         || (((int) $owner['role'] < 3) && !array_diff(api_owner_scopes($person), api_owner_scopes($owner)));
 }
@@ -246,6 +248,7 @@ function ws_assist_tools_api_why($owner, $person, $channel_id)
  */
 function ws_assist_tools_api_both($owner, $job)
 {
+    pg_api_panel_require('owner');
     $person = api_load_owner((int) $job['actor_id']);
 
     return (ws_assist_tools_api_why($owner, $person, (int) $job['channel_id']) !== '') ? null : array('person' => $person, 'apart' => (int) $owner['id'] !== (int) $person['id']);
@@ -388,7 +391,14 @@ function ws_assist_tools_api_run($params)
             return array('error' => 'There is no tool named ' . $name . ' in this job. Its tools: ' . implode(', ', $offered) . '.', 'unknown' => true);
         }
 
-        $told = ws_assist_tool_run($row, $state, $name, (array) ($params['arguments'] ?? array()));
+        // What the tool itself refuses is met as it runs.
+        if (api_dry_run_requested()) {
+            return array('unknown' => true);
+        }
+
+        // Without the contact values where a guest reads the answer.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $told = ws_contact_values_read($row, $name, ws_assist_tool_run($row, $state, $name, (array) ($params['arguments'] ?? array())));
 
         // Drafted here: no step of the site's own assistant follows.
         return !empty($state['scheduled_todo']) ? array('ok' => true, 'note' => ws_scheduled_draft_ai_drafted($row, $state)) : $told;
@@ -405,6 +415,8 @@ function ws_assist_tools_api_run($params)
     if (isset($told['error'])) {
         api_fail(422, 'tool_refused', (string) $told['error'], 'tool');
     }
+
+    api_dry_run_stop('run', 'workspace_assist_job_tool', array('job_id' => (int) $job['id'], 'tool' => $name));
 
     api_ok(array('job_id' => (int) $job['id'], 'tool' => $name, 'result' => (object) $told));
 }
@@ -454,6 +466,7 @@ function ws_assist_tools_api_check($row)
         return array('ok' => false, 'error' => $checked['error'], 'rows' => array(), 'pages' => array());
     }
 
+    ws_ai_cards_load();
     $wrong = $held['pages'] ? ws_ai_pages_check($row, $held['pages']) : '';
 
     return array('ok' => $wrong === '', 'error' => $wrong, 'rows' => array_merge($checked['rows'], ws_ai_flow_rows($held)), 'pages' => $held['pages']);
@@ -474,6 +487,8 @@ function ws_assist_tools_api_keep($row, $job, $checked, $text)
         return;
     }
 
+    pg_api_panel_require('scopes');
+    pg_api_panel_require('auth');
     $actor = ws_ai_viewer((int) $job['actor_id']);
     $apart = ((int) (api_current_app()['owner']['id'] ?? 0) !== (int) $job['actor_id']);
     ws_assist_tools_api_as($actor, array('scopes' => array_values((array) api_current_scopes())) + (array) api_current_app(), ws_assist_tools_api_by((string) $job['assistant']), function () use ($row, $job, $checked, $text) {

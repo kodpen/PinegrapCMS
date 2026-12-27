@@ -680,10 +680,11 @@ function ws_assist_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_assist_tools_api_run',
             'file'        => 'workspace/assist_tools_api.php',
+            'dry_run'     => true,
             'returns'     => 'WorkspaceAssistJobToolRun',
             'summary'     => 'Run a tool of an assistant job',
             'description' => 'Runs one tool GET /workspace/assist-jobs/{id}/tools lists, with the job\'s token. What it makes stands under the job\'s card at once; what it proposes waits with the request and comes onto the card with the answer. 422 tool_refused says why a call was not done: outside the permission, over a limit, a wrong argument.',
-            'details'     => 'The tool is the job\'s own: it passes the job\'s permission in the name of the person the flow runs for, counts in the job\'s limits (Made things a run, the most changes, the token budget) and leaves its line in the job\'s record. It reaches no more than the application\'s own scopes. A repeated call with the same arguments makes nothing twice. A request ended with fail, or left unanswered, brings none of its proposals onto the card.',
+            'details'     => 'The tool is the job\'s own: it passes the job\'s permission in the name of the person the flow runs for, counts in the job\'s limits (Made things a run, the most changes, the token budget) and leaves its line in the job\'s record. It reaches no more than the application\'s own scopes. A repeated call with the same arguments makes nothing twice. A dry run says whether the job is open and offers the tool; the tool does not run, so its own refusals are not in it. A request ended with fail, or left unanswered, brings none of its proposals onto the card.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'tool', 'in' => 'body', 'type' => 'string', 'max_length' => 60, 'required' => true, 'description' => 'Its name, as listed.'),

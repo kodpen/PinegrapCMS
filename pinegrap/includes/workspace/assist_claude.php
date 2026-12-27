@@ -313,6 +313,8 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+    pg_api_panel_require('owner');
+    pg_api_panel_require('scopes');
     $app = ($token !== '') ? ws_claude_app($app_id) : null;
     $both = $app ? ws_assist_tools_api_both(api_load_owner((int) $app['owner_user_id']), $job) : null;
     $app = $both ? array('scopes' => api_effective_scopes((array) $app['scopes'], $both['person'])) + $app : null;

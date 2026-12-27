@@ -72,6 +72,10 @@ function test_workspace_assist_tools_api_routes()
 
 	$run = pg_test_function_source('ws_assist_tools_api_run');
 	pg_assert_true(strpos($run, '$offered, true)') < strpos($run, 'ws_assist_tool_run('), 'only a tool the job is offered');
+	pg_assert_true(strpos($run, 'api_dry_run_requested()') < strpos($run, 'ws_assist_tool_run('), 'a rehearsal runs no tool');
+	pg_assert_true(strpos($run, '$offered, true)') < strpos($run, 'api_dry_run_requested()'), 'but says what is not offered');
+	pg_assert_contains('ws_contact_values_read($row, $name, ws_assist_tool_run(', $run, 'a guest\'s answer holds no contact value');
+	pg_assert_true(strpos($run, 'RELEASE_LOCK') < strpos($run, 'api_dry_run_stop('), 'and keeps no lock');
 	pg_assert_contains('ws_assist_tools_api_left_out(', pg_test_function_source('ws_assist_tools_api_list'));
 	pg_assert_contains("(int) \$job['id'] !== (int) \$params['id']", pg_test_function_source('ws_assist_tools_api_open'), 'its own job alone');
 }

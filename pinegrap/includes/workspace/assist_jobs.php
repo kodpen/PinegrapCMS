@@ -170,8 +170,12 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     }
 
     // Another person's application runs the job's tools (assist_tools_api.php).
-    if (!empty(ws_ai_tool_caller()['apart']) && ws_assist_tools_api_shut($type, $area)) {
-        return 'off';
+    if (!empty(ws_ai_tool_caller()['apart'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+
+        if (ws_assist_tools_api_shut($type, $area)) {
+            return 'off';
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
