@@ -103,6 +103,21 @@ function ws_assist_reading_of($tool, $kind = '')
 }
 
 /**
+ * What the gate is told of a reading in no area beside its empty area: the
+ * kind, where a permission names it by itself (what the site watches,
+ * "own:watch"); nothing for any other, which holds more than one name says.
+ * Pure.
+ *
+ * @param array|null $of   ws_assist_reading_of()
+ * @param string     $kind
+ * @return string[]
+ */
+function ws_assist_reading_watched($of, $kind)
+{
+    return ($of && ($of['about'] === 'watch') && ((string) $kind !== '')) ? array((string) $kind) : array();
+}
+
+/**
  * The name of the argument a reading tool's kind is given in, '' for a tool
  * without kinds. Pure.
  *
@@ -222,10 +237,12 @@ function ws_assist_reading_kinds($job, $tool, $kinds)
             continue;
         }
 
-        $area = ws_assist_reading_of($tool, $kind)['area'];
-        $open[$area] = $open[$area] ?? (ws_assist_gate($job, '', 'read', 0, array(), $area) !== 'off');
+        $of = ws_assist_reading_of($tool, $kind);
+        $watched = ws_assist_reading_watched($of, $kind);
+        $asked = $of['area'] . ':' . implode('', $watched);
+        $open[$asked] = $open[$asked] ?? (ws_assist_gate($job, '', 'read', 0, $watched, $of['area']) !== 'off');
 
-        if ($open[$area]) {
+        if ($open[$asked]) {
             $out[] = $kind;
         }
     }
@@ -357,7 +374,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
-    if ((ws_keeper_job_is($job) && ws_keeper_reading_not($name, $kind)) || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) === 'off')) {
+    if ((ws_keeper_job_is($job) && ws_keeper_reading_not($name, $kind)) || (ws_assist_gate($job, '', 'read', 0, ws_assist_reading_watched($of, $kind), $of['area']) === 'off')) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'reading' => $kind, 'action' => 'read'));
 
         return array('error' => 'Outside the job\'s permission: this cannot be read in this job. Leave it and go on.');

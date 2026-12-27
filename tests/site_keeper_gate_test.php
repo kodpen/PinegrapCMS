@@ -51,7 +51,7 @@ function site_keeper_gate_test_duty($changes = array())
 // What the keeper watches: kinds in no area that a duty names under its reads.
 function site_keeper_gate_test_watched()
 {
-	return array('site_alerts', 'site_firewall', 'site_backups', 'site_missing_pages', 'site_failed_jobs');
+	return array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs');
 }
 
 // The state the stand-ins below answer with.
@@ -162,6 +162,22 @@ function test_site_keeper_gate_reads_what_is_named_alone()
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'make', array(), array(), 'makes'), 'and makes nothing it is not allowed');
 }
 
+// Only what is watched is told to the gate by its kind.
+function test_site_keeper_gate_a_reading_in_no_area_says_its_kind()
+{
+	pg_assert_same(array('site_alerts'), ws_assist_reading_watched(array('area' => '', 'about' => 'watch'), 'site_alerts'));
+
+	foreach (array(array(array('area' => '', 'about' => 'orders'), 'orders'), array(array('area' => 'files', 'about' => ''), 'files'), array(array('area' => '', 'about' => 'watch'), ''), array(null, 'site_alerts')) as $case) {
+		pg_assert_same(array(), ws_assist_reading_watched($case[0], $case[1]));
+	}
+
+	foreach (array('ws_assist_reading_kinds', 'ws_assist_reading_run') as $function) {
+		pg_assert_contains('ws_assist_reading_watched($of, $kind)', pg_test_function_source($function));
+	}
+
+	pg_assert_same('off', ws_keeper_gate_allows(site_keeper_gate_test_duty(array('reads' => array('page'))), '', 'read', array('page'), ''), 'a kind of an area is not read past it');
+}
+
 // A kind in no area is read where the duty names it and nowhere else, in a
 // list, in a search and by id, and never changed.
 function test_site_keeper_gate_a_watched_part_is_read_by_name()
@@ -174,9 +190,11 @@ function test_site_keeper_gate_a_watched_part_is_read_by_name()
 		pg_assert_same('read', site_keeper_gate_test_ask($named, $part, 'read'), $part . ' where it is named');
 		pg_assert_same('read', site_keeper_gate_test_ask($named, $part, 'update', array('state')), $part . ' is never changed');
 		pg_assert_same(array($part), array_keys(ws_keeper_readable($list, $named)), 'and it alone is told');
+		pg_assert_same('read', site_keeper_gate_test_ask($named, '', 'read', array($part), array(), ''), 'and by a reading in no area');
 
 		foreach (array(site_keeper_gate_test_duty(), site_keeper_gate_test_duty(array('reads' => array_values(array_diff($parts, array($part))))), null) as $duty) {
 			pg_assert_same('off', site_keeper_gate_test_ask($duty, $part, 'read'), $part . ' where it is not');
+			pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array($part), array(), ''), 'nor by a reading in no area');
 			pg_assert_false(isset(ws_keeper_readable($list, $duty)[$part]));
 		}
 	}

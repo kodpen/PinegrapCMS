@@ -125,7 +125,9 @@ function ws_keeper_gate_level($allowed, $answer, $alone)
 
 /**
  * What a duty allows of a question at the gate; $area names what is read or
- * made that is no record (ws_assist_gate()). Pure but for the catalogue.
+ * made that is no record (ws_assist_gate()). A reading in no area is allowed
+ * where the duty names its kind, given in the fields' place
+ * (ws_assist_reading_watched()). Pure but for the catalogue.
  *
  * @param array|null  $duty
  * @param string      $type
@@ -139,6 +141,12 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 {
     if ((string) $type !== '') {
         return ws_keeper_allows($duty, $type, $action, $fields, $types);
+    }
+
+    if (((string) $area === '') && ((string) $action === 'read')) {
+        $kind = array_values((array) $fields)[0] ?? '';
+
+        return (($kind !== '') && (ws_assist_area_of($kind, 'read') === '')) ? ws_keeper_allows($duty, $kind, 'read', array(), $types) : 'off';
     }
 
     $level = (is_array($duty) && !empty($duty['can'])) ? (string) ($duty['areas'][(string) $area] ?? 'off') : 'off';
