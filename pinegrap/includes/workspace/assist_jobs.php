@@ -987,7 +987,7 @@ function ws_assist_state_label($state)
 /**
  * The values the box gives the boxes after it, from its ended job: the 16
  * the box declares (ws_step_assist_outputs()), the list and texts within
- * the runner's limits. Pure but for lang().
+ * the runner's limits. Pure but for lang() and a mentioned person's name.
  *
  * @param array   $job   ws_assist_jobs with its counts, summary, error, times
  * @param array[] $items title, record_type, record_id, url, state, question
@@ -1027,6 +1027,7 @@ function ws_assist_result_data($job, $items)
     };
     $answer = (string) ($job['summary'] ?? '');
     $left = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
 
     foreach ((array) $items as $item) {
         $left += ((string) $item['state'] === 'left') ? 1 : 0;
@@ -1036,11 +1037,12 @@ function ws_assist_result_data($job, $items)
     $summary = ((string) ($job['mode'] ?? '') === 'list')
         ? lang(array('string' => '{var:1} record{suffix:1} looked at, {var:2} skipped as unchanged, {var:3} change{suffix:3} proposed, {var:4} applied.',
             'vars' => array((int) ($job['looked'] ?? 0), (int) ($job['skipped'] ?? 0), (int) ($job['proposed'] ?? 0), (int) ($job['applied'] ?? 0)), 'suffix' => array(((int) ($job['looked'] ?? 0) === 1) ? '' : 's', '', ((int) ($job['proposed'] ?? 0) === 1) ? '' : 's')))
-        : ws_assist_two_sentences($answer);
+        : ws_assist_words_short($job);
     // A job that was cut says so to the boxes after it.
     $stopped = ws_assist_stopped_said($job);
 
-    return array(
+    // Names of records stay on the card.
+    return ws_assist_words_values($job, array(
         'summary' => (($stopped === '') || (strpos($summary, $stopped) !== false)) ? $summary : trim($summary . ' ' . $stopped),
         'report' => $cut($report),
         'items' => (string) ws_step_rows_get_list(array_slice($list, 0, WS_FLOW_LOOP_ITEMS_MAX), WS_FLOW_LOOP_LIST_BYTES)['json'],
@@ -1059,7 +1061,7 @@ function ws_assist_result_data($job, $items)
         'card' => ((int) ($job['message_id'] ?? 0) > 0) ? (int) $job['message_id'] : null,
         // A line for each record the instruction's checklist was marked for (assist_record_new.php).
         'checks' => function_exists('ws_assist_checks_text') ? ws_assist_checks_text($job, $items) : '',
-    );
+    ));
 }
 
 /**
@@ -2344,8 +2346,6 @@ function ws_assist_answered($row, $text, $logged = false)
         array((int) $row['message_id'], mb_substr((string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text), 0, WS_ASSIST_ANSWER_MAX), time(), (int) $job['id']));
 
     $actor = ws_ai_viewer((int) $job['actor_id']);
-    $changes = 0;
-    $applied = 0;
 
     foreach ($logged ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND request_id = '" . (int) $row['id'] . "' ORDER BY id") as $change) {
         // A translation is an item of its page or record.
@@ -2354,19 +2354,10 @@ function ws_assist_answered($row, $text, $logged = false)
         $item = ws_assist_item($job, $item_type, (int) $change['record_id'], $ref ? (string) $ref['label'] : '', 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id']), $item);
 
-        $changes++;
-
         // Where the box's area applies, the change is written now.
-        if ($actor && !$second && ws_assist_apply_at_once($job, $actor, $change, $item)) {
-            $applied++;
+        if ($actor && !$second) {
+            ws_assist_apply_at_once($job, $actor, $change, $item);
         }
-    }
-
-    // An answer to the job itself says what became of its changes.
-    if (($changes > 0) && ((int) $row['message_id'] === 0)) {
-        $said = (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text);
-        $words = ws_assist_answer_words($said, $changes, $applied, ws_ai_claims_done($said, array('proposals' => array('changes' => array(1)))));
-        db_q("UPDATE ws_assist_jobs SET summary = ? WHERE id = ?", array(mb_substr($words, 0, WS_ASSIST_ANSWER_MAX), (int) $job['id']));
     }
 
     // What the request cost goes onto its record and the job.
@@ -2375,6 +2366,10 @@ function ws_assist_answered($row, $text, $logged = false)
     // An answer or a reply on the card: its proposals replace the ones
     // waiting for the same records (assist_answers.php).
     ws_assist_replace_older($job, $row);
+
+    // The job's sentence says what became of its changes (assist_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+    ws_assist_words_kept($row, (string) preg_replace('/^<@user:[0-9]+>\s*/', '', (string) $text));
 
     if ($second) {
         ws_assist_second_ask(ws_assist_job((int) $job['id']), $row);
@@ -2639,6 +2634,8 @@ function ws_assist_job_changed($change)
  */
 function ws_assist_job_settle($job_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+    ws_assist_words_renew($job_id);
     $job = ws_assist_job($job_id);
 
     if (!$job) {
