@@ -470,6 +470,8 @@ function ws_side_read_run($read, &$aside, $before, $name, $args, $until, $left)
         return $result;
     }
 
+    ws_side_read_uncut($aside, $name, $args);
+
     foreach (ws_side_read_things($name, $args, $result) as $kind => $ids) {
         $aside['read'][$kind] = array_values(array_unique(array_merge((array) ($aside['read'][$kind] ?? array()), $ids)));
     }

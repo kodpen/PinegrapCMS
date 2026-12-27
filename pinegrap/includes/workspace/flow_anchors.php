@@ -1285,7 +1285,7 @@ function ws_flow_anchor_start_key($row, $kind, $fill, $now)
  * @param array $viewer the anchor's creator, the flow's owner
  * @param array $row    the anchor, decoded
  * @param array $fill   what ws_scheduled_execute() hands its step, and by_hand, start_key
- * @return array ok, text, message_id, run_id (the run started now, 0 for none)
+ * @return array ok, text, message_id, run_id (the run started now, 0 for none), waits (true: none now, and nothing failed)
  */
 function ws_flow_anchor_start($viewer, $row, $fill)
 {
@@ -1315,6 +1315,17 @@ function ws_flow_anchor_start($viewer, $row, $fill)
     $version = ws_flow_version($flow['version_id']);
     $graph = is_array($version) ? ws_flow_graph_of($version) : null;
     $trigger = $graph ? ws_flow_trigger_node($graph) : null;
+
+    // A duty does not begin past what the Site keeper may spend: it waits
+    // for its next time, which is no failure.
+    if (pg_user_id_is_keeper($flow['owner_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+        $waits = ws_keeper_start_waits($graph, time());
+
+        if ($waits !== '') {
+            return array('ok' => true, 'waits' => true, 'text' => $waits, 'message_id' => 0, 'run_id' => 0);
+        }
+    }
 
     // Nobody waits for the answer of a start on its own: the owner hears
     // that it did not happen. Who pressed Run now reads it on the screen,

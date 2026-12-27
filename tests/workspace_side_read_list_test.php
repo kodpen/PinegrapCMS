@@ -647,3 +647,34 @@ function test_a_side_read_is_not_given_the_words_for_an_ordinary_caller()
 	ws_side_read_whole($run, array('limit' => 5), array(), array('status'));
 	pg_assert_true(!isset($query['fields']), 'only what the list gives by name');
 }
+
+// A text cut in a list: how many, and which when not all, until each is read whole.
+function test_a_side_read_says_how_many_texts_it_saw_cut()
+{
+	$read = function ($name, $args) {
+		$rows = array();
+
+		for ($id = 1; $id <= 5; $id++) {
+			$rows[] = array('id' => $id, 'text' => str_repeat('word ', ($id < 3) ? 100 : 10));
+		}
+
+		return array('read' => array('order' => 'last added first', 'data' => $rows, 'next_cursor' => ''));
+	};
+	$aside = array('messages' => array());
+	$open = function ($fields) use ($read, &$aside) {
+		return ws_side_read_list_open($read, $aside, array(), 'read_module', array('kind' => 'things', 'fields' => $fields), time() + 60);
+	};
+
+	pg_assert_same('last added first', $open('nothing')['order'], 'the sheet says the order');
+	pg_assert_same('last added first', $open('text')['order']);
+	$done = ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	pg_assert_contains('In 2 of them a text goes on after the 400 characters that were read', $done['done']);
+	pg_assert_same('1 to 2', $done['ids_with_a_cut_text']);
+
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => 1));
+	pg_assert_contains('In 1 of them', ws_side_read_looked($aside['lists'][0]));
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'others', 'id' => 2));
+	ws_side_read_uncut($aside, 'read_module', array('kind' => 'things', 'id' => '2'));
+	pg_assert_same(false, strpos(ws_side_read_looked($aside['lists'][0]), 'goes on'), 'read whole one by one');
+	pg_assert_same(false, ws_side_read_is_cut(array('a' => 'x', 'b' => array('y'), 'c' => 3)));
+}
