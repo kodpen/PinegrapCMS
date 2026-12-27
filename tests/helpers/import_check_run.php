@@ -206,6 +206,11 @@ $both = function ($items, $form = 5) use (&$number) {
     return $answer;
 };
 
+// The comments that stand on a page that is not there.
+$no_page = function () {
+    return (int) db_value("SELECT COUNT(*) FROM comments WHERE item_type = '' AND page_id NOT IN (SELECT page_id FROM page)");
+};
+
 $out = array();
 
 try {
@@ -240,6 +245,11 @@ try {
     $out['earlier_no_item_page'] = $both(array($comment(34, 10)));
     db("DELETE FROM forms");
     $out['earlier_deleted'] = $both(array($post(10), $comment(35, 10)));
+    db("DELETE FROM page");
+    $before = $no_page();
+    $out['earlier_page_deleted'] = $both(array($post(20, array(), 'page'), $comment(36, 20, 'Text', 'page')));
+    $out['earlier_page_deleted_alone'] = $both(array($comment(37, 20, 'Text', 'page')));
+    $out['comments_on_no_page'] = $no_page() - $before;
 
     // ---- A form that is gone when the run starts ----
     $out['form_gone'] = $both(array($post(40), $comment(40, 40), $post(41, array('wp_status' => 'private'))), 999);
