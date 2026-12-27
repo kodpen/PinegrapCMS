@@ -376,7 +376,7 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
         $put = array();
 
         foreach ($ids as $id) {
-            $user = $user ?? pg_load_user_row((int) $viewer['id']);
+            $user = $user ?? ws_assist_actor_row((int) $viewer['id']);
             $one = is_array($user) ? ws_assist_picture_put((int) $change['assist_job_id'], $id, $user, $until) : array('error' => lang('The person the flow runs for is gone.'));
 
             if (isset($one['error'])) {

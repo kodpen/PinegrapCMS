@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * Closes what a deleted account leaves running, and tells the team. Called
  * while the account can still be read.
@@ -268,8 +270,9 @@ function ws_flow_owner_gone_where()
  */
 function ws_flow_owners_gone($rows)
 {
+    // The Site keeper is no account and never one that left.
     $ids = array_values(array_unique(array_filter(array_map(function ($row) {
-        return (int) $row['owner_id'];
+        return pg_user_id_is_keeper($row['owner_id']) ? 0 : (int) $row['owner_id'];
     }, (array) $rows))));
 
     if (empty($ids)) {
@@ -345,7 +348,7 @@ function ws_flows_gone_rows($viewer)
 
     return (array) db_items("SELECT f.id, f.owner_id, f.channel_id, f.name, f.status, f.draft_rev, f.version_id, f.updated_by, f.created_at, f.updated_at, f.binned_at
         FROM ws_flows f LEFT JOIN user u ON u.user_id = f.owner_id LEFT JOIN ws_profiles p ON p.user_id = f.owner_id
-        WHERE f.status IN ('live', 'paused') AND " . ws_flow_owner_gone_where() . "
+        WHERE f.status IN ('live', 'paused') AND f.owner_id <> " . PG_SITE_KEEPER_ID . " AND " . ws_flow_owner_gone_where() . "
         ORDER BY f.updated_at DESC, f.id DESC
         LIMIT 1000");
 }

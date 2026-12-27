@@ -71,6 +71,7 @@ function pg_submitted_form_completed_actions($page_id, $id, $contact_id) { said(
 function pg_tr_records_saved($page_id, $user_id) { said('translated'); }
 function pg_record_sender($id) { return array('user_id' => 9); }
 function pg_record_sender_leave($id) { $GLOBALS['site']['contact'] = 88; said('sender left'); return array(); }
+function ws_account_username($id) { return "person " . (int) $id; }
 function pg_record_sender_texts($left, $name) { return array('warning' => 'It left.'); }
 function pg_record_sender_fee_notices($left, $may) { return array(); }
 function ws_change_form_address_changes($record, $values) { return true; }

@@ -659,7 +659,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
     $lent = !isset($_SESSION['sessionusername']);
 
     if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+        $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
     // The design's own header and footer go round the form.

@@ -7,6 +7,7 @@ module: user_number
 ## Which number does a new account get?
 - One never used before (#18332): one above the higher of the kept value and `MAX(user_id)`, `pg_user_number_next()` (pure). The table's own counter is not relied on, and nothing changes it at run time.
 - The kept value is the `config_text` row `user_number_highest`. Read it with `pg_user_number_kept()`, not `pg_config_text()`, which answers a second account of the same request with the first one's value.
+- The two highest numbers an account could reach are nobody's: `PG_SITE_KEEPER_ID` (the Site keeper) and `WS_POLL_NOBODY` (anonymous polls). `pg_user_insert()` stops before them and `pg_user_number_found()` does not count them (`workspace/site-keeper-actor.md`).
 
 ## How is an account row inserted?
 - Only through `pg_user_insert($columns, $values)` (`includes/fn/user_number.php`, loaded with `require_once`, not by `functions.php`): both lists as SQL text without `user_id`; it returns the new number and ends the request on a failed query.

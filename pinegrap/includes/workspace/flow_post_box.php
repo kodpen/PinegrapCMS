@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The posts the model reads before it writes one. */
 define('WS_STEP_POST_BOX_POSTS', 5);
 
@@ -386,12 +388,19 @@ function ws_step_post_box_viewer($user_id)
 {
     $viewer = ws_change_viewer_for_id($user_id);
 
-    if (!is_array($viewer)) {
+    // The Site keeper has no row to read them from.
+    if (!is_array($viewer) || pg_user_id_is_keeper($user_id)) {
+        return is_array($viewer) ? $viewer : null;
+    }
+
+    $role = db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'");
+
+    if (!is_numeric($role)) {
         return null;
     }
 
     return array(
-        'role'   => (int) db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $user_id . "'"),
+        'role'   => (int) $role,
         'member' => !empty(ws_members_among(array((int) $user_id))[(int) $user_id]),
     ) + $viewer;
 }
@@ -968,7 +977,7 @@ function ws_step_post_box_write($ready, $values, $publish, $depth)
     }
 
     $was = $_SESSION['sessionusername'] ?? null;
-    $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $ready['owner']['id'] . "'");
+    $_SESSION['sessionusername'] = ws_account_username($ready['owner']['id']);
     $outer_depth = ws_event_depth();
     ws_event_depth($depth);
 
