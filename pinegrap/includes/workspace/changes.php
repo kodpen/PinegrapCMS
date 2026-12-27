@@ -6369,6 +6369,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // An e-mail of a quote: the address the person gave at the press.
     if (($type === 'erp_quote') && ($action === 'email')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
         $record = ws_quote_pressed($record, $change, $set);
     }
 
@@ -8164,9 +8165,7 @@ function ws_change_erp_quote_load()
         return false;
     }
 
-    if (!function_exists('erp_manual_lines_build') || !function_exists('erp_quote_save')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     return function_exists('erp_quote_save') && erp_quotes_ready();
 }

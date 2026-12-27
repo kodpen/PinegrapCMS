@@ -24464,8 +24464,10 @@
 
                         // The question before a deletion says what was chosen too.
                         if (question && choices) {
-                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
-                                return said.textContent;
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-choice'), function (row) {
+                                var typed = row.querySelector('[data-ws-choice][type=email]');
+
+                                return typed ? row.querySelector('label').textContent + ': ' + typed.value + '.' : row.querySelector('.ws-change-warning').textContent;
                             })).join(' ');
                         }
 

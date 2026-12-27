@@ -34,6 +34,7 @@ function ws_change_erp_quote_fill($list) { return $list; }
 function ws_change_erp_quote_load() { return true; }
 function erp_quote($id) { return db_item("SELECT id, status, valid_until, invoice_id, invoice_status, title AS full_number FROM records WHERE kind = \'erp_quote\' AND id = " . (int) $id); }
 function erp_quote_set_status($id, $to, $user) { $GLOBALS["did"][] = "quote " . $id . " " . $to; alter($id, "status", $to); if ($to === "open") { alter($id, "valid_until", "2999-01-01"); alter($id, "invoice_id", 0); } return array("error" => ""); }
+function erp_quote_statuses() { return array("open" => array("Open"), "accepted" => array("Accepted"), "rejected" => array("Rejected")); }
 function erp_mail_ready() { return true; }
 function erp_reconciliation_sender() { return $GLOBALS["sender"] ?? "store@example.com"; }
 function ws_change_log($text) {}

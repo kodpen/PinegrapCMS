@@ -78,7 +78,7 @@ function ws_quote_as_left($record)
  */
 function ws_quote_refusal($action, $quote, $values)
 {
-    if (!is_array($quote)) {
+    if (!is_array($quote) || !ws_change_erp_quote_load()) {
         return lang('The quote could not be found.');
     }
 
@@ -130,7 +130,7 @@ function ws_quote_left($action, $quote)
  */
 function ws_quote_reopen_until($quote)
 {
-    return ((string) ($quote['valid_until'] ?? '') < date('Y-m-d')) ? date('Y-m-d', strtotime('+' . (int) ERP_QUOTE_VALID_DAYS . ' days')) : '';
+    return (ws_change_erp_quote_load() && ((string) ($quote['valid_until'] ?? '') < date('Y-m-d'))) ? date('Y-m-d', strtotime('+' . (int) ERP_QUOTE_VALID_DAYS . ' days')) : '';
 }
 
 /**
@@ -280,6 +280,8 @@ function ws_quote_link_said($set, $facts)
  */
 function ws_quote_pressed($record, $change, $set)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+
     return array('pressed' => array(
         'to'    => ws_change_choices_typed($set, 'to'),
         'link'  => in_array('guest_link', $set, true),
@@ -389,7 +391,7 @@ function ws_quote_already($row, $record)
         return (ws_quote_mailed((int) $record['id'], (int) $row['created_at'])['status'] ?? '') === 'sent';
     }
 
-    $quote = erp_quote((int) $record['id']);
+    $quote = ws_change_erp_quote_load() ? erp_quote((int) $record['id']) : null;
 
     return is_array($quote) && (erp_quote_state($quote) === (ws_quote_moves()[(string) $row['action']] ?? ''));
 }
