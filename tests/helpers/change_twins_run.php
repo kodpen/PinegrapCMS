@@ -116,7 +116,7 @@ function change_twins_load($file, $functions = array())
 change_twins_load('changes.php', array('ws_change_field'));
 change_twins_load('change_new.php', array('ws_change_new_laid', 'ws_change_new_refs'));
 change_twins_load('bulk.php', array('ws_bulk_create_fields'));
-change_twins_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_work_row_is', 'ws_bulk_work_open', 'ws_bulk_work_without'));
+change_twins_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_orders_is', 'ws_bulk_work_row_is', 'ws_bulk_work_open', 'ws_bulk_work_without'));
 change_twins_load('change_twins.php');
 
 $GLOBALS['redrawn'] = array();

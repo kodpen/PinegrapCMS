@@ -10,7 +10,7 @@ description: An assistant's bulk change reaches all that match, not the ten ids 
 - Nothing is refused where the site cannot know: another request, a pasted list, ids that are not the whole page.
 
 ## What if no scope holds the condition (a country, a date)?
-- The guide and the refusal tell the model to say first that not all can be reached. No scope filters by a field's value; tasks have `filter`.
+- The guide and the refusal tell the model to say first that not all can be reached. No scope filters by a field's value; tasks have `filter`, and orders one of status, days and paid (`assistant-chain-many-orders.md`).
 
 ## Where does scope search look?
 - In the kind's `names` columns of `ws_change_types()`; `ws_bulk_search_told()` lists them in the guide. For a contact also the company and the e-mail address, and the card's words say so.

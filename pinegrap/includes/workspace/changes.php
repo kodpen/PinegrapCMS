@@ -5603,7 +5603,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
                 $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
-                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array())
+                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1, 'asks' => 1)) : array())
                     + ($sets ? array_intersect_key($sample, array('matrix' => 1)) : array());
             }
 
@@ -5619,7 +5619,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
                 'count'        => $bulk['total'],
                 'hidden'       => !$sees,
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
-                'warning'      => '',
+                'warning'      => ($work && $sees && $pending) ? ws_bulk_work_warning($spec, $held) : '',
                 // Asked every time: the card's two answers.
                 'words'        => $asks ? ws_change_asks_words() : null,
                 'note'         => ($pending && ws_change_no_way_back($row, $types)) ? lang('This cannot be undone.') : '',
@@ -6567,8 +6567,9 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 
-    // Nor for a document, which keeps its number for good.
-    if (($by_kind !== '') && ws_change_document_is($type, $action)) {
+    // Nor for a document, which keeps its number for good, or a job for many
+    // orders (bulk_orders.php).
+    if ((($by_kind !== '') && ws_change_document_is($type, $action)) || (($by_kind !== '') && ($type === 'order') && ($action === 'bulk'))) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 

@@ -23670,14 +23670,23 @@
                     var one = button('pg-icon-button pg-icon-button-sm', '', icon, label);
 
                     one.addEventListener('click', function () {
-                        takes.forEach(function (other) { other.disabled = true; });
+                        // A row that is not undone asks first, as its own card does.
+                        var go = ((what === 'apply_row') && field.asks) ? ask(field.asks, t('change_apply'), true) : Promise.resolve(true);
 
-                        api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
-                            self.sync();
-                        }).catch(function (error) {
-                            takes.forEach(function (other) { other.disabled = false; });
-                            fail(error);
-                            self.sync();
+                        go.then(function (yes) {
+                            if (!yes) {
+                                return;
+                            }
+
+                            takes.forEach(function (other) { other.disabled = true; });
+
+                            api('ws_assist_change_edit', { change_id: change.id, field: what, value: field.row }).then(function () {
+                                self.sync();
+                            }).catch(function (error) {
+                                takes.forEach(function (other) { other.disabled = false; });
+                                fail(error);
+                                self.sync();
+                            });
                         });
                     });
                     takes.push(one);
