@@ -151,7 +151,6 @@ function functions_manifest_load_test_known()
 		'includes/install/regions/mx.php () -> install_region.php',
 		'includes/install/regions/pl.php () -> install_region.php',
 		'includes/install/regions/ro.php () -> install_region.php',
-		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_booking_create_refusal() -> booking_agenda.php',
 		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_form_customer() -> submission_customer.php',
 		'includes/workspace/ai_agenda_kinds.php ws_ai_agenda_services() -> booking_agenda.php',
 		'includes/workspace/ai_files.php ws_ai_file_parts_flush() -> designer_ai_console.php',
