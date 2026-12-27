@@ -2267,6 +2267,14 @@ function ws_ai_step($row)
 
         if ($name === 'fail') {
             $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($call['args']['reason'] ?? '')), 0, 250));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+            $denied = ($steps < $most - 2) ? ws_ai_denied_told($row, $state, $reason) : '';
+
+            if ($denied !== '') {
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, $denied);
+                continue;
+            }
+
             ws_ai_finish_fail($row, ($reason !== '') ? $reason : ws_ai_loop_sentence('undone'));
             return 'done';
         }
@@ -2755,6 +2763,7 @@ function ws_ai_final($row, $state, $model)
 function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_id = '', $said = null, $echo = array())
 {
     $text = ws_ai_strip_text_calls($text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
 
     // What a canvas, a live page or the open screen took is no proposal, and
     // a model may count it as one.
@@ -2824,6 +2833,8 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // nothing was changed, and the words must not say so.
         $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer the request alone, without a word on whether anything was changed.');
         $state['done_nudged'] = 1;
+    } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
+        $result = array('ok' => false, 'error' => $denied);
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
@@ -6091,6 +6102,10 @@ function ws_ai_start($row)
         'language'  => $language,
     );
 
+    // A line that goes on with an earlier one (ai_request_asks.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+    $state['groups_kept'] = ws_ai_groups_kept_of($row, $asker, $request_text);
+
     // The pictures of the asking message, the one it answers and those it
     // names go with the first turn (ai_images.php).
     if (function_exists('ws_ai_images_start') && is_array($message)) {
@@ -6707,8 +6722,8 @@ function ws_ai_tool_groups()
 
 /**
  * The groups a request is given: the ones its words call for, the change
- * and task groups on a task, and the ones loaded earlier with load_tools.
- * Pure.
+ * group unless it only asks (ai_request_asks.php), the change and task groups
+ * on a task, and the ones loaded earlier with load_tools. Pure.
  *
  * @param string   $words  the request
  * @param bool     $task   asked on a task
@@ -6721,8 +6736,15 @@ function ws_ai_tool_groups_called($words, $task, $loaded, $groups = null)
     $groups = ($groups === null) ? ws_ai_tool_groups() : $groups;
     $text = mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8');
     $called = $task ? array('change', 'task') : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
 
     foreach ($groups as $key => $group) {
+        // Whatever verb asks for it; its words only help to read a question.
+        if ($key === 'change') {
+            $called = ws_ai_only_asks($words, $group['words']) ? $called : array_merge($called, array($key));
+            continue;
+        }
+
         foreach ($group['words'] as $stem) {
             if (mb_strpos($text, $stem) !== false) {
                 $called[] = $key;
@@ -6783,6 +6805,8 @@ function ws_ai_tools_pick($tools, $called, $groups = null)
  */
 function ws_ai_load_tools_tool($left, $groups = null)
 {
+    // Where the request's words picked the tools, they may have missed one.
+    $first = ($groups === null) ? ' Never answer that there is no tool, or no kind of change, for what was asked while one named here may do it: load it first.' : '';
     $groups = ($groups === null) ? ws_ai_tool_groups() : $groups;
     $named = array();
 
@@ -6792,7 +6816,7 @@ function ws_ai_load_tools_tool($left, $groups = null)
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'load_tools',
-        'description' => 'Load tools you were not given, only when the request needs them; they can be called from the next step on. Not loaded: ' . implode('; ', $named) . '.',
+        'description' => 'Load tools you were not given, only when the request needs them; they can be called from the next step on. Not loaded: ' . implode('; ', $named) . '.' . $first,
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'names' => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'Names of the tools to load.'),
         ), 'required' => array('names')),
@@ -6834,7 +6858,7 @@ function ws_ai_tools_offered($row, $state, $tools = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $tools = ($tools === null) ? ws_ai_request_tools($row) : $tools;
-    $loaded = (array) ($state['tools_loaded'] ?? array());
+    $loaded = array_merge((array) ($state['tools_loaded'] ?? array()), (array) ($state['groups_kept'] ?? array()));
 
     if (ws_assistant_window_of($row) === 'studio') {
         return ws_ai_studio_tools_pick($tools, $loaded);
