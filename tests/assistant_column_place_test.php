@@ -261,6 +261,34 @@ JS
 	pg_assert_same(1, $got['retried'], 'a reading that failed is made again');
 }
 
+function test_assistant_column_follows_a_new_conversation_of_another_window()
+{
+	$got = assistant_column_place_run(<<<'JS'
+window.pgAssistantPanel.catchUp('claude');
+syncs()[0].answer({lines: [line(14)], running: false, floor: 12});
+var opened = asked('assistant_talk_open');
+out.opened = opened.length;
+var fresh = talkData(0);
+fresh.lines = [line(14)];
+fresh.floor = 12;
+opened[opened.length - 1].answer(fresh);
+out.lines = drawn();
+var count = requests.length;
+document.dispatchEvent({type: 'visibilitychange'});
+out.settled = requests.length === count;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(2, $got['opened'], 'a talk that begins anew is read anew');
+	pg_assert_same(array(14), $got['lines'], 'with the lines of the new conversation alone');
+	pg_assert_true($got['settled'], 'and the column is behind no more');
+}
+
 function test_assistant_window_that_closes_tells_the_column()
 {
 	$got = assistant_column_place_run(<<<'JS'

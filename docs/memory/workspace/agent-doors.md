@@ -11,7 +11,7 @@ description: The agents' request queue: wake rules make one ws_ai_requests row p
 - Claude, Pinegrap AI and MCP agents keep own queues. Its commands: [[agent-commands]].
 
 ## How is a push door knocked?
-- At once for an `app` agent with door `push`, never the words, 10 s timeout. `ws_agent_knock_request()` picks the form by the address (#9273):
+- At once for an `app` agent with door `push`, never the words, 10 s timeout, to a public address only ([[agent-sets-own-door]]). `ws_agent_knock_request()` picks the form by the address (#9273):
 - Webhook form: `{"event":"workspace.agent_request","site":<integration.php address>,"agent":<handle>,"request_id":N}`; with a secret `Authorization: Bearer`, `X-Pinegrap-Timestamp`, `X-Pinegrap-Signature: sha256=hmac(timestamp + "." + body)`.
 - Routine form, for an address `ws_claude_url_valid()` accepts: the headers `ws_claude_fire()` sends with the secret as token, body `{"text":"site: <address> · agent: @<handle> · request: <id>"}`. Each knock starts a new session ([[agent-door-routine-trial]]).
 - A 2xx clears `door_failures` and `door_error`; anything else counts a failure with `ws_agent_knock_refusal()`'s sentence (a routine's 401/403/404/429 in `ws_claude_fire()`'s words; else the status and the answer's reason, ≤120 chars), `door_last_knock` the time.
@@ -26,5 +26,5 @@ description: The agents' request queue: wake rules make one ws_ai_requests row p
 - A model agent's request is answered by the site (`model-assistants.md`); the screen and `ws_api_assistants_carry_on()` carry it on as Pinegrap AI's (`models` in the ask's result).
 
 ## What did the live trial show? (dev, 2026-11-10)
-- `@mimar` (poll door): a picked mention and `@mimar` typed as text each made one queued row at once; no knock; `/wake`'s system line woke nothing.
+- `@mimar` (poll door): picked or typed, a mention made one queued row; no knock; `/wake`'s system line woke nothing.
 - Routes with the agent's own key: `agent-key-trial.md`; a real knock: `agent-door-knock-trial.md`; how an agent shows: `agent-shown.md`.

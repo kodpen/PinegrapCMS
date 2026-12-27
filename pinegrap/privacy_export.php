@@ -187,7 +187,8 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                         </tbody>
                     </table>
                 </div>' : '') . (!empty($privacy_export_document['own_notes']) ? '
-                <div class="card-body small fg-secondary">' . h($privacy_export_document['own_notes']) . '</div>' : '') . (!empty($privacy_export_document['closed_conversations']) ? '
+                <div class="card-body small fg-secondary">' . h($privacy_export_document['own_notes']) . '</div>' : '') . (!empty($privacy_export_document['own_memory']) ? '
+                <div class="card-body small fg-secondary">' . h($privacy_export_document['own_memory']) . '</div>' : '') . (!empty($privacy_export_document['closed_conversations']) ? '
                 <div class="card-body small fg-secondary">' . h($privacy_export_document['closed_conversations']) . '</div>' : '') . $privacy_export_empty . '
             </div>';
 

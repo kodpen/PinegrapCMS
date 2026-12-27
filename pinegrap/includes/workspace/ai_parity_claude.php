@@ -251,6 +251,7 @@ function ws_ai_parity_off_mcp()
         'translations.jobs.*'                         => 'api/api-mcp-no-tool-routes',
         'workspace.claude.*'                          => 'api/api-mcp-no-tool-routes',
         'workspace.agent_requests.*'                  => 'api/mcp-agent-own-tools',
+        'workspace.agent_door.set'                    => 'api/mcp-agent-own-tools',
         'workspace.agent_wake.*'                      => 'api/mcp-agent-own-tools',
         'workspace.agent_report.*'                    => 'api/mcp-agent-own-tools',
         'workspace.channels.agents.wake'              => 'api/workspace-channel-agent-wake-api',

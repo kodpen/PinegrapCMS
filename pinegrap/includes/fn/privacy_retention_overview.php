@@ -26,6 +26,10 @@ if (!defined('PG_RECYCLE_DAYS_DEFAULT')) {
     define('PG_RECYCLE_DAYS_MAX', 365);
 }
 
+// The days a memory record stays after its expiry date (ws_memory_sweep(),
+// which the Workspace loads).
+define('PG_PRIVACY_MEMORY_DAYS', 30);
+
 /**
  * The Recycle Bin's days as the bins apply them: the stored figure, 30 when
  * none is set. Pure.
@@ -111,7 +115,8 @@ function pg_privacy_overview_queue_days()
  * @param array $facts audit_years (int, null: no column yet), consent_years,
  *                     waf_days, waf_rows, api_days, booking_days (int, null:
  *                     no bookings), whatsapp_years (int, null: no WhatsApp
- *                     inbox), rules (pg_privacy_rules_normalise()),
+ *                     inbox), memory_days (int, null: no assistant
+ *                     memory), rules (pg_privacy_rules_normalise()),
  *                     present (pg_privacy_rules_present()), journey_months
  *                     (int, null: no journeys), queue_days (place id =>
  *                     days), bin_days (int, null: the reader has the field)
@@ -169,6 +174,12 @@ function pg_privacy_retention_overview(array $facts)
     if (isset($facts['whatsapp_years'])) {
         $years = (int) $facts['whatsapp_years'];
         $rows[] = $row('whatsapp', lang('WhatsApp messages received'), lang(array('string' => 'Kept {var:1} year{suffix:1} after they arrived: a fixed period', 'vars' => $years, 'suffix' => array(($years === 1) ? '' : 's'))), 'bi-whatsapp', 'pg-tone-teal');
+    }
+
+    // Each record has its own expiry date or none, set where it is written.
+    if (isset($facts['memory_days'])) {
+        $days = (int) $facts['memory_days'];
+        $rows[] = $row('memory', lang('Assistant memory'), lang(array('string' => 'Kept until deleted; a record with an expiry date goes {var:1} day{suffix:1} after it. A person\'s own goes with their account', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's'))), 'bi-journal-bookmark', 'pg-tone-violet');
     }
 
     // The Privacy centre's rules: a rule runs only while on, with a period

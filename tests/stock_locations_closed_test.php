@@ -352,7 +352,11 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		'the reader every sale counts with gives none at a closed location');
 
 	// Who counts units for sale at a location reads them there.
-	foreach (array('includes/local_sale.php', 'includes/fn/ecommerce.php', 'includes/fn/bundles.php', 'includes/fn/stock_holds.php') as $relative) {
+	pg_assert_contains('pg_stock_closed_ids(pg_stock_locations())', stock_closed_test_function('includes/fn/stock_sales.php', 'pg_stock_quantities_at'),
+		'the reader of a list too');
+	pg_assert_contains('pg_stock_quantities_at(', stock_closed_test_source('includes/local_sale.php'), 'the counter sale');
+
+	foreach (array('includes/fn/ecommerce.php', 'includes/fn/bundles.php', 'includes/fn/stock_holds.php') as $relative) {
 		pg_assert_contains('pg_stock_quantity_at(', stock_closed_test_source($relative), $relative);
 	}
 
