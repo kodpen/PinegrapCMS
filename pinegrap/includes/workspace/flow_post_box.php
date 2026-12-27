@@ -891,6 +891,11 @@ function ws_step_post_box_call($step, $run, $node)
     ));
     $values = !empty($reply['ok']) ? ws_step_post_box_parse($ready['home']['__fields'], (string) $reply['text']) : null;
 
+    // The same request can only be refused again: the box fails at once.
+    if (!empty($reply['refused'])) {
+        return ws_step_post_box_claim($step) && $end(false, ws_step_ai_unread($reply), array(), null);
+    }
+
     if ($values === null) {
         return ws_step_ai_ask_later($step, $asked, ws_step_ai_unread($reply));
     }

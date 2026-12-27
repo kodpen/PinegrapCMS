@@ -272,11 +272,11 @@ function ws_ai_parity_writes()
         ),
         'memory' => array(
             'workspace.memory.create'         => 'propose_change:memory',
-            'workspace.memory.general.create' => 'owed:an entry of the general memory written, or a channel\'s entry moved there',
-            'workspace.memory.mine.create'    => 'owed:an entry of the person\'s own memory written',
-            'workspace.memory.move_general'   => 'owed:an entry of the general memory written, or a channel\'s entry moved there',
-            'workspace.memory.update'         => 'owed:a memory entry corrected or deleted',
-            'workspace.memory.delete'         => 'owed:a memory entry corrected or deleted',
+            'workspace.memory.general.create' => 'remember',
+            'workspace.memory.mine.create'    => 'remember',
+            'workspace.memory.move_general'   => 'owed:a channel\'s entry of the memory moved to the general one',
+            'workspace.memory.update'         => 'correct_memory',
+            'workspace.memory.delete'         => 'forget_memory',
         ),
         'feedback' => array(
             'workspace.claude.requests.feedback' => 'draft_feedback',

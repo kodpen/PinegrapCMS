@@ -54,7 +54,10 @@ function test_design_template_booking_shipped_templates()
 		if ($places) {
 			$placing++;
 			pg_assert_true(count(pg_design_template_booking($tpl)['services']) > 0, $id . ': sample services are read');
-			pg_assert_true(count(pg_design_template_booking($tpl)['hours']) > 0, $id . ': weekly hours are read');
+			$booking = pg_design_template_booking($tpl);
+			foreach ($booking['services'] as $service) {
+				pg_assert_true(($service['hours'] ? $service['hours'] : $booking['hours']) !== array(), $id . ': ' . $service['name'] . ' has weekly hours');
+			}
 		}
 	}
 	pg_assert_same(27, $placing, 'twenty-seven templates place the booking widget');
@@ -97,11 +100,11 @@ function test_design_template_booking_reader()
 {
 	$booking = pg_design_template_booking(design_template_booking_test_tpl());
 	pg_assert_same(array(
-		array('name' => 'Haircut', 'minutes' => 45, 'price' => 3500),
-		array('name' => 'Manicure', 'minutes' => 30, 'price' => 0),
+		array('name' => 'Haircut', 'minutes' => 45, 'price' => 3500, 'needs' => array(), 'hours' => array()),
+		array('name' => 'Manicure', 'minutes' => 30, 'price' => 0, 'needs' => array(), 'hours' => array()),
 	), $booking['services'], 'the services as written');
 	pg_assert_same(array(2, 6), array_keys($booking['hours']), 'the working days');
-	pg_assert_same(array('services' => array(), 'hours' => array()), pg_design_template_booking(array('booking' => array('services' => array()))), 'a wrong key gives nothing');
+	pg_assert_same(array('resources' => array(), 'services' => array(), 'hours' => array()), pg_design_template_booking(array('booking' => array('services' => array()))), 'a wrong key gives nothing');
 }
 
 function test_design_template_booking_items_and_setup()
@@ -111,12 +114,58 @@ function test_design_template_booking_items_and_setup()
 	pg_assert_same('booking', $items[0]['setup'], 'its set-up');
 	pg_assert_same('Haircut', $items[0]['label'], 'the service\'s name');
 	pg_assert_same('staff', $items[2]['key'], 'the staff member last');
-	pg_assert_same(array(), pg_design_template_booking_items(array('services' => array(), 'hours' => array())), 'nothing to make');
+	pg_assert_same(array(), pg_design_template_booking_items(array('resources' => array(), 'services' => array(), 'hours' => array())), 'nothing to make');
 
 	$setups = pg_design_template_publish_setups();
 	pg_assert_same(array('features', 'booking', 'booking_mail', 'events'), array_keys($setups), 'bookings and their e-mail after the features, then the events');
 	pg_assert_same('', pg_design_template_publish_note(array()), 'no item, no note');
 	pg_assert_same($setups['booking']['note'], pg_design_template_publish_note($items), 'the bookings\' note');
+}
+
+// A house whose desks take the bookings: a room, desks and, with $staffed, a
+// service of a staff member beside them.
+function design_template_booking_test_house($staffed = false, $change = array())
+{
+	$week = array(1 => array(array('08:00', '18:00')));
+	$booking = array(
+		'resources' => array('room' => array('name' => 'Room'), 'desk' => array('name' => 'Desk', 'count' => 3)),
+		'services'  => array(
+			array('name' => 'Room', 'minutes' => 60, 'price' => 100, 'needs' => array('room'), 'hours' => $week),
+			array('name' => 'Day desk', 'minutes' => 480, 'price' => 200, 'needs' => array('desk'), 'hours' => $week),
+		),
+	);
+
+	if ($staffed) {
+		$booking['services'][] = array('name' => 'Tour', 'minutes' => 30, 'price' => 0);
+		$booking['staff'] = array('hours' => $week);
+	}
+
+	return array('name' => 'House', 'booking' => array_replace_recursive($booking, $change));
+}
+
+function test_design_template_booking_rooms_and_desks()
+{
+	pg_assert_same(array(), pg_design_template_booking_problems(design_template_booking_test_house()), 'no staff member needed');
+	pg_assert_same(array(), pg_design_template_booking_problems(design_template_booking_test_house(true)), 'staff for the one without hours');
+
+	$problems = function ($staffed, $change) {
+		return pg_design_template_booking_problems(design_template_booking_test_house($staffed, $change));
+	};
+	pg_assert_same(array('staff take no service'), $problems(false, array('staff' => array('hours' => array(1 => array(array('08:00', '18:00')))))));
+	pg_assert_same(array('service 0 needs is not a list of resource keys', 'service 0 has hours of its own and needs nothing', 'resource room is needed by no service'),
+		$problems(false, array('services' => array(0 => array('needs' => array('hall'))))));
+	pg_assert_same(array('service 1 hours change when cleaned'), $problems(false, array('services' => array(1 => array('hours' => array(1 => array(array('18:00', '08:00'))))))));
+	pg_assert_same(array('resource desk count is not an integer of 1 to 100'), $problems(false, array('resources' => array('desk' => array('count' => 101)))));
+	pg_assert_same(array('resource hall is needed by no service'), $problems(false, array('resources' => array('hall' => array('name' => 'Hall')))));
+
+	$items = pg_design_template_booking_items(pg_design_template_booking(design_template_booking_test_house()));
+	pg_assert_same(array('service-0', 'service-1', 'resources'), array_column($items, 'key'), 'no staff line');
+	pg_assert_same('Room, Desk × 3', $items[2]['line'], 'what is made');
+	$items = pg_design_template_booking_items(pg_design_template_booking(design_template_booking_test_house(true)));
+	pg_assert_same('staff', $items[4]['key'], 'the staff line of a service that needs one');
+
+	$alone = pg_design_template_booking(design_template_booking_test_house());
+	pg_assert_same($alone, pg_design_template_booking_staff_hours($alone, '{"2":[["09:00","17:00"]]}'), 'the publisher\'s own hours bring no staff line');
 }
 
 // A publisher who is already staff with weekly hours keeps them, so the

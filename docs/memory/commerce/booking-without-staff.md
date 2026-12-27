@@ -22,6 +22,7 @@ module: bookings, booking_resource_take
 
 ## What do the readers say?
 - Panel, API and Workspace name it "No staff member" (`pg_booking_agenda_takers()`, `pg_booking_agenda_staff_label()`), with `staff_id` 0.
+- The agenda's Staff filter has "No staff member" (`?staff=-1`, `PG_BOOKING_AGENDA_UNSTAFFED`) once such a service or booking exists, for a viewer who sees everybody's.
 - The customer's mails, texts, manage page and calendar file leave the line or "with …" out.
 - The bell and the notice mail go to those who manage bookings. A viewer who reaches only their own bookings does not see it.
 

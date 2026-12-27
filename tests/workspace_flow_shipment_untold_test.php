@@ -60,6 +60,7 @@ function test_workspace_flow_shipment_untold_leaves_the_webhook_as_it_was()
 			. ' class log { public static $seen = array(); }'
 			. ' function ws_events_hushed($event) { return false; }'
 			. ' function ws_direct_event_quiet($event, $data) { return false; }'
+			. ' function pg_event_order_follow($event, array $data) { return $data; }'
 			. ' function pg_event_record($event, $data) { log::$seen[] = array("kept", $data); }'
 			. ' function pg_announce_listeners($event, $data) { log::$seen[] = array("listeners", $data); }'
 			. ' function api_webhook_enqueue($event, $data, $recorded) { log::$seen[] = array("webhook", $data); return 1; }'

@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
 
 /** Seconds in which the same tickets asked again are the same press. */
 const PG_EVENT_TICKET_REPEAT_SECONDS = 10;
@@ -401,7 +402,7 @@ function pg_event_ticket_form_html(array $rows, $spots, array $values, array $fo
         return $html;
     }
 
-    return '<form action="' . h($form['action']) . '" method="post" class="pg-ticket-form" style="margin:0">'
+    return '<form action="' . h($form['action']) . '" method="post" class="pg-ticket-form" style="margin:0"' . pg_form_values_mark('cart') . '>'
         . $form['token']
         . '<input type="hidden" name="send_to" value="' . h($form['send_to']) . '">'
         . '<input type="hidden" name="page_id" value="' . (int) $form['page_id'] . '">'

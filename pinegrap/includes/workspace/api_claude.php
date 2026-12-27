@@ -330,10 +330,10 @@ function ws_claude_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Give a request up',
-            'description' => 'Closes the request as not done, writes the reason under it for the person who asked and takes the eye back.',
+            'description' => 'Closes the request as not done, writes the reason under it for the person who asked and takes the eye back. The reason is read whole, as an answer is: say what stopped you and what the person can do instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'required' => true),
+                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true),
             ),
         ),
 
@@ -826,6 +826,7 @@ function ws_api_request_files($message, $group = null)
  */
 function ws_api_claude_request_present($viewer, $row, $place = null, $read = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $place = $place ? $place : ws_request_place($row);
 
@@ -954,7 +955,7 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
         'reply_message_id' => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
         // Closed without text (no_answer): answered with no reply.
         'no_answer'        => function_exists('ws_agent_request_no_answer') && ws_agent_request_no_answer($row),
-        'error'            => (string) $row['error'],
+        'error'            => ws_fail_said($row),
         'created_at'       => api_time($row['created_at']),
         'claimed_at'       => ((int) $row['claimed_at'] > 0) ? api_time($row['claimed_at']) : null,
         // An agent's last progress note while it holds the request
@@ -1357,8 +1358,9 @@ function ws_api_claude_record($params)
     $record_id = (int) $params['record_id'];
     $types = ws_change_types();
 
-    // A person's own plan answers no application's key, whoever asked.
-    if (!isset($types[$type]) || ($type === 'own_plan')) {
+    // A person's own plan answers no application's key, whoever asked; a
+    // record of the memory has a route of its own.
+    if (!isset($types[$type]) || ($type === 'own_plan') || ($type === 'memory_record')) {
         api_fail_not_found(lang('Record'));
     }
 
@@ -2876,6 +2878,12 @@ function ws_api_claude_answer($params)
         ws_api_claude_close_unanswered($viewer, $row);
     }
 
+    // Its writes of the memory, laid on the memories the request reads.
+    if (!empty($params['changes'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+        $params['changes'] = ws_memory_records_of_claude($row, $params['changes']);
+    }
+
     // Asked from the Visual Page Editor: the words go on the request, where
     // the editor shows them beside the page proposals made with
     // POST /design/pages/{id}/proposals and this request's id. Its tasks and
@@ -3176,7 +3184,8 @@ function ws_api_claude_fail($params)
         });
     }
 
-    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reason = ws_fail_links_said($row, (string) $params['reason']);
 
     // A flow job shows its failure on its work card, not in the channel.
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -3200,7 +3209,7 @@ function ws_api_claude_fail($params)
 
     // Closed before the reason is written: a second fail, or one racing an
     // answer, a person's Cancel, the day's expiry or a clear, writes no line.
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+    db("UPDATE ws_ai_requests SET status = 'failed', " . ws_fail_columns($reason) . ", reply_message_id = 0,
             answered_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 

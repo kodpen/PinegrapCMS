@@ -15,7 +15,10 @@
  *     answer is a 503), 'refused' (a 400 in the service's words), 'no id'
  *     (a success that names no invoice), 'submit lost' (as lost, the
  *     hand-over and the status question after it alone), 'submit refused',
- *     'login' (the session is refused)
+ *     'login' (the session is refused), 'submit died' (GİB has the document
+ *     and the request ends inside the hand-over: nothing after it runs)
+ *   array('service', 'send' | 'submit', confirmed?)   the function itself, as
+ *     the invoice list and the order's steps call it
  *   array('sql', statement)
  *
  * @author      Erdal Güral (Kodpen)
@@ -174,6 +177,11 @@ function erp_edoc_isbasi_request($method, $path, $body = null, $context = array(
 	} elseif ($submit) {
 		parse_str((string) parse_url($path, PHP_URL_QUERY), $query);
 		$held[$query['invoiceId']] = 1;
+
+		if ($fault === 'submit died') {
+			throw new Edoc_Api_Answer(array('status' => 0, 'code' => 'died', 'message' => (string) db_value('SELECT edoc_error FROM erp_invoices')));
+		}
+
 		$answer = $on(400, array('isError' => true, 'message' => 'İşlendi', 'code' => 400, 'data' => null));
 	} else {
 		$id = basename($path);
@@ -226,6 +234,12 @@ foreach ($case['steps'] as $step) {
 		$fault = $step[1];
 	} elseif ($step[0] === 'sql') {
 		db_q($step[1]);
+	} elseif ($step[0] === 'service') {
+		if (!empty($step[2])) {
+			erp_edoc_invoice_unclear_confirm(1);
+		}
+
+		$answer = call_user_func('erp_edoc_invoice_' . $step[1], 1, 3);
 	} else {
 		$dry = !empty($step[2]);
 

@@ -274,6 +274,7 @@ if ($request !== null) {
             $liveform->add_notice(lang('The instance of the repeating event has been unremoved.'));
 
             if ($put_back) {
+                pg_page_cache_mark_dirty();
                 pg_calendar_event_back_forget($calendar_event_id, $recurrence_number);
                 $notify_reserved = is_string($_POST['notify_reserved'] ?? null) && ($_POST['notify_reserved'] === '1');
                 pg_calendar_event_notice_show($liveform, pg_calendar_event_back_words(

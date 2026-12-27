@@ -2390,7 +2390,7 @@ Work through the queue:
           provider), waybill (a paper delivery note; address_id where it ships
           to several), unbill (cancels the invoice of a cancelled order),
           return_inv (returns what is left of a cancelled or fully refunded
-          one's). No e-Delivery Note is sent: propose the paper one. label
+          one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
           the service may charge for it.
@@ -2657,6 +2657,7 @@ function ws_claude_js_strings()
         'claude_draft_opened'   => lang('The task was opened.'),
         'claude_changes'        => lang('Changes Claude proposes'),
         'proposal_changes'      => ws_js_template('Changes {var:1} proposes', 1),
+        'proposal_drafts'       => ws_js_template('Tasks {var:1} proposes', 1),
         // The OAuth client a person's message was written through.
         'via_badge'             => ws_js_template('via {var:1}', 1),
         'change_apply'          => lang('Apply'),

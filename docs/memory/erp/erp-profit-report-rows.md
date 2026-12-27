@@ -8,7 +8,7 @@ description: ERP profit and loss rows: the Excel workbook's first sheet says eve
 - Rows drawn small on the screen (Gift cards sold, the parts of Goods lost and Goods sent again, the expense categories) and the estimated part of the cost start with four spaces: they open the row above, outside the sum. The margins are the third column.
 - Only in the workbook: the period's dates, the counts of lines without a cost at the end, By month's columns of those two when empty.
 - Gift cards sold is `pg_gift_card_sales_between()` for the report's days, as on the screen; a refund does not lower it.
-- Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss.
+- Print is the screen. `GET /erp/reports/profit` (MCP too) gives named figures, none for gift cards sold; the accountant pack has no profit and loss. Its `sort` ranks the products before `limit`.
 
 ## What does a unit refunded before sending cost?
 - Nothing, on an order without an invoice (#20748): `erp_profit_order_lines()` gives the quantity less `unsent` of `erp_order_profit_with_unsent()`, the reader of the order's Profit card and Profitability. The refund still comes off all lines by their share. By product counts the units left.

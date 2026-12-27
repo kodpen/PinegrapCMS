@@ -800,6 +800,7 @@
     "Goods of your order #{var:1} are sent to you again": "#{var:1} numaralı siparişinizdeki ürünler size yeniden gönderiliyor",
     "Goods received": "Teslim alınanlar",
     "Goods received back": "Ürünler geri alındı",
+    "Goods returned from order {var:1}, exchanged in order {var:2}": "{var:1} numaralı siparişten iade edilen ve {var:2} numaralı siparişle değiştirilen ürünler",
     "Goods sent again": "Yeniden gönderilen ürünler",
     "Goods sent again at no price, so the order is not waiting for an invoice; its parcel goes with a delivery note.": "Ürünler bedelsiz yeniden gönderildi, bu yüzden sipariş fatura beklemiyor; kargosu irsaliyeyle gider.",
     "Goods sent again this month": "Bu ay yeniden gönderilen ürünler",

@@ -180,7 +180,7 @@ function ws_people($ids)
 	return array_fill_keys(array_map('intval', (array) $ids), array('name' => 'Ada', 'title' => ''));
 }
 
-foreach (array('access', 'frame', 'groups', 'customer', 'refs', 'render', 'commands', 'channel_icons', 'agent_channel', 'app_handles', 'mcp', 'direct', 'assistant_talk',
+foreach (array('access', 'frame', 'groups', 'customer', 'refs', 'render', 'commands', 'channel_icons', 'agent_channel', 'app_handles', 'mcp', 'direct', 'assistant_talk', 'assistant_talk_screen',
 	'messages', 'message_refs', 'threads', 'approvals', 'palette', 'search_words', 'timeline', 'voice', 'ai_plan_kinds', 'change_names', 'change_scopes') as $file) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 }
