@@ -129,6 +129,7 @@ function test_workspace_outside_texts_a_task_read_outside()
 		class S { public static $home = 0, $cards = array(), $guest = array(), $shared = array(), $board = array(); }
 		function db_value($sql) { return S::$home; }
 		function db_values($sql) { return S::$cards; }
+		function ws_task_live_sql() { return "1 = 1"; }
 		function ws_channel($id) { return array("id" => $id); }
 		function ws_channel_is_guest($channel) { return in_array($channel["id"], S::$guest, true); }
 		function ws_channel_share_open($channel) { return in_array($channel["id"], S::$shared, true); }

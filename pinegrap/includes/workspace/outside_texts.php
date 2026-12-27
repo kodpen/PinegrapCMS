@@ -169,7 +169,7 @@ function ws_outside_texts_task_read($change)
         return (int) (((array) ($given[$name] ?? array(0)))[0] ?? 0);
     };
     $task_id = ((string) $change['type'] === 'task_file') ? $first('task_id') : (int) ($change['record_id'] ?? 0);
-    $channel_id = ($task_id > 0) ? (int) db_value("SELECT channel_id FROM ws_tasks WHERE id = '" . $task_id . "'") : $first('channel_id');
+    $channel_id = ($task_id > 0) ? (int) db_value("SELECT channel_id FROM ws_tasks WHERE id = '" . $task_id . "' AND " . ws_task_live_sql()) : $first('channel_id');
     $rooms = array($channel_id);
 
     if (((string) $change['type'] === 'task') && ($task_id > 0)) {
