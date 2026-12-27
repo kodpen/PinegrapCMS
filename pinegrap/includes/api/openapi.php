@@ -584,6 +584,7 @@ function api_openapi_tag_sentences()
         'Product_attributes' => 'Product attributes, such as size or colour, and their options.',
         'Orders'             => 'Orders: read them, change their status, ship them, print their documents and record what was paid.',
         'Returns'            => 'Return requests of orders: read them and decide them.',
+        'Withdrawals'        => 'Buyers\' statements of withdrawal from an order: read, record and answer them.',
         'Shipments'          => 'Parcels on their way: the delivery problems found on them.',
         'Pick_waves'         => 'Pick waves: the orders picked together and their pick list in shelf order.',
         'Feedback'           => 'Satisfaction surveys: the answers customers gave and the figures of the survey results.',
