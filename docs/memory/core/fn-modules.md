@@ -1206,7 +1206,7 @@ description: Generated from the module field of the memory files: each includes/
 - `support_requests`: [[account-speaks-for-proven-address]], [[help-centre-grows-hunt]], [[support-request-follows-address]], [[support-request-page]], [[support-requests-address-not-proven]], [[support-requests-hunt]]
 - `svg_sanitize`: [[image-editor-svg-rule-ranks]], [[image-editor-svg-sanitize]], [[svg-sanitizer-drawings-kept]], [[svg-sanitizer-hunt]]
 - `system_info`: [[system-info-page]]
-- `system_status`: [[dashboard-v2-status-later]], [[integrity-beta-build-update]], [[refused-form-reason]], [[system-status-hunt]], [[system-status-webhooks-tile]]
+- `system_status`: [[dashboard-v2-status-later]], [[integrity-beta-build-update]], [[refused-form-reason]], [[site-keeper-summary]], [[system-status-hunt]], [[system-status-webhooks-tile]]
 - `tag_cloud_products`: [[search-page-cloud-follows-group]], [[search-page-group-one-rule]]
 - `tax_eu_rates`: [[product-tax-class]], [[tax-eu-standard-rate]], [[tax-line-rate-renewal-import]]
 - `tax_exemption`: [[contact-card-tax-exemptions]], [[contact-tax-exemptions-table]], [[counter-sale-tax-exempt]], [[tax-exemption-checkout]]
