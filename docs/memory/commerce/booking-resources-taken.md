@@ -5,7 +5,7 @@ module: booking_resources, booking_resource_take
 ---
 
 ## How does a booking take its room and device?
-- `includes/fn/booking_resource_take.php`: `pg_booking_resource_claim()` locks and picks, the caller writes the booking, `pg_booking_resource_settle()` writes or undoes the uses and gives the locks back. All inside the staff member's lock.
+- `includes/fn/booking_resource_take.php`: `pg_booking_resource_claim()` locks and picks, the caller writes the booking, `pg_booking_resource_settle()` writes or undoes the uses and gives the locks back. All inside the staff member's lock; a service nobody takes has none, and the claim alone refuses its overlap ([[booking-without-staff]]).
 - The doors call no part of it: it sits in `pg_booking_insert()`, `pg_booking_confirm()`, `pg_booking_manage_move()`, `pg_booking_move_write()`, `pg_booking_agenda_status_write()`, `pg_booking_pay_keep_hold()`, `pg_booking_deposit_mark_paid()`. A new writer of `start_at`, `slot_at` or a live status goes through one of them.
 - None free is the answer `taken`, in the words of a taken start; staff are refused too, as an overlap of the staff member is.
 

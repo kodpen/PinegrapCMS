@@ -639,15 +639,14 @@ function test_widget_lists_hooks()
 	pg_assert_contains('pg_sw_list_is_sourced($child)', $body, 'the ghost marks skip lists');
 }
 
-// functions.php loads the module after the cart widgets, and the pass runs
+// functions.php loads the module for every page, and the pass runs
 // the lists between the positions and the conditions, having taken what
 // was published before anything can return.
 function test_widget_lists_wiring()
 {
 	$functions = (string)file_get_contents(PG_FUNCTIONS_DIR . '/functions.php');
-	$cart  = strpos($functions, "/includes/fn/widgets_cart.php');");
 	$lists = strpos($functions, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists.php');");
-	pg_assert_true($cart !== false && $lists !== false && $lists > $cart, 'required after widgets_cart.php');
+	pg_assert_true($lists !== false, 'required by functions.php');
 
 	$fn    = new ReflectionFunction('pg_sw_finish_widget_html');
 	$lines = file($fn->getFileName());

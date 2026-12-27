@@ -270,15 +270,10 @@ function pg_booking_pay_pending_forget()
  */
 function pg_booking_pay_keep_hold($booking_id, $now)
 {
-    $staff_id = (int) db_value("SELECT staff_id FROM bookings WHERE id = '" . (int) $booking_id . "' LIMIT 1");
+    $staff_id = db_value("SELECT staff_id FROM bookings WHERE id = '" . (int) $booking_id . "' LIMIT 1");
 
-    if ($staff_id <= 0) {
-        return false;
-    }
-
-    $lock = pg_booking_lock_name($staff_id);
-
-    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+    // 0 is a booking no staff member takes, no value one that is gone.
+    if (!is_numeric($staff_id) || !pg_booking_staff_lock($staff_id)) {
         return false;
     }
 
@@ -292,21 +287,21 @@ function pg_booking_pay_keep_hold($booking_id, $now)
         $until = (int) $now + (max(1, (int) $policy['hold_minutes']) * 60);
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
 
-        $kept = pg_booking_row_write($booking_id, function ($and) use ($booking_id, $until, $now) {
-            $result = db_q("UPDATE bookings SET hold_until = ?, updated_at = ? WHERE id = ? AND status = 'held'" . $and,
+        $kept = pg_booking_row_write($booking_id, function ($and, $lane = '') use ($booking_id, $until, $now) {
+            $result = db_q("UPDATE bookings SET hold_until = ?, updated_at = ?" . $lane . " WHERE id = ? AND status = 'held'" . $and,
                 array($until, (int) $now, (int) $booking_id));
 
             // A repeat in the same second changes no value, so MySQL counts no
             // changed row: the row is read back then.
             return ($result && ((mysqli_affected_rows(db::$con) === 1)
                 || ((int) db_value("SELECT COUNT(*) FROM bookings WHERE id = '" . (int) $booking_id . "' AND status = 'held' AND hold_until = '" . $until . "'") === 1))) ? 'ok' : 'changed';
-        }, function ($write) use ($booking_id, $row, $now) {
+        }, function ($write) use ($booking_id, $row, $staff_id, $now) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
-            return pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, (int) $row['hold_until'] >= (int) $now), $write);
+            return pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, (int) $row['hold_until'] >= (int) $now), $staff_id, $write);
         }) === 'ok';
     }
 
-    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    pg_booking_staff_unlock($staff_id);
 
     return $kept;
 }

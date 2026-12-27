@@ -92,7 +92,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 // The shop's one tax zone: Texas, which its own address is in.
 function get_tax_rate_for_address($country, $state) { return (($country === 'US') && in_array($state, array('TX', ''), true)) ? '8.250' : false; }
 
-foreach (array('tax_inside', 'cart_tax_inside', 'ecommerce', 'order_completion', 'tax_eu_rates', 'tax_shop_rate', 'order_currency', 'currency_rates', 'markets', 'market_prices',
+foreach (array('widget_load', 'tax_inside', 'cart_tax_inside', 'ecommerce', 'order_completion', 'tax_eu_rates', 'tax_shop_rate', 'order_currency', 'currency_rates', 'markets', 'market_prices',
 	'markets_site', 'market_cart', 'charges_untaxed', 'vat_checkout', 'tax_exemption', 'widgets_express_order', 'shipping', 'widgets_cart') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }

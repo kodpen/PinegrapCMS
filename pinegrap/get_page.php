@@ -2752,6 +2752,22 @@ else
 	// if the toolbar should be outputted, then output it
 	if ($toolbar == true)
 	{
+		// A page without a style is an empty answer: whoever may edit it reads
+		// why, and where the style is chosen. Before the toolbar, which goes
+		// into the document this one brings.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_no_design.php');
+		$content = pg_page_no_design_inject($content, array(
+			'page_id' => (int) $page_id,
+			'page_folder' => (int) $folder_id,
+			'title' => (trim((string) $page_title) !== '') ? $page_title : $page_name,
+		), array(
+			'toolbar' => $toolbar,
+			'edit_access' => $edit_access,
+			'email' => $email_mode,
+			'style_id' => STYLE_ID,
+			'role' => $user['role'],
+		));
+
 		$output_mobile_border_constraint = '';
 		// if the device type is mobile then output mobile border constraint
 		if ($device_type == 'mobile')

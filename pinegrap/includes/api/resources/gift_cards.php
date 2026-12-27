@@ -21,6 +21,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 
 function api_gift_card_date($value) {
 
@@ -64,6 +65,7 @@ function api_gift_card_present($row) {
 		'notes'           => (string)$row['notes'],
 		// Set when the card was bought in an order.
 		'order_id'        => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
+		'order_number'    => api_record_number($row['order_number'] ?? '', 'orders:read'),
 		'from_name'       => ((string)$row['from_name'] !== '') ? (string)$row['from_name'] : null,
 		'recipient_email' => ((string)$row['recipient_email_address'] !== '') ? (string)$row['recipient_email_address'] : null,
 		'message'         => ((string)$row['message'] !== '') ? (string)$row['message'] : null,
@@ -87,6 +89,7 @@ function api_gift_card_schema() {
 		'expires_on'      => 'date?',
 		'notes'           => 'string',
 		'order_id'        => 'integer?',
+		'order_number'    => 'string?',
 		'from_name'       => 'string?',
 		'recipient_email' => 'string?',
 		'message'         => 'string?',
@@ -105,6 +108,7 @@ function api_gift_card_redemption_present($row) {
 
 	return array(
 		'order_id'    => (int)$row['order_id'],
+		'order_number' => api_record_number($row['order_number'] ?? '', 'orders:read'),
 		// What the card gave, in base like its balances (the order's own
 		// amount is in its charged currency).
 		'amount'      => api_money(pg_order_card_amount_in_base($row['amount'], $row)),
@@ -119,6 +123,7 @@ function api_gift_card_redemption_schema() {
 
 	return array(
 		'order_id'    => 'integer',
+		'order_number' => 'string?',
 		'amount'      => 'integer',
 		'old_balance' => 'integer',
 		'new_balance' => 'integer',
@@ -157,12 +162,12 @@ function api_gift_card_answer($id, $status = 200) {
 
 	$row = api_gift_card_load_or_fail($id);
 
-	$out = api_gift_card_present($row);
+	$out = api_gift_card_present(api_rows_numbered(array($row))[0]);
 
 	$out['redemptions'] = array();
 
 	foreach (api_rows("SELECT applied_gift_cards.order_id, applied_gift_cards.amount, applied_gift_cards.old_balance,
-			applied_gift_cards.new_balance, orders.order_date" . pg_order_card_rate_select_sql() . "
+			applied_gift_cards.new_balance, orders.order_number, orders.order_date" . pg_order_card_rate_select_sql() . "
 		FROM applied_gift_cards
 		LEFT JOIN orders ON orders.id = applied_gift_cards.order_id
 		WHERE applied_gift_cards.gift_card_id = '" . (int)$row['id'] . "'
@@ -267,7 +272,7 @@ function api_gift_cards_list($params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (api_rows_numbered($rows) as $row) {
 
 		$out[] = api_gift_card_present($row);
 

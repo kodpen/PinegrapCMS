@@ -152,22 +152,6 @@ function pg_op_stamp_method_classes(&$tree, $flags)
     _pg_op_stamp_method_node($tree, !empty($flags['has_surcharge']));
 }
 
-// The text bindings (tokens) and control names in a node's subtree.
-function _pg_op_subtree_marks($node)
-{
-    $marks = array('tokens' => array(), 'controls' => array());
-    if (!is_array($node)) return $marks;
-    if (!empty($node['props']['_bindings']['text'])) $marks['tokens'][(string)$node['props']['_bindings']['text']] = true;
-    $name = _pg_member_control_name($node);
-    if ($name !== '') $marks['controls'][$name] = true;
-    foreach ((array)($node['children'] ?? array()) as $child) {
-        $sub = _pg_op_subtree_marks($child);
-        $marks['tokens'] += $sub['tokens'];
-        $marks['controls'] += $sub['controls'];
-    }
-    return $marks;
-}
-
 // Add one class to a node's cssClass, once.
 function _pg_op_add_class(&$node, $class)
 {
@@ -748,14 +732,6 @@ function _pg_op_payment_periods_html($periods)
         . '<th class="text-end">' . h(lang('Total')) . '</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
 }
 
-// A price get_order_preview() wrote as HTML (prepare_price_for_output()'s
-// nowrap span) as the text a list row carries: the pass escapes row values
-// once, so the markup and the entity are taken off here.
-function _pg_op_price_text($html)
-{
-    return html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-}
-
 /**
  * The rows of the order preview's lists (widgets_lists_checkout.php), as
  * pg_sw_list_publish('checkout') files them, from get_order_preview()'s
@@ -1027,6 +1003,8 @@ function _pg_op_page_settings($page_id, $cfg)
 // order_receipt_email_page_id.
 function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('cart');
+    pg_widget_load('express_order');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -1096,7 +1074,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
         });
     }
 
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     $links = array(
         '__billing_update_url'     => (string)$d['billing_update_url'],
         '__terms_url'              => (string)$d['terms_url'],
@@ -1106,7 +1084,7 @@ function _render_system_widget_order_preview($tree_json, $widget_id, $cfg = arra
     _pg_member_drop_empty_links($tree, $links);
 
     $installments = '';
-    if ($op_flags['pays_by_card'] && function_exists('_eo_render_installment_box')) {
+    if ($op_flags['pays_by_card']) {
         $installments = _eo_render_installment_box($form);
     }
     pg_cf_apply_section_bindings($tree, array(

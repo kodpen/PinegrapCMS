@@ -57,7 +57,7 @@ function ws_ai_money_names()
         'unallocated', 'held_deposit', 'own_debt', 'deposit_left', 'cash_rounding', 'net_amount', 'tax_amount', 'total_amount', 'net_base', 'tax_base',
         'total_base', 'unit_cost', 'cost_total', 'dead_value', 'difference_value',
         // Reports.
-        'base_total', 'net_sales', 'base_net_sales', 'gift_cards_sold', 'order_total', 'revenue', 'first_value', 'returning_value',
+        'base_total', 'net_sales', 'base_net_sales', 'gift_cards_sold', 'return_paid', 'returned_goods', 'order_total', 'revenue', 'first_value', 'returning_value',
         'cost', 'cost_product', 'cost_payment', 'cost_marketplace', 'cost_shipping', 'cost_other', 'net', 'profit', 'average_price',
         'target_price', 'on_behalf_invoiced', 'in', 'out', 'cash', 'opening', 'closing', 'exchange_difference', 'today_in', 'today_out', 'today_net',
         'current', 'd1_30', 'd31_60', 'd61_90', 'd90p', 'overdue', 'due_soon', 'sales', 'order_sales', 'returns', 'cogs', 'cogs_estimated',

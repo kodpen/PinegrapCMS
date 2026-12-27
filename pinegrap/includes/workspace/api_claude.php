@@ -667,6 +667,69 @@ function ws_api_is_claude()
 }
 
 /**
+ * The owner of Claude's application as the reader of one general read: with
+ * the place its answer is written in, named by the read's request. A person
+ * signed in through the application, a write and the routes of a request
+ * itself are not touched.
+ *
+ * @param array $viewer ws_api_viewer()
+ * @return array
+ */
+function ws_api_claude_reader($viewer)
+{
+    if ((api_request_method() !== 'GET') || !ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
+        return $viewer;
+    }
+
+    return array('answers_in' => ws_api_claude_read_place((int) (api_request_input()['request'] ?? 0), (int) $viewer['id'])) + $viewer;
+}
+
+/**
+ * The place a general read of Claude's is made for (ws_ai_answer_place()):
+ * that of the request it names, one of Claude's own that is open; with none
+ * named, no place, so the public channels alone. A request that is not
+ * Claude's, is closed, is held by its asker's own session or whose place is
+ * gone answers alike, as one that is not there. The owner reads for their
+ * own talk alone; another person's gives what everybody reads.
+ *
+ * @param int $request_id
+ * @param int $owner_id
+ * @return array with claude: the assistant whose channel gate a task passes
+ */
+function ws_api_claude_read_place($request_id, $owner_id)
+{
+    static $places = array();
+
+    $none = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
+
+    if ($request_id <= 0) {
+        return $none;
+    }
+
+    if (isset($places[$request_id])) {
+        return $places[$request_id];
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only());
+
+    if (!is_array($row) || !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0) || !ws_request_place($row)['ok']) {
+        api_fail_not_found(lang('Request'));
+    }
+
+    $place = ws_ai_answer_place($row);
+
+    // Alone with somebody else than the owner whose rights the key reads by.
+    if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
+        $place = $none;
+    }
+
+    return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;
+}
+
+/**
  * The messages of the requests the routine is working on in a channel: a
  * claimed request asked by a message there, not one an asker's own session
  * holds.
@@ -1190,9 +1253,9 @@ function ws_api_claude_record_present($read)
     );
 }
 
-// lines and can_now are null for every record but an order, the only one read
-// with its lines (ws_ai_record_present()) and with what can be done to it now
-// (change_chain_order.php).
+// lines are null for every record but an order, the only one read with them
+// (ws_ai_record_present()); can_now, what can be done to it now, for every one
+// but an order and a sales quote (change_chain_order.php).
 function ws_api_claude_record_schema()
 {
     return array(
@@ -1214,8 +1277,35 @@ function ws_api_claude_record_line_schema()
 }
 
 /**
- * The person a request was asked by, as the changes check them, or a 404
- * when they are gone or their account is disabled.
+ * The cards of an answer as the call that sent them is told
+ * (ws_change_cards_fields_told()). A card is drawn for each reader by their
+ * own rights; what stands on a record not every reader may open is not told
+ * to Claude, who writes for all of them.
+ *
+ * @param array   $row  ws_ai_requests
+ * @param array[] $rows ws_changes_input() rows
+ * @return array[]
+ */
+function ws_api_claude_cards_told($row, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    $asker = ws_ai_asker($row);
+    $cards = ws_change_cards_fields_told($rows);
+
+    foreach (array_values((array) $rows) as $index => $change) {
+        if (!$asker || !ws_ai_change_told($asker, $change)) {
+            $cards[$index]['fields'] = array();
+        }
+    }
+
+    return $cards;
+}
+
+/**
+ * The person a request was asked by, as the changes check them and for the
+ * place the answer is written in (ws_ai_asker()), or a 404 when they are
+ * gone or their account is disabled.
  *
  * @param array $row ws_ai_requests
  * @return array viewer
@@ -1228,7 +1318,9 @@ function ws_api_claude_asker($row)
         api_fail_not_found(lang('Request'));
     }
 
-    return $asker;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    return ws_ai_asker($row, $asker);
 }
 
 function ws_api_claude_change_types($params)
@@ -1283,7 +1375,7 @@ function ws_api_claude_record($params)
         api_fail_not_found(lang('Record'));
     }
 
-    if ($type === 'order') {
+    if (in_array($type, array('order', 'erp_quote'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
         $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
     }
@@ -1338,7 +1430,9 @@ function ws_api_claude_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    $asker = ws_api_reader(ws_ai_asker($row));
 
     if (!$asker) {
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
@@ -1413,24 +1507,28 @@ function ws_api_claude_talk($params)
     $row = ws_api_claude_request_for_caller($viewer, $params['id']);
     $channel = ws_channel((int) $row['channel_id']);
     $refused = ws_talk_read_refused($row, $channel);
+    $away = false;
 
     // Asked in a channel: the asker's own talk, once they chose "Remember"
     // there (assistant_talk_channel.php).
     if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
         list($channel, $refused) = ws_talk_channel_read($row);
+        $away = true;
     }
 
     if (in_array($refused, array('not_talk', 'not_asker', 'not_remembered'), true)) {
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    $asker = ws_api_reader(ws_ai_asker($row));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params));
+    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
 }
 
 // What ws_api_claude_talk() returns.
@@ -1454,15 +1552,15 @@ function ws_api_claude_talk_card($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    $asker = ws_api_reader(ws_ai_asker($row));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    // A Studio proposal is not read in a channel, as if there were none.
-    $studio = (ws_ai_card_handle_parse($params['handle'])['letter'] ?? '') === 's';
-    $card = ($studio && ((int) $channel['id'] !== (int) $row['channel_id'])) ? null : ws_ai_card_read($asker, $channel, (string) $params['handle']);
+    $card = ws_ai_card_read_for($row, $asker, $channel, (string) $params['handle']);
 
     if (!$card) {
         api_fail_not_found(lang('Card'));
@@ -2776,7 +2874,7 @@ function ws_api_claude_answer($params)
     if ($origin === 'editor') {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor', 'changes' => count($changes['rows']), 'cards' => ws_api_claude_cards_told($row, $changes['rows'])));
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
         $text = ws_talk_screen_links_keep((int) $row['requested_by'], ws_answer_tags_said(ws_tokens_normalise(trim((string) $params['text'])), (int) $row['requested_by'], (int) $row['channel_id']));
@@ -2795,7 +2893,7 @@ function ws_api_claude_answer($params)
     if ((int) ($row['note_id'] ?? 0) > 0) {
         $changes = ws_api_claude_place_changes($row, $params, 0);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'note', 'changes' => count($changes['rows']), 'cards' => ws_api_claude_cards_told($row, $changes['rows'])));
 
         // What it proposes stands in the asker's talk (assistant_task_note.php).
         $writer = ws_api_message_writer();
@@ -2835,7 +2933,7 @@ function ws_api_claude_answer($params)
 
         $changes = ws_api_claude_place_changes($row, $params, (int) $row['task_id']);
 
-        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows']), 'cards' => ws_change_cards_fields_told($changes['rows'])));
+        api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows']), 'cards' => ws_api_claude_cards_told($row, $changes['rows'])));
 
         ws_ai_cards_load();
         $writer = ws_api_message_writer();
@@ -2918,7 +3016,7 @@ function ws_api_claude_answer($params)
         'channel_id' => (int) $channel['id'],
         'tasks'      => count($drafts),
         'changes'    => count($changes['rows']),
-        'cards'      => ws_change_cards_fields_told($changes['rows']),
+        'cards'      => ws_api_claude_cards_told($row, $changes['rows']),
     ) + ($fill ? array('fill' => $fill) : array()));
 
     $now = time();
@@ -3134,7 +3232,8 @@ function ws_api_claude_fail($params)
  * (the channel context, the channel's customer). Claude reads a channel or a
  * discussion the owner of its application is not in through the person who
  * asked it there, as that person reads it: their tags, their tasks, their
- * rights (ws_claude_channel_asker()). Every other channel is read the way
+ * rights (ws_claude_channel_asker()), for the request the read names. Every
+ * other channel is read the way
  * every endpoint reads one, by the owner, with the 404 of every channel route
  * and Claude's own limit (ws_api_channel_or_404()).
  *
@@ -3146,9 +3245,14 @@ function ws_api_assistant_channel_reader($id)
     $owner = ws_api_viewer();
     $channel = ws_channel((int) $id);
 
-    $viewer = ($channel && ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel))
-        ? ws_api_reader(ws_claude_channel_asker($channel))
+    $place = $owner['answers_in'] ?? null;
+    $viewer = ($channel && $place && ws_answer_draws_on($place, $channel) && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel))
+        ? ws_api_reader(ws_claude_channel_asker($channel, $place['request']))
         : null;
+
+    if ($viewer) {
+        $viewer['answers_in'] = $place;
+    }
 
     if (!$viewer) {
         $viewer = $owner;

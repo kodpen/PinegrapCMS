@@ -77,7 +77,7 @@ function pg_explorer_bin_entry($row, $retention_days, $map, $now, $bin_id = 0, $
             $origin_name = lang(array('string' => '{var:1} (its folder is gone)', 'vars' => array($target_name)));
         } elseif ($target['reason'] === 'binned') {
             $binned_name = pg_explorer_own_name($map[$origin_id]['folder_name'], $origin_id);
-            $origin_name = lang(array('string' => '{var:1} (its folder {var:2} is in the recycle bin)', 'vars' => array($target_name, $binned_name)));
+            $origin_name = lang(array('string' => '{var:1} (its folder {var:2} is in the Recycle Bin)', 'vars' => array($target_name, $binned_name)));
         } else {
             $origin_name = $target_name;
         }

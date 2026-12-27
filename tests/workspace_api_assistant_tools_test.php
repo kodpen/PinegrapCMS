@@ -120,7 +120,7 @@ function test_ws_api_records_kinds_of_a_caller()
 		return $done['returned'];
 	};
 
-	pg_assert_same(array('order', 'plan', 'channel'), $read(array('workspace:read', 'orders:read'), $viewer), 'orders alone; a cart quote names its customer');
+	pg_assert_same(array('order', 'label', 'plan', 'channel'), $read(array('workspace:read', 'orders:read'), $viewer), 'orders and their labels, which name no customer as a cart quote does');
 	pg_assert_same(array('plan', 'channel'), $read(array('workspace:read'), $viewer), 'no user account with the Workspace\'s permission');
 	pg_assert_contains('user_account', $read(array('workspace:read', 'users:read'), $viewer));
 

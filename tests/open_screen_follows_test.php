@@ -384,5 +384,5 @@ function test_open_screen_every_road_tells()
 	pg_assert_same(5, substr_count($talk, 'cards.told('), 'Apply, Apply all, a leave, an answer applied as it came, a talk read again');
 	pg_assert_contains('window.pgAssistantCards.told(', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js'), 'the Studio\'s own tab');
 	pg_assert_contains('window.pgRecordsChanged(json.data.changed)', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'), 'a channel\'s card');
-	pg_assert_same(5, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_action_changed(') - 1, 'apply, a bulk change\'s last slice, a job\'s Approve all, its undo, one undo');
+	pg_assert_same(6, substr_count(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), 'ws_action_changed(') - 1, 'apply, a bulk change\'s last slice, a job\'s Approve all, its undo, one undo, the step of a chain');
 }

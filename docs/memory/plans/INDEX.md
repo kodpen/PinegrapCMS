@@ -213,6 +213,7 @@
 - site-complete-legal.md: Plan site-complete, SC4: the legal check of "Describe it" (Turkey first): what Pinegrap already has, what the plan screen asks for each missing part, why no legal text is written by a model
 - site-complete-studio.md: Plan site-complete, SC5-SC8: capabilities from the brief (member posting, collections, booking), content and pictures, the completeness check, the Studio assistant's tools to do the same later
 - site-complete.md: Plan (owner 2026-12-20): "Describe it" and the Studio assistant make a site that works alone: its required pages, folders and forms, legal pages checked, edge requests done or asked; SC1-SC8b
+- site-content-rules.md: Plan (owner 2026-12-27): a site's own "Content rules", a text every assistant and the Site keeper read before they write content, and the abilities they need to keep it; steps CR1-CR4
 - site-keeper-abilities.md: Site keeper, what a run can do and knows: the job's tools (canvas, 3D, pictures, web search), security watching, the site's content list for links between articles, its notebook and upkeep
 - site-keeper-ahead.md: Site keeper, built for next year's leaps: a swapped model, runs of hours, event wakes, an outside agent as keeper, browsing, helpers; what each needs from the design today
 - site-keeper-before-start.md: Site keeper, what is made firm before a step starts: the guards tried to breaking, the plan's untried assumptions, the four plans it waits for; what counts as proof for each (step SK0)
@@ -221,6 +222,7 @@
 - site-keeper-digest.md: Site keeper, the daily digest as one of its duties: what happens to the digest's own setting, one digest a day, the sheet the site gathers as the keeper's first reading
 - site-keeper-edges.md: Site keeper, the edges: who may give it an order, the whole site down, "Seen" and escalation, "Do not touch" by default, an act done once, updates, connected accounts, planned articles, the share
 - site-keeper-lifecycle.md: Site keeper, its life: the first day and the site's profile, languages, the calendar, an assistant out of reach, the permission's history, removal, what leaves the site, how long things are kept
+- site-keeper-offered.md: Site keeper, where it is offered: the one check it shares with Pinegrap AI, what a person meets elsewhere, what a running keeper does when the check stops passing, why only this file says it
 - site-keeper-oversight.md: Site keeper, how people stay over it: a rehearsal, the weekly preview and veto, a second check, one mail a matter, the ageing permission, cost, duty templates, the stop for a faulty model
 - site-keeper-page-mending.md: Site keeper, the duty that mends pages: rage clicks, dead clicks and abandoned forms read from the site's own counts, the fix made in the Studio, measured the week after; what must be counted first
 - site-keeper-permission.md: Site keeper, the one permission: the keeper reads its duties, lists the rights each needs, a person allows once; what is outside is not done and never asked at a run

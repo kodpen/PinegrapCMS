@@ -19,6 +19,9 @@ description: How a design's scripts and stylesheets reach the designer canvas: s
 - Canvas work is scheduled with the designer window's `requestAnimationFrame`, never the canvas window's: `_sdMotionShimFn()` runs in the canvas before the design's scripts and holds the frames the page asks for during a drag, and a replaced canvas document takes its frames with it.
 - The canvas stops the design's motion unless the operator plays it (Animations button, `pg_sd_motion` in `localStorage`): CSS motion through `body.sd-motion-paused`, scripts are told `prefers-reduced-motion: reduce`. Toggling resets the realm because scripts read the setting when they start. The preview window and the site always play.
 
+## Which names of the published page do the scripts find?
+- `software_$` and no other: `designer-canvas-page-names.md`.
+
 ## Which canvas body classes belong to the editor?
 - `renderCanvas()` rewrites `<body>` from the root node (class, style, id, attributes) and keeps `_EDITOR_STATE_CLASSES` (`sd-grid-overlay`, `sd-outline-grid`, `sd-motion-paused`, `sd-motion-hold`). A new editor state class on the canvas body goes into that list, or the next render wipes it.
 - The editor's body defaults sit in `@layer sd-canvas-base` (first rule of `IFRAME_CSS`): as plain rules they beat a framework that layers its own body rules (Bootstrap 6) and the canvas lost the design's font.

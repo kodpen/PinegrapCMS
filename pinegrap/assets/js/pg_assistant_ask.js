@@ -15,8 +15,9 @@
  *
  * Used by pg_assistant_cards.js (change, design, setting, flow, task, leave,
  * bulk), pg_assistant_permission.js, pg_assistant_feedback.js,
- * pg_assistant_fill.js (values waiting to be written into the form) and
- * pg_assistant_setup.js (a named assistant that is not set up). What a
+ * pg_assistant_fill.js (values waiting to be written into the form),
+ * pg_assistant_setup.js (a named assistant that is not set up) and
+ * pg_assistant_chain.js (steps applied together, in order). What a
  * button does, and what is drawn anew after it, stays with them.
  *
  * @author      Erdal Güral (Kodpen)
@@ -34,7 +35,7 @@
         return;
     }
 
-    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill", "setup"];
+    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill", "setup", "chain"];
     var RANKS = ["yes", "other", "no"];
 
     // The classes of the panel's and the Workspace's cards; a window with a
@@ -151,14 +152,17 @@
     function line(spec, look) {
         var decided = spec.decided;
         var node = el(look.lineTag || "p", look.line + (decided.trouble ? " is-trouble" : ""));
+        var text = el("span", "", ((decided.name ? decided.name + " · " : "") + decided.text).replace(/ · /g, "\u00A0· "));
 
         node.appendChild(icon(decided.icon));
         node.appendChild(document.createTextNode(" "));
-        node.appendChild(el("span", "", (decided.name ? decided.name + " · " : "") + decided.text));
+        // The ways run on in the sentence. Every dot holds on to the word
+        // before it, so no line begins with one.
         (decided.ways || []).forEach(function (one) {
-            node.appendChild(document.createTextNode(" · "));
-            node.appendChild(control(one, look.way));
+            text.appendChild(document.createTextNode("\u00A0· "));
+            text.appendChild(one.quiet ? el("span", "", one.text) : control(one, look.way));
         });
+        node.appendChild(text);
 
         return node;
     }

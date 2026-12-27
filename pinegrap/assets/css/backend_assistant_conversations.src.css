@@ -60,8 +60,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Takes the focus from the script only; the canvas rings whatever has it. */
+.pg-assistant-past .pg-assistant-past-title:focus-visible {
+  outline: 0;
+}
 .pg-assistant-past-heads > .pg-text-meta {
   margin: 0;
+}
+/* The search field and why a pin could not be written, above the list. */
+.pg-assistant-past-find {
+  flex: none;
+  width: auto;
+  margin: 0 16px 8px;
+}
+.pg-assistant-past-told {
+  flex: none;
+  padding: 0 16px 8px;
+}
+.pg-assistant-past-told:empty {
+  display: none;
 }
 .pg-assistant-past-body {
   position: relative;
@@ -71,6 +88,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.pg-assistant-past-find[hidden],
+.pg-assistant-past-told[hidden],
 .pg-assistant-past-body[hidden],
 .pg-assistant-past-foot[hidden],
 .pg-assistant-past-heads > [hidden] {
@@ -120,6 +139,22 @@
   height: 20px;
   margin-top: 1px;
 }
+/* The line a search found, on two rows at most, its words marked. */
+.pg-assistant-past-hit {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--pg-fg-body);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-past-hit > mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  color: inherit;
+  background: color-mix(in srgb, var(--pg-tone-amber) 30%, transparent);
+}
 .pg-assistant-past-menu {
   position: relative;
   flex: none;
@@ -152,6 +187,14 @@
 .pg-assistant-past-log .pg-assistant-line {
   padding-top: 0;
   margin-top: var(--pg-assistant-gap);
+}
+/* The line a search opened the conversation at. */
+.pg-assistant-past-log .pg-assistant-line:focus {
+  outline: 0;
+}
+.pg-assistant-past-log .pg-assistant-line.is-found {
+  border-radius: 12px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pg-tone-amber) 22%, transparent);
 }
 .pg-assistant-past-card {
   margin-top: 8px;

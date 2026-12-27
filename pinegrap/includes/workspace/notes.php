@@ -651,6 +651,33 @@ function ws_note_claude_reach_of($viewer_id, $note, $shares, $allowed)
 }
 
 /**
+ * Whether a note its reader may open is given to an assistant that reads
+ * for them (ws_note_claude_reach_of()). In an answer others read the
+ * person's own reach of it is no reason, only a channel's the answer may
+ * draw on.
+ *
+ * @param array    $viewer
+ * @param array    $note    with access (ws_note_for())
+ * @param callable $allowed channel id => the reader reads it and the
+ *                          assistant may tell of it
+ * @return bool
+ */
+function ws_note_assistant_reached($viewer, $note, $allowed)
+{
+    $shares = (ws_note_channel_of($note) > 0) ? array()
+        : (array) db_items("SELECT user_id, channel_id FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
+
+    if (ws_viewer_answers_others($viewer)) {
+        $note['access'] = 'view';
+        $shares = array_filter($shares, function ($share) {
+            return (int) $share['channel_id'] > 0;
+        });
+    }
+
+    return ws_note_claude_reach_of((int) $viewer['id'], $note, $shares, $allowed);
+}
+
+/**
  * A note the person may reach at least as far as asked.
  *
  * @param array  $viewer

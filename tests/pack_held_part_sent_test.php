@@ -54,8 +54,7 @@ function _pack_held_part_sent(array $orders, $set = 0)
 
 	$rows = $db->query(pg_stock_count_held_sql(array(4), 100, array('ready' => '(orders.paid_at > 0)', 'active' => '',
 		'left' => pg_shipment_left_shop_sql('parcel', true),
-		'columns' => ', order_items.ship_to_id, orders.stock_location_id',
-		'where' => ' AND order_items.ship_to_id > 0 AND (orders.paid_at > 0)')))->fetchAll(PDO::FETCH_ASSOC);
+		'columns' => ', order_items.ship_to_id, orders.stock_location_id')))->fetchAll(PDO::FETCH_ASSOC);
 
 	return pg_pack_held_of(pg_stock_count_held_rows($rows, $units))[4] ?? array();
 }
@@ -97,7 +96,8 @@ function test_pack_held_units_one_row_an_address()
 		array('complete', 0, 1, 7, 7, 0, 0, 0, false),
 	));
 
-	pg_assert_same(array(array('ship_to_id' => 101, 'location_id' => pg_pick_location_of(1), 'units' => 4), array('ship_to_id' => 102, 'location_id' => pg_pick_location_of(2), 'units' => 3)), $rows, 'each paid address with its rest and its order\'s location');
+	pg_assert_same(array(array('ship_to_id' => 101, 'location_id' => pg_pick_location_of(1), 'units' => 4), array('ship_to_id' => 102, 'location_id' => pg_pick_location_of(2), 'units' => 3),
+		array('ship_to_id' => 103, 'location_id' => pg_pick_location_of(1), 'units' => 7)), $rows, 'each address with its rest and its order\'s location, the unpaid one too');
 }
 
 function test_pack_held_rows_read_by_the_stock_counts_rule()

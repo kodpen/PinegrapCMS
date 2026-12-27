@@ -10,7 +10,8 @@
  * the booking may take or has, the lower id first, whatever the order of the
  * service's groups. Two services that need the same two rooms the other way
  * round therefore never wait for each other in a circle. No staff member's
- * lock is asked for while a resource's is held.
+ * lock is asked for while a resource's is held. A booking no staff member
+ * takes has the resources' locks alone.
  *
  * A write goes in three parts: pg_booking_resource_claim() locks, looks and
  * picks, the caller writes its booking, pg_booking_resource_settle() keeps or
@@ -114,11 +115,12 @@ function pg_booking_resource_choose($needs, $had, $busy, $start, $service, $keep
  * @param int   $now
  * @param bool  $keep       a hold that still lives: it keeps what it has,
  *                          also a resource switched off or out of use since
- * @return array answer 'ok' / 'taken' / 'error', booking_id, had, take, locks
+ * @return array answer 'ok' / 'taken' / 'error', booking_id, had, take, locks,
+ *               start, now
  */
 function pg_booking_resource_claim($service_id, $service, $start, $booking_id, $now, $keep = false)
 {
-    $claim = array('answer' => 'error', 'booking_id' => (int) $booking_id, 'had' => array(), 'take' => array(), 'locks' => array());
+    $claim = array('answer' => 'error', 'booking_id' => (int) $booking_id, 'had' => array(), 'take' => array(), 'locks' => array(), 'start' => (int) $start, 'now' => (int) $now);
 
     $needs = pg_booking_service_needs(array((int) $service_id));
     $needs = $needs[(int) $service_id] ?? array();
@@ -204,6 +206,27 @@ function pg_booking_resource_settle($claim, $written, $booking_id = 0)
     pg_booking_resource_unlock($claim);
 
     return $done;
+}
+
+/**
+ * The lane of a booking no staff member takes, under the claim's locks: the
+ * first room or device it takes, whose start is freed from a hold that ran
+ * out.
+ *
+ * @param array $claim    an 'ok' of pg_booking_resource_claim()
+ * @param int   $staff_id the staff member the booking gets, 0 for none
+ * @return int 0 for a staff member's, or when it takes nothing
+ */
+function pg_booking_resource_lane($claim, $staff_id)
+{
+    if (((int) $staff_id > 0) || !$claim['take']) {
+        return 0;
+    }
+
+    $lane = (int) $claim['take'][0];
+    pg_booking_clear_expired_hold(0, $claim['start'], $claim['now'], $lane, $claim['booking_id']);
+
+    return $lane;
 }
 
 /**
@@ -296,15 +319,14 @@ function pg_booking_resource_claim_own($booking_id, $now, $keep)
 function pg_booking_resource_own_write($booking_id, $now, $keep, $write)
 {
     $staff_id = (int) db_value("SELECT staff_id FROM bookings WHERE id = '" . (int) $booking_id . "'");
-    $lock = pg_booking_lock_name($staff_id);
 
-    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {
+    if (!pg_booking_staff_lock($staff_id)) {
         return 'error';
     }
 
-    $answer = pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, $keep), $write);
+    $answer = pg_booking_resource_write(pg_booking_resource_claim_own($booking_id, $now, $keep), $staff_id, $write);
 
-    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    pg_booking_staff_unlock($staff_id);
 
     return $answer;
 }
@@ -312,17 +334,20 @@ function pg_booking_resource_own_write($booking_id, $now, $keep, $write)
 /**
  * Writes an existing booking inside a claim and settles it.
  *
- * @param array    $claim pg_booking_resource_claim()'s answer
- * @param callable $write writes the booking, answers 'ok' or why not
+ * @param array    $claim    pg_booking_resource_claim()'s answer
+ * @param int      $staff_id the staff member the booking gets, 0 for none
+ * @param callable $write function ($lane): writes the booking with $lane at
+ *                        the end of its SET, answers 'ok' or why not
  * @return string
  */
-function pg_booking_resource_write($claim, $write)
+function pg_booking_resource_write($claim, $staff_id, $write)
 {
     if ($claim['answer'] !== 'ok') {
         return $claim['answer'];
     }
 
-    $answer = call_user_func($write);
+    $lane = pg_booking_resource_lane($claim, $staff_id);
+    $answer = call_user_func($write, ($lane > 0) ? ', lane = ' . $lane : '');
     pg_booking_resource_settle($claim, $answer === 'ok');
 
     return $answer;

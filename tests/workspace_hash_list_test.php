@@ -75,7 +75,7 @@ function test_workspace_hash_list_wiring()
 
 	$resolve = pg_test_function_source('ws_refs_resolve');
 
-	foreach (array('order', 'product', 'invoice', 'erp_account', 'receipt', 'edoc', 'erp_quote', 'cart_quote', 'waybill', 'booking', 'task') as $kind) {
+	foreach (array('order', 'product', 'invoice', 'erp_account', 'receipt', 'edoc', 'erp_quote', 'cart_quote', 'waybill', 'label', 'booking', 'task') as $kind) {
 		pg_assert_true(strpos($resolve, "\$finish('" . $kind . "'") !== false, $kind . ' gives its end and tone');
 	}
 
