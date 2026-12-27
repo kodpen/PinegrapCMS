@@ -2313,6 +2313,13 @@ function ws_ai_step($row)
         // A stop for a permission of the application is kept for the card
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
+
+        // A page of a search that may be cut (bulk_reach.php).
+        if ($name === 'search_records') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+            ws_bulk_page_seen($state, (array) $call['args'], $result);
+        }
+
         $held = $held || ws_ai_holds_answer($name, $result);
         $unseen = $unseen || !empty($result['card']);
 
@@ -4046,7 +4053,7 @@ function ws_ai_change_out($change)
 
     if (in_array($change['action'], array('add', 'remove'), true)) {
         $out['product_ids'] = array_values((array) ($change['product_ids'] ?? array()));
-    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true)) {
+    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen'), true)) {
         $out['fields'] = (array) ($change['fields'] ?? array());
     }
 
@@ -4210,7 +4217,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     $errors = array();
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'accept', 'reject', 'reopen', 'email'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email'), true)) {
         $action = 'update';
     }
 
@@ -4346,7 +4353,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true) && !(in_array($action, array('ship', 'waybill', 'label', 'email'), true) && ($field === ''))) {
+    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv', 'issue', 'accept', 'reject', 'reopen'), true) && !(in_array($action, array('ship', 'waybill', 'label', 'email'), true) && ($field === ''))) {
         $known = ' A ' . $type . ' has these fields: ' . implode(', ', array_map(function ($key) use ($type) {
             return ws_change_field_called($type, $key);
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
@@ -4509,7 +4516,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
     $bulk = array();
 
     foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows', 'filter', 'fields', 'from') as $key) {
-        if (isset($args[$key]) && ($args[$key] !== '')) {
+        // An empty value of a set empties the field; any other is left out.
+        if (isset($args[$key]) && (($args[$key] !== '') || (($key === 'value') && in_array($args['operation'] ?? '', array('', 'set'), true)))) {
             $bulk[$key] = $args[$key];
         }
     }
@@ -4562,6 +4570,18 @@ function ws_ai_propose_bulk($row, &$state, $args)
         return array('error' => $unsaid);
     }
 
+    // The ids of a search that was cut are not all that match (bulk_reach.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $page = $asker ? ws_bulk_page_check($asker, $state, $bulk, $args['only_these'] ?? false) : array('error' => '', 'of' => 0);
+
+    if ($page['error'] !== '') {
+        return array('error' => $page['error']);
+    }
+
+    if ($page['of'] > 0) {
+        $bulk['of'] = $page['of'];
+    }
+
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
 
     if (!$checked['ok']) {
@@ -4600,10 +4620,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
+    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
-            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
+            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
     ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
 }
 
@@ -5308,6 +5328,11 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
         // Added whole: the lines are one field, given at once.
         if ($key === 'erp_quote') {
             $line .= '. A new one is a sales quote (never a cart quote) and needs account_id and lines; give lines in one call, the whole list. invoice turns an open, expired or accepted quote (its id, no field) into an invoice draft dated today at the prices quoted; accept, reject and reopen (no field) mark it and e-mail nobody; email sends its PDF to the customer (subject, message, both optional): never give or ask for an address, the person sees it on the card';
+        }
+
+        // A draft, and what is done with it.
+        if ($key === 'erp_invoice') {
+            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. For an order use the order\'s own invoice';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
@@ -6625,7 +6650,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'accept', 'reject', 'reopen', 'email', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
@@ -6652,8 +6677,9 @@ function ws_ai_tools($row)
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
                 'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
                 'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
-                'search'      => array('type' => 'string', 'description' => 'For scope search: a word of the name.'),
+                'search'      => array('type' => 'string', 'description' => 'For scope search: a word.'),
                 'ids'         => array('type' => 'string', 'description' => 'For scope ids: record ids separated by commas.'),
+                'only_these'  => array('type' => 'boolean', 'description' => 'With ids that are a page of a cut search: the person meant these alone.'),
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
                 'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),

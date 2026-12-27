@@ -86,6 +86,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/access.php::ws_channel'                        => array('id'),
 		'includes/workspace/access.php::ws_channels_by_ids'                => array('id'),
 		'includes/workspace/agent_activity.php::ws_agent_activity_open'    => array('id'),
+		'includes/workspace/agent_door_ask.php::ws_agent_door_ask_channels' => array('hidden'),
 		'includes/workspace/agent_instructions.php::ws_agent_instructions_channels' => array('id'),
 		// The channels a scheduled wake reaches and its brief lists.
 		'includes/workspace/agent_wake.php::ws_agent_wake_channels_from'   => array('id'),
@@ -201,12 +202,9 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
-		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),
 		'includes/workspace/scheduled_draft.php::ws_scheduled_draft_lists' => array('kinds'),
 		'includes/workspace/share_links.php::ws_share_links_sweep'         => array('id'),
-		'includes/workspace/steps.php::ws_step_trigger_values_for'         => array('id'),
 		// The agent channels a task can sit in.
 		'includes/workspace/tasks.php::ws_tasks_agent_channels'            => array('kinds'),
 		// The channels of the counted tasks, each asked ws_can_read_channel().

@@ -17,6 +17,7 @@
 - address-line-widths-step.md: Upgrade step that widens Address 1 and Address 2 of orders, recipients, address book and contacts from 50 to 255; pg_address_line_length() says the limit, 50 until all ten are wide; measured times [decision: decisions-made-schema-80.md]
 - address-not-shipped-to-hunt.md: Bug hunt of a buyer whose address no shipping method covers (2026-12-23): checks on a finished recipient, the recipient asked next, the arrival date blamed, the designer cart's Checkout
 - address-text-lengths.md: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than 50 characters does [decision: decisions-made-schema-80.md]
+- address-warnings-by-country.md: The words a server warning uses for an address's city and state box: those of pg_address_labels() for the country sent with the form (İlçe and İl for Turkey), at every door that takes an address
 - affiliate-application-waiting.md: An affiliate application waiting for approval: the form says it was received, its button changes the application, the stored code stays in the box, an unchanged send mails nobody
 - affiliate-approval-and-commission-edit.md: approve_affiliate.php checks the contact's groups and does not approve twice; the commission and recurring profile edit screens print a summary of the record
 - affiliate-code-on-order.md: Which affiliate code an order is credited to: the visitor's session/cookie code, else the code the cart stored on the order; pg_order_submit_affiliate_code()

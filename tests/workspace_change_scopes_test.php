@@ -73,7 +73,7 @@ function workspace_change_scopes_test_no_record()
 		// Codes of countries and states, no record of the store.
 		'origin_country', 'country_codes', 'states',
 		// Ids and amounts as they were sent, with no name beside them.
-		'conditions', 'actions', 'erp_quote.lines',
+		'conditions', 'actions', 'erp_quote.lines', 'erp_invoice.lines',
 		// Shown as tags, which are kind and number.
 		'task.refs',
 	);

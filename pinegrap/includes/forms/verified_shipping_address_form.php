@@ -59,6 +59,20 @@ function pg_verified_shipping_address_form_tr_state_ids()
 }
 
 /**
+ * The country a verified address's warnings name its city and state boxes
+ * for, as its labels do: 'TR' when the chosen state is a Turkish one, else ''.
+ *
+ * @param mixed $state_id states.id
+ * @return string
+ */
+function pg_verified_shipping_address_form_label_country($state_id)
+{
+    $state_id = is_scalar($state_id) ? (string) $state_id : '';
+
+    return (($state_id !== '') && in_array($state_id, pg_verified_shipping_address_form_tr_state_ids(), true)) ? 'TR' : '';
+}
+
+/**
  * The form column (the Verified Shipping Address card: company, address 1
  * and 2, city, state and zip code) and the sticky status column (a Summary
  * that prints the address as it reads, following the fields, then the
@@ -264,9 +278,11 @@ function pg_verified_shipping_address_form_layout($cards, $buttons)
  */
 function pg_verified_shipping_address_form_validate($liveform)
 {
+    $country = pg_verified_shipping_address_form_label_country($liveform->get_field_value('state_id'));
+
     $liveform->validate_required_field('address_1', lang('Address 1 is required.'));
-    $liveform->validate_required_field('city', lang('City is required.'));
-    $liveform->validate_required_field('state_id', lang('State is required.'));
+    $liveform->validate_required_field('city', pg_address_required_error('city', $country));
+    $liveform->validate_required_field('state_id', pg_address_required_error('state', $country));
     $liveform->validate_required_field('zip_code', lang('Zip Code is required.'));
 
     // The pick list offers only existing states, but a state deleted while

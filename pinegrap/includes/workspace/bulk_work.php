@@ -271,7 +271,12 @@ function ws_bulk_work_changes($asker, $type, $bulk)
     $fields = $list($bulk['fields'] ?? null);
 
     if ($field !== '') {
-        $fields[$field] = $bulk['value'] ?? '';
+        // Left out it is a slip; sent empty, it empties the field.
+        if (!array_key_exists('value', $bulk)) {
+            return $fail(lang('value is the new value; an empty text empties the field.'));
+        }
+
+        $fields[$field] = $bulk['value'];
     }
 
     if (empty($fields)) {

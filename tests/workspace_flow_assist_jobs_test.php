@@ -430,8 +430,8 @@ function test_workspace_flow_assist_jobs_tokens_spent()
 // The box's check asks that the assistant be allowed in the report channel.
 function test_workspace_flow_assist_jobs_report_channel_allowed()
 {
-	pg_assert_same('', ws_step_assist_channel_refusal('Nova', 'blog', true));
-	pg_assert_same('Nova may not be asked in #blog.', ws_step_assist_channel_refusal('Nova', 'blog', false));
+	pg_assert_same('', ws_step_assist_channel_refusal('Nova', '#blog', true));
+	pg_assert_same('Nova may not be asked in #blog.', ws_step_assist_channel_refusal('Nova', '#blog', false));
 
 	$allowed = workspace_flow_assist_jobs_test_source('ws_step_assist_channel_allowed');
 	pg_assert_contains('ws_model_channel_allowed($model, $channel)', $allowed);

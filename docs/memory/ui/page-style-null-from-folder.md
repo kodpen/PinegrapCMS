@@ -23,7 +23,7 @@ module: forms
 - No other column of the Create Page INSERT differs by role.
 
 ## What is seen when there is no style anywhere?
-- A visitor gets a 200 with an empty body; a signed-in administrator the same blank page with only the page toolbar in its corner. Only Edit Page says it ("Empty page", `create-page-hunt.md`).
+- A visitor gets a 200 with an empty body. Whoever may edit the page reads why on the page itself (`page-no-design-sentence.md`), and on Edit Page ("Empty page", `create-page-hunt.md`).
 
 Test: `tests/page_style_from_folder_test.php`.
 

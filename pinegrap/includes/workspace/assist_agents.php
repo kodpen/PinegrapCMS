@@ -535,7 +535,8 @@ function ws_assist_mcp_run($row)
     }
 
     if (!$server || !ws_assist_agents_channel_allowed((string) $row['agent'], $channel)) {
-        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], (string) $channel['name'], false) : lang('That MCP server could not be found.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        ws_ai_finish_fail($row, $server ? ws_step_assist_channel_refusal('@' . $server['alias'], ws_channel_said($actor, $channel), false) : lang('That MCP server could not be found.'));
         return;
     }
 

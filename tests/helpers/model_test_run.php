@@ -137,8 +137,9 @@ $files = array(
 	'canvas_ai.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_talk_screen.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
+	'assistant_memory_write.php', 'memory_secrets.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'ai_request_asks.php', 'ai_change_kinds.php', 'assistant_memory.php', 'assistant_memory_write.php', 'memory_secrets.php', 'ai_new_records.php', 'ai_refusal.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'bulk_reach.php', 'ai_request_asks.php', 'ai_change_kinds.php', 'assistant_memory.php', 'ai_new_records.php', 'ai_refusal.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {

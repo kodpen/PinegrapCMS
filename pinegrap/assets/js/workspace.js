@@ -17809,6 +17809,7 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
                 self.takeQuestions(data.question_stack || null);
+                self.doorAsks = data.door_asks || null;
 
                 // Opening a channel reads it and its notifications; the sidebar
                 // and the menu's count say so at once rather than on the next
@@ -18729,6 +18730,9 @@
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
                 self.questionHolder();
+                if (window.PGWsAgentDoor) {
+                    window.PGWsAgentDoor.hold(self, api);
+                }
                 self.drawSelectBar();
                 self.fit();
 
@@ -24675,7 +24679,8 @@
                     account.appendChild(off);
                     card.appendChild(account);
                 } else if (change.status === 'applied') {
-                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
+                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided))
+                        + ((change.bulk && change.bulk.progress && change.bulk.progress.outcome) ? ' · ' + change.bulk.progress.outcome : '') + ' ');
 
                     if (change.flow_id) {
                         var flow = el('a', '', t('sa_draft_flow_see'));
@@ -33370,6 +33375,8 @@
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
                 // The stamp of the stack of agent questions the screen holds.
                 question_stack: self.questionsAsked(),
+                // The same of the cards of the agents' push doors.
+                door_asks: (window.PGWsAgentDoor && !self.isThread && !self.era && self.doorAsks) ? self.doorAsks.stamp : undefined,
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0,
                 // The reader's own writing, for the others' typing line.
@@ -33597,6 +33604,10 @@
                 }
 
                 self.questionsLook(data.question_stack, data.messages);
+                if (window.PGWsAgentDoor && data.door_asks) {
+                    self.doorAsks = data.door_asks;
+                    window.PGWsAgentDoor.hold(self, api);
+                }
 
                 // The Activity tab of Channel info reads again after a
                 // message, a vote or an answer of the channel changed.

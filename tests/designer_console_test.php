@@ -288,7 +288,18 @@ w.__pgConsoleSink = function (e) { seen.push(e); };
 _sdConsoleHook(w, _sdConsoleArgText, _sdConsoleStackFrame);
 w.console.warn('careful');
 fire('error', { target: w, message: 'Uncaught TypeError: boom', filename: 'https://site.test/js/slider.js', lineno: 42 });
-fire('error', { target: { nodeType: 1, src: 'https://site.test/a.png' } });
+function el(name, given, url, current) {
+	var t = { nodeType: 1, currentSrc: current, getAttribute: function (n) { return n === name ? given : null; } };
+	t[name] = url;
+	return { target: t };
+}
+fire('error', el('src', '/a.png', 'https://site.test/a.png'));
+// An empty address asks for no file; the property answers the document's own.
+fire('error', el('src', '', 'https://site.test/'));
+fire('error', el('src', '  ', 'https://site.test/'));
+fire('error', el('href', '', 'https://site.test/'));
+fire('error', el('href', 'b.css', 'https://site.test/b.css'));
+fire('error', el('src', '', 'https://site.test/', 'https://site.test/set.png'));
 fire('unhandledrejection', { reason: 'nope' });
 fire('securitypolicyviolation', { disposition: 'report', effectiveDirective: 'script-src', blockedURI: 'x' });
 fire('securitypolicyviolation', { disposition: 'enforce', effectiveDirective: 'img-src', blockedURI: 'https://evil.test/p.gif' });
@@ -313,6 +324,8 @@ JS
 	pg_assert_same(array(
 		array('error', '', 'Uncaught TypeError: boom', 'https://site.test/js/slider.js', 42, 0),
 		array('error', 'load', '', 'https://site.test/a.png', 0, 404),
+		array('error', 'load', '', 'https://site.test/b.css', 0, 0),
+		array('error', 'load', '', 'https://site.test/set.png', 0, 0),
 		array('error', 'rejection', 'nope', '', 0, 0),
 		array('error', 'policy', 'img-src', 'https://evil.test/p.gif', 0, 0),
 	), $answer[3]);

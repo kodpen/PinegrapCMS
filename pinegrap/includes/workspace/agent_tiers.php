@@ -35,7 +35,7 @@ define('WS_TIER_IRREVERSIBLE', 3);
  */
 function ws_change_tier3_types()
 {
-    return array('erp_account', 'erp_quote', 'user', 'setting');
+    return array('erp_account', 'erp_quote', 'erp_invoice', 'user', 'setting');
 }
 
 /**

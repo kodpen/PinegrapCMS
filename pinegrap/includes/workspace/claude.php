@@ -2437,6 +2437,14 @@ Work through the queue:
           and no fields, move it as its screen does and e-mail nobody. email
           sends its PDF to the customer; subject and message are optional.
           Give no address: the person who applies it sees and sets it.
+        erp_invoice (create, issue, edocument, email): a sales invoice. create
+          writes a draft with the fields of erp_quote, due_date in place of
+          valid_until. issue (no fields) gives the draft its number; edocument
+          (no fields) sends it to the e-document provider; email mails it to the
+          account's own address, with subject and message only when asked for.
+          None of the three can be taken back, and a person applies each. All of
+          them for a new invoice are one chain: create, then the others with id
+          step:1. An order's invoice is the order's action invoice.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of
