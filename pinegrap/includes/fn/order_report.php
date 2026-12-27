@@ -412,24 +412,32 @@ function pg_report_column_keeps($type, $value)
  * a filter adds nothing to the report, so a report saved with one still
  * opens. A field of the order's lines reads order_items, one of its
  * recipients ship_tos. $from and $to bound the orders an order date is read
- * over in the site's own time (pg_site_time_sql()).
+ * over in the site's own time (pg_site_time_sql()). The card number is
+ * compared as $user is shown it.
  *
- * @param mixed    $field the filter's field
- * @param int|null $from
- * @param int|null $to
+ * @param mixed      $field the filter's field
+ * @param int|null   $from
+ * @param int|null   $to
+ * @param array|null $user  the signed-in user: role, view_card_data
  * @return string
  */
-function pg_order_report_filter_column($field, $from = null, $to = null)
+function pg_order_report_filter_column($field, $from = null, $to = null, $user = null)
 {
     if (!is_string($field) || ($field === '')) {
         return '';
+    }
+
+    if ($field === 'card_number') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+        return pg_order_card_number_sql($user);
     }
 
     $columns = array(
         'order_number', 'transaction_id', 'authorization_code', 'special_offer_code', 'referral_source_code',
         'reference_code', 'tracking_code', 'http_referer', 'currency_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
-        'payment_method', 'card_type', 'cardholder', 'card_number', 'custom_field_1', 'custom_field_2',
+        'payment_method', 'card_type', 'cardholder', 'custom_field_1', 'custom_field_2',
         'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company',
         'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code',
         'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'po_number',

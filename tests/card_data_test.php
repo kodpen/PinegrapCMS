@@ -148,7 +148,7 @@ function test_view_order_masks_plain_card_number()
 function test_order_report_masks_plain_card_number()
 {
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/view_order_report.php');
-	pg_assert_same(2, substr_count($src, 'pg_card_number_for_user($card_number, $user)'), 'decrypted and plain branches');
+	pg_assert_same(1, substr_count($src, '$summarize_by_name = pg_order_card_number_shown($summarize_by_name, $user);'), 'the name of a group');
 	pg_assert_same(false, strpos($src, 'protect_credit_card_number('), 'no masking of its own');
 }
 

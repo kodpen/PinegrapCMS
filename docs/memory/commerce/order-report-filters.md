@@ -5,8 +5,12 @@ module: order_report
 ---
 
 ## Which column does a filter compare?
-- `pg_order_report_filter_column($field, $from, $to)` (`includes/fn/order_report.php`): `orders.*` for the order's own fields, `order_items.product_name` for Product Name, `ship_tos.*` for the Shipping fields, the order date in site time (`pg_site_time_sql()`). `''` for an empty or unknown field.
+- `pg_order_report_filter_column($field, $from, $to, $user)` (`includes/fn/order_report.php`): `orders.*` for the order's own fields, `order_items.product_name` for Product Name, `ship_tos.*` for the Shipping fields, the order date in site time (`pg_site_time_sql()`), the card number as shown. `''` for an empty or unknown field.
 - Every field the filter row offers has a column (`tests/order_report_filters_test.php` reads the screen's `$field_options`).
+
+## What do the Card Number filter and level read?
+- The number as the screen shows it to that person: `pg_order_card_number_sql($user)`, the Orders list's own rule (`orders-filters-one-module.md`), for every operator. A new reader of `orders.card_number` that filters, sorts, counts or groups uses it too.
+- "Summarize by Card Number" has one group for each number shown: a masked level is left out of the query's ORDER BY, each row's value goes through `pg_order_card_number_shown()`, then `pg_order_report_sort_names()` puts the groups in order. For whoever may see card data the query is the plain column.
 
 ## What happens to a filter with no field?
 - The WHERE loop skips it, so a report stored with `field = ''` (the ENUM takes it) opens; it showed "Query failed." on every open, from `IFNULL(, '')` (PR #10381).
@@ -21,3 +25,5 @@ module: order_report
 - "Does not contain" and "is not equal to" keep it only when none matches: `pg_order_report_filter_sql()` writes `NOT EXISTS` over the order's own joined rows. Row by row, "Product Name does not contain X" listed an order holding X through its other product (PR #10381).
 - An order with no line or recipient is read as one empty row in both forms, so "Shipping State is not equal to (empty)" still leaves an order with no recipient out.
 - The cart picking (`$sql_picked_carts`) reads the same WHERE (`order-report-screen.md`).
+
+Tests: `tests/order_card_number_filter_test.php`, `tests/order_report_filters_test.php`.

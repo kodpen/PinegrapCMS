@@ -707,7 +707,7 @@ if (!$_POST) {
     foreach ($filters as $filter) {
         // A filter with an empty or unknown field (saved before the save
         // checked it) adds nothing, so the report still opens.
-        $operand_1 = pg_order_report_filter_column($filter['field'], $site_time_from, $site_time_to);
+        $operand_1 = pg_order_report_filter_column($filter['field'], $site_time_from, $site_time_to, $user);
 
         if ($operand_1 === '') {
             continue;
@@ -807,6 +807,20 @@ if (!$_POST) {
         $number_of_summarize_bys = 0;
     }
     
+    // The card numbers a person is shown masked are read as shown once the rows
+    // are here (pg_order_card_number_shown()): their level is no order of the
+    // query, its groups are put in order by their names below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+    $masked_levels = array();
+
+    for ($level = 1; $level <= $number_of_summarize_bys; $level++) {
+        $masked_levels[] = ($liveform->get_field_value('summarize_by_' . $level) === 'card_number') && !pg_order_card_data_open_to($user);
+    }
+
+    $sql_order_by_1 = empty($masked_levels[0]) ? $sql_summarize_by_1 : '';
+    $sql_order_by_2 = empty($masked_levels[1]) ? $sql_summarize_by_2 : '';
+    $sql_order_by_3 = empty($masked_levels[2]) ? $sql_summarize_by_3 : '';
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_rows.php');
 
     $incomplete_orders = pg_order_report_read_carts(
@@ -829,9 +843,9 @@ if (!$_POST) {
         $where
         GROUP BY orders.id
         ORDER BY
-            $sql_summarize_by_1
-            $sql_summarize_by_2
-            $sql_summarize_by_3
+            $sql_order_by_1
+            $sql_order_by_2
+            $sql_order_by_3
             orders.order_number,
             orders.id";
     $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -892,11 +906,14 @@ if (!$_POST) {
         $summarize_by_names = array();
 
         for ($level = 0; $level < $number_of_summarize_bys; $level++) {
-            $summarize_by_names[] = trim((string) $row[$level]);
+            $summarize_by_name = trim((string) $row[$level]);
+            $summarize_by_names[] = $masked_levels[$level] ? pg_order_card_number_shown($summarize_by_name, $user) : $summarize_by_name;
         }
 
         pg_order_report_file($results, $group_index, pg_order_report_offer_paths($summarize_by_levels, $summarize_by_names, $order_offers[$row['id']] ?? array()), $order, $kept);
     }
+
+    $results = pg_order_report_sort_names($results, $masked_levels);
 
     if ($by_offer) {
         $results = pg_order_report_name_offers($results, $summarize_by_levels, pg_order_report_offer_names(
@@ -1675,6 +1692,8 @@ if (!$_POST) {
 // session's offset is used.
 function get_summarize_by_column($summarize_by, $from = null, $to = null)
 {
+    global $user;
+
     switch ($summarize_by) {
         case 'year': return pg_site_time_sql('orders.order_date', '%Y', $from, $to);
         case 'month': return pg_site_time_sql('orders.order_date', '%m', $from, $to);
@@ -1690,7 +1709,10 @@ function get_summarize_by_column($summarize_by, $from = null, $to = null)
             return pg_payment_provider_listed('order_reports', array('summarize_by_1', 'summarize_by_2', 'summarize_by_3')) ? pg_payment_provider_sql() : '';
         case 'card_type': return 'orders.card_type';
         case 'cardholder': return 'orders.cardholder';
-        case 'card_number': return 'orders.card_number';
+        case 'card_number':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+            return pg_order_card_number_sql($user, true);
         case 'custom_field_1': return 'orders.custom_field_1';
         case 'custom_field_2': return 'orders.custom_field_2';
         case 'billing_salutation': return 'orders.billing_salutation';
@@ -1759,39 +1781,9 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
             break;
             
         case 'card_number':
-            $card_number = $summarize_by_name;
-            
-            // if the credit card number is encrypted, then decrypt it
-            if ((mb_substr($card_number, 0, 1) != '*') && (mb_strlen($card_number) > 16)) {
-                // if encryption is enabled, then decrypt the credit card number
-                if (
-                    (defined('ENCRYPTION_KEY') == TRUE)
-                    && (extension_loaded('openssl') == TRUE)
-                ) {
-                    $card_number = decrypt_credit_card_number($card_number, ENCRYPTION_KEY);
-                    
-                    // if the credit card number is not numeric, then there was a decryption error
-                    if (is_numeric($card_number) == FALSE) {
-                        $card_number = '[' . lang('decryption error') . ']';
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+            $summarize_by_name = pg_order_card_number_shown($summarize_by_name, $user);
 
-                    // else the credit card number was decrypted successfully,
-                    // so mask it for a user without access to card data
-                    } else {
-                        $card_number = pg_card_number_for_user($card_number, $user);
-                    }
-                    
-                // else encryption is disabled, so output error
-                } else {
-                    $card_number = '[' . lang('decryption error') . ']';
-                }
-
-            // else the number is stored in plain text (an old order): mask it the same way
-            } else {
-                $card_number = pg_card_number_for_user($card_number, $user);
-            }
-            
-            $summarize_by_name = $card_number;
-            
             break;
     }
     

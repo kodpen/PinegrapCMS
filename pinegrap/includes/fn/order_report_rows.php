@@ -161,6 +161,30 @@ function pg_order_report_sort_groups(array $groups, array $keys)
 }
 
 /**
+ * The groups of the marked levels by their names, A to Z: a level whose names
+ * are made after the query, which cannot order by them. Pure.
+ *
+ * @param array $groups pg_order_report_file()'s groups
+ * @param array $marked whether each level is one of those, level 1 first
+ * @return array
+ */
+function pg_order_report_sort_names(array $groups, array $marked)
+{
+    if (array_shift($marked) && $groups) {
+        $names = array_map('strval', array_column($groups, 'name'));
+        array_multisort($names, SORT_ASC, SORT_STRING, $groups);
+    }
+
+    if (in_array(true, $marked, true)) {
+        foreach ($groups as $place => $group) {
+            $groups[$place]['results'] = pg_order_report_sort_names($group['results'] ?? array(), $marked);
+        }
+    }
+
+    return $groups;
+}
+
+/**
  * The orders filed under the groups' last level, group after group. An order
  * of two offers stands under both. Pure.
  *
