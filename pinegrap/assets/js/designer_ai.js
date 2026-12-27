@@ -3020,7 +3020,7 @@
         }
 
         if (req.status === 'failed' && req.error) {
-            html += '<div class="sd-ai-answer">' + esc(req.error) + '</div>';
+            html += '<div class="sd-ai-answer">' + words(req.error) + '</div>';
         }
 
         // Only the newest request offers to take it up: one filled button

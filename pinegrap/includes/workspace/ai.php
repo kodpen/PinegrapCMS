@@ -2262,7 +2262,8 @@ function ws_ai_step($row)
         }
 
         if ($name === 'fail') {
-            $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($call['args']['reason'] ?? '')), 0, 250));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $reason = ws_fail_reason_said($row, (string) ($call['args']['reason'] ?? ''));
             ws_ai_finish_fail($row, ($reason !== '') ? $reason : ws_ai_loop_sentence('undone'));
             return 'done';
         }
@@ -3419,7 +3420,9 @@ function ws_ai_finish_fail($row, $reason)
         return false;
     }
 
-    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250));
+    // Told whole; the column takes a short copy (fail_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reason = ws_fail_whole($reason);
     $channel = ((int) ($row['note_id'] ?? 0) > 0) ? null : ws_channel($row['channel_id']);
 
     // Written the way an answer is (ws_ai_deliver()): where whoever answers
@@ -3446,7 +3449,7 @@ function ws_ai_finish_fail($row, $reason)
     // Closed before the reason is written: a fail racing an answer, a
     // person's Cancel, the day's expiry, a clear or another fail writes no
     // second line.
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+    db("UPDATE ws_ai_requests SET status = 'failed', " . ws_fail_columns($reason) . ", reply_message_id = 0,
             answered_at = '" . time() . "', ai_state = NULL
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 

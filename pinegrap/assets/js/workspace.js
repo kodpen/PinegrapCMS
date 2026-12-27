@@ -41062,7 +41062,8 @@
                     chain = chain.then(function () {
                         return api('ws_note_claude_deliver', { note_id: note.id, request_id: request.id }).then(function (data) {
                             if (request.status === 'failed' && request.error) {
-                                toast(request.error, 'warning');
+                                // Up for as long as its words take to read.
+                                toast(request.error, 'warning', { delay: Math.min(60000, Math.max(5000, request.error.length * 60)) });
                             }
 
                             // What it proposed or made stands in the asker's

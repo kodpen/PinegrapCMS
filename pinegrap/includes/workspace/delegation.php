@@ -60,6 +60,9 @@ define('WS_DELEGATION_RUNS_SHOWN', 5);
  */
 define('WS_DELEGATION_EARLIER', 3);
 
+// How much of the reason a run failed with a new run is told.
+define('WS_DELEGATION_EARLIER_FAIL', 1200);
+
 /**
  * Are the columns there (2026.4.10, 10.80), and the queue the runs wait in?
  *
@@ -1166,14 +1169,15 @@ function ws_task_delegation_earlier($task, $before_id = 0)
     }
 
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach (array_reverse($rows) as $row) {
         $out[] = array(
             'agent'       => ws_task_run_key($row),
             'instruction' => (string) $row['note_text'],
             'status'      => (string) $row['status'],
-            'answer'      => (string) $row['note_reply'],
-            'error'       => (string) $row['error'],
+            'answer'      => ((string) $row['status'] === 'answered') ? (string) $row['note_reply'] : '',
+            'error'       => ws_fail_short(ws_fail_said($row), WS_DELEGATION_EARLIER_FAIL),
             'asked_by'    => (int) $row['requested_by'],
             'at'          => (int) $row['created_at'],
         );
@@ -1306,12 +1310,17 @@ function ws_task_delegation_detail($viewer, $task)
     $waiting = 0;
     $drawing = false;
     ws_ai_cards_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
     $pages = ws_ai_pages_places(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
         $key = ws_task_run_key($row);
-        $state = ws_task_delegation_state($viewer, $row);
+        // Longer than its line, or on several: the reason is drawn whole in
+        // the answer's place and the line says the state alone.
+        $said = ((string) $row['status'] === 'failed') ? ws_fail_said($row) : '';
+        $said = ($said !== (string) $row['error']) ? $said : '';
+        $state = ws_task_delegation_state($viewer, ($said !== '') ? array('error' => '', 'note_reply' => '') + $row : $row);
         $running = ws_delegation_status_open($row['status']);
         $open = $open || $running;
 
@@ -1326,6 +1335,7 @@ function ws_task_delegation_detail($viewer, $task)
 
         // A page it proposed to change stands in the asker's talk.
         $line = ws_ai_task_page_line($viewer, $row, $pages[(int) $row['id']] ?? null);
+        $answer = ((string) $row['status'] === 'answered') ? (string) $row['note_reply'] : $said;
 
         $runs[] = array(
             'id'          => (int) $row['id'],
@@ -1337,7 +1347,7 @@ function ws_task_delegation_detail($viewer, $task)
             'asked_by'    => $people[(int) $row['requested_by']]['name'] ?? ws_person_name($row['requested_by']),
             'asked_at'    => ws_time_label($row['created_at']),
             'instruction' => ((string) $row['note_text'] !== '') ? ws_render_body((string) $row['note_text'], $refs) : '',
-            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'] . (($line !== '') ? "\n\n" . $line : ''), $refs) : '',
+            'answer'      => ($answer !== '') ? ws_render_body($answer . (($line !== '') ? "\n\n" . $line : ''), $refs) : '',
             'answered_at' => ((int) $row['answered_at'] > 0) ? ws_time_label($row['answered_at']) : '',
             'status'      => (string) $row['status'],
             'label'       => $state['label'],
