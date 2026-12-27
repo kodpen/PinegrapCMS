@@ -3597,11 +3597,12 @@ function pg_gift_card_line_quantity_error()
  * Why a line of this product may not hold this quantity, '' when it may: a
  * gift card holds as many units as it issues cards, and a product whose form
  * is asked once a piece as many as it has forms
- * (pg_product_form_line_quantity_allowed()). Plain text.
+ * (pg_product_form_line_quantity_allowed()), its own or those of a part of
+ * the set it is. Plain text.
  *
- * @param array $product products row: name, short_description, gift_card,
+ * @param array $product products row: id, name, short_description, gift_card,
  *                       form, form_quantity_type, selection_type, and for a
- *                       $reader id, maximum_quantity, inventory,
+ *                       $reader maximum_quantity, inventory,
  *                       inventory_quantity, backorder
  * @param int    $quantity the quantity the line would hold
  * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
@@ -3621,17 +3622,21 @@ function pg_line_quantity_refusal_text(array $product, $quantity, $reader = '')
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
-    if (pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)
-        || pg_product_form_smaller_limit($product, $reader)) {
-        return '';
+    if (!pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)) {
+        return pg_product_form_smaller_limit($product, $reader) ? '' : pg_product_form_line_quantity_error($product, $reader);
     }
 
-    return pg_product_form_line_quantity_error($product, $reader);
+    // A set whose part is asked once a piece.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+    $sets = pg_bundle_quantity_refusals(array(array('product_id' => $product['id'] ?? 0, 'quantity' => $quantity)), $reader);
+
+    return (string) reset($sets);
 }
 
 /**
  * The same for a line of a cart, by its id. A quantity inside the limit of a
- * gift card, which is that of the forms as well, needs no query.
+ * gift card, which is that of the forms as well, asks only what the sets of
+ * the order hold, once for all its lines.
  *
  * @param int|string $order_item_id the cart line
  * @param int    $quantity the quantity it would hold
@@ -3641,7 +3646,9 @@ function pg_line_quantity_refusal_text(array $product, $quantity, $reader = '')
 function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
 {
     if (pg_gift_card_line_quantity_allowed($quantity)) {
-        return '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+
+        return pg_bundle_order_item_refusal($order_item_id, $quantity, $reader);
     }
 
     // The counter counts its own location from the total

@@ -136,6 +136,85 @@ function ws_ai_done_state_told($word, $sentence, $request, $asked)
 }
 
 /**
+ * How the assistant says that it did each action of the change kinds
+ * (ws_change_types()) itself: the English word after "I have" and the Turkish
+ * one, as pieces of a pattern. An action without its words here fails
+ * tests/workspace_ai_done_claim_test.php. A word that also tells of work on
+ * the answer ("I put it on a card", "listeyi çıkardım") carries what makes it
+ * a record's. Pure.
+ *
+ * @return array action => array(English, Turkish)
+ */
+function ws_ai_done_acts()
+{
+    return array(
+        'update' => array(
+            'moved(?!\s+on\b)|published|unpublished|hidden|hid|renamed|archived|restored|reopened|assigned|enabled|disabled|activated|deactivated|scheduled|approved|rejected|raised|lowered|increased|decreased|reduced|cancell?ed|closed'
+                . '|(?:corrected|fixed|replaced)(?!\s+my\b)|marked\b.*\bas\b|set\b.*\bto\b|(?:turned|switched)\b.*\b(?:on|off)\b'
+                . '|completed\s+(?:\S+\s+){0,3}(?:order|task|booking|return)s?\b'
+                . '|(?:taken|took|put)\b.*\b(?:(?:on|off|up\s+for)\s+(?:sale|hold)|offline|online|live)\b|taken\b.*\bdown\b|took\b.*\bdown\b',
+            'taşıdım|yayınladım|yayımladım|yayından\s+(?:çektim|aldım)|satıştan\s+(?:çektim|aldım)|(?:satışa|yayına)\s+(?:kapattım|açtım|aldım|çıkardım|koydum|sundum)|(?:yeniden|tekrar)\s+açtım'
+                . '|kapattım|gizledim|arşivledim|atadım|devrettim|etkinleştirdim|(?:aktif|pasif)\s+ettim|(?:aktife|pasife)\s+aldım|onayladım|reddettim|iptal\s+ettim'
+                . '|düzenledim|düzelttim|olarak\s+işaretledim|artt?ırdım|yükselttim|düşürdüm|azalttım|(?:fiyat|stok|stoğ)\S*\s+(?:\S+\s+){0,3}indirdim',
+        ),
+        'create' => array('duplicated|issued', 'çoğalttım'),
+        'delete' => array('erased', 'çöpe\s+attım'),
+        'add' => array('added(?!\s+(?:up|together)\b).*\bto\b', '\S+[ae]\s+yerleştirdim'),
+        'remove' => array('(?:taken|took)\b.*\bout\s+of\b', '\S+[dt][ae]n\s+çıkardım'),
+        'ship' => array('shipped', 'kargoladım|kargoya\s+verdim'),
+        'invoice' => array('invoiced|issued', 'faturaladım|kestim'),
+        'waybill' => array('issued', 'kestim'),
+        'edocument' => array('sent(?!\s+you\b)', 'gönderdim'),
+        'unbill' => array('cancell?ed|voided', 'iptal\s+ettim'),
+        'return_inv' => array('refunded|issued', 'iade\s+ettim|kestim'),
+        'reply' => array('replied|answered\s+(?:\S+\s+){0,3}(?:message|submission|form|customer|e-?mail)s?\b', 'yanıtladım|cevapladım'),
+        'contact' => array('(?:tied|linked|connected|attached)\b.*\bto\b', '\S+[ae]\s+bağladım|ilişkilendirdim'),
+        'issue' => array('issued', 'kestim'),
+        'email' => array('e-?mailed', 'postaladım'),
+        'label' => array('(?:labell?ed|printed)', 'etiketledim|bastım'),
+    );
+}
+
+/**
+ * Does a sentence say that the assistant itself carried an action out, in the
+ * words of ws_ai_done_acts()? Only "I", never "we": a shop says "we shipped
+ * it" of a record. In doubt it does not: a question, a condition, words in
+ * quotes or told of another, what the person applied, a note (written at
+ * once), and work on the proposal or on the answer itself. Pure.
+ *
+ * @param string $sentence
+ * @return bool
+ */
+function ws_ai_done_own_told($sentence)
+{
+    static $acts = null;
+
+    if ($acts === null) {
+        $acts = array(
+            implode('|', array_column(ws_ai_done_acts(), 0)),
+            implode('|', array_column(ws_ai_done_acts(), 1)),
+        );
+    }
+
+    $text = preg_replace('/["“„«][^"”“»\n]*["”“»]/u', ' ', str_replace('İ', 'i', (string) $sentence));
+
+    if (!preg_match('/(?<!\pL)I(?:[\'’]ve)?(?:\s+(?:have|just|now|already|also|successfully|then))*\s+(?:' . $acts[0] . ')(?!\pL)|(?<!\pL)(?:' . $acts[1] . ')(?!\pL)/iu', $text, $found, PREG_OFFSET_CAPTURE)) {
+        return false;
+    }
+
+    $before = substr($text, 0, $found[0][1]);
+
+    if (preg_match('/(?<!\pL)(?:if|once|when|whenever|after|before|until|unless|whether|says?|said|wrote|that|which|had|eğer)[\s,:]*$/iu', $before)) {
+        return false;
+    }
+
+    return !preg_match('/\?|(?<!\pL)(?:propos\pL*|suggest\pL*|cards?|drafts?|buttons?|below|above|here|(?<!delivery )(?<!credit )notes?|voice'
+        . '|you\s+(?:have\s+)?(?:applied|allowed|approved|pressed|confirmed)|your\s+(?:approval|permission)'
+        . '|öner\pL*|kart(?:ı|ın|ında|ta|lar\pL*)?|taslak\pL*|taslağ\pL*|düğme\pL*|aşağı\pL*|yukarı\pL*|burada|buraya|not(?:u|unu|unuzu|lar\pL*)?|sesli'
+        . '|onay(?:ınız|ını|ladığ|lama|layınca|ından)\pL*|uygula(?:dığ|manız|yınca)\pL*|bastığınız\pL*|izninizle|dedi\pL*|demiş\pL*|diyor\pL*|yazmış\pL*|yazdı)(?!\pL)/iu', $text);
+}
+
+/**
  * Does an answer claim a change nobody made? Asked only where no change
  * stands under it, or where one is only proposed.
  *
@@ -147,10 +226,14 @@ function ws_ai_done_claimed($text, $state)
 {
     $own = '/\b(?:güncelledim|değiştirdim|yaptım|ayarladım|oluşturdum|ekledim|sildim|kaldırdım|doldurdum|kaydettim|tamamladım|çevirdim|dönüştürdüm|uyguladım|yeniledim|tasarladım'
         . '|(?:I|we)(?:[\'’]ve)?(?:\s+(?:have|just|now|already|also|successfully))*\s+(?:updated|converted|applied|redesigned|changed|created|deleted|removed|filled|saved))\b/iu';
-    $done = '/\b(?:güncellendi|değiştirildi|yapıldı|ayarlandı|oluşturuldu|eklendi|silindi|kaldırıldı|dolduruldu|kaydedildi|tamamlandı|updated|converted|applied|redesigned|changed|has been set|was set|created|deleted|removed|filled|saved)\b/iu';
+    // "You applied it" is the person's own act.
+    $done = '/\b(?<!\byou )(?:güncellendi|değiştirildi|yapıldı|ayarlandı|oluşturuldu|eklendi|silindi|kaldırıldı|dolduruldu|kaydedildi|tamamlandı|updated|converted|applied|redesigned|changed|has been set|was set|created|deleted|removed|filled|saved)\b/iu';
+
+    $sentences = preg_split('/(?<=[.!?;])\s+|\n+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY);
+    $acted = (bool) array_filter((array) $sentences, 'ws_ai_done_own_told');
 
     // Most answers hold none of the words, and the request is not read.
-    if (!preg_match($own, (string) $text) && !preg_match($done, (string) $text)) {
+    if (!$acted && !preg_match($own, (string) $text) && !preg_match($done, (string) $text)) {
         return false;
     }
 
@@ -161,9 +244,13 @@ function ws_ai_done_claimed($text, $state)
         return false;
     }
 
+    if ($acted) {
+        return true;
+    }
+
     $day = '/\b20\d\d\b|\b\d{1,2}:\d\d\b|\b(?:dün|önce|yesterday|ago)\b|\b\d{1,2}\s+(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık)|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d/iu';
 
-    foreach (preg_split('/(?<=[.!?;])\s+|\n+/u', (string) $text, -1, PREG_SPLIT_NO_EMPTY) as $sentence) {
+    foreach ($sentences as $sentence) {
         if (preg_match($own, $sentence)) {
             return true;
         }

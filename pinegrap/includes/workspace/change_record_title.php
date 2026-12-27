@@ -222,10 +222,13 @@ function ws_change_answers_by_label($answers, $fields)
  * @param string $action
  * @param array  $item    from, to: field name => answer
  * @param int    $form_id
- * @return array[] name, label, from, to, html
+ * @param int    $limit   characters of each side, 0: whole
+ * @return array[] name, label, from, to, html, cut (ws_change_pair_show())
  */
-function ws_change_answer_rows($action, $item, $form_id)
+function ws_change_answer_rows($action, $item, $form_id, $limit = 300)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
     $from = (array) ($item['from'] ?? array());
     $to = ($action === 'delete') ? array() : (array) ($item['to'] ?? array());
     $fields = ws_change_form_known($form_id)['fields'];
@@ -240,30 +243,13 @@ function ws_change_answer_rows($action, $item, $form_id)
             continue;
         }
 
-        $rows[] = array(
-            'name'  => 'answers',
-            'label' => ws_change_answer_label($fields[$name]['label'] ?? '', $name),
-            'from'  => ($action === 'create') ? '' : ws_change_answer_text($old),
-            'to'    => ($action === 'delete') ? '' : ws_change_answer_text($new),
-            'html'  => '',
-        );
+        $row = array('name' => 'answers', 'label' => ws_change_answer_label($fields[$name]['label'] ?? '', $name), 'html' => '')
+            + ws_change_text_show(ws_change_text_pair($old, $new), $limit);
+        $row[($action === 'create') ? 'from' : 'to'] = in_array($action, array('create', 'delete'), true) ? '' : $row['to'];
+        $rows[] = $row;
     }
 
     return $rows;
-}
-
-/**
- * One answer on a card: its words on one line. Pure but for lang().
- *
- * @param string $answer
- * @param int    $limit
- * @return string
- */
-function ws_change_answer_text($answer, $limit = 300)
-{
-    $text = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $answer)));
-
-    return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
 }
 
 /**

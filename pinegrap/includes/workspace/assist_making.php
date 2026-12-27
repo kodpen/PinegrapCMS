@@ -368,6 +368,11 @@ function ws_assist_making_tools($job)
         return $plain($name, $description, $properties, $required);
     };
     $picture = ws_talk_picture_tool($tool, 'job');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+
+    if ($picture) {
+        $picture['function']['description'] .= ws_assist_picture_words();
+    }
 
     return array_merge(array(ws_canvas_ai_photo_tool($tool)), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
 }
