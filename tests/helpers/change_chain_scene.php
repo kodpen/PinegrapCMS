@@ -28,6 +28,8 @@ function pg_test_change_chain($scene)
 	}
 
 	$lines = array();
+	// Before PHP 8 escapeshellarg() drops letters outside ASCII in the C locale.
+	setlocale(LC_CTYPE, 'C.UTF-8');
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/change_chain_run.php') . ' ' . escapeshellarg($scene) . ' 2>&1', $lines);
 	$ran = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($ran), implode("\n", $lines));
@@ -52,6 +54,7 @@ function pg_test_change_chain_beside($folder, $scenes)
 	$running = array();
 
 	foreach ($scenes as $key => $scene) {
+		setlocale(LC_CTYPE, 'C.UTF-8');
 		$command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/change_chain_run.php') . ' ' . escapeshellarg($scene) . ' ' . escapeshellarg($folder) . ' 2>&1';
 		$running[$key] = array('process' => proc_open($command, array(1 => array('pipe', 'w')), $pipes), 'out' => $pipes[1]);
 	}
