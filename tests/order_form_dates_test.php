@@ -54,6 +54,7 @@ function pg_schema_has($table, $column = '') { return true; }
 function pg_record_revisions_forget($id) {}
 function create_auto_email_campaigns($request) {}
 function pg_announce($event, $data = array(), $options = array()) { return 0; }
+function pg_event_number($number) { return ((string) $number === '') ? null : (string) $number; }
 PHP
 		. "\n" . <<<'PHP'
 require $pg_dir . '/includes/fn/forms.php';

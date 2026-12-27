@@ -25,7 +25,7 @@ module: store_credit_events
 
 ## Which events?
 - `includes/fn/store_credit_events.php`: `pg_credit_announce()` reads the card and its account's contact and calls `pg_announce()` with `pg_credit_event_data()` (pure): id, account_id, customer_id, kind, reason, amount, balance, expires_at, never the code; unbound cards are never announced.
-- `credit.issued` from `pg_credit_issue()` (every kind: points, refund, staff, API); `credit.used` from `pg_order_complete_gift_cards()` per bound card redeemed (order_id, amount_used); `credit.expired` from `pg_credit_expire_card()` (expired_amount). A cancelled order giving credit back is not announced.
+- `credit.issued` from `pg_credit_issue()` (every kind: points, refund, staff, API); `credit.used` from `pg_order_complete_gift_cards()` per bound card redeemed (order_id, order_number, amount_used); `credit.expired` from `pg_credit_expire_card()` (expired_amount). A cancelled order giving credit back is not announced.
 
 ## What about personal data?
 - Export: the privacy export already takes cards by `user_id` (code cut to its end).

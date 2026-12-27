@@ -121,6 +121,15 @@ function pg_announce_listeners($event, $data)
     }
 }
 
+// The number of an order or a document an event names by its id, as people
+// know it; null for none: no record behind the id, a cart, a draft. Pure.
+function pg_event_number($number)
+{
+    $number = (string) $number;
+
+    return (($number === '') || ($number === '0')) ? null : $number;
+}
+
 // What customer.consent_changed carries for a consent_log row, or null when
 // the row announces nothing: a cookie answer (no customer), a pending one (no
 // answer yet), an import (a bulk path), an erasure (the customer is gone), the upgrade, or

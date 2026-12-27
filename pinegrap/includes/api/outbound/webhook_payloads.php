@@ -129,12 +129,13 @@ function api_webhook_event_payloads() {
 		'state'       => array('string', 'The status as it stands now: open, ordered, cancelled or expired (an open quote past its last day).'),
 		'contact_id'  => array('integer', 'The contact the quote is for, 0 for nobody named.'),
 		'order_id'    => array('integer', 'The cart the quote\'s lines went into, which becomes the order under the same id; 0 before the link is used.'),
+		'order_number' => array('string?', 'The number of that order, null while it is a cart.'),
 		'valid_until' => array('string?', 'The quote\'s last moment (UTC), null for no end.'),
 		'items'       => array('object[]', 'The quote\'s lines: product_id and quantity. The link itself is never sent.')
 	);
 
-	$quote_sample = function ($status, $order_id) {
-		return array('id' => 31, 'status' => $status, 'state' => $status, 'contact_id' => 884, 'order_id' => $order_id, 'valid_until' => '2026-11-30T21:00:00Z', 'items' => array(array('product_id' => 215, 'quantity' => 2), array('product_id' => 9, 'quantity' => 1)));
+	$quote_sample = function ($status, $order_id, $order_number = null) {
+		return array('id' => 31, 'status' => $status, 'state' => $status, 'contact_id' => 884, 'order_id' => $order_id, 'order_number' => $order_number, 'valid_until' => '2026-11-30T21:00:00Z', 'items' => array(array('product_id' => 215, 'quantity' => 2), array('product_id' => 9, 'quantity' => 1)));
 	};
 
 	$booking = array(
@@ -393,10 +394,10 @@ function api_webhook_event_payloads() {
 		),
 
 		'cart_quote.ordered' => array(
-			'fields' => $quote + array(
+			'fields' => array_merge($quote, array(
 				'order_number' => array('string', 'The number of the order the cart became.')
-			),
-			'sample' => $quote_sample('ordered', 1042) + array('order_number' => '100318')
+			)),
+			'sample' => $quote_sample('ordered', 1042, '100318')
 		),
 
 		'cart_quote.cancelled' => array('fields' => $quote, 'sample' => $quote_sample('cancelled', 0)),
@@ -429,10 +430,11 @@ function api_webhook_event_payloads() {
 
 		'credit.used' => array(
 			'fields' => $credit + array(
-				'order_id'    => array('integer', 'The order that spent the credit.'),
-				'amount_used' => array('integer', 'What the order took, in minor units (cents).')
+				'order_id'     => array('integer', 'The order that spent the credit.'),
+				'order_number' => array('string', 'The number of that order.'),
+				'amount_used'  => array('integer', 'What the order took, in minor units (cents).')
 			),
-			'sample' => $credit_sample(15100) + array('order_id' => 1042, 'amount_used' => 9900)
+			'sample' => $credit_sample(15100) + array('order_id' => 1042, 'order_number' => '100318', 'amount_used' => 9900)
 		),
 
 		'credit.expired' => array(
@@ -448,12 +450,13 @@ function api_webhook_event_payloads() {
 				'reference_code' => array('string', 'The row\'s reference code.'),
 				'affiliate_code' => array('string', 'The referrer\'s referral code the friend arrived with.'),
 				'order_id'       => array('integer', 'The friend\'s order (GET /orders/{id}).'),
+				'order_number'   => array('string?', 'The number of that order, null for none.'),
 				'amount'         => array('integer', 'The reward, in minor units (cents).'),
 				'customer_id'    => array('integer', 'The referrer (GET /customers/{id}).'),
 				'account_id'     => array('integer', 'The referrer\'s site account the credit was given to.'),
 				'card_id'        => array('integer', 'The store credit card of the reward (GET /gift-cards/{id}).')
 			),
-			'sample' => array('id' => 65, 'reference_code' => 'C8R4T2', 'affiliate_code' => 'R15-4K2M9QX7ZA', 'order_id' => 1042, 'amount' => 2500, 'customer_id' => 41, 'account_id' => 7, 'card_id' => 90)
+			'sample' => array('id' => 65, 'reference_code' => 'C8R4T2', 'affiliate_code' => 'R15-4K2M9QX7ZA', 'order_id' => 1042, 'order_number' => '100318', 'amount' => 2500, 'customer_id' => 41, 'account_id' => 7, 'card_id' => 90)
 		),
 
 		'customer.rhythm_stage_changed' => array('fields' => $rhythm, 'sample' => $rhythm_sample),
@@ -482,9 +485,10 @@ function api_webhook_event_payloads() {
 				'previous_status' => array('string', 'The status before.'),
 				'affiliate_code'  => array('string', 'The affiliate\'s code.'),
 				'order_id'        => array('integer?', 'The order the commission is for, null for none.'),
+				'order_number'    => array('string?', 'The number of that order, null for none.'),
 				'amount'          => array('integer', 'The commission, in minor units (cents).')
 			),
-			'sample' => array('id' => 64, 'reference_code' => 'C7Q2X9', 'status' => 'payable', 'previous_status' => 'pending', 'affiliate_code' => 'ayse10', 'order_id' => 1042, 'amount' => 3490)
+			'sample' => array('id' => 64, 'reference_code' => 'C7Q2X9', 'status' => 'payable', 'previous_status' => 'pending', 'affiliate_code' => 'ayse10', 'order_id' => 1042, 'order_number' => '100318', 'amount' => 3490)
 		),
 
 		'product.created' => array('fields' => $product, 'sample' => array('id' => 215, 'name' => 'Ceramic mug')),
@@ -889,9 +893,10 @@ function api_webhook_event_payloads_site() {
 				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. A submission sent from the site carries it, and one saved for later when it is completed.'),
 				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards, by its sender or by staff), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on).'),
 				'order_id'       => array('integer', 'The order that made the record (GET /orders/{id}). Only with source order.'),
+				'order_number'   => array('string?', 'The number of that order. Only with source order.'),
 				'order_item_id'  => array('integer', 'The order line that made the record. Only with source order.')
 			),
-			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_item_id' => 9041)
+			'sample' => array('id' => 2210, 'form_id' => 14, 'form_name' => 'Contact us', 'reference_code' => 'K4M9QZ', 'contact_id' => 884, 'address_held' => false, 'source' => 'order', 'order_id' => 5120, 'order_number' => '100318', 'order_item_id' => 9041)
 		),
 
 		'application.scored' => array(

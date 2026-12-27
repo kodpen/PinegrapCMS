@@ -20,7 +20,7 @@ module: commission_list
 - The profile routes are declared before `commissions.get`; `{id}` matches digits only, so `recurring-profiles` never falls into it.
 
 ## Which events?
-- `commission.status_changed`: id, reference_code, status, previous_status, affiliate_code, order_id (null for a recurring one without an order), amount. Not announced: the voiding by an order's cancellation and its restore (`commerce/order-cancel-commissions.md`), a new commission.
+- `commission.status_changed`: id, reference_code, status, previous_status, affiliate_code, order_id (null for a recurring one without an order), order_number, amount. Not announced: the voiding by an order's cancellation and its restore (`commerce/order-cancel-commissions.md`), a new commission.
 
 ## Tested?
 - `tests/api_commissions_test.php`: routes and scopes, the ceiling, the event payloads, the profile presenter and filters, the screens calling the shared functions. Not run against a database.

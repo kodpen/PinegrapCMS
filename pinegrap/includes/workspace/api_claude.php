@@ -508,7 +508,7 @@ function ws_claude_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceRecord',
             'summary'     => 'A record as a change is laid against it',
-            'description' => 'One record, read with the rights of the person who asked: its tag, name and state, every field a change may set with what the record holds in it now (money in minor units, the names the changes of the answer use), and an order\'s lines. A change whose from differs from this at the moment it is applied is not applied. The key must also hold the scope the kind is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, calendars:read for a calendar event...), or the answer is 403 insufficient_scope. 404 for a record the person may not see.',
+            'description' => 'One record, read with the rights of the person who asked: its tag, name and state, every field a change may set with what the record holds in it now (money in minor units, the names the changes of the answer use), and an order\'s lines, its number (order_number, what people know it by; the id is for calls) and the amounts of its Payment card, written with their currency. note says that this is not all the record keeps. A change whose from differs from this at the moment it is applied is not applied. The key must also hold the scope the kind is read with elsewhere in the API (orders:read for an order, products:read for a product or its stock, calendars:read for a calendar event...), or the answer is 403 insufficient_scope. 404 for a record the person may not see.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'type', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'A kind from GET /workspace/claude/requests/{id}/change-types.'),
@@ -1186,6 +1186,9 @@ function ws_api_claude_record_present($read)
         'shortened' => isset($read['shortened']) ? (object) $read['shortened'] : null,
         'lines'  => isset($read['lines']) ? array_values($read['lines']) : null,
         'can_now' => isset($read['can_now']) ? (object) $read['can_now'] : null,
+        'order_number' => isset($read['order_number']) ? (string) $read['order_number'] : null,
+        'amounts' => isset($read['amounts']) ? (object) $read['amounts'] : null,
+        'note'   => (string) ($read['note'] ?? ''),
     );
 }
 
@@ -1203,6 +1206,10 @@ function ws_api_claude_record_schema()
         'shortened' => 'object?',
         'lines'  => 'WorkspaceRecordLine[]?',
         'can_now' => 'object?',
+        // Of an order alone (ws_ai_record_order_told()); a cart has no number.
+        'order_number' => 'string?',
+        'amounts' => 'object?',
+        'note'   => 'string',
     );
 }
 
@@ -1292,7 +1299,10 @@ function ws_api_claude_record($params)
         $read['fields'] = ws_change_fields_named($type, $read['fields']);
     }
 
-    api_ok(ws_api_claude_record_present($read));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+    $read += ws_ai_record_order_told($read);
+
+    api_ok(ws_api_claude_record_present(ws_ai_record_noted($read, $type, $record_id, array())));
 }
 
 function ws_api_claude_instructions($params)

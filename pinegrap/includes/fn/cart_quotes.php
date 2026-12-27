@@ -454,11 +454,11 @@ function pg_cart_quote_open_refusal($quote, $now, $action)
  * is for, the cart or order it filled, and its lines as product ids and
  * quantities. Never the link: only its hash is kept. Pure.
  *
- * @param array $quote cart_quotes row
+ * @param array $quote cart_quotes row, and its order's order_number
  * @param array $lines list of product_id, quantity (pg_cart_quote_lines())
  * @param int   $now
- * @return array id, status, state, contact_id, order_id, valid_until (UTC,
- *               null for no end), items
+ * @return array id, status, state, contact_id, order_id, order_number (null
+ *               while it is a cart), valid_until (UTC, null for no end), items
  */
 function pg_cart_quote_event_payload(array $quote, array $lines, $now)
 {
@@ -471,13 +471,14 @@ function pg_cart_quote_event_payload(array $quote, array $lines, $now)
     $until = (int) ($quote['valid_until'] ?? 0);
 
     return array(
-        'id'          => (int) $quote['id'],
-        'status'      => (string) $quote['status'],
-        'state'       => pg_cart_quote_state($quote, $now),
-        'contact_id'  => (int) ($quote['contact_id'] ?? 0),
-        'order_id'    => (int) ($quote['order_id'] ?? 0),
-        'valid_until' => ($until > 0) ? gmdate('Y-m-d\TH:i:s\Z', $until) : null,
-        'items'       => $items,
+        'id'           => (int) $quote['id'],
+        'status'       => (string) $quote['status'],
+        'state'        => pg_cart_quote_state($quote, $now),
+        'contact_id'   => (int) ($quote['contact_id'] ?? 0),
+        'order_id'     => (int) ($quote['order_id'] ?? 0),
+        'order_number' => pg_event_number($quote['order_number'] ?? ''),
+        'valid_until'  => ($until > 0) ? gmdate('Y-m-d\TH:i:s\Z', $until) : null,
+        'items'        => $items,
     );
 }
 
@@ -631,7 +632,7 @@ function pg_cart_quote_open_check($quote_id, $action, $now = null)
  * quote that cannot be read is not announced.
  *
  * @param string    $event cart_quote.created | .applied | .ordered | .cancelled
- * @param int|array $quote the quote's id, or its cart_quotes row as it is now
+ * @param int|array $quote the quote's id, or its cart_quotes row as it is now with its order's order_number
  * @param array     $extra what the event adds to pg_cart_quote_event_payload()
  * @return void
  */
@@ -641,7 +642,7 @@ function pg_cart_quote_announce($event, $quote, $extra = array())
         return;
     }
 
-    $row = is_array($quote) ? $quote : db_item("SELECT * FROM cart_quotes WHERE id = '" . (int) $quote . "'");
+    $row = is_array($quote) ? $quote : db_item("SELECT cart_quotes.*, (SELECT order_number FROM orders WHERE orders.id = cart_quotes.order_id) AS order_number FROM cart_quotes WHERE id = '" . (int) $quote . "'");
 
     if (!is_array($row)) {
         return;
@@ -910,8 +911,6 @@ function pg_cart_quote_order_completed($order_id)
         return;
     }
 
-    $order_number = null;
-
     // The order is complete by now: a failed write leaves the quote open
     // rather than stopping the rest of the completion. Each quote moves on
     // its own, so only one that moved is announced.
@@ -923,11 +922,7 @@ function pg_cart_quote_order_completed($order_id)
             continue;
         }
 
-        if ($order_number === null) {
-            $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
-        }
-
-        pg_cart_quote_announce('cart_quote.ordered', (int) $quote_id, array('order_number' => $order_number));
+        pg_cart_quote_announce('cart_quote.ordered', (int) $quote_id);
     }
 }
 
