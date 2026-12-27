@@ -86,15 +86,6 @@
         return found;
     }
 
-    // Page designs are only read where one yes is not enough
-    // (ws_assist_design_level()).
-    function designHeld(config) {
-        var deciders = config.deciders || {};
-
-        return (config.areas.page_design === 'propose') && ((config.partial === 'none')
-            || ((deciders.kind === 'chosen') && (deciders.need === 'all') && ((deciders.ids || []).length > 1)));
-    }
-
     // A copy of a preset's levels, all areas.
     function presetLevels(preset, offer) {
         return Object.assign({}, (offer.presets || {})[preset] || {});
@@ -186,10 +177,6 @@
 
             if (area.help) {
                 words.appendChild(K.el('div', 'wsf-assist-area-help', area.help));
-            }
-
-            if ((area.key === 'page_design') && designHeld(node.config)) {
-                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.design_held));
             }
 
             // The New page row's template page, while the area is not off.
@@ -659,6 +646,6 @@
     window.PGWsFlowAssistPerm = {
         draw: draw,
         presetName: presetName,
-        pure: { designHeld: designHeld, levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
+        pure: { levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
     };
 }());

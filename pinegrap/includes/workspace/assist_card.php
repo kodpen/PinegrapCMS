@@ -593,7 +593,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
     $card['foot']['stats'] = implode(' · ', $stats);
     $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
-    $card['foot']['undo_run'] = ws_assist_undo_run_count($changes, $entries);
+    $card['foot']['undo_run'] = ws_assist_undo_run_count($changes, $entries) + (int) ($reader['design_undo'] ?? 0);
 
     return $card;
 }
@@ -982,7 +982,10 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
+    $by_id = array_column($jobs, null, 'id');
+
     foreach (ws_assist_design_rows($job_ids) as $change) {
+        $change['approvals'] = ($change['status'] === 'pending') ? ws_assist_design_approvals($by_id[$change['assist_job_id']], -$change['id'])['label'] : '';
         $proposed[$change['assist_job_id']][] = $change;
         $designed[$change['assist_job_id']][] = $change;
     }
@@ -1044,6 +1047,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['sees'] = $sees;
         $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
+        $reader['design_undo'] = isset($designed[(int) $job['id']]) ? count(ws_assist_design_undo_ids($viewer, $job)) : 0;
         $reader['design'] = ws_assist_design_waits($viewer, $designed[(int) $job['id']] ?? array(), $job);
         $reader['told'] = ws_assist_told($viewer, $job);
 
@@ -1496,6 +1500,19 @@ function ws_assist_undo_run($viewer, $job_id)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    foreach (ws_assist_design_undo_ids($viewer, $job) as $id) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+        $undone = pg_design_ai_ws_action($viewer, 'revert', $id);
+
+        if ($undone['ok']) {
+            $done++;
+        } else {
+            $reasons[] = (string) $undone['error'];
+        }
+    }
+
     if (($done === 0) && empty($reasons)) {
         return array('ok' => false, 'error' => lang('Nothing of this run can be undone any more.'), 'done' => 0, 'failed' => 0, 'text' => '');
     }
@@ -1528,7 +1545,9 @@ function ws_assist_undo_run_offered($viewer, $job)
             && ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id'])) ? 1 : 0;
     }
 
-    return $count;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return $count + count(ws_assist_design_undo_ids($viewer, $job));
 }
 
 /**

@@ -4926,7 +4926,8 @@ function pg_design_ai_apply_to_editor($user, $id, $tree_json, $details_json = ''
 {
     $row = pg_design_ai_proposal($id);
 
-    if ($row && (pg_design_ai_job_id($row) > 0) && !pg_design_ai_decides($user, $row)) {
+    // Where the box asks for more than one yes, it is pressed under the card.
+    if ($row && (pg_design_ai_job_id($row) > 0) && (!pg_design_ai_decides($user, $row) || pg_design_ai_job_several($row))) {
         return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'tree' => null, 'steps' => array(), 'dropped' => array(), 'removed' => array(), 'details' => null, 'place' => array());
     }
 
@@ -5426,6 +5427,13 @@ function pg_design_ai_apply_to_page($user, $id)
 
     $row = pg_design_ai_proposal($id);
     $plan = pg_design_ai_apply_plan($user, $row, pg_design_ai_apply_target_page($row));
+    // A flow's job may ask for more than one yes: this one is counted.
+    $counted = $plan['ok'] ? pg_design_ai_job_press($user, $row, 'apply') : null;
+
+    if ($counted !== null) {
+        return $counted['ok'] ? array('ok' => true, 'error' => '', 'code' => empty($counted['waiting']) ? 'applied' : 'waiting', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])))
+            : $fail($counted['error']);
+    }
 
     if (!$plan['ok']) {
         // The verdict is kept on the row: the operations no longer find
@@ -5500,7 +5508,7 @@ function pg_design_ai_revert($user, $id)
         return $fail(lang('Only a change applied to the saved page can be taken back here.'));
     }
 
-    if ((int) $row['decided_by'] !== (int) $user['id']) {
+    if (((int) $row['decided_by'] !== (int) $user['id']) && !pg_design_ai_job_undo($user, $row)) {
         return $fail(lang('Only the person who applied the change can take it back here.'));
     }
 
@@ -5593,6 +5601,12 @@ function pg_design_ai_dismiss($user, $id)
         return array('ok' => false, 'error' => lang('Only the people the job names decide on this change.'), 'proposal' => null);
     }
 
+    $counted = pg_design_ai_job_press($user, $row, 'dismiss');
+
+    if ($counted !== null) {
+        return array('ok' => $counted['ok'], 'error' => $counted['error'], 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($row['id'])));
+    }
+
     // Applied in the meantime, it stays applied.
     db("UPDATE design_proposals SET status = 'dismissed', decided_by = '" . (int) $user['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('pending', 'stale')");
@@ -5647,6 +5661,65 @@ function pg_design_ai_decides($user, $row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 
     return ws_assist_design_may($user, $row, $job);
+}
+
+/**
+ * A press on a flow's job's proposal, counted there where the box asks for
+ * more than one yes (ws_assist_design_press()); null for one that decides.
+ *
+ * @param array  $user
+ * @param array  $row      design_proposals
+ * @param string $decision apply | dismiss
+ * @return array|null ok, error, waiting
+ */
+function pg_design_ai_job_press($user, $row, $decision)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if (($job <= 0) || !pg_design_ai_workspace()) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_press($user, $row, $job, $decision);
+}
+
+/**
+ * Does the box of a proposal's job ask for more than one yes?
+ *
+ * @param array $row design_proposals
+ * @return bool
+ */
+function pg_design_ai_job_several($row)
+{
+    if (!pg_design_ai_workspace()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_several(pg_design_ai_job_id($row));
+}
+
+/**
+ * May a person take back what a flow's job applied itself?
+ *
+ * @param array $user
+ * @param array $row  design_proposals
+ * @return bool
+ */
+function pg_design_ai_job_undo($user, $row)
+{
+    $job = pg_design_ai_job_id($row);
+
+    if (($job <= 0) || !pg_design_ai_workspace()) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    return ws_assist_design_undo_open($row, time()) && ws_assist_design_may($user, $row, $job, true);
 }
 
 /**
@@ -5945,10 +6018,14 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         $item = pg_design_ai_proposal_present($row);
         // Who decides on it: the person who asked, on a job's its deciders.
         $asker = pg_design_ai_decides($viewer, $row);
+        $approved = false;
 
         if ($job > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-            $item['told'] = ws_assist_design_told($row, $asker, $designer);
+            $approvals = ws_assist_design_approvals(ws_assist_job($job), (int) $row['id']);
+            $item['ask'] = ws_assist_design_several($job) ? lang('Your yes is counted: the change goes live once every yes the job asks for is there. Approve it?') : '';
+            $approved = in_array((int) $viewer['id'], $approvals['ids'], true);
+            $item['told'] = ($approved && ($row['status'] === 'pending')) ? $approvals['label'] : ws_assist_design_told($row, $asker, $designer);
         }
 
         $item['asker'] = $name($row['requested_by']);
@@ -5957,9 +6034,9 @@ function pg_design_ai_proposals_map($viewer, $message_ids)
         // apply or take back; the card says so.
         $item['gone'] = in_array($item['status'], array('pending', 'applied', 'stale'), true) && !pg_design_ai_page((int) $row['page_id']);
         $item['can_open'] = !$item['gone'] && $designer && ($item['style_id'] > 0) && in_array($item['status'], array('pending', 'applied'), true);
-        $item['can_apply'] = !$item['gone'] && $designer && $asker && ($item['status'] === 'pending');
+        $item['can_apply'] = !$item['gone'] && $designer && $asker && !$approved && ($item['status'] === 'pending');
         $item['can_dismiss'] = $designer && $asker && in_array($item['status'], array('pending', 'stale'), true);
-        $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && ((int) $row['decided_by'] === (int) $viewer['id']);
+        $item['can_revert'] = !$item['gone'] && $designer && ($item['status'] === 'applied') && ($item['applied_to'] === 'page') && (((int) $row['decided_by'] === (int) $viewer['id']) || pg_design_ai_job_undo($viewer, $row));
         $item['edit_url'] = ($item['edit_url'] !== '') ? $base . $item['edit_url'] : '';
         $item['compare_url'] = pg_design_ai_ws_compare_url($item);
         $card = 'design:' . (int) $row['id'];
@@ -6142,7 +6219,10 @@ function pg_design_ai_ws_action($viewer, $action, $id)
         }
     }
 
-    return array('ok' => $result['ok'], 'error' => $result['error']);
+    // Counted by a flow's job, not written yet.
+    $said = (($result['code'] ?? '') === 'waiting') ? lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => 1)) : '';
+
+    return array('ok' => $result['ok'], 'error' => $result['error'], 'said' => $said);
 }
 
 /* ---------------------------------------------------------------------------
