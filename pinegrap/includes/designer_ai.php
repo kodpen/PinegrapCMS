@@ -4002,7 +4002,8 @@ function pg_design_ai_prompt_bare($prompt, $handle = '')
  * site tools (pg_design_ai_site_tool_run()).
  *
  * @param array $user validate_user()
- * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
+ * @param array $args page_id, component_id (a shared component open on its
+ *                    own, for the refusal's words), node_id, scope (pg_design_ai_ask_scope()),
  *                    agent (claude | ai | model:<id>), prompt, tree_json (the tab's tree
  *                    right now); continues (a stopped request taken up) with
  *                    mode go_on (its list and transcript go along, its words
@@ -4087,7 +4088,9 @@ function pg_design_ai_ask($user, $args, $line = null)
     $page_id = (int) ($args['page_id'] ?? 0);
 
     if ($page_id <= 0) {
-        return $fail(lang('Save the page once before asking an assistant to change it.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_alone.php');
+
+        return $fail(pg_design_ai_alone($user, (int) ($args['component_id'] ?? 0))['problem']);
     }
 
     $page = pg_design_ai_page($page_id);
@@ -6065,6 +6068,9 @@ function pg_design_ai_panel($sub, $request, $user)
 
             $page_id = (int) ($request['page_id'] ?? 0);
             $problem = ($page_id > 0) ? pg_design_ai_page_problem($page_id) : '';
+            // No saved page: a new one, or a shared component on its own.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_alone.php');
+            $alone = ($page_id <= 0) ? pg_design_ai_alone($user, (int) ($request['component_id'] ?? 0)) : null;
             $agents = array_values(pg_design_ai_agents(false, $user));
             // The person's talk with the chosen assistant: its lines since
             // the last New conversation, the page's own as cards.
@@ -6079,7 +6085,9 @@ function pg_design_ai_panel($sub, $request, $user)
                 'ready'    => pg_design_ai_ready(),
                 'agents'   => $agents,
                 'page_ok'  => ($page_id > 0) && ($problem === ''),
-                'problem'  => ($page_id <= 0) ? lang('Save the page once before asking an assistant to change it.') : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
+                'problem'  => $alone ? $alone['problem'] : (($problem !== '') ? pg_design_ai_page_problem_text($problem) : ''),
+                // A page to go on with, linked after the problem.
+                'problem_page' => $alone ? $alone['page'] : null,
                 'talk'     => $list['talk'],
                 'lines'    => $list['lines'],
                 'requests' => $list['requests'],
@@ -6098,6 +6106,7 @@ function pg_design_ai_panel($sub, $request, $user)
         case 'ai_ask':
             $asked = pg_design_ai_ask($user, array(
                 'page_id'   => (int) ($request['page_id'] ?? 0),
+                'component_id' => (int) ($request['component_id'] ?? 0),
                 'node_id'   => (string) ($request['node_id'] ?? ''),
                 'scope'     => (string) ($request['scope'] ?? 'page'),
                 'agent'     => (string) ($request['agent'] ?? ''),
@@ -6123,7 +6132,7 @@ function pg_design_ai_panel($sub, $request, $user)
         // the first upload; the file itself goes through the picker's
         // upload (picker.php).
         case 'ai_attach_folder':
-            $folder = pg_design_ai_attach_folder($user, (int) ($request['page_id'] ?? 0));
+            $folder = pg_design_ai_attach_folder($user, (int) ($request['page_id'] ?? 0), (int) ($request['component_id'] ?? 0));
 
             return $folder['ok'] ? array('status' => 'success', 'folder' => $folder['folder'], 'name' => $folder['name']) : $error($folder['error']);
 

@@ -322,6 +322,9 @@ function test_designer_ai_calls_every_id_asked()
 		'kind', 'id', 'version', 'picture', 'call_id', 'outcome', 'rows_json', 'before', 'details_json', 'result_json', 'look');
 	$ids = pg_design_ai_call_ids();
 
+	// The shared component open on its own, for the words of a refusal.
+	$plain[] = 'component_id';
+
 	foreach (designer_ai_calls_cases() as $sub => $body) {
 		preg_match_all("/\\\$request\['([a-z_]+)'\]/", $body, $m);
 		$taken = array_values(array_unique(array_diff($m[1], $plain)));
