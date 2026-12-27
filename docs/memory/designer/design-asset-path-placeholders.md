@@ -22,8 +22,11 @@ module: designer
 - A node's `text` (and the other rich-text props): the inline edit reads the node's HTML back into the prop, so a filled address would be saved. A `{path}` link inside rich text stays unfilled on the canvas.
 - The code view (`_sdPageFrameRows()`) shows the rows as written.
 
+## Where does the Preview fill them?
+- In the whole document, `_sdPreviewDocHtml()` with `_sdSitePath()` (#22066, `designer-preview-root-and-path.md`).
+
 ## What is not covered?
-- The editor's Preview (`_sdPreviewDocHtml()`) fills a linked script row's address alone; its stylesheets, inline code and markup (a picture `{path}name.jpg` answers 404) are not filled. The template preview (`_pg_tpl_preview_assets()` in `includes/fn/designer.php`) was left as it was.
+- The template preview (`_pg_tpl_preview_assets()` in `includes/fn/designer.php`) was left as it was.
 
 ## Tests?
 - `tests/design_asset_path_placeholders_test.php`: the page's address (filled, kept, refused, a literal `$1\b` path, both rows wired) and, under Node, the canvas twin (`_sdPathFill`, `_sdSitePath`, `_sdPathProps`, `_sdAssetHref`) and where it is wired; the Node tests skip without Node.

@@ -89035,6 +89035,10 @@ const StyleDesigner = (function () {
                     // A system widget is drawn by the server; the Preview
                     // puts its answer here (openPreview()).
                     h += '<!--pg-sw-preview:' + _prId + '-->';
+                } else if (_prCached && _prCached.system_region_config && !sink && _prCached.tree && _prCached.tree.type === 'root') {
+                    // Without the markers (the SEO check, Compare, the style
+                    // guide) a system widget stays out: its tree holds
+                    // sample texts, not what the page prints.
                 } else if (_prCached && _prCached.tree && !_sdSharedOpen[_prId]) {
                     // Nested components expand in place; a loop of them
                     // stops at the one already open.
@@ -89050,13 +89054,16 @@ const StyleDesigner = (function () {
                     finally { delete _sdSharedOpen[_prId]; if (sink) sink.scope = _prScope; _sdPicShared = _prPic; }
                 }
                 break; }
-            // The code view's picture of a system widget: the page prints
-            // the server's render here, the canvas draws the tree. A root
-            // wrapper is its children; a loop area is a comment pair around
-            // the row template. Only asked for with sink.full.
+            // A tree's root is its children without a wrapper, as on the
+            // page (_render_tree_node()): a shared component may start
+            // with one.
             case 'root':
-                if (sink && sink.full && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
+                if ((!sink || sink.full) && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
                 break;
+            // The code view's picture of a system widget: the page prints
+            // the server's render here, the canvas draws the tree. A loop
+            // area is a comment pair around the row template. Only asked
+            // for with sink.full.
             case 'loop_area':
             case 'recipient_loop_area':
                 if (sink && sink.full) {
@@ -90741,6 +90748,10 @@ const StyleDesigner = (function () {
             return (widgetHtml && widgetHtml[id] != null) ? String(widgetHtml[id]) : '';
         });
 
+        // {path} and {software_directory} in the markup, before its
+        // addresses get the host below.
+        html = _sdSitePath(html);
+
         if (canvasDarkTheme) html = _sdPreviewDarkView(html);
         html = _sdSetLookAttr(html, _sdThemeWornLook());
 
@@ -90911,6 +90922,10 @@ const StyleDesigner = (function () {
             _pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src="' + esc(src) + '" defer><\/script>\n';
         });
         html = _sdInsertBeforeBodyEnd(html, _pvJsInject);
+
+        // And in what was added since (the stylesheet and script rows, the
+        // inline code, the meta tags), as the page fills them last.
+        html = _sdSitePath(html);
 
         // The preview's own harness and the names of the page, ahead of the
         // page's scripts.
