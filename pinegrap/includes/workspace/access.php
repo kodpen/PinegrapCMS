@@ -821,6 +821,11 @@ function ws_can_read_channel($rights, $channel)
         return ws_talk_can_read($rights, $channel);
     }
 
+    // The Site keeper is a member of none and reads the one it reports to.
+    if (pg_user_id_is_keeper($rights['id'])) {
+        return ((int) ($rights['report_channel'] ?? 0) > 0) && ((int) $rights['report_channel'] === (int) $channel['id']);
+    }
+
     if (ws_channel_membership($channel['id'], $rights['id'])) {
         return true;
     }
@@ -902,6 +907,11 @@ function ws_can_post_channel($rights, $channel)
     // Nothing is written in a discussion of an archived channel.
     if (($channel['kind'] === 'thread') && ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0)) {
         return false;
+    }
+
+    // The one private channel it reads is the one it reports to.
+    if (pg_user_id_is_keeper($rights['id']) && ($channel['kind'] === 'private')) {
+        return true;
     }
 
     return (bool) ws_channel_membership($channel['id'], $rights['id']);

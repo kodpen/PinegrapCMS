@@ -206,6 +206,11 @@ function ws_assist_site_save($settings)
  */
 function ws_assist_site_builder($viewer)
 {
+    // An administrator allowed the Site keeper what its boxes hold.
+    if (is_array($viewer) && pg_user_id_is_keeper($viewer['id'] ?? 0)) {
+        return true;
+    }
+
     return is_array($viewer) && ws_assist_site_builder_allows(ws_assist_site_settings(), (int) ($viewer['role'] ?? 3));
 }
 

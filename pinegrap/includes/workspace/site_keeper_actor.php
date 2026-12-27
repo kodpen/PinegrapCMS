@@ -46,13 +46,15 @@ function ws_site_keeper_acts($keeper)
  */
 function ws_site_keeper_viewer()
 {
-    if (!ws_site_keeper_acts(ws_site_keeper())) {
+    $keeper = ws_site_keeper();
+
+    if (!ws_site_keeper_acts($keeper)) {
         return null;
     }
 
     // Neither the site's settings nor people nor designs' reviews are ever
     // in a permission.
-    return array('users' => false, 'designs' => false) + ws_viewer_rights(array(
+    return array('users' => false, 'designs' => false, 'report_channel' => (int) ($keeper['report']['channel_id'] ?? 0)) + ws_viewer_rights(array(
         'id'       => PG_SITE_KEEPER_ID,
         'role'     => 2,
         'member'   => true,
