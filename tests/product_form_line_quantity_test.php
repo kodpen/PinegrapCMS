@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function pg_test_form_line_product(array $own = array())
@@ -174,7 +176,7 @@ function test_every_door_checks_the_line_limits()
 	);
 
 	foreach ($doors as $file => $call) {
-		pg_assert_true(strpos((string) file_get_contents($root . trim($file)), $call) !== false, $file . ' checks the line limits');
+		pg_assert_true(strpos(pg_test_checkout_source(trim($file)), $call) !== false, $file . ' checks the line limits');
 	}
 
 	foreach (array('add_to_cart.php', 'catalog_detail.php', 'order_form.php') as $file) {

@@ -1,6 +1,7 @@
 ---
 name: submit-order-checks-split
 description: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
+module: order_checks, checkout_contact
 ---
 
 ## Which checks of `submit_order()` are functions?

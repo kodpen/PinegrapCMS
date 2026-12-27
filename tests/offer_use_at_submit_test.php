@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 function offer_use_at_submit_row($overrides = array())
 {
@@ -85,12 +86,13 @@ function test_offer_use_at_submit_gift_product_gone()
 // payment may already be taken then.
 function test_offer_use_at_submit_called_before_payment()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = pg_test_checkout_source('submit_order.php');
 	$check = strpos($source, 'pg_order_offer_use_check(');
 	$errors = strpos($source, '// if an error or notice exists, then send user back to previous screen');
 	pg_assert_true($check !== false, 'submit_order() checks the offers');
 	pg_assert_true($check < $errors, 'before the errors send the shopper back');
-	pg_assert_contains("if (!pg_payment_is_return_mode(\$_GET['mode'] ?? '')) {\n        \$offer_use = pg_order_offer_use_check(", $source, 'not on a payment return');
+	pg_assert_contains("if (!\$payment_returned) {\n        pg_order_uses_check(", pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'not on a payment return');
+	pg_assert_contains("\$payment_returned = pg_payment_is_return_mode(\$_GET['mode'] ?? '');", $source);
 }
 
 function test_offer_use_at_submit_gift_loop_drops_gone_product()

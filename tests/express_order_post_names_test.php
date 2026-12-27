@@ -18,11 +18,12 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 // The page's source from $start up to $end.
 function _eo_post_cut($start, $end)
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
+	$source = pg_test_checkout_source('express_order.php');
 	$from = strpos($source, $start);
 	$to = ($from === false) ? false : strpos($source, $end, $from);
 	pg_assert_true($to !== false, 'the piece has moved: ' . $start);
@@ -97,7 +98,7 @@ function test_express_order_updates_the_customers_own_address_of_another_languag
 // A ticked box leaves no session value: the page reads it without a warning.
 function test_express_order_contact_update_without_a_session_value()
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/express_order.php');
+	$source = pg_test_checkout_source('express_order.php');
 	pg_assert_same(1, preg_match('/if \((!USER_LOGGED_IN or \$ghost or .*update_contact.*)\) \{\n/', $source, $found), 'the condition has moved');
 
 	$had = isset($_SESSION) ? $_SESSION : null;
