@@ -118,6 +118,9 @@ function pg_config_text($name) { return ''; }
 function pg_config_text_claim($name, $old, $new) { return true; }
 function pg_privacy_shown_address($email) { return (string) $email; }
 function erp_edoc_api_run_changed() { global $changed; return $changed; }
+// The lock of a hand-over: nobody else holds it here.
+function erp_start_lock($kind, $id, $wait = 10) { return true; }
+function erp_start_unlock($kind, $id) {}
 
 function api_time($unix) { return ((int) $unix > 0) ? gmdate('Y-m-d\TH:i:s\Z', (int) $unix) : null; }
 function api_ok($data, $status = 200) { throw new Edoc_Api_Answer(array('status' => $status, 'code' => '', 'data' => $data)); }

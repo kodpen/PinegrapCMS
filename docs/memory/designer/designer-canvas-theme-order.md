@@ -17,9 +17,9 @@ description: Where the canvas puts the design's theme file (#sd-custom-theme) am
 - Left on purpose after the change: the canvas body's own `min-height`.
 
 ## What does the Preview do?
-- `_sdPreviewDocHtml()` prints no theme file at all; the draft page on the site does.
+- The same: `_sdPreviewDocHtml()` writes the theme file as the last stylesheet of the head (`designer-preview-theme-file.md`).
 
 ## Tests?
 - `tests/designer_canvas_theme_order_test.php`: the helpers run under Node over a stand-in head, the rows of the HTML tab.
 
-Related: docs/memory/designer/legacy-design-theme.md, docs/memory/designer/designer-canvas-page-parity.md
+Related: docs/memory/designer/designer-preview-theme-file.md, docs/memory/designer/legacy-design-theme.md, docs/memory/designer/designer-canvas-page-parity.md

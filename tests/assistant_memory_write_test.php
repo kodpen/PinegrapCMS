@@ -387,3 +387,21 @@ function test_assistant_memory_write_after_the_persons_own_was_read()
 		}
 	}
 }
+
+// What an answer says of its cards names the memory's button too.
+function test_assistant_memory_write_the_answer_names_its_button()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
+	$types = array('product' => array('actions' => array('update'), 'fields' => array()));
+	$card = array('type' => 'memory_record', 'action' => 'create', 'card' => true);
+	$product = array('type' => 'product', 'action' => 'update', 'id' => 5, 'fields' => array('price' => 1));
+	$buttons = function ($changes, $memory) use ($types) {
+		return ws_ai_proposal_buttons(array('proposals' => array('changes' => $changes, 'memory' => $memory)), $types);
+	};
+
+	pg_assert_same(array(lang('Add')), $buttons(array(), array($card)));
+	pg_assert_same(array(lang('Apply'), lang('Remove')), $buttons(array($product), array(array('action' => 'delete') + $card)), 'beside another card');
+	pg_assert_same(array(lang('Apply')), $buttons(array($product), array(array('card' => false) + $card)), 'written at once, it has no card');
+	pg_assert_contains(lang('Add'), ws_ai_proposal_said(array('proposals' => array('memory' => array($card))), true, $types), 'after a long answer');
+	pg_assert_same(lang('It waits below: nothing goes into the memory until you answer its card.'), ws_ai_proposed_line(array('proposals' => array('tasks' => array(), 'changes' => array(), 'memory' => array($card)))));
+}

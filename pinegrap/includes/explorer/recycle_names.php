@@ -568,6 +568,6 @@ function pg_recycle_purge_if_due($user)
     }
 
     if ($purged > 0) {
-        log_activity(lang(array('string' => '{var:1} item(s) were purged from the recycle bin', 'vars' => $purged)), $_SESSION['sessionusername']);
+        log_activity(lang(array('string' => '{var:1} item(s) were purged from the Recycle Bin', 'vars' => $purged)), $_SESSION['sessionusername']);
     }
 }

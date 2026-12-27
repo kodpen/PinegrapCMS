@@ -1098,6 +1098,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-409.md: Is an agent's answer refused until the request's files were fetched?
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
+- decisions-made-product-410.md: Where is the Site keeper offered? (owner, 2026-12-27, said to the architect directly)
+- decisions-made-product-410.md: May a keeper that is an outside agent do work that cannot be undone? (owner, 2026-12-27)
+- decisions-made-product-410.md: Whose allowance does work with the keeper spend? (owner, 2026-12-27)
+- decisions-made-product-410.md: Is the daily digest the keeper's work? (owner, 2026-12-27)
+- decisions-made-product-410.md: Where do the rules of writing content for a site live? (owner, 2026-12-27)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
 - decisions-made-product-42.md: Are the picker's drawn screens approved? (owner, 2026-11-10)
 - decisions-made-product-42.md: When does a clip edit change the image editor document's length? (owner, 2026-11-10)
@@ -1921,7 +1926,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards
 - api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
 - api/api-storefront-coupon-limit.md: How often codes that open nothing may be tried at a storefront API cart's coupon: by application and address, and a ceiling of the application alone; what counts, how the ceiling was measured
-- api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm (SF4) needs
+- api/api-storefront-idempotency-key.md: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm needs
 - api/api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
@@ -1986,6 +1991,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
 - commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
+- commerce/booking-without-staff.md: A bookable service nobody takes (own_hours): offered while its room or device is free, what refuses an overlap, the lane of its bookings, what each reader says in place of a staff member
 - commerce/card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep
 - commerce/carrier-rates-united-states.md: The built-in UPS and USPS rates are for parcels sent from the United States, in US dollars: where the owner reads it, what a shop elsewhere uses instead, a rate in another currency than the shop's
 - commerce/cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart
@@ -2095,6 +2101,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-delete.md: What deleting an order removes (delete_order.php, the only delete of a placed order), the stock it puts back and the question before it, the legal document copies, who calls it
 - commerce/order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750)
 - commerce/order-documents-given-by-staff.md: Contract, pre-information and KVKK consent accepted by staff in a "Log in as User" session (#20751): order_documents.source and consent_log say panel, no IP; who the staff was
+- commerce/order-exchange-revenue.md: What an exchange counts in the revenue figures: the money that came in, by one expression for an order's money (PHP and SQL), and the returned lines taken off by product on the exchange's day
 - commerce/order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, the answers and files of product forms, what is left out and named, two presses (#17589)
 - commerce/order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off
 - commerce/order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973)
@@ -2148,7 +2155,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/pick-pack-notes.md: The Pack screen shows the order's note and the form answers above the lines, a product form's in its line; no e-mail address for the packing right alone; a wave marks orders with a note
 - commerce/pick-pack-nothing-here.md: A pick list line with nothing in the shop asks for no tick and does not hold the wave from "All picked"; when it is judged, goods that arrive meanwhile, the printed list, the API
 - commerce/pick-pack-refunded.md: Units refunded before sending, in pick waves, Pack, the packing slip, labels and shipment marks: not picked, not packed, not counted as sent; an address packed already is marked
-- commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by unsent orders), a part sent address's rest too, the count movement note
+- commerce/pick-pack-short-count.md: Short pick's count fix (#11346): drawer switch asks the shelf figure, the location gets max(0, shelf − units held by orders not yet sent), unpaid ones and those without an address too
 - commerce/pick-pack-slip.md: The packing slip for a "Packing only" user: which address's slip prints, what the paper leaves out for that right, where Print Packing Slip stands on Pack and on a wave's Addresses
 - commerce/pick-pack-tables.md: Pick and pack's four tables and their keys, the reserved `lines` column, what an order's deletion removes, the "Packing only" right user.manage_packing
 - commerce/pick-pack.md: Pick and pack start file: shelf address, Orders › Pick waves, Orders › Pack barcode check, label on a checked pack, Short…, Packing card, API; K1-K16 with PRs
@@ -3332,7 +3339,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
 - workspace/agent-activity-hunt.md: Bug hunt of the Agents card's activity block and the token counting and monthly limit behind it (includes/workspace/agent_activity.php): the faults fixed and what read clean
 - workspace/agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638)
-- workspace/agent-browser-wait.md: held_until's third use: a Pinegrap AI request waiting for the person's browser (a Studio Console line) is held, the loop goes on with the others; start, step, answer, watchdog, edit hold
+- workspace/agent-browser-wait.md: held_until's third use: a request waiting for the person's browser (a Studio Console line, a page's check) is held, the loop goes on; start, step, answer, watchdog, edit hold
 - workspace/agent-canvas-chart-colour.md: Which colour the chart canvas operation gives its marks: the channel's colour for one series at a tone that reads on the board, the guide's palette otherwise
 - workspace/agent-canvas-chart-numbers.md: How the chart canvas operation and the data layer write numbers: the K / M / B / T steps (tr B / Mn / Mr / Tn), the carry, the limit, axis decimals, the PHP and JavaScript twins
 - workspace/agent-canvas-chart.md: The chart canvas operation (canvas_chart.php): kinds, data, boards, how the server draws it by the guide, which value it writes (highlight), the refusals
@@ -3389,8 +3396,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says
+- workspace/assistant-claude-request-reads.md: Claude's general reads over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, and what a record kept back answers (#21837)
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
 - workspace/assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels
 - workspace/assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press

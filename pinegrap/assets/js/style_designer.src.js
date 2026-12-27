@@ -40103,6 +40103,26 @@ const StyleDesigner = (function () {
         }
     }
 
+    // The JS rows of the canvas with the names a published page gives them
+    // ahead of them: software_$, the software's own jQuery with jQuery UI
+    // (pg_canvas_names.js). A classic design's script that uses it would
+    // stop at that line and lose everything after it. frontend.js, which
+    // makes the name on the page, is not loaded: it also starts what belongs
+    // to a visit. A design without a script of its own gets no row; a name
+    // nobody gives still stops its script and shows in the Console.
+    function _sdCanvasPageNames(rows) {
+        var fwUrl = _sdFrameworkInfo().js || '';
+        var own = rows.some(function (f) {
+            var c = String(f.content || '').trim();
+            return !!c && f.type !== 'json' && f.meta !== 'bootstrap-js' && f.meta !== 'jquery-js' && c !== fwUrl;
+        });
+        if (!own) return rows;
+        var stamp = _SD_ASSET_STAMP ? '?v=' + _SD_ASSET_STAMP : '';
+        return ['lib/Jquery/jquery.min.js', 'lib/Jquery/ui/jquery-ui.min.js', 'js/pg_canvas_names.js'].map(function (file) {
+            return { type: 'external-js', name: file.replace(/^.*\//, ''), content: '{path}{software_directory}/assets/' + file + stamp };
+        }).concat(rows);
+    }
+
     // What the canvas scripts are made of: every JS entry the page on the
     // canvas loads, with the stamp of a managed file so saving its body
     // counts as a change (and a tab whose page loads other scripts gets a
@@ -40316,7 +40336,7 @@ const StyleDesigner = (function () {
         var assets = _readAssetsFromFields();
         // Only the rows the page on the canvas loads (_sdAssetsInPlay()).
         var cssRows = _sdAssetsInPlay(assets.cssFiles);
-        var jsRows  = _sdAssetsInPlay(assets.jsFiles);
+        var jsRows  = _sdCanvasPageNames(_sdAssetsInPlay(assets.jsFiles));
 
         // A script change first: the fresh document applies everything again.
         var jsSig = _sdCanvasJsSig(assets.jsFiles);
@@ -90782,6 +90802,14 @@ const StyleDesigner = (function () {
                 + (_pvUserStylesCss ? '    <style id="pg-user-styles">\n'   + _pvUserStylesCss + '    </style>\n' : '');
             html = html.replace('</head>', _pvCssBlock + '</head>');
         }
+        // The design's theme file, last of the stylesheets as on the page and
+        // the canvas: a rule both it and the design set is the theme's.
+        var _pvThemeFile = _sdThemeInUse();
+        if (_pvThemeFile && _pvThemeFile.name.indexOf('.css') !== -1) {
+            html = html.replace('</head>', function () {
+                return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
+            });
+        }
         // Custom JS
         var _pvExtJs = '';
         var _pvInlineJs = '';
@@ -97458,7 +97486,9 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+        // The theme file is in the document but not in the markup.
+        var theme = _sdThemeInUse();
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,

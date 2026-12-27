@@ -445,7 +445,8 @@
     }
 
     // Runs the check. opts: html (the page as the Preview draws it), steps
-    // (the assistant's, optional), progress(done, total) (optional).
+    // (the assistant's, optional), progress(done, total) (optional), ms (its
+    // time when shorter than the usual).
     // Answers the result; it never refuses: a page that could not be drawn
     // answers drawn false.
     function run(opts) {
@@ -454,7 +455,7 @@
         var out = { v: 1, drawn: false, given: steps.length > 0, clicks: 0, tries: [], steps: [], rows: [], loads: [], wide: [], links: 0, stopped: false, ms: 0 };
         var frame = null;
         var tell = typeof opts.progress === 'function' ? opts.progress : function () {};
-        var late = function () { return Date.now() - started > LIMITS.ms; };
+        var late = function () { return Date.now() - started > (opts.ms || LIMITS.ms); };
 
         return frameFor(withHook(String(opts.html || ''), LIMITS.rows)).then(function (f) {
             frame = f;

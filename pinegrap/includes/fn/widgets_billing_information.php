@@ -241,6 +241,8 @@ function _pg_bi_page_settings($page_id, $cfg, $write)
 // custom_field_2_label/_required.
 function _render_system_widget_billing_information($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('express_order');
+    pg_widget_load('shipping_address');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -381,7 +383,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
         _pg_member_fill_control($tree, $name, '1', $values[$name] === '1');
     }
 
-    $cart_url = function_exists('pg_sw_cart_url') ? pg_sw_cart_url() : '';
+    $cart_url = pg_sw_cart_url();
     _pg_member_drop_empty_links($tree, array('__cart_url' => $cart_url));
 
     // The custom billing form: the classic page's rows, its own markup.

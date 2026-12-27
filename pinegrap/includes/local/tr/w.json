@@ -46,7 +46,7 @@
     "WARNING: This zone will be permanently deleted and removed from {var:1} shipping method{suffix:1}.": "UYARI: Bu bölge kalıcı olarak silinecek ve {var:1} nakliye yönteminden kaldırılacak.",
     "WARNING: This {var:1} will be permanently deleted.": "UYARI: Bu {var:1} kalıcı olarak silinecek.",
     "WARNING: error_log files will be permanently deleted around Software. If you would like to continue with the deletion, please click OK. Otherwise, please click Cancel.": "UYARI: error_log dosyaları Yazılım genelinde kalıcı olarak silinecektir. Silme işlemine devam etmek istiyorsanız, lütfen Tamam'ı tıklayın. Aksi takdirde, lütfen İptal'i tıklayın.",
-    "WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.": "UYARI: Geri dönüşüm kutusundaki {var:1} öğe kalıcı olarak silinecek.",
+    "WARNING: {var:1} item(s) in the Recycle Bin will be permanently deleted.": "UYARI: Geri Dönüşüm Kutusundaki {var:1} öğe kalıcı olarak silinecek.",
     "WARNING: {var:1} will be permanently removed from the selected order(s).": "UYARI: {var:1}, seçilen siparişlerden kalıcı olarak kaldırılacaktır.",
     "WCAG criterion (number and name)": "WCAG ölçütü (numara ve ad)",
     "WCAG level (A or AA)": "WCAG düzeyi (A veya AA)",

@@ -9,7 +9,7 @@
  *
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
- * row) and returns {open(from, assistant), close()}. opts: holder, before (the child
+ * row) and returns {open(from, assistant, words), close()}. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
  * title ("Conversations"), post(request) as a Promise of the action's data
  * that is refused with the server's sentence, closed() (the talk stands
@@ -20,11 +20,15 @@
  * The rows, their headings and every word come from the server
  * (assistant_conversations, includes/workspace/assistant_conversations_view.php);
  * a page more is read with "Show earlier". Nothing is asked before the list
- * is opened, and nothing again by itself. A row opens the conversation
+ * is opened, and nothing again by itself. The search field asks for those
+ * that hold its words, from two characters on; a row then shows the line that
+ * holds them and opens there. A row opens the conversation
  * (assistant_conversation): its lines as they were, its cards with their
  * state and nothing to press, "Back to now" in the writing box's place. The
- * row of the talk behind the list goes back to it. Escape and the arrow go
- * one step back: from the lines to the list, from the list to the talk.
+ * row of the talk behind the list goes back to it. Its "…" renames and pins.
+ * Escape and the arrow go one step back: from the lines
+ * to the list, from the list to the talk; Escape in the search field empties
+ * it first.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -77,6 +81,14 @@
         return node;
     }
 
+    // What the search field asks for: under two characters nothing, but for
+    // one sign of a script written without blanks, a word there. Pure.
+    function sought(text) {
+        var words = String(text || "").replace(/\s+/g, " ").trim();
+
+        return ((Array.from(words).length > 1) || /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(words)) ? words : "";
+    }
+
     // The rows under their headings: a heading before each first row that
     // stands under another than the row before it. after: the heading the
     // page before ended under. Pure.
@@ -110,6 +122,9 @@
         var shown = "";
         // The newest question asked of the server: an older answer is dropped.
         var asked = 0;
+        // The words the list drawn was asked with, "" for the whole list.
+        var query = "";
+        var typing = 0;
         var part = {};
 
         // A line of the past conversation, as the talk draws it, without
@@ -148,6 +163,7 @@
 
             var wrap = el("div", "pg-assistant-line " + (item.mine ? "pg-assistant-line-me" : "pg-assistant-line-answer"));
             wrap.setAttribute("role", "article");
+            wrap.setAttribute("data-line", item.id);
             wrap.appendChild(node);
 
             return wrap;
@@ -220,12 +236,41 @@
             head.appendChild(part.back);
             head.appendChild(text);
 
+            part.find = el("label", "pg-input pg-input-sm pg-assistant-past-find");
+            part.words = el("input", "");
+            part.words.type = "search";
+            part.words.maxLength = 200;
+            part.words.autocomplete = "off";
+            part.words.enterKeyHint = "search";
+            part.find.appendChild(icon("bi-search"));
+            part.find.appendChild(part.words);
+            part.words.addEventListener("input", function () {
+                window.clearTimeout(typing);
+                typing = window.setTimeout(seek, 250);
+            });
+            part.words.addEventListener("keydown", function (event) {
+                if (event.key === "Enter") {
+                    event.preventDefault();
+                    seek();
+                } else if ((event.key === "Escape") && part.words.value) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    part.words.value = "";
+                    seek();
+                }
+            });
+            name();
+
+            // Why a pin could not be written.
+            part.told = el("div", "pg-text-meta pg-assistant-past-told");
+            part.told.setAttribute("role", "status");
+
             part.list = el("div", "pg-assistant-past-body");
             part.lines = el("div", "pg-assistant-past-body");
             part.foot = el("div", "pg-assistant-past-foot");
             part.say = el("div", "visually-hidden");
             part.say.setAttribute("role", "status");
-            [head, part.list, part.lines, part.foot, part.say].forEach(function (node) {
+            [head, part.find, part.told, part.list, part.lines, part.foot, part.say].forEach(function (node) {
                 view.appendChild(node);
             });
 
@@ -240,12 +285,31 @@
             holder.insertBefore(view, opts.before || null);
         }
 
+        // The search field's words, once the server gave them.
+        function name() {
+            part.words.placeholder = words.search || "";
+            part.words.setAttribute("aria-label", words.search || opts.title);
+        }
+
+        // The list again for what the field holds now.
+        function seek() {
+            window.clearTimeout(typing);
+            if (!view || (sought(part.words.value) === query)) {
+                return;
+            }
+            query = sought(part.words.value);
+            part.told.textContent = "";
+            list("", "");
+        }
+
         function reading() {
             return !part.lines.hidden;
         }
 
         // Which of the two stands: the list, or the conversation of row.
         function stand(row) {
+            part.find.hidden = !!row;
+            part.told.hidden = !!row;
             part.list.hidden = !!row;
             part.lines.hidden = !row;
             part.foot.hidden = !row;
@@ -273,6 +337,7 @@
 
         function close() {
             asked += 1;
+            window.clearTimeout(typing);
             view.remove();
             view = null;
             holder.classList.remove("is-past");
@@ -311,22 +376,31 @@
             box.appendChild(node);
         }
 
-        // A page of the list; before: the page before's next.
-        function list(before, heading) {
+        // A page of the list; before: the page before's next. key: the row
+        // whose menu takes the focus, after it moved.
+        function list(before, heading, key) {
             var mine = asked += 1;
             var waiting = wait(part.list);
 
-            opts.post({action: "assistant_conversations", assistant: shown, before: before}).then(function (data) {
+            if (!before) {
+                part.list.insertBefore(waiting, part.list.firstChild);
+            }
+
+            opts.post({action: "assistant_conversations", assistant: shown, before: before, query: query}).then(function (data) {
                 if (mine !== asked) {
                     waiting.remove();
                     return;
                 }
                 waiting.remove();
+                if (!before) {
+                    part.list.textContent = "";
+                }
                 Object.keys(data.words || {}).forEach(function (key) {
                     words[key] = data.words[key];
                 });
                 part.back.title = words.back;
                 part.back.setAttribute("aria-label", words.back);
+                name();
 
                 var first = null;
 
@@ -335,14 +409,19 @@
                     first = first || (one.row ? node : null);
                     part.list.appendChild(node);
                 });
-                if (!data.rows.length && !before) {
-                    part.list.appendChild(el("p", "pg-text-2 pg-assistant-past-none", words.empty));
-                    part.say.textContent = words.empty;
+                if (!data.rows.length && !before && !data.next) {
+                    part.list.appendChild(el("p", "pg-text-2 pg-assistant-past-none", query ? words.nothing : words.empty));
+                    part.say.textContent = query ? words.nothing : words.empty;
+                } else if (query && !before) {
+                    // More than a page: the number is not known.
+                    part.say.textContent = data.next ? "" : ((data.rows.length === 1) ? words.found_one : words.found.replace("{n}", data.rows.length));
+                } else if (!before) {
+                    part.say.textContent = (key && data.rows.some(function (row) { return (row.key === key) && row.pinned; })) ? words.pinned : "";
                 }
                 if (data.next) {
                     var more = textButton(words.earlier, function () {
                         more.remove();
-                        list(data.next, data.rows[data.rows.length - 1].heading);
+                        list(data.next, data.rows.length ? data.rows[data.rows.length - 1].heading : heading);
                     });
                     more.classList.add("pg-assistant-earlier");
                     part.list.appendChild(more);
@@ -351,14 +430,38 @@
                 if (before && first) {
                     first.querySelector("button").focus();
                 }
+                if (key) {
+                    (rowNode(key) || part.title).focus();
+                }
             }, function (message) {
                 waiting.remove();
                 if (mine === asked) {
+                    if (!before) {
+                        part.list.textContent = "";
+                    }
                     trouble(part.list, message, function () {
-                        list(before, heading);
+                        list(before, heading, key);
                     });
                 }
             });
+        }
+
+        // The "…" of the row with this key, null when it is on no page drawn.
+        function rowNode(key) {
+            return Array.prototype.reduce.call(part.list.querySelectorAll("[data-key]"), function (found, node) {
+                return (node.getAttribute("data-key") === key) ? node.querySelector(".pg-assistant-past-menu > button") : found;
+            }, null);
+        }
+
+        // A found line's words, those looked for marked.
+        function excerpt(hit) {
+            var node = el("span", "pg-list-row-text pg-assistant-past-hit");
+
+            hit.pieces.forEach(function (piece) {
+                node.appendChild(piece.mark ? el("mark", "", piece.text) : document.createTextNode(piece.text));
+            });
+
+            return node;
         }
 
         function rowOf(row) {
@@ -380,28 +483,36 @@
                 head.appendChild(el("span", "pg-pill pg-tone-teal", words.now));
             }
             main.appendChild(head);
+            if (row.hit) {
+                main.appendChild(excerpt(row.hit));
+            }
             main.appendChild(el("span", "pg-list-row-text", row.meta));
             open.appendChild(face);
             open.appendChild(main);
             open.addEventListener("click", function () {
-                if (row.own) {
+                if (row.own && !row.hit) {
                     close();
                     return;
                 }
-                read(row, 0);
+                read(row, row.hit ? {at_id: row.hit.id} : {});
             });
             node.appendChild(open);
 
-            // One of now is no kept row yet: it has no name to give.
-            if (!row.now) {
-                node.appendChild(menuOf(row, node, open));
+            // One of now is no kept row yet: it has no name and no pin.
+            var entries = [
+                [!row.now && words.rename, function () { rename(row, node, open); }],
+                [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }]
+            ].filter(function (item) { return item[0]; });
+
+            if (entries.length) {
+                node.appendChild(menuOf(row, entries));
             }
 
             return node;
         }
 
         // The row's "…": its button and the menu under it.
-        function menuOf(row, node, open) {
+        function menuOf(row, entries) {
             var wrap = el("span", "pg-menu-wrap pg-assistant-past-menu");
             var more = iconButton("bi-three-dots", words.more);
             var menu = null;
@@ -435,7 +546,7 @@
                 }
                 menu = el("div", "menu show");
                 menu.setAttribute("role", "menu");
-                [[words.rename, function () { rename(row, node, open); }]].forEach(function (item) {
+                entries.forEach(function (item) {
                     var entry = el("button", "menu-item", item[0]);
                     entry.type = "button";
                     entry.setAttribute("role", "menuitem");
@@ -469,6 +580,24 @@
             wrap.appendChild(more);
 
             return wrap;
+        }
+
+        // Kept at the top, or back among its day: the list is read again.
+        function pin(row, node) {
+            node.querySelector(".pg-assistant-past-menu > button").focus();
+            opts.post({action: "assistant_conversation_pin", key: row.key, pinned: row.pinned ? 0 : 1}).then(function () {
+                if (view) {
+                    tell("");
+                    list("", "", row.key);
+                }
+            }, function (message) {
+                tell(message || words.failed);
+            });
+        }
+
+        // A sentence above the list, "" for none.
+        function tell(text) {
+            part.told.textContent = text;
         }
 
         // The name in place: Enter or leaving the field saves it, Escape
@@ -552,12 +681,20 @@
             });
         }
 
-        // One conversation opened to read, or the lines before its oldest
-        // drawn one.
-        function read(row, before) {
+        // One conversation opened to read. from: {} at its newest line,
+        // {at_id} at a found one; {before_id} and {after_id} read on from the
+        // lines drawn, up or down.
+        function read(row, from) {
             var mine = asked += 1;
+            var before = from.before_id;
+            var after = from.after_id;
+            var request = {action: "assistant_conversation", key: row.key};
 
-            if (!before) {
+            Object.keys(from).forEach(function (key) {
+                request[key] = from[key];
+            });
+
+            if (!before && !after) {
                 part.lines.textContent = "";
                 part.lines.setAttribute("data-key", row.key);
                 part.foot.textContent = "";
@@ -567,9 +704,9 @@
             }
 
             var waiting = wait(part.lines);
-            part.lines.insertBefore(waiting, part.lines.firstChild);
+            part.lines.insertBefore(waiting, after ? null : part.lines.firstChild);
 
-            opts.post({action: "assistant_conversation", key: row.key, before_id: before}).then(function (data) {
+            opts.post(request).then(function (data) {
                 waiting.remove();
                 if (mine !== asked) {
                     return;
@@ -580,10 +717,10 @@
                 var day = "";
                 var place = "";
 
-                if (data.earlier && data.lines.length) {
+                if (data.earlier && data.lines.length && !after) {
                     var more = textButton(words.earlier, function () {
                         more.remove();
-                        read(row, data.lines[0].id);
+                        read(row, {before_id: data.lines[0].id});
                     });
                     more.classList.add("pg-assistant-earlier");
                     log.appendChild(more);
@@ -602,14 +739,35 @@
                     }
                     log.appendChild(line(item));
                 });
+                if (data.later && !before) {
+                    var on = textButton(words.later, function () {
+                        on.remove();
+                        read(row, {after_id: data.later});
+                    });
+                    on.classList.add("pg-assistant-earlier");
+                    log.appendChild(on);
+                }
                 if (opts.blank) {
                     Array.prototype.forEach.call(log.querySelectorAll("a[href]"), function (link) {
                         link.target = "_blank";
                         link.rel = "noopener";
                     });
                 }
-                part.lines.insertBefore(log, part.lines.firstChild);
+                part.lines.insertBefore(log, after ? null : part.lines.firstChild);
                 stand(data.conversation);
+
+                var at = from.at_id ? log.querySelector("[data-line=\"" + Number(from.at_id) + "\"]") : (after ? log.querySelector("[data-line]") : null);
+                if (at) {
+                    // The line found, or the first one read on to.
+                    at.tabIndex = -1;
+                    at.classList.toggle("is-found", !after);
+                    at.focus({preventScroll: true});
+                    at.scrollIntoView({block: after ? "nearest" : "center"});
+                    return;
+                }
+                if (after) {
+                    return;
+                }
                 // The newest line in sight, as in the talk; earlier lines come
                 // in above the one that was.
                 part.lines.scrollTop = part.lines.scrollHeight - (before ? fromFoot : 0);
@@ -620,15 +778,16 @@
                 waiting.remove();
                 if (mine === asked) {
                     trouble(part.lines, message, function () {
-                        read(row, before);
+                        read(row, from);
                     });
                 }
             });
         }
 
         // assistant: whose talk stands behind the list, when the holder
-        // changes it without attaching again.
-        function open(from, assistant) {
+        // changes it without attaching again. sentence: what is searched
+        // from the start; a text, an empty one too, puts the focus there.
+        function open(from, assistant, sentence) {
             if (view) {
                 return;
             }
@@ -637,7 +796,9 @@
             build();
             stand(null);
             holder.classList.add("is-past");
-            part.title.focus();
+            part.words.value = sentence || "";
+            query = sought(sentence);
+            ((typeof sentence === "string") ? part.words : part.title).focus();
             list("", "");
         }
 
@@ -682,5 +843,5 @@
         };
     }
 
-    window.pgAssistantConversations = {attach: attach, detach: detach, headed: headed};
+    window.pgAssistantConversations = {attach: attach, detach: detach, headed: headed, sought: sought};
 })();

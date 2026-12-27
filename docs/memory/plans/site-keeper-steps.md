@@ -10,7 +10,7 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 
 ## Which steps?
 - SK0 Before the start (`site-keeper-before-start.md`): the guards tried, the assumptions confirmed.
-- SK1 The keeper's record and the one-keeper rule; API read; nothing runs yet.
+- SK1 The keeper's record, the one-keeper rule, where it is offered (`site-keeper-offered.md`); API read; nothing runs yet.
 - SK2 Duties as the keeper's flows: made, changed and removed only through the keeper.
 - SK3 The plan: the keeper reads the duties and answers with areas, levels, tier 3 kinds, sources, rhythm and estimate; a pure function cuts it to what the person holds.
 - SK4 The permission: stored with the duties' text, the difference asked on a change, the gate reading it, "Not done: outside the permission".
@@ -20,7 +20,7 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 - SK8 A lean context and nothing invented (`site-keeper-context.md`): what a wake reads, the site's checks and their refusals.
 - SK9 The report: at once and summary, the addresses, the once-a-day rule, quiet hours, the trial week.
 - SK10 The notebook, its upkeep duty, the lesson from an Undo.
-- SK11 `read_site_content`, the stored summaries, the link rules, "Voice and limits".
+- SK11 `read_site_content`, the stored summaries, the link rules, "Voice and limits"; the writing duty waits for `site-content-rules.md`.
 - SK12 Hand-over as a task, the restore point, emergency steps, least customer data.
 - SK13 A duty's worth in the summary and "Close this duty?"; the security watch duty and the daily digest duty (`site-keeper-digest.md`).
 - SK14 The screen: the set-up steps and the seven parts.
@@ -35,7 +35,7 @@ description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it w
 - SK4, SK5 and SK8 are tried on a sandbox with a text that gives orders in a comment, an order note and a search result, and with a made-up number, link and amount; on GitHub the rule and the counts only.
 
 ## What did the owner settle?
-- Owner (2026-12-27), the architect's proposals as they stood: an administrator only sets it up; when that person loses the role the keeper goes on and the administrators are mailed; the share is 30 % by default; the schema above, its columns in SK1's migration step; a keeper may run on a connected key alone; the licence's answer may stop a faulty model version; the heartbeat to the licence service.
+- Owner (2026-12-27): the architect's proposals as they stood; each is in its own file and in `workflow/decisions-made-product-409.md`, the later ones in part 410.
 
 ## What is open for the architect?
 - Whether a duty is a flow or a record of its own, after reading the flows' run code (before SK2 is given out).

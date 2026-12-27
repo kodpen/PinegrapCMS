@@ -294,7 +294,9 @@ function api_orders_packs($params) {
 
 	$id = (int)$params['id'];
 
-	if (api_row("SELECT id FROM orders WHERE id = '" . $id . "' LIMIT 1") === null) {
+	$order = api_row("SELECT id, order_number FROM orders WHERE id = '" . $id . "' LIMIT 1");
+
+	if ($order === null) {
 
 		api_fail_not_found(lang('Order'));
 
@@ -350,7 +352,7 @@ function api_orders_packs($params) {
 				? array_sum($pack['later'])
 				: pg_pack_here(pg_pack_lines_with_states($pack['lines'], pg_pack_line_states(array($pack['ship_to_id']))))['waits'];
 
-			$out[] = api_order_pack_present($pack);
+			$out[] = api_order_pack_present($pack + array('order_number' => $order['order_number']));
 
 		}
 
@@ -361,7 +363,8 @@ function api_orders_packs($params) {
 }
 
 // One pack of an address. Pure: $pack is pg_pack_read()'s answer with
-// ships_later, the units of the address that are not in the shop.
+// ships_later, the units of the address that are not in the shop, and the
+// order's order_number.
 function api_order_pack_present($pack) {
 
 	$started = ((int)$pack['id'] > 0);
@@ -377,6 +380,7 @@ function api_order_pack_present($pack) {
 	return array(
 		'ship_to_id' => (int)$pack['ship_to_id'],
 		'order_id'   => (int)$pack['order_id'],
+		'order_number' => ((int)($pack['order_number'] ?? 0) > 0) ? (string)$pack['order_number'] : null,
 		'wave_id'    => ((int)$pack['wave_id'] > 0) ? (int)$pack['wave_id'] : null,
 		'status'     => api_pick_pack_status_name($started ? (int)$pack['status'] : null),
 		'packer_id'  => ((int)$pack['packer_id'] > 0) ? (int)$pack['packer_id'] : null,
@@ -427,6 +431,7 @@ function api_order_pack_schema() {
 	return array(
 		'ship_to_id' => 'integer',
 		'order_id'   => 'integer',
+		'order_number' => 'string?',
 		'wave_id'    => 'integer?',
 		'status'     => 'string',
 		'packer_id'  => 'integer?',

@@ -712,6 +712,12 @@ function ws_memory_record_undo($viewer, $change)
     return array('ok' => $done['ok'], 'error' => (string) $done['error']);
 }
 
+/** The word on the card's button for yes. */
+function ws_memory_record_yes($action)
+{
+    return ($action === 'create') ? lang('Add') : (($action === 'delete') ? lang('Remove') : lang('Correct it'));
+}
+
 /**
  * The card of a change of the memory, from its entry of ws_changes_map():
  * done, the line that says so; waiting, what is asked and its two answers.
@@ -749,7 +755,7 @@ function ws_memory_record_entry($row, $entry)
     }
 
     $entry['note'] = ((string) $row['status'] === 'pending') ? $entry['does'] : '';
-    $entry['words'] = array('apply' => ($action === 'create') ? lang('Add') : (($action === 'delete') ? lang('Remove') : lang('Correct it')), 'dismiss' => lang('No'));
+    $entry['words'] = array('apply' => ws_memory_record_yes($action), 'dismiss' => lang('No'));
 
     return $entry;
 }

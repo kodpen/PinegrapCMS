@@ -237,7 +237,7 @@ function test_storefront_cart_answer_has_the_documented_keys()
 	pg_assert_same(array(3, 29995, 89985, 7424, true, null), array($line['quantity'], $line['unit_price'], $line['total'], $line['tax'], $line['saved_for_later'], $line['recipient_id']));
 
 	$row = array_fill_keys(array('ship_to_name', 'first_name', 'last_name', 'company', 'address_1', 'address_2', 'city', 'state', 'zip_code', 'country', 'phone_number', 'method_name'), 'x')
-		+ array('id' => '2', 'complete' => '0', 'shipping_method_id' => '6', 'packages' => 'STAFF');
+		+ array('id' => '2', 'complete' => '0', 'shipping_method_id' => '6', 'arrival_date_id' => '0', 'arrival_date' => '0000-00-00', 'packages' => 'STAFF');
 	$recipient = api_storefront_cart_recipient_present($row, 900);
 
 	pg_assert_same(array_keys($schema['recipients'][0]), array_keys($recipient));

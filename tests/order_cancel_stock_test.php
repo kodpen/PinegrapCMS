@@ -114,16 +114,18 @@ function test_order_cancel_stock_parts()
 }
 
 // Every way to cancel goes through the one function, and only the box, the
-// API and a marketplace's own cancel ever ask for the sent units.
+// API, a marketplace's own cancel and a proposed change (which a person sees
+// on its card) ever ask for the sent units.
 function test_order_cancel_stock_every_path()
 {
 	pg_assert_contains("pg_order_cancel_stock_back(\$order_id, \$put_stock_back, !empty(\$ask['sent_stock_back']), \$stock_source)", _order_cancel_stock_source('includes/fn/ecommerce.php'));
 	pg_assert_contains("true, 0, false, true, null, null, null, array('sent_stock_back' => true))", _order_cancel_stock_source('includes/api/outbound/orders.php'), 'a marketplace\'s own cancel gives all');
 	pg_assert_contains("array('sent_stock_back' => !empty(\$params['put_sent_stock_back']))", _order_cancel_stock_source('includes/api/resources/orders.php'));
+	pg_assert_contains("array('sent_stock_back' => \$stock['sent'])", _order_cancel_stock_source('includes/workspace/changes.php'));
 	pg_assert_contains("array('sent_stock_back' => (\$cancel_put_sent_stock_back === true))", _order_cancel_stock_source('view_order.php'));
 	pg_assert_contains('pg_order_cancel_stock_switches(pg_order_cancel_stock_offer($cancel_order_id), $order_is_local)', _order_cancel_stock_source('view_order.php'));
 
-	foreach (array('cancel_order.php', 'edit_orders.php', 'job.php', 'includes/workspace/changes.php', 'includes/fn/order_refund.php', 'includes/fn/form_fee_delete.php') as $path) {
+	foreach (array('cancel_order.php', 'edit_orders.php', 'job.php', 'includes/fn/order_refund.php', 'includes/fn/form_fee_delete.php') as $path) {
 		pg_assert_false(strpos(_order_cancel_stock_source($path), 'sent_stock_back'), $path . ' asks nobody, so the sent units stay out');
 	}
 }

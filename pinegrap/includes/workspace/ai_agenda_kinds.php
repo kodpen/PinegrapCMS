@@ -103,7 +103,7 @@ function ws_ai_agenda_kinds($bookings = null)
                 'status' => array('enum', ws_ai_agenda_booking_statuses(), lang('Status'), 'status'),
                 'reason' => array('long', 500, lang('Reason'), ''),
                 // A move or a hand-over (change_booking_move.php).
-                'staff_id' => array('int', array(1, 2147483647), lang('Staff member'), 'staff_id'),
+                'staff_id' => array('int', array(0, 2147483647), lang('Staff member'), 'staff_id'),
                 'start_at' => array('datetime', 0, lang('Time'), '__start'),
                 'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
@@ -116,7 +116,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id, start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (0 for a service no staff member takes), start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
         );
     }
 
@@ -280,7 +280,7 @@ function ws_ai_agenda_booking_label($id)
 
     ws_ai_agenda_load();
 
-    return ws_ai_agenda_booking_label_of($row + array('staff' => pg_booking_agenda_staff()[(int) $row['staff_id']]['name'] ?? ''));
+    return ws_ai_agenda_booking_label_of($row + array('staff' => ((int) $row['staff_id'] === 0) ? lang('No staff member') : (pg_booking_agenda_staff()[(int) $row['staff_id']]['name'] ?? '')));
 }
 
 /**
@@ -484,7 +484,8 @@ function ws_ai_agenda_booking_create_refusal($viewer, $values)
 {
     $fields = ws_ai_agenda_booking_fields($values);
     $services = ws_ai_agenda_services();
-    $staff = pg_booking_offered_staff(pg_booking_agenda_staff(), ws_ai_agenda_booking_scope($viewer));
+    $scope = ws_ai_agenda_booking_scope($viewer);
+    $staff = pg_booking_agenda_takers($services[$fields['service_id']] ?? null, pg_booking_offered_staff(pg_booking_agenda_staff(), $scope), $scope);
     $errors = pg_booking_agenda_check($fields, $services, $staff);
 
     if (!empty($errors)) {
@@ -1025,7 +1026,7 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
 
     foreach ($rows as $i => $row) {
         $rows[$i]['email'] = pg_privacy_shown_address($row['email'], 'words');
-        $rows[$i]['staff'] = (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
+        $rows[$i]['staff'] = ((int) $row['staff_id'] === 0) ? lang('No staff member') : (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
         unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until'], $rows[$i]['resources_told']);

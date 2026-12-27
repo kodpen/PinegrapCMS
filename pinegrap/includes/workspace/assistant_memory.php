@@ -42,7 +42,8 @@ define('WS_ASSISTANT_MEMORY_FOUND_MAX', 50);
  * @param bool       $claude Claude answers it
  * @return array|null channel (the channel whose readers read the answer, or
  *                    null), private (only the person who asked reads it),
- *                    outside (somebody outside the team reads it)
+ *                    outside (somebody outside the team reads it); in a
+ *                    private window also request and talk (their ids)
  */
 function ws_assistant_memory_place($row, $asker, $claude = false)
 {
@@ -51,6 +52,7 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
 
     $running = $claude ? null : ws_model_running();
 
@@ -69,7 +71,7 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
     if (in_array($window, array('talk', 'canvas', 'studio'), true)) {
         $talk = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-        return array('channel' => null, 'private' => (ws_talk_read_refused($row, $talk) === ''), 'outside' => false);
+        return array('channel' => null, 'private' => (ws_talk_read_refused($row, $talk) === ''), 'outside' => false, 'request' => (int) ($row['id'] ?? 0), 'talk' => (int) ($talk['id'] ?? 0));
     }
 
     if ($window === 'channel') {
@@ -398,7 +400,13 @@ function ws_assistant_memory_open($viewer, $place, $id, $claude = false)
             return $reach['general'] ? $row : null;
 
         case 'person':
-            return (($reach['person'] > 0) && ((int) $row['user_id'] === $reach['person'])) ? $row : null;
+            if (($reach['person'] <= 0) || ((int) $row['user_id'] !== $reach['person'])) {
+                return null;
+            }
+
+            ws_assistant_memory_own_read($place, $reach['person']);
+
+            return $row;
 
         case 'channel':
             $here = (int) ($place['channel']['id'] ?? 0);
@@ -419,6 +427,23 @@ function ws_assistant_memory_open($viewer, $place, $id, $claude = false)
     }
 
     return null;
+}
+
+/**
+ * A record of the person's own is given to this request: from here on the
+ * talk's answers may hold its words, and stay in the talk
+ * (assistant_talk_kept.php).
+ *
+ * @param array $place  ws_assistant_memory_place()
+ * @param int   $person user id
+ * @return void
+ */
+function ws_assistant_memory_own_read($place, $person)
+{
+    if ((int) ($place['request'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+        ws_ai_own_plans_mark_run((int) $place['request'], (int) $place['talk'], (int) $person, 'own_memory_read');
+    }
 }
 
 /**
@@ -485,6 +510,11 @@ function ws_assistant_memory_run($viewer, $place, $args, $claude = false)
         $of = $options + (($kind === 'person') ? array('user_id' => $reach['person']) : array());
         $page = $terms ? ws_memory_search_page($channel_id, $terms, $of) : array('rows' => ws_memory_index_rows($channel_id, $of), 'more' => false);
         $more = $more || $page['more'] || (count($page['rows']) > WS_ASSISTANT_MEMORY_FOUND_MAX);
+
+        // A search gives some of each record's text.
+        if (($kind === 'person') && $terms && $page['rows']) {
+            ws_assistant_memory_own_read($place, $reach['person']);
+        }
 
         foreach (array_slice($page['rows'], 0, WS_ASSISTANT_MEMORY_FOUND_MAX) as $row) {
             $found[] = array('id' => (int) $row['id'], 'memory' => $kind, 'project' => ws_memory_project($row['project'] ?? ''), 'title' => (string) $row['title'], 'tags' => ws_memory_tags((string) $row['tags']))

@@ -364,6 +364,28 @@ function ws_ai_card_talk_of($row)
 }
 
 /**
+ * A card as this request may read it: one asked in a channel, whose members
+ * read the answer, is not given what stays in the asker's talk
+ * (assistant_talk_kept.php), as if there were none.
+ *
+ * @param array  $row     the request
+ * @param array  $asker
+ * @param array  $channel ws_ai_card_talk_of()
+ * @param string $handle
+ * @return array|null ws_ai_card_view()
+ */
+function ws_ai_card_read_for($row, $asker, $channel, $handle)
+{
+    if ((int) $channel['id'] === (int) ($row['channel_id'] ?? 0)) {
+        return ws_ai_card_read($asker, $channel, $handle);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+
+    return ws_talk_kept_card_read($asker, $channel, $handle);
+}
+
+/**
  * A card of the talk read back whole, as the asker reads it.
  *
  * @param array  $asker   ws_ai_viewer()
@@ -499,20 +521,7 @@ function ws_ai_card_tool_run($row, $asker, $args)
         return array('error' => 'A handle is a card\'s name as the talk shows it, like c12 or d34.1.');
     }
 
-    // A Studio proposal is not read in a channel, as if there were none.
-    if (($parsed['letter'] === 's') && ((int) $channel['id'] !== (int) ($row['channel_id'] ?? 0))) {
-        return $none;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-
-    // Asked in a channel: a card made after the person's own plans were
-    // read may hold their words (ai_own_plans.php).
-    if (((int) $channel['id'] !== (int) ($row['channel_id'] ?? 0)) && (ws_ai_own_plans_since($channel) > 0)) {
-        return array('error' => 'The cards of this talk are not read in a channel: the person\'s own plans were read in it.');
-    }
-
-    $card = ws_ai_card_read($asker, $channel, (string) $args['handle']);
+    $card = ws_ai_card_read_for($row, $asker, $channel, (string) $args['handle']);
 
     return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : $none;
 }

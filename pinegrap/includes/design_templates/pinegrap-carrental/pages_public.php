@@ -189,8 +189,11 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
         $n++;
         $head = array($heading('h3', $c['title'], 'h4 mb-0'));
         if ($c['chosen']) $head[] = $span(lang('Most chosen'), 'badge text-bg-primary text-wrap', lang('Badge'));
+        // An empty meter keeps a fill without a width: it holds the bar open.
         $meter = array();
-        if ($c['meter'] !== '') {
+        if ($c['meter'] === '') {
+            $meter[] = $el('div', 'progress-bar', lang('Bar'));
+        } else {
             $meter[] = $fx($el('div', 'progress-bar ' . $c['meter'], lang('Bar')),
                 array('effect' => 'slide-right', 'trigger' => 'view', 'duration' => 1400, 'delay' => 300 + $n * 150, 'easing' => 'ease-in-out'));
         }
@@ -206,7 +209,7 @@ $cover_band = function ($more = false, $extra = array()) use ($el, $heading, $pa
                         $el('dd', 'pg-carrental-figure fs-5 fw-semibold mb-0', lang('Price'), array($span($money($c['excess']), '', lang('Price')))),
                     )),
                 )),
-                $el('div', 'progress mb-4', lang('Progress Bar'), $meter, array('_attrs' => array($attr('aria-hidden', 'true')))),
+                $el('div', 'progress pg-progress-fill mb-4', lang('Progress Bar'), $meter, array('_attrs' => array($attr('aria-hidden', 'true')))),
                 $el('ul', 'list-unstyled small mb-0', lang('Lines'), array(
                     $line(lang('Third-party liability'), true),
                     $line(lang('Theft and fire'), true),

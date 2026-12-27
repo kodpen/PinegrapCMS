@@ -93,6 +93,8 @@ function assistant_memory_load()
 		'ws_ai_channel_allowed'            => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_ai_loop_channel_told'          => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_report_ai_request_channel'     => 'return $GLOBALS["amt"]["channels"][(int) (func_get_arg(0)["channel_id"] ?? 0)] ?? null;',
+		// What reading a record of the person's own marks: assistant_own_memory_stays_test.php.
+		'ws_assistant_memory_own_read'     => '',
 		'ws_share_links_ready'             => 'return true;',
 		'ws_share_link_open_for_item'      => 'return $GLOBALS["amt"]["note_link"] ? array("id" => 1) : null;',
 		'ws_talk_canvas_asked'             => 'return (int) func_get_arg(0) === 2 ? array("file" => 1) : null;',

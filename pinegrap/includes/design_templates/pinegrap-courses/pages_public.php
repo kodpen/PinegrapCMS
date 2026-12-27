@@ -157,7 +157,7 @@ $classroom_hero = function () use ($el, $heading, $para, $link, $span, $image, $
         $el('div', 'card-body p-4', lang('Card Body'), array(
             $para(sprintf(lang('Lesson %d of %d'), 3, count($lessons)) . ' · ' . $courses['web']['title'], 'small text-body-secondary mb-1'),
             $heading('h2', $now['title'], 'h5 fw-bold mb-3'),
-            $el('div', 'progress mb-2', lang('Bar'), array(
+            $el('div', 'progress pg-progress-fill mb-2', lang('Bar'), array(
                 $el('div', 'progress-bar w-50', lang('Fill')),
             ), array('_attrs' => array(
                 $attr('role', 'progressbar'), $attr('aria-label', lang('Lesson watched')),

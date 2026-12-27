@@ -1453,7 +1453,7 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
             ORDER BY bookings.id",
             ($booking_where !== '') ? array(1) : array(),
             array(),
-            array('manage_token', 'slot_at', 'hold_until')
+            array('manage_token', 'slot_at', 'hold_until', 'lane')
         );
 
         // The rooms and devices a booking took, by the names its customer is

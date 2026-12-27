@@ -55,6 +55,7 @@ function pg_tr_load()
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/calendar_events.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/translate/photo_gallery.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/screen.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/activity.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/translate/glossary.php');
@@ -795,19 +796,20 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'menu');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'gallery_album', 'gallery_photo', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method, mailing list, automatic e-mail, calendar event or an item of a
- * menu was saved in the panel, the Workspace or through the API: each
+ * method, mailing list, automatic e-mail, calendar event, photo gallery
+ * album (a folder) or photo (a file), or an item of a menu was saved in the panel, the Workspace or through the API: each
  * language set to translate on save whose engine is ready gets a job for that
  * item's pending texts (the
  * whole menu's for one of its items), opened the way a page save opens one
  * (pg_tr_auto_update(): only that item is read again, no engine is called
  * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group
- * that is no mailing list, an event that is over or a menu no page shows has
+ * that is no mailing list, an event that is over, a
+ * folder or file no gallery shows or a menu no page shows has
  * nothing to translate.
  * The pictures in a product's or group's rich texts wait to be drawn in the
  * other languages from then on (pg_picture_tr_item_saved()), whether a

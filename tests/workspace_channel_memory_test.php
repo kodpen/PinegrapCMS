@@ -129,7 +129,7 @@ function test_workspace_memory_read_more_names_the_limit()
 
 	pg_assert_contains("'/context?limit=<n>: " . $sentence . ".'", $queue, 'the app agent\'s brief');
 	pg_assert_false(strpos($queue, "'/context.'") !== false, 'no read without a limit');
-	pg_assert_contains("'GET /workspace/channels/{id}/context?limit=<n> reads them; " . $sentence . "'", $ai, 'Claude\'s brief');
+	pg_assert_contains("'GET /workspace/channels/{id}/context?limit=<n>&request=' . (int) (\$row['id'] ?? 0) . ' reads them; " . $sentence . "'", $ai, 'Claude\'s brief');
 }
 
 function test_workspace_memory_entry_fault_names_the_field()
