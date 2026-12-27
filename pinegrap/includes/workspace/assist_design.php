@@ -564,6 +564,13 @@ function ws_assist_design_may($user, $row, $job_id, $undo = false)
     }
 
     $channel = $viewer ? ws_channel((int) $row['channel_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    // A design of the Site keeper's is an administrator's to decide, as its
+    // other proposals are.
+    if ($job && ws_keeper_job_is($job) && !ws_keeper_decides($viewer, array('channel_id' => $job['channel_id'], 'record_type' => 'page', 'record_id' => $row['page_id']))) {
+        return false;
+    }
 
     if (!$channel || !ws_can_post_channel($viewer, $channel) || !pg_design_ai_user_may($viewer) || !ws_change_allowed($viewer, 'page', (int) $row['page_id'])) {
         return false;
