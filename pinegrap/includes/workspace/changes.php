@@ -6227,6 +6227,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         }
 
         $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
+        $warning = trim($warning . ' ' . (($sees && $pending) ? ws_flow_unread_turned_on($row) : ''));
 
         if ($sees && $pending && ($type === 'menu_item')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
@@ -6858,6 +6859,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     $standing = ($by_kind !== '') ? ws_change_standing_leave($change, $types) : null;
 
     if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types) && !ws_change_keeper_writes($change, $by_kind)) {
+        return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
+    if (($by_kind !== '') && (ws_flow_unread_turned_on($change) !== '')) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 

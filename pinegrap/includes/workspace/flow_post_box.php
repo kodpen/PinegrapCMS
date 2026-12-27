@@ -554,7 +554,8 @@ function ws_step_post_box_switch_kept($graph, $before)
 /**
  * What a person reads of the "Write a post" boxes in a flow an assistant
  * drafted: that the post is a draft and where the switch is, or that a box
- * they switched on still publishes. Pure but for lang().
+ * they switched on still publishes; and the boxes that write an answer
+ * nobody reads first (flow_unread_answers.php). Pure but for lang().
  *
  * @param array         $graph ws_flow_graph_normalize()
  * @param string[]|null $ids   only these boxes (those a patch touched)
@@ -575,7 +576,8 @@ function ws_step_post_box_draft_notes($graph, $ids = null)
             : lang(array('string' => 'The box {var:1} saves its post as a draft. To put it on the site at once, turn on “Publish without asking” in the box\'s settings.', 'vars' => $names[$id] ?? ws_flow_box_name($node)));
     }
 
-    return $notes;
+    // Of the whole flow: a change that touches one box may wire another.
+    return array_merge($notes, array_column(ws_flow_unread_warnings($graph), 'text'));
 }
 
 /**
