@@ -7393,7 +7393,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     }
 
     if (in_array($name, ws_ai_posts_tool_names(), true)) {
-        return ws_ai_posts_tool_run($row, $state, $name, (array) $args, $asker);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+
+        return ws_content_look_tool_run($row, $state, $name, (array) $args, $asker);
     }
 
     // The open canvas's operations, kept for the answer's line
