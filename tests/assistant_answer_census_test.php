@@ -87,8 +87,9 @@ function assistant_answer_census_table()
  */
 function assistant_answer_census_change_shapes()
 {
-	// The agenda's kinds stand in a file of their own.
-	$kinds = pg_test_ws_change_types() + ws_ai_agenda_kinds(true);
+	// The agenda's kinds and the content kinds (a menu item) stand in files of
+	// their own.
+	$kinds = pg_test_ws_change_types() + ws_ai_agenda_kinds(true) + ws_ai_content_kinds();
 	$actions = array();
 
 	foreach ($kinds as $kind) {
