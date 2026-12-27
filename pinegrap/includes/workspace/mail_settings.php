@@ -20,7 +20,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
-
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_add.php');
 
 /**
@@ -2413,7 +2412,7 @@ function ws_mail_settings_card($self_url, $viewer, $form = null)
         // The list's rows, or its empty state (the Design examples' "A
         // list's empty state"); a box Add a mailbox left before Finish
         // first (ws_mail_add_waiting_row()).
-        $waiting = (function_exists('ws_mail_add_waiting_row') && empty($_GET['search'])) ? ws_mail_add_waiting_row(ws_mail_add_pending(), $form) : '';
+        $waiting = empty($_GET['search']) ? ws_mail_add_waiting_row(ws_mail_add_pending(), $form) : '';
         $rows = ($boxes || ($waiting !== '')) ? '<div class="pg-card-inner ws-agset-list">' . $waiting . ($boxes ? $rows : '') . '</div>'
             : '<div class="pg-card-inner"><div class="ws-empty py-5"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No mailbox yet.')) . '</div></div>';
 
@@ -2721,23 +2720,23 @@ function ws_mail_settings_rows($viewer, $boxes, $list, $form)
             'html' => '<div class="pg-card-inner connections-list">' . $accounts . '</div>');
     }
 
-    if (function_exists('ws_mail_rules_html')) {
-        $count = 0;
-        $support = false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
 
-        foreach ($boxes as $box) {
-            if (ws_mail_rule_box_ok($box)) {
-                $support = true;
-                $count += count(ws_mail_rules($box));
-            }
+    $count = 0;
+    $support = false;
+
+    foreach ($boxes as $box) {
+        if (ws_mail_rule_box_ok($box)) {
+            $support = true;
+            $count += count(ws_mail_rules($box));
         }
-
-        $html = ws_mail_rules_html($boxes, $support ? ws_mail_rule_people() : array(), $form);
-        $rows[] = array('key' => 'ws-mail-rules', 'name' => lang('Incoming mail rules'), 'icon' => 'bi-funnel', 'tone' => '',
-            'line' => !$support ? lang('Rules work in a support box.') : (($count === 0) ? lang('No rules yet.') : (($count === 1) ? lang('1 rule') : lang(array('string' => '{var:1} rules', 'vars' => $count)))),
-            'pill' => null, 'attention' => false,
-            'html' => ($html !== '') ? $html : '<p class="pg-text-meta">' . h(lang('Rules work in a support box.')) . '</p>');
     }
+
+    $html = ws_mail_rules_html($boxes, $support ? ws_mail_rule_people() : array(), $form);
+    $rows[] = array('key' => 'ws-mail-rules', 'name' => lang('Incoming mail rules'), 'icon' => 'bi-funnel', 'tone' => '',
+        'line' => !$support ? lang('Rules work in a support box.') : (($count === 0) ? lang('No rules yet.') : (($count === 1) ? lang('1 rule') : lang(array('string' => '{var:1} rules', 'vars' => $count)))),
+        'pill' => null, 'attention' => false,
+        'html' => ($html !== '') ? $html : '<p class="pg-text-meta">' . h(lang('Rules work in a support box.')) . '</p>');
 
     if (function_exists('ws_mail_blocks_html')) {
         $blocks = ws_mail_blocks_list();

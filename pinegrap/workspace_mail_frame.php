@@ -46,6 +46,8 @@ if (!ws_ready() || !ws_mail_on() || !pg_guarded_frame_request_framed($_SERVER)) 
 
 $viewer = ws_viewer($user);
 $item_id = pg_guarded_frame_page_id($_GET['item'] ?? null);
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
+
 $frame = (($item_id > 0) && $viewer['member']) ? ws_mail_frame($viewer, $item_id) : null;
 
 if (!$frame) {

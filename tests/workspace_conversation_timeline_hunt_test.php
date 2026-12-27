@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/conversation_timeline.php');
 
 // The read's source, '' when it is not there.
 function workspace_conversation_timeline_hunt_test_source()

@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/meetings.php');
 require_once(__DIR__ . '/helpers/php_run.php');
 
 // The start of a run in a process of its own: a plan item, the lines its

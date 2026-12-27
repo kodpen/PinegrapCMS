@@ -126,6 +126,8 @@ function ws_agent_wake_parse($text, $now)
         $day = '';
         $word = (string) array_shift($words);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
         // A word before the time must be a day that reads: a misspelt one
         // is refused rather than dropped, which would wake it on another day.
         if (ws_parse_time_word($word) === '') {

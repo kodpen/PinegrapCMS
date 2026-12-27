@@ -56,6 +56,8 @@ if (isset($email_panels['mailboxes'])) {
 }
 
 if (isset($email_panels['mailboxes']) && ws_mail_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+
     $email_states['mailboxes'] = pg_email_tab_mailboxes_state(array_map(function ($box) {
         return ws_mail_box_state($box)['key'];
     }, ws_mail_settings_boxes()));

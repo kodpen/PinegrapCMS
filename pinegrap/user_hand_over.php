@@ -75,6 +75,7 @@ if ($_POST) {
 
             pg_user_hand_over_run($over_viewer, $over_id, $over_state, microtime(true) + PG_USER_HAND_OVER_SECONDS, function ($kind, $at) use (&$over_lines, $over_viewer, $over_id, &$over_state) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/work_handed.php');
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
                 ws_work_handed_tell($over_lines, $over_viewer['id'], $over_id, $over_state['to'], $kind, $at);
             });
 

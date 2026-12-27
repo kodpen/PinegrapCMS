@@ -137,6 +137,8 @@ function ws_poll_parts_list($items)
     $others = 0;
     $recommended = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ((array) $items as $item) {
         $made = ws_poll_option_part($item);
 

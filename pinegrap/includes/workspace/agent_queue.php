@@ -1640,8 +1640,10 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
+
         // Typed as the agent's application command (app_commands.php).
-        $command = function_exists('ws_app_command_request_of') ? ws_app_command_request_of($row) : null;
+        $command = ws_app_command_request_of($row);
 
         if ($command) {
             $lines[] = '';

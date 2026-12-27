@@ -116,7 +116,7 @@ function test_privacy_own_memory_of_others_is_only_whose()
 
 	// The answer of a run that wrote nothing is cut whatever stopped it.
 	$erase = pg_test_function_source('pg_privacy_erase');
-	pg_assert_contains("if (empty(\$result['ran'])) {\n        \$result['names_left'] = pg_privacy_own_memory_unsaid(\$result['names_left']);", $erase);
+	pg_assert_contains("if (empty(\$result['ran'])) {\n        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');\n        \$result['names_left'] = pg_privacy_own_memory_unsaid(\$result['names_left']);", $erase);
 	pg_assert_true(strrpos($erase, "\$result['names_left'] = ") < strrpos($erase, 'return $result;'));
 	pg_assert_contains('count($found[\'ids\'])', pg_test_function_source('pg_privacy_names_left'), 'people are counted, not records');
 }

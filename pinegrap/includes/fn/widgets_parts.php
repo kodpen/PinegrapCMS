@@ -980,6 +980,7 @@ function pg_sw_part_order_returns_list($cfg = array())
                     pg_sw_part_el('strong', '', 'Return code', pg_sw_part_value('__return_code', '', 'not_empty')),
                 )),
                 $detail(lang('Tracking number'), '__return_tracking_number', ''),
+                pg_sw_part_el('div', 'small mb-1', 'Exchange', array_merge_recursive(pg_sw_part_value('__return_exchange_html', ''), pg_sw_part_when('__return_exchanged', 'not_empty'))),
                 $detail(lang('Refund due by'), '__return_refund_deadline', ''),
                 pg_sw_part_el('div', '', 'The customer\'s moves', array(), pg_sw_part_order_return_moves($cfg)),
                 pg_sw_part_el('div', 'mt-2', 'Return label', pg_sw_part_when('__return_has_label', 'not_empty'), array(

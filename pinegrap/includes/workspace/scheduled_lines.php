@@ -199,6 +199,8 @@ function ws_scheduled_line_actions($names, $channels, $oldest)
         $graph = null;
 
         if ((int) $row['flow_id'] <= 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
             $graph = ws_flow_graph_from_scheduled($row)['graph'];
         } elseif (isset($versions[(int) $row['flow_id']])) {
             // The first version is the action as it was drawn from its form.

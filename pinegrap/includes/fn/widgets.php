@@ -1018,10 +1018,11 @@ function pg_sw_raw_token_keys()
         '__field_value_html',
         '__field_info_html',
         '__gift_card_message_html',
-        // Order view: a return's notes with their line breaks and the
-        // customer's moves, forms built by returns.php.
+        // Order view: a return's notes with their line breaks, the order it
+        // was exchanged with and the customer's moves, built by returns.php.
         '__return_customer_note_html',
         '__return_decision_note_html',
+        '__return_exchange_html',
         '__return_actions_html',
         // Order view: a proof's note and answer with their line breaks.
         '__proof_note_html',
@@ -5187,6 +5188,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
     foreach (array('orders' => 'order_history', 'subscriptions' => 'subscriptions', 'tickets' => 'tickets') as $kind => $section) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
         if ($extras['notes']['__' . $kind . '_note'] !== '') $tree_decoded = pg_acct_newest_place($tree_decoded, $kind, $section);
     }
     // Before the sections: an order history without rows leaves the tree.
@@ -10723,6 +10725,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // The buyer's note, in the order e-mail, whose copy the shop reads, and on
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
+    // The orders this one follows or is followed by, for its owner; a return
+    // that paid one is told here where the layout's returns do not say it.
+    if ($is_owner && empty($sw_ctx['email'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_names.php');
+        $_ov_tree_told .= pg_order_follow_buyer_html(array('id' => $order['id']), $current_user_id,
+            pg_return_exchange_unplaced(is_array($_ov_returns) ? $_ov_returns['returns'] : array(), json_encode($tree_decoded)));
+    }
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // Before the gift card's line, which is made from one of these rows.
     if (empty($sw_ctx['email'])) {

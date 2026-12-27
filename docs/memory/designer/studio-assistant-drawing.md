@@ -18,7 +18,7 @@ description: Drawing of the Studio's Assistant tab (2026-12-11, in git at 52b085
 - The start: "What shall we change?", rows in two columns, the wide row "Build the site from a description", the link "Recipes: how a good page is made".
 
 ## What does it fix for the writing box?
-- One rounded box at the tab's foot: chips of attachments, the text, then a row: "+", the assistant's name with a caret, the ring, Send as a round filled button (Stop while a request runs).
+- One rounded box at the tab's foot: chips of attachments, the text, then a row: "+", the assistant's name with a caret, the ring, Send as a round filled button (Stop beside it while a request runs).
 - "+" opens "Upload a file" (Ctrl+U), "Choose a file", "Choose a folder". The ring opens "Today", "This month", "Context", each a bar, its restart and a percentage.
 
 ## What does it fix for the conversation?
