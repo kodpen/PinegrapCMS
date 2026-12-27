@@ -108,6 +108,19 @@ function test_assistant_memory_job_guests_channel_in_both_orders()
 	pg_assert_same($cases['general']['texts'], $cases['general_other_shared']['texts'], 'another channel\'s share says nothing here');
 }
 
+// A note kept with the box follows the same readers: those of the channel its
+// job reported to, and of the memory that job read.
+function test_assistant_memory_job_kept_notes_follow_the_readers()
+{
+	$cases = assistant_memory_job_cases();
+
+	pg_assert_true(in_array('KEPT-NOTE', $cases['kept_own_same']['texts'], true), 'the report channel is the only place');
+	pg_assert_same(array(0, 5), $cases['kept_own_same']['of'], 'whose memory it may repeat goes on with the job that is handed it');
+	pg_assert_false(in_array('KEPT-NOTE', $cases['kept_own_public']['texts'], true), 'its words go where not everybody may open the channel');
+	pg_assert_false(in_array('KEPT-NOTE', $cases['kept_moved_same']['texts'], true), 'kept while the box reported to another private channel');
+	pg_assert_false(in_array('KEPT-NOTE', $cases['kept_moved_public']['texts'], true));
+}
+
 // The readers of a job are those of every channel its outputs are written in.
 function test_assistant_memory_job_every_place_reads_it()
 {

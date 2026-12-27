@@ -240,6 +240,20 @@ foreach ($graphs as $name => $nodes) {
 	$share(7, false);
 }
 
+// A note its box kept to itself is read where the channel its job reported to,
+// and the memory that job read, may be: 5 reads channel 5's, 7 is private.
+foreach (array('own' => array(5, array(0, 5)), 'moved' => array(7, array(7))) as $from => $wrote) {
+	db("INSERT INTO ws_assist_jobs (flow_id, node_id, channel_id, actor_id, config) VALUES (2, 'n1', " . $wrote[0] . ", 3, '" . e(json_encode(array('kept_notes' => array('KEPT-NOTE'), 'memory_of' => $wrote[1], 'read' => array()))) . "')");
+
+	foreach (array('same', 'public') as $name) {
+		$graph = array('nodes' => array_merge(array($assist), $graphs[$name]), 'edges' => array());
+		$box('none');
+		$out['kept_' . $from . '_' . $name] = $given();
+	}
+
+	db("DELETE FROM ws_assist_jobs WHERE config LIKE '%kept_notes%'");
+}
+
 $graph = array('nodes' => array(array('config' => array('memory' => array('kind' => 'tag', 'tag' => 'style')) + $assist['config']) + $assist), 'edges' => array());
 $out['warned_tag'] = ws_assist_memory_warnings(3, $graph, 0);
 $graph['nodes'][0]['config']['memory'] = array('kind' => 'general');

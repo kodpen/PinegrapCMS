@@ -5,8 +5,9 @@ description: Who reads what the flow box "Complete with an assistant" makes, and
 
 ## Which records may a job read?
 - Architect (2026-12-27): only those that everybody who gets its answer may open. A box is a standing pipe, so it keeps the rule `read_memory` keeps (`assistant-answer-readers.md`), whichever Memory choice it has.
-- Handed over: the general memory's records, a public channel's the assistant is let into, and a private channel's own where that channel (its discussions count as it) is the only place. Working notes are records of the report channel and follow the same line.
+- Handed over: the general memory's records, a public channel's the assistant is let into, and a private channel's own where that channel (its discussions count as it) is the only place. Working notes in the channel's memory are its records and follow the same line.
 - A guest reading along in any of the places: a channel's own records where it is the only place, else none.
+- A note kept with the box (`workspace-flows-assist-told.md`) is handed over only where the channel its job reported to then, and the memory that job read, may be opened by everybody who reads this job's words (`ws_assist_notes_kept_of()`). The job given it takes both over into its `memory_of`. The note stays with the box.
 - One function decides for a record, `ws_assist_record_kept_from()` (`includes/workspace/assist_readers.php`).
 
 ## Which channels are the places?

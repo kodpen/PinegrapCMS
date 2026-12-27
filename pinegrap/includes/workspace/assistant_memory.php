@@ -81,7 +81,6 @@ function ws_assistant_memory_place($row, $asker, $claude = false)
         $job = ws_assist_second_is($row) ? null : ws_assist_job((int) $row['assist_job_id']);
         $channel = ($job && (ws_assist_job_settings($job)['memory']['kind'] === 'general')) ? ws_channel((int) $job['channel_id']) : null;
 
-
         if (!$channel) {
             return null;
         }

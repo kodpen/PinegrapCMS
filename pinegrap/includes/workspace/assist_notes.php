@@ -429,6 +429,18 @@ function ws_assist_notes_run($job, $args)
 }
 
 /**
+ * Whose memory a note kept with a box may repeat: its job's report channel's,
+ * and what that job was given (assist_readers.php). Pure.
+ *
+ * @param array $job ws_assist_jobs, the one that wrote it
+ * @return int[] channel ids, 0 for the general memory
+ */
+function ws_assist_notes_kept_of($job)
+{
+    return array_values(array_unique(array_map('intval', array_merge((array) (json_decode((string) $job['config'], true)['memory_of'] ?? array()), array($job['channel_id'])))));
+}
+
+/**
  * The memory entries a job reads, the box's working notes last while the
  * box keeps them and the person the flow runs for may read them.
  *
@@ -454,8 +466,18 @@ function ws_assist_notes_with($entries, $job, $actor)
     // The notes kept with the box carry what their jobs read: who is told
     // this job's words is asked for those too.
     $kept = ws_assist_notes_kept((int) $job['flow_id'], (string) $job['node_id'], (int) $job['actor_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+    $places = $kept ? ws_assist_job_places($job) : array();
+    // Handed over only where the channel its job reported to and the memory
+    // that job read may be opened by everybody who reads what this one writes.
+    $kept = array_filter($kept, function ($one) use ($places) {
+        return ws_assist_read_open(ws_assist_notes_kept_of($one['job']), $places);
+    });
 
     if ($kept) {
+        ws_assist_memory_note((int) $job['id'], array_merge(...array_values(array_map(function ($one) {
+            return ws_assist_notes_kept_of($one['job']);
+        }, $kept))));
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
         $reads = array();
 
@@ -464,7 +486,7 @@ function ws_assist_notes_with($entries, $job, $actor)
         }
 
         ws_assist_told_keep($job, array_values(array_unique($reads)));
-        $entries[] = array('id' => 0, 'title' => ws_assist_notes_title(''), 'text' => implode("\n", array_map(function ($one) {
+        $entries[] = array('id' => 0, 'channel_id' => (int) $job['channel_id'], 'title' => ws_assist_notes_title(''), 'text' => implode("\n", array_map(function ($one) {
             return '- ' . $one['note'];
         }, $kept)));
     }
