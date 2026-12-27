@@ -107,6 +107,7 @@ function respond($answer) { echo json_encode($answer); exit; }
 function pg_explorer_file_row($id) { return array('id' => $id, 'name' => 'guide.pdf', 'folder' => 1); }
 function pg_explorer_folder_visible($folder, $folders) { return true; }
 function check_edit_access($folder) { return (int) $folder === 1; }
+function pg_folder_hidden($id, $person = null) { return false; }
 function validate_calendars_access($user, $quiet) { return false; }
 function validate_calendar_event_access($id) { return false; }
 function validate_contacts_access($user, $quiet) { return false; }

@@ -39,7 +39,7 @@ function test_copy_children_leave_hidden_folders_out()
 	pg_assert_same(array(), pg_explorer_copy_child_ids(false, array(7)), 'a failed read');
 
 	$copy = explorer_copy_direct_body('/view_folder_and_files_f.php', 'pg_explorer_copy_folder');
-	pg_assert_contains('pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden())', $copy);
+	pg_assert_contains('pg_explorer_copy_child_ids($children, pg_folders_hidden_ids())', $copy);
 }
 
 // Named by id, a hidden folder and a file in one do not exist to this person.
@@ -47,7 +47,7 @@ function test_paste_refuses_a_hidden_folder_and_its_files_by_id()
 {
 	$paste = explorer_copy_direct_body('/includes/explorer/handle_files.php', 'pg_explorer_handle_paste');
 
-	pg_assert_contains('$hidden_folders = pg_explorer_direct_folders_hidden();', $paste);
+	pg_assert_contains('$hidden_folders = pg_folders_hidden_ids();', $paste);
 
 	$file = strpos($paste, "if (!\$file || in_array((int) \$file['folder'], \$hidden_folders, true)) {");
 	pg_assert_true(($file !== false) && ($file < strpos($paste, 'pg_file_copy_new(')), 'a file is refused before it is copied');

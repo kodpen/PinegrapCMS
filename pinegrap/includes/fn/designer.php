@@ -2483,7 +2483,9 @@ function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = nu
 
     $folder = (int)($judged[(int)$page_id] ?? pg_page_judged_folder($page_id, $page_folder));
 
-    return pg_folder_edit_access($folder, $id, $role)
+    // The folder a page is published to is never a Workspace one, so the rank
+    // and the rights alone answer, on every page drawn.
+    return pg_folder_edit_right($folder, $id, $role)
         || (pg_folder_view_access($page_folder, $person) && pg_folder_view_access($folder, $person));
 }
 

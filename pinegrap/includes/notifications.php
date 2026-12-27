@@ -684,7 +684,7 @@ function pg_notification_comment_visible($notification, $rights)
 			WHERE comments.id = '" . escape($comment_id) . "'");
 
 		$access[$key] = !pg_notification_comment_own($comment['created_user_id'] ?? 0, $rights['id'])
-			&& (pg_folder_edit_access($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
+			&& (pg_folder_edit_right($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
@@ -711,7 +711,7 @@ function pg_notification_form_visible($notification, $rights)
 			LEFT JOIN page ON page.page_id = forms.page_id
 			WHERE forms.id = '" . escape($form_id) . "'");
 
-		$access[$key] = (pg_folder_edit_access($folder_id, $rights['id'], $rights['role']) == true);
+		$access[$key] = (pg_folder_edit_right($folder_id, $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];

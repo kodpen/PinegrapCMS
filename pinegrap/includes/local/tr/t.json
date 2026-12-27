@@ -6052,6 +6052,7 @@
     "The folder {var:1} and everything inside it will be moved to the Recycle Bin.": "{var:1} klasörü, içindeki her şeyle birlikte Geri Dönüşüm Kutusuna taşınacak.",
     "The folder {var:1} and everything inside it will be permanently deleted:": "{var:1} klasörü ve içindeki her şey kalıcı olarak silinecek:",
     "The folder {var:1} cannot be deleted: the Workspace keeps files in a folder inside it ({var:2}).": "{var:1} klasörü silinemez: Çalışma Alanı onun içindeki bir klasörde dosya saklıyor ({var:2}).",
+    "The folder {var:1} cannot be deleted: the Workspace keeps files in a folder inside it.": "{var:1} klasörü silinemez: Çalışma Alanı, içindeki bir klasörde dosya tutuyor.",
     "The folder {var:1} could not be created under data/backups.": "data/backups altında {var:1} klasörü oluşturulamadı.",
     "The folder {var:1} could not be created.": "{var:1} klasörü oluşturulamadı.",
     "The folder {var:1} could not be read.": "{var:1} klasörü okunamadı.",

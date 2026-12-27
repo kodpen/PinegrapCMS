@@ -109,6 +109,8 @@ namespace {
 	function pg_recycle_bin_folder_id() { return 90; }
 	function pg_widget_load($family) {}
 	function pg_page_draft_judged_folders() { return array(); }
+	function pg_folder_hidden($id, $person = null) { return false; }
+	function pg_folder_rooms() { return array(); }
 	function pg_multi_page_design_ready() { return true; }
 	function pg_page_edit_url($page) { return 'edit_page.php?id=' . $page['page_id']; }
 	function pg_row_shown_name($name, $id, $folder_id, $bin_id) { return ((int) $folder_id === $bin_id) ? str_replace('-parked', '', $name) : $name; }

@@ -93,7 +93,9 @@ function duplicate_folder($request) {
         FROM folder
         WHERE folder_id = '" . e($request['folder']['id']) . "'");
 
-    if (!$folder) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+    if (!$folder || pg_folder_hidden($folder['id'])) {
         return error_response(lang('Sorry, the folder could not be found.'));
     }
 

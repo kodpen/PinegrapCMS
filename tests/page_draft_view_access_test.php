@@ -69,6 +69,7 @@ function _pg_application_rows($sql) { return db_items($sql); }
 function pg_page_draft_ready() { return true; }
 function pg_page_schedule_ready() { return false; }
 function pg_recycle_bin_folder_ids() { return array(8); }
+function pg_folder_hidden($id, $person = null) { return false; }
 function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' <> 8'; }
 function pg_form_page_sql($page) { return '(1 = 1)'; }
 function pg_form_reply_out_sql() { return '1 = 1'; }
@@ -111,7 +112,7 @@ foreach (array(
 	$pdo->exec($sql);
 }
 pg_test_functions_define(array(
-	'includes/authentication.php' => array('pg_folder_view_access', 'pg_folder_edit_access'),
+	'includes/authentication.php' => array('pg_folder_view_access', 'pg_folder_edit_access', 'pg_folder_edit_right'),
 	'includes/fn/designer.php' => array('pg_page_judged_folder', 'pg_page_judged_folder_sql', 'pg_page_draft_judged_folders', 'pg_page_edit_access', 'pg_page_person_edit_access', 'pg_page_draft_move', 'pg_page_view_access', 'pg_page_view_checker', 'pg_page_person_view_access'),
 	'includes/fn/submitted_form_list.php' => array('pg_submitted_form_list_access'),
 	'includes/fn/comment_list.php' => array('pg_comment_list_where'),

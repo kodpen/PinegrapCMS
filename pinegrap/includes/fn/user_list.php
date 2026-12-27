@@ -713,6 +713,7 @@ function pg_user_list_row($row, $view, $providers)
             : pg_list_cell('&nbsp;');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
     $all = pg_list_cell(lang('All'), 'align-middle text-center');
 
     switch ($filter) {
@@ -723,7 +724,7 @@ function pg_user_list_row($row, $view, $providers)
                 "SELECT folder.folder_id, folder.folder_name
                 FROM folder
                 LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
-                WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '1'))
+                WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '1'))" . pg_folders_hidden_sql('folder.folder_id') . "
                 ORDER BY folder_name ASC", array((string) $id))), 'folder', lang('Folders'));
             break;
 
@@ -736,7 +737,7 @@ function pg_user_list_row($row, $view, $providers)
                     "SELECT folder.folder_id, folder.folder_name, folder.folder_parent
                     FROM folder
                     LEFT JOIN aclfolder ON aclfolder.aclfolder_folder = folder.folder_id
-                    WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '2'))
+                    WHERE ((aclfolder_user = ?) AND (aclfolder_rights = '2'))" . pg_folders_hidden_sql('folder.folder_id') . "
                     ORDER BY folder_name ASC", array((string) $id));
 
                 // The list stops at the top folder: below it, every folder is in.

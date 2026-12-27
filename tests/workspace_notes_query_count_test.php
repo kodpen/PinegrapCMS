@@ -85,6 +85,7 @@ function db_items($sql)
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $GLOBALS['asked'][] = $sql; return ''; }
 function db_values($sql) { $GLOBALS['asked'][] = $sql; return array(); }
+function pg_folder_hidden($id, $person = null) { return false; }
 // Folder 7 lies under 3, which the reader edits; 9 under 8, which they do not.
 function pg_folder_access_tree()
 {

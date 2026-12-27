@@ -484,16 +484,17 @@ function ws_ai_content_folder_contents($id)
  * Why a folder the Workspace keeps files in, or one that holds such a
  * folder, is not deleted; '' for any other (includes/explorer/recycle_bin.php).
  *
- * @param int $id
+ * @param int   $id
+ * @param array $viewer
  * @return string
  */
-function ws_ai_content_folder_workspace_refusal($id)
+function ws_ai_content_folder_workspace_refusal($id, $viewer)
 {
     if (!function_exists('pg_recycle_workspace_refusal')) {
         require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
     }
 
-    return pg_recycle_workspace_refusal((int) $id);
+    return pg_recycle_workspace_refusal((int) $id, array('id' => (int) ($viewer['id'] ?? 0)));
 }
 
 /**
@@ -630,7 +631,7 @@ function ws_ai_content_check($viewer, $type, $action, $record, $values)
 
     if ($type === 'folder') {
         if (($action === 'delete') && is_array($record)) {
-            $workspace_refusal = ws_ai_content_folder_workspace_refusal((int) $record['folder_id']);
+            $workspace_refusal = ws_ai_content_folder_workspace_refusal((int) $record['folder_id'], $viewer);
 
             if ($workspace_refusal !== '') {
                 return $workspace_refusal;
@@ -936,7 +937,7 @@ function ws_change_write_folder($viewer, $action, $record, $values)
     if ($action === 'delete') {
         // Checked again here: the folder may have become a channel's or a
         // page may have been put in it since.
-        $workspace_refusal = ws_ai_content_folder_workspace_refusal($id);
+        $workspace_refusal = ws_ai_content_folder_workspace_refusal($id, $viewer);
 
         if ($workspace_refusal !== '') {
             return array('ok' => false, 'error' => $workspace_refusal, 'id' => $id);
@@ -1090,10 +1091,11 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "folder_id = '" . (int) $id . "'" : (ctype_digit($try) ? "folder_id = '" . (int) $try . "'"
             : (($try !== '') ? "folder_name LIKE '%" . $like . "%'" : '1 = 1'));
         $system = ws_ai_content_system_folders();
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
         $own = ((int) ($viewer['role'] ?? 9) < 3) ? array() : get_folders_that_user_has_access_to((int) $viewer['id']);
         $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access" . ws_ai_changed_sql('folder', '', 'folder_id') . "
             FROM folder WHERE " . $where . (empty($system) ? '' : " AND folder_id NOT IN (" . implode(',', $system) . ")")
-            . ws_ai_content_folder_reach_sql($viewer, $own) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
+            . ws_ai_content_folder_reach_sql($viewer, $own) . pg_folders_hidden_sql('folder_id', array('id' => (int) $viewer['id'])) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     }
 
     $out = array();

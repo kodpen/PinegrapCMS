@@ -976,7 +976,8 @@ if (!$_POST) {
 
         // insert data into aclfolder table, but for the folders whose files the
         // person importing may not open (pg_folders_right_refused_ids())
-        $refused_folder_ids = $refused_folder_ids ?? pg_folders_right_refused_ids(db_values("SELECT folder_id FROM folder"), $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+        $refused_folder_ids = $refused_folder_ids ?? array_merge(pg_folders_right_refused_ids(db_values("SELECT folder_id FROM folder"), $user), pg_folders_hidden_ids($user));
         $result = mysqli_query(db::$con, "SELECT folder_id FROM folder") or output_error('Query failed');
         while (!$rights_given && ($row = mysqli_fetch_array($result)))
         {
