@@ -5086,6 +5086,7 @@ function api_schema() {
 				array('name' => 'interval', 'in' => 'query', 'type' => 'enum', 'values' => array('day', 'month'), 'default' => 'day'),
 				array('name' => 'group_by', 'in' => 'query', 'type' => 'enum', 'values' => array('offer', 'offer_code', 'referral_source', 'payment_method', 'country', 'region', 'currency', 'status', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'), 'description' => 'Groups the whole window by this instead of by interval. offer is the offer applied, offer_code the code typed.'),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50, 'description' => 'Groups before the rest row, with group_by.'),
+				array('name' => 'sort',     'in' => 'query', 'type' => 'enum', 'values' => array('total', 'orders'), 'default' => 'total', 'description' => 'What groups are ranked by, over all of them, with group_by: base_total or orders.'),
 				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('incomplete', 'complete', 'exported', 'cancelled'), 'description' => 'One status instead of the two that count as sales.')
 			)
 		),
@@ -5243,7 +5244,8 @@ function api_schema() {
 				array('name' => 'by',    'in' => 'query', 'type' => 'enum', 'values' => array('referrer_host', 'search_engine', 'search_terms', 'channel', 'landing_page', 'tracking_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'country', 'state', 'city', 'form', 'site_search_terms', 'device'), 'required' => true, 'description' => 'What the visits are counted by. channel is paid, email, ai, organic, social, referral or direct.'),
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
-				array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50)
+				array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
+				array('name' => 'sort',  'in' => 'query', 'type' => 'enum', 'values' => array('visits', 'page_views', 'forms_submitted', 'orders_completed', 'order_total'), 'default' => 'visits', 'description' => 'What rows is ranked by, over every value of the window.')
 			)
 		),
 
@@ -5260,7 +5262,8 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'from',  'in' => 'query', 'type' => 'datetime', 'description' => 'First day of the window. Defaults to twenty-nine days before to.'),
 				array('name' => 'to',    'in' => 'query', 'type' => 'datetime', 'description' => 'Last day of the window, counted whole. Defaults to today.'),
-				array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 25, 'description' => 'Searches and pages each.')
+				array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 25, 'description' => 'Searches and pages each.'),
+				array('name' => 'sort',  'in' => 'query', 'type' => 'enum', 'values' => array('clicks', 'impressions'), 'default' => 'clicks', 'description' => 'What queries and pages are ranked by.')
 			)
 		),
 

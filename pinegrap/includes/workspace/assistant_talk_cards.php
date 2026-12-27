@@ -472,6 +472,7 @@ function ws_talk_report_screens()
 
     return array(
         'sales'       => array('file' => 'view_order_report.php', 'text' => lang('Open the sales report'), 'icon' => 'bi-graph-up'),
+        'products_sold' => array('file' => 'view_order_report.php', 'text' => lang('Open the sales report'), 'icon' => 'bi-graph-up'),
         'visitors'    => $visitors,
         'traffic'     => $visitors,
         'top_content' => $visitors,

@@ -353,5 +353,5 @@ function test_gsc_top_lists_settle_ties()
 	$start = strpos($source, 'function pg_gsc_top(');
 	$body = substr($source, $start, 2000);
 
-	pg_assert_true(strpos($body, 'ORDER BY clicks DESC, impressions DESC, name ASC, row_key ASC') !== false, 'ties ordered by name, then the row key');
+	pg_assert_true(strpos($body, "'clicks DESC, impressions DESC') . \", name ASC, row_key ASC") !== false, 'ties ordered by name, then the row key');
 }
