@@ -4797,8 +4797,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
         if ($check !== '') {
-            return $refuse($check) + array('held' => true, 'same' => (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already'))
-                || (($type === 'erp_account') && ($action === 'remind') && (ws_erp_reminder_read($record_id)['key'] === 'already')));
+            // Its order is named to the asker alone, who may see it: what a
+            // flow or an application is told is kept for other readers.
+            $remind = (($type === 'erp_account') && ($action === 'remind'))
+                ? ws_erp_reminder_read($record_id, !$for_proposal && !$typed && !empty($asker['ecommerce'])) : array('why' => '', 'key' => '');
+
+            return $refuse(($remind['why'] !== '') ? $remind['why'] : $check) + array('held' => true, 'same' => ($remind['key'] === 'already')
+                || (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already')));
         }
 
         if (($type === 'order') && ($action === 'update')) {

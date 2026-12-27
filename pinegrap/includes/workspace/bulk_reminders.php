@@ -115,7 +115,11 @@ function ws_bulk_reminders_input($asker, $bulk, $for_proposal = false)
         $checked = ws_changes_input(array(array('type' => 'erp_account', 'action' => 'remind', 'id' => (int) $id)), (int) $asker['id'], 0, 0, $for_proposal);
 
         if (!$checked['ok']) {
-            $refused[] = array('label' => (string) $title, 'from' => '', 'to' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'row' => 0, 'state' => 'refused', 'count' => 1);
+            // Beside what the asker is told, the reason without its order and
+            // the one the question before the press counts by.
+            $read = ws_erp_reminder_read((int) $id);
+            $refused[] = array('label' => (string) $title, 'from' => '', 'to' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'row' => 0, 'state' => 'refused', 'count' => 1)
+                + (($read['kind'] !== '') ? array('plain' => $read['why'], 'kind' => $read['kind']) : array());
             continue;
         }
 
@@ -221,7 +225,8 @@ function ws_bulk_reminders_confirm($state, $open)
 
     foreach ((array) ($state['sample'] ?? array()) as $row) {
         if (($row['state'] ?? '') === 'refused') {
-            $why[(string) $row['to']] = ($why[(string) $row['to']] ?? 0) + (int) ($row['count'] ?? 1);
+            $reason = (string) ($row['kind'] ?? $row['to']);
+            $why[$reason] = ($why[$reason] ?? 0) + (int) ($row['count'] ?? 1);
         }
     }
 
@@ -239,6 +244,27 @@ function ws_bulk_reminders_confirm($state, $open)
 }
 
 /**
+ * The rows with the reasons one reader may read: no order's number for a
+ * person who may not see orders. Pure.
+ *
+ * @param array   $viewer
+ * @param array[] $rows as ws_bulk_work_present() gives them
+ * @return array[]
+ */
+function ws_bulk_reminders_reasons_for($viewer, $rows)
+{
+    foreach ($rows as &$row) {
+        if (isset($row['plain']) && empty($viewer['ecommerce'])) {
+            $row['to'] = $row['why'] = $row['plain'];
+        }
+
+        unset($row['plain'], $row['kind']);
+    }
+
+    return $rows;
+}
+
+/**
  * The rows one reader sees: whoever may see ERP accounts, the asker all of
  * them and anybody else the first few. A waiting row brings the question its
  * own press asks.
@@ -253,7 +279,7 @@ function ws_bulk_reminders_rows_for($viewer, $row, $spec, $rows, $asker)
         return array();
     }
 
-    $rows = array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE));
+    $rows = ws_bulk_reminders_reasons_for($viewer, array_values($asker ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE)));
 
     foreach ($rows as &$shown) {
         if ((($shown['state'] ?? '') === '') && isset($spec['rows'][(int) ($shown['row'] ?? 0)])) {

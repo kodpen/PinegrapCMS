@@ -848,6 +848,7 @@
     "{var:1} (not set up)": "{var:1} (kurulu değil)",
     "{var:1} (now)": "{var:1} (şu an)",
     "{var:1} (on leave)": "{var:1} (izinde)",
+    "{var:1} (order {var:2})": "{var:1} ({var:2} numaralı sipariş)",
     "{var:1} (overdue)": "{var:1} (gecikti)",
     "{var:1} (own layout)": "{var:1} (kendi yerleşimi)",
     "{var:1} (people {var:2}, agents {var:3})": "{var:1} (insan {var:2}, ajan {var:3})",

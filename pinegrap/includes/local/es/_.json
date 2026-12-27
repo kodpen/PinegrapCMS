@@ -823,6 +823,7 @@
     "{var:1} (not set up)": "{var:1} (sin configurar)",
     "{var:1} (now)": "{var:1} (ahora)",
     "{var:1} (on leave)": "{var:1} (de permiso)",
+    "{var:1} (order {var:2})": "{var:1} (pedido {var:2})",
     "{var:1} (overdue)": "{var:1} (atrasado)",
     "{var:1} (own layout)": "{var:1} (disposición propia)",
     "{var:1} (shared part)": "{var:1} (parte compartida)",
