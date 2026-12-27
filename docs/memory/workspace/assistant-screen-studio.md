@@ -10,6 +10,7 @@ module: assistant_panel, designer_ai_calls
 
 ## What does the assistant get?
 - Text: the page, the design, the canvas size, the selected element, and the canvas's outline, one element a line: `[id] name <tag.class>: words`. Never the Studio's panels.
+- An element selected inside a shared component or a system widget: `Selected: Link <a.navbar-brand>, in the shared component "Header"`, then whether a request can change it (`aiBridge().selectedInside()`, #22221). A component's id can equal a page element's, so `selected()` asks `_resolveSharedSid()` first. One filled from a record (`_bindings`) tells no words.
 - With the picture on, a frame of the tab with the first turn, and one with each look.
 - `ai_ask` takes `screen_view` and `screen_picture`; a line sent while a request runs carries its text too.
 - The text is told as data between marks, with a sentence of its own for the Studio (`ws_talk_screen_view_told($text, true)`).

@@ -6043,6 +6043,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
         $brief = pg_design_ai_brief($view, (string) $row['node_id'], $request_text, ws_ai_request_language($request_text));
         // What the page's last requests did, and a stopped one taken up.
         $parts = array_merge(pg_design_ai_work_brief($row), array('People in the workspace:', pg_ai_data_block('people', ws_ai_team_text()), ''), $memory, array_slice(explode("\n", $brief), 0, -2));
+
+        if (pg_design_ai_is_site_request($row)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_design.php');
+            $parts = array_merge($parts, array(''), pg_design_ai_open_design_lines(pg_design_ai_open_design($row)));
+        }
+
         pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
         $note = $place['note'];

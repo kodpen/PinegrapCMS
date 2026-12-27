@@ -60,11 +60,31 @@
         return SHOWN.map(function (key) { return plain((node.props || {})[key], told); }).filter(Boolean).join(' / ');
     }
 
-    function line(node, b, told, hidden) {
+    function named(node, b, told) {
         var tag = told.clean(b.tag(node), 80);
+
+        return told.clean(b.label(node), 80) + (tag ? ' <' + tag + '>' : '');
+    }
+
+    function line(node, b, told, hidden) {
         var said = words(node, told, hidden);
 
-        return '[' + node._id + '] ' + told.clean(b.label(node), 80) + (tag ? ' <' + tag + '>' : '') + (said ? ': ' + said : '');
+        return '[' + node._id + '] ' + named(node, b, told) + (said ? ': ' + said : '');
+    }
+
+    // The selected element of a shared component or a widget, which the
+    // page's outline does not hold, and where it is changed. One filled from
+    // a record tells no words; its id is not told, as no tool finds it.
+    function insideLine(inside, b, told) {
+        var node = inside.node;
+        var bound = Object.keys((node.props || {})._bindings || {}).length > 0;
+        var hidden = inside.within.some(function (one) { return attribute(one, 'data-pg-secret') !== null; });
+        var said = words(node, told, hidden);
+
+        return 'Selected: ' + named(node, b, told) + ((said && (!bound || said === '(not read)')) ? ': ' + said : '')
+            + ', in the ' + (inside.widget ? 'widget' : 'shared component') + ' "' + told.clean(inside.name, 80) + '". '
+            + (inside.widget ? 'You cannot change it: the person edits the widget on the canvas.'
+                : 'A request for this page or its selection cannot change it: one for the "Whole design" can.');
     }
 
     // The canvas as text: the page, its screen size, what is selected and
@@ -74,6 +94,7 @@
         var tree = b.tree();
         var page = b.page();
         var chosen = b.selected();
+        var inside = (!chosen && b.selectedInside) ? b.selectedInside() : null;
         var size = b.size();
         var out = ['Screen: Studio, the page editor'];
 
@@ -83,7 +104,7 @@
         }
         out.push('Canvas size: ' + (size ? told.clean(size.label, 60) : 'full width'));
         // Its line is taken from the outline, which knows what it stands in.
-        out.push('Selected: nothing');
+        out.push(inside ? insideLine(inside, b, told) : 'Selected: nothing');
         var place = out.length - 1;
         out.push('Outline of the canvas:');
 

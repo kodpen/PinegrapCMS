@@ -8957,6 +8957,7 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-ai-target b { color: var(--sd-text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 .sd-ai-target-at { overflow: hidden; text-overflow: ellipsis; }
 .sd-ai-target.sd-ai-target-ask { color: var(--sd-warning); }
+.sd-ai-target.sd-ai-target-why { display: block; white-space: normal; padding-bottom: 6px; }
 .sd-rcol-narrow .sd-ai-target code { display: none; }
 
 /* The start: what the assistant can do, while nothing was asked. */
