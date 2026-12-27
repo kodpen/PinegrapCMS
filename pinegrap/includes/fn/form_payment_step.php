@@ -66,7 +66,7 @@ function pg_form_payment_left_out()
     return array(
         'Credit/Debit Card'       => 'offered only through a driver that takes the card in its own fields: the step has no card inputs',
         'PayPal Express Checkout' => 'its return is finished by the checkout pages themselves, not by a payment driver',
-        'PayTR'                   => 'requires the buyer\'s address and phone, which the step does not ask for it (pg_form_payment_needs())',
+        'PayTR'                   => 'requires the buyer\'s address and phone, which the step does not ask for (pg_form_payment_needs())',
     );
 }
 

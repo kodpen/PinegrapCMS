@@ -484,3 +484,38 @@ function test_form_payment_buyer_is_asked_before_the_service()
 			$function . '(): after the payment made before is asked about, before the new one starts');
 	}
 }
+
+function test_form_payment_buyer_fields_drawn()
+{
+	$places = _test_form_payment_places();
+	$draw = function ($methods, $columns) use ($places) {
+		return pg_form_payment_buyer_html(array_combine($methods, $methods), _test_form_payment_order($columns), 'pay-form', $places)['html'];
+	};
+	$iyzico = 'Pay With Iyzico';
+
+	pg_assert_same('', $draw(array($iyzico), array()), 'nothing is missing');
+	pg_assert_same('', $draw(array('PayPal Checkout', 'Offline Payment'), array('billing_last_name' => '')), 'no method that needs it');
+
+	$alone = $draw(array($iyzico), array('billing_last_name' => ''));
+	pg_assert_contains('name="billing_last_name"', $alone);
+	pg_assert_contains(' required', $alone, 'the only way to pay');
+	pg_assert_same(1, substr_count($alone, 'class="form-label'), 'the missing field alone');
+	pg_assert_false(strpos($alone, '<script') !== false);
+
+	$beside = $draw(array($iyzico, 'Offline Payment'), array('billing_last_name' => ''));
+	pg_assert_false(strpos(substr($beside, 0, (int) strpos($beside, '<script')), ' required') !== false, 'without scripts another method can still be sent');
+	pg_assert_contains('[data-pg-pay-must]', $beside);
+}
+
+// A typed e-mail address never brings a customer's address with it.
+function test_form_payment_buyer_starts_with_the_signed_in_customer_alone()
+{
+	_test_form_payment_places();
+	$form = new liveform('payment_buyer_test', 2);
+	$form->remove_form();
+	pg_assert_same(array(), pg_form_payment_buyer_start($form, _test_form_payment_order(array('user_id' => '75'))), 'a visitor who is not signed in');
+
+	$source = pg_test_function_source('pg_form_payment_buyer_start');
+	pg_assert_contains("(int) (\$order['user_id'] ?? 0) !== \$user_id", $source, "the order is the customer's own");
+	pg_assert_false(strpos($source, 'email_address =') !== false);
+}
