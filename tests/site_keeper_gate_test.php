@@ -48,6 +48,12 @@ function site_keeper_gate_test_duty($changes = array())
 		'reads' => array('contact'), 'wakes' => array(array('type' => 'at', 'repeat' => 'daily'))));
 }
 
+// What the keeper watches: kinds in no area that a duty names under its reads.
+function site_keeper_gate_test_watched()
+{
+	return array('site_alerts', 'site_firewall', 'site_backups', 'site_missing_pages', 'site_failed_jobs');
+}
+
 // The state the stand-ins below answer with.
 function site_keeper_gate_test_state($set = null)
 {
@@ -69,7 +75,7 @@ function site_keeper_gate_test_ask($duty, $type, $action, $fields = array(), $si
 		$made = true;
 		eval('namespace PgKeeperGateTest; ' . pg_test_function_source('ws_assist_gate') . '
 			function ws_ai_viewer($id) { return array("id" => $id, "role" => 2, "member" => true); }
-			function ws_ai_readable_types($actor) { return array("page" => "Page", "product" => "Product", "form" => "Form", "order" => "Order", "contact" => "Contact"); }
+			function ws_ai_readable_types($actor) { return array("page" => "Page", "product" => "Product", "form" => "Form", "order" => "Order", "contact" => "Contact") + array_fill_keys(\site_keeper_gate_test_watched(), "Watched"); }
 			function ws_change_types() { return \site_keeper_gate_test_types(); }
 			function ws_assist_site_settings() { return \site_keeper_gate_test_state()["site"] + array("tier3" => true) + \ws_assist_site_defaults(); }
 			function ws_keeper_job_duty($job) { return \site_keeper_gate_test_state()["duty"]; }
@@ -154,6 +160,26 @@ function test_site_keeper_gate_reads_what_is_named_alone()
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), 'files'), 'of one it has not');
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'read', array(), array(), ''), 'of none: sales, accounting, campaigns');
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'make', array(), array(), 'makes'), 'and makes nothing it is not allowed');
+}
+
+// A kind in no area is read where the duty names it and nowhere else, in a
+// list, in a search and by id, and never changed.
+function test_site_keeper_gate_a_watched_part_is_read_by_name()
+{
+	$parts = site_keeper_gate_test_watched();
+	$list = array_fill_keys($parts, 'Watched');
+
+	foreach ($parts as $part) {
+		$named = site_keeper_gate_test_duty(array('reads' => array($part)));
+		pg_assert_same('read', site_keeper_gate_test_ask($named, $part, 'read'), $part . ' where it is named');
+		pg_assert_same('read', site_keeper_gate_test_ask($named, $part, 'update', array('state')), $part . ' is never changed');
+		pg_assert_same(array($part), array_keys(ws_keeper_readable($list, $named)), 'and it alone is told');
+
+		foreach (array(site_keeper_gate_test_duty(), site_keeper_gate_test_duty(array('reads' => array_values(array_diff($parts, array($part))))), null) as $duty) {
+			pg_assert_same('off', site_keeper_gate_test_ask($duty, $part, 'read'), $part . ' where it is not');
+			pg_assert_false(isset(ws_keeper_readable($list, $duty)[$part]));
+		}
+	}
 }
 
 function test_site_keeper_gate_does_what_is_named_alone()
@@ -247,8 +273,8 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
-	$held = array('draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
-		'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'search_records', 'view_image', 'write_translation');
+	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
+		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'search_records', 'view_image', 'write_translation');
 	$not = array_keys(ws_keeper_tools_not());
 
 	pg_assert_same(array(), array_values(array_diff($tools, $held, $not)), 'a tool nobody has placed: held by the gate, or not for the keeper with the reason');
