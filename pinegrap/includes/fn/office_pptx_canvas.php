@@ -224,11 +224,28 @@ function pg_pptx_canvas_font($face, $bold, $italic, $catalogue)
 }
 
 /**
+ * The letters with a mark, a dot or a joined pair, each under the letter it
+ * is drawn on: the mark stands over it and takes no width. A table, as
+ * neither intl nor iconv is sure to be there. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_pptx_canvas_plain_letters($text)
+{
+    return strtr((string) $text, array(
+        'İ' => 'I', 'Í' => 'I', 'Ì' => 'I', 'Î' => 'I', 'Ï' => 'I', 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i', 'ł' => 'l', 'ľ' => 'l', 'ť' => 't',
+        'Œ' => 'M', 'Æ' => 'M', 'œ' => 'm', 'æ' => 'm', 'Ŵ' => 'W', 'ŵ' => 'w', '’' => "'", '‘' => "'", '¡' => '!',
+    ));
+}
+
+/**
  * A text's width in pixels estimated from its letters, for breaking a
  * paragraph where its box ends when no font metrics are at hand: narrow,
  * wide, capital and other letters by share of the size, plus the letter
- * spacing. Kept a little short, so a line that fits its box in the file is
- * not broken. Pure.
+ * spacing. A letter with a mark is as wide as the one it is drawn on. Kept
+ * a little short, so a line that fits its box in the file is not broken.
+ * Pure.
  *
  * @param string $text
  * @param array  $layer size, spacing (em), weight
@@ -237,7 +254,7 @@ function pg_pptx_canvas_font($face, $bold, $italic, $catalogue)
 function pg_pptx_canvas_measure($text, $layer)
 {
     $em = 0.0;
-    $letters = preg_split('//u', (string) $text, -1, PREG_SPLIT_NO_EMPTY);
+    $letters = preg_split('//u', pg_pptx_canvas_plain_letters($text), -1, PREG_SPLIT_NO_EMPTY);
 
     foreach ($letters as $letter) {
         if ($letter === ' ') {

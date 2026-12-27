@@ -40,7 +40,16 @@ $GLOBALS["kinds"]["form"] = array("label" => "Submission", "tag" => "form", "act
 	"contact" => array("text", 50, "Contact", "place"),
 	"body" => array("long", 5000, "Reply", ""),
 ));
-$GLOBALS["pdo"]->exec("INSERT INTO records (id, kind, title) VALUES (765, \'form\', \'907C6BE240\'), (760, \'form\', \'Another\')");
+$GLOBALS["kinds"]["task"] = array("label" => "Task", "tag" => "task", "actions" => array("create", "update"), "names" => array("title"), "fields" => array(
+	"title" => array("text", 200, "Title", "title"),
+	"description" => array("long", 5000, "Description", "place"),
+	"assignees" => array("ids", "person", "Assigned to", ""),
+	"refs" => array("task_refs", 20, "Tagged records", ""),
+));
+$GLOBALS["room"] = array("kind" => "assistant");
+$GLOBALS["pdo"]->exec("INSERT INTO records (id, kind, title) VALUES (765, \'form\', \'907C6BE240\'), (760, \'form\', \'Another\'), (1, \'person\', \'Me\')");
+function ws_task_ref_kinds() { return array("form", "contact", "message", "order"); }
+function ws_ai_request_channel_id($row) { return (int) $row["channel_id"]; }
 function ws_change_form_reply_check($viewer, $action, $record, $values) { return ""; }
 function ws_change_form_reply_fill($viewer, $action, $record, $list) { return array("list" => $list, "error" => ""); }
 function ws_ai_tool_groups() { return array("change" => array("words" => ' . var_export(ws_ai_tool_groups()['change']['words'], true) . ')); }
@@ -49,7 +58,6 @@ function ws_ai_propose_refusal($row, $state, $type) { return in_array($type, $GL
 function ws_ai_answer_place($row) { return array("alone" => true); }
 function ws_change_item_show($type, $item, $most, $id) { return ws_change_show($type, $item["name"], is_array($item["to"]) ? implode(", ", $item["to"]) : $item["to"], $most); }
 function ws_task_whole_sent($viewer, $action, $record, $fields) { return array("error" => "", "fields" => $fields); }
-function ws_ai_task_whole_parts($args) { return false; }
 function ws_change_measures_unsaid($kind, $fields) { return ""; }
 function ws_ai_mk_fields($fields) { return $fields; }
 function ws_off_sale_told($rows, $viewer) { return array(); }
@@ -76,6 +84,7 @@ function ws_ai_tool_message($id, $result, $error = "") { return $error; }
 function ws_ai_save($row, $state, $steps) { $GLOBALS["saved"] = $state; }
 function ws_ai_deliver($row, $text, $proposals) { $GLOBALS["under"] = $proposals; return array("ok" => true); }
 take("ai", array("ws_ai_finish_answer", "ws_ai_propose_change", "ws_ai_propose_task"));
+take("task_whole", array("ws_ai_task_whole_parts", "ws_ai_task_whole_fields", "ws_ai_task_whole_propose", "ws_task_whole_refs"));
 take("ai_change_fields");
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_change_kinds", array("ws_ai_change_kinds_gate"));
@@ -124,6 +133,9 @@ $tie = array("type" => "form", "action" => "contact", "id" => 765, "fields" => a
 $reply = array("type" => "form", "action" => "reply", "id" => 765, "fields" => array("body" => "Thank you."));
 $call = array("title" => "Müşteriyi ara", "description" => "About <#form:765>", "assignees" => "1");
 $task = array("type" => "task", "action" => "create", "fields" => array_diff_key($call, array("assignees" => 1)));
+// As a real model writes it: the submission in words, its tag in refs alone.
+$linked = array("description" => "Call the customer about the submission 907C6BE240", "refs" => array("<#contact:175>", "<#form:765>")) + $call;
+$linked_task = array("type" => "task", "action" => "create", "fields" => array_diff_key($linked, array("assignees" => 1)));
 ' . $scene);
 
 	return $ran['out'] ?? null;
@@ -172,6 +184,55 @@ function test_workspace_ai_chain_apart_single_cards_become_a_chain()
 	pg_assert_contains('form contact 765, form reply 765, task create new:1 "Müşteriyi ara". Call propose_change with action chain and all of them as its steps', is_string($out[3]) ? $out[3] : '');
 	pg_assert_same(array('chain form.contact, form.reply, task.create Müşteriyi ara'), $out[4]['kept']);
 	pg_assert_same(array('chain form.contact, form.reply, task.create Müşteriyi ara'), $out[5]);
+}
+
+// The task says which submission it is about in words, and ties it by refs
+// alone, beside another record: before a chain, after one, and with none.
+function test_workspace_ai_chain_apart_refs_tie_a_task_to_the_record()
+{
+	$out = workspace_ai_chain_apart_ran('$pair = array("propose_change", array("chain" => array($tie, $reply)));
+	$whole = array("propose_change", array("chain" => array($tie, $reply, $linked_task)));
+	$again = function ($turns) use (&$state) {
+		$state["proposals"] = array();
+		unset($state["chain_apart"], $state["new_last"]);
+		return play($turns);
+	};
+	return array(
+		"task first" => $again(array(array("propose_task", $linked), $pair, $whole, array("answer", array()))),
+		"task last" => $again(array($pair, array("propose_task", $linked), array("answer", array()), $whole, array("answer", array()))),
+		"cards" => $again(array(array("propose_change", $tie), array("propose_change", $reply), array("propose_task", $linked), array("answer", array()), $whole, array("answer", array()))),
+	);');
+
+	if ($out === null) { return; }
+
+	$one = array('chain form.contact, form.reply, task.create Müşteriyi ara');
+	$told = array('task first' => $out['task first'][1]['mend'] ?? '', 'task last' => $out['task last'][2], 'cards' => $out['cards'][3]);
+
+	foreach ($told as $case => $text) {
+		pg_assert_true(is_string($text) && ($text !== ''), $case . ' is told: ' . json_encode($text));
+		pg_assert_contains('task create new:1', is_string($text) ? $text : '', $case);
+		pg_assert_contains('a task is a step of type task, action create, with its title, description and the rest in fields, the record\'s tag in its description or refs', is_string($text) ? $text : '', $case);
+		pg_assert_same($one, end($out[$case]), $case . ': one card of three');
+	}
+}
+
+// One record in common ties a step, whatever else its refs name.
+function test_workspace_ai_chain_apart_refs_of_a_step()
+{
+	$out = workspace_ai_chain_apart_ran('$with = function ($refs, $steps = null) use ($tie, $reply, $linked_task) {
+		$linked_task["fields"]["refs"] = $refs;
+		$checked = ws_changes_input(array(array("chain" => array_merge($steps ?? array($tie, $reply), array($linked_task)))), 1, 3);
+		return $checked["ok"] ? $checked["rows"][0]["chain"]["about"] : "refused";
+	};
+	return array(
+		$with(array("form:765")), $with(array("contact:175", "form:765")), $with("<#message:4> <#form:765>"),
+		$with(array("form:760", "form:765")), $with(array("form:760")), $with(array("contact:175")), $with(array()),
+		$with(array("form:765"), array($tie, array("id" => 760) + $reply)),
+	);');
+
+	if ($out === null) { return; }
+
+	pg_assert_same(array('form:765', 'form:765', 'form:765', 'form:765', 'refused', 'refused', 'refused', 'refused'), $out);
 }
 
 // Runs 192 to 194: as the first, and the model keeps to its chain. It is
@@ -272,6 +333,8 @@ function test_workspace_ai_chain_apart_only_what_a_chain_holds()
 		"held" => $run(array($about("<#form:765>"), $chain)),
 		"no record" => $run(array($about("Call them"), $chain)),
 		"another record" => $run(array($about("About <#form:760>"), $chain)),
+		"held by refs" => $run(array(array("propose_task", $linked), $chain)),
+		"refs of another record" => $run(array(array("propose_task", array("refs" => array("form:760", "contact:175")) + $linked), $chain)),
 		"no right to the kind" => $run(array($about("<#form:765>"), $chain), array("rights" => array("task" => false))),
 		"no permission of the application" => $run(array($about("<#form:765>"), $chain), array("no_scope" => array("task"))),
 		"too many steps" => $run(array($about("<#form:765>"), array("propose_change", array("chain" => $steps)))),
@@ -288,8 +351,9 @@ function test_workspace_ai_chain_apart_only_what_a_chain_holds()
 	if ($out === null) { return; }
 
 	pg_assert_true(isset($out['held']['mend']), json_encode($out['held']));
+	pg_assert_true(isset($out['held by refs']['mend']), json_encode($out['held by refs']));
 
-	foreach (array('no record', 'another record', 'no right to the kind', 'no permission of the application', 'too many steps', 'too many changes', 'kept out') as $case) {
+	foreach (array('no record', 'another record', 'refs of another record', 'no right to the kind', 'no permission of the application', 'too many steps', 'too many changes', 'kept out') as $case) {
 		pg_assert_true(!empty($out[$case]['ok']), $case . ': ' . json_encode($out[$case]));
 		pg_assert_false(isset($out[$case]['mend']), $case);
 	}
@@ -309,11 +373,14 @@ function test_workspace_ai_chain_apart_leaves_what_was_asked_apart()
 		'907C6BE240 numaralı form gönderisini kişisine bağla. Onu aramam için de bana bir görev oluştur.',
 		'907C6BE240 gönderisini kişisine bağla, yanıtla ve bana bir görev oluştur, ama ayrı ayrı öner.',
 	) as $asked) {
-		$out = workspace_ai_chain_apart_ran('return play(array(array("propose_change", $tie), array("propose_task", $call), array("answer", array())));', $asked);
+		$out = workspace_ai_chain_apart_ran('$plain = play(array(array("propose_change", $tie), array("propose_task", $call), array("answer", array())));
+		$state["proposals"] = array();
+		return array($plain, play(array(array("propose_change", $tie), array("propose_task", $linked), array("answer", array()))));', $asked);
 
 		if ($out === null) { return; }
 
-		pg_assert_same(array('card task.create Müşteriyi ara', 'card form.contact'), $out[2], $asked);
+		pg_assert_same(array('card task.create Müşteriyi ara', 'card form.contact'), $out[0][2], $asked);
+		pg_assert_same(array('card form.contact', 'card task.create Müşteriyi ara'), $out[1][2], $asked . ' (refs)');
 	}
 }
 

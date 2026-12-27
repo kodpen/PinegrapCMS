@@ -39,6 +39,8 @@ function ws_outside_words_inside()
             'read_module' => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'forms', 'form_fields', 'calendar_events'),
             'read_site'   => array('pages', 'folders', 'menus', 'short_links', 'files', 'artifacts', 'products', 'products_picture_no_text', 'product_groups', 'product_attributes', 'inventory', 'offers'),
             'read_report' => array('top_content', 'vitals', 'seo_issues'),
+            // Counts and ids; an opened record is outside (below).
+            'read_watch'  => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
         ),
     );
 }
@@ -53,6 +55,11 @@ function ws_outside_words_tool($name, $args)
 
     if (in_array((string) $name, array('read_record', 'search_records'), true)) {
         return !in_array(strtolower(trim((string) ($args['type'] ?? ''))), $inside['records'], true);
+    }
+
+    // One record of the site's watchers opened: its text may be a visitor's.
+    if (($name === 'read_watch') && (($args['id'] ?? '') !== '')) {
+        return true;
     }
 
     if (isset($inside['kinds'][(string) $name])) {

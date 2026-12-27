@@ -86,6 +86,7 @@ function test_lang_pack_french_typographic_marks()
 	pg_assert_same(array(), lang_pack_french_test_found('/./', '/[a-zàâçéèêëîïôûù]\'[a-zàâçéèêëîïôûùh]/iu'), 'the apostrophe is ’');
 	pg_assert_same(array(), lang_pack_french_test_found('/./', '/[\x{202F}\x{2009}]/u'), 'one kind of no-break space');
 	pg_assert_same(array(), lang_pack_french_test_found('/./', '/[\pL)}»] [:?!%](?=\s|$)/u'), 'no plain space before a mark');
+	pg_assert_same(array(), lang_pack_french_test_found('/./', '/\\\\u[0-9a-f]{4}/i'), 'a character, not its code: a no-break space escaped twice');
 	// #REF! and its like are codes, not sentences.
 	pg_assert_same(array(), lang_pack_french_test_found('/^[^#]/', '/\pL[?!](?=\s|$)/u'), 'a no-break space before ? and !');
 }

@@ -5,6 +5,7 @@ description: The rule for what an assistant's answer may draw on where others re
 
 ## What may an answer draw on?
 - Architect (2026-12-26): an answer others read draws on the place it is written in and on what every reader of that place may read, the public channels. Not on another private channel or its discussions, a direct message, the asker's own talk or memory. With a guest among the readers: the place alone.
+- A flow's job is answered in every place its outputs go to, and what it reads is asked for all of them: `workspace-flows-assist-readings.md`.
 - In the asker's own talk, canvas, Studio and a note nobody else reads nothing is narrower.
 - A discussion reads as the channel it is about; a task has its channel's readers, a task in no channel and a shared note the team's.
 
@@ -24,6 +25,7 @@ description: The rule for what an assistant's answer may draw on where others re
 
 ## What does the assistant say?
 - `ws_ai_answer_readers_rule()`: something may have been left out, not what nor that it was; when it did not find what was asked for it ends with "I can tell you more in our own talk." No count or title hints at the rest.
+- Where the request may read the asker's own talk ("Remember"), the same line names that talk as given too; without it a model refused a talk it was allowed, "the channel is public" (#22191). The short answer to an added line reads no talk and is not told of one.
 - Of one record asked for by its id: `ws_ai_record_refusal()` (assistant-claude-request-reads.md).
 
 ## What keeps another rule?

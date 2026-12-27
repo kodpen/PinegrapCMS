@@ -34,7 +34,7 @@ function test_assistant_panel_window_hosts_the_column()
 	pg_assert_contains('document.querySelectorAll("dialog.dialog[open]")', $js, 'dialogs only: a drawer lies over the column\'s own edge');
 	pg_assert_contains('!open[i].classList.contains("hiding") && !column.contains(open[i]) && modal(open[i])', $js, 'the top open modal one, not one opened from the column');
 	pg_assert_contains('wanted.appendChild(column);', $js, 'the column moves into the window');
-	pg_assert_contains('return covered(open[i]) ? null : open[i];', $js, 'not into a window its own card opened, where it is not docked and would cover it');
+	pg_assert_contains('modal(open[i]) && !covered(open[i])) {', $js, 'not into a window its own card opened, where it is not docked and would cover it');
 	pg_assert_contains('event.target.toggleAttribute("data-pg-assistant-own", pressedHere);', $js, 'known by where the press that opened it was');
 	pg_assert_contains('home.insertBefore(column, ', $js, 'and back to its place');
 	pg_assert_contains('document.addEventListener("shown.bs.dialog", place);', $js, 'placed once a window is shown');
@@ -65,4 +65,45 @@ function test_assistant_panel_window_docked_css()
 	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/@media \(min-width: 1200px\) \{\s*\.dialog\.pg-assistant-host:has\(> \.pg-assistant:not\(\[hidden\]\)\):not\(\.dialog-fullscreen\) \{\s*right: clamp\(18rem, 24vw, 22\.5rem\);/', $css), 'docked, the window keeps to the left of the open column');
+}
+
+/**
+ * Every window that asks a question carries data-pg-question, the sign the
+ * column's script reads (tests/assistant_column_place_test.php runs it).
+ */
+function test_assistant_panel_window_questions_carry_the_sign()
+{
+	$panel = assistant_panel_window_test_js('pg_assistant_panel.js');
+	pg_assert_contains('node.hasAttribute("data-pg-question")', $panel, 'the column\'s script reads the sign');
+
+	foreach (array('backend.src.js' => 'modalEl', 'workspace.js' => 'dialog', 'pg_ckeditor_picker.js' => 'parts.root') as $file => $node) {
+		pg_assert_contains($node . ".setAttribute('data-pg-question', '')", assistant_panel_window_test_js($file), $file . ' marks its question');
+	}
+
+	$windows = array(
+		'add_order.php' => array('pg_sale_clear'),
+		'erp_receipt.php' => array('deposit_back_modal', 'cancel_receipt_modal'),
+		'includes/api/app_mail_send_view.php' => array('api_mail_send_dialog'),
+		'includes/fn/maintenance_scan_fix.php' => array('pg_mscan_confirm'),
+		'includes/fn/order_payments_bulk.php' => array('order_payments_dialog'),
+		'includes/fn/order_refund_processed.php' => array('order-refund-modal'),
+		'includes/fn/order_send_again.php' => array('order-send-again-modal'),
+		'includes/fn/page_bundles.php' => array('page_bundle_publish_dialog', 'page_bundle_take_back_dialog'),
+		'includes/fn/payment_provider.php' => array('payment-refund-modal'),
+		'includes/fn/subscription_renewal_settle.php' => array('settle_paid_dialog'),
+		'includes/workspace/wtable_choices.php' => array('ws_wt_choices'),
+		'translations.php' => array('pg_tr_clear_modal', 'pg_tr_review_all_modal', 'pg_tr_accept_modal', 'pg_tr_again_modal', 'pg_tr_clear_picked_modal'),
+		'view_content_review.php' => array('\' . $id . \''),
+		'view_folders.php' => array('folder_delete_modal', 'file_close_modal', 'file_rename_modal'),
+		'view_order.php' => array('payment-refund-modal', 'order-cancel-modal'),
+		'workspace_wtables.php' => array('ws_wt_bulk_delete')
+	);
+
+	foreach ($windows as $file => $ids) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+
+		foreach ($ids as $id) {
+			pg_assert_same(1, preg_match('/<dialog [^>\n]*id="' . preg_quote($id, '/') . '"[^>\n]* data-pg-question/', $source), $file . ': ' . $id . ' asks a question');
+		}
+	}
 }

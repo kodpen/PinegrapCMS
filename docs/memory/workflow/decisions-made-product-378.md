@@ -7,7 +7,7 @@ description: Decisions made, product part 378 (2026-12-25, owner polls 529, 530,
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-377.md`.
 
 ## Is the "no right of withdrawal" mark copied to the order line? (owner, 2026-12-25, agent channel poll 529, message 8413)
-- Asked for step WD1 of `plans/withdrawal-online.md` with two choices: a column on the order line, written when the order is placed; the product's mark of today. Owner: "Hayır, ürünün bugünkü işareti geçerli". No column.
+- Asked for step WD1 of `commerce/withdrawal-online.md` with two choices: a column on the order line, written when the order is placed; the product's mark of today. Owner: "Hayır, ürünün bugünkü işareti geçerli". No column.
 - A line's right of withdrawal is read from the product's mark at the moment it is asked, for placed orders too.
 - Architect: Edit Product says, when the tick changes on a product that has orders, that it also holds for orders already placed; the change is recorded as the product's other changes are. The lines of a product deleted meanwhile keep the right.
 
@@ -22,4 +22,4 @@ description: Decisions made, product part 378 (2026-12-25, owner polls 529, 530,
 - Asked with two choices: the name kept at the sale in a new column; it stays and the screen says so. Owner: "Kalsın, ekran uyarsın". No column.
 - Edit Shipping Method says, when the name of a method that orders use is changed, that old orders and their papers show the new name too, and that a new carrier gets a method of its own.
 
-Related: docs/memory/workflow/decisions-made-schema-119.md, docs/memory/plans/withdrawal-online.md, docs/memory/workflow/decisions-made-product-377.md
+Related: docs/memory/workflow/decisions-made-schema-119.md, docs/memory/commerce/withdrawal-online.md, docs/memory/workflow/decisions-made-product-377.md

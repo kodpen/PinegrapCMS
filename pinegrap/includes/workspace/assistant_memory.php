@@ -418,7 +418,7 @@ function ws_assist_memory_outside($job, $channel, $ids)
  *                      (an application or an MCP agent, which has no way to
  *                      read one record in a job: it is given no index)
  * @return array text, ids (given whole), cut, rule ('' for named records), left (chosen
- *               records left out, how many)
+ *               records left out, how many), held (ws_assist_readings_held())
  */
 function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
 {
@@ -431,7 +431,8 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
     // Listed as the person reads them: what the place holds back is counted.
     $chosen = ($memory['kind'] === 'general') ? array() : ws_assist_memory_entries(array_diff_key($actor, array('answers_in' => true)), $memory);
-    $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), ws_assist_job_places($job), (string) $job['assistant']);
+    $places = ws_assist_job_places($job);
+    $read = ws_assist_entries_read(ws_assist_notes_with($chosen, $job, $actor), $places, (string) $job['assistant']);
     $named = ws_assist_memory_text($read['given'], WS_ASSIST_MEMORY_MAX);
     ws_assist_memory_note((int) $job['id'], array_merge($brief['of'], array_column($read['given'], 'channel_id')));
 
@@ -444,6 +445,7 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
         'cut'  => $named['cut'] || ($told !== $brief['text']),
         'rule' => ($told !== '') ? ws_assistant_memory_rule($reader) : '',
         'left' => count(array_intersect(array_keys($read['left']), array_column($chosen, 'id'))),
+        'held' => ws_assist_readings_held($places, (int) $job['channel_id']),
     );
 }
 

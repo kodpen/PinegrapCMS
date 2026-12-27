@@ -102,6 +102,11 @@ function ws_keeper_plan_difference($old, $new)
 
         if (!$was) {
             $say('duty', $duty);
+
+            if ($duty['outside_texts']) {
+                $say('outside_texts', $duty);
+            }
+
             continue;
         }
 
@@ -127,7 +132,7 @@ function ws_keeper_plan_difference($old, $new)
             }
         }
 
-        foreach (array('publish', 'web_search') as $key) {
+        foreach (array('publish', 'outside_texts', 'web_search') as $key) {
             if ($duty[$key] && !$was[$key]) {
                 $say($key, $duty);
             }
@@ -174,7 +179,8 @@ function ws_keeper_plan_difference($old, $new)
 function ws_keeper_named($about)
 {
     $about = (string) $about;
-    $own = array('publish' => lang('Publishing'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    $own = array('publish' => lang('Publishing'), 'outside_texts' => lang('May change the site after reading from outside'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
 
     if (isset($own[$about])) {
         return $own[$about];
@@ -237,6 +243,9 @@ function ws_keeper_note_text($note)
 
         case 'right_words':
             return lang('The changed words were not taken: they need rights the person who allows them does not hold.');
+
+        case 'person':
+            return lang(array('string' => '{var:1}: left out, as only a person turns it on.', 'vars' => $about));
 
         case 'idle':
             return lang(array('string' => '{var:1}: left out, as nothing is changed there.', 'vars' => $about));
@@ -345,6 +354,9 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
         case 'publish':
             return lang('It may publish');
 
+        case 'outside_texts':
+            return lang('May change the site after reading from outside');
+
         case 'web_search':
             return lang('It may search the web');
 
@@ -363,4 +375,22 @@ function ws_keeper_difference_text($viewer, $item, $assistant = '')
     }
 
     return '';
+}
+
+/**
+ * The switch of a duty that only a person turns on, as the Permission step
+ * draws it beside the changes that cannot be undone, in the warning tint;
+ * null for a duty that changes nothing by itself, where it would do nothing.
+ *
+ * @param array $duty ws_keeper_duty()
+ * @return array|null key, label, help, on
+ */
+function ws_keeper_person_switch($duty)
+{
+    if (!$duty['can'] || !in_array('apply', $duty['areas'], true)) {
+        return null;
+    }
+
+    return array('key' => 'outside_texts', 'label' => lang('May change the site after reading from outside'), 'on' => $duty['outside_texts'],
+        'help' => lang('Texts and pictures go live at once after it read a web page, a mail, a form or a message. Off, a person applies them.'));
 }

@@ -166,7 +166,7 @@ function ws_after_look_tree($page_id, $before, $after)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
 
-    $check = pg_design_ai_check($before, $after);
+    $check = pg_design_ai_check($before, $after, (int) $page_id);
 
     return array('faults' => ws_design_look_problems($page_id, $check), 'more' => (int) $check['more']);
 }

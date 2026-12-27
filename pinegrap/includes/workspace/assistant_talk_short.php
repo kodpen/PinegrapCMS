@@ -4,8 +4,9 @@
  *
  * Workspace: the short answer under a line written while a talk's assistant
  * works (assistant_talk_added.php). One or two sentences at once, from a
- * small call of the assistant's model that is given the question, the work
- * list so far and the line, and no tool: it applies and proposes nothing.
+ * small call of the assistant's model that is given the question, the lines
+ * the work holds before this one, the work list so far and the line, and no
+ * tool: it applies and proposes nothing.
  *
  * It is a request of the window of its own, outside the lock a step of the
  * work holds (ws_ai_kick()), so neither waits for the other. A call that
@@ -39,6 +40,9 @@ define('WS_TALK_SHORT_WAIT', 20);
 
 /** The most characters kept of it. */
 define('WS_TALK_SHORT_LENGTH', 320);
+
+/** The most characters told of a line the work holds before the one answered. */
+define('WS_TALK_SHORT_BEFORE', 500);
 
 /**
  * The short answer to a line the person added to a running work, asked of
@@ -142,9 +146,10 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
         return '';
     }
 
+    $before = ws_talk_short_before($row, $message_id);
     $name = ws_talk_assistant_name((string) $row['agent']);
     $work = $talk ? array_column(ws_talk_work_rows(ws_talk_work_read($request_id)), 'text') : null;
-    $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true), $rules);
+    $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true), $rules, $before);
 
     // The window may be closed meanwhile: the words are kept for the others.
     pg_ignore_user_abort(true);
@@ -164,7 +169,10 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
 
     if (!$talk) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
-        $said = ws_contact_values_refusal($row, $said, $texts);
+        // Of the lines before it, what was typed and still stands there: a tag
+        // is told with more than its line says.
+        $typed = $before ? (array) db_values("SELECT body FROM ws_messages WHERE id IN (" . implode(',', array_keys($before)) . ") AND deleted_at = 0") : array();
+        $said = ws_contact_values_refusal($row, $said, array($texts, $typed));
     }
 
     if (($said === '') || !ws_talk_short_keep($request_id, $message_id, $said)) {
@@ -174,6 +182,29 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
     ws_talk_added_touch($channel, array($message_id));
 
     return $said;
+}
+
+/**
+ * The lines the request holds before this one, by the rule the running work
+ * reads them with: one deleted, one that asks another assistant and one its
+ * readers may not see is not among them, nor one asked by itself.
+ *
+ * @param array $row        ws_ai_requests
+ * @param int   $message_id
+ * @return string[] message id => words, oldest first, the last ones that are told
+ */
+function ws_talk_short_before($row, $message_id)
+{
+    $entries = array_filter(ws_talk_added_of(ws_talk_work_file((int) $row['id'])), function ($entry) use ($message_id) {
+        return ($entry['id'] < $message_id) && !$entry['late'] && !$entry['gone'];
+    });
+    $words = array();
+
+    foreach ($entries ? ws_talk_added_read($row, $entries)['lines'] : array() as $line) {
+        $words[(int) $line['id']] = trim(ws_talk_person_words($line['text'], (string) ($line['asked_on'] ?? '')));
+    }
+
+    return array_slice(array_filter($words, 'strlen'), -(WS_TALK_SHORT_MOST - 1), null, true);
 }
 
 /**
@@ -202,10 +233,18 @@ function ws_talk_short_agent($agent)
  * @param string[] $work     the work list so far
  * @param string   $line     the line written meanwhile
  * @param string   $language ws_ai_request_language() of the line
+ * @param string[] $readers  the rules of an answer others read
+ * @param string[] $before   the lines the work holds before it, oldest first
  * @return array[] messages
  */
-function ws_talk_short_messages($name, $question, $work, $line, $language, $readers = array())
+function ws_talk_short_messages($name, $question, $work, $line, $language, $readers = array(), $before = array())
 {
+    $later = array();
+
+    foreach (array_slice(array_values($before), -(WS_TALK_SHORT_MOST - 1)) as $index => $said) {
+        $later[] = ($index + 1) . '. ' . ws_talk_cut($said, WS_TALK_SHORT_BEFORE, true);
+    }
+
     // A channel's request keeps no list: what is done so far is not known.
     $none = is_array($work) ? 'Nothing done yet.' : 'No list is kept here: what is done so far is not known.';
     $work = array_slice((array) $work, -20);
@@ -218,9 +257,11 @@ function ws_talk_short_messages($name, $question, $work, $line, $language, $read
             . "\n" . 'You have no tools here and do nothing here. Say that something is done only when the work list says so; a change is only ever proposed for the person to apply. Ask nothing back. Plain text: no greeting, no list, no heading, no link.'
             . "\n" . 'Rules:' . "\n" . implode("\n", array_merge(pg_ai_prompt_rules('assistant'), $readers))),
         array('role' => 'user', 'content' => 'What they asked first:' . "\n" . pg_ai_data_block('question', ws_talk_cut($question, 2000))
+            . ($later ? "\n\n" . 'What they said later than that, in order. The work holds these lines too; a later line holds over an earlier one and over the question:' . "\n" . pg_ai_data_block('said_later', implode("\n", $later)) : '')
             . "\n\n" . 'The work list so far:' . "\n" . pg_ai_data_block('work_list', $work ? '- ' . implode("\n- ", $work) : $none)
             . "\n\n" . 'The line they wrote meanwhile:' . "\n" . pg_ai_data_block('request', ws_talk_cut($line, 2000))
-            . "\n\n" . 'Answer that line in ' . $language . ', in one or two short sentences.'),
+            . "\n\n" . 'Answer that line in ' . $language . ', in one or two short sentences.'
+            . ($later ? ' Speak of that line alone: do not repeat what was asked before it, and name no value a later line changed.' : '')),
     );
 }
 

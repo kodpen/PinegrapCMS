@@ -2462,7 +2462,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <!-- Recursive folder delete: pre-flight summary + type-the-name confirmation,
      then the explorer API: the folder and everything in it to the recycle
      bin, or the hard delete where the bin is off. -->
-<dialog class="dialog" id="folder_delete_modal" aria-labelledby="folder_delete_title" style="border-radius: 1rem;">
+<dialog class="dialog" id="folder_delete_modal" aria-labelledby="folder_delete_title" data-pg-question style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title fg-danger" id="folder_delete_title"><span class="bi bi-trash me-3"></span><span id="folder_delete_title_text"><?php echo lang('Delete Folder and Contents'); ?></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2533,7 +2533,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      (the one filled button) saves as Save does and closes once the save
      answered; Close without saving throws the changes away; Cancel, Escape
      and the close button go back to the file. -->
-<dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title">
+<dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title" data-pg-question>
     <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-exclamation-triangle"></span></span>
         <h5 class="dialog-title min-w-0 flex-grow-1 text-break" id="file_close_title"></h5>
@@ -2554,7 +2554,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      as Edit Page offers for a page. Short links are a manager area, so a
      basic user is told whom to ask instead. Cancel, Escape and the close
      button leave the name as it was. -->
-<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" aria-describedby="file_rename_to">
+<dialog class="dialog pg-dialog-centered" id="file_rename_modal" aria-labelledby="file_rename_title" data-pg-question aria-describedby="file_rename_to">
     <div class="dialog-header align-items-start gap-3">
         <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-link-45deg"></span></span>
         <div class="min-w-0 flex-grow-1">

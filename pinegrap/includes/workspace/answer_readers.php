@@ -27,7 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $row ws_ai_requests row
  * @return array alone, channel, told, outsider, task, claude (its channel
- *               gate is asked of a task), job (a flow's job answers)
+ *               gate is asked of a task), job (a flow's job answers), and
+ *               also, for a job whose answer is read in more places: those,
+ *               each with alone, channel, told and outsider
  */
 function ws_ai_answer_place($row)
 {
@@ -61,6 +63,12 @@ function ws_ai_answer_place($row)
         $place['outsider'] = ws_change_channel_outsider($told);
     }
 
+    if ($place['job']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
+        return ws_assist_answer_places($place, (int) $row['assist_job_id']);
+    }
+
     return $place;
 }
 
@@ -90,10 +98,12 @@ function ws_ai_asker($row, $asker = null)
  * that leads to the person's own talk while they can have one.
  *
  * @param array $row
- * @param array $asker ws_ai_asker()
+ * @param array $asker    ws_ai_asker()
+ * @param bool  $own_talk the request may read their own talk too
+ *                        (ws_talk_channel_told_parts())
  * @return string[] lines of the system text
  */
-function ws_ai_answer_readers_rule($row, $asker)
+function ws_ai_answer_readers_rule($row, $asker, $own_talk = false)
 {
     if (!ws_viewer_answers_others($asker)) {
         return array();
@@ -101,7 +111,7 @@ function ws_ai_answer_readers_rule($row, $asker)
 
     $says = ws_ai_answer_own_talk_says($row);
 
-    return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
+    return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels' . ($own_talk ? ', and, as the person who asked chose here, their own talk with you' : '') . '. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
         . (($says !== '') ? ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "' . $says . '"' : ''));
 }
 
