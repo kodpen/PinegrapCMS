@@ -15,7 +15,7 @@ module: order_report_saved_filters
 
 ## What happened to the reports saved before that?
 - Step `upgrade_2026_11_0_report_card_numbers()` cuts every `card_number` value of `order_report_filters` with more than four digits by the save's own rule, `pg_order_report_card_number_last_four()`, whatever the operator. It cannot be undone; that is the owner's choice.
-- A report with an older size operator is cut too. It then compares the order's card number, as text, with those four digits, so it may list other orders than before; its save still asks for another operator.
+- A report with an older size operator is cut too. It then compares the order's card number, read as a number, with those four digits: a full number is always greater and a masked one (`************1111`) reads as 0, so it may list other orders than before. Its save still asks for another operator.
 - The step says how many reports it cut and never a digit: a failed write reports MySQL's error number alone, since the runner would print the statement and the server's message.
 
 ## Which roads give a saved report's filters back?

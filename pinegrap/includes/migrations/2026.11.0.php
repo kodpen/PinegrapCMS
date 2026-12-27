@@ -430,6 +430,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
+	upgrade_2026_11_0_report_card_numbers();    // 11.0.447
 
 }
 
@@ -16005,5 +16006,64 @@ function upgrade_2026_11_0_ws_site_keepers() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('The site can keep the record of its Site keeper.'));
+
+}
+
+// 11.0.447 - Every Card Number filter of a saved Order Report with more than
+// four digits keeps its last four, whatever its operator, by the rule a save
+// uses (includes/fn/order_report_saved_filters.php). This cannot be undone:
+// the rest of the number is kept nowhere. A second run finds nothing to cut.
+function upgrade_2026_11_0_report_card_numbers() {
+
+	if (!install_table_exists('order_report_filters')) {
+
+		install_skipped('order_report_filters does not exist, skipped');
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_report_saved_filters.php');
+
+	$reports = array();
+
+	foreach ((array) db_items("SELECT id, order_report_id, value FROM order_report_filters WHERE field = 'card_number' ORDER BY id") as $row) {
+
+		$value = (string) $row['value'];
+
+		// The rule drops what is not UTF-8, so the digits are counted first: a
+		// value with four or fewer stays byte for byte.
+		if ((int) preg_match_all('/\p{Nd}/u', mb_convert_encoding($value, 'UTF-8', 'UTF-8')) <= 4) {
+
+			continue;
+
+		}
+
+		try {
+
+			db("UPDATE order_report_filters SET value = '" . e(pg_order_report_card_number_last_four($value)) . "' WHERE id = '" . (int) $row['id'] . "'");
+
+		} catch (InstallQueryException $e) {
+
+			// The statement and the server's message may hold the digits.
+			throw new InstallUpgradeException(lang(array('string' => 'MySQL error {var:1}: {var:2}', 'vars' => array($e->errno, 'order_report_filters.value, id ' . (int) $row['id']))));
+
+		}
+
+		$reports[(int) $row['order_report_id']] = true;
+
+	}
+
+	if (!$reports) {
+
+		install_skipped('order_report_filters.value: no card number to cut');
+
+		return;
+
+	}
+
+	install_ran((count($reports) === 1)
+		? lang('Order Reports: 1 saved report now keeps only the last four digits of a card number.')
+		: lang(array('string' => 'Order Reports: {var:1} saved reports now keep only the last four digits of a card number.', 'vars' => count($reports))));
 
 }
