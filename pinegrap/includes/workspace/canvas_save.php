@@ -5,9 +5,9 @@
  * Workspace - a canvas saved into Files: its drawn picture written as a new
  * file of a folder, in a format the server writes. It is a change of the
  * file kind (create, with the canvas's message as canvas), so an agent's
- * save takes the one proposal route: a tier 1 agent's waits on a card for a
- * person, a tier 2 agent's is applied at once and named in the channel by
- * its decision.
+ * save takes the one proposal route: one below tier 3 waits on a card for
+ * a person (its folder says who may open the file), a tier 3 agent's is
+ * applied at once and named in the channel by its decision.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

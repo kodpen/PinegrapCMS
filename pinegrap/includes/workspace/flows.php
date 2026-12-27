@@ -5129,7 +5129,7 @@ function ws_flow_js_strings()
         'fl_assist_level_apply'  => lang('Applies'),
         'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
-        'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
+        'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
         'fl_assist_scope'        => lang('Scope'),
         'fl_assist_narrow'       => lang('Narrow the scope'),

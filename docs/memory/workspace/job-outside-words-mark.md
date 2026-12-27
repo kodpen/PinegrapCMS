@@ -1,0 +1,25 @@
+---
+name: job-outside-words-mark
+description: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
+---
+
+## What is the mark?
+- `outside_words` in a job's `config` (`ws_assist_jobs`), so every later request of the job sees it. Set by `ws_outside_words_mark()`, asked by `ws_outside_words_read()`, both in `includes/workspace/outside_words.php`.
+- It is not one of `ws_ai_own_marks()`: those keep an answer in the person's own talk, words from outside do not.
+
+## When does a job have it?
+- Its run was started by them: any start but by hand, a schedule or an event of an inside kind of record; a run about a record that is not inside.
+- Its list goes through records that are not inside, or its instruction is filled from a box that is not inside.
+- It calls a tool that reads them: a form record, a comment, an order, a mail, a message, a file of a message, an outside source. Set before the read, so a refused read sets it too.
+- The try before it in the same run had it.
+- Without being set: an outside assistant's job (Claude, an app agent, an MCP server) and one with web search, as what they read is not seen here.
+
+## What counts as inside?
+- What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
+
+## Who asks it?
+- `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft, other changes go as the box allows.
+- The journal: "Not applied at once, left as a proposal · … · it read words from outside, so a person publishes it" (`ws_assist_pn_held_why()`).
+- The Site keeper is to use the same mark (`plans/site-keeper-permission.md`).
+
+Related: docs/memory/workspace/workspace-flows-assist-page-new.md, docs/memory/workspace/workspace-outside-caution.md
