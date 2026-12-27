@@ -206,7 +206,6 @@ function ws_assistant_window_kinds()
             'aside'        => 'owed: a job cannot read many records apart yet',
             'design'       => 'owed: a job cannot work on a page\'s design yet',
             'live_page'    => 'owed: a job cannot make or change a live page yet',
-            'drawing3d'    => 'owed: a job cannot make a 3D drawing yet',
             'video'        => 'left_out: a video is drawn in a person\'s open tab, and none stands behind a job',
             'document'     => 'owed: a job cannot write a document yet',
         ),

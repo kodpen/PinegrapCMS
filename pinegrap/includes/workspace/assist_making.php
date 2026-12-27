@@ -32,7 +32,7 @@ define('WS_ASSIST_MADE_WAIT', 900);
  */
 function ws_assist_making_names()
 {
-    return array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas');
+    return array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'read_3d_guide', 'draw_3d');
 }
 
 /* ---------------------------------------------------------------------------
@@ -372,7 +372,16 @@ function ws_assist_making_tools($job)
     $photos = ws_canvas_ai_photo_tool($tool);
     $photos['function']['description'] .= ws_assist_picture_words();
 
-    return array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
+    $tools = array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+    if (pg_drawing_3d_offered()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+
+        return ws_assist_drawing_tools($tools, $tool);
+    }
+
+    return $tools;
 }
 
 /**
@@ -478,7 +487,20 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     $config = is_array($config) ? $config : array();
 
     if ($name === 'read_canvas') {
-        return ws_assist_making_read($config, $actor, $args);
+        $read = ws_assist_making_read($config, $actor, $args);
+
+        // "Make the tag green" names no 3D: its tools come with the layer.
+        if (array_filter(array_column((array) ($read['layers'] ?? array()), 'drawing3d'))) {
+            $state['tools_loaded'] = array_values(array_unique(array_merge((array) ($state['tools_loaded'] ?? array()), array('make', 'drawing3d'))));
+        }
+
+        return $read;
+    }
+
+    if ($name === 'read_3d_guide') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+
+        return ws_assist_drawing_run($row, $state, $config, $actor, $name, $args);
     }
 
     // A trial draws nothing and says so (assist_trial.php).
@@ -510,6 +532,18 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     $max = (int) ws_assist_job_settings($job)['made_max'];
+
+    if ($name === 'draw_3d') {
+        // A draft for a design there is no more room for would be for nothing.
+        if ((trim((string) (is_scalar($args['made'] ?? null) ? $args['made'] : '')) === '') && (count(ws_assist_made_done($config)) >= $max)) {
+            return $stop(ws_assist_made_refusal($max, $max, false, 0, 0));
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+
+        return ws_assist_drawing_run($row, $state, $config, $actor, $name, $args);
+    }
+
     $token = bin2hex(random_bytes(8));
     $want = array(
         'key'   => (int) $row['id'] . ':' . (int) ($state['made_n'] ?? 0),
@@ -543,7 +577,7 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         ws_assist_made_discard($place['left']);
     }
 
-    $made = ($name === 'draw_canvas') ? ws_assist_making_design($job, $config, $actor, $args) : ws_assist_making_picture($job, $config, $actor, $args);
+    $made = ($name === 'draw_canvas') ? ws_assist_making_design($row, $job, $config, $actor, $args) : ws_assist_making_picture($job, $config, $actor, $args);
     // What it shows, for whoever cannot see it where it is put.
     $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
     $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
@@ -552,7 +586,12 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     if (isset($kept['error'])) {
         ws_assist_made_write((int) $job['id'], $token, null);
 
-        return $kept;
+        if (!empty($made['placing'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+            ws_assist_drawing_undo($row, $made);
+        }
+
+        return array('error' => $kept['error']);
     }
 
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
@@ -731,20 +770,19 @@ function ws_assist_making_picture($job, $config, $actor, $args)
 }
 
 /**
- * A design for a job, drawn and kept nowhere yet.
+ * A design for a job, drawn and kept nowhere yet but for the pictures of its
+ * 3D drawings.
  *
+ * @param array $row
  * @param array $job
  * @param array $config
  * @param array $actor
  * @param array $args
- * @return array error; or name, doc, png, width, height, words
+ * @return array error; or name, doc, png, width, height, words, and beside,
+ *               placing (ws_assist_drawing_keep())
  */
-function ws_assist_making_design($job, $config, $actor, $args)
+function ws_assist_making_design($row, $job, $config, $actor, $args)
 {
-    if (($args['drawing'] ?? '') !== '') {
-        return array('error' => 'A job draws no 3D drawings. Nothing was drawn.');
-    }
-
     $chart = ws_canvas_ai_chart($args['chart'] ?? null);
 
     if (isset($chart['error'])) {
@@ -755,11 +793,23 @@ function ws_assist_making_design($job, $config, $actor, $args)
     $channel = ws_channel((int) $job['channel_id']);
     $mode = ($chart !== null) ? 'split' : ws_canvas_split_mode($args['layers'] ?? null);
     $drawn = ($chart !== null) ? ws_canvas_chart_svg($chart, ws_canvas_chart_channel_tone($channel)) : array('svg' => (string) ($args['svg'] ?? ''), 'background' => (string) ($args['background'] ?? ''));
-    $made = ($mode === null) ? array('error' => 'layers')
-        : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), $files['by_href']);
+    $kept = array();
 
-    if ($made['error'] !== '') {
-        return array('error' => ws_canvas_from_svg_error_text($made['error']));
+    if (($args['drawing'] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+        $made = ws_assist_drawing_design($row, $job, $args, $files);
+        $kept = array_intersect_key($made, array('beside' => 1, 'placing' => 1));
+
+        if ($made['error'] !== '') {
+            return array('error' => $made['error']);
+        }
+    } else {
+        $made = ($mode === null) ? array('error' => 'layers')
+            : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), $files['by_href']);
+
+        if ($made['error'] !== '') {
+            return array('error' => ws_canvas_from_svg_error_text($made['error']));
+        }
     }
 
     $doc = $made['doc'];
@@ -767,17 +817,18 @@ function ws_assist_making_design($job, $config, $actor, $args)
     $doc->picture = 'server';
 
     if (ws_canvas_doc_json($doc) === '') {
-        return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
+        return $kept + array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
-    $drawn = pg_picture_drawing_canvas(json_decode((string) json_encode($doc)), $files['path']());
+    $known = $kept ? ws_assist_making_sources(json_decode((string) json_encode($doc), true)) : array();
+    $drawn = pg_picture_drawing_canvas(json_decode((string) json_encode($doc)), $files['path']($known));
 
     if ($drawn['pending']) {
-        return array('error' => ws_assist_making_undrawn());
+        return $kept + array('error' => ws_assist_making_undrawn());
     }
 
-    return array('name' => ws_canvas_file_name($args['name'] ?? ''), 'doc' => $doc, 'png' => $drawn['data'],
+    return $kept + array('name' => ws_canvas_file_name($args['name'] ?? ''), 'doc' => $doc, 'png' => $drawn['data'],
         'width' => (int) $doc->artboard->width, 'height' => (int) $doc->artboard->height, 'words' => $made['words'] ?? array());
 }
 
@@ -957,8 +1008,13 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
         return array('error' => 'Write operations as a JSON list of objects, each with its op.');
     }
 
+    $drawings = null;
+    $placing = 0;
+
     if (ws_canvas_ai_drawing_near((int) $row['id'], $operations)) {
-        return array('error' => 'A job draws no 3D drawings. Nothing was changed.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+        $drawings = ws_canvas_design3d_known((int) $row['id'], $operations);
+        $placing = ws_canvas_design3d_count($operations);
     }
 
     foreach ($operations as $n => $op) {
@@ -994,14 +1050,21 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
     $tables = (ws_assist_gate($job, '', 'read', 0, array(), 'workspace') !== 'off') ? ws_canvas_data_table_resolver($actor) : function () {
         return null;
     };
-    $apply = function ($pictures) use ($target, $photos, $files, $place, $tables) {
-        return ws_canvas_edit_apply($target['doc'], $photos['operations'], $files['by_href'], ws_canvas_ai_photo_resolver($pictures, $files['by_op']), ws_canvas_chart_channel_tone($place['channel']), $tables, null);
+    $apply = function ($pictures) use ($target, $photos, $files, $place, $tables, $drawings) {
+        return ws_canvas_edit_apply($target['doc'], $photos['operations'], $files['by_href'], ws_canvas_ai_photo_resolver($pictures, $files['by_op']), ws_canvas_chart_channel_tone($place['channel']), $tables, $drawings);
     };
     $pictures = ws_canvas_ai_photo_pictures($photos['found'], false);
     $edited = $apply($pictures);
     $kept = array();
-    // An edit that does not go through leaves no downloaded photo behind.
-    $undo = function ($answer) use (&$kept) {
+    $laid = array();
+    // An edit that does not go through leaves no downloaded photo and no
+    // picture of a drawing behind.
+    $undo = function ($answer) use (&$kept, &$laid, $row) {
+        if ($laid) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+            ws_assist_drawing_undo($row, $laid);
+        }
+
         foreach ($kept as $file_id) {
             ws_assist_made_discard($file_id);
         }
@@ -1022,7 +1085,7 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
 
     if ($edited['error'] !== '') {
         return $undo(array('error' => (($edited['index'] >= 0) ? 'Operation ' . $edited['index'] . ': ' : '')
-            . (($edited['error'] === 'picture') ? 'The picture is one made in this job (file m1)' . ($files['open'] ? ' or a file of Files, named by file_id or its address.' : '.') : ws_canvas_edit_error_text($edited['error']))));
+            . (($edited['error'] === 'picture') ? 'The picture is one made in this job (file m1)' . ($files['open'] ? ' or a file of Files, named by file_id or its address.' : '.') : str_replace('draw_3d: message_id, from', 'draw_3d: made, from', ws_canvas_edit_error_text($edited['error'])))));
     }
 
     $doc = ws_canvas_edit_doc_object($edited['doc']);
@@ -1035,8 +1098,20 @@ function ws_assist_making_edit($row, &$state, $job, $config, $actor, $args)
         return $undo(array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc))));
     }
 
+    if ($placing > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
+        $laid = ws_assist_drawing_keep($row, $doc, $placing, $folder, $actor);
+
+        if (isset($laid['error'])) {
+            $refused = $laid['error'];
+            $laid = array();
+
+            return $undo(array('error' => $refused));
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
-    $known = array_merge(ws_assist_making_sources($target['doc']), array_column((array) $pictures, 'url'), array_column((array) $pictures, 'src'));
+    $known = array_merge(ws_assist_making_sources($target['doc']), ($placing > 0) ? ws_assist_making_sources(json_decode((string) json_encode($doc), true)) : array(), array_column((array) $pictures, 'url'), array_column((array) $pictures, 'src'));
     $png = pg_picture_drawing_render(json_decode((string) json_encode($doc)), $files['path']($known));
 
     if ($png === '') {
