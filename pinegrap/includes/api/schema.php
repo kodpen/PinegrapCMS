@@ -6490,7 +6490,8 @@ function api_schema() {
 				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
 				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 104, 'description' => 'The id of a draft of this application to change; with message_id a 3D drawing of that canvas, by its layer\'s id or name. Send this or scene.'),
 				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.'),
-				array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With from: the message of the Workspace canvas the drawing to change is on.')
+				array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With from: the message of the Workspace canvas the drawing to change is on.'),
+				array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'With message_id, Claude\'s key only: your request; without it public channels alone.')
 			)
 		),
 

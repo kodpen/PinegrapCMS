@@ -2176,7 +2176,7 @@ function ws_api_poll_schema()
     );
 }
 
-function ws_api_channel_or_404($viewer, $id)
+function ws_api_channel_or_404($viewer, $id, $what = '')
 {
     $channel = ws_channel((int) $id);
 
@@ -2188,7 +2188,7 @@ function ws_api_channel_or_404($viewer, $id)
     // the same way, only in a route that opened the talk's reads.
     if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || (ws_channel_is_assistant_talk($channel) && !ws_talk_api_reach())
         || !ws_can_read_channel($viewer, $channel)) {
-        api_fail_not_found(lang('Channel'));
+        api_fail_not_found($what ?: lang('Channel'));
     }
 
     // The application Claude works through reads only where Claude may be
@@ -2436,7 +2436,7 @@ function ws_api_messages_forward($params)
             api_fail(403, 'forbidden', $checked['error']);
         }
 
-        api_fail_validation($checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
+        api_fail_validation(($checked['field'] === 'text') ? $checked['error'] : trim($checked['error'] . ' ' . ws_api_claude_request_missing()), ($checked['field'] === 'text') ? 'text' : 'message_ids');
     }
 
     // The channel the messages come from is read under the same rules as
@@ -5794,7 +5794,7 @@ function ws_api_approval_or_404($viewer, $id)
     }
 
     // The channel it is in decides who reads it, as for its messages.
-    ws_api_channel_or_404($viewer, $approval['channel_id']);
+    ws_api_channel_or_404($viewer, $approval['channel_id'], lang('Approval request'));
 
     $message = ws_message($approval['message_id']);
 

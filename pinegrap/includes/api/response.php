@@ -757,6 +757,14 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // is about, for a client that goes on with it, $more further fields of one code.
 function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null, $more = array()) {
 
+	// Claude's own key without the number of the request it works on is told
+	// to send it (includes/workspace/api_claude.php).
+	if (($status_code === 404) && function_exists('ws_api_claude_request_missing')) {
+
+		$message = trim($message . ' ' . ws_api_claude_request_missing());
+
+	}
+
 	$error = array(
 		'code'       => $code,
 		'message'    => $message,
@@ -965,17 +973,7 @@ function api_fail_not_found($what = '') {
 
 	}
 
-	$message = lang(array('string' => '{var:1} not found.', 'vars' => $what));
-
-	// Claude's own key without the number of the request it works on is told
-	// to send it (includes/workspace/api_claude.php).
-	if (function_exists('ws_api_claude_request_missing')) {
-
-		$message = trim($message . ' ' . ws_api_claude_request_missing());
-
-	}
-
-	api_fail(404, 'not_found', $message);
+	api_fail(404, 'not_found', lang(array('string' => '{var:1} not found.', 'vars' => $what)));
 
 }
 

@@ -283,7 +283,7 @@ function test_workspace_claude_request_reads_names_the_missing_number()
 	pg_assert_same('', $told(11), 'named');
 	pg_assert_same('', $told(0, false), 'not Claude\'s own key');
 	pg_assert_same('', $told(0, true, array()), 'a route that takes no request');
-	pg_assert_contains('ws_api_claude_request_missing()', pg_test_function_source('api_fail_not_found'), 'every "not found" of the API');
+	pg_assert_contains('ws_api_claude_request_missing()', pg_test_function_source('api_fail'), 'every "not found" of the API');
 }
 
 // The person's own things: from their own talk alone. A channel closed to
