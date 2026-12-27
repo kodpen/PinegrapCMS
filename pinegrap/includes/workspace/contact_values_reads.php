@@ -46,6 +46,11 @@ function ws_contact_values_reading($name, $result)
         return ws_contact_values_mail($result);
     }
 
+    // The person's own talk, read from a channel.
+    if (in_array($name, array('read_talk', 'read_card'), true)) {
+        return ws_contact_values_row($result);
+    }
+
     $read = (array) ($result['read'] ?? array());
     $result['read'] = in_array((string) ($result['kind'] ?? ''), ws_contact_values_open_kinds(), true)
         ? ws_contact_values_open($read, pg_public_folder_ids()) : ws_contact_values_row($read);
@@ -54,20 +59,22 @@ function ws_contact_values_reading($name, $result)
 }
 
 /**
- * A mailbox's conversations or one's mails: when, and how many. A subject
+ * A mailbox's conversations or one's mails: when, their state, and how many. A subject
  * somebody wrote names a customer or an order as the sender does. Pure.
  *
  * @param array $result ws_mail_ai_list() or ws_mail_ai_read()
- * @return array dates, count, note
+ * @return array mails, count, note
  */
 function ws_contact_values_mail($result)
 {
     $rows = isset($result['mails']) ? (array) $result['mails'] : (array) ($result['conversations'] ?? array());
 
     return array(
-        'dates' => array_column($rows, isset($result['mails']) ? 'at' : 'last_at'),
+        'mails' => array_map(function ($row) {
+            return array_intersect_key((array) $row, array('at' => 1, 'last_at' => 1, 'status' => 1));
+        }, $rows),
         'count' => count($rows) + (int) ($result['earlier_left_out'] ?? 0),
-        'note'  => 'Senders, recipients, subjects and texts are not given here, only when the mails came or went and how many there are.',
+        'note'  => 'Senders, recipients, subjects and texts are not given here, only when the mails came or went, their state and how many there are.',
     );
 }
 

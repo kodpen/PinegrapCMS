@@ -316,6 +316,39 @@ function test_contact_values_never_reach_a_jobs_briefs()
 	pg_assert_contains('New', $out['second'], 'a submission\'s other answer');
 }
 
+// A card of the person's own talk, and the talk's lines, read from a channel.
+function test_contact_values_of_a_talks_card_stay_on_it()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/ai_cards.php");
+		$fields = array(array("name" => "email", "from" => "c@example.com", "to" => "new@example.com"), array("name" => "first_name", "from" => "Ada", "to" => "Eda"));
+		$change = array("id" => 12, "record_type" => "contact", "action" => "update", "record_id" => 30, "status" => "pending", "reason" => "wrote to c@example.com", "fields" => json_encode($fields));
+		$lines = array("lines" => array(array("id" => 4, "at" => "2026-12-27 10:00", "from" => "Ada", "text" => "Call 0532 000 00 01")), "more" => false, "before" => 0);
+		foreach (array("team" => 3, "guest" => 6) as $who => $channel) {
+			$row = array("id" => 1, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0);
+			$out[$who] = array(ws_contact_values_read($row, "read_talk", $lines), ws_contact_values_read($row, "read_card", array("card" => array("kind" => "document", "title" => "Letter", "text" => "To c@example.com"))));
+		}
+		return $out + array("own" => ws_ai_card_change_whole($change), "others" => ws_ai_card_change_whole(ws_ai_card_told($change, true)));');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_contains('new@example.com', json_encode($out['own']), 'in the talk itself');
+	pg_assert_same(false, strpos(json_encode($out['others']), 'example.com'));
+	pg_assert_contains('changed', json_encode($out['others']['rows']));
+	pg_assert_contains('Eda', json_encode($out['others']['rows']));
+	pg_assert_same('Call 0532 000 00 01', $out['team'][0]['lines'][0]['text']);
+	pg_assert_same('Call …', $out['guest'][0]['lines'][0]['text']);
+	pg_assert_same('2026-12-27 10:00', $out['guest'][0]['lines'][0]['at']);
+	pg_assert_same('To …', $out['guest'][1]['card']['text']);
+
+	foreach (array('ws_ai_card_tool_run', 'ws_api_claude_talk_card') as $function) {
+		pg_assert_contains('ws_change_told_to_others($row)', pg_test_function_source($function), $function);
+	}
+}
+
 /* ---- The site's records, where somebody outside the team reads the answer ---- */
 
 function test_contact_values_of_a_module_are_not_read_to_a_guest()
@@ -379,8 +412,8 @@ function test_contact_values_of_a_mailbox_are_its_dates_and_their_count()
 		unset($told['note']);
 	}
 
-	pg_assert_same(array('dates' => array('2026-12-27 10:00'), 'count' => 1), array_diff_key($list, array('note' => 1)));
-	pg_assert_same(array('dates' => array('2026-12-26 09:00'), 'count' => 3), array_diff_key($one, array('note' => 1)));
+	pg_assert_same(array('mails' => array(array('status' => 'open', 'last_at' => '2026-12-27 10:00')), 'count' => 1), array_diff_key($list, array('note' => 1)));
+	pg_assert_same(array('mails' => array(array('at' => '2026-12-26 09:00')), 'count' => 3), array_diff_key($one, array('note' => 1)));
 	pg_assert_same(array('data' => array(array('id' => 1, 'name' => 'Ada'))), $module['read']);
 	pg_assert_same($module['read'], $site['read']);
 }

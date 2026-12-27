@@ -366,7 +366,8 @@ function ws_ai_card_talk_of($row)
 /**
  * A card as this request may read it: one asked in a channel, whose members
  * read the answer, is not given what stays in the asker's talk
- * (assistant_talk_kept.php), as if there were none.
+ * (assistant_talk_kept.php), as if there were none; that is asked of the
+ * whole card, the contact values are left out after it.
  *
  * @param array  $row     the request
  * @param array  $asker
@@ -376,13 +377,40 @@ function ws_ai_card_talk_of($row)
  */
 function ws_ai_card_read_for($row, $asker, $channel, $handle)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $others = ws_change_told_to_others($row);
+
     if ((int) $channel['id'] === (int) ($row['channel_id'] ?? 0)) {
-        return ws_ai_card_read($asker, $channel, $handle);
+        return ws_ai_card_read($asker, $channel, $handle, $others);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
 
-    return ws_talk_kept_card_read($asker, $channel, $handle);
+    $card = ws_talk_kept_card_read($asker, $channel, $handle);
+
+    return ($card && $others) ? ws_ai_card_read($asker, $channel, $handle, true) : $card;
+}
+
+/**
+ * A change as its card is read back: where others read the answer, a contact
+ * field by the kind of change and the reason without contact values.
+ *
+ * @param array $change ws_ai_changes row
+ * @param bool  $others
+ * @return array
+ */
+function ws_ai_card_told($change, $others)
+{
+    $fields = $others ? json_decode((string) $change['fields'], true) : null;
+
+    if (!$others) {
+        return $change;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+
+    return array_replace($change, array('reason' => ws_contact_values_masked($change['reason'])),
+        is_array($fields) ? array('fields' => json_encode(ws_contact_values_card((string) $change['record_type'], $fields, (int) $change['record_id']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : array());
 }
 
 /**
@@ -391,9 +419,10 @@ function ws_ai_card_read_for($row, $asker, $channel, $handle)
  * @param array  $asker   ws_ai_viewer()
  * @param array  $channel the talk
  * @param string $handle
+ * @param bool   $others  others read the answer it is read for
  * @return array|null the card (ws_ai_card_view()); null when the talk has none by that handle
  */
-function ws_ai_card_read($asker, $channel, $handle)
+function ws_ai_card_read($asker, $channel, $handle, $others = false)
 {
     $parsed = ws_ai_card_handle_parse($handle);
 
@@ -417,7 +446,7 @@ function ws_ai_card_read($asker, $channel, $handle)
             $change = array('fields' => '', 'reason' => '', 'snapshot' => '', 'record_id' => $about) + $change;
         }
 
-        return ws_ai_card_change_whole($change, $asker);
+        return ws_ai_card_change_whole(ws_ai_card_told($change, $others), $asker);
     }
 
     // A task proposed under an answer (ws_ai_drafts).

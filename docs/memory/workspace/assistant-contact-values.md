@@ -16,12 +16,14 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 - `ws_change_told_to_others($row)` narrows the reply of `ws_ai_propose_change()`, a chain, `ws_ai_propose_bulk()` with its first records, and Claude's answer over the API.
 - A stored card told again goes through `ws_contact_values_change_fields()` (`contact_values_card.php`): a job's follow-up brief and the second assistant's review where others read, the notes' rule always, as every reader of the notes meets it.
 - There a contact field reads `{"name": "email", "change": "changed"}`, or filled or emptied. The second assistant judges it by the instruction; the follow-up never replaces such a proposal without the value, as it would be lost.
+- `read_card` in a channel, and Claude's card endpoint: `ws_ai_card_told()`, the same way.
 
 ## What does a guest's reading leave out?
 - `ws_contact_values_read()` is asked at the one entrance of a model's tools (`ws_ai_permission_tool_run()`), in a job's brief and on Claude's record endpoint.
 - `read_record`, `search_records`: the listed fields and what stands in a text (`ws_contact_values_out()`).
 - `read_module`, `read_site`: the same over the API's rows (`contact_values_reads.php`). What a visitor opens stays whole, the shop's own telephone on it too; a draft, a disabled record, one in the Recycle Bin and one in a folder behind a sign-in do not (`ws_contact_values_open()`).
-- `list_mail`, `read_mail_conversation`: the dates and their count alone. A subject somebody wrote names a customer as the sender does.
+- `list_mail`, `read_mail_conversation`: the dates, the state and the count alone. A subject somebody wrote names a customer as the sender does.
+- `read_talk`, `read_card` (the asker's own talk, read from a channel after "Remember"): what stands in a text (`ws_contact_values_row()`).
 - `read_report` gives sums and no contact field: as it is.
 
 ## What is not narrowed?

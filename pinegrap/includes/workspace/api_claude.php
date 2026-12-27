@@ -1550,7 +1550,9 @@ function ws_api_claude_talk($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $read = ws_contact_values_read($row, 'read_talk', ws_talk_read_lines($asker, $channel, $params, $away));
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key($read, array('note' => 1)));
 }
 
 // What ws_api_claude_talk() returns.
@@ -1582,13 +1584,14 @@ function ws_api_claude_talk_card($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $params['handle']);
 
     if (!$card) {
         api_fail_not_found(lang('Card'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + $card);
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key(ws_contact_values_read($row, 'read_card', $card), array('note' => 1)));
 }
 
 // What ws_api_claude_talk_card() returns.
