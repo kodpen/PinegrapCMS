@@ -604,10 +604,29 @@ function pg_design_ai_tab_plans($viewer, $agent)
 }
 
 /**
+ * "My memory" of the tab (ws_my_memory_view()); null for nobody of the team.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function pg_design_ai_tab_memory($viewer)
+{
+    if (!is_array($viewer)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+
+    return ws_my_memory_view($viewer);
+}
+
+/**
  * What the tab knows of the talk beside its lines: its assistant, the
  * page's place and its words, its last New conversation (floor), the Context
  * of the conversation (ws_talk_context(), without the talk's own tools) with
- * the assistant's window, and the switch "Read my plans".
+ * the assistant's window, the switch "Read my plans" and the link "My
+ * memory".
  *
  * @param array      $viewer
  * @param array|null $talk
@@ -633,6 +652,7 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
         'window'     => function_exists('ws_talk_window') ? ws_talk_window($agent) : 0,
         'context'    => $talk ? ws_talk_context($talk, $viewer, 0, false) : null,
         'plans'      => pg_design_ai_tab_plans($viewer, $agent),
+        'memory'     => pg_design_ai_tab_memory($viewer),
     );
 }
 

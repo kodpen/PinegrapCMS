@@ -88,6 +88,22 @@
   padding: 4px 0 8px;
   box-shadow: inset 0 -1px 0 var(--pg-border-color);
 }
+/* "My memory" in the opened Context of a window without a head menu. */
+.pg-assistant-context-open .pg-assistant-memory {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-height: 24px;
+  margin: 6px 0;
+  padding: 0;
+  color: var(--pg-accent);
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-context-open .pg-assistant-memory:hover {
+  background: none;
+  text-decoration: underline;
+}
 .pg-assistant-bar {
   display: block;
   height: 4px;

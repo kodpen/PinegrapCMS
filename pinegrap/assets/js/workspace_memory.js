@@ -11,8 +11,13 @@
  * Agents see the index of the same entries in every brief
  * (includes/workspace/channel_memory.php).
  *
- * assets/js/workspace.js mounts it through window.PGWsMemory.mount() and
- * lends its helpers through window.PGWsKit. Every text comes from the
+ * It follows what an assistant writes meanwhile (pg_record_follow.js), and
+ * the tab Mine carries the switch "Use my memory".
+ *
+ * assets/js/workspace.js mounts it through window.PGWsMemory.mount(), or
+ * opens it as a drawer with open(); a link marked data-pg-memory (an
+ * assistant's "My memory", a card's record) opens that drawer in place. The
+ * helpers come through window.PGWsKit. Every text comes from the
  * #ws-config block.
  *
  * Served minified inside assets/js/workspace.min.js (pg_js_bundles(),
@@ -47,8 +52,10 @@
      * @param {object}      [start] opens New record with these (title, text),
      *                              as /memory without a text asks; not named
      *                              fill, which the list's fill() would hide
+     * @param {object}      [at]    tab: the tab it opens on, record: the id
+     *                              of the record whose drawer opens
      */
-    function mount(pane, channel, start) {
+    function mount(pane, channel, start, at) {
         var h = window.PGWsKit;
 
         if (!h || !pane) {
@@ -61,7 +68,7 @@
         var root = el('div', 'ws-memory');
         // The tab that is open: general, channel or person; the server says
         // with each answer which of them this person has here.
-        var kind = channel ? 'channel' : 'general';
+        var kind = (at && at.tab) || (channel ? 'channel' : 'general');
         // The tabs this person has here; outside a channel both others until
         // the server has said so.
         var tabs = channel ? [] : ['general', 'person'];
@@ -73,8 +80,15 @@
         var query = '';
         // Which answer of ws_memory_list is the newest asked for.
         var asked = 0;
+        // The record's drawer that is open: its id and what hands it the
+        // record as it stands now.
+        var opened = null;
 
         pane.appendChild(root);
+
+        // An assistant wrote a record: the open tab is read again.
+        root.setAttribute('data-pg-records', 'memory_record');
+        root.pgRecordsList = { again: again };
 
         // Where a list or a write goes.
         function target(of) {
@@ -233,6 +247,38 @@
             return box;
         }
 
+        // "Use my memory", with "Paused" beside it while it is off.
+        function useNode(on) {
+            var box = el('div', 'ws-memory-use');
+            var paused = el('span', 'pg-pill', t('mem_paused'));
+            var use = part.switchRow(t('mem_use'), on);
+
+            paused.hidden = on;
+            box.appendChild(paused);
+            box.appendChild(use.row);
+            use.input.addEventListener('change', function () {
+                var wanted = use.input.checked;
+
+                use.input.disabled = true;
+                h.api('ws_memory_use', { on: wanted ? 1 : 0 }).then(function (data) {
+                    // Every window of an assistant, and this mark, hear it.
+                    document.dispatchEvent(new CustomEvent('pg-assistant-memory', { detail: { on: data.on } }));
+                }).catch(function (problem) {
+                    use.input.checked = !wanted;
+                    h.fail(problem);
+                }).then(function () {
+                    use.input.disabled = false;
+                    use.input.focus();
+                });
+            });
+            box.pgMemoryUse = function (now) {
+                use.input.checked = now;
+                paused.hidden = now;
+            };
+
+            return box;
+        }
+
         // A tab's first line (who reads it and what never goes in; its end is
         // free for what belongs to the whole tab), then its records.
         function partNode(info, searching) {
@@ -240,6 +286,11 @@
             var lead = el('div', 'ws-memory-lead');
 
             lead.appendChild(el('p', 'pg-text-meta mb-0', t('mem_lead_' + info.key)));
+
+            if (typeof info.use === 'boolean') {
+                lead.appendChild(useNode(info.use));
+            }
+
             section.appendChild(lead);
 
             if (!info.groups.length) {
@@ -339,7 +390,7 @@
                 results.appendChild(partNode(info, !!data.search));
 
                 if (drawn) {
-                    drawn();
+                    drawn(info);
                 }
             }).catch(function (problem) {
                 if (mine !== asked) {
@@ -352,6 +403,34 @@
 
                 h.clear(results);
                 results.appendChild(refused);
+            });
+        }
+
+        // A record of the tab as its list has it now, null for none.
+        function found(info, id) {
+            return info.groups.reduce(function (list, group) {
+                return list.concat(group.entries);
+            }, []).filter(function (entry) { return entry.id === id; })[0] || null;
+        }
+
+        // The open tab read again behind what stands over it: the keyboard's
+        // row keeps the focus, and an open drawer takes what changed, but for
+        // what is typed in it.
+        function again() {
+            var row = root.contains(document.activeElement) ? document.activeElement.closest('.ws-memory-row') : null;
+            var id = row ? row.getAttribute('data-ws-memory-id') : '';
+
+            fill(root.querySelector('.ws-memory-results'), function (info) {
+                var now = opened ? found(info, opened.id) : null;
+                var back = id ? root.querySelector('.ws-memory-row[data-ws-memory-id="' + id + '"] .ws-memory-open') : null;
+
+                if (now) {
+                    opened.take(now);
+                }
+
+                if (back) {
+                    back.focus();
+                }
             });
         }
 
@@ -658,6 +737,15 @@
                 });
             });
 
+            opened = {
+                id: entry ? entry.id : 0,
+                take: function (now) {
+                    if (entry && !leaving && (now.version !== entry.version)) {
+                        merge(now);
+                    }
+                }
+            };
+
             // Esc, the cross or Cancel with changed fields asks first.
             window.pgUI.drawer.on(node, 'hide', function (event) {
                 if (leaving || !touched()) {
@@ -673,6 +761,7 @@
             });
 
             window.pgUI.drawer.on(node, 'hidden', function () {
+                opened = null;
                 node.remove();
 
                 // Opened over the Memory drawer, which stays open.
@@ -691,12 +780,74 @@
             }, 50);
         }
 
-        list();
+        list(function (info) {
+            if (!at || !at.record) {
+                return;
+            }
+
+            var entry = found(info, at.record);
+
+            if (entry) {
+                form(entry, null, info);
+            } else {
+                h.toast(t('mem_not_found'), 'warning');
+            }
+        });
 
         if (start) {
             form(null, start, { key: 'channel', can_post: true });
         }
     }
 
-    window.PGWsMemory = { mount: mount };
+    /**
+     * The Memory screen as a drawer, which ws_memory_list refuses to whoever
+     * may not read it.
+     *
+     * @param {object} [at] the address's parts: channel (the channel whose
+     *                      memory it is), tab (mine), record
+     */
+    function open(at) {
+        var h = window.PGWsKit;
+
+        if (!h) {
+            return;
+        }
+
+        var node = h.drawer.make('ws-memory-general', h.t('tab_memory'));
+        var body = h.clear(node.querySelector('.drawer-body'));
+        var channel = parseInt((at || {}).channel || 0, 10);
+
+        // Wide enough for a row's tags and date beside its name.
+        node.style.setProperty('--pg-drawer-width', '48rem');
+        node.querySelector('.drawer-footer').classList.add('d-none');
+        mount(body, channel ? { id: channel } : null, null, {
+            tab: ((at || {}).tab === 'mine') ? 'person' : '',
+            record: parseInt((at || {}).record || 0, 10)
+        });
+        h.drawer.show(node);
+    }
+
+    // A link to the Memory screen on a page that has it.
+    document.addEventListener('click', function (event) {
+        var link = (event.target && event.target.closest) ? event.target.closest('a[data-pg-memory]') : null;
+
+        if (!link || !window.PGWsKit || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        var at = {};
+
+        new URL(link.href).searchParams.forEach(function (value, key) { at[key] = value; });
+        event.preventDefault();
+        open(at);
+    });
+
+    // The switch pressed in this tab or in another one.
+    document.addEventListener('pg-assistant-memory', function (event) {
+        Array.prototype.forEach.call(document.querySelectorAll('.ws-memory-use'), function (box) {
+            box.pgMemoryUse(event.detail.on);
+        });
+    });
+
+    window.PGWsMemory = { mount: mount, open: open };
 }());

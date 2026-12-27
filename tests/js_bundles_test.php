@@ -58,6 +58,8 @@ function test_js_bundles_list_each_source_once()
 	$shared['assets/js/pg_assistant_chain.js'] = true;
 	// The list of a person's conversations: a talk and the Studio's tab.
 	$shared['assets/js/pg_assistant_conversations.js'] = true;
+	// The link "My memory": a talk's head and the Studio's tab.
+	$shared['assets/js/pg_assistant_memory.js'] = true;
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {

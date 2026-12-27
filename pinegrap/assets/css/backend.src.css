@@ -25267,6 +25267,17 @@ a.ws-chip-message:hover,
   gap: .75rem;
   padding: .75rem .9rem;
 }
+/* "Use my memory" at the end of the tab Mine's first line. */
+.ws-memory-use {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .5rem;
+}
+.ws-memory-use .ws-plan-switch {
+  margin: 0;
+  font-size: .875rem;
+}
 .ws-memory-tabs {
   align-self: flex-start;
 }
@@ -25384,6 +25395,9 @@ a.ws-chip-message:hover,
 @container (max-width: 40rem) {
   .ws-memory-bar .ws-bar-search {
     flex: 1 1 8rem;
+  }
+  .ws-memory-lead {
+    flex-wrap: wrap;
   }
   .ws-memory-tags:empty {
     display: none;

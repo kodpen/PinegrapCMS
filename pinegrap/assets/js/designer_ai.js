@@ -1427,7 +1427,8 @@
     }
 
     // "Read my plans", the talk's own switch: under Context, and its sign in
-    // sight while it is on. Only Pinegrap AI's talk has it.
+    // sight while it is on. Only Pinegrap AI's talk has it. "My memory"
+    // stands before it, with every assistant.
     function drawPlans() {
         var plans = window.pgAssistantPlans;
         var words = state.talk && state.talk.plans;
@@ -1440,6 +1441,11 @@
         el.plans.textContent = '';
         el.plans.hidden = true;
         el.reading.hidden = true;
+
+        if (state.talk && state.talk.memory && window.pgAssistantMemory) {
+            window.pgAssistantMemory.attach({ menu: el.plans, memory: state.talk.memory });
+            el.plans.hidden = !state.ctxOpen;
+        }
 
         if (words) {
             plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });

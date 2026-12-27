@@ -1992,6 +1992,14 @@
         }
         foot.hidden = false;
 
+        // "My memory": in the head's menu, or in the opened Context of a
+        // window without one (the canvas).
+        function myMemory(box) {
+            if (window.pgAssistantMemory && data.memory && box) {
+                pgAssistantMemory.attach({menu: box, memory: data.memory});
+            }
+        }
+
         if (window.pgAssistantContext && !closed) {
             context = pgAssistantContext.attach({
                 id: opts.id,
@@ -2003,6 +2011,7 @@
                 assistant: assistant.key,
                 commands: data.commands || [],
                 context: data.context || null,
+                more: myMemory,
                 run: command
             });
         }
@@ -2011,6 +2020,8 @@
         if (window.pgAssistantSetup && !closed) {
             setup = pgAssistantSetup.attach({id: opts.id, field: field, form: form});
         }
+
+        myMemory(holder.querySelector(".pg-assistant-more .menu"));
 
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {

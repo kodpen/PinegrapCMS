@@ -381,8 +381,9 @@ function test_workspace_channel_panes_memory_form_is_a_drawer_beside_the_list()
 	pg_assert_contains("t('mem_lead_' + info.key)", $form, 'its head says who reads the record');
 	pg_assert_contains("window.pgUI.drawer.on(node, 'hide'", $form, 'closing with changed fields asks first');
 	pg_assert_contains('part.remove(t(\'mem_delete\'))', $form, 'a stored record has Delete in the foot');
-	pg_assert_contains('function mount(pane, channel, start) {', $memory, 'the /memory filling is not named fill, which the list\'s fill() would hide');
-	pg_assert_contains("list();\n\n        if (start) {", $memory, 'the list is drawn before /memory opens the drawer');
+	pg_assert_contains('function mount(pane, channel, start, at) {', $memory, 'the /memory filling is not named fill, which the list\'s fill() would hide');
+	$listed = strpos($memory, '        list(function (info) {');
+	pg_assert_true(($listed !== false) && ($listed < (int) strpos($memory, '        if (start) {')), 'the list is drawn before /memory opens the drawer');
 	pg_assert_contains('animation: ws-memory-saved', workspace_channel_look_block(workspace_channel_look_css(), '.ws-memory-row.ws-memory-row-saved'), 'a saved row is lit for a moment');
 }
 

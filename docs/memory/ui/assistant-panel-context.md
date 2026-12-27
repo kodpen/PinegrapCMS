@@ -16,7 +16,7 @@ module: assistant_panel_context
 ## What is the ring?
 - 20 px, in the writing box before Send (`pg_assistant_context.js`). The fullest of Context, Today and This month, named in its title and the popover's first line; Context alone with Claude (`workspace/assistant-context-figure.md`).
 - Popover (`role="dialog"`): Today, This month, Context and Conversation (against its own limit), each a bar, a line under it and a figure, the month's foot line, "Compress", "New conversation". Escape or a click outside closes it.
-- The head's More menu (the look's `.menu`): Conversations (`assistant-conversations-list.md`), New conversation, Compress, Context (opens the row).
+- The head's More menu (the look's `.menu`): Conversations (`assistant-conversations-list.md`), New conversation, Compress, Context (opens the row), My memory (`workspace/assistant-my-memory.md`), Read my plans.
 
 ## Which commands are there?
 - `/compact` "Compress the talk", `/clear` "New conversation", `/history` "Conversations", `/resume words` "Search conversations", `/autocompact 300000` "Compress by itself at this size" (`off` takes it back, alone it says the value), `/context` "What fills the context", `/usage` "Today's and this month's use".
