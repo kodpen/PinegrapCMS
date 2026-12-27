@@ -405,13 +405,14 @@ function ws_assist_second_name($assistant)
  * person may not use or that is switched off, one not allowed in the
  * report channel, or one the site sends nothing to; '' when they may.
  *
+ * @param array $viewer
  * @param array $config     ws_step_assist_normalize()
  * @param array $assistants ws_step_assist_assistants()
  * @param array $channel    the report channel
  * @param string|null $type a list's kind of record
  * @return string
  */
-function ws_assist_second_refusal($config, $assistants, $channel, $type)
+function ws_assist_second_refusal($viewer, $config, $assistants, $channel, $type)
 {
     foreach (array($config['fallback']['assistant'], $config['second']['assistant']) as $key) {
         if ($key === '') {
@@ -423,7 +424,8 @@ function ws_assist_second_refusal($config, $assistants, $channel, $type)
         }
 
         $model = (strpos($key, 'model:') === 0) ? ws_model_agent_row(ws_model_agent_id_of($key)) : null;
-        $refusal = ws_step_assist_channel_refusal((string) $assistants[$key]['name'], (string) $channel['name'], ws_step_assist_channel_allowed($key, $model, $channel));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        $refusal = ws_step_assist_channel_refusal((string) $assistants[$key]['name'], ws_channel_said($viewer, $channel), ws_step_assist_channel_allowed($key, $model, $channel));
         $refusal = ($refusal !== '') ? $refusal : ws_assist_site_outside_refusal(ws_assist_site_settings(), $key, (string) $assistants[$key]['name'], $type);
 
         if ($refusal !== '') {
@@ -493,11 +495,12 @@ function ws_assist_fallback_run($job, $now)
     // One that may no longer be asked there is not tried again; the job
     // goes on waiting for the first.
     if (!$channel || !ws_step_assist_channel_allowed($to, $model, $channel)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $config['passed']['refused'] = 1;
         ws_assist_config_change((int) $job['id'], function ($now_kept) use ($config) {
             return array('passed' => $config['passed']) + $now_kept;
         });
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'fallback', 'error' => ws_step_assist_channel_refusal($config['passed']['to_name'], $channel ? (string) $channel['name'] : '?', false)));
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => 'fallback', 'error' => ws_step_assist_channel_refusal($config['passed']['to_name'], ws_channel_said(ws_ai_viewer((int) $job['actor_id']), $channel), false)));
 
         return false;
     }

@@ -996,6 +996,7 @@ function ws_scheduled_fill($text, $context)
         return $text;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
     $row = $context['row'] ?? array();
     $names = function_exists('ws_recurrence_weekday_names') ? ws_recurrence_weekday_names() : array();
     $values = array(
@@ -1010,7 +1011,7 @@ function ws_scheduled_fill($text, $context)
         '{{source_result}}' => (string) ($context['source_result'] ?? ''),
         '{{newcomer}}'      => ((int) ($context['newcomer'] ?? 0) > 0) ? '<@user:' . (int) $context['newcomer'] . '>' : '',
         '{{newcomer_name}}' => ((int) ($context['newcomer'] ?? 0) > 0) ? ws_person_name((int) $context['newcomer']) : '',
-        '{{channel}}'       => ((int) ($context['join_channel_id'] ?? 0) > 0) ? '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . (int) $context['join_channel_id'] . "'") : '',
+        '{{channel}}'       => ws_channel_filled($context['viewer'] ?? null, (int) ($context['join_channel_id'] ?? 0)),
     );
 
     // An action started by an event: the record and what is known of it,
@@ -4528,10 +4529,11 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     if ($triggered && ((int) ($context['newcomer'] ?? 0) > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $fill['newcomer'] = (int) $context['newcomer'];
         $fill['join_channel_id'] = (int) ($context['join_channel_id'] ?? 0);
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => '{var:1} joined {var:2}', 'vars' => array(
-            ws_person_name($fill['newcomer']), '#' . (string) db_value("SELECT name FROM ws_channels WHERE id = '" . $fill['join_channel_id'] . "'")))));
+            ws_person_name($fill['newcomer']), ws_channel_filled($viewer, $fill['join_channel_id'])))));
     }
 
     if ($triggered && ((string) ($context['event'] ?? '') !== '')) {
@@ -5144,7 +5146,8 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
             $sent = ws_message_send($viewer, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
             if (!$sent['ok']) {
-                return $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+                return $fail(lang(array('string' => 'Could not write in {var:1}: {var:2}', 'vars' => array(ws_channel_said($viewer, $channel), $sent['error']))));
             }
 
             // A tag in it asks as in the flow owner's own message; the

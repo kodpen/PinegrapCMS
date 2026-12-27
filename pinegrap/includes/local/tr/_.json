@@ -2220,6 +2220,7 @@
     "{var:1} may not be asked in the channel of this task.": "Bu görevin kanalında {var:1} çağrılamaz.",
     "{var:1} may not be asked in the channel of this task. Somebody who manages the channel can allow it from the channel menu.": "Bu görevin kanalında {var:1} çağrılamaz. Kanalı yöneten biri kanal menüsünden izin verebilir.",
     "{var:1} may not be asked in this channel.": "Bu kanalda {var:1} çağrılamaz.",
+    "{var:1} may not be asked in {var:2}.": "{var:1}, {var:2} kanalında çağrılamaz.",
     "{var:1} may not open this customer": "{var:1} bu müşteriyi açamaz",
     "{var:1} may not read {var:2}: its application has no permission for these records.": "{var:1}, {var:2} kayıtlarını okuyamaz: uygulamasının bu kayıtlar için izni yok.",
     "{var:1} mean": "{var:1} ortalaması",
