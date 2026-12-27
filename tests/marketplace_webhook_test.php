@@ -518,7 +518,8 @@ function test_marketplace_webhook_key_is_new_for_every_registration()
 	pg_assert_contains('$key = pg_short_link_new_token();', $register);
 	pg_assert_true(strpos($register, "\$credentials['webhook_key'] = \$key;") !== false, 'the new key is stored');
 	pg_assert_same(1, substr_count($register, 'webhook_key'), 'the stored key is never read back');
-	pg_assert_contains("\$credentials = mp_webhook_dropped((array)\$account['credentials']);", $remove);
+	pg_assert_contains("\$credentials = mp_webhook_dropped((array)(mp_account(\$account_id) ?: \$account)['credentials']);", $remove,
+		'a save made while the marketplace was asked stays');
 
 	$old = webhook_test_account();
 	$new = webhook_test_account(array(), array('webhook_key' => 'a-n3w-k3y-fr0m-th3-n3xt-r3g1str4t10n-0f-32-byt3s'));
@@ -606,7 +607,7 @@ function test_marketplace_webhook_register_and_remove_run_one_at_a_time()
 		$lock = strpos($block, '$lock = mp_webhook_lock_name($account_id);');
 		$get = strpos($block, "GET_LOCK('\" . e(\$lock) . \"', 0)");
 		$reread = strpos($block, '$account = ');
-		$call = strpos($block, "mp_call(\$account['provider'], '" . $what . "_webhook'");
+		$call = strpos($block, "mp_settings_ask(\$account['provider'], '" . $what . "_webhook'");
 		$release = strrpos($block, "RELEASE_LOCK('\" . e(\$lock) . \"')");
 
 		pg_assert_true(($lock !== false) && ($get !== false) && ($lock < $get), $what . ': the lock is taken without waiting');
@@ -656,12 +657,12 @@ function test_marketplace_webhook_account_delete_removes_the_webhook_first()
 
 	$delete = substr($source, $start, $end - $start);
 
-	$remove = strpos($delete, "mp_call(\$account['provider'], 'remove_webhook', array(\$account))");
+	$remove = strpos($delete, "mp_settings_ask(\$account['provider'], 'remove_webhook', array(\$account))");
 	$refuse = strpos($delete, 'if (!$removed[\'ok\']) {');
-	$back = strpos($delete, "header('Location: ' . \$screen_url . '?account=' . \$account_id);");
+	$back = strpos($delete, "header('Location: ' . \$screen_url . '?account=' . \$account_id);", (int) $refuse);
 	$first_delete = strpos($delete, 'DELETE FROM');
 
-	pg_assert_true($remove !== false, 'the webhook is removed');
+	pg_assert_true(($remove !== false) && (strpos($delete, 'GET_LOCK(') < $remove), 'the webhook is removed, under the lock a registration holds');
 	pg_assert_true(($remove !== false) && ($first_delete !== false) && ($remove < $first_delete), 'before anything is deleted');
 	pg_assert_true(($refuse !== false) && ($back !== false) && ($refuse < $back) && ($back < $first_delete),
 		'a failed removal goes back to the account without deleting');
@@ -685,7 +686,7 @@ function test_marketplace_webhook_account_delete_can_leave_the_webhook_behind_wh
 	$refuse = strpos($delete, 'if (!$removed[\'ok\']) {');
 	$forced = strpos($delete, "if (!empty(\$_POST['webhook_force'])) {");
 	$logged = ($forced === false) ? false : strpos($delete, 'log_activity(', $forced);
-	$back = strpos($delete, "header('Location: ' . \$screen_url . '?account=' . \$account_id);");
+	$back = strpos($delete, "header('Location: ' . \$screen_url . '?account=' . \$account_id);", (int) $refuse);
 	$first_delete = strpos($delete, 'DELETE FROM');
 
 	pg_assert_true(($refuse !== false) && ($forced !== false) && ($refuse < $forced), 'the box is read only when the removal failed');

@@ -133,8 +133,16 @@ if ($action and !$command_line) {
         // that leads inside, gets the general answer below.
         if (!$url_check['ok'] && ($url_check['ip'] !== '')) {
             $liveform->mark_error('url', lang('That address is inside the network of this server, so it is not read. The import reads public websites only.'));
-        } elseif (check_if_url_exists($url) == false) {
-            $liveform->mark_error('url', lang('Sorry, we could not find a web page to start scanning at that URL. Please try a different URL.'));
+        } else {
+            // The browser's other requests do not wait for the other site.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+            $check_session = pg_session_release();
+            $url_exists = check_if_url_exists($url);
+            pg_session_reopen($check_session);
+
+            if ($url_exists == false) {
+                $liveform->mark_error('url', lang('Sorry, we could not find a web page to start scanning at that URL. Please try a different URL.'));
+            }
         }
     }
 
@@ -238,7 +246,7 @@ if ($action != 'import') {
             break;
     }
 
-    echo
+    $output_head =
         pg_page_shell([
             'title'=> lang('Import My Site'),
             'extra classes'=>'design',
@@ -253,6 +261,16 @@ if ($action != 'import') {
                     ' . $liveform->output_notices() . '
             <form id="import_design_form" action="' . h($_SERVER['PHP_SELF']) . '" method="' . $output_method .'">
                 ' . $output_fields;
+
+    // The scan reads one address after another; the browser's other requests
+    // do not wait for it. Let go before the first output, so the session can
+    // be opened again after it.
+    if ($action == 'scan') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+        $scan_session = pg_session_release();
+    }
+
+    echo $output_head;
 
     if ($action == 'scan') {
         // Force the web server to send output after every echo call
@@ -298,7 +316,10 @@ if ($action != 'import') {
 
         // Store the scan in the session under its id, with the address, the
         // tag and the folder name it showed, so that the Import of this form
-        // creates exactly that.
+        // creates exactly that. Added to what is stored now, as another tab
+        // may have finished a scan meanwhile.
+        pg_session_settle($scan_session);
+        pg_session_reopen($scan_session);
         $_SESSION['software']['design']['import_design']['scans'] = pg_site_import_scans_add(
             $_SESSION['software']['design']['import_design']['scans'] ?? array(),
             $scan_id,
