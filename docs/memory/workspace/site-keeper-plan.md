@@ -17,12 +17,15 @@ description: The Site keeper's plan (site_keeper_plan.php): what one duty's entr
 
 ## How is a tier 3 change named?
 - `product.update.price`: `ws_keeper_tier3_names()` walks the areas' kinds and the catalogue with the gate's own `ws_assist_change_tier()`, so there is no second list. The box has one switch for all of them; the plan compares by name.
-- Not offered: a field a person decides every time (`sale-flags-ask-a-person.md`), a submission's status, a field that holds an e-mail address, and a deletion (`ws_keeper_may_delete()`, the one line that says so).
+- Not offered: a field a person decides every time (`sale-flags-ask-a-person.md`), a submission's status and a field that holds an e-mail address.
+- Architect (2026-12-27): a deletion stands by name (`page.delete`) with its quoted words only for the site's own keeper (Pinegrap AI, a model assistant), and only of a kind that goes to the Recycle Bin; never for an outside agent, never for good. `ws_keeper_may_delete()` says so and is asked again at a run, as a site may lose its bin.
+- A kind that joins the lists later is in no older permission.
 
 ## How is the answer checked?
 - `ws_keeper_plan_check()`: "Applies", publishing and each tier 3 name stand only where the answer quotes words that are in the duty's text; else "Applies" becomes "Proposes" and the others go. It proves the words are there, not that they were read rightly: the card shows them (`because`).
 - A narrowing that cannot be kept whole would widen the area, so the area is only read. An outside address stays only where its host is in the duty's text.
 - `ws_keeper_never_topics()` lists what no permission holds. Notes are codes with what they are about, so each reader gets them in their own language.
+- An MCP tool is kept with the mark of its definition: one that changed or came later is outside (`ws_keeper_allows_tool()`).
 - `ws_keeper_plan_cut()` lowers a plan to what a person holds; who holds nothing gives nothing.
 
 ## How is a wake kept?

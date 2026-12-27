@@ -36,9 +36,8 @@ define('WS_KEEPER_WAKES_MAX', 3);
 define('WS_KEEPER_CANNOT_MAX', 5);
 define('WS_KEEPER_NOTES_MAX', 60);
 
-/** Tokens a run: the least counted, the most, and the guess when the assistant gives none. */
+/** Tokens a run: the least counted, and the guess when the assistant gives none (the most is the box's). */
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
-define('WS_KEEPER_RUN_TOKENS_MAX', 10000000);
 define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
 /** Runs a day an event is counted for when the assistant gives none, and the most. */
@@ -46,13 +45,25 @@ define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
 define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
 
 /**
- * May a keeper's permission hold a deletion? The one line that says so. Pure.
+ * May a keeper delete records of a kind, once the permission names it? Only
+ * the site's own keeper (Pinegrap AI, a model assistant), never an outside
+ * agent, and only what goes to the Recycle Bin: a deletion for good is
+ * refused for everybody. Asked again at a run, as a site may lose its bin.
  *
+ * @param string        $assistant ai, model:<id>, or an outside one
+ * @param string        $type
+ * @param callable|null $bin_of    ws_change_bin_of() by default
  * @return bool
  */
-function ws_keeper_may_delete()
+function ws_keeper_may_delete($assistant, $type, $bin_of = null)
 {
-    return false;
+    if (!preg_match('/^(ai|model:[1-9][0-9]*)$/', (string) $assistant)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+    return call_user_func($bin_of ?? 'ws_change_bin_of', (string) $type) === 'site';
 }
 
 /**
@@ -72,26 +83,21 @@ function ws_keeper_never_topics()
         'updates'  => lang('Software updates'),
         'backups'  => lang('Backups'),
         'sites'    => lang('Another site'),
-        'deletion' => lang('Deleting records'),
+        'deletion' => lang('A deletion for good, and any deletion by an outside agent'),
         'payments' => lang('Buying or paying outside the site'),
     );
 }
 
 /**
- * The topic of ws_keeper_never_topics() a kind of record or a change falls
- * under, '' for none. Pure.
+ * The topic of ws_keeper_never_topics() a kind of record falls under, '' for
+ * none. Pure.
  *
  * @param string $type
- * @param string $action
  * @return string
  */
-function ws_keeper_never_of($type, $action = '')
+function ws_keeper_never_of($type)
 {
     $kinds = array('user' => 'people', 'user_account' => 'people', 'setting' => 'settings');
-
-    if (((string) $action === 'delete') && !ws_keeper_may_delete()) {
-        return 'deletion';
-    }
 
     return $kinds[(string) $type] ?? '';
 }
@@ -102,13 +108,15 @@ function ws_keeper_never_of($type, $action = '')
  * "product.update.price", or "<kind>.<action>" where the whole action is
  * tier 3. Left out: what a person decides every time (ws_change_asks_fields(),
  * a submission's status), a field that holds an e-mail address, since a
- * keeper adds no recipient, and what no permission holds. Pure but for the
- * catalogue.
+ * keeper adds no recipient, what no permission holds, and a deletion that
+ * ws_keeper_may_delete() refuses. Pure but for the catalogue and the bin.
  *
- * @param array|null $types ws_change_types()
+ * @param string        $assistant
+ * @param array|null    $types  ws_change_types()
+ * @param callable|null $bin_of ws_change_bin_of() by default
  * @return array name => type, action, field, area, label
  */
-function ws_keeper_tier3_names($types = null)
+function ws_keeper_tier3_names($assistant, $types = null, $bin_of = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
 
@@ -117,23 +125,19 @@ function ws_keeper_tier3_names($types = null)
 
     foreach (ws_assist_area_rows() as $area => $row) {
         foreach ($row['ready'] ? $row['kinds'] : array() as $type => $actions) {
-            if (!isset($types[$type])) {
+            if (!isset($types[$type]) || (ws_keeper_never_of($type) !== '')) {
                 continue;
             }
 
             $kind = $types[$type];
 
-            if (ws_keeper_may_delete() && in_array('delete', (array) $kind['actions'], true)) {
+            if (in_array('delete', (array) $kind['actions'], true) && ws_keeper_may_delete($assistant, $type, $bin_of)) {
                 $actions[] = 'delete';
             }
 
             foreach ($actions as $action) {
-                if (ws_keeper_never_of($type, $action) !== '') {
-                    continue;
-                }
-
                 if (ws_assist_change_tier($type, $action, array(), $types) >= WS_TIER_IRREVERSIBLE) {
-                    $out[$type . '.' . $action] = array('type' => $type, 'action' => $action, 'field' => '', 'area' => $area, 'label' => (string) $kind['label']);
+                    $out[$type . '.' . $action] = array('type' => $type, 'action' => $action, 'field' => '', 'area' => $area, 'label' => (string) $kind['label'] . (($action === 'delete') ? ' · ' . lang('Delete') : ''));
                     continue;
                 }
 
@@ -256,7 +260,7 @@ function ws_keeper_duty($duty)
         'web_search' => (($duty['web_search'] ?? null) === true),
         'mcp'     => array(),
         'report'  => (($duty['report'] ?? '') === 'at_once') ? 'at_once' : 'summary',
-        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_KEEPER_RUN_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_RUN_TOKENS_GUESS)),
+        'tokens_run' => max(WS_KEEPER_RUN_TOKENS_MIN, min(WS_ASSIST_TOKENS_MAX, ws_scheduled_draft_int($duty['tokens_run'] ?? 0) ?: WS_KEEPER_RUN_TOKENS_GUESS)),
         'guess'      => (($duty['guess'] ?? true) !== false),
         'events_day' => max(1, min(WS_KEEPER_EVENTS_DAY_MAX, ws_scheduled_draft_int($duty['events_day'] ?? 0) ?: WS_KEEPER_EVENTS_DAY_GUESS)),
         'runs_day'   => max(0, ws_scheduled_draft_int($duty['runs_day'] ?? 0)),
@@ -351,7 +355,8 @@ function ws_keeper_plan($plan)
 }
 
 /**
- * The entry of a duty, null when the plan has none or leaves it out. Pure.
+ * The entry of a duty with the plan's assistant, null when the plan has none
+ * or leaves it out. Pure.
  *
  * @param array|null $plan ws_keeper_plan()
  * @param string     $key
@@ -361,7 +366,7 @@ function ws_keeper_plan_duty($plan, $key)
 {
     foreach ((array) ($plan['duties'] ?? array()) as $duty) {
         if (($duty['key'] === (string) $key) && $duty['can']) {
-            return $duty;
+            return $duty + array('assistant' => $plan['assistant']);
         }
     }
 
@@ -373,16 +378,17 @@ function ws_keeper_plan_duty($plan, $key)
  * kind in no area only when it is named under reads; a tier 3 field only by
  * its name, else the change is not allowed. Publishing, "Do not touch" and
  * narrowing are the gate's own lines (ws_assist_gate_answer()). Pure but for
- * the catalogue.
+ * the catalogue and the bin.
  *
  * @param array|null $duty   ws_keeper_plan_duty()
  * @param string     $type
  * @param string     $action read, or the change's action
  * @param string[]   $fields the names of the fields a change writes
  * @param array|null $types  ws_change_types()
+ * @param callable|null $bin_of ws_change_bin_of() by default
  * @return string off | read | propose | apply
  */
-function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = null)
+function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = null, $bin_of = null)
 {
     if (!is_array($duty) || empty($duty['can']) || (ws_keeper_never_of($type) !== '')) {
         return 'off';
@@ -392,7 +398,8 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
     $read = ($area === '') ? (in_array((string) $type, $duty['reads'], true) ? 'read' : 'off') : (isset($duty['areas'][$area]) ? 'read' : 'off');
     $changes = ws_assist_area_of($type, $action);
 
-    if (((string) $action === 'read') || ($read === 'off') || ($changes === '') || (ws_keeper_never_of($type, $action) !== '')) {
+    if (((string) $action === 'read') || ($read === 'off') || ($changes === '')
+        || (((string) $action === 'delete') && !ws_keeper_may_delete($duty['assistant'] ?? '', $type, $bin_of))) {
         return $read;
     }
 
@@ -413,6 +420,50 @@ function ws_keeper_allows($duty, $type, $action, $fields = array(), $types = nul
     }
 
     return (string) ($duty['areas'][$changes] ?? 'off');
+}
+
+/**
+ * Does an entry allow a tool of an MCP server as the server describes it now?
+ * A tool that came later, or whose definition changed since a person allowed
+ * it, is outside the permission. Pure.
+ *
+ * @param array|null $duty      ws_keeper_plan_duty()
+ * @param int        $server_id
+ * @param array      $tool      its definition (ws_mcp_tools())
+ * @return bool
+ */
+function ws_keeper_allows_tool($duty, $server_id, $tool)
+{
+    foreach ((array) ($duty['mcp'] ?? array()) as $server) {
+        if ($server['id'] === (int) $server_id) {
+            return hash_equals((string) ($server['tools'][(string) ($tool['name'] ?? '')] ?? ''), ws_keeper_tool_hash($tool));
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The mark of an MCP tool's definition, whatever the order of its keys. Pure.
+ *
+ * @param array $tool ws_mcp_tools()
+ * @return string
+ */
+function ws_keeper_tool_hash($tool)
+{
+    $sort = function ($value) use (&$sort) {
+        if (is_array($value)) {
+            $value = array_map($sort, $value);
+
+            if (array_keys($value) !== range(0, count($value) - 1)) {
+                ksort($value);
+            }
+        }
+
+        return $value;
+    };
+
+    return hash('sha256', (string) json_encode($sort((array) $tool), JSON_PARTIAL_OUTPUT_ON_ERROR));
 }
 
 /**
@@ -640,7 +691,11 @@ function ws_keeper_duty_check($entry, $text, $lists)
         $name = ws_scheduled_draft_line(is_array($given) ? ($given['name'] ?? '') : $given, 120);
         $words = is_array($given) ? ($given['words'] ?? '') : '';
         $parts = explode('.', $name);
-        $never = ws_keeper_never_of($parts[0], $parts[1] ?? '');
+        $never = ws_keeper_never_of($parts[0]);
+
+        if (($never === '') && (($parts[1] ?? '') === 'delete') && !isset($lists['tier3'][$name])) {
+            $never = 'deletion';
+        }
 
         if ($never !== '') {
             $note('never', $never);
@@ -672,7 +727,7 @@ function ws_keeper_duty_check($entry, $text, $lists)
     }
 
     foreach ($many('wants') as $topic) {
-        if (is_string($topic) && isset(ws_keeper_never_topics()[$topic]) && (($topic !== 'deletion') || !ws_keeper_may_delete())) {
+        if (is_string($topic) && isset(ws_keeper_never_topics()[$topic])) {
             $note('never', $topic);
         }
     }
