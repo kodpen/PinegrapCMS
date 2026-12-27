@@ -845,16 +845,15 @@ function ws_assist_diff_html($data)
 
         foreach ($data['tabs'] as $index => $tab) {
             $id = 'ws-diff-pane-' . (int) $data['change_id'] . '-' . $index;
+            $pictures = $data['pictures'][$tab['name']] ?? null;
             $tabs .= '<button type="button" class="pg-seg-item" role="tab" data-ws-diff="tab" aria-controls="' . h($id) . '" aria-selected="' . ($index ? 'false' : 'true') . '"' . ($index ? ' tabindex="-1"' : '') . '>'
-                . h($tab['label']) . ' <span class="pg-seg-count">' . h(isset($tab['counted']) ? $tab['counted'] : (string) (int) $tab['count']) . '</span></button>';
+                . h($tab['label']) . ' <span class="pg-seg-count">' . h($pictures ? (string) count(array_filter(array_column($pictures['to'], 'new'))) : (isset($tab['counted']) ? $tab['counted'] : (string) (int) $tab['count'])) . '</span></button>';
 
             // A language of a translation: its texts, folded (assist_translation.php).
             if (isset($tab['texts'])) {
                 $panes .= ws_assist_tr_pane_html($tab, $id, $index > 0);
                 continue;
             }
-
-            $pictures = $data['pictures'][$tab['name']] ?? null;
 
             // Pictures stand as pictures, old beside new.
             if ($pictures !== null) {
