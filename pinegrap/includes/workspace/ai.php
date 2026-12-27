@@ -2313,6 +2313,13 @@ function ws_ai_step($row)
         // A stop for a permission of the application is kept for the card
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
+
+        // A page of a search that may be cut (bulk_reach.php).
+        if ($name === 'search_records') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+            ws_bulk_page_seen($state, (array) $call['args'], $result);
+        }
+
         $held = $held || ws_ai_holds_answer($name, $result);
         $unseen = $unseen || !empty($result['card']);
 
@@ -4509,7 +4516,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
     $bulk = array();
 
     foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows', 'filter', 'fields', 'from') as $key) {
-        if (isset($args[$key]) && ($args[$key] !== '')) {
+        // An empty value of a set empties the field; any other is left out.
+        if (isset($args[$key]) && (($args[$key] !== '') || (($key === 'value') && in_array($args['operation'] ?? '', array('', 'set'), true)))) {
             $bulk[$key] = $args[$key];
         }
     }
@@ -4562,6 +4570,18 @@ function ws_ai_propose_bulk($row, &$state, $args)
         return array('error' => $unsaid);
     }
 
+    // The ids of a search that was cut are not all that match (bulk_reach.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    $page = $asker ? ws_bulk_page_check($asker, $state, $bulk, $args['only_these'] ?? false) : array('error' => '', 'of' => 0);
+
+    if ($page['error'] !== '') {
+        return array('error' => $page['error']);
+    }
+
+    if ($page['of'] > 0) {
+        $bulk['of'] = $page['of'];
+    }
+
     $checked = $asker ? ws_bulk_input($asker, $bulk) : array('ok' => false, 'error' => 'The person who asked is no longer a member of the workspace.');
 
     if (!$checked['ok']) {
@@ -4600,10 +4620,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
+    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
-            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
+            : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
     ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
 }
 
@@ -6657,8 +6677,9 @@ function ws_ai_tools($row)
                 'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
                 'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
                 'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
-                'search'      => array('type' => 'string', 'description' => 'For scope search: a word of the name.'),
+                'search'      => array('type' => 'string', 'description' => 'For scope search: a word.'),
                 'ids'         => array('type' => 'string', 'description' => 'For scope ids: record ids separated by commas.'),
+                'only_these'  => array('type' => 'boolean', 'description' => 'With ids that are a page of a cut search: the person meant these alone.'),
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
                 'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),

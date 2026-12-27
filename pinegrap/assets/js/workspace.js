@@ -24679,7 +24679,8 @@
                     account.appendChild(off);
                     card.appendChild(account);
                 } else if (change.status === 'applied') {
-                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided)) + ' ');
+                    var done = el('div', 'ws-draft-done', (change.said ? change.said : change.by_agent ? t('change_applied_agent', change.proposer, change.decided) : t(change.action === 'draft' ? (change.flow_id ? 'sa_draft_flowed' : 'sa_draft_saved') : 'change_applied', change.decided_by, change.decided))
+                        + ((change.bulk && change.bulk.progress && change.bulk.progress.outcome) ? ' · ' + change.bulk.progress.outcome : '') + ' ');
 
                     if (change.flow_id) {
                         var flow = el('a', '', t('sa_draft_flow_see'));

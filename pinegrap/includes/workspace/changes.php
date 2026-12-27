@@ -1185,18 +1185,14 @@ function ws_change_fields_for($type, $action)
         return array();
     }
 
-    // Only the text of an e-mail is taken: its address is not an assistant's.
+    // Only the text of a quote's or an invoice's e-mail is taken: its address
+    // is not an assistant's.
     if ($action === 'email') {
         return array_diff_key($type['email'] ?? array(), array('to' => 1));
     }
 
     if (in_array($action, array('waybill', 'label'), true)) {
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
-    }
-
-    // An invoice is e-mailed to its own address: only the text is taken.
-    if ($action === 'email') {
-        return array_diff_key($type['email'] ?? array(), array('to' => 1));
     }
 
     // An order marked as shipped, a submission answered or tied to a contact

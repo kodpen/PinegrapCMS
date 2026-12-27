@@ -5104,6 +5104,8 @@
     "nothing to add": "eklenecek bir şey yok",
     "nothing to clear": "temizlenecek bir şey yok",
     "nothing to look at": "bakılacak bir şey yok",
+    "nothing was changed": "hiçbir şey değişmedi",
+    "nothing was made": "hiçbir şey oluşturulmadı",
     "notice": "duyuru",
     "notice, disruption, delay, cancelled, weather, wind, timetable change, port works, announcement": "duyuru, aksama, gecikme, iptal, hava, rüzgâr, sefer saati değişikliği, liman çalışması, bildiri",
     "notices": "duyurular",
