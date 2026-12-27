@@ -33,6 +33,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
+require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 
 // Page types that may appear in the site map. The same list the page screen
 // applies; a type outside it is refused rather than quietly written as zero,
@@ -307,6 +308,22 @@ function api_pages_list($params) {
 
 	}
 
+	if (isset($params['recycled'])) {
+
+		$bin = function_exists('pg_recycle_bin_folder_ids') ? array_map('intval', pg_recycle_bin_folder_ids()) : array();
+
+		if ($bin) {
+
+			$where[] = "page.page_folder " . ($params['recycled'] ? '' : 'NOT ') . "IN (" . implode(',', $bin) . ")";
+
+		} elseif ($params['recycled']) {
+
+			$where[] = '1 = 0';
+
+		}
+
+	}
+
 	// Only the pages that carry a score below the given number. A client that
 	// is working through a site fixes the worst first, and asking for that
 	// here costs nothing extra.
@@ -322,18 +339,14 @@ function api_pages_list($params) {
 	// nor go missing across a page boundary.
 	$cursor_clause = '';
 
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
+	// sort=newest walks the last change and id the other way (list_order.php).
+	$descending = api_list_descending($params);
 
-		$cursor = api_cursor_decode($params['cursor']);
+	$cursor = api_list_cursor($params, $descending);
 
-		if ($cursor === null) {
+	if ($cursor !== null) {
 
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$cursor_clause = "(page.page_timestamp > '" . $cursor['v'] . "'
-			OR (page.page_timestamp = '" . $cursor['v'] . "' AND page.page_id > '" . $cursor['i'] . "'))";
+		$cursor_clause = api_list_keyset_sql('page.page_timestamp', 'page.page_id', $cursor, $descending);
 
 	}
 
@@ -350,7 +363,7 @@ function api_pages_list($params) {
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
 	$rows = api_rows(api_page_select() . $where_sql . "
-		ORDER BY page.page_timestamp ASC, page.page_id ASC
+		ORDER BY " . api_list_order_sql('page.page_timestamp', 'page.page_id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -367,7 +380,7 @@ function api_pages_list($params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_cursor_encode($last['page_timestamp'], $last['page_id']);
+		$next_cursor = api_list_cursor_encode($last['page_timestamp'], $last['page_id'], $descending);
 
 	}
 

@@ -9,6 +9,9 @@ description: Pinegrap AI's read_site (parity PP3a): store and content lists and 
 - Lists read 20 rows, at most 50 (`WS_AI_READS_LIMIT`, `_MAX`); routes that list everything at once take no limit (`ws_ai_reads_unpaged()`). The cursor comes back as `has_more` and `next_cursor`. A page too long for one tool answer is read again with the rows that fit, so the cursor goes on after the last row told; a list without pages says in `not_shown` how many rows it leaves out (`ws_ai_reads_run_fit()`, read_module too).
 - In the tool group `site` (`ws_ai_reads_group()`), loaded by its words or `load_tools`, so the first step stays small.
 
+## In which order do the rows come?
+- The newest first, said in the answer: [[workspace-ai-read-site-order]].
+
 ## Which orders does a list read?
 - As the panel's Orders list opens, and the answer says what that leaves out: [[workspace-ai-read-site-orders]].
 
