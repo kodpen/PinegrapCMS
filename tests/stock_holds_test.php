@@ -273,8 +273,8 @@ function test_stock_holds_submit_places_before_payment()
 	pg_assert_same(1, substr_count($submit, 'pg_stock_hold_place('), 'placed once');
 
 	$refused = stock_holds_test_between($submit, '$stock_hold = pg_stock_hold_place(', "header('Location: ");
-	pg_assert_contains("if (\$stock_hold['placed']) {\n            return true;", $refused, 'what is there is held');
-	pg_assert_contains('if (!pg_order_stock_hold_check($stock_hold_order_id, $liveform)) {', $refused, 'not enough is refused');
+	pg_assert_contains("if (\$stock_hold['placed']) {\n            return \$stock_hold;", $refused, 'what is there is held');
+	pg_assert_contains("if (!\$stock_hold['placed']) {", $refused, 'not enough is refused');
 	pg_assert_contains('check_inventory($liveform);', $refused, 'the check cuts or removes the line');
 	pg_assert_contains('$liveform->check_form_notices() == FALSE', $refused, 'a lock not got still gives a notice');
 

@@ -96,13 +96,13 @@ function test_submit_steps_the_minimum_the_offers_and_the_stock()
 {
 	$steps = _submit_steps_run(false)['steps'];
 	$expected = array(
-		'minimum met' => array(null, array('minimum'), array(), 0),
-		'under it'    => array(null, array('minimum', 'logged'), array('minimum_order'), 0),
-		'uses fine'   => array(null, array('offers', 'customer'), array(), 0),
-		'offer gone'  => array(null, array('offers', 'customer'), array('customer_quantity_0'), 1),
-		'both busy'   => array(null, array('offers', 'customer'), array('customer_quantity'), 1),
-		'held'        => array(true, array('hold'), array(), 0),
-		'not held'    => array(false, array('hold', 'stock', 'priced', 'offers applied', 'logged'), array(), 1),
+		'minimum met' => array(array('ok' => true, 'asked' => 100), array('minimum'), array(), 0),
+		'under it'    => array(array('ok' => false, 'message' => 'm', 'minimum' => 5, 'asked' => 100), array('minimum', 'logged'), array('minimum_order'), 0),
+		'uses fine'   => array(array('ok', array('over' => array(), 'state' => 'ok')), array('offers', 'customer'), array(), 0),
+		'offer gone'  => array(array('changed', array('over' => array(array('sentence' => 's')), 'state' => 'ok')), array('offers', 'customer'), array('customer_quantity_0'), 1),
+		'both busy'   => array(array('busy', array('over' => array(), 'state' => 'busy')), array('offers', 'customer'), array('customer_quantity'), 1),
+		'held'        => array(array('placed' => true), array('hold'), array(), 0),
+		'not held'    => array(array('placed' => false, 'product_id' => 3), array('hold', 'stock', 'priced', 'offers applied', 'logged'), array(), 1),
 	);
 
 	foreach ($expected as $case => $answer) {
@@ -130,4 +130,103 @@ function test_submit_steps_stand_where_the_submit_needs_them()
 		pg_assert_same(0, preg_match('/\bheader\(|\bgo\(|\$_(GET|POST|REQUEST|COOKIE)\b/', $code), $module);
 		pg_assert_same(1, substr_count($code, 'exit'), $module . ': the gate alone');
 	}
+}
+
+/**
+ * The variables submit_order() writes itself until the payment starts, those
+ * of its closures left out.
+ */
+function _submit_steps_names()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$source = substr($source, 0, (int) strpos($source, '// An order that charges nothing, today or later'));
+	$tokens = array_values(array_filter(token_get_all($source), function ($token) { return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true); }));
+	$names = array();
+	$closure = 0;
+	$depth = 0;
+	$list = false;
+
+	foreach ($tokens as $at => $token) {
+		$text = is_array($token) ? $token[1] : $token;
+		$open = ($text === '{') || (is_array($token) && in_array($token[0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true));
+
+		if ($open) {
+			$depth++;
+			$closure = (($closure === 0) && ($depth > 1) && _submit_steps_opens_closure($tokens, $at)) ? $depth : $closure;
+		} elseif ($text === '}') {
+			$closure = ($closure === $depth) ? 0 : $closure;
+			$depth--;
+		} elseif ($text === 'list') {
+			$list = true;
+		} elseif ($list && ($text === ')')) {
+			$list = false;
+		} elseif (is_array($token) && ($token[0] === T_VARIABLE) && ($closure === 0) && ($text !== '$_SESSION')
+			&& ($list || ($tokens[$at + 1] === '=') || (is_array($tokens[$at - 1]) && in_array($tokens[$at - 1][0], array(T_AS, T_DOUBLE_ARROW), true) && ($tokens[$at + 1] !== '[') && _submit_steps_in_foreach($tokens, $at)))) {
+			$names[substr($text, 1)] = true;
+		}
+	}
+
+	return array_keys($names);
+}
+
+function _submit_steps_opens_closure($tokens, $at)
+{
+	while (!in_array($tokens[--$at], array(';', '}', '{'), true)) {
+		if (is_array($tokens[$at]) && ($tokens[$at][0] === T_FUNCTION)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+function _submit_steps_in_foreach($tokens, $at)
+{
+	while (!in_array($tokens[--$at], array(';', '}', '{'), true)) {
+		if (is_array($tokens[$at]) && ($tokens[$at][0] === T_FOREACH)) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// A page's own pre-save and post-save code runs inside submit_order() and reads
+// its variables; one that is gone reads as empty there, without an error. A
+// move out of the function hands the name back, or lists it here with the reason.
+function test_submit_steps_a_pages_own_code_finds_its_variables()
+{
+	$kept = array(
+		'type_value', 'page_id', 'payment_blik_code', 'posted_page_id', 'settings_page_id', 'liveform', 'ghost', 'payment_return_method', 'go_to_step',
+		'query', 'ask_shipping_again', 'shipping_changes', 'incomplete_recipient_id', 'billing_complete', 'user_id', 'contact_id', 'contact_made_here',
+		'return_customer', 'result', 'row', 'gift_card_balance', 'credit_balance', 'applied_gift_cards', 'gift_card_plural_suffix', 'key', 'card_rate',
+		'applied_gift_card', 'gift_card', 'balance', 'error_message', 'custom_field_1_label', 'custom_field_1_required', 'custom_field_2_label',
+		'custom_field_2_required', 'form', 'opt_in', 'tax_exempt', 'vat_id_shown', 'vat_notices', 'address_verified', 'opt_in_written', 'billing_salutation',
+		'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state',
+		'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2',
+		'po_number', 'offline_payment_allowed', 'reference_code', 'order_affiliate_code', 'special_offer_code', 'vat_notice', 'include_tax', 'products',
+		'nonrecurring_products', 'recurring_products', 'recurring_transaction', 'product', 'subtotal', 'tax', 'transaction_id', 'authorization_code',
+		'payment_status', 'payment_installment', 'installment_charge', 'commission', 'charged_lines', 'money_step', 'donation_items', 'quantity',
+		'total_price', 'total_tax', 'discount', 'original_tax', 'shipping_costs', 'shipping', 'settled', 'ship_to_id', 'ship_to_cost', 'total',
+		'gift_card_discount', 'total_without_surcharge', 'surcharge', 'nonrecurring_transaction', 'express_refusal', 'terms_page_name',
+		'offline_payment_always_allowed', 'auto_registration', 'pre_save_hook_code', 'post_save_hook_code', 'order_receipt_email',
+		'order_receipt_email_subject', 'order_receipt_email_format', 'order_receipt_email_header', 'order_receipt_email_footer',
+		'order_receipt_email_page_id', 'next_page_id', 'erp_on_account_requested', 'erp_on_account', 'payment_hosted_card_driver', 'message', 'known_payment_methods',
+		'posted_payment_method', 'matched_payment_method', 'known_payment_method', 'allowed_payment_methods', 'erp_on_account_refusal', 'later_start_driver',
+		'expiration_single', 'card_number', 'card_number_prefix4', 'card_number_prefix6', 'card_number_prefix2', 'card_number_length', 'card_type',
+		'valid_credit_card', 'checksum', 'location', 'digit', 'expiration_month', 'expiration_year', 'current_year', 'current_month', 'legal_type',
+		'legal_label', 'payment_returned', '_pg_inst_chosen', '_pg_inst_method', '_pg_skip_total_check', 'old_total', 'minimum_order', 'offer_use',
+		'customer_quantity', 'stock_hold', 'stock_hold_order_id', 'sms_code_posted', 'sms_code_kept', 'sms_code_refusal',
+	);
+	// Not kept: a loop's or a query's own names, which said nothing once it was
+	// over. They stand in order_checks.php and checkout_contact.php now.
+	$not_kept = array(
+		'sql_fax', 'sql_tax', 'sql_opt_in', 'contact_old_email', 'audit_before', 'product_description', 'tax_rule_notice', 'over_line_id', 'over_line_error',
+		'form_field_name', 'form_field_error', 'lines_in_order', 'required_product', 'free_line', 'index', 'over',
+	);
+	$names = _submit_steps_names();
+
+	pg_assert_same(array(), array_values(array_diff($kept, $names)), 'a name a page may read is gone');
+	pg_assert_same(array(), array_values(array_diff($names, $kept)), 'a new name: list it as kept');
+	pg_assert_same(array(), array_values(array_intersect($not_kept, $names)), 'back again: list it as kept');
 }

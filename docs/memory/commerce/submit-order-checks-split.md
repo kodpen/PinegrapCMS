@@ -8,10 +8,10 @@ module: order_checks, checkout_contact
 In this order, all in `includes/fn/order_checks.php`:
 - `pg_order_lines_check($order_id, $products, $liveform, $returned)`: lines of a product gone or off, a moved base currency, "Prices include tax" turned, quantity limits, a gift card line over its limit, stock, event places, product forms, required products, a free line alone in a shipment.
 - Then `submit_order()` itself compares the total with the one the page showed.
-- `pg_order_minimum_check($order_id, $liveform)`: the contact group's minimum order.
+- `pg_order_minimum_check($order_id, $liveform, $returned)`: the contact group's minimum order.
 - Then the page's pre-save code runs, so it finds what the checks above left.
 - `pg_order_uses_check($order_id, $liveform)`: the offers in use and a product's maximum per customer, under their locks until the request ends.
-- `pg_order_stock_hold_check($order_id, $liveform)`: the units are held; false when the order goes back.
+- `pg_order_stock_hold_check($order_id, $liveform)`: the units are held; `placed` false when the order goes back.
 
 ## How do they answer?
 - Through the liveform: an error or a notice sends the order back, as on the website. They redirect nowhere and read no page.
@@ -22,6 +22,11 @@ In `includes/fn/checkout_contact.php`, for `submit_order.php` and `express_order
 - `pg_checkout_contact_take()` finds the contact (the buyer's own, else the order's unless it is a user's, else a new one opted out), puts it in the Orders group and on the order.
 - `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents.
 - `billing_information.php` still has its own copy.
+
+## Which variables does a page's own code find in `submit_order()`?
+- Pre-save and post-save code is eval'd inside the function and reads its variables; one that is gone reads as empty, without an error. So a move out of it hands the figures back under their old names: `$minimum_order`, `$offer_use`, `$customer_quantity`, `$stock_hold`, `$opt_in_written`, and `$product`, the order's last line.
+- `test_submit_steps_a_pages_own_code_finds_its_variables` holds the list: kept names, and the loops' and queries' own names that were not kept. A name in neither is red.
+- `$query`, `$result` and `$row` hold whatever query ran last; no page can count on them.
 
 ## How do the tests read the submit in its order?
 - `pg_test_checkout_source()` (`tests/helpers/checkout_source.php`) writes the moved functions back in place of their calls; `submit_order_steps_test.php` holds the rows and the order of the checks.

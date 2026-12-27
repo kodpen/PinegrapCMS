@@ -80,7 +80,7 @@ function test_cart_product_changes_submit_weighs_the_offers_again()
 	pg_assert_contains('check_form_notices() == TRUE) && !pg_payment_is_return_mode(', $back, 'after a change, not on a payment\'s return');
 	pg_assert_true(strpos($back, 'update_order_item_prices();') !== false && strpos($back, 'update_order_item_prices();') < strpos($back, 'apply_offers_to_cart();'), 'the cart is priced, then the offers');
 
-	$hold = cart_product_changes_test_between('includes/fn/order_checks.php', "if (\$stock_hold['placed']) {", 'return false;');
+	$hold = cart_product_changes_test_between('includes/fn/order_checks.php', '$stock_hold = pg_stock_hold_place(', "\n}\n");
 	pg_assert_true(strpos($hold, 'apply_offers_to_cart();') > strpos($hold, 'check_inventory($liveform);'), 'also when the stock could not be held');
 }
 

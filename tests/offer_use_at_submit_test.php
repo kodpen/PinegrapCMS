@@ -91,7 +91,7 @@ function test_offer_use_at_submit_called_before_payment()
 	$errors = strpos($source, '// if an error or notice exists, then send user back to previous screen');
 	pg_assert_true($check !== false, 'submit_order() checks the offers');
 	pg_assert_true($check < $errors, 'before the errors send the shopper back');
-	pg_assert_contains("if (!\$payment_returned) {\n        pg_order_uses_check(", pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'not on a payment return');
+	pg_assert_contains("if (!\$payment_returned) {\n        list(\$offer_use, \$customer_quantity) = pg_order_uses_check(", pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'not on a payment return');
 	pg_assert_contains("\$payment_returned = pg_payment_is_return_mode(\$_GET['mode'] ?? '');", $source);
 }
 

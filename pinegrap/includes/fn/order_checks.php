@@ -193,9 +193,10 @@ function pg_order_lines_check($order_id, array $products, $liveform, $returned =
  *
  * @param int      $order_id
  * @param liveform $liveform
- * @return void
+ * @param bool     $returned  back from a payment: worked out and not refused
+ * @return array  pg_minimum_order_check()
  */
-function pg_order_minimum_check($order_id, $liveform)
+function pg_order_minimum_check($order_id, $liveform, $returned = false)
 {
     // A signed-in customer's contact groups may set a minimum order value
     // (includes/fn/minimum_order.php): the goods in the cart's minor units.
@@ -204,13 +205,15 @@ function pg_order_minimum_check($order_id, $liveform)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/minimum_order.php');
     $minimum_order = pg_minimum_order_check(pg_minimum_order_customer(), (int) round((float) get_order_subtotal()), 1.0);
 
-    if (!$minimum_order['ok']) {
+    if (!$minimum_order['ok'] && !$returned) {
         $liveform->mark_error('minimum_order', $minimum_order['message']);
         log_activity(pg_log_lang(array(
             'string' => 'Order (id: {var:1}) was not accepted because it is below the minimum order value of the customer\'s contact group ({var:2}).',
             'vars' => array($order_id, pg_order_log_money($minimum_order['minimum'])),
         )));
     }
+
+    return $minimum_order;
 }
 
 /**
@@ -219,7 +222,7 @@ function pg_order_minimum_check($order_id, $liveform)
  *
  * @param int      $order_id
  * @param liveform $liveform
- * @return void
+ * @return array  pg_order_offer_use_check(), pg_customer_quantity_check_order()
  */
 function pg_order_uses_check($order_id, $liveform)
 {
@@ -250,6 +253,8 @@ function pg_order_uses_check($order_id, $liveform)
     if ($customer_quantity['state'] == 'busy') {
         $liveform->mark_error('customer_quantity', lang('Another order of the same customer is being completed right now. Please submit the order again in a moment.'));
     }
+
+    return array($offer_use, $customer_quantity);
 }
 
 /**
@@ -258,14 +263,14 @@ function pg_order_uses_check($order_id, $liveform)
  *
  * @param int      $order_id
  * @param liveform $liveform
- * @return bool  whether the units are held
+ * @return array  pg_stock_hold_place(): placed, product_id
  */
 function pg_order_stock_hold_check($order_id, $liveform)
 {
     $stock_hold = pg_stock_hold_place($order_id);
 
     if ($stock_hold['placed']) {
-        return true;
+        return $stock_hold;
     }
 
     check_inventory($liveform);
@@ -281,5 +286,5 @@ function pg_order_stock_hold_check($order_id, $liveform)
         'vars' => array($order_id, (int) $stock_hold['product_id']),
     )));
 
-    return false;
+    return $stock_hold;
 }

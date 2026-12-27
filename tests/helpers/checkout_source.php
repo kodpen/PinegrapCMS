@@ -89,11 +89,11 @@ function pg_test_checkout_source($file)
 		+ pg_test_checkout_functions(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
 
 	foreach ($functions as $name => $function) {
-		$at = strpos($source, $name . '(');
-
-		if ($at === false) {
+		if (preg_match('/(?<!function )\b' . $name . '\(/', $source, $found, PREG_OFFSET_CAPTURE) !== 1) {
 			continue;
 		}
+
+		$at = $found[0][1];
 
 		$call = pg_test_checkout_arguments($source, $at + strlen($name));
 		$values = array();

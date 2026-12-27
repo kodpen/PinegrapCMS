@@ -112,7 +112,7 @@ function pg_checkout_contact_take($order_id, $user_id, $contact_id, $billing_who
  * @param bool       $ghost     a member of staff shops for somebody
  * @param liveform   $liveform
  * @param bool       $traced    whether the change is written to the audit trail here
- * @return void
+ * @return array|null  pg_checkout_opt_in(), null when the contact does not take the block
  */
 function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt_in, $ghost, $liveform, $traced)
 {
@@ -212,6 +212,8 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
         pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
             pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
                 (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
+
+        return $opt_in_written;
     } else {
         if ($liveform->field_in_session('tax_number')) {
             // The card is not updated from the billing block, but a card with no
@@ -229,4 +231,6 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
         pg_checkout_opt_in_alone($liveform, (int) $contact_id, $made, (int) $user_id, $traced);
     }
+
+    return null;
 }

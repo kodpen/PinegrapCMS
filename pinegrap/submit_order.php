@@ -220,11 +220,9 @@ function submit_order($type) {
 
     // The contact of the order, taken even when the submit is refused below.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_contact.php');
-    $contact_taken = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, false);
-    $contact_id = $contact_taken['contact_id'];
-    // Whether this submit made the contact (it then starts unsubscribed when
-    // the e-mail box was not drawn).
-    $contact_made_here = $contact_taken['made'];
+    // $contact_made_here: this submit made it, so it starts unsubscribed when the e-mail box was not
+    // drawn.
+    list('contact_id' => $contact_id, 'made' => $contact_made_here) = pg_checkout_contact_take((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $user_id, $contact_id, false);
 
     // A market's order is placed at the rate its lines were priced at; a
     // payment's return keeps the rate written before the buyer left.
@@ -673,7 +671,7 @@ function submit_order($type) {
                 pg_order_note_save($_SESSION['ecommerce']['order_id'] ?? 0, $liveform->get_field_value('notes'));
             }
 
-            pg_checkout_contact_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $opt_in, $ghost, $liveform, true);
+            $opt_in_written = pg_checkout_contact_write((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $contact_id, $user_id, $contact_made_here, $opt_in, $ghost, $liveform, true);
         }
         
         // even though we are not done with validating all fields, we have to close out of this condition,
@@ -1373,6 +1371,12 @@ function submit_order($type) {
     $payment_returned = pg_payment_is_return_mode($_GET['mode'] ?? '');
     pg_order_lines_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $products, $liveform, $payment_returned);
 
+    // A page's own code below reads variables of this function: those the checks work out keep
+    // their names here, and $product is the order's last line.
+    if (!$payment_returned) {
+        $product = $products[count($products) - 1];
+    }
+
     // If this is not a PayPal return and there is not already an error or notice and the total is
     // greater than the total that was last displayed to the user, then we need to show the correct
     // total to the user before the order is submitted, so add error.  We don't want to charge the
@@ -1434,9 +1438,7 @@ function submit_order($type) {
 
     }
 
-    if (!$payment_returned) {
-        pg_order_minimum_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
-    }
+    $minimum_order = pg_order_minimum_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform, $payment_returned);
 
     // If hooks are enabled and there is pre-save hook code, then run it.
     if ((defined('PHP_REGIONS') and PHP_REGIONS) && ($pre_save_hook_code != '')) {
@@ -1446,7 +1448,7 @@ function submit_order($type) {
     }
 
     if (!$payment_returned) {
-        pg_order_uses_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
+        list($offer_use, $customer_quantity) = pg_order_uses_check((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $liveform);
     }
 
     // A cash-on-delivery order is placed only with the code texted to its
@@ -1514,7 +1516,9 @@ function submit_order($type) {
     $stock_hold_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 
     if (!pg_payment_is_return_mode($_GET['mode'] ?? '')) {
-        if (!pg_order_stock_hold_check($stock_hold_order_id, $liveform)) {
+        $stock_hold = pg_order_stock_hold_check($stock_hold_order_id, $liveform);
+
+        if (!$stock_hold['placed']) {
             // The order was not placed: a right code it used stays good for
             // the submit after this one.
             if ($sms_code_refusal === '') {
