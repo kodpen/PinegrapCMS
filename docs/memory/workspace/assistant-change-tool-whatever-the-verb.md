@@ -25,7 +25,5 @@ description: Pinegrap AI is given propose_change whatever verb a request uses; h
 - The Studio, a flow's job, the daily digest and an MCP server's alias keep their own lists and are not sent back.
 
 ## How big is the change group?
-- About 54,800 characters a step with every gate open (2026-12-27; `workspace-ai-step-size.md` has the way of measuring), and it grows with every kind of record. The step without any group is about 19,100.
-- `propose_change` alone is 49,300, nearly all of it the list of kinds. The three largest: product 7,600, variant_set 3,700, product_new 2,900.
-- On dev with every module open `propose_change` is 81,816 characters; a call with the group reads 50,000 to 70,000 tokens, one without about 17,000 (#21873, 2026-12-27).
-- The tests' token figure scales by the size of the whole request, which grew from 75,600 to 161,900 characters since 2026-12-20, so it now says too little.
+- About 11,000 characters a step above a bare one, about 19,000 with a product's fields told; the test holds 20,000 (`assistant-change-kinds-on-demand.md`). With every kind told it was 54,800, on dev over 90,000 (#21873).
+- The tests' token figure scales by the size of the whole request, which grew from 75,600 to 161,900 characters since 2026-12-20: compare characters, not that figure.

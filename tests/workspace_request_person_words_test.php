@@ -135,7 +135,7 @@ function test_request_person_words_name_alone()
 		array('text' => 'evet (404 Log)'),
 	), 'text'), 'an earlier line by its own place');
 
-	foreach (array('ws_ai_briefing', 'ws_ai_groups_kept_of') as $function) {
+	foreach (array('ws_ai_briefing', 'ws_ai_lines_before') as $function) {
 		pg_assert_contains(($function === 'ws_ai_briefing') ? "\$message['asked_place']" : 'ws_talk_rows_words(', pg_test_function_source($function));
 	}
 }

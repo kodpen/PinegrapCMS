@@ -51,12 +51,15 @@ function ws_talk_context_sent($talk, $viewer, $turns)
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
     $state = array('request' => ws_talk_person_words($newest['words'], $newest['asked_on'] ?? ''), 'tools_loaded' => (array) ($state['tools_loaded'] ?? array()));
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
-    $state['groups_kept'] = ws_ai_groups_kept($state['request'], array_reverse(ws_talk_rows_words(array_slice($turns, 0, -1), 'words')));
+    $earlier = array_reverse(ws_talk_rows_words(array_slice($turns, 0, -1), 'words'));
+    $state['groups_kept'] = ws_ai_groups_kept($state['request'], $earlier);
     $state['groups_kept'] = array_merge($state['groups_kept'], ws_talk_screen_groups((string) ($newest['asked_on'] ?? '')));
 
-    $count = function () use ($row, $state) {
+    $count = function () use ($row, $state, $earlier) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
         $asker = ws_ai_viewer((int) $row['requested_by']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+        $row['change_kinds'] = $asker ? ws_ai_change_kinds_start($row, $asker, $state['request'], '', '', $earlier) : array();
         $tools = ws_assistant_window_tools(ws_ai_tools($row), ws_assistant_window_of($row));
 
         return array(
