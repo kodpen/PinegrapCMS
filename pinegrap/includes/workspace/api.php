@@ -3937,5 +3937,25 @@ function ws_api_routes()
     // (api_channel_notes.php), and an agent channel's share links
     // (api_share_links.php), and what is left of the day's AI tokens
     // (api_ai_allowance.php).
-    return array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes());
+    return ws_api_routes_for_request(array_merge($routes, ws_claude_api_routes(), ws_proposal_api_routes(), ws_assist_api_routes(), ws_wtable_api_routes(), ws_mail_api_routes(), ws_mail_draft_api_routes(), ws_saved_reply_api_routes(), ws_label_api_routes(), ws_task_field_api_routes(), ws_stage_api_routes(), ws_personal_plan_api_routes(), ws_note_group_api_routes(), ws_agent_api_routes(), ws_memory_api_routes(), ws_agent_request_api_routes(), ws_agent_instructions_api_routes(), ws_agent_door_api_routes(), ws_canvas_api_routes(), ws_page_api_routes(), ws_canvases_api_routes(), ws_person_card_api_routes(), ws_message_file_api_routes(), ws_office_file_api_routes(), ws_thread_close_api_routes(), ws_channel_access_api_routes(), ws_meeting_link_api_routes(), ws_call_api_routes(), ws_channel_note_api_routes(), ws_share_link_api_routes(), ws_ai_allowance_api_routes()));
+}
+
+/**
+ * The routes with the request a general read is made for as an optional
+ * parameter of every GET, for Claude's own key (ws_api_claude_reader()): not
+ * on the routes of a request itself, nor of an agent's own. Pure.
+ *
+ * @param array[] $routes
+ * @return array[]
+ */
+function ws_api_routes_for_request($routes)
+{
+    foreach ($routes as $index => $route) {
+        if (($route['method'] === 'GET') && !preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers)#', $route['path'])) {
+            $routes[$index]['params'][] = array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1,
+                'description' => 'Claude\'s own key only: the request this read is for. Without it public channels alone are read.');
+        }
+    }
+
+    return $routes;
 }

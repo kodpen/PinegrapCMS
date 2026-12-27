@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_API_FILE_CONTENT_MAX', 1048576);
 
 /**
- * The reader behind the current application: its owner.
+ * The reader behind the current application: its owner. A read by Claude's
+ * own key is one for the answer it writes (ws_api_claude_reader()).
  *
  * @return array
  */
@@ -45,7 +46,7 @@ function ws_api_viewer()
         api_fail(403, 'forbidden', lang('The owner of this application is not a member of the workspace.'));
     }
 
-    return $viewer;
+    return ws_api_claude_reader($viewer);
 }
 
 /**
@@ -8155,6 +8156,12 @@ function ws_api_task_seen_sql($viewer, $alias)
 
     $channel_ids = array_map('intval', array_keys(ws_timeline_channels($viewer)));
 
+    // An answer others read draws on a channel's tasks and on the one it is
+    // written on, as ws_can_see_task() says.
+    if (ws_viewer_answers_others($viewer)) {
+        return "(" . $alias . ".id = '" . (int) $viewer['answers_in']['task'] . "'" . ($channel_ids ? " OR " . $alias . ".channel_id IN (" . implode(',', $channel_ids) . ")" : '') . ")";
+    }
+
     if (!empty($channel_ids)) {
         $or[] = $alias . ".channel_id IN (" . implode(',', $channel_ids) . ")";
     }
@@ -9008,7 +9015,7 @@ function ws_api_note_or_404($viewer, $note_id)
  * Whether the current application reaches a note the owner may read: always,
  * except for the application Claude works through and a note that reached
  * the owner only through a channel Claude may not be asked in, a channel's
- * note of such a channel too (ws_note_claude_reach_of()).
+ * note of such a channel too (ws_note_assistant_reached()).
  *
  * @param array $viewer
  * @param array $note with access (ws_note_for())
@@ -9020,10 +9027,7 @@ function ws_api_note_reachable($viewer, $note)
         return true;
     }
 
-    $shares = (ws_note_channel_of($note) > 0) ? array()
-        : (array) db_items("SELECT user_id, channel_id FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
-
-    return ws_note_claude_reach_of((int) $viewer['id'], $note, $shares, function ($channel_id) use ($viewer) {
+    return ws_note_assistant_reached($viewer, $note, function ($channel_id) use ($viewer) {
         $channel = ws_channel($channel_id);
 
         return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
@@ -9218,6 +9222,16 @@ function ws_api_notes_list($params)
     ));
 
     $out = array();
+
+    // What an answer others read may draw on, and no count of the rest.
+    $others = ws_viewer_answers_others($viewer);
+
+    if ($others) {
+        $page['total'] = null;
+        $page['rows'] = array_values(array_filter($page['rows'], function ($note) use ($viewer) {
+            return ws_api_note_reachable($viewer, array_intersect_key((array) ws_note((int) $note['id']), array('owner_channel_id' => 1)) + $note);
+        }));
+    }
 
     foreach (ws_note_places_add($viewer, $page['rows']) as $note) {
         $out[] = ws_api_note_present($viewer, $note);

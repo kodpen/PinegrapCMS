@@ -1216,7 +1216,8 @@ function ws_search_ai_task_reached($asker, $task)
         return false;
     }
 
-    if (((int) ($task['channel_id'] ?? 0) <= 0) || ((int) $task['id'] === (int) ($asker['answers_in']['task'] ?? 0))) {
+    // Claude's own channel gate is asked by ws_can_see_task().
+    if (((int) ($task['channel_id'] ?? 0) <= 0) || !empty($asker['answers_in']['claude']) || ((int) $task['id'] === (int) ($asker['answers_in']['task'] ?? 0))) {
         return true;
     }
 

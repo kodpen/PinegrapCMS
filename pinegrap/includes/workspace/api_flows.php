@@ -1608,7 +1608,12 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes()),
+    $choices = ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes());
+    $choices['channels'] = array_values(array_filter($choices['channels'], function ($channel) use ($viewer) {
+        return ws_answer_tells_of($viewer, (int) $channel['id']);
+    }));
+
+    api_ok(ws_flow_choices_part($choices,
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 

@@ -101,6 +101,13 @@ function ws_channels_for($viewer, $archived = false, $unread_cap = 0)
         AND (c.kind = 'public' OR m.user_id IS NOT NULL) AND c.kind NOT IN ('thread', 'mailbox', 'direct', 'assistant')
         ORDER BY " . ($ordered ? "(m.pinned = 1) DESC, (COALESCE(m.sort, 0) = 0), m.sort, " : '') . "c.name");
 
+    // As ws_can_read_channel(), for the reader of an answer.
+    if (isset($viewer['answers_in'])) {
+        $rows = array_values(array_filter($rows, function ($row) use ($viewer) {
+            return ws_answer_draws_on($viewer['answers_in'], $row);
+        }));
+    }
+
     // Unread messages and unread mentions for every joined channel, two
     // grouped reads however many channels there are; with a cap, one read
     // per WS_UNREAD_CAPPED_CHUNK channels.

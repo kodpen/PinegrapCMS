@@ -76,7 +76,7 @@ function test_workspace_assistant_disabled_reader_channel()
 			array("id" => 2, "requested_by" => 8, "status" => "queued"),
 			array("id" => 3, "requested_by" => 7, "status" => "queued")); }
 		function ws_app_reads_channel($viewer, $channel) { return !empty($viewer["member"]) && ($viewer["id"] !== 7); }
-		$asker = ws_claude_channel_asker(array("id" => 30));
+		$asker = ws_claude_channel_asker(array("id" => 30), 0);
 		echo json_encode(array("asker" => $asker ? $asker["id"] : null));';
 
 	foreach (array(array(array(), 9, 'all enabled: the first request\'s asker'), array(array(9), 8, 'a disabled asker: the next request\'s asker'), array(array(9, 8), null, 'nobody left: null')) as $case) {
@@ -112,9 +112,10 @@ function test_workspace_assistant_disabled_reader_task_of_a_run()
 // The kinds of change and the records of a request are its asker's.
 function test_workspace_assistant_disabled_reader_request()
 {
-	$script = 'function lang($text) { return $text; }
+	$script = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+		function lang($text) { return $text; }
 		function api_fail_not_found($what) { echo json_encode(array("asker" => 0, "missing" => $what)); exit(0); }
-		$asker = ws_api_claude_asker(array("requested_by" => 9));
+		$asker = ws_api_claude_asker(array("id" => 0, "requested_by" => 9));
 		echo json_encode(array("asker" => $asker["id"], "missing" => ""));';
 
 	foreach (array(array(array(), array('asker' => 9, 'missing' => '')), array(array(9), array('asker' => 0, 'missing' => 'Request'))) as $case) {

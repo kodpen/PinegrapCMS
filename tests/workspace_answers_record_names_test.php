@@ -289,7 +289,11 @@ function test_workspace_answers_record_names_request()
 	$run = workspace_answers_record_names_test_run(true);
 
 	pg_assert_same('Aboutpage', $run['person']['requests'][1]['design']['page_name'], 'a person');
-	pg_assert_same($run['person']['requests'], $run['wide']['requests'], 'with the scopes, as a person');
+	$wide = $run['wide']['requests'];
+	pg_assert_same(array_diff_key($run['person']['requests'], array(2 => 0)), array_diff_key($wide, array(2 => 0)), 'with the scopes, as a person');
+	pg_assert_same($run['person']['requests'][2]['channel'], $wide[2]['channel']);
+	pg_assert_same(false, strpos($wide[2]['message']['text'], 'Moveplan'), 'the queue holds requests of several places: a tag there is named as everybody may read it');
+	pg_assert_contains('Aboutpage', $wide[2]['message']['text']);
 
 	$design = $run['narrow']['requests'][1]['design'];
 	pg_assert_same('', $design['page_name'], 'the name is given empty');
