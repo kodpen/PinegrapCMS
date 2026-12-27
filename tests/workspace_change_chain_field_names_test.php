@@ -145,6 +145,7 @@ function ws_api_proposal_scopes($sent) { }
 function ws_assist_api_targets_stop($job, $sent) { }
 function ws_assist_api_error_said($job, $sent, $error) { return $error; }
 function ws_assist_api_write_answer($answer) { throw new the_gate(); }
+function ws_keeper_outside_is($job) { return false; }
 function ws_assist_gate() { return "propose"; }
 function ws_contact_values_refusal($row, $text, $sent) { return $text; }
 take("api_proposals", array("ws_api_proposal_sent"));

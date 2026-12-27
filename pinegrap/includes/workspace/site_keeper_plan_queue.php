@@ -120,8 +120,10 @@ function ws_keeper_question_ask($viewer, $assistant, $duties, $report_to, $chann
     }
 
     $state = json_encode(array('keeper_plan' => array('duties' => $duties, 'report_to' => array_values((array) $report_to), 'channel' => (int) $channel)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $written = db_q("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, ai_state, created_at) VALUES (0, 0, ?, 'queued', ?, ?, ?)",
-        array((int) $viewer['id'], (string) $assistant, $state, (int) $now));
+    list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
+
+    $written = db("INSERT INTO ws_ai_requests (channel_id, message_id, requested_by, status, agent, ai_state, created_at" . $pv_column . ")
+        VALUES (0, 0, '" . (int) $viewer['id'] . "', 'queued', '" . e((string) $assistant) . "', '" . e($state) . "', '" . (int) $now . "'" . $pv_value . ")");
     $id = $written ? (int) mysqli_insert_id(db::$con) : 0;
     $agent = ws_assist_agent_row($assistant);
 
