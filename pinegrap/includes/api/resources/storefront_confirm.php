@@ -20,6 +20,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(__FILE__) . '/storefront_checkout_pay.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_checks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_placing.php');
 
