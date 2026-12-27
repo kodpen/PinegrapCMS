@@ -662,7 +662,8 @@ function pg_user_ws_load()
  * sign-in and name it by its id: its application keys (left without an
  * owner, as "Owner unavailable" already shows them), its calendar address
  * and its browsers' notifications; and those that take the Workspace rows
- * only it had: its profile, its inbox, what it read, hid, chose and is
+ * only it had: its profile, its assistant memory, its inbox, what it read,
+ * hid, chose and is
  * reminded of, its place in departments, what was shared with it and the
  * holiday calendars it subscribed to, and what it allowed an assistant for
  * good, for itself, a channel or the site. None of them outlives the account.
@@ -679,7 +680,7 @@ function pg_user_doors_close_queries($user_id)
     );
 
     foreach (array('ws_calendar_feeds', 'push_subscriptions', 'push_queue', 'ws_inbox', 'ws_mail_reads', 'ws_mail_reminders', 'ws_message_hides',
-        'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles', 'ws_time_rates') as $table) {
+        'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_channel_memory', 'ws_department_members', 'ws_holiday_feeds', 'ws_profiles', 'ws_time_rates') as $table) {
         $queries[$table] = "DELETE FROM " . $table . " WHERE user_id = '" . $id . "'";
     }
 
@@ -705,8 +706,8 @@ function pg_user_doors_close($user_id)
     }
 
     foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
-        // Holiday calendars were the site's alone before they had a person.
-        if (pg_schema_has($table) && (($table !== 'ws_holiday_feeds') || pg_schema_has($table, 'user_id'))) {
+        // Holiday calendars and the memory had no person at first.
+        if (pg_schema_has($table) && (!in_array($table, array('ws_holiday_feeds', 'ws_channel_memory'), true) || pg_schema_has($table, 'user_id'))) {
             db($query);
         }
     }

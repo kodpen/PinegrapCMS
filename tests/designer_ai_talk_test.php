@@ -7,7 +7,7 @@
  * asked in the tab is a line of the talk and stays a request from the
  * editor, the tab lists only the talk's person and its assistant, a line
  * asked on the page is its card, lines asked elsewhere fold under their
- * place, the mark of a New conversation, and the Context row's figures.
+ * place, and the Context row's figures.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -55,7 +55,7 @@ function test_designer_ai_talk_agent_and_place()
 
 // The lines as the tab draws them: another person's line is never listed,
 // a line of the page with a request is its card, its answer is the card's,
-// a line elsewhere is plain, the mark is a system line after a kept version.
+// a line elsewhere is plain.
 function test_designer_ai_talk_lines()
 {
 	$rows = array(
@@ -67,15 +67,14 @@ function test_designer_ai_talk_lines()
 		designer_ai_talk_test_row(15, 'app', 50, 'studio:7'),
 		designer_ai_talk_test_row(16, 'user', 3, 'studio:8'),
 	);
-	$lines = pg_design_ai_tab_lines($rows, 3, 'studio:7', 11, array(14 => 90, 16 => 91), array(15), array(12));
+	$lines = pg_design_ai_tab_lines($rows, 3, 'studio:7', array(14 => 90, 16 => 91), array(15));
 	$ids = array_map(function ($line) {
 		return $line['id'];
 	}, $lines);
 
 	pg_assert_same(array(10, 11, 12, 14, 16), $ids, 'another person\'s line and the card\'s answer are left out');
-	pg_assert_true($lines[0]['past'] && !$lines[0]['here'], 'before the New conversation: past, never here');
+	pg_assert_false($lines[0]['here'], 'asked elsewhere');
 	pg_assert_same('ai', $lines[1]['from'], 'the assistant\'s line');
-	pg_assert_true($lines[2]['mark'], 'the system line after the kept version is the mark');
 	pg_assert_same('note', $lines[2]['from']);
 	pg_assert_same(90, $lines[3]['request'], 'asked on the page: its card');
 	pg_assert_true($lines[3]['here']);
@@ -85,27 +84,24 @@ function test_designer_ai_talk_lines()
 
 // In Node: the page's lines are cards under their place line, a run asked
 // elsewhere folds with its count, a line with no place stays in the run, a
-// card no line names comes last, the previous conversation is drawn flat.
+// card no line names comes last.
 function test_designer_ai_talk_js_rows()
 {
 	$res = designer_ai_earlier_test_node('var here = { id: 9, here: "studio:7", here_label: "Studio · Home" };'
-		. ' var lines = [{ id: 1, mark: true, at: 5 },'
+		. ' var lines = ['
 		. ' { id: 2, place: "panel:orders.php", label: "Orders" }, { id: 3, place: "panel:orders.php", label: "Orders" }, { id: 4, place: "", label: "" },'
 		. ' { id: 5, here: true, place: "studio:7", label: "Studio · Home", request: 70 },'
 		. ' { id: 7, place: "studio:8", label: "Studio · Shop" }];'
 		. ' var reqs = [{ id: 72, talk_id: 9, message_id: 9 }, { id: 71, talk_id: 2, message_id: 3 }, { id: 70, talk_id: 9, message_id: 5 }];'
-		. ' var rows = L.talk(lines, reqs, here, false);'
-		. ' var flat = L.talk(lines.slice(1), reqs, here, true);'
-		. ' out = [rows.map(function (r) { return r.kind + ":" + (r.request || r.count || r.label || ""); }),'
-		. ' flat.map(function (r) { return r.kind; })];');
+		. ' var rows = L.talk(lines, reqs, here);'
+		. ' out = [rows.map(function (r) { return r.kind + ":" + (r.request || r.count || r.label || ""); })];');
 
 	if ($res === null) {
 		return;
 	}
 
-	pg_assert_same(array('mark:', 'fold:3', 'place:Studio · Home', 'card:70', 'fold:1', 'place:Studio · Home', 'card:72', 'card:71'), $res[0],
-		'the mark, the run of Orders (with the line of no place), the page\'s card, the other page folded, the new card, the channel\'s card');
-	pg_assert_same(array('place', 'line', 'line', 'line', 'place', 'line', 'place', 'line'), $res[1], 'flat: plain lines under their place lines, no card');
+	pg_assert_same(array('fold:3', 'place:Studio · Home', 'card:70', 'fold:1', 'place:Studio · Home', 'card:72', 'card:71'), $res[0],
+		'the run of Orders (with the line of no place), the page\'s card, the other page folded, the new card, the channel\'s card');
 }
 
 // In Node: Conversation is the talk's against the window; the other kinds
@@ -148,7 +144,7 @@ function test_designer_ai_talk_lines_carry_pieces()
 		array_merge(designer_ai_talk_test_row(21, 'app', 0, 'workspace'), array('pieces' => '1 picture')),
 		designer_ai_talk_test_row(22, 'app', 0, 'workspace'),
 	);
-	$lines = pg_design_ai_tab_lines($rows, 3, 'studio:7', 0, array(), array(), array());
+	$lines = pg_design_ai_tab_lines($rows, 3, 'studio:7', array(), array());
 
 	pg_assert_same('1 picture', $lines[1]['pieces']);
 	pg_assert_same('', $lines[2]['pieces']);

@@ -250,9 +250,11 @@ function ws_ai_card_change_whole($change, $asker = null)
         return ws_ai_card_view('c' . $id, 'flow', 'Flow draft' . (($name !== '') ? ' "' . $name . '"' : ''), (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    // An amount is told with its currency, a field by its name (ai_money.php).
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     foreach (is_array($fields) ? ws_ai_money_card($type, $fields) : array() as $field => $value) {
@@ -262,7 +264,7 @@ function ws_ai_card_change_whole($change, $asker = null)
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . (is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $rows[] = ws_change_card_row_told($type, $field, is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
     return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);

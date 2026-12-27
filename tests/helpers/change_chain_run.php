@@ -131,6 +131,12 @@ function ws_change_types()
 			'title' => array('text', 200, 'Title', 'title'),
 			'visit' => array('ids', 'visit', 'Visit', 'order_id'),
 		)),
+		// Its short_description is the box "Product Name" (change_fields.php).
+		'product' => array('label' => 'Product', 'tag' => 'product', 'actions' => array('create', 'update', 'delete'), 'names' => array('title'), 'fields' => array(
+			'short_description' => array('text', 100, 'Product Name', 'title'),
+			'full_description'  => array('text', 500, 'Full Description', 'place'),
+			'order'             => array('ids', 'order', 'Order', 'order_id'),
+		)),
 		'secret'  => array('label' => 'Secret', 'tag' => '', 'actions' => array('update', 'create'), 'person_only' => true, 'names' => array('title'), 'fields' => array('title' => array('text', 50, 'Title', 'title'))),
 		'receipt' => array('label' => 'Receipt', 'tag' => '', 'actions' => array('create'), 'names' => array('title'), 'fields' => array('direction' => array('text', 50, 'Direction', 'place'), 'order' => array('ids', 'order', 'Order', 'order_id'))),
 	);
@@ -338,7 +344,9 @@ take('change_order_documents');
 take('change_order_label');
 take('change_order_parasut');
 take('change_order_restock');
+take('change_record_title', array('ws_change_is_submission'));
 take('change_fields');
+take('proposals', array('ws_proposal_changes_flat'));
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');

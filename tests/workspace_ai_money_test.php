@@ -326,7 +326,7 @@ function test_workspace_ai_money_a_card_tells_its_amount()
 		'fields' => json_encode(array(array('name' => 'price', 'from' => 9800, 'to' => 6490), array('name' => 'minimum_quantity', 'from' => 0, 'to' => 6490))));
 
 	foreach (array(ws_talk_card($change)['rows'], ws_ai_card_change_whole($change)['rows']) as $rows) {
-		pg_assert_same(array('price: ' . ws_ai_money_text(6490), 'minimum_quantity: 6490'), $rows);
+		pg_assert_same(array('Unit Price: ' . ws_ai_money_text(6490), 'Min. Quantity: 6490'), $rows);
 	}
 
 	$stored = json_decode(ws_ai_money_card_text('product', $change['fields']), true);

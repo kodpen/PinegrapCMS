@@ -22,5 +22,5 @@ description: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply
 - An assistant's answer is never a reply (`ws_talk_answer_send()` sets no parent); it stays the talk's next line.
 
 ## What is the assistant told of a reply?
-- `ws_talk_told_parts()` adds, after the conversation block, a data block `replying_to` from `ws_talk_reply_told(ws_talk_reply_line())`: "Line id · time · Person/Assistant:" and the words whole up to 4,000 characters (`WS_TALK_TOLD_WHOLE`), before the last New conversation too; a deleted line is said to be gone. Pinegrap AI and Claude both.
+- `ws_talk_told_parts()` adds, after the conversation block, a data block `replying_to` from `ws_talk_reply_told(ws_talk_reply_line())`: "Line id · time · Person/Assistant:" and the words whole up to 4,000 characters (`WS_TALK_TOLD_WHOLE`), only a line since the last New conversation; a deleted line is said to be gone. Pinegrap AI and Claude both.
 - Tests: `tests/workspace_assistant_talk_told_test.php`, `tests/assistant_panel_test.php`.
