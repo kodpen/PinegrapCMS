@@ -482,7 +482,9 @@ function test_workspace_ai_reads_no_application_needed()
 
 			if ($for !== '') {
 				$given[] = $kind[$which];
-				pg_assert_contains($handler . "_for(api_current_app()['owner']", $source, $kind[$which] . ' passes the owner on');
+				// A folder read's owner comes with the place its answer is read in.
+				$owner = (strpos($handler, 'api_folders_') === 0) ? 'api_folders_caller()' : "api_current_app()['owner']";
+				pg_assert_contains($handler . '_for(' . $owner, $source, $kind[$which] . ' passes the owner on');
 				$source = $for;
 			}
 
@@ -490,7 +492,7 @@ function test_workspace_ai_reads_no_application_needed()
 		}
 	}
 
-	pg_assert_same(array('orders.get'), $given, 'the kinds that take the person who asked');
+	pg_assert_same(array('orders.get', 'folders.list', 'folders.get'), $given, 'the kinds that take the person who asked');
 
 	$read = workspace_ai_reads_source('includes/workspace/ai_reads.php', 'ws_ai_reads_read');
 	$bound = strpos($read, 'ws_report_ai_route_for($route, $owner, $asker)');

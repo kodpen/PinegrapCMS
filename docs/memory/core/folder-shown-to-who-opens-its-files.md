@@ -12,7 +12,7 @@ module: folder_hidden
 
 ## Where is the one list?
 - `includes/fn/folder_hidden.php`: `pg_folder_hidden($id, $person)` for one folder, `pg_folders_hidden_ids($person)` for all, `pg_folders_hidden_sql($column, $person)` as a condition. No second rule stands there: the file gate is asked of a file that would lie in the folder.
-- The rule is asked for the person who asks, on every road. A person given by id who is not known (0, a removed account) is refused every room's folder; `null` is the request's own person, and a page of a visitor asks nothing.
+- The rule is asked for the person who asks, on every road. A person given by id who is not known (0, a removed account) is refused every room's folder; so is `null`, the request's own person, where nobody is signed in.
 - A person who carries a place (`answers_in`, `both`: an assistant's answer others read) is also held to it by `ws_files_opened()`, asked once a room: `pg_folder_rooms_told()`. Give the whole viewer.
 - Read once a request, again after `PG_FOLDER_RIGHTS_SECONDS` and after `ws_person_ask_again()`. The person's facts are read ahead for 500 folders at a time (`pg_file_open_person_ahead()`), so there is no query a folder.
 
