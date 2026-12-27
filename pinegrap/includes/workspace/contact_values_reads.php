@@ -51,6 +51,16 @@ function ws_contact_values_reading($name, $result)
         return ws_contact_values_row($result);
     }
 
+    // A post is a form's submission, with every answer it holds; an article
+    // page has a title and a body alone.
+    if ($name === 'read_posts') {
+        foreach (array_intersect_key(array('posts' => 1, 'drafts' => 1), $result) as $list => $one) {
+            $result[$list] = array_map('ws_contact_values_post', (array) $result[$list]);
+        }
+
+        return $result;
+    }
+
     $read = (array) ($result['read'] ?? array());
     $result['read'] = in_array((string) ($result['kind'] ?? ''), ws_contact_values_open_kinds(), true)
         ? ws_contact_values_open($read, pg_public_folder_ids()) : ws_contact_values_row($read);
@@ -76,6 +86,24 @@ function ws_contact_values_mail($result)
         'count' => count($rows) + (int) ($result['earlier_left_out'] ?? 0),
         'note'  => 'Senders, recipients, subjects and texts are not given here, only when the mails came or went, their state and how many there are.',
     );
+}
+
+/**
+ * A post of read_posts without the answers that are contact values, by their
+ * field, and without what stands inside a text.
+ *
+ * @param array $post ws_ai_posts_post_present()
+ * @return array
+ */
+function ws_contact_values_post($post)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+    $names = array_map(function () {
+        return '';
+    }, (array) ($post['values'] ?? array()));
+    $post['values'] = array_diff_key((array) ($post['values'] ?? array()), array_flip(ws_contact_answers(ws_change_form_id_of(array('record_id' => (int) ($post['id'] ?? 0)), array()), array($names))));
+
+    return ws_contact_values_row($post);
 }
 
 /**

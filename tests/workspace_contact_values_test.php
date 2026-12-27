@@ -422,6 +422,34 @@ function test_contact_values_of_a_mailbox_are_its_dates_and_their_count()
 	pg_assert_same($module['read'], $site['read']);
 }
 
+function test_contact_values_of_a_forms_posts_are_not_read_to_a_guest()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		$post = array("mark" => "Live", "id" => 70, "written" => "2026-12-26 09:00", "url" => "/a-post", "values" => array("topic" => "Broken", "email" => "c@example.com", "telephone" => array("5550001"),
+			"body" => array("length" => 40, "opening" => "Write to c@example.com now")));
+		$posts = array("home" => "Repairs", "posts" => array($post), "drafts" => array(array("mark" => "Draft") + $post), "note" => "Write it.");
+		foreach (array("team" => 3, "own" => 4, "guest" => 6) as $who => $channel) {
+			$out[$who] = ws_contact_values_read(array("id" => 1, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0), "read_posts", $posts);
+		}
+		$out["same"] = $posts;
+		return $out;');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same($out['same'], $out['team'], 'the team is read as before');
+	pg_assert_same($out['same'], $out['own']);
+	pg_assert_contains('Write it. Somebody outside the team', $out['guest']['note']);
+
+	foreach (array('posts', 'drafts') as $list) {
+		$post = $out['guest'][$list][0];
+		pg_assert_same(array('topic' => 'Broken', 'body' => array('length' => 40, 'opening' => 'Write to … now')), $post['values'], $list);
+		pg_assert_same(array(70, '2026-12-26 09:00', '/a-post'), array($post['id'], $post['written'], $post['url']));
+	}
+}
+
 // A field of a kind read_site and read_module read is on the list, or here with why not.
 // Claude's general reads over the API carry the place of their request.
 function test_contact_values_of_a_general_read_over_the_api()

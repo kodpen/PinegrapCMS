@@ -200,7 +200,7 @@ function ws_contact_values_read($row, $name, $result)
 {
     $records = in_array($name, array('search_records', 'read_record'), true);
 
-    if (!is_array($result) || isset($result['error']) || (!$records && !in_array($name, array('read_module', 'read_site', 'list_mail', 'read_mail_conversation', 'read_talk', 'read_card'), true)) || !ws_contact_values_guest($row)) {
+    if (!is_array($result) || isset($result['error']) || (!$records && !in_array($name, array('read_module', 'read_site', 'read_posts', 'list_mail', 'read_mail_conversation', 'read_talk', 'read_card'), true)) || !ws_contact_values_guest($row)) {
         return $result;
     }
 
