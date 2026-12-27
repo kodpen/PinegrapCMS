@@ -1785,7 +1785,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
             }
 
-            return $present;
+            // A job has neither read_site nor read_module.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+
+            return ws_ai_record_noted($present, $type, $id, array());
 
         case 'propose_change':
             if ($chain) {
@@ -2122,7 +2125,7 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
 
-    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending')
+    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change)
         || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
     }

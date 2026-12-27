@@ -10,8 +10,8 @@ description: GB6 API/MCP: task timer start and stop, a task note changed or dele
 - A stopped timer is announced as `workspace.task.time_logged` by `ws_task_time_close()`; no new event.
 
 ## How is a task note changed or deleted?
-- `POST /workspace/tasks/{id}/notes/{note_id}` (also PATCH) changes the text; `DELETE` on the same address and its twin `POST …/delete` delete it. All `tasks:write`, dry run, `'mcp' => 'agent'`.
-- The writer's alone (`ws_api_task_note_own_words()`): the person from their team devices session, an application's key only the notes it wrote (not its owner's, though the owner is staff). An OAuth connection gets 403: `ws_task_notes` keeps the sign-in application as the writer, one for every person and connection, so its own note cannot be told from another's. It proposes the change as a card instead (`workspace.changes.propose`, kind `task_note_edit`).
+- `POST /workspace/tasks/{id}/notes/{note_id}` (also PATCH) changes the text; `DELETE` on the same address and its twin `POST …/delete` delete it. All `tasks:write`, dry run, MCP tools.
+- The writer's alone (`ws_api_task_note_own_words()`): the person from their team devices session, an application's key only the notes it wrote (not its owner's, though the owner is staff). an OAuth connection those it wrote for the same person (`workspace-task-note-connection.md`). Another note is proposed as a card (`workspace.changes.propose`, kind `task_note_edit`).
 - The checks are shared with the panel's `ws_task_note_edit` / `ws_task_note_delete` actions: `ws_task_note_edit_check()` (own note written as oneself, else 403; empty or too long text 422 on text) and `ws_task_note_delete_check()` (writer, or staff roles 0-2, an application's note among them, else 403). A deleted note or one of another task is 404.
 - Not announced as events (the panel announces neither). The answer is `WorkspaceTaskNote`; delete answers the note as it was.
 

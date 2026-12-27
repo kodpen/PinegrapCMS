@@ -4036,6 +4036,13 @@ body.workspace #header .pg-searchbar-kbd {
 #header .pg-lic-badge .bi::before {
   display: block;
 }
+/* On the bar the gem sits on the avatar's rim, above the initials: two wide
+   letters nearly fill the 28px, so it goes up rather than out, where the
+   name stands. The 34px avatar of a phone has a place of its own below. */
+.software-container:not(.pg-bar-in-drawer) #header .pg-lic-badge {
+  top: -10px;
+  right: -6px;
+}
 
 /* ══ Breadcrumb bar ═══════════════════════════════════════════════════════
    Part of the chrome rather than of the content column, so it spans the full
@@ -4379,6 +4386,11 @@ body.workspace #header .pg-searchbar-kbd {
   background: var(--pg-tint-hover);
   color: var(--pg-fg-body);
 }
+/* A face keeps its box beside a long name in a flex row: the name gives
+   way, never the picture, or the circle is squeezed into an oval. */
+.avatar {
+  flex: none;
+}
 /* Avatars the size of the old 50px, 34px and 28px pictures (contacts list
    and order, dashboard Who is Online, Workspace settings). */
 .avatar.pg-avatar-50 {
@@ -4389,7 +4401,6 @@ body.workspace #header .pg-searchbar-kbd {
 }
 .avatar.pg-avatar-28 {
   --bs-avatar-size: 28px;
-  flex: 0 0 auto;
 }
 /* A login without a name in the address book: a rounded square, so the
    missing name shows (pg_avatar_markup()). */
@@ -11753,8 +11764,9 @@ html[data-bs-theme="dark"] .pg-next {
   }
 }
 
-/* Below md the account button is the avatar alone in a 44px circle, the
-   size of the bar's other icon buttons: no name, no chevron (#13273). The
+/* Below md the account button is the avatar itself, 34px in the 44px place
+   of the bar's other icon buttons: no name, no chevron (#13273) and, like
+   them, no ground at rest; hover, focus and the open menu show theirs. The
    24px it gives back keep the mascot on the bar down to 320px, where the
    menu button, the mascot and the right hand cluster take the row exactly.
    The button keeps its title and opens the same menu. The bar's controls in
@@ -11765,6 +11777,22 @@ html[data-bs-theme="dark"] .pg-next {
     width: var(--pg-tap);
     height: var(--pg-tap);
     padding: 0;
+    --bs-btn-bg: transparent;
+    --bs-btn-hover-bg: var(--pg-tint-hover);
+    --bs-btn-active-bg: var(--pg-tint-hover);
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn:focus-visible {
+    background-color: var(--pg-tint-hover);
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-avatar {
+    --bs-avatar-size: 34px;
+  }
+
+  .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-lic-badge {
+    top: -7px;
+    right: -5px;
   }
 
   .software-container:not(.pg-bar-in-drawer) #header .pg-acctbtn .pg-chev {
@@ -17083,9 +17111,14 @@ b.ws-agent-card-anchor:focus-visible {
   min-width: 0;
   white-space: nowrap;
 }
-.ws-thread-source-line > b,
 .ws-thread-source-line > .ws-thread-source-time {
   flex-shrink: 0;
+}
+/* A long name gives way, never the time beside it. */
+.ws-thread-source-line > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ws-thread-source-snippet {
   flex: 1 1 auto;
@@ -17951,6 +17984,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
   margin: 0;
 }
+/* The name cuts itself; the heading would cut the finger's room of the
+   button in it (:where(.pg-icon-button, …)::before). */
+.ws-head-row > .ws-direct-heading {
+  overflow: visible;
+}
 .ws-direct-names .ws-head-name {
   font-weight: 600;
 }
@@ -18263,6 +18301,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
    text colour. */
 .ws-head-icon {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   width: 1.75rem;
@@ -21953,14 +21992,21 @@ html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log
 }
 .ws-task-note-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: .5rem;
+  gap: 0 .5rem;
   font-size: .75rem;
   color: var(--pg-fg-2);
 }
 .ws-task-note-meta b {
   font-size: .82rem;
   color: var(--pg-fg-body);
+}
+.ws-task-note-meta .ws-via-badge {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ws-task-note-tools {
   margin-left: auto;
@@ -26626,6 +26672,9 @@ a.ws-tr-file-face:focus-visible {
   gap: 10px;
   padding: 6px 0;
   font-size: var(--pg-text-base);
+}
+.ws-tr-notes .ws-task-note-main {
+  min-width: 0;
 }
 .ws-tr-notes .ws-task-note-avatar {
   flex: none;
@@ -32979,6 +33028,33 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-change-steps li > span {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The old and the new file of a record's upload field or a page's share
+   picture, in the channel and in the panel's talk. */
+.ws-change-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .5rem;
+  margin-top: .2rem;
+}
+.ws-change-picture {
+  display: grid;
+  gap: .2rem;
+  min-width: 0;
+  max-width: 8rem;
+  margin: 0;
+}
+.ws-change-picture img {
+  width: 6rem;
+  height: 4.5rem;
+  object-fit: contain;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-sm);
+  background: var(--pg-bg-2);
+}
+.ws-change-picture figcaption {
   overflow-wrap: anywhere;
 }
 .ws-change-warning {
@@ -44441,11 +44517,13 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
    where a row that scrolls would be made higher. */
 @media (pointer: coarse) {
   :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find,
+    .ws-channels-toggle, .ws-direct-who, .ws-head-faces,
     .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
     .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm) {
     position: relative;
   }
   :where(.pg-icon-button, .pg-list-table-sort, .pg-gather-toggle, .ws-side-toggle, #ws-menu-side .ws-side-find, .pg-switch,
+    .ws-channels-toggle, .ws-direct-who, .ws-head-faces,
     .pg-dash-btn, .pg-dash-btn-sm, .pg-dash-card-edit, .pg-dash-card-period, .pg-dash-brief-again,
     .pg-dash-card-more, .pg-dash-personal-add, .pg-dash-status-details, .pg-dash-queue-row > .btn, .pg-dash .pg-button-sm)::before {
     content: "";

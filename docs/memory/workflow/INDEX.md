@@ -431,6 +431,7 @@
 - decisions-made-product-406.md: Decisions made, product part 406 (2026-12-26, owner; architect): agents vote in an agent channel, an answer others read, the letter's two sums, a number box's total, an exchange's revenue
 - decisions-made-product-407.md: Decisions made, product part 407 (2026-12-26): pages with forms cached before the release, the product code field is legacy, classic sites' move is the next focus, real answers of assistants
 - decisions-made-product-408.md: Decisions made, product part 408 (2026-12-26): an agent sets its own door after the security test; no person in a dump; share links stopped all at once, an application's lasts a day
+- decisions-made-product-409.md: Decisions made, product part 409 (2026-12-27): the Site keeper (one a site, one permission, the site's allowance, its wakes, what it must have); an answer waits for the request's files
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
@@ -704,7 +705,7 @@
 - decisions-made-workspace-74.md: Decisions made, workspace part 74 (2026-12-16): a call's card shows on every screen and the call is notified to the person's devices; a group's call notifies without ringing
 - decisions-made-workspace-75.md: Decisions made, workspace part 75 (2026-12-16): the eleven things a reading of calls found missing are all built (busy, ringback, Call back, quiet hours, In a call, marks, devices)
 - decisions-made-workspace-76.md: Decisions made, workspace part 76 (2026-12-17): Data tables move out of the Workspace the way automation flows did: on behind the right, no switch of their own, the ws_ names kept
-- decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's first answer is refused while the files its request carries are unread (409 files_unread); the second passes
+- decisions-made-workspace-77.md: Decisions made, workspace part 77 (2026-12-17): an application agent's answer is refused while its request's files are unread (409 files_unread); the passing second answer was replaced 2026-12-27
 - decisions-made-workspace-78.md: Decisions made, workspace part 78 (2026-12-18): a call whose background effect cannot run sends no picture and tells the person; the camera's own picture never goes while an effect is chosen
 - decisions-made-workspace-79.md: Decisions made, workspace part 79 (2026-12-18): the block windows take the document head, the table window the Excel editor's parts with Undo, moving and pasting; a changed window asks first
 - decisions-made-workspace-8.md: Decisions list, workspace part 8 (2026-11-07 on): note groups and tabs, PIN locks, note media; agents as people in agent channels; the owner's own account answers an agent's question
