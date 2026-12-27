@@ -8071,8 +8071,8 @@ function ws_ai_voice_change($change = null)
  * A sentence about a change in the name of the assistant that proposed it.
  * The sentences are written for Claude ("on Claude's proposal"); for a change
  * Pinegrap AI proposed, that phrase names Pinegrap AI instead, and for one an
- * application proposed (proposals.php) the application, in whichever
- * language the sentence came out in.
+ * application (proposals.php) or a model assistant proposed its name, in
+ * whichever language the sentence came out in.
  *
  * @param string     $text
  * @param array|null $change null for the change being applied

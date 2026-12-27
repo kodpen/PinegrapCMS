@@ -422,6 +422,7 @@
     "Tasks that hold a value": "Değer taşıyan görevler",
     "Tasks that lose their value": "Değerini yitirecek görevler",
     "Tasks with neither a start nor a due date": "Başlangıcı da bitişi de olmayan görevler",
+    "Tasks {var:1} proposes": "{var:1} tarafından önerilen görevler",
     "Tasks, meetings, visits and leave on one calendar, laid over the company's working days and holidays.": "Görevler, toplantılar, ziyaretler ve izinler, şirketin çalışma günleri ve tatilleri üzerine yerleşmiş tek bir takvimde.",
     "Taste and confirm": "Tadın ve onaylayın",
     "Taste four single origins side by side with our roaster.": "Kavurmacımızla dört tek köken kahveyi yan yana tadın.",
