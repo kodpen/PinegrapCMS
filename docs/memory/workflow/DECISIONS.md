@@ -3578,6 +3578,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes
 - workspace/shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel
 - workspace/site-keeper-actor.md: A keeper's duty is a flow with one start box and one assistant box; who acts in its runs, and what the code would need for an actor that is no user (read, not tried)
+- workspace/site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate
 - workspace/site-keeper-row.md: The Site keeper's own row (ws_site_keepers): one a site, its states set up, paused and ended, who reads and changes it, the one function that says whether it is offered, GET /workspace/site-keeper
 - workspace/support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - workspace/support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part
