@@ -1,6 +1,6 @@
 ---
 name: readme-ai-section
-description: The README's Pinegrap AI, Site keeper and Claude section: what its pictures may show, where its figures come from, which features are told before they land
+description: The README's section on Pinegrap AI, Claude, a site's own assistant and the Site keeper: what its pictures show, where its figures come from, what is told before it lands
 ---
 
 ## What may the assistant picture show?
@@ -9,6 +9,9 @@ description: The README's Pinegrap AI, Site keeper and Claude section: what its 
 
 ## What does the Pinegrap AI and Claude section say?
 - Owner (2026-12-27): it speaks of how much the assistants can do, not of versions or connecting steps; those are on `pinegrap.com/claude`, which it links to.
-- Owner (2026-12-27): features that ship soon are told as ready. Told before landing: Site keeper (`plans/site-keeper.md`), what it remembers, several jobs on one card, looking at its own work, web search. When a plan is dropped or changed, its line leaves all three READMEs.
+- Owner (2026-12-27): features that ship soon are told as ready. Told before landing: Site keeper (`plans/site-keeper.md`) and web search. When a plan is dropped or changed, its line leaves all three READMEs.
+- Owner (2026-12-27): that the keeper sets its own next wake is one of its most valuable sides and is always told (`plans/site-keeper-runs.md` holds the limits the text names: five minutes to 90 days ahead).
+- Owner (2026-12-27): what a site does with its own assistant is told too, the Site keeper apart. The part "Bring your own assistant" names what a model assistant does today (`workspace/model-assistants.md`, `workspace/talk-assistants-list.md`) and the providers of the registry; what needs Pinegrap Premium is one line under it (the Site keeper's plan says where it is offered).
+- `site-keeper-wakes` is a drawing of one matter followed by a self-set wake: `readme_pictures.js --only=compose --picture=site-keeper-wakes`.
 - `site-keeper` is a drawing of the ready duties and their rhythm (`plans/site-keeper-ready-duties.md`), not a screenshot; a real one replaces it once the screen exists.
 - Its figures are rounded down from the code: "400+" tools is what a sign-in with the All preset is offered (`api/claude-connector-tool-run.md`), "120+" the actions of `ws_change_types()` (127), "700+" the routes `tools/check_api_schema.php` counts (735), "10" the folders in `includes/mcp/skills/`. A figure that no longer holds is corrected in all three.

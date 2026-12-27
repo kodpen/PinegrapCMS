@@ -64,9 +64,9 @@ Yeni bir site boş sayfayla değil, bitmiş bir tasarımla başlar. Pinegrap 50'
 
 ---
 
-## Pinegrap AI ve Claude
+## Pinegrap AI, Claude ve kendi asistanınız
 
-Sitenin tamamını bilen iki asistan: mağaza, sayfalar, muhasebe, Çalışma Alanı. Kendi cümlelerinizle sorun; sizin yetkilerinizle sitenin kayıtlarından cevap verirler; önerdikleri değişiklikler **siz Uygula'ya basana kadar** kart olarak bekler.
+Sitenin tamamını bilen asistanlar: mağaza, sayfalar, muhasebe, Çalışma Alanı. Kendi cümlelerinizle sorun; sizin yetkilerinizle sitenin kayıtlarından cevap verirler; önerdikleri değişiklikler **siz Uygula'ya basana kadar** kart olarak bekler.
 
 <p align="center">
   <img src=".github/readme/assistant.webp" width="100%" alt="Bir Çalışma Alanı kanalında Claude: stoğu tükenen ürünleri sıralıyor, bir görev ve iki ürün değişikliği öneriyor, her birinin Uygula düğmesi var; yanında Pinegrap AI seçili Asistan sütunu">
@@ -111,12 +111,44 @@ Sitenin tamamını bilen iki asistan: mağaza, sayfalar, muhasebe, Çalışma Al
   </tr>
 </table>
 
+### Kendi asistanınızı getirin
+
+ChatGPT, Gemini ya da başka bir model mi kullanıyorsunuz? Kendi anahtarınızla her Pinegrap sitesine bağlayın. Bir kez kısa bir yetenek ve güvenlik testinden geçer, sonra panelde Pinegrap AI ile aynı araçlarla, aynı Uygula düğmesiyle çalışır.
+
+<p align="center">
+  <b>ChatGPT</b> · <b>Gemini</b> · <b>Claude</b> · <b>Perplexity</b> · <b>Grok</b> · <b>Mistral</b> · <b>DeepSeek</b> · <b>Qwen</b><br>
+  <sub>ayrıca OpenRouter, Azure OpenAI ya da kendi sunucunuzdaki bir model</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Sizinle konuşur</b><br>Asistan sütununda, kanallarda, notlarda ve görevlerde. Siteyi sizin yetkilerinizle okur, fazlasıyla değil.</td>
+    <td width="33%" valign="top"><b>Değişiklik hazırlar</b><br>Ürünler, fiyatlar, siparişler, faturalar, içerik ve formlar; aynı anda birçok kayıt, onayladığınız kartlar olarak.</td>
+    <td width="33%" valign="top"><b>Tasarlar</b><br>Sayfa Tasarım Stüdyosu'nda sayfalar, Yapıt Tuvali'nde afişler ve slaytlar; adım adım, her adım geri alınabilir.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Görür</b><br>Modeli görsel okuyabiliyorsa eklediğiniz görsellere ve üzerinde çalıştığı tasarıma bakar.</td>
+    <td width="33%" valign="top"><b>Akışlarda çalışır</b><br>Bir otomasyonun kutusunu doldurur, bir onaya görüş verir, günlük özetinizi yazar.</td>
+    <td width="33%" valign="top"><b>Ya da dışarıdan bağlanır</b><br>MCP destekleyen asistan uygulamaları siteye giriş yapar, kendi pencerelerinden çalışır.</td>
+  </tr>
+</table>
+
+<p align="center"><sub>Pinegrap AI, 3B çizimler ve Site bekçisi Pinegrap Premium ile gelir; bekçi sizin asistanınızla da çalışabilir.</sub></p>
+
 ### Site bekçisi
 
 Sitenize bir bekçi verin. Neye göz kulak olacağını kendi cümlelerinizle anlatın ya da hazır görevlerden seçin; bir kez izin verin, gece gündüz kendi kendine uyansın, işi yapsın ve size yazsın.
 
 <p align="center">
   <img src=".github/readme/site-keeper.webp" width="100%" alt="Ortada Pinegrap'in astronot sincabı, çevresinde Site bekçisinin sekiz görevi: siteyi izle, güvenliği izle, günlük özet, blog yazısı yaz, siparişleri takip et, kataloğu doğru tut, yorumları yanıtla, siteyi düzenli tut">
+</p>
+
+#### Kendi alarmını kurar
+
+Belirli saatlerde çalışmak işin yarısı. Bir şeye yeniden bakmak gerektiğinde bekçi zamanı kendisi seçer, kendine not bırakır ve o an uyanır; kimsenin oturum açmış olması gerekmez: ödenmeyen siparişe yarın saat onda, onardığı sayfaya bir saat sonra, kampanyaya başladığı sabah. Beş dakika sonrasından üç ay sonrasına kadar; bekleyen her uyanmayı görür, isterseniz kaldırırsınız.
+
+<p align="center">
+  <img src=".github/readme/site-keeper-wakes.webp" width="100%" alt="Dört kartta tek bir konu: pazartesi yeni bir sipariş bekçiyi uyandırıyor, ödemesi henüz yok; bekçi salı 10:00 için kendi alarmını kuruyor; uyanıp siparişin hâlâ ödenmediğini görüyor; site sahibine yazıyor ve cuma günü yeniden bakacak">
 </p>
 
 <table>
@@ -127,7 +159,7 @@ Sitenize bir bekçi verin. Neye göz kulak olacağını kendi cümlelerinizle an
   </tr>
 </table>
 
-### Pinegrap AI daha neler yapar?
+### Asistanlar daha neler yapar?
 
 <table>
   <tr>
@@ -136,9 +168,9 @@ Sitenize bir bekçi verin. Neye göz kulak olacağını kendi cümlelerinizle an
     <td width="33%" valign="top"><b>Kendi işini denetler</b><br>Yaptığı sayfaya ya da görsele bakar, siz görmeden kusurunu düzeltir.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><b>Web'de arar</b><br>Sitenin bildiklerinin yanına, kaynağıyla birlikte webden cevap ekler.</td>
+    <td width="33%" valign="top"><b>Web'de arar</b><br>Pinegrap AI, sitenin bildiklerinin yanına webden kaynağıyla birlikte cevap ekler.</td>
     <td width="33%" valign="top"><b>Kaldığınız yerden sürdürür</b><br>Eski konuşmalar listelenir, aranır, sabitlenir ve devam eder.</td>
-    <td width="33%" valign="top"><b>Seçtiğiniz modeli kullanır</b><br>Pinegrap AI ya da kendi anahtarınızla Claude, ChatGPT, Gemini ve diğerleri.</td>
+    <td width="33%" valign="top"><b>Ekranınızı izler</b><br>İzin verdiğinizde sizin gördüğünüzü görür, karşınızdaki işte yardım eder.</td>
   </tr>
 </table>
 

@@ -64,9 +64,9 @@ Eine neue Website beginnt mit einem fertigen Design, nicht mit einer leeren Seit
 
 ---
 
-## Pinegrap AI und Claude
+## Pinegrap AI, Claude und Ihr eigener Assistent
 
-Zwei Assistenten, die die ganze Website kennen: Shop, Seiten, Buchhaltung, Arbeitsbereich. Fragen Sie in eigenen Worten; sie antworten mit Ihren Rechten aus den Datensätzen der Website, und die vorgeschlagenen Änderungen warten als Karten, **bis Sie auf Anwenden klicken**.
+Assistenten, die die ganze Website kennen: Shop, Seiten, Buchhaltung, Arbeitsbereich. Fragen Sie in eigenen Worten; sie antworten mit Ihren Rechten aus den Datensätzen der Website, und die vorgeschlagenen Änderungen warten als Karten, **bis Sie auf Anwenden klicken**.
 
 <p align="center">
   <img src=".github/readme/assistant.webp" width="100%" alt="Claude in einem Kanal des Arbeitsbereichs: Es nennt die Produkte, die ausgehen, und schlägt eine Aufgabe und zwei Produktänderungen vor, jede mit einer Schaltfläche zum Anwenden; daneben die Assistentenspalte mit Pinegrap AI">
@@ -111,12 +111,44 @@ Zwei Assistenten, die die ganze Website kennen: Shop, Seiten, Buchhaltung, Arbei
   </tr>
 </table>
 
+### Bringen Sie Ihren eigenen Assistenten mit
+
+Sie nutzen schon ChatGPT, Gemini oder ein anderes Modell? Verbinden Sie es mit Ihrem eigenen Schlüssel, auf jeder Pinegrap-Website. Es besteht einmal einen kurzen Fähigkeits- und Sicherheitstest und arbeitet dann im Panel mit denselben Werkzeugen und derselben Schaltfläche zum Anwenden wie Pinegrap AI.
+
+<p align="center">
+  <b>ChatGPT</b> · <b>Gemini</b> · <b>Claude</b> · <b>Perplexity</b> · <b>Grok</b> · <b>Mistral</b> · <b>DeepSeek</b> · <b>Qwen</b><br>
+  <sub>dazu OpenRouter, Azure OpenAI oder ein Modell auf Ihrem eigenen Server</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Spricht mit Ihnen</b><br>In der Assistentenspalte, in Kanälen, bei Notizen und Aufgaben. Er liest die Website mit Ihren Rechten, nie mit mehr.</td>
+    <td width="33%" valign="top"><b>Bereitet Änderungen vor</b><br>Produkte, Preise, Bestellungen, Rechnungen, Inhalte und Formulare, viele Datensätze auf einmal, als Karten, die Sie anwenden.</td>
+    <td width="33%" valign="top"><b>Gestaltet</b><br>Seiten im Page Design Studio, Plakate und Folien auf dem Artifact Canvas, Schritt für Schritt und jeder Schritt umkehrbar.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Sieht</b><br>Ihre angehängten Bilder und das Design, an dem er arbeitet, wenn sein Modell Bilder lesen kann.</td>
+    <td width="33%" valign="top"><b>Arbeitet in Abläufen</b><br>Füllt ein Feld einer Automatisierung aus, gibt seine Meinung zu einer Freigabe, schreibt Ihren Tagesüberblick.</td>
+    <td width="33%" valign="top"><b>Oder kommt von außen</b><br>Assistenten-Apps mit MCP melden sich an der Website an und arbeiten aus ihrem eigenen Fenster.</td>
+  </tr>
+</table>
+
+<p align="center"><sub>Pinegrap AI, 3D-Zeichnungen und der Site keeper gehören zu Pinegrap Premium; der Site keeper kann auch mit Ihrem eigenen Assistenten laufen.</sub></p>
+
 ### Site keeper, der Wächter Ihrer Website
 
 Geben Sie Ihrer Website einen Wächter. Sagen Sie in eigenen Worten, worum er sich kümmern soll, oder wählen Sie fertige Aufgaben; einmal erlaubt, wacht er von selbst auf, erledigt die Arbeit und schreibt Ihnen, Tag und Nacht.
 
 <p align="center">
   <img src=".github/readme/site-keeper.webp" width="100%" alt="In der Mitte das Astronauten-Eichhörnchen von Pinegrap, darum acht Aufgaben des Wächters: Website beobachten, Sicherheit beobachten, Tagesüberblick, Blogbeitrag schreiben, Bestellungen verfolgen, Katalog pflegen, Kommentare beantworten, Website aufräumen">
+</p>
+
+#### Er stellt sich selbst den Wecker
+
+Ein fester Zeitplan ist nur die halbe Arbeit. Wenn etwas noch einmal angesehen werden muss, wählt der Wächter die Zeit selbst, hinterlässt sich eine Notiz und wacht dann auf, ohne dass jemand angemeldet ist: die unbezahlte Bestellung morgen um zehn, die reparierte Seite in einer Stunde, die Aktion am Morgen ihres Starts. Von fünf Minuten bis drei Monate im Voraus; Sie sehen jeden wartenden Wecker und können ihn entfernen.
+
+<p align="center">
+  <img src=".github/readme/site-keeper-wakes.webp" width="100%" alt="Ein Vorgang in vier Karten: Am Montag weckt eine neue, noch unbezahlte Bestellung den Wächter; er stellt sich selbst den Wecker auf Dienstag 10:00; er wacht auf und sieht, dass sie noch unbezahlt ist; er schreibt dem Inhaber und sieht am Freitag wieder nach">
 </p>
 
 <table>
@@ -127,7 +159,7 @@ Geben Sie Ihrer Website einen Wächter. Sagen Sie in eigenen Worten, worum er si
   </tr>
 </table>
 
-### Was Pinegrap AI noch kann
+### Was die Assistenten noch können
 
 <table>
   <tr>
@@ -136,9 +168,9 @@ Geben Sie Ihrer Website einen Wächter. Sagen Sie in eigenen Worten, worum er si
     <td width="33%" valign="top"><b>Prüft die eigene Arbeit</b><br>Es sieht sich die Seite oder das Bild an und bessert nach, bevor Sie es sehen.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><b>Sucht im Web</b><br>Antworten mit Quellen, neben dem, was die Website selbst weiß.</td>
+    <td width="33%" valign="top"><b>Sucht im Web</b><br>Pinegrap AI antwortet mit Quellen, neben dem, was die Website selbst weiß.</td>
     <td width="33%" valign="top"><b>Macht dort weiter, wo Sie waren</b><br>Frühere Gespräche werden aufgelistet, durchsucht, angeheftet und fortgesetzt.</td>
-    <td width="33%" valign="top"><b>Nutzt das Modell Ihrer Wahl</b><br>Pinegrap AI oder mit Ihrem eigenen Schlüssel Claude, ChatGPT, Gemini und andere.</td>
+    <td width="33%" valign="top"><b>Sieht Ihren Bildschirm</b><br>Wenn Sie es einschalten, sieht der Assistent, was Sie sehen, und hilft an Ort und Stelle.</td>
   </tr>
 </table>
 

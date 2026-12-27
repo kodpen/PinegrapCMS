@@ -64,9 +64,9 @@ A new site starts from a finished design, not from an empty page. Pinegrap ships
 
 ---
 
-## Pinegrap AI and Claude
+## Pinegrap AI, Claude and your own assistant
 
-Two assistants that know the whole site: the shop, the pages, the accounts, the Workspace. Ask in your own words; they answer from the site's records with your permissions, and the changes they suggest wait as cards **until you press Apply**.
+Assistants that know the whole site: the shop, the pages, the accounts, the Workspace. Ask in your own words; they answer from the site's records with your permissions, and the changes they suggest wait as cards **until you press Apply**.
 
 <p align="center">
   <img src=".github/readme/assistant.webp" width="100%" alt="Claude in a Workspace channel: it lists the products that are running out and proposes a task and two product changes, each with an Apply button; beside it the Assistant column with Pinegrap AI chosen">
@@ -111,12 +111,44 @@ Two assistants that know the whole site: the shop, the pages, the accounts, the 
   </tr>
 </table>
 
+### Bring your own assistant
+
+Already paying for ChatGPT, Gemini or another model? Connect it with your own key, on any Pinegrap site. It takes a short test of ability and security once, and then works in the panel with the same tools and the same Apply button as Pinegrap AI.
+
+<p align="center">
+  <b>ChatGPT</b> · <b>Gemini</b> · <b>Claude</b> · <b>Perplexity</b> · <b>Grok</b> · <b>Mistral</b> · <b>DeepSeek</b> · <b>Qwen</b><br>
+  <sub>and OpenRouter, Azure OpenAI or a model on your own server</sub>
+</p>
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><b>Talks with you</b><br>In the Assistant column, in channels, on notes and tasks. It reads the site with your permissions, never more.</td>
+    <td width="33%" valign="top"><b>Prepares changes</b><br>Products, prices, orders, invoices, content and forms, many records at once, as cards you apply.</td>
+    <td width="33%" valign="top"><b>Designs</b><br>Pages in the Page Design Studio, posters and slides on the Artifact Canvas, step by step, each step undoable.</td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top"><b>Sees</b><br>The pictures you attach and the design it is working on, when its model reads pictures.</td>
+    <td width="33%" valign="top"><b>Works in flows</b><br>Fills a box of an automation, gives its view on an approval, writes your daily digest.</td>
+    <td width="33%" valign="top"><b>Or connects from outside</b><br>Assistant apps that support MCP sign in to the site and work from their own window.</td>
+  </tr>
+</table>
+
+<p align="center"><sub>Pinegrap AI, 3D drawings and the Site keeper come with Pinegrap Premium; the keeper can run on your own assistant too.</sub></p>
+
 ### Site keeper
 
 Give your site a keeper. Say what it should look after in your own words, or pick from the ready duties; allow it once, and it wakes on its own, does the work and writes to you about it, day and night.
 
 <p align="center">
   <img src=".github/readme/site-keeper.webp" width="100%" alt="Pinegrap's astronaut squirrel in the middle, with eight duties of Site keeper around it: watch the site, watch security, daily digest, write a blog post, follow the orders, keep the catalogue right, answer the comments, keep the site tidy">
+</p>
+
+#### It sets its own alarm
+
+A timetable is only half of it. When something should be looked at again, the keeper picks the time itself, leaves itself a note and wakes then, with nobody signed in: an unpaid order tomorrow at ten, a mended page in an hour, a campaign on the morning it starts. From five minutes to three months ahead; you see every waiting wake and can remove it.
+
+<p align="center">
+  <img src=".github/readme/site-keeper-wakes.webp" width="100%" alt="One matter in four cards: on Monday a new order wakes the keeper and is not paid yet; it sets its own alarm for Tuesday at 10:00; it wakes and sees the order is still unpaid; it writes to the owner and will look again on Friday">
 </p>
 
 <table>
@@ -127,7 +159,7 @@ Give your site a keeper. Say what it should look after in your own words, or pic
   </tr>
 </table>
 
-### More of what Pinegrap AI does
+### More of what the assistants do
 
 <table>
   <tr>
@@ -136,9 +168,9 @@ Give your site a keeper. Say what it should look after in your own words, or pic
     <td width="33%" valign="top"><b>Checks its own work</b><br>It looks at the page or picture it made and mends it before you see it.</td>
   </tr>
   <tr>
-    <td width="33%" valign="top"><b>Searches the web</b><br>Answers with their sources, beside what the site itself knows.</td>
+    <td width="33%" valign="top"><b>Searches the web</b><br>Pinegrap AI answers with its sources, beside what the site itself knows.</td>
     <td width="33%" valign="top"><b>Picks up where you left</b><br>Past conversations are listed, searched, pinned and continued.</td>
-    <td width="33%" valign="top"><b>Uses the model you choose</b><br>Pinegrap AI, or Claude, ChatGPT, Gemini and others with your own key.</td>
+    <td width="33%" valign="top"><b>Watches your screen</b><br>Switch it on, and it sees what you see and helps with what stands there.</td>
   </tr>
 </table>
 

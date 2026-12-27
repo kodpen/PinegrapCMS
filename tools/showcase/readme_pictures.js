@@ -14,6 +14,7 @@
  *   --shots=DIR      where the raw pictures go (default: $TMPDIR/pinegrap-readme)
  *   --only=a,b       only these steps: sites, canvas, panel, compose
  *                    (canvas fills a phone with a picture of sites)
+ *   --picture=a,b    compose writes only these pictures, the others stay
  *   --assistant=N    the Workspace channel whose last answer the assistant
  *                    picture shows (default: 2, #orders-desk)
  *
@@ -48,6 +49,9 @@ process.argv.slice(2).forEach(a => {
 const BASE = args.base || 'http://127.0.0.1:8000';
 const SHOTS = args.shots || path.join(os.tmpdir(), 'pinegrap-readme');
 const STEPS = (args.only || 'sites,canvas,panel,compose').split(',');
+const PICTURES = args.picture ? args.picture.split(',') : null;
+// The tour and its still are made together.
+if (PICTURES && PICTURES.includes('templates-tour')) PICTURES.push('templates-tour-still');
 const CHANNEL = parseInt(args.assistant || '2', 10);
 
 const DESKTOP = { width: 1440, height: 900 };
@@ -75,6 +79,13 @@ const DUTIES = [
     ['sunrise', 'Daily digest', 'Every morning'], ['pencil-square', 'Write a blog post', 'Every week'],
     ['bag-check', 'Follow the orders', 'On every new order'], ['tags', 'Keep the catalogue right', 'Every week'],
     ['chat-heart', 'Answer the comments', 'On every new comment'], ['stars', 'Keep the site tidy', 'Every week']
+];
+// One matter the keeper follows by a wake it sets itself: when, what, the note.
+const WAKES = [
+    ['bag', '#ef5c4e', 'Monday 09:00', 'A new order wakes it', 'Order 1042 is not paid yet.'],
+    ['alarm', '#8b4dff', 'Monday 09:01', 'It sets its own alarm', 'Tomorrow 10:00: is 1042 paid?'],
+    ['search', '#2f7bff', 'Tuesday 10:00', 'It wakes and looks again', 'Still unpaid after a day.'],
+    ['envelope-check', '#0fa67a', 'Tuesday 10:01', 'It writes to you', 'And looks again on Friday.']
 ];
 const PHONE_SITES = ['cafe', 'store', 'travel'];
 
@@ -339,6 +350,11 @@ const STYLE = `
 .duty{position:absolute;width:336px;height:92px;display:flex;align-items:center;gap:16px;padding:0 20px;border-radius:22px;font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#14172a;background:linear-gradient(160deg,#fff,#e8ebfa);box-shadow:0 1px #c3c9e2,0 2px #b5bcd8,0 3px #a7aecd,0 4px #989fc1,0 5px #8a91b4,0 6px #7b82a7,0 34px 44px -8px rgba(5,5,30,.65)}
 .duty i{flex:none;width:52px;height:52px;border-radius:16px;display:grid;place-items:center;color:#fff;font-size:25px;box-shadow:inset 0 2px 1px rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.18)}
 .duty h4{font-size:19px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}.duty p{font-size:15px;color:#5b6180;margin-top:3px}
+.wake{position:absolute;width:296px;height:222px;padding:24px 24px;border-radius:26px;font-family:Inter,"Helvetica Neue",Arial,sans-serif;color:#14172a;background:linear-gradient(160deg,#fff,#e8ebfa);box-shadow:0 1px #c3c9e2,0 2px #b5bcd8,0 3px #a7aecd,0 4px #989fc1,0 5px #8a91b4,0 6px #7b82a7,0 7px #6f769c,0 40px 50px -8px rgba(5,5,30,.65)}
+.wake i{width:62px;height:62px;border-radius:19px;display:grid;place-items:center;color:#fff;font-size:30px;box-shadow:inset 0 2px 1px rgba(255,255,255,.45),inset 0 -3px 4px rgba(0,0,0,.18)}
+.wake small{display:block;margin-top:18px;font-size:16px;font-weight:600;color:#6a55d8}.wake h4{font-size:21px;font-weight:650;letter-spacing:-.015em;margin-top:5px;white-space:nowrap}.wake p{font-size:16px;color:#5b6180;margin-top:8px;white-space:nowrap}
+.wake.own{background:linear-gradient(160deg,#fff,#e4dcff);outline:4px solid rgba(188,160,255,.9);outline-offset:5px}
+.path{position:absolute;inset:0;width:100%;height:100%}
 .orbit{position:absolute;left:300px;top:20px;width:800px;height:560px;border:2px solid rgba(255,255,255,.2);border-radius:50%;transform:rotateX(62deg)}
 .keeper{position:absolute;left:580px;top:176px;width:240px;height:240px;border-radius:62px;overflow:hidden;box-shadow:0 0 0 5px rgba(255,255,255,.85),0 0 90px 16px rgba(130,120,255,.65),0 40px 60px -10px rgba(4,4,28,.8)}
 .keeper img{width:100%;height:100%;object-fit:cover;display:block}
@@ -408,6 +424,7 @@ async function solid(page, kind, paint, turn) {
 
 /** Draws the markup and saves it as WebP, its clear ground kept. */
 async function compose(page, name, width, height, scale, theme, markup, quality = 0.86) {
+    if (PICTURES && !PICTURES.includes(name)) return null;
     const ground = markup.includes('class="glow"') ? ' ground' : '';
     await page.setContent(`<style>${STYLE}</style><div id="stage" class="${theme}${ground}" style="width:${width}px;height:${height}px">${markup}</div>`);
     await page.evaluate(() => Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]));
@@ -430,6 +447,7 @@ async function compose(page, name, width, height, scale, theme, markup, quality 
 
 /** The tour: each template held, then faded into the next, for ever. */
 async function composeTour(page) {
+    if (PICTURES && !PICTURES.includes('templates-tour')) return;
     const width = 1100, height = 718;
     TOUR.forEach((key, i) => fs.rmSync(shot('tour-' + i), { force: true }));
     for (let i = 0; i < TOUR.length; i++) {
@@ -493,10 +511,16 @@ async function composeAll(browser) {
     const font = fs.readFileSync(path.join(icons, 'fonts/bootstrap-icons/fonts/bootstrap-icons.woff2')).toString('base64');
     const sheet = fs.readFileSync(path.join(icons, 'fonts/bootstrap-icons/bootstrap-icons.min.css'), 'utf8').replace(/@font-face\{[^}]*\}/, '');
     const mascot = fs.readFileSync(path.join(icons, 'images/pinegrap-mascot-still.webp')).toString('base64');
-    await compose(page, 'site-keeper', 1400, 600, 1.29, 'light',
-        `<style>@font-face{font-family:bootstrap-icons;src:url(data:font/woff2;base64,${font})}${sheet}</style><div class="glow"></div>`
+    const iconFont = `<style>@font-face{font-family:bootstrap-icons;src:url(data:font/woff2;base64,${font})}${sheet}</style>`;
+    await compose(page, 'site-keeper', 1400, 600, 1.29, 'light', iconFont + '<div class="glow"></div>'
         + '<div class="scene"><div class="orbit"></div></div>' + put(ring, 520, 420, 130) + put(ball, 812, 96, 84) + put(cube, 790, 430, 104) + put(pill, 520, 70, 96)
         + `<div class="keeper"><img src="data:image/webp;base64,${mascot}"></div><div class="scene">` + DUTIES.map(duty).join('') + '</div>');
+    const wake = ([icon, colour, when, title, note], i) =>
+        `<div class="wake${i === 1 ? ' own' : ''}" style="left:${48 + i * 336}px;top:${i % 2 ? 84 : 186}px;transform:rotateY(${[18, 7, -7, -18][i]}deg) rotateX(5deg)"><i class="bi bi-${icon}" style="background:${colour}"></i><small>${when}</small><h4>${title}</h4><p>${note}</p></div>`;
+    await compose(page, 'site-keeper-wakes', 1400, 500, 1.29, 'light', iconFont + '<div class="glow"></div>'
+        + '<svg class="path" viewBox="0 0 1400 500" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 14"><path d="M-10 420C120 470 260 470 380 380S640 60 760 60 960 470 1080 440 1300 60 1410 60"/></svg>'
+        + put(pill, 238, 30, 96) + put(ball, 604, 372, 88) + put(ring, 836, 22, 116) + put(cube, 1256, 372, 96)
+        + '<div class="scene">' + WAKES.map(wake).join('') + '</div>');
     await compose(page, 'page-designer', 1200, 780, 1.2, 'light', win('editor', 0, 0, 1200, 'box-shadow:none'));
     for (const name of Object.keys(SCREENS)) {
         await compose(page, name, 1200, 780, 1.2, 'light', win(name, 0, 0, 1200, 'box-shadow:none'));
