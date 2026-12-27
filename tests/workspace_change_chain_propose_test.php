@@ -107,11 +107,14 @@ function test_workspace_change_chain_propose_an_order_says_what_can_be_done_now(
 define("ERP_ENABLED", true);
 $GLOBALS["pdo"]->exec("CREATE TABLE orders (id INTEGER, status TEXT)");
 db("INSERT INTO orders VALUES (5, \'complete\')");
+db("INSERT INTO records (id, kind) VALUES (5, \'order\')");
 function pg_order_status_move($from, $to) { return ($from === $to) ? "none" : (($to === "exported") ? "refuse" : "move"); }
-function erp_order_flow_state($id) { return array("steps" => array(
-	"invoice" => array("label" => "Invoice", "state" => "open", "action" => "invoice", "reason" => ""),
-	"waybill" => array("label" => "Waybill", "state" => "wait", "action" => "", "reason" => "The invoice comes first."),
+require_once(PG_FUNCTIONS_DIR . "/includes/fn/organization_address.php");
+function erp_order_flow_state($id) { return array("provider" => "parasut", "order" => array("id" => 5, "tax" => 0), "invoice" => null, "steps" => array(
+	"invoice" => array("label" => "Invoice", "state" => "ready", "action" => "invoice", "reason" => ""),
+	"waybill" => array("label" => "Waybill", "state" => "later", "action" => "", "reason" => "The invoice comes first."),
 	"ewaybill" => array("label" => "e-Delivery Note", "state" => "ready", "action" => "ewaybill", "reason" => ""))); }
+function erp_order_flow_invoice_row($order) { return null; }
 function erp_order_flow_return_offered($state) { return false; }
 function erp_order_flow_actions() { return array("invoice" => array("Create the invoice")); }
 function ws_order_ship_addresses($id) { return array(array("id" => 1)); }
@@ -139,9 +142,9 @@ return array(
 	pg_assert_same(array('now' => 'complete', 'may_become' => array('cancelled')), $whole['status']);
 	pg_assert_same(array('possible' => true, 'addresses_left' => 1), $whole['ship']);
 	pg_assert_same(array(
-		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'open', 'can' => 'Create the invoice', 'propose' => 'invoice'),
-		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'wait', 'why_not' => 'The invoice comes first.'),
-		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'ready', 'why_not' => 'No e-Delivery Note is sent from here: propose the paper delivery note.'),
+		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'ready', 'can' => 'Create the invoice', 'propose' => 'invoice'),
+		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'later', 'why_not' => 'The invoice comes first.'),
+		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'unavailable', 'why_not' => 'The e-Delivery Note is sent on the order\'s own screen, not from here.'),
 	), $whole['documents']);
 	pg_assert_false(isset($ran['out'][1]['documents']), 'an application without erp:read reads no document');
 	pg_assert_false(isset($ran['out'][2]['documents']), 'nor for a person without the ERP');

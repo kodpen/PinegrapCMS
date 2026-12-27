@@ -19,7 +19,8 @@ description: What can_now of an order tells an assistant beside its steps: after
 - `pg_invoice_seller_gaps_text()` names the shop's own, and Site Settings › General › Organization; the order screen, `can_now` and the change card say the same sentence. "Your address" was told as the customer's (#21841).
 
 ## What is said without an e-document provider?
-- `erp_order_flow_state()` leaves the two e-document steps out, so `can_now` adds them as `unavailable`: no provider is selected, the order's screen sends none either, and where one is chosen (Site Settings › Accounting › E-Invoice) (#21842).
+- `erp_order_flow_state()` leaves the two e-document steps out, so `can_now` adds them as `unavailable`: no provider is selected, the order's screen sends none either, and where one is chosen (Site Settings › Accounting › E-Invoice) (#21842). Not on a site whose orders have Paraşüt's own buttons, which need no provider.
+- An `edocument` proposed without a provider is refused with the same sentence.
 - No driver sends an e-Delivery Note (`send_waybill`); the row says so and whether the paper note is offered or issued already.
 
 Code: `includes/workspace/change_order_advice.php`, loaded where it is used. Test: `tests/workspace_change_order_advice_test.php`.
