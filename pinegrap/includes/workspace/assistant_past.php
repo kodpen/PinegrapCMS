@@ -421,8 +421,10 @@ function ws_past_tools($tool, $row, $channel)
 }
 
 /**
- * What a request of the talk is told of the look: Claude its route where it
- * is offered (Pinegrap AI has the tool's own words). Where it is not, how the
+ * What a request of the talk is told of the look. Where it is offered,
+ * Claude gets its route; Pinegrap AI and a model assistant are told to use
+ * the tool before they say what was said, since "we" also reads as the team
+ * and its channels alone get searched. Where it is not offered, how the
  * person asks for one: a "yes" to an offered look speaks of nothing said
  * before and would open none. With the person's switch off, a line that
  * speaks of something said before is told that nothing was looked at, never
@@ -438,7 +440,7 @@ function ws_past_told($row, $channel, $claude)
     if (ws_past_offered($row, $channel)) {
         return $claude
             ? array('When the person speaks of something you said to each other in an EARLIER conversation, GET /workspace/claude/requests/' . (int) $row['id'] . '/talk/past?words=<words>&from=<YYYY-MM-DD>&to=<YYYY-MM-DD> finds it (words, days or both; the 10 newest lines).')
-            : array();
+            : array('The person speaks of something said before, and "we" may be the two of you. Unless this conversation itself holds it, look in the EARLIER ones with search_past_talks too before you answer. Without that look never say that nothing was said or that there is no record of it: say that you did not look there.');
     }
 
     if (ws_talk_read_refused($row, $channel) !== '') {
