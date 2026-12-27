@@ -710,6 +710,13 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail($refusal);
     }
 
+    // Said before it is applied (ws_bulk_present()).
+    $empties = ($action === 'update') ? ws_bulk_empties($spec, $match['ids']) : 0;
+
+    if ($empties > 0) {
+        $spec['empties'] = $empties;
+    }
+
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
 }
 
@@ -1215,6 +1222,7 @@ function ws_bulk_present($row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
@@ -1232,6 +1240,7 @@ function ws_bulk_present($row)
             // Beside "Applied by" once it is done.
             'outcome' => ws_bulk_outcome($state, ($spec['action'] ?? '') === 'create'),
         ) : null,
+        'empties'  => ws_change_empties_said((int) ($spec['empties'] ?? 0)),
         // How an Undo went (ai_mail_kinds.php).
         'undone'   => is_array($state['undone'] ?? null) ? ws_ai_mk_undone_text((int) $state['undone']['done'], (int) $state['undone']['left']) : '',
     );
@@ -1470,15 +1479,6 @@ function ws_bulk_step($change_id)
                 if (($to !== null) && (($to !== '') || ($spec['operation'] !== 'generate'))) {
                     $values[$name] = $to;
                 }
-            }
-
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
-            $bare = ws_bulk_bare_refusal($type, $record, $values);
-
-            if ($bare !== '') {
-                $state['failed']++;
-                $state['errors'][] = '#' . (int) $id . ': ' . $bare;
-                continue;
             }
 
             if (empty($values)) {

@@ -18,14 +18,13 @@ description: An assistant's bulk change reaches all that match, not the ten ids 
 ## Can a bulk change empty a field? (#21967, PR #21968)
 - Yes, with `set` or `values` and an empty value; before, the card showed "(empty)" and nothing was written. For `generate` an empty text is still skipped.
 - `value` left out of a `set` is refused, for tasks and plan items too: it read as empty.
-- Refused at the proposal: a field of the kind's `required` list, a contact's last name or address field (`ws_bulk_bare_refusal()`, asked again as each record is written), and what `ws_change_check()` refuses. The first 50 records are asked, of contacts all; one that allows it makes the card, the others count as "could not be changed".
-- One record's own card still takes an empty product code, group name or event name: `ws_change_check()` does not ask for them.
+- Refused at the proposal, and asked again as each record is written: what `ws_change_check()` refuses, a required field and a contact's last name or address field among it (`change-card-required-fields.md`). The first 50 records are asked, of contacts all; one that allows it makes the card, the others count as "could not be changed".
 
 ## What does the line of an applied card add?
 - "nothing was changed" or "2 could not be changed" (`ws_bulk_outcome()`), in the talk and in the channel. In the talk a card that changed nothing has no tick.
 
 ## Can it be undone?
-- Only a bulk card of tasks, plan items or e-mail conversations; an emptied due date comes back. A bulk change of records has no Undo, so its emptied texts are gone.
+- Only a bulk card of tasks, plan items or e-mail conversations; an emptied due date comes back. A bulk change of records has no Undo, so its emptied texts are gone: the question before Apply says how many.
 
 Tests: `tests/workspace_bulk_reach_test.php`.
 

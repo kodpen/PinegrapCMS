@@ -13368,6 +13368,7 @@
     "This element stands inside a widget: it belongs to that widget and is not a part placed outside.": "Bu öğe bir bileşenin içinde duruyor: o bileşene aittir, dışarıya yerleştirilmiş bir parça değildir.",
     "This element's text comes from a data binding — it cannot be edited here. Change the binding in the right-hand panel.": "Bu öğenin metni veri bağlamadan geliyor — buradan düzenlenemez. Bağlamayı sağ panelden değiştirebilirsiniz.",
     "This email address cannot be used on this site.": "Bu e-posta adresi bu sitede kullanılamaz.",
+    "This empties {var:1} filled field{suffix:1}, and that cannot be undone.": "{var:1} dolu alanı boşaltır ve bu geri alınamaz.",
     "This endpoint cannot rehearse a call. Send it without X-Dry-Run or dry_run.": "Bu uç nokta bir çağrının provasını yapamaz. X-Dry-Run ya da dry_run göndermeden deneyin.",
     "This endpoint cannot rehearse a call. Send it without X-Dry-Run.": "Bu uç nokta bir çağrının provasını yapamaz. X-Dry-Run göndermeden deneyin.",
     "This endpoint does not take a field called {var:1}.": "Bu uç nokta {var:1} adında bir alan kabul etmiyor.",

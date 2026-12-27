@@ -82,7 +82,13 @@ function ws_change_item_show($type, $item) { return ws_change_show($type, $item[
 function ws_change_record($type, $id) { return db_item('SELECT * FROM ' . ws_change_types()[$type]['table'] . ' WHERE id = ' . (int) $id) ?: null; }
 function ws_change_twins_done() {}
 function ws_change_offer_checked($values) { return (($values['start_date'] ?? null) === '') ? 'An offer needs a start date.' : ''; }
-function ws_change_check($viewer, $type, $action, $record, $values) { return ($type === 'offer') ? ws_change_offer_checked($values) : ''; }
+function ws_change_check($viewer, $type, $action, $record, $values) 
+{
+	// The real rule of the required fields, then the offer's own.
+	$refusal = ws_change_required_refusal($type, $record, $values);
+
+	return (($refusal === '') && ($type === 'offer')) ? ws_change_offer_checked($values) : $refusal;
+}
 
 function ws_change_write($viewer, $type, $action, $record, $values)
 {
@@ -128,7 +134,7 @@ function bulk_reach_load($file, $functions)
 // What the loaded functions would load beside them.
 function bulk_reach_part($file)
 {
-	if (in_array($file, array('bulk_reach.php', 'change_difference.php'), true)) {
+	if (in_array($file, array('bulk_reach.php', 'change_difference.php', 'change_way_back.php'), true)) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 	}
 }
@@ -142,7 +148,7 @@ function ws_bulk_pictures_is() { return false; }
 function ws_bulk_generate_ready() { return true; }
 function ws_bulk_generate($viewer, $spec, $ids) { return array_fill_keys($ids, array($spec['field'] => '')); }
 
-bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
+bulk_reach_load('changes.php', array('ws_change_field', 'ws_change_value_empty', 'ws_change_required_refusal', 'ws_change_value', 'ws_change_current_value', 'ws_change_value_refusal'));
 bulk_reach_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_work_changes', 'ws_bulk_work_find'));
 bulk_reach_load('bulk.php', array('ws_bulk_ready', 'ws_bulk_types', 'ws_bulk_create_types', 'ws_bulk_operations', 'ws_bulk_match', 'ws_bulk_input', 'ws_bulk_reach_refusal', 'ws_bulk_new_value',
 	'ws_bulk_sample', 'ws_bulk_summary', 'ws_bulk_present', 'ws_bulk_start', 'ws_bulk_step', 'ws_bulk_step_verdict', 'ws_bulk_save_state', 'ws_bulk_record_ids', 'ws_bulk_finish'));
@@ -180,7 +186,7 @@ $run = function ($bulk) use ($asker) {
 	$row = db_item('SELECT * FROM ws_ai_changes WHERE id = ' . $id);
 	$shown = ws_bulk_present($row);
 
-	return array('matched' => $checked['matched'], 'to' => $checked['sample'][0]['to'] ?? null, 'summary' => $shown['summary'], 'status' => $row['status']) + $shown['progress'];
+	return array('matched' => $checked['matched'], 'to' => $checked['sample'][0]['to'] ?? null, 'summary' => $shown['summary'], 'empties' => $shown['empties'], 'status' => $row['status']) + $shown['progress'];
 };
 
 $count = function ($table, $where) { return (int) db_value('SELECT COUNT(*) FROM ' . $table . ' WHERE ' . $where); };
