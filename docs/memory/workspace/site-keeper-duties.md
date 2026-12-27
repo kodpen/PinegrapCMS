@@ -7,6 +7,7 @@ description: The Site keeper's duties as flows: how the stored permission makes 
 - The stored permission is the one source: `ws_site_keeper_duties_sync()` (`site_keeper_duties.php`) makes a flow for a new duty, publishes a new version of a changed one and bins that of a removed one. It runs after every change of the record; whoever stores a permission calls it.
 - The permission's text stays word for word as it was allowed, so no flow's id is written into it. The duty's key is in the flow: its assistant box has the id `d_<key>` (a key is 30 characters or fewer), and the journal and the job's log keep that id. Of two flows of one key the newest live one stays.
 - What the box may do comes from `ws_keeper_duty_box()` alone, never from the entry: an area left out would take the box's default.
+- A duty whose flow would write an assistant's answer where people outside the team may read it is refused before it is saved (`workspace-flows-unread-answers.md`).
 - A duty that cannot be brought into line is paused, not left as it was: it may hold more than is allowed now. The answer names why.
 - A duty paused for three failed runs stays paused until an administrator lets it go on (`site-keeper-allowance.md`).
 - Paused: the flows and their start boxes are paused. Ended: they are binned.

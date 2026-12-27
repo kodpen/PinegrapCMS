@@ -414,9 +414,11 @@ function ws_change_row_asks_always($row, $types = null)
         return false;
     }
 
-    // A flow started: what its boxes write is what the change writes.
+    // A flow started: what its boxes write is what the change writes. One
+    // turned on that writes an answer nobody reads first is a person's press.
     if (($type === 'flow_state') && isset($types[$type])) {
-        return in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types);
+        return (in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types))
+            || (ws_flow_unread_turned_on($row) !== '');
     }
 
     if (ws_change_takes_canvas($row)) {

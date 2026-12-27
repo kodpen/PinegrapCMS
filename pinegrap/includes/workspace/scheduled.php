@@ -6316,6 +6316,12 @@ function ws_scheduled_change($viewer, $row, $action)
     }
 
     $change = $input['rows'][0];
+    $unread = empty($action['approved']) ? ws_flow_unread_turned_on(array('record_type' => $type, 'record_id' => (int) $action['id'], 'fields' => json_encode($change['fields']))) : '';
+
+    // Nobody presses here either.
+    if ($unread !== '') {
+        return $fail(ws_flow_unread_refusal($unread));
+    }
 
     // Nobody reads a card here: the booking of a cancelled order goes with it
     // only when the action itself says so.

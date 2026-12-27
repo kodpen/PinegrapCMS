@@ -1980,8 +1980,9 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
  * to a box that may not run before the box reading it, loops whose items can
  * pass the run's box limit, a start on a record that is in the Recycle
  * Bin (ws_flow_start_gone_problems()), a start this site never raises
- * (ws_flow_start_off_warnings()), and an assistant's box whose texts may wait
- * for a person (content_rules.php).
+ * (ws_flow_start_off_warnings()), an assistant's box whose texts may wait
+ * for a person (content_rules.php), and a box that writes the answer of an
+ * assistant where people outside the team may read it (flow_unread_answers.php).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
@@ -1994,7 +1995,7 @@ function ws_flow_warnings($graph)
     }));
 
     return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)),
-        ws_step_only_values_warnings(ws_flow_graph_normalize($graph)));
+        ws_step_only_values_warnings(ws_flow_graph_normalize($graph)), ws_flow_unread_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
