@@ -1846,9 +1846,12 @@ function pg_order_record_payment_plan(array $order): string
  *                     and nothing when another path recorded it since the
  *                     caller read the order and the order now waits for the
  *                     other; '' records what the plan names
+ * @param int|null $total the order's total the operator was shown: nothing is
+ *                     recorded once the order asks for another amount; null
+ *                     for a caller that showed none
  * @return bool whether anything was recorded
  */
-function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
+function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = '', $total = null): bool
 {
     // Under the cancel lock, so no payment is recorded on an order that is
     // being cancelled: the order is read as that left it.
@@ -1863,7 +1866,8 @@ function pg_order_record_payment(int $order_id, int $user_id = 0, string $only =
 
         $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
 
-        if (($only !== '') && ($plan !== $only)) {
+        if ((($only !== '') && ($plan !== $only))
+            || (($total !== null) && ((int) $total !== (int) db_value("SELECT total FROM orders WHERE id = '" . $order_id . "'")))) {
             return false;
         }
 
