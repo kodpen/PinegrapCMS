@@ -670,7 +670,7 @@ foreach (array('name_search', 'unspaced_text') as $file) { require_once $pg_dir 
 eval(str_replace('function pg_list_search_connection_charset(', 'function real_search_charset(', substr((string) file_get_contents($pg_dir . '/includes/fn/list_paging.php'), 5)));
 function pg_list_search_connection_charset() { return 'utf8mb4'; }
 foreach (array('search_words', 'assistant_conversations_search') as $file) {
-	eval(preg_replace(array('/^require_once.*$/m', '/function ws_search_people\(/'), array('', 'function real_search_people('), substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
+	eval(preg_replace(array('/^ *require_once.*$/m', '/function ws_search_people\(/'), array('', 'function real_search_people('), substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
 }
 function ws_search_people() { return array(6 => ws_search_fold('Zoë')); }
 // Of commands.php and palette.php the letters' and the excerpt's functions alone.
