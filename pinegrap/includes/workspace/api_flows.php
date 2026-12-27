@@ -2184,17 +2184,6 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     }
 
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
-    $untold = array();
-
-    // What an assistant's job wrote is not told to an editor who lacks a
-    // right it read by.
-    if ($jobs && $edit) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
-
-        foreach ($jobs as $step_id => $job) {
-            $untold[$step_id] = !ws_assist_told($viewer, $job);
-        }
-    }
 
     if ($result === null) {
         $result = $full ? ws_flow_run_result_of($run, $steps, $graph) : (string) ($run['result'] ?? '');
@@ -2218,8 +2207,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'updated_at'  => ws_flow_time($run['updated_at']),
         'finished_at' => ws_flow_time($run['finished_at']),
         'result'      => (string) $result,
-        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $untold, $states, $jobs, $titles) {
-            return ws_api_flow_run_step_present($step, $graph, $edit && empty($untold[(int) ($step['id'] ?? 0)]), $states, $jobs, $titles);
+        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs, $titles) {
+            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs, $titles);
         }, $steps) : null,
         'graph'       => $full ? ws_api_flow_graph_present($graph, $edit) : null,
     );

@@ -17,7 +17,7 @@ description: Who is told an assistant job's own words (reason, summary, reply, w
 - One sentence of the site's: for a failure by its kind (`failed_by` right, limit, provider; `ws_assist_told_reason()`), else "It read records you may not open, so what it wrote is not shown."
 
 ## Which places ask it?
-- The work card, the job record, the run view's values of the box, `GET /workspace/assist-jobs/{id}`, and the "flow finished" inbox line, asked anew at each reading. A person the job ran for is not its decider once the flow has another owner.
+- The work card, the job record, a run's boxes (`ws_assist_result_as_read()`: the box, its sentence and earlier tries, a variable or loop holding the words whole, the run lists, "try a box"), `GET /workspace/assist-jobs/{id}`, and the "flow finished" inbox line, asked anew at each reading. A person the job ran for is not its decider once the flow has another owner.
 - A message is read by the whole channel, its search, its summaries and the assistants that read it: a reply is written in the job's words only when `ws_assist_told_channel()` holds (every reader told, no guest). Else a neutral sentence stands there and the card holds the reply (`reply_held`).
 
 ## What of a working note?

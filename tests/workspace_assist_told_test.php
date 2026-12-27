@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
 function _assist_told_job($read, $assistant = 'ai')
@@ -198,4 +199,22 @@ function test_workspace_assist_told_notes_kept_with_the_box()
 	\PgTestAssistKept\S::$told = true;
 	\PgTestAssistKept\ws_assist_notes_write(\PgTestAssistKept\S::$jobs[3], 'Of a page open to all.', array(), 'user', 1);
 	pg_assert_same(1, \PgTestAssistKept\S::$saved, 'a note the channel is told goes on as before');
+}
+
+// In a run the words of a job not told are held in its box, its sentence and
+// the tries before it, and where a variable or a loop holds them whole.
+function test_workspace_assist_told_boxes_of_a_run()
+{
+	$graph = array('nodes' => array(array('id' => 'a', 'kind' => 'assist', 'config' => array()), array('id' => 'v', 'kind' => 'set_variable', 'config' => array('name' => 'kept'))));
+	$steps = array(
+		array('id' => 1, 'node_id' => 'a', 'outcome' => 'failed', 'result' => json_encode(array('text' => 'Failed: Her words.', 'data' => array('summary' => 'Her words.', 'error' => 'Her words.', 'looked' => 2, 'earlier' => array(array('at' => 1, 'why' => 'Her words.')))))),
+		array('id' => 2, 'node_id' => 'v', 'outcome' => 'done', 'result' => json_encode(array('text' => 'Set kept to “Her words.”.', 'data' => array('value' => 'Her words.')))),
+	);
+	$held = ws_assist_steps_told($steps, $graph, array('words' => array('Her words.' => ''), 'lost' => array()), array(1 => array('summary' => '', 'error' => '')));
+
+	pg_assert_false(strpos(json_encode($held), 'Her words'));
+	pg_assert_same(2, json_decode($held[0]['result'], true)['data']['looked'], 'the figures stay');
+
+	$source = pg_test_function_source('ws_assist_result_as_read');
+	pg_assert_contains('ws_assist_told($viewer, $job)', $source, 'asked for every reader of a run');
 }
