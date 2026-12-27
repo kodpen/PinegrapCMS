@@ -6,7 +6,7 @@ module: form_payment_step
 
 ## How does the site take the payment?
 - Module `includes/fn/form_payment_step.php`. The renderer calls `pg_form_payment_render()` after the liveform: `step` → `pg_cf_insert_payment_step()` puts the step before the submit (and a CAPTCHA right before it), or at the end; in a stepped form whose stepped container holds the submit a "Payment" break goes first, so payment is the last step. `replace` → the payment alone (below).
-- Choices (`pg_form_payment_methods_decide()`): the card only through a hosted card driver (`pg_payment_hosted_card_driver()`, Stripe), the redirect drivers switched on (PayTR, Pay With iyzico, PayPal v2), offline when the store and the form allow it. Raw card inputs and the frozen legacy gateways are never offered. One choice is a hidden `payment_method`.
+- Choices (`pg_form_payment_methods_decide()`): the card only through a hosted card driver (`pg_payment_hosted_card_driver()`, Stripe), the redirect ways this step can serve (`commerce/payment-step-payer-fields.md`), offline when the store and the form allow it. Raw card inputs: never. One choice is a hidden `payment_method`.
 - The booking widget's deposit uses the same markup (`offline_note` replaces the offline line) and charge path: `commerce/booking-deposit-payment.md`.
 - `pg_payment_box($driver, $prepare)` (payments.php) is the card box from `prepare()`; `_eo_hosted_card_html()` uses it too. `payment_hosted.js` shows it while the card is chosen.
 - Submit: `pg_form_payment_check()` before anything is stored (amount refused → the amount field marked; a choice not offered → `payment_method` marked); no submitter or administrator mail for a record owing a fee (sent when it is paid, `custom-form-mails.md`); after the record and its contact, `pg_form_payment_start()` writes the order and `pg_form_payment_charge()` calls `authorize()` (lines from `pg_order_lines_sql()`, `basket_id` = form page, `return_url` = `custom_form.php?mode=<return mode>&page_id=`).
@@ -24,6 +24,6 @@ module: form_payment_step
 - Architect (2026-12-25): its sender's finish asks the fee as Submit does; staff's finish leaves an unpaid offline order. How: `custom-form-finished-later.md`.
 
 ## Tested?
-- `tests/form_payment_step_test.php`: choices, the step's markup per choice, where it goes, the settle query, the answer outcome, `pg_payment_box()`, the wiring. No browser or Stripe test-key run.
+- `tests/form_payment_step_test.php`: choices, the step's markup per choice, where it goes, the settle query, the answer outcome, `pg_payment_box()`, the wiring. No Stripe test-key run.
 
 Related: docs/memory/designer/custom-form-payment.md, docs/memory/commerce/payment-callback.md
