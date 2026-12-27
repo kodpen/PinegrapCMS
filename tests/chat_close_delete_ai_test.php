@@ -4,8 +4,7 @@
  *
  * Source checks for the panel chat window: close and delete leave the
  * conversation only on success, the closer's own close is not unread to
- * them, an image attachment is a real link, and the AI Chat snippet gets
- * the panel's texts and theme colours.
+ * them, and an image attachment is a real link.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -73,21 +72,6 @@ function test_chat_image_attachment_is_a_link()
 	pg_assert_true(strpos($image, "imageLink.rel = 'noopener'") !== false, 'the link opens without an opener');
 	pg_assert_true(strpos($image, 'window.open(') === false, 'no mouse-only click handler is left');
 	pg_assert_true(strpos($image, 'cursor') === false, 'no pointer cursor is faked on the image');
-}
-
-function test_chat_ai_snippet_gets_panel_texts_and_colours()
-{
-	$js = chat_close_delete_source('assets/js/chat_backend.src.js');
-	pg_assert_true(strpos($js, "snippet.setAttribute('translations', JSON.stringify(config.ai.translations))") !== false, 'the snippet gets the translations attribute');
-
-	$php = chat_close_delete_source('chat.php');
-	$launcher = chat_close_delete_function($php, "\nfunction pg_chat_page_config(");
-	foreach (array('chatPlaceholder', 'sendButtonLabel', 'chatEmptyTitle', 'chatEmptyDescription', 'historyTitle', 'newChatButton', 'clearChatButton') as $key) {
-		pg_assert_true(strpos($launcher, "'" . $key . "' => lang(") !== false, 'the snippet text ' . $key . ' goes through lang()');
-	}
-	$styles = chat_close_delete_function($php, "\nfunction pg_chat_page_styles(");
-	pg_assert_true(strpos($styles, '--search-snippet-background: var(--pg-bg-body)') !== false, 'the snippet background follows the panel theme');
-	pg_assert_true(strpos($styles, '--search-snippet-text-color: var(--pg-fg-body)') !== false, 'the snippet text colour follows the panel theme');
 }
 
 // Two staff closing one chat at once: the status flips only while the row is

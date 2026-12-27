@@ -21,7 +21,7 @@ description: Drawing (2026-11-29) of the panel chat opened from a main menu row 
 
 ## What is the architect's in it?
 - Architect (2026-11-29): the card's button shows only to a person who may change the Workspace switch; the card is closed per person; a message that comes on another page shows through the menu's count and the bell, since nothing floats.
-- The row "Pinegrap AI" under Direct messages is an assistant asked as in a channel, not the chat window's "AI Chat" tab, a search of the help pages for staff (`chat-window-close-delete-ai.md`).
+- The row "Pinegrap AI" under Direct messages is an assistant asked as in a channel.
 
 ## Where are the talks stored?
 - Owner (2026-11-29, poll 274, message 16022): "Ekip Çalışma Alanı'nda, dış konuşma sohbette". Talks with a team member, an agent or an assistant are Workspace messages; a visitor's and a customer's talk stay in the chat tables (`workflow/decisions-made-schema-59.md`).

@@ -84,7 +84,6 @@ function test_chat_window_boxes_grow_with_text()
 	pg_assert_contains('height: 8.625rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-emoji-grid'), 'the emoji grid height is in rem');
 	pg_assert_contains('height: 1.375rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-file-ext'), 'the file tag height is in rem');
 	pg_assert_contains('--bs-avatar-size: 2.125rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-face'), 'the avatar is in rem');
-	pg_assert_contains('width: 2.125rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-ai-avatar'), 'the AI avatar is in rem');
 }
 
 function test_chat_backend_inline_sizes_are_rem()

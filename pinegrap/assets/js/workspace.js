@@ -16791,9 +16791,8 @@
         },
 
         // A talk of the chat's (a visitor's, a customer's, an account's
-        // outside the team, staff's AI Chat) in the channel view's place,
-        // drawn by the chat's own script (chat_backend.src.js) with its
-        // head's Close, Delete conversation and Make a support request.
+        // outside the team) in the channel view's place, drawn by the
+        // chat's own script (chat_backend.src.js) with its head's Close, Delete conversation and Make a support request.
         // Leaving it comes back to the screen with nothing chosen.
         showChat: function (talk) {
             var self = this;
