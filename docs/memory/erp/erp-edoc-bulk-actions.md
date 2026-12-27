@@ -9,6 +9,7 @@ description: ERP Invoices, the e-document menu on selected rows (send, hand to G
 - A status question applies to a sent document every time, so those not asked yet in this session come first, then the ones asked longest ago (`erp_edoc_bulk_poll_order()`, `$_SESSION['software']['erp_edoc_polled']`).
 
 ## What does the list say?
+- An invoice whose last send or hand-over got no answer is skipped with that reason; the question is answered on its own screen (`erp-edoc-unclear-answer.md`).
 - How many were done, skipped and left for the next press; the skipped by reason with their numbers (the send gate's own sentence); the first five failures with theirs.
 
 Related: docs/memory/erp/erp-edoc-send-and-cancel.md, docs/memory/ui/many-rows-one-action-hunt.md

@@ -15,7 +15,7 @@ module: accounting_sync
 ## Whose app, and how many services?
 - Each site registers its own app (model A, as Paraşüt); a central app for every site is put off (`workflow/decisions-made-panel-14.md`).
 - One accounting service per site: Xero and QuickBooks are never connected together, as two would book each sale twice (`pg_accounting_sync_target()`).
-- Its own columns per service, as Paraşüt's `orders.parasut_*`, are not repeated: one table, `accounting_sync` (`commerce/marketplace-outbound-layer.md`).
+- One table, `accounting_sync`, not columns per service (`commerce/marketplace-outbound-layer.md`).
 
 ## Which record is the source?
 - As Paraşüt splits it: without the ERP module, the paid order and its `order_refunds` rows; with it, the ERP invoice, its receipts and its return invoices, so a sale never goes twice and invoices typed in the ERP go too.
@@ -33,7 +33,8 @@ module: accounting_sync
 - The site's tax is sent as it is: each local rate matched once to the service's tax code on its Connections page; a sale with an unmatched rate waits. A US QuickBooks company: TAX or NON and the site's total.
 
 ## How are refunds found?
-- By reading `order_refunds` after a cursor, as GA4's refunds are (`ad-conversions-*`); no new event is announced.
+- By reading `order_refunds` after a cursor, as GA4's refunds are (`ad-conversions-*`); no new event.
+- Architect (2026-12-27): a second source, ERP off: `orders.return_paid` of an exchange order, one refund from that order's row (`accounting-sync-exchange.md`).
 
 ## Where may the services be called?
 - Never in a visitor's or panel request for a sale: a moment writes an `accounting_sync` row and only `job.php` sends. The Connections page calls the service only to connect and to read and save its accounts and tax codes.
