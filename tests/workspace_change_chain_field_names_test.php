@@ -141,6 +141,8 @@ function test_workspace_change_chain_field_names_a_jobs_route()
 class the_gate extends Exception { }
 function ws_assist_api_job() { return array("id" => 5, "actor_id" => 1, "channel_id" => 3, "trial" => 0); }
 function ws_api_proposal_scopes($sent) { }
+function ws_assist_api_targets_stop($job, $sent) { }
+function ws_assist_api_error_said($job, $sent, $error) { return $error; }
 function ws_assist_api_write_answer($answer) { throw new the_gate(); }
 function ws_assist_gate() { return "propose"; }
 function ws_contact_values_refusal($row, $text, $sent) { return $text; }

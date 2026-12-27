@@ -52,6 +52,8 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. 'function ws_assist_job_token_open($status) { return $status !== "done"; }'
 			. 'function ws_assist_second_is($row) { return $row["note_text"] !== ""; }'
 			. 'function ws_assist_gate($job, $type, $action, $id) { return in_array($type, array("product", "task"), true) ? "read" : "off"; }'
+			// Who else is asked: workspace_assist_job_person_test.php.
+			. 'function ws_assist_api_as_person($job, $route, $record) { return true; }'
 			. 'function ws_ai_viewer($id) { return array("id" => $id); }'
 			. 'function ws_assist_record_ref($viewer, $type, $id) { return array("label" => "a record"); }'
 			. 'function ws_assist_item($job, $type, $id, $title) { $GLOBALS["wcar"]["items"][] = array($type, $id); return 1; }'

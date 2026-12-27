@@ -837,6 +837,12 @@ function ws_api_claude_asker_reads($route, $named)
     }
 
     $app = api_current_app();
+
+    // A job's gate settled whose rows are read (ws_assist_api_as_person()).
+    if (!empty($app['asked'])) {
+        return;
+    }
+
     $asker_id = $job ? (int) $job['actor_id'] : ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
 
     if (($asker_id <= 0) || ($asker_id === (int) ($app['owner']['id'] ?? 0))) {
