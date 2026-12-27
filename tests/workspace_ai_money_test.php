@@ -189,9 +189,11 @@ function test_workspace_ai_money_no_reading_tool_gives_a_bare_amount()
 function test_workspace_ai_money_knows_the_names_the_api_writes_as_money()
 {
 	// Answers no reading tool reads: late fees, transfers, repricing, price
-	// history, a counter sale's cash, a reconciliation letter.
-	$unread = array('cash_to_take', 'average', 'fee', 'uncharged_total', 'unallocated_off', 'amount_received', 'amount_base_received', 'from_balance', 'to_balance',
-		'previous', 'own_price', 'old_price', 'new_price', 'list_price', 'net_price', 'floor', 'buybox_price', 'held_before', 'held_after', 'payment', 'owed', 'owed_fc');
+	// history, a counter sale's cash, a reconciliation letter, the shipping
+	// methods of a visitor's cart.
+	$unread = array('cash_to_take', 'average', 'fee', 'uncharged_total', 'unallocated_off', 'own_debt_off', 'amount_received', 'amount_base_received', 'from_balance', 'to_balance',
+		'previous', 'own_price', 'old_price', 'new_price', 'list_price', 'net_price', 'floor', 'buybox_price', 'held_before', 'held_after', 'payment', 'owed', 'owed_fc',
+		'original_cost');
 	$names = ws_ai_money_names();
 	$found = 0;
 

@@ -155,6 +155,7 @@ foreach ($contact_groups as $contact_group) {
 // their headings do not sort.
 $list = pg_list_table_printed(array(
     'list' => 'view_contact_groups',
+    'records' => 'contact_group',
     'columns' => array(
         'name' => array('heading' => lang('Name')),
         'kind' => array('heading' => lang('Membership'), 'kind' => 'badge', 'sortable' => false),

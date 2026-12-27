@@ -51,6 +51,8 @@ if ($user['role'] == 3) {
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ad_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_ad');
 
 // if the form has not just been submitted
@@ -76,37 +78,19 @@ if (!$_POST) {
     
     $name = $row['name'];
     $ad_region_name = $row['ad_region_name'];
-    // An ad stored before the column was written has no time: show a dash.
-    $last_modified = ((int) $row['last_modified_timestamp'] > 0)
-        ? get_relative_time(array('timestamp' => (int) $row['last_modified_timestamp'])) . ((string) $row['user_username'] !== '' ? ' ' . h($row['user_username']) : '')
-        : '&mdash;';
-    
     // A form kept in the session is drawn only on the ad it was posted for;
     // another ad's form left behind is dropped and the stored ad is drawn.
     if ($liveform->field_in_session('id') && !pg_ad_form_session_is_for($liveform->get_field_value('id'), $id)) {
         $liveform->remove_form();
     }
 
-    // if the form has not been submitted yet, pre-populate fields with data
-    if ($liveform->field_in_session('id') == false) {
-        $content = $row['content'];
-        $caption = $row['caption'];
-        $ad_region_id = $row['ad_region_id'];
-        $label = $row['label'];
-        $sort_order = $row['sort_order'];
-        
-        // if the sort order is 0, then set it to empty string
-        if ($sort_order == 0) {
-            $sort_order = '';
+    // A refused save left what was typed; else the stored ad is drawn.
+    $typed = $liveform->field_in_session('id');
+
+    if (!$typed) {
+        foreach (pg_ad_form_stored($row) as $field => $value) {
+            $liveform->assign_field_value($field, is_bool($value) ? (int) $value : $value);
         }
-        
-        // Assign values to fields
-        $liveform->assign_field_value('name', $name);
-        $liveform->assign_field_value('content', prepare_rich_text_editor_content_for_output($content));
-        $liveform->assign_field_value('caption', prepare_rich_text_editor_content_for_output($caption));
-        $liveform->assign_field_value('ad_region_id', $ad_region_id);
-        $liveform->assign_field_value('label', $label);
-        $liveform->assign_field_value('sort_order', $sort_order);
     }
     
     print
@@ -126,12 +110,13 @@ if (!$_POST) {
                     ' . $liveform->output_errors() . '
                     ' . $liveform->output_notices() . '
                     
-                    <form name="form" action="edit_ad.php" method="post">
+                    <form name="form" action="edit_ad.php" method="post"' . pg_record_form_attributes('ad', $id, $typed) . '>
                         ' . get_token_field() . '
+                        ' . pg_form_opened_fields(pg_ad_form_stored($row), pg_ad_form_opened_kinds(), $liveform->get_field_value('opened_values')) . '
                         <input type="hidden" name="id" value="' . $id . '" />
                         <input type="hidden" name="send_to" value="' . h(is_string($_GET['send_to'] ?? null) ? $_GET['send_to'] : '') . '" />
                         ' . pg_ad_form_layout(
-                            pg_ad_form_cards($liveform) . pg_ad_form_status($liveform, pg_ad_form_status_row(lang('Last Modified'), $last_modified)),
+                            pg_ad_form_cards($liveform) . pg_ad_form_status($liveform, pg_ad_form_status_row(lang('Last Modified'), pg_record_saved_html($row['last_modified_timestamp'], $row['user_username']))),
                             '
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('ad')))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
@@ -153,7 +138,13 @@ if (!$_POST) {
     // The form draws no list: a field posted as one is refused before it
     // reaches the session.
     pg_request_refuse_lists($liveform, 'edit_ad.php?id=' . $id . '&send_to=' . urlencode((string) ($_POST['send_to'] ?? '')));
-    
+
+    // What moved while the form stood open, and nobody changed on it, goes in
+    // as it is stored now, before the checks: a region of that ad the person
+    // may not write to is refused by them.
+    $stored = pg_ad_form_stored((array) db_item("SELECT name, content, caption, ad_region_id, label, sort_order FROM ads WHERE id = '" . $id . "'"));
+    $_REQUEST = pg_form_opened_post($_POST, $stored, pg_ad_form_opened_kinds()) + array_diff_key($_REQUEST, $_POST);
+
     $liveform->add_fields_to_session();
     
     // if the user selected to delete the ad
@@ -182,7 +173,6 @@ if (!$_POST) {
         
     // else the user selected to save the ad region
     } else {
-    
         pg_ad_form_validate($liveform, $user, (string) $id);
         
         // if there is an error, forward user back to edit ad screen

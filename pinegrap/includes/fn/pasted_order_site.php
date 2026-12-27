@@ -120,20 +120,7 @@ function pg_pasted_site_read($text, array $by_cart = array())
         }
     }
 
-    $state = array('problem' => $read['problem'], 'products' => $read['products'], 'items' => array_diff_key($read['items'], $refused), 'typed' => array(), 'left' => array(), 'heading' => '');
-
-    foreach ($read['lines'] as $line) {
-        $reason = pg_pasted_list_line_text($line, $read['products']);
-
-        if ($line['state'] === 'heading') {
-            $state['heading'] = trim($line['text']);
-        } elseif (($reason !== '') || isset($refused[$line['product']])) {
-            $state['left'][] = array('text' => $line['text'], 'product' => ($reason === '') ? $line['product'] : 0, 'reason' => ($reason !== '') ? $reason : $refused[$line['product']]);
-        } else {
-            $state['typed'][$line['product']][] = $line['text'];
-        }
-    }
-
+    $state = array('problem' => $read['problem'], 'products' => $read['products']) + pg_pasted_list_parted($read, $refused);
     $state['key'] = sha1($text . json_encode($state['items']));
 
     return $state;
@@ -179,24 +166,6 @@ function pg_pasted_site_add(array $state, $ship_to, $add_name)
     }
 
     return array('added' => $added, 'refused' => $refused);
-}
-
-/**
- * The lines of a list whose product was not taken, as they were typed.
- *
- * @param array $state   pg_pasted_site_read()
- * @param array $refused product id => reason, refused by the cart itself
- * @return string
- */
-function pg_pasted_site_rest(array $state, array $refused)
-{
-    $rest = array_column($state['left'], 'text');
-
-    foreach (array_keys($refused) as $id) {
-        $rest = array_merge($rest, $state['typed'][$id]);
-    }
-
-    return implode("\n", $rest);
 }
 
 /**
@@ -285,7 +254,7 @@ function pg_pasted_site_post($page_id, $next_page_id)
     }
 
     $done = pg_pasted_site_add($state, $kept['ship_to'], $kept['add_name']);
-    $rest = pg_pasted_site_rest($state, $done['refused']);
+    $rest = pg_pasted_list_rest($state, $done['refused']);
     $kept['text'] = $rest;
     $kept['refused'] = $by_cart + $done['refused'];
     $kept['last'] = array('key' => $state['key'], 'at' => time(), 'rest' => $rest, 'refused' => $kept['refused']);

@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 ws_ai_cards_load();
 
@@ -58,18 +59,16 @@ function assistant_note_cards_load()
 		'db_item'                    => 'return $GLOBALS["anc"]["row"];',
 		'db_value'                   => 'return $GLOBALS["anc"]["row"]["status"];',
 	);
-	$copied = array('ws_ai_note_talk_refusal', 'ws_ai_note_made_refusal', 'ws_ai_note_piece_refusal', 'ws_ai_note_made_run');
+	$copied = pg_test_functions_followed(array('ws_ai_note_talk_refusal', 'ws_ai_note_made_refusal', 'ws_ai_note_piece_refusal', 'ws_ai_note_made_run'), array_keys($answers));
 	$code = '';
 
 	foreach ($answers as $name => $body) {
 		$code .= 'function anc_' . $name . '() { ' . $body . " }\n";
 	}
 
-	foreach ($copied as $name) {
-		$code .= pg_test_function_source($name) . "\n";
-	}
+	$code .= implode("\n", $copied);
 
-	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge($copied, array_keys($answers))) . ')\(/', 'anc_$1(', $code));
+	eval(preg_replace('/(?<![A-Za-z0-9_\'"$>])(' . implode('|', array_merge(array_keys($copied), array_keys($answers))) . ')\(/', 'anc_$1(', $code));
 }
 
 function assistant_note_cards_site($over = array())

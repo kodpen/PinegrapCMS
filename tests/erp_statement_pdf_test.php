@@ -72,7 +72,7 @@ function test_erp_statement_pdf_own_currency_rows()
 
 // The rows a sheet has room for: the total owed and the deposits' line stay,
 // whatever is left out on either side of them.
-function test_erp_statement_pdf_fold()
+function test_erp_statement_fold()
 {
 	$rows = function ($before, $deposits, $headings = 1) {
 		$rows = array();
@@ -82,7 +82,7 @@ function test_erp_statement_pdf_fold()
 		return $rows;
 	};
 	$fold = function (array $rows, $max) {
-		$fold = erp_statement_pdf_fold($rows, $max, 'running');
+		$fold = erp_statement_fold($rows, $max, 'running');
 		return array(implode(' ', array_map(function ($row) { return (!empty($row['heading']) ? 'h' : '') . $row['running']; }, $fold['rows'])), $fold['folded'], $fold['folded_deposits'], $fold['opening']);
 	};
 
@@ -119,6 +119,13 @@ function db_item($sql) { $GLOBALS['asked'][] = $sql; return (strpos($sql, "erp_a
 function db_value($sql) { $GLOBALS['asked'][] = $sql; return (strpos($sql, 'SELECT 1 ') === 0) ? '' : (string) $GLOBALS['case'][(strpos($sql, 'hp.currency = ') !== false) ? 'held_fc' : 'held']; }
 function db_items($sql) {
 	$GLOBALS['asked'][] = $sql;
+	// The deposits read for their position: one row that comes to the case's figure.
+	if (strpos($sql, 'AS gives_back') !== false) {
+		$position = $GLOBALS['case']['held'];
+		return ($position === 0) ? array() : array(array('id' => 1, 'account_id' => 7, 'doc_id' => 1, 'held_deposit' => 1, 'side' => ($position < 0) ? -1 : 1, 'currency' => 'USD',
+			'amount' => abs($position), 'amount_base' => abs($position), 'doc_date' => '2025-12-01', 'gives_back' => 0, 'cancelled_on' => null));
+	}
+	if ((strpos($sql, 'SELECT s.account_txn_id, s.doc_date') === 0) || (strpos($sql, 'AS undone_on') !== false)) { return array(); }
 	if (strpos($sql, 'held_left') === false) { return $GLOBALS['case']['set']; }
 	$rows = array();
 	foreach ($GLOBALS['case']['left'] as $l) { if (strpos($sql, "t.doc_type = '" . $l[2] . "'") !== false) { $rows[] = array('account_id' => 7, 'cash_id' => 1, 'doc_date' => '2026-01-01', 'currency' => $l[0], 'amount' => $l[1], 'amount_base' => $l[1], 'held_left' => $l[1]); } }

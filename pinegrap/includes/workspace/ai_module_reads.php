@@ -489,7 +489,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
  * GET /workspace/memory/{id} answer it: the request's channel, or of_id's,
  * read only where the person who asked may read it and Pinegrap AI is let
  * in; an index without texts, or with search the entries holding every
- * word; one entry by id with its text.
+ * word; one entry by id with its text (ws_assistant_memory_run()).
  *
  * @param array $row   ws_ai_requests row
  * @param array $asker
@@ -504,25 +504,20 @@ function ws_ai_module_reads_memory($row, $asker, $args)
 
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
     $here = ws_report_ai_request_channel($row);
-    $entry = null;
+    $place = ws_assistant_memory_place($row, $asker);
 
+    // One record is read as read_memory reads it.
     if ($id > 0) {
-        $entry = ws_memory_row($id);
-        $channel_id = $entry ? (int) $entry['channel_id'] : 0;
-    } else {
-        $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
-        $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
+        return ws_assistant_memory_run($asker, $place, array('id' => $id));
     }
 
-    // The general memory is kept for the agent channels, not read here.
+    $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
+    $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, $asker)) {
-        return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
-    }
-
-    if ($entry) {
-        return ws_api_memory_present($entry);
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, $asker)
+        || (($channel_id !== (int) ($here['id'] ?? 0)) && !ws_assistant_memory_elsewhere($place))) {
+        return array('error' => 'Name a channel the person who asked may read, with of_id.');
     }
 
     $terms = ws_memory_search_terms(is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
@@ -609,7 +604,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
             $read = ($key === 'plan_items') ? ws_ai_module_reads_plan($asker, (array) $args, $effective) : ws_ai_module_reads_memory($row, $asker, (array) $args);
         }
 
-        return isset($read['error']) ? $read : array('kind' => $key, 'read' => $read);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return isset($read['error']) ? $read : array('kind' => $key, 'read' => ws_ai_times_tell($read));
     }
 
     $one = (($id > 0) && ($kind['get'] !== '')) || ($kind['list'] === '');
@@ -647,12 +644,19 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $route['path_values'] = $path['values'];
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $run = function ($query) use ($route, $effective, $key) {
-        return ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
+    $readable = ws_ai_readable_types($asker);
+    $run = function ($query) use ($route, $effective, $key, $readable) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+        $done['body'] = ws_ai_record_numbered($done['body'], $readable);
+
+        return $done;
     };
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);
-    $done = ws_ai_reads_run_fit($drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
+    $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    $query = $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params);
+    $done = empty($row['whole_rows']) ? ws_ai_reads_run_fit($run, $query) : ws_side_read_whole($run, $query, $one ? array() : (array) ($route['params'] ?? array()));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
@@ -671,6 +675,7 @@ function ws_ai_module_reads_read($row, $asker, $args)
     $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
     return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + (isset($done['total']) ? array('total' => $done['total']) : array())
         + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 

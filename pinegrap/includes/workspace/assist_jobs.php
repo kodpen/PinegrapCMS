@@ -508,16 +508,17 @@ function ws_assist_tools($types, $changes = null)
             'type' => array('type' => 'string', 'enum' => $types),
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
-        empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field.', array(
+        empty($changes) ? null : $tool('propose_change', 'Propose what a record is to hold (' . implode(', ', array_keys($changes)) . '). One call a record: give everything you set together in fields.', array(
             'chain'  => array('type' => 'string', 'description' => 'In place of field and value, 2 to 8 changes of one record and what hangs on it that belong together, in order: a JSON list of {type, action, id, fields, reason}.'),
             'type'   => array('type' => 'string', 'enum' => array_keys($changes)),
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
-            'field'  => array('type' => 'string', 'description' => 'The field to set.'),
-            'value'  => array('type' => 'string', 'description' => 'The new value as text; a form\'s answers as a JSON object of field name => answer.'),
+            'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field.'),
+            'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a form\'s answers as a JSON object of field name => answer.'),
+            'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'   => array('type' => 'string', 'description' => 'Title of the memory entry whose rule this follows.'),
-        ), array('type', 'action', 'id', 'field')),
+        ), array('type', 'action', 'id')),
         empty($translates) ? null : $tool('write_translation', 'Write the translations of a record\'s texts in one language (' . implode(', ', $translates) . '). read_record gives the texts by id and the ids each language lacks.', array(
             'type'     => array('type' => 'string', 'enum' => $translates),
             'id'       => array('type' => 'integer', 'description' => 'The record id, as read.'),
@@ -1784,7 +1785,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
             }
 
-            return $present;
+            // A job has neither read_site nor read_module.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+
+            return ws_ai_record_noted($present, $type, $id, array());
 
         case 'propose_change':
             if ($chain) {
@@ -1802,11 +1806,30 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             $action = strtolower(trim((string) ($args['action'] ?? 'update')));
 
-            $field = strtolower(trim((string) ($args['field'] ?? '')));
-            $field = (strpos($field, '.') !== false) ? substr($field, strrpos($field, '.') + 1) : $field;
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_fields.php');
+            $fields = ws_ai_fields_sent($args);
 
-            if (!in_array(ws_assist_gate($job, $type, $action, $id, ($field !== '') ? array($field) : array()), array('propose', 'apply'), true)) {
-                return $refused($action);
+            if ($fields === null) {
+                return array('error' => 'fields is a JSON object of field => value.');
+            }
+
+            // Every field of the call is held to the job's permission.
+            $fields = array_values(array_filter(array_map('strval', array_keys($fields)), 'strlen'));
+            $may = function ($fields) use ($job, $type, $action, $id) {
+                return in_array(ws_assist_gate($job, $type, $action, $id, $fields), array('propose', 'apply'), true);
+            };
+
+            if (!$may($fields)) {
+                $refusal = $refused($action);
+                $outside = array_filter($fields, function ($field) use ($may) {
+                    return !$may(array($field));
+                });
+
+                if ($outside && (count($outside) < count($fields))) {
+                    $refusal['error'] .= ' It is so for these fields: ' . implode(', ', $outside) . '. The others may be proposed: send them again in one call without these.';
+                }
+
+                return $refusal;
             }
 
             // A trial keeps it as a trial proposal, never applied (assist_trial.php).
@@ -2102,7 +2125,7 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
 
-    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending')
+    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change)
         || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
     }

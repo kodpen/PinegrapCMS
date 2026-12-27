@@ -180,8 +180,8 @@ function test_contact_merge_keeps_an_iys_refusal()
 
 	pg_assert_same(array('iys_email_status' => 'refused', 'iys_sms_status' => 'refused'), $merge($row('0532 111 22 33', 'approved', 'approved'), $row('+905321112233', 'refused', 'refused')), 'a refusal of the same address and number wins');
 	pg_assert_same(array(), $merge($row('0532 111 22 33', 'refused', 'refused'), $row('0532 111 22 33', 'approved', 'approved')), 'an approval does not lift one');
-	pg_assert_same(array(), $merge($row('0532 111 22 33', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'the answer about another number is not taken');
-	pg_assert_same(array('mobile_phone' => '0533 999 88 77', 'iys_sms_status' => 'approved'), $merge($row('', 'approved', ''), $row('0533 999 88 77', 'approved', 'approved')), 'a number comes with its own answer');
+	pg_assert_same(array(), $merge($row('0532 111 22 33', 'approved', ''), $row('0555 555 55 55', 'approved', 'approved')), 'the answer about another number is not taken');
+	pg_assert_same(array('mobile_phone' => '0555 555 55 55', 'iys_sms_status' => 'approved'), $merge($row('', 'approved', ''), $row('0555 555 55 55', 'approved', 'approved')), 'a number comes with its own answer');
 }
 
 function test_contact_merge_deletes_last()

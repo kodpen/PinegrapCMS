@@ -220,8 +220,8 @@ foreach ($menu_items as $menu_item) {
             <td class="align-middle" style="padding-left: ' . (8 + $indentation_padding) . 'px"><a href="' . $output_link_url . '">' . h($menu_item['name']) . '</a></td>
             <td class="align-middle text-break">' . h($link_to_value) . $output_link_note . '</td>
             <td class="align-middle">' . $output_security_check_mark . '</td>
-            <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['created_timestamp'])) . $output_created_user . '</td>
-            <td class="align-middle d-none md:d-table-cell">' . get_relative_time(array('timestamp' => $menu_item['last_modified_timestamp'])) . $output_last_modifier_user . '</td>
+            <td class="align-middle d-none md:d-table-cell" data-pg-records-time>' . get_relative_time(array('timestamp' => $menu_item['created_timestamp'])) . $output_created_user . '</td>
+            <td class="align-middle d-none md:d-table-cell" data-pg-records-time>' . get_relative_time(array('timestamp' => $menu_item['last_modified_timestamp'])) . $output_last_modifier_user . '</td>
         </tr>';
 }
 
@@ -264,7 +264,7 @@ pg_page_shell( array(
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            <div id="menu_items_table_card" class="card my-7">
+            <div id="menu_items_table_card" class="card my-7" data-pg-records="' . h(implode(' ', preg_replace('/^/', 'menu_item:', array_column($menu_items, 'id')))) . '">
                 <input type="hidden" name="menu_id" value="' . h($_GET['id']) . '" />
                 <div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover mb-0">

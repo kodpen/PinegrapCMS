@@ -10,7 +10,7 @@ description: OAuth consent screen presets (Workspace, Design, Content, Store, Ac
 ## What does each preset hold?
 - Every preset: `workspace:read/write`, `tasks:read/write`, so the client can always propose a record change as a card (`workspace.changes.propose`, workspace/workspace-change-proposals.md).
 - Workspace: only those. Design (#10709): the reads of `pg_oauth_consent_design_groups()`: design, pages, files, experiments. Content (#10709): the reads of `pg_oauth_consent_content_groups()`: pages, files, calendars, forms, seo, content_review, comments, translations (a module's group).
-- Store: the reads of `pg_oauth_consent_store_groups()`. Accounting: `erp:read`, `erp_cash:read`. All: `api_assistant_scopes()` without `api_assistant_scopes_left_out()` (no account, key code, gift card, Site Log or system reads).
+- Store: the reads of `pg_oauth_consent_store_groups()`. Accounting: `erp:read`, `erp_cash:read`. All: `api_assistant_scopes()` without `api_assistant_scopes_left_out()` (no account, key code, gift card, Site Log, system or memory reads).
 - A group the site lacks (module switched off) adds nothing.
 - The presets are the MCP tool profiles (#2422): no per-connection tool groups, no schema.
 

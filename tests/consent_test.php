@@ -776,7 +776,7 @@ function test_consent_page_output_unholds_the_tag_only_through_the_switch()
 	$from = strpos($source, '$google_analytics_tag_id = strtoupper(pg_ga_tag_id(');
 	$section = substr($source, $from, strpos($source, '// if the mode is edit', $from) - $from);
 
-	pg_assert_contains("if (!pg_ga_tag_runs(\n                pg_consent_allows('analytics'),\n                pg_ga_cookieless_active(),\n                pg_consent_default_reaches(\$content, \$mode != 'edit')\n            )) {\n                \$output_google_analytics = pg_consent_hold_scripts(\$output_google_analytics, 'analytics');", $section, 'held unless pg_ga_tag_runs() says it runs');
+	pg_assert_contains("if (!pg_ga_tag_runs(\n                pg_consent_drawn_allows('analytics'),\n                pg_ga_cookieless_active(),\n                pg_consent_default_reaches(\$content, \$mode != 'edit')\n            )) {\n                \$output_google_analytics = pg_consent_hold_scripts(\$output_google_analytics, 'analytics');", $section, 'held unless pg_ga_tag_runs() says it runs');
 	pg_assert_true(strpos($section, 'pg_ga_purchase_event(') < strpos($section, 'pg_ga_tag_runs('), 'the purchase event is part of the tag the switch unholds');
 
 	// The page with a default ahead of the unheld tag: denied comes first.

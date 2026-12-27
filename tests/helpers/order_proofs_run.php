@@ -78,19 +78,11 @@ function db_values($sql) { return db_q($sql)->fetchAll(\PDO::FETCH_COLUMN); }
 function db_value($sql) { $value = db_q($sql)->fetchColumn(); return ($value === false) ? '' : $value; }
 
 // The two readers of the units, loaded by the module itself, and its own.
-$read_in = function ($file, $functions) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file));
-	$code = '';
-
-	foreach ($functions as $function) {
-		preg_match('/^function ' . $function . '\(.*?^}\n/ms', $source, $found);
-		$code .= $found[0];
-	}
-
-	eval('namespace PgOrderProofs; ' . $code);
-};
-$read_in('order_list.php', array('pg_order_line_refunded_sql', 'pg_order_line_returned_sql'));
-$read_in('units_to_send.php', array('pg_shipment_left_shop_sql'));
+require_once(__DIR__ . '/function_text.php');
+\pg_test_functions_define(array(
+	'includes/fn/order_list.php' => array('pg_order_line_refunded_sql', 'pg_order_line_returned_sql'),
+	'includes/fn/units_to_send.php' => array('pg_shipment_left_shop_sql'),
+), 'PgOrderProofs');
 
 eval('namespace PgOrderProofs; ' . preg_replace('/^<\?php/', '', str_replace("\r\n", "\n", preg_replace('/^\s*require_once\(.*(order_list|units_to_send)\.php.*$/m', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php')))));
 

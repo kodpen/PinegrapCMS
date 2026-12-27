@@ -234,11 +234,33 @@ function erp_reconciliation_held_sentence($account_id, $as_of, $sums)
     $texts = array();
 
     foreach (array('sales', 'purchase') as $direction) {
-        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction),
+        $held = erp_held_money($account_id, $as_of, $direction, $open_rows);
+        $texts = array_merge($texts, erp_held_money_texts($held, $direction), erp_reconciliation_later_texts($held),
             erp_held_deposit_texts(erp_reconciliation_sums_held($sums, $direction), $direction));
     }
 
     return implode(' ', $texts);
+}
+
+/**
+ * What the balance has taken off beside the firm's due debt: its invoices that
+ * are not due yet. With it the figures of the letter add up: the open invoices
+ * less the money held, less what is due and less this is the balance. Pure.
+ *
+ * @param array $rows  erp_held_money()
+ * @return string[]  plain text
+ */
+function erp_reconciliation_later_texts($rows)
+{
+    $texts = array();
+
+    foreach ($rows as $row) {
+        if (((int) $row['own'] > 0) && ((int) $row['later'] > 0)) {
+            $texts[] = lang(array('string' => 'The balance also counts {var:1} we owe you on invoices that are not due yet.', 'vars' => erp_money_out_currency((int) $row['later'], (string) $row['currency'], false)));
+        }
+    }
+
+    return $texts;
 }
 
 /**
@@ -331,6 +353,7 @@ function erp_reconciliation_data($account_id, $options)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_fold.php');
 
     $options = erp_reconciliation_options($options);
     $account_id = (int) $account_row['id'];
@@ -437,18 +460,9 @@ function erp_reconciliation_data($account_id, $options)
     $statement = erp_held_deposit_statement(erp_account_statement($account_id, $options['from'], $options['as_of']), $account_id, $options['from'], $options['as_of']);
     $rows = $statement['rows'];
     $opening = (int) $statement['opening'];
-    $fold = erp_reconciliation_fold($rows, (int) ERP_RECONCILIATION_MAX_ROWS);
+    $fold = erp_statement_fold($rows, (int) ERP_RECONCILIATION_MAX_ROWS);
     $rows = $fold['rows'];
     $opening = $fold['opening'] ?? $opening;
-    $folded_sentences = array();
-
-    if ($fold['folded'] > 0) {
-        $folded_sentences[] = lang(array('string' => 'The opening balance includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded']));
-    }
-
-    if ($fold['folded_deposits'] > 0) {
-        $folded_sentences[] = lang(array('string' => 'The line of the deposits includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded_deposits']));
-    }
 
     // The letter leaves the store: a reason staff typed stays in the books.
     $rows = erp_outsider_statement_rows($rows);
@@ -504,7 +518,7 @@ function erp_reconciliation_data($account_id, $options)
         'opening_balance' => erp_money_out($opening),
         'closing_balance' => erp_money_out((int) $statement['closing']),
         'folded' => $fold['folded'] + $fold['folded_deposits'],
-        'folded_sentence' => implode(' ', $folded_sentences),
+        'folded_sentence' => erp_statement_fold_sentence($fold),
         'has_movements' => (count($movements) > 0),
         'has_sums' => ($sums !== null),
         'sums' => ($sums !== null) ? erp_reconciliation_sum_rows($sums, $show_fc) : array(),
