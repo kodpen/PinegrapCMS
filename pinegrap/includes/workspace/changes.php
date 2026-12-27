@@ -6021,14 +6021,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $label = ws_assist_up_record_label($type, (int) $row['record_id']);
         }
 
-        // An update names the record it is made on to whoever may open it; a
-        // deletion of what only some people open, to the others by nothing.
+        // An update and an e-mail name the record they are made on to whoever may
+        // open it; a deletion of what only some people open, to the others by nothing.
         $title = '';
 
         if ($sees && ($types[$type]['tag'] === '') && ((int) $row['record_id'] > 0)) {
             $hidden = ($action === 'delete') && !$asker && ws_change_decision_kept($type);
 
-            if ($hidden || (($action === 'update') && ($label === ''))) {
+            if ($hidden || (in_array($action, array('update', 'email'), true) && ($label === ''))) {
                 $title = ws_change_reader_name($viewer, $type, (int) $row['record_id']);
                 // A note's link carries its title instead.
                 $label = ($type === 'note') ? '' : $title;
@@ -6043,6 +6043,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         if ($sees && $cancels) {
             $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
                 . (($row['status'] === 'pending') ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'])) : ''));
+        } elseif ($sees && $pending && ($type === 'booking') && ($warning === '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+            $warning = ws_booking_chain_warning($action, (int) $row['record_id'], $values);
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
@@ -6182,6 +6185,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         if (ws_order_document_is($type, $action)) {
             $action_labels = ws_order_document_labels();
+        } elseif ($type === 'booking') {
+            $action_labels['email'] = lang('Send the link again');
         } elseif ($moves) {
             $action_labels = array_map('current', ws_quote_words());
         } elseif ($type === 'erp_invoice') {
@@ -7320,6 +7325,12 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         // A return's; an order's is worded below.
         case 'label':
             $sentence = 'The return label of {var:1} was created on Claude\'s proposal.';
+            break;
+
+        // A booking's link; a quote's and an invoice's mail are worded below.
+        case 'email':
+            $lines = array();
+            $sentence = 'The link of {var:1} was sent to the customer again on Claude\'s proposal.';
             break;
 
         default:

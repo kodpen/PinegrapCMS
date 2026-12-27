@@ -170,6 +170,12 @@ function ws_change_chain_marks($row, $types)
         $keys[] = 'mail';
     } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
+    } elseif (($type === 'booking') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+
+        if (ws_booking_chain_mails($action, (int) $row['record_id'], $values)) {
+            $keys[] = 'mail';
+        }
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
         // Completing a submission may write to its visitor.
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
@@ -478,6 +484,7 @@ function ws_change_chain_does($step)
         'delete'  => ws_change_binned((string) $step['record_type']) ? lang('moved to the Recycle Bin') : lang('deleted'),
         'ship'    => lang('marked as shipped'),
         'reply'   => lang('answered by e-mail'),
+        'email'   => lang('the link was sent again'),
         'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
         'label'   => lang('the return label was created'),
