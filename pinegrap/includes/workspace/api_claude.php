@@ -1836,23 +1836,29 @@ function ws_api_claude_memory_record_schema()
     return array('memory' => 'string') + ws_api_memory_entry_schema();
 }
 
-function ws_api_claude_talk($params)
+/**
+ * The talk a request may read now, or why not: the one it was asked in, or,
+ * for a request asked in a channel, its asker's own talk once they chose
+ * "Remember" there (assistant_talk_channel.php).
+ *
+ * @param array $row        ws_ai_requests
+ * @param bool  $remembered the talk behind "Remember" counts too
+ * @return array [refused: not_talk | not_asker | not_remembered | closed | '',
+ *               asker (ws_api_reader()), talk (ws_talk_whole()), read from a channel]
+ */
+function ws_api_claude_talk_open($row, $remembered)
 {
-    $viewer = ws_api_claude_guard('workspace.claude.requests.talk');
-    $row = ws_api_claude_request_for_caller($viewer, $params['id']);
     $channel = ws_channel((int) $row['channel_id']);
     $refused = ws_talk_read_refused($row, $channel);
     $away = false;
 
-    // Asked in a channel: the asker's own talk, once they chose "Remember"
-    // there (assistant_talk_channel.php).
-    if (($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
+    if ($remembered && ($refused === 'not_talk') && function_exists('ws_talk_channel_read')) {
         list($channel, $refused) = ws_talk_channel_read($row);
         $away = true;
     }
 
     if (in_array($refused, array('not_talk', 'not_asker', 'not_remembered'), true)) {
-        api_fail_not_found(lang('Request'));
+        return array($refused, null, $channel, $away);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
@@ -1860,13 +1866,30 @@ function ws_api_claude_talk($params)
     $asker = ws_api_reader(ws_ai_asker($row));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
+        return array('closed', $asker, $channel, $away);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    return array('', $asker, $away ? $channel : ws_talk_whole($asker, $channel, $row), $away);
+}
+
+function ws_api_claude_talk($params)
+{
+    $viewer = ws_api_claude_guard('workspace.claude.requests.talk');
+    $row = ws_api_claude_request_for_caller($viewer, $params['id']);
+    list($refused, $asker, $channel, $away) = ws_api_claude_talk_open($row, true);
+
+    if ($refused === 'closed') {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+    if ($refused !== '') {
+        api_fail_not_found(lang('Request'));
+    }
 
-    $channel = $away ? $channel : ws_talk_whole($asker, $channel, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
     $read = ws_contact_values_read($row, 'read_talk', ws_talk_read_lines($asker, $channel, $params, $away));
     api_ok(array('request_id' => (int) $row['id']) + array_diff_key($read, array('note' => 1)));
 }

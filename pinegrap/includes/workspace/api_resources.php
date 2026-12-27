@@ -27,6 +27,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
 /** The largest file GET /workspace/messages/{id}/file/content hands out as JSON. */
 define('WS_API_FILE_CONTENT_MAX', 1048576);
 
+/** What the three reads of a message's file say of a talk with Claude (api_claude_talk_files.php). */
+define('WS_API_CLAUDE_TALK_FILE_TEXT', 'A file a person sends in their own talk with Claude is read by Claude for the request it has claimed there, named with ?request=; the talk\'s other limits hold for its files too.');
+
 /**
  * The reader behind the current application: its owner. A read by Claude's
  * own key is one for the answer it writes (ws_api_claude_reader()).
@@ -2929,22 +2932,33 @@ function ws_api_voice_message_refuse($refused)
  * The message whose file the caller may fetch, with the file's local path,
  * or a 404: a message of a channel the owner reads (and, for the
  * application Claude works through, one where Claude may be asked) that
- * carries a file and is not deleted.
+ * carries a file and is not deleted. A read opens a file of a talk with
+ * Claude too, for the request Claude has claimed there.
  *
  * @param array $viewer
- * @param int   $id message id
+ * @param int   $id   message id
+ * @param bool  $read the caller only reads the file
  * @return array message, path
  */
-function ws_api_message_file_or_404($viewer, $id)
+function ws_api_message_file_or_404($viewer, $id, $read = false)
 {
     $message = ws_message((int) $id);
+    $channel = $message ? ws_channel($message['channel_id']) : null;
+    $asked = $read && !empty($viewer['answers_in']['claude']) && ws_channel_is_assistant_talk($channel);
 
-    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
+    if ($asked) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_talk_files.php');
+    }
+
+    if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0)
+        || !($asked ? ws_api_claude_talk_file_open($viewer, $message, $channel) : ws_can_read_channel($viewer, $channel))) {
         api_fail_not_found(lang('File'));
     }
 
     // The limits of the application Claude works through.
-    ws_api_channel_or_404($viewer, $message['channel_id']);
+    if (!$asked) {
+        ws_api_channel_or_404($viewer, $message['channel_id']);
+    }
 
     $stored = basename((string) db_value("SELECT name FROM files WHERE id = '" . (int) $message['file_id'] . "'"));
 
@@ -2962,7 +2976,7 @@ function ws_api_files_get($params)
 {
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
-    $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
+    $found = ws_api_message_file_or_404($viewer, (int) $params['id'], true);
     $message = $found['message'];
     $path = $found['path'];
 
@@ -2997,7 +3011,7 @@ function ws_api_files_content($params)
 {
     ws_api_direct_reads_open();
     $viewer = ws_api_viewer();
-    $found = ws_api_message_file_or_404($viewer, (int) $params['id']);
+    $found = ws_api_message_file_or_404($viewer, (int) $params['id'], true);
     $size = @filesize($found['path']);
 
     if (!ws_api_file_content_fits($size)) {
