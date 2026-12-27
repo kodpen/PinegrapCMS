@@ -18,8 +18,8 @@ description: How a chain of proposed changes is proposed, checked and applied st
 - `step:2` in a field that takes ids, or as its `id`: only an earlier step that makes a record. It is resolved and checked whole again right before its own run. Its fields go by a single change's names (`product_name`); its card and the API give no old value (they read "$0.00").
 
 ## Who applies it, and how?
-- Only the person who asked, one step a request: action `ws_ai_chain_step` (`chain_id`, `do`, `position`, `choices`), `ws_change_chain_act()` in `change_chain_apply.php`. `do`: `step`, `again` (check the stopped step and go on), `skip` (leave a step), `leave` (close the rest, the failed one too).
-- The chain is locked for a press and `position` must be the step it stands at, so of two presses one runs and the other is told the chain moved on. Rights are read again for each step.
+- Only the person who asked, one step a request: action `ws_ai_chain_step` (`chain_id`, `do`, `position`, `choices`), `ws_change_chain_act()` in `change_chain_apply.php`. `do`: `step`, `again` (go on from the stopped step), `skip` (leave out any waiting step), `leave` (close the rest, the failed one too).
+- The chain is locked for a press and `position` must be the step it stands at (of a `skip`, the one left out), so of two presses one runs and the other is told the chain moved on. Rights are read again for each step.
 - A failure or a changed record stops the chain; what ran stays. A record already as the step wants it counts as done. After a request that died in a step, only a plain update is run again.
 - An applied step is undone alone, not while a later applied one stands on it. A chain is never undone as a whole.
 
@@ -31,7 +31,7 @@ description: How a chain of proposed changes is proposed, checked and applied st
 - `choices` of a press is a list of keys for the step that runs, never from the proposal. Without its tick a step stays `pending` and the chain waits there; it is not stopped.
 
 ## What does an assistant read before it proposes?
-- An order read by an assistant carries `can_now` (`change_chain_order.php`): the status it may take, whether it can ship and why not, and each ERP document's state from `erp_order_flow_state()`. The documents need the person's ERP right and the application's `erp:read`.
+- An order read by an assistant carries `can_now` (`change_chain_order.php`): the status it may take, whether it can ship and why not, and each ERP document's state from `erp_order_flow_state()`. They need the person's ERP right and `erp:read`.
 
 Tests: `tests/workspace_change_chain_*_test.php` (SQLite child process, `tests/helpers/change_chain_run.php`).
 

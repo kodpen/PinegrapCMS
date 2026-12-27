@@ -16082,6 +16082,7 @@
     "Try a day at a desk, on us": "Bir günü masada deneyin, bizden",
     "Try a different folder or search term.": "Farklı bir klasör veya arama terimi deneyin.",
     "Try again": "Tekrar dene",
+    "Try again from here": "Buradan tekrar dene",
     "Try again in a few minutes. If that does not help, ask your hosting company about the connection limit of the database.": "Birkaç dakika sonra tekrar deneyin. Düzelmezse veritabanının bağlantı sınırını barındırma firmanıza sorun.",
     "Try again in a few minutes. If that does not help, check that the database server is running and that the connection details in the data/config.php file on the server are right.": "Birkaç dakika sonra tekrar deneyin. Düzelmezse veritabanı sunucusunun çalıştığını ve sunucudaki data/config.php dosyasındaki bağlantı bilgilerinin doğru olduğunu kontrol edin.",
     "Try again in a few minutes. If that does not help, check the connection details in the data/config.php file on the server.": "Birkaç dakika sonra tekrar deneyin. Düzelmezse sunucudaki data/config.php dosyasında bağlantı bilgilerini kontrol edin.",

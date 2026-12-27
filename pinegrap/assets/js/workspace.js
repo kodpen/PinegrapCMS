@@ -24265,6 +24265,24 @@
             box.appendChild(el('div', 'ws-drafts-title', proposer ? t('proposal_changes', proposer) : t(agent ? 'mcp_agent_changes' : heading)));
 
             message.changes.forEach(function (change) {
+                // The steps of a chain stand on one card, at its first step
+                // (pg_assistant_chain.js).
+                if (change.chain) {
+                    if (change.chain.card && window.pgAssistantChain) {
+                        box.appendChild(window.pgAssistantChain.card(change.chain.card, {
+                            done: function () { self.sync(); },
+                            found: function (found) {
+                                var place = el('div');
+                                self.foundNode(place, place, found);
+
+                                return place;
+                            }
+                        }));
+                    }
+
+                    return;
+                }
+
                 var card = el('div', 'ws-draft ws-change ws-change-' + change.status + ' ws-change-do-' + change.action);
                 var head = el('div', 'ws-draft-head');
                 var icons = { create: 'bi-plus-square', 'delete': 'bi-trash3', add: 'bi-box-arrow-in-right', remove: 'bi-box-arrow-right', bulk: 'bi-collection', run: 'bi-play-circle', draft: 'bi-alarm' };
