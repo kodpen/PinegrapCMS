@@ -27,6 +27,8 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 ## Which trap was met?
 - `field-sizing: content` on a textarea in a grid: one long word made the page 1,528 px wide on a phone. The track is `minmax(0, 1fr)` and the field `width: 100%`.
 
+The step "Permission": `keeper-permission-step.md`.
+
 Tests: `tests/site_keeper_screen_test.php`, `tests/site_keeper_record_test.php`.
 
-Related: docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-plan-question.md
+Related: docs/memory/workspace/keeper-permission-step.md, docs/memory/workspace/site-keeper-row.md, docs/memory/workspace/site-keeper-permission-kept.md, docs/memory/workspace/site-keeper-plan-question.md
