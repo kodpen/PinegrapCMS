@@ -4060,10 +4060,14 @@ function pg_design_ai_ask($user, $args, $line = null)
         }
     }
 
+    // The assistant works on this page now: the words are taken into that
+    // work (assistant_talk_added.php).
+    $joins = is_array($line) ? null : pg_design_ai_ask_joins($user, $agent, $args);
+
     // The licence's day is used up: the gateway would refuse every call.
     $usage = ($agent === 'ai') ? pg_design_ai_usage() : null;
 
-    if (pg_design_ai_usage_spent($usage)) {
+    if (!$joins && pg_design_ai_usage_spent($usage)) {
         $at = ((int) $usage['today']['resets_at'] > 0) ? pg_short_time_text((int) $usage['today']['resets_at'], 'time') : pg_form_output_time('00:00');
 
         return $fail(lang(array('string' => 'Today’s allowance is used up. It starts again at {var:1}. What was done so far is kept: write “Go on” then.', 'vars' => $at)));
@@ -4177,7 +4181,7 @@ function pg_design_ai_ask($user, $args, $line = null)
     $waiting = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
         WHERE requested_by = '" . (int) $user['id'] . "' AND agent = '" . e($agent) . "' AND status IN ('queued', 'sent', 'running')");
 
-    if ($waiting >= $limit) {
+    if (!$joins && ($waiting >= $limit)) {
         return $fail(lang(array('string' => 'You already have {var:1} requests waiting. Please wait for those to be answered.', 'vars' => $limit)));
     }
 
@@ -4190,6 +4194,15 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     if (!$line['ok']) {
         return $fail($line['error']);
+    }
+
+    // Closed meanwhile, the words ask on their own as below.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    $joined = $joins ? ws_talk_added_join(pg_design_ai_tab_viewer($user), $joins, (int) $line['message_id'], $agent, $page_id, array('node' => $node_id)) : 0;
+
+    if ($joined > 0) {
+        return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present(pg_design_ai_request($joined), (int) $user['id']), 'added' => (int) $line['message_id']);
     }
 
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
@@ -4328,12 +4341,15 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
 /**
  * Carries a request on and says where it stands: Pinegrap AI's next model
  * call is made from here, Claude's routine is started if it is not running.
+ * A look says it and carries nothing on: a carrying call answers after up to
+ * WS_AI_BUDGET seconds, and a line written meanwhile is taken in before that.
  *
  * @param array $user
  * @param int   $id
+ * @param bool  $look
  * @return array ok, error, request
  */
-function pg_design_ai_status($user, $id)
+function pg_design_ai_status($user, $id, $look = false)
 {
     $row = pg_design_ai_request($id);
 
@@ -4341,7 +4357,7 @@ function pg_design_ai_status($user, $id)
         return array('ok' => false, 'error' => lang('The request was not found.'), 'request' => null);
     }
 
-    if (in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
+    if (!$look && in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
         if (pg_design_ai_in_steps($row['agent'])) {
             // The model may take a while: the person's other screens are not
             // held up by this one.
@@ -6099,7 +6115,7 @@ function pg_design_ai_panel($sub, $request, $user)
                 'size'          => (string) ($request['size'] ?? ''),
             ));
 
-            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'],
+            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'], 'added' => (int) ($asked['added'] ?? 0),
                 // A New conversation begun elsewhere since the tab read its talk.
                 'floor' => ws_channel_floor((int) ($asked['request']['talk_id'] ?? 0))) : $error($asked['error']);
 
@@ -6130,15 +6146,17 @@ function pg_design_ai_panel($sub, $request, $user)
             return $taken['ok'] ? array('status' => 'success') : $error($taken['error']);
 
         case 'ai_status':
-            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0));
+            $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0), !empty($request['look']));
 
             if (!$state['ok']) {
                 return $error($state['error']);
             }
 
+            $added = pg_design_ai_tab_added($user, (string) ($state['request']['agent'] ?? ''));
+
             // The allowance is read again once a request has ended.
-            return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'])
-                : array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage());
+            return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'], 'added' => $added)
+                : array('status' => 'success', 'request' => $state['request'], 'added' => $added, 'usage' => pg_design_ai_usage());
 
         case 'ai_console_result':
             $answered = pg_design_ai_console_answer($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''),
@@ -8966,6 +8984,10 @@ function pg_design_ai_editor_config($user)
             'work_head'      => lang('What the assistant did'),
             'stopped'        => lang('Stopped'),
             'stop'           => lang('Stop'),
+            // A line written while the assistant works (assistant_talk_added.php).
+            'hint_working'   => lang('The assistant is working. What you write is taken into the work.'),
+            'added_waiting'  => lang('Waiting for the next step'),
+            'added_taken'    => lang('Taken into the work'),
             'go_on'          => lang('Go on'),
             // The Console by permission (designer_ai_console.php).
             'console_ask'      => lang('Let the assistant use the Console?'),
