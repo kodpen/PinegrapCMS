@@ -19,7 +19,9 @@ description: Panel chat page: close/delete leave only on success, one closing li
 ## Where is the AI Chat?
 - Gone from the chat page and the Workspace. Owner (2026-12-27): "Panelin sohbet sayfasında ve Workspace'te çıkan AI Chat kaldırılsın". It was a search of the help pages for staff, drawn by a module of an outside vendor; a person asks Pinegrap AI or an assistant of their own instead.
 - No text sends anybody to them: a site with neither has no entry there.
-- With it went the page head's preload, its texts and the vendor's host in the script-src of `waf_csp_policy()`: the panel asks that host for nothing. The Security Scan reads its known hosts from that policy (`waf/security-scan-stored-content.md`), so a site's own code from that host is listed now.
+- With it went the page head's preload and its texts: the panel asks the vendor's host for nothing.
+- The host stays in the script-src of `waf_csp_policy()`: it is the vendor's shared address and a site's own pages may use its search, so neither the policy nor the Security Scan, which reads its known hosts there (`waf/security-scan-stored-content.md`), changes for a running site.
+- The removed chat's talks kept in the browser are cleared, by whatever panel page opens first (`output_control_panel_header_includes()`); no other key is touched.
 - `CHAT_AI_PRELOAD`, `CHAT_AI_SCRIPT_URL` and `CHAT_AI_API_URL` in a site's `config.php` are read by nothing and break nothing.
 - An old address, `workspace.php?chat=ai` or `conversations.php?chat=ai`, opens the screen as if it named no talk (`ws_chat_talk_asked()`, `pg_chat_frame_url()`).
 - The site's database held nothing of it, so there was no schema step.

@@ -34189,15 +34189,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   padding-bottom: 4px;
   border-bottom: 1px solid var(--pg-border-color-translucent);
 }
-/* AI Chat's face among the assistants' pictures: the robot on the
-   avatar's ground. */
-.ws-menu-side .ws-side-ai-chat .ws-assistant-face {
-  display: inline-grid;
-  place-items: center;
-  background: var(--pg-bg-2);
-  color: var(--pg-fg-2);
-  font-size: var(--pg-text-count);
-}
 /* An empty group: one quiet line for everybody. */
 .ws-menu-side .ws-group-empty-line {
   padding: 5px 10px;

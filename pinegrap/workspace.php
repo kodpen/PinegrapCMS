@@ -101,9 +101,9 @@ pg_page_shell([
 // talk where workspace.js asks (window.PGChat) and draws nothing itself.
 pg_chat_frame_assets() . ws_screen_assets($viewer, 'channels', array(
     'open_channel' => (int) ($_GET['channel'] ?? 0),
-    // A talk of the chat's in the channel view's place: ?chat=N, ?chat=ai
-    // (staff's AI Chat) or ?chat_with=N (a new talk with an account outside
-    // the team), while the chat is on.
+    // A talk of the chat's in the channel view's place: ?chat=N or
+    // ?chat_with=N (a new talk with an account outside the team), while the
+    // chat is on.
     'chat_talk'    => ws_chat_talk_asked($_GET, pg_chat_enabled()),
     // A talk with an assistant, opened in the Assistant column beside the
     // screen: ?assistant=<tag>, the first assistant for an empty or unknown
