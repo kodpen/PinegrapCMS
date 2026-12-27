@@ -138,6 +138,11 @@ if ($code === '') {
         }
     }
 
+    // The browser's other requests do not wait for the provider. Nothing
+    // below writes into the session.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    pg_session_release();
+
     if (!erp_edoc_supports('ping', $code)) {
         $lines[] = lang('This driver has no connection test.');
     } else {

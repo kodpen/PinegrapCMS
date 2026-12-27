@@ -51,6 +51,16 @@ if ($_POST) {
         go($back);
     }
 
+    // Reading the cards and sending accounts ask the provider, seconds each;
+    // the browser's other requests do not wait for it. What these leave for
+    // the screen is written back before the redirect.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    $sync_session = in_array($action, array('fetch', 'bulk_push'), true) ? pg_session_release() : null;
+    $sync_go = function ($url) use ($sync_session) {
+        pg_session_settle($sync_session);
+        go($url);
+    };
+
     if ($action === 'fetch') {
 
         $result = erp_edoc_accounts_fetch();
@@ -68,7 +78,7 @@ if ($_POST) {
             $liveform->mark_error('_error', h($result['error']));
         }
 
-        go($back);
+        $sync_go($back);
     }
 
     $bulk_ids = erp_edoc_accounts_bulk_ids($_POST);
@@ -78,7 +88,7 @@ if ($_POST) {
 
     if ($total === 0) {
         $liveform->mark_error('_error', lang('Tick at least one row.'));
-        go($back);
+        $sync_go($back);
     }
 
     $left = max(0, $total - ERP_EDOC_ACCOUNTS_BULK);
@@ -175,7 +185,7 @@ if ($_POST) {
 
     log_activity(lang(array('string' => 'erp account sync handled in bulk ({var:1}: {var:2} done, {var:3} failed)', 'vars' => array($action, $done, count($failed)))), $_SESSION['sessionusername']);
 
-    go($back);
+    $sync_go($back);
 }
 
 $groups = erp_edoc_accounts_overview($provider);
