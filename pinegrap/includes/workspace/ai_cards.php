@@ -557,6 +557,13 @@ function ws_ai_card_tool_run($row, $asker, $args)
     }
 
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $args['handle']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
+    // Before it is cut into parts: a value may stand on both sides of a cut.
+    if ($card && ws_contact_values_guest($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+        $card = ws_contact_values_past($card);
+    }
 
     return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : $none;
 }

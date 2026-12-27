@@ -48,7 +48,7 @@ function ws_contact_values_reading($name, $result)
 
     // The person's own talk, read from a channel.
     if (in_array($name, array('read_talk', 'read_card'), true)) {
-        return ws_contact_values_row($result);
+        return ws_contact_values_past($result);
     }
 
     // A post is a form's submission, with every answer it holds; an article
@@ -66,6 +66,101 @@ function ws_contact_values_reading($name, $result)
         ? ws_contact_values_open($read, pg_public_folder_ids()) : ws_contact_values_row($read);
 
     return $result;
+}
+
+/**
+ * Lines or a card of the asker's own earlier talk, every text of them without
+ * what looks like a contact value, a postal address too. Pure.
+ *
+ * @param array $told
+ * @return array
+ */
+function ws_contact_values_past($told)
+{
+    $was = $told;
+
+    foreach ($told as $key => $value) {
+        if (is_array($value)) {
+            $told[$key] = ws_contact_values_past($value);
+        } elseif (is_string($value) && !in_array((string) $key, array('at', 'from', 'handle', 'kind', 'state', 'note', 'url'), true)) {
+            $told[$key] = ws_contact_values_address(ws_contact_values_masked($value));
+        }
+    }
+
+    // A file's address holds its name.
+    if (isset($told['url'], $told['name']) && ($told['name'] !== $was['name'])) {
+        $told['url'] = '';
+    }
+
+    return $told;
+}
+
+/**
+ * A text with an ellipsis where a postal address seems to stand: street
+ * words, door, floor and flat numbers, a post box, a postal code beside a
+ * place, in Turkish, English, German, French and Spanish. It goes by the look
+ * and in doubt it cuts; a plain place name, a date and a price stay. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_contact_values_address($text)
+{
+    $gap = '[^\S\n]+';
+    $may = '[^\S\n]*';
+    // A name's word. Before a street word one or two written small are taken too.
+    $cap = '(?-i:\p{Lu})[\p{L}\'’.\-]{0,40}';
+    $words = '(?:(?:\d+\.?' . $gap . ')?(?:' . $cap . $gap . '){1,3}|\d+\.?' . $gap . '|(?:[\p{L}\d]+' . $gap . ')?(?-i:\p{Ll})\p{L}*' . $gap . ')';
+    $money = '(?!' . $may . '(?:TL|TRY|₺|€|\$|£|%|lira|euros?|EUR|USD|GBP|CHF|dollars?|dolar)(?!\p{L}))';
+    $month = '(?!\.?' . $gap . '(?:de' . $gap . ')?(?:ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|august|september|october|november|december|januar|februar|märz|mai|juni|juli|oktober|dezember|janvier|février|mars|avril|juin|juillet|août|septembre|octobre|novembre|décembre|enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre))';
+    // A door's number, never the start of a longer one, a date or a price.
+    $number = '\d{1,4}(?![\d]|[.,:]\d|[\/\-]\d+[\/\-]\d)' . $money . $month . '(?:' . $may . '\p{L}(?![\p{L}\'’:]|\.?' . $may . '\d))?(?:[\/\-]' . $may . '\d{1,4}\p{L}?(?!\p{L})|\/\p{L}(?!\p{L}))*';
+    $door = '(?:(?!' . $may . ',?' . $may . '\d+\.?' . $gap . '(?:sok|sk|cad|cd|bul))' . $may . ',?' . $may . '(?:n[°º.]?|nr\.?|no\.?:?)?' . $may . $number . '(?:' . $gap . 'numara\p{L}*)?)?';
+    $of = '(?:(?:de|du|des|del|la|las|le|les|los|el)' . $gap . '|[ld][\'’])';
+    $end = '(?!\p{L})';
+    $code = '(?:(?-i:[A-Z]{1,2})-\d{4,5}|\d{5}(?:-\d{4})?)(?![\d]|[.,:]\d)';
+    $place = $cap . '(?:' . $gap . $cap . '){0,2}(?:' . $may . '\/' . $may . $cap . ')?';
+
+    $looks = array(
+        // Turkish
+        $words . '(?:mahalle|cadde|soka[kğ]|bulvar|apartman)\p{L}*(?:[\'’]\p{L}+)?' . $door,
+        $words . '(?:(?-i:Mah|Mh|Cad|Cd|Sok|Sk|Blv|Bulv|Apt|MAH|CAD|SOK|SK)' . $end . '|(?:mah|mh|cad|cd|sok|sk|blv|bulv|apt)(?=\.|' . $gap . '(?:no|\d|\p{L}+' . $gap . '(?:cad|cd|sok|sk))' . $end . '))\.?' . $door,
+        // English
+        '\d{1,5}\p{L}?,?' . $gap . '(?:[\p{L}.\'’]+' . $gap . '){1,3}(?:street|st|road|rd|avenue|ave|lane|boulevard|blvd)' . $end . '\.?',
+        '(?:\d{1,5}\p{L}?,?' . $gap . ')?(?:' . $cap . $gap . '){1,3}(?-i:Street|St|Road|Rd|Avenue|Ave|Lane|Ln|Drive|Boulevard|Blvd|Square|Court|Terrace|Crescent|Highway|Parkway)' . $end . '\.?' . $door,
+        '\d{1,5}\p{L}?,?' . $gap . '(?:' . $cap . $gap . '){1,3}(?-i:Dr|Sq|Ct|Pl|Place|Way|Close)' . $end . '\.?',
+        // German
+        '(?:' . $cap . $gap . '){0,2}(?-i:\p{Lu})\p{L}{0,40}(?:straße|strasse|str\.|str(?=' . $gap . '\d))' . $end . $door,
+        '(?:' . $cap . $gap . '){0,2}(?:straße|strasse)' . $end . $door,
+        '(?:(?:am|im|an der)' . $gap . ')?(?:(?-i:\p{Lu})\p{L}{2,40}(?:weg|gasse|platz|allee|ufer|damm|ring|chaussee|markt)|(?-i:Weg|Gasse|Platz|Allee|Ufer|Damm|Ring|Markt))' . $gap . $number,
+        // French and Spanish
+        '(?:\d{1,5}(?:' . $may . '(?:bis|ter))?,?' . $gap . ')?(?:rue|avenue|av\.|boulevard|bd\.?|allée|impasse|quai|calle|c\/|avenida|avda\.?|carretera|ctra\.|travesía|paseo)' . $may . $of . '{0,2}(?:' . $cap . '(?:' . $gap . $cap . '){0,2}|\p{L}+)' . $door,
+        '\d{1,5}(?:' . $may . '(?:bis|ter))?,?' . $gap . '(?:place|chemin|route|cours|square|passage)' . $gap . $of . '{0,2}\p{L}+',
+        '(?:place|chemin|route|cours|passage|plaza|camino|ronda)' . $gap . $of . '{1,2}' . $cap . '(?:' . $gap . $cap . '){0,2}' . $door,
+        // Doors, floors and flats
+        '(?:no|numara|numaras[ıi]|num|nr|number|número|numéro|n)' . $end . $may . '[.:°º]*' . $may . $number,
+        $number . $may . '(?:numara\p{L}*|no[\'’]?lu)',
+        '(?:kat|da[iİ]re|iç kapı|floor|flat|apartment|apt|suite|unit|etage|étage|wohnung|hausnummer|hausnr|haus|appartement|appt|bâtiment|bât|building|piso|planta|puerta|portal|escalera)' . $end . $may . '[.:]?' . $may . '(?:no' . $may . '[.:]?' . $may . ')?(?:' . $number . '|(?-i:[A-Z])(?![\p{L}\'’]))',
+        '(?-i:[DK])(?:' . $may . '[:.]' . $may . '|' . $gap . ')' . $number . '|[dk]:' . $may . $number,
+        '\d{1,2}(?:\.|st|nd|rd|th|er|e|ème|º|ª)?' . $may . '(?:kat|floor|étage|etage|stock|og|piso|planta)' . $end,
+        '\d{1,2}' . $may . '[ºª]' . $may . '(?:(?-i:[A-Z])|izq\p{L}*|dcha|derecha)' . $end,
+        '(?:' . $cap . $gap . '){0,2}(?-i:[A-Z\d]{1,2})[\s.\-]*blok' . $end,
+        // A post box, a postal code
+        '(?:p\.?' . $may . 'o\.?' . $may . 'box|postfach|posta kutusu|apartado(?: de correos)?|(?-i:P\.?K|BP)\.?)' . $may . ':?' . $may . '\d{1,6}',
+        '(?:posta kodu|post ?code|postal code|zip(?: code)?|plz|postleitzahl|code postal|código postal|(?-i:CP|C\.P\.))' . $may . ':?' . $may . '\d{4,5}(?!\d)(?:' . $gap . $place . ')?',
+        '(?:(?:' . $cap . ')' . $gap . ')?(?-i:[A-Z]{1,2}\d[A-Z\d]?' . $may . '\d[A-Z]{2})(?![\p{L}\d])',
+        $code . $money . $gap . '(?:' . $place . '|\p{L}+\/\p{L}+)',
+        '(?!(?:fiyat|tutar|toplam|total|price|prei|prix|precio|betrag|summe|importe|montant|EUR|USD|TRY|TL|GBP|CHF))' . $cap . '(?:' . $may . '[\/,]' . $may . $cap . ')?,?' . $gap . $code . $money,
+    );
+    // One mark a place, so the pieces beside each other become one ellipsis.
+    $mark = "\u{E000}";
+    $text = preg_replace('/(?<![\p{L}\d#:\/=._\-])(?:' . implode('|', $looks) . ')/iu', $mark, (string) $text);
+    $text = ($text === null) ? $mark : $text;
+    // A town after it goes along: "Kadıköy/İstanbul", "1010 Wien", ", London" at the end.
+    $text = preg_replace('/' . $mark . '(?:' . $may . '(?:[,;.\/\-–]' . $may . ')?(?:' . $mark . '|' . $cap . $may . '\/' . $may . $cap . '|\d{4,5}' . $gap . $cap . ')|(?:,' . $gap . $cap . '(?:' . $gap . $cap . ')?){1,2}(?=,?' . $may . '(?:' . $mark . '|[.;)]|$)))+/imu', $mark, $text);
+
+    // A text too long to be looked through is given as none of it.
+    return ($text === null) ? '…' : str_replace($mark, '…', $text);
 }
 
 /**

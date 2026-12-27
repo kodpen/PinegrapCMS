@@ -192,7 +192,7 @@ function test_workspace_ai_cards_claude_route()
 	pg_assert_contains("array('not_talk', 'not_asker', 'not_remembered')", $handler, '404 outside the asker\'s talk');
 	pg_assert_contains("api_fail(409, 'closed'", $handler, '409 once closed');
 	pg_assert_contains("api_fail_not_found(lang('Card'))", $handler, '404 for no such card');
-	pg_assert_same(array_keys(ws_api_claude_talk_card_schema()), array_merge(array('request_id'), array_keys(ws_ai_card_view('c1', 'change', '', '', '', array()))));
+	pg_assert_same(array_keys(ws_api_claude_talk_card_schema()), array_merge(array('request_id'), array_keys(ws_ai_card_view('c1', 'change', '', '', '', array())), array('note')));
 }
 
 // A tool's answer reaches Pinegrap AI cut at 12,000 characters
