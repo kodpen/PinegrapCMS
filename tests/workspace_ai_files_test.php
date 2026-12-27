@@ -280,8 +280,7 @@ function workspace_ai_file_number_run($number, $known, $set = array())
 			. 'function ws_talk_message_put_away($message, $channel) { return false; }'
 			. 'function ws_ai_file_channel_reached($asker, $channel) { return $channel["id"] === 1; }'
 			. 'function ws_ai_readable_types($asker) { return $GLOBALS["waf_types"]; }'
-			. 'function ws_ai_file_of_talk($asker, $type, $id) { return $GLOBALS["waf_talk"]; }'
-			. 'function ws_refs_resolve($asker, $tags) { return array("file:" . $tags[0]["id"] => array("known" => in_array($tags[0]["id"], $GLOBALS["waf_known"], true))); }'
+			. 'function ws_refs_resolve($asker, $tags) { return array("file:" . $tags[0]["id"] => array("known" => empty($asker["answers_in"]) && in_array($tags[0]["id"], $GLOBALS["waf_known"], true))); }'
 			. 'function db_values($sql) { preg_match("/file_id = \'([0-9]+)\'/", $sql, $match); return array_reverse(array_keys(array_filter(ws_messages(), function ($row) use ($match) { return $row[0] === (int) $match[1]; }))); }'
 			. 'function ws_file_text_read($id) { return "the words of " . $id; }'
 			. 'function ws_ai_file_path($id) { return ""; }'
@@ -296,10 +295,9 @@ function workspace_ai_file_number_run($number, $known, $set = array())
 
 	$GLOBALS['waf_known'] = $known;
 	$GLOBALS['waf_types'] = $set['types'] ?? array('file' => 'File');
-	$GLOBALS['waf_talk'] = $set['talk'] ?? false;
 	$state = array();
-	$answer = ws_ai_file_number_test\ws_ai_file_tool_run(array('id' => 9, 'channel_id' => 1) + ($set['row'] ?? array()), $state, array('id' => 5), array('message' => $number));
-	unset($GLOBALS['waf_known'], $GLOBALS['waf_types'], $GLOBALS['waf_talk']);
+	$answer = ws_ai_file_number_test\ws_ai_file_tool_run(array('id' => 9, 'channel_id' => 1) + ($set['row'] ?? array()), $state, array('id' => 5) + ($set['asker'] ?? array()), array('message' => $number));
+	unset($GLOBALS['waf_known'], $GLOBALS['waf_types']);
 
 	return $answer;
 }
@@ -324,7 +322,7 @@ function test_workspace_ai_file_number_tells_nothing_of_others()
 
 	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array()), 'a file the asker may not open');
 	pg_assert_same(array('error' => 'No file you may read is carried by message 999999.'), workspace_ai_file_number_run(999999, array()), 'no such file');
-	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array(7362), array('talk' => true)), 'a file of a talk, for an answer others read');
+	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array(7362), array('asker' => array('answers_in' => array('channel' => 1)))), 'a file the asker opens on their own, but not for an answer others read');
 	pg_assert_same(array('error' => 'No file you may read is carried by message 7363.'), workspace_ai_file_number_run(7363, array(7363), array('types' => array())), 'files are no kind this application reads');
 	pg_assert_contains(' call read_file with message 812.', workspace_ai_file_number_run(7362, array(7362), array('types' => array()))['error'], 'the message is read without that permission');
 	pg_assert_same(array('error' => $plain), workspace_ai_file_number_run(7362, array(7362), array('row' => array('assist_job_id' => 3))), 'a flow\'s job has its own list of records');

@@ -611,10 +611,7 @@ function ws_ai_file_number_says($row, $asker, $id)
         return '';
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
-
-    // As ws_ai_record_present() asks.
-    if (empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => 'file', 'id' => $id)))['file:' . $id]['known']) || ws_ai_file_of_talk($asker, 'file', $id)) {
+    if (empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => 'file', 'id' => $id)))['file:' . $id]['known'])) {
         return '';
     }
 
