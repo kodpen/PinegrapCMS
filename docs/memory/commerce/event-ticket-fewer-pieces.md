@@ -28,7 +28,7 @@ module: event_ticket_fewer
 
 ## What happens to the tickets, the places and the points?
 - The highest units become void, the places come back once with the waiting list's mail, the reward points of the dropped pieces are taken back. The buyer's answers for them stay on the order.
-- A dropped unit's ticket never comes back: Restore and a return's swap skip units above the line's quantity (`pg_event_ticket_unit_stands_sql()`).
+- A dropped unit's ticket never comes back: Restore and a return's swap skip units above the line's quantity (`pg_event_ticket_unit_stands_sql()`). (confirmed 2, 2026-12-27)
 - The door's list, its file and the buyer's tickets page count and list by the same condition: a line lowered from 3 to 1 reads "ticket 1 of 1". A ticket voided by a refunded return stays within the quantity, so it is counted and listed as returned.
 
 Tests: `tests/event_ticket_fewer_test.php`.

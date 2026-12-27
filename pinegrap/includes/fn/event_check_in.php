@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The guest's name follows the tickets page's rule
 // (pg_event_ticket_guest_name()), so the door names whom the ticket names.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in_list.php');
@@ -672,11 +673,15 @@ function pg_check_in_rows($sql, array $params)
     return $rows;
 }
 
-/** The columns a ticket is read with, its order's and its checker's. */
+/**
+ * The columns a ticket is read with, its order's and its checker's: how many
+ * tickets its line holds now, and whether its own unit is still one of them.
+ */
 define('PG_CHECK_IN_TICKET_COLUMNS', "t.id, t.order_id, t.order_item_id, t.unit, t.product_id, t.calendar_event_id,
     t.recurrence_number, t.state, t.used_at, t.used_by, orders.order_number, orders.status AS order_status, orders.billing_first_name,
     orders.billing_last_name, orders.billing_country, user.user_username AS used_by_name,
-    (SELECT COUNT(*) FROM event_tickets AS s WHERE s.order_item_id = t.order_item_id) AS line_tickets");
+    (SELECT COUNT(*) FROM event_tickets AS s WHERE (s.order_item_id = t.order_item_id) AND " . pg_event_ticket_unit_stands_sql('s') . ") AS line_tickets,
+    " . pg_event_ticket_unit_stands_sql('t') . " AS unit_stands");
 
 /**
  * Whether a pick is a date of a series: an event that gives series
@@ -1316,7 +1321,7 @@ function pg_check_in_detail_join(array $parts)
 function pg_check_in_answer_text($answer, $ticket, $for = '')
 {
     $name = is_array($ticket) ? (string) ($ticket['guest_name'] ?? '') : '';
-    $of = is_array($ticket) ? lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array((int) $ticket['unit'], max((int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0))))) : '';
+    $of = is_array($ticket) ? pg_check_in_ticket_of($ticket) : '';
     $order = is_array($ticket) ? lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))) : '';
 
     $awaiting = pg_check_in_awaiting_text($ticket);
