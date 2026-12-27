@@ -25333,7 +25333,8 @@ const StyleDesigner = (function () {
             // system_widget drops are async (API call to create shared_component) — handle separately.
             if (dragData.type === 'system_widget') {
                 undoStack.pop(); // undo the saveState() above; _createSystemWidgetNode does its own
-                _createSystemWidgetNode(dragData.extra || {}, target, insertCtx);
+                var _wMain = _sdDropInMain(target, insertCtx, null);
+                _createSystemWidgetNode(dragData.extra || {}, _wMain || target, _wMain ? null : insertCtx);
                 return;
             }
             n = createFromPalette(dragData.type, dragData.extra || {});
@@ -25380,6 +25381,11 @@ const StyleDesigner = (function () {
         //    container; 2. a col dropped onto a col gets a row
         //    (_sdWrapForParent(), shared with the palette insert).
         n = _sdWrapForParent(target, n, dragData);
+
+        // On an empty page with the design's header and footer it goes
+        // between them, into the main, wrapped as at the page root.
+        var _emptyMain = dragData.source === 'palette' ? _sdDropInMain(target, insertCtx, _origDroppedNode) : null;
+        if (_emptyMain) { target = _emptyMain; insertCtx = null; }
 
         // 3. container → container: reject
         if (target.type === 'container' && (t === 'container')) {
@@ -89035,6 +89041,10 @@ const StyleDesigner = (function () {
                     // A system widget is drawn by the server; the Preview
                     // puts its answer here (openPreview()).
                     h += '<!--pg-sw-preview:' + _prId + '-->';
+                } else if (_prCached && _prCached.system_region_config && !sink && _prCached.tree && _prCached.tree.type === 'root') {
+                    // Without the markers (the SEO check, Compare, the style
+                    // guide) a system widget stays out: its tree holds
+                    // sample texts, not what the page prints.
                 } else if (_prCached && _prCached.tree && !_sdSharedOpen[_prId]) {
                     // Nested components expand in place; a loop of them
                     // stops at the one already open.
@@ -89050,13 +89060,16 @@ const StyleDesigner = (function () {
                     finally { delete _sdSharedOpen[_prId]; if (sink) sink.scope = _prScope; _sdPicShared = _prPic; }
                 }
                 break; }
-            // The code view's picture of a system widget: the page prints
-            // the server's render here, the canvas draws the tree. A root
-            // wrapper is its children; a loop area is a comment pair around
-            // the row template. Only asked for with sink.full.
+            // A tree's root is its children without a wrapper, as on the
+            // page (_render_tree_node()): a shared component may start
+            // with one.
             case 'root':
-                if (sink && sink.full && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
+                if ((!sink || sink.full) && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
                 break;
+            // The code view's picture of a system widget: the page prints
+            // the server's render here, the canvas draws the tree. A loop
+            // area is a comment pair around the row template. Only asked
+            // for with sink.full.
             case 'loop_area':
             case 'recipient_loop_area':
                 if (sink && sink.full) {
@@ -90742,6 +90755,10 @@ const StyleDesigner = (function () {
             return (widgetHtml && widgetHtml[id] != null) ? String(widgetHtml[id]) : '';
         });
 
+        // {path} and {software_directory} in the markup, before its
+        // addresses get the host below.
+        html = _sdSitePath(html);
+
         if (canvasDarkTheme) html = _sdPreviewDarkView(html);
         html = _sdSetLookAttr(html, _sdThemeWornLook());
 
@@ -90912,6 +90929,10 @@ const StyleDesigner = (function () {
             _pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src="' + esc(src) + '" defer><\/script>\n';
         });
         html = _sdInsertBeforeBodyEnd(html, _pvJsInject);
+
+        // And in what was added since (the stylesheet and script rows, the
+        // inline code, the meta tags), as the page fills them last.
+        html = _sdSitePath(html);
 
         // The preview's own harness and the names of the page, ahead of the
         // page's scripts.
@@ -115631,17 +115652,49 @@ const StyleDesigner = (function () {
     var _sdEmptyShown = false;
 
     // The main element of a page that holds nothing yet but its design's
-    // shared parts (the header, the footer) round it; null for any other.
+    // shared parts (the header, the footer) round it; null for any other. A
+    // system widget is placed the same way but is the page's content.
     function _sdFrameMain(t) {
         var kids = (t && t.type === 'root' && t.children) || [];
         var main = null;
         for (var i = 0; i < kids.length; i++) {
             var n = kids[i];
-            if (n && n.type === 'shared_ref') continue;
+            if (n && n.type === 'shared_ref') {
+                if ((_sharedCache[_sdRefId(n)] || {}).system_region_config) return null;
+                continue;
+            }
             if (main || !n || n.type !== 'semantic' || (n.props || {}).tag !== 'main' || (n.children || []).length) return null;
             main = n;
         }
         return kids.length > 1 ? main : null;
+    }
+
+    // The empty main a palette drop on the open page goes into, or null to
+    // leave it where it was dropped (`target`, `ctx` as in handleDrop()).
+    // An empty main has no height on the canvas, so nothing can be dropped
+    // on it: a drop next to it, or on the page itself, is meant for it. A
+    // part of the frame, `n` or the component it places starting with a
+    // header, footer, nav or main, stays beside it, as does a component not
+    // read yet. `n` null: a system widget, always content.
+    function _sdDropInMain(target, ctx, n) {
+        var main = (target && target === tree) ? _sdFrameMain(tree) : null;
+        if (!main || main.props._locked) return null;
+        if (ctx && ctx.sibling) {
+            var gap = tree.children.indexOf(ctx.sibling) + (ctx.after ? 1 : 0);
+            var at = tree.children.indexOf(main);
+            if (gap !== at && gap !== at + 1) return null;
+        }
+        if (n && n.type === 'shared_ref') {
+            var sid = _sdRefId(n), c = _sharedCache[sid];
+            // A widget of the System tab's list may not be read yet.
+            if ((c && c.system_region_config) || _systemWidgetItems.some(function (w) { return parseInt(w.id, 10) === sid; })) return main;
+            if (!c || !c.tree) return null;
+            n = c.tree;
+        }
+        var tops = !n ? [] : (n.type === 'root' ? (n.children || []) : [n]);
+        return tops.some(function (k) {
+            return k.type === 'semantic' && ['header', 'footer', 'nav', 'main'].indexOf((k.props || {}).tag) !== -1;
+        }) ? null : main;
     }
 
     // Where the first content of an empty page goes: the page itself, or the
