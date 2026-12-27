@@ -459,7 +459,7 @@ function test_assistant_memory_one_builder()
 		pg_assert_same((basename($file) === 'assistant_memory.php') ? 1 : 0, $calls, basename($file));
 	}
 
-	pg_assert_contains("array('channel' => \$channel, 'app' => true)", pg_test_function_source('ws_ai_memory_parts'));
+	pg_assert_contains("array('channel' => \$channel, 'app' => true, 'permitted' => \$permitted)", pg_test_function_source('ws_ai_memory_parts'));
 	pg_assert_contains('rtrim(implode("\n", $memory))', pg_test_function_source('ws_api_message_preamble'), 'the preamble carries the sentence too');
 }
 

@@ -2855,7 +2855,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !ws_ai_changes_have((array) ($state['proposals']['changes'] ?? array()), 'task') && ws_ai_asks_for_task($state) && $room) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
-    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
+    } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['proposals']['memory']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
         && ws_ai_claims_done($text, $state) && $room) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
@@ -2907,7 +2907,8 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
  */
 function ws_ai_proposed_words($text, $state)
 {
-    $proposed = !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['pages']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']);
+    $proposed = !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['pages']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows'])
+        || array_filter(array_column((array) ($state['proposals']['memory'] ?? array()), 'card'));
 
     if (!$proposed || !ws_ai_claims_done($text, $state)) {
         return $text;
@@ -2953,6 +2954,11 @@ function ws_ai_proposed_line($state)
 {
     if (ws_ai_only_drafts($state)) {
         return lang('I drafted the flow below. Nothing runs until you press Open as a flow on its card and publish it.');
+    }
+
+    // Only a card that asks about the memory (assistant_memory_write.php).
+    if (!array_filter(array_diff_key((array) ($state['proposals'] ?? array()), array('memory' => 1)))) {
+        return lang('It waits below: nothing goes into the memory until you answer its card.');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_proposal_buttons.php');
@@ -3655,6 +3661,11 @@ function ws_ai_deliver($row, $text, $proposals)
         return array('ok' => ws_model_test_ended('answer', $text), 'error' => '');
     }
 
+    // What it writes into the memory goes with its changes.
+    if (!empty($proposals['memory'])) {
+        $proposals['changes'] = array_merge(array_values((array) ($proposals['changes'] ?? array())), array_values((array) $proposals['memory']));
+    }
+
     $asked = $row;
     $row = ws_ai_request_row($row['id']);
 
@@ -4182,6 +4193,10 @@ function ws_ai_propose_change($row, &$state, $args)
 
     if (!isset($types[$type])) {
         return array('error' => 'type is one of: ' . implode(', ', array_keys($types)) . '.');
+    }
+
+    if ($type === 'memory_record') {
+        return array('error' => 'The memory is written with remember, correct_memory and forget_memory.');
     }
 
     if (!in_array($action, $types[$type]['actions'], true)) {
@@ -5185,6 +5200,11 @@ function ws_ai_changes_guide($asker, $channel_id)
             continue;
         }
 
+        // The memory has tools of its own (assistant_memory_write.php).
+        if ($key === 'memory_record') {
+            continue;
+        }
+
         $fields = array();
 
         foreach ($type['fields'] as $name => $field) {
@@ -6074,7 +6094,10 @@ function ws_ai_memory_parts($asker, $channel)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
 
-    return ws_assistant_memory_parts($asker, array('channel' => $channel, 'app' => true));
+    // The memory's own permission of the application that calls (api_memory.php).
+    $permitted = function_exists('ws_api_memory_permitted') && ws_api_memory_permitted(false) && !ws_api_is_claude();
+
+    return ws_assistant_memory_parts($asker, array('channel' => $channel, 'app' => true, 'permitted' => $permitted));
 }
 
 /**
@@ -7159,6 +7182,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
     if ($name === 'read_memory') {
         return ws_assistant_memory_run($asker, ws_assistant_memory_place($row, $asker), (array) $args);
+    }
+
+    if (in_array($name, array('remember', 'correct_memory', 'forget_memory'), true)) {
+        return ws_memory_record_tool_run($row, $state, $asker, $name, (array) $args);
     }
 
     if ($name === 'read_ai_allowance') {

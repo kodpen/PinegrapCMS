@@ -44,6 +44,7 @@ function ws_ai_wk_scopes()
         'flow_state' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'plan_item'  => array('scopes' => array('tasks:read', 'tasks:write'), 'fields' => array()),
         'memory'     => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
+        'memory_record' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array()),
         'mail_reply' => array('scopes' => array('workspace:read', 'workspace:write'), 'fields' => array('send' => array('workspace:mail_send'))),
     ) + ws_ai_mk_scopes()
         + ws_ai_tk_scopes()
@@ -194,6 +195,11 @@ function ws_ai_wk_kinds()
             ),
             'guide'    => 'An entry the members and agents of a channel keep knowing: one topic, a title that says it. channel_id is the channel\'s id as <#channel:ID> names it, the request\'s own channel unless the person names another; tags separated by commas',
         );
+    }
+
+    // The three memories as an assistant writes them (assistant_memory_write.php).
+    if (function_exists('ws_memory_record_kind') && ws_memory_person_ready()) {
+        $kinds['memory_record'] = ws_memory_record_kind($scopes['memory_record']['scopes'][0]);
     }
 
     if (function_exists('ws_mail_reply_send') && function_exists('ws_mail_drafts_ready') && ws_mail_drafts_ready()) {
@@ -537,6 +543,9 @@ function ws_ai_wk_check($viewer, $type, $action, $record, $values)
             $checked = ws_memory_check($viewer, $channel, array('title' => $values['title'] ?? '', 'text' => $values['text'] ?? '', 'tags' => $values['tags'] ?? ''));
 
             return $checked['ok'] ? '' : (string) $checked['error'];
+
+        case 'memory_record':
+            return ws_memory_record_check($viewer, $action, $record, $values);
 
         case 'mail_reply':
             if (!empty($values['send'])) {

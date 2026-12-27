@@ -1566,6 +1566,7 @@
     "Removed an element": "Bir öğeyi kaldırdı",
     "Removed assistant": "Kaldırılmış asistan",
     "Removed category": "Silinmiş kategori",
+    "Removed from memory": "Bellekten çıkarıldı",
     "Removed from the account, and can be added again later: {var:1}.": "Hesaptan kaldırılanlar (daha sonra yeniden eklenebilir): {var:1}.",
     "Removed from this group. It is now in no group, and only the All Products view will show it.": "Bu gruptan çıkarıldı. Artık hiçbir grupta değil; yalnızca Tüm Ürünler görünümünde çıkar.",
     "Removed from this group. It is still in {var:1} other group(s).": "Bu gruptan çıkarıldı. Hâlâ {var:1} grupta daha bulunuyor.",
