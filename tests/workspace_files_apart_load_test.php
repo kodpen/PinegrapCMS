@@ -26,6 +26,7 @@ function workspace_files_apart_load_test_apart()
 		'agents_settings', 'app_commands', 'assist_trial', 'briefing', 'bulk_sources',
 		'calendar', 'calendar_feed', 'calendar_sync', 'channel_activity', 'channel_activity_repo',
 		'channel_board_rules', 'command_registry', 'commands', 'conversation_timeline', 'customer_history',
+		'file_readers',
 		'flow_catalogue', 'flow_quick', 'flow_templates', 'github_links', 'home', 'ical_zone', 'mail_add',
 		'mail_drafts_screen', 'mail_pane', 'mail_rules', 'mail_settings', 'meetings', 'my_calendar', 'palette',
 		'person_status_command', 'personal_ical', 'personal_plan_contact', 'roadmap_templates',

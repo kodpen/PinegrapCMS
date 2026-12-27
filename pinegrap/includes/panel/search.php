@@ -225,7 +225,17 @@ function pg_panel_backend_search($request, $action)
     // ── Files (folders the viewer may edit) ──────────────────────────────
     // Design files only for designers and up, and never a document the ERP
     // module keeps: the file window refuses both.
-    $rows = $find('file', 'files.name, files.folder AS folder_id, files.design');
+    // Listed by name only to who may open them.
+    $rows = $find('file', 'files.name, files.folder AS folder_id, files.attachment, files.design');
+
+    if ($rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+        $answers = pg_files_open($rows, $reader);
+        $rows = array_filter($rows, function ($r) use ($answers) {
+            return $answers[(int) $r['id']]['open'];
+        });
+    }
+
     foreach ($rows as $r) {
         $add(
             'file',

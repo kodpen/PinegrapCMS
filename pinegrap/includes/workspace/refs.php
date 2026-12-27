@@ -2331,14 +2331,12 @@ function ws_refs_resolve($viewer, $tokens)
     }
 
     if (!empty($ids['file'])) {
-        foreach ((array) db_items("SELECT id, name, folder FROM files WHERE id IN (" . $in('file') . ")") as $row) {
-            $open = $folder_open($row['folder']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $rows = (array) db_items("SELECT id, name, folder, attachment FROM files WHERE id IN (" . $in('file') . ")");
+        $opened = ws_files_opened($viewer, $rows);
 
-            if (!$open && function_exists('get_access_control_type') && ((int) $row['folder'] > 0)) {
-                $open = (get_access_control_type($row['folder']) === 'public');
-            }
-
-            if ($open) {
+        foreach ($rows as $row) {
+            if (isset($opened[(int) $row['id']])) {
                 $put('file', $row['id'], pg_row_own_name($row['name'], $row['id']), PATH . encode_url_path($row['name']), '', '', true, 'bi-file-earmark');
             } else {
                 $put('file', $row['id'], lang('File'), '', '', '', false, 'bi-file-earmark');

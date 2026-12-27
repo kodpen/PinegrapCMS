@@ -74,6 +74,7 @@ function ws_refs_pages_waiting($viewer, $in) { return array(); }
 function pg_page_draft_judged_folders() { return array(); }
 function ws_viewer_folder_rights($viewer) { return array(); }
 function ws_viewer_folder_open($viewer, $folder_id) { return !empty($GLOBALS['folders_open']); }
+function ws_files_opened($viewer, $rows) { return !empty($GLOBALS['folders_open']) ? array(7 => true) : array(); }
 function ws_form_ref_name($name, $code, $title) { return array($name, $code); }
 function ws_record_address($kind, $id, $base) { return $base . $kind; }
 function ws_rows_ahead_all($kind, $ids) { return null; }

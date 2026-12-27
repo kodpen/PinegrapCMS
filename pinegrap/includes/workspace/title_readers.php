@@ -326,8 +326,8 @@ function ws_title_records_open($viewer, $type, $ids)
         $right = (string) (ws_change_types()[$type]['right'] ?? '');
 
         if (($right === '') || !empty($viewer[$right])) {
-            $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
-            $open = ($opened !== null) ? array_map('intval', $opened[(int) $viewer['id']] ?? array()) : array_values(array_filter($ids, function ($id) use ($viewer, $type) {
+            $opened = ws_change_opened_by($viewer, $type, $ids);
+            $open = ($opened !== null) ? $opened : array_values(array_filter($ids, function ($id) use ($viewer, $type) {
                 return ws_change_allowed($viewer, $type, $id);
             }));
         }
