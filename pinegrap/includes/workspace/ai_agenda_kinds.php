@@ -108,7 +108,7 @@ function ws_ai_agenda_kinds($bookings = null)
                 'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
             'create'     => array(
-                'service_id' => array('int', array(1, 2147483647), lang('Service'), ''),
+                'service_id' => array('int', array(1, 2147483647), (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), ''),
                 'name'       => array('text', 100, lang('Name'), 'name'),
                 'email'      => array('text', 191, lang('E-mail address'), 'email'),
                 'phone'      => array('text', 40, lang('Phone'), 'phone'),

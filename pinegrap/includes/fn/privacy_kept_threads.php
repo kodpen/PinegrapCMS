@@ -590,7 +590,7 @@ function pg_privacy_erase_bookings_card(array $bookings, $done)
                         <thead>
                             <tr>
                                 <th>' . h(lang('Time')) . '</th>
-                                <th>' . h(lang('Service')) . '</th>
+                                <th>' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</th>
                             </tr>
                         </thead>
                         <tbody>' . $rows . '

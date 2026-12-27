@@ -328,7 +328,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
             'search' => lang('Type to search'),
             'shop_off' => lang('shop off'),
             'bookings_off' => lang('bookings off'),
-            'service' => lang('Service'),
+            'service' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')),
             'any_service' => lang('Any service'),
             'counting' => lang('Counting…'),
             'count_failed' => lang('The contacts could not be counted.'),

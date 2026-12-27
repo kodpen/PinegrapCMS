@@ -58340,7 +58340,7 @@ const StyleDesigner = (function () {
             var item = function () {
                 return _sdPartEl('div', 'list-group-item', _sdT('Booking'), {}, [
                     _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', _sdT('Heading'), {}, [
-                        bound('span', 'fw-semibold', _sdT('Service'), '__booking_service'),
+                        bound('span', 'fw-semibold', _sdT('Service (booked)', null, 'Service'), '__booking_service'),
                         bound('span', 'badge text-bg-warning', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'warning')),
                         bound('span', 'badge text-bg-success', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'success')),
                         bound('span', 'badge text-bg-secondary', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'secondary'))
@@ -79867,7 +79867,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__booking_id',           _sdT('Booking ID')],
-                ['__booking_service',      _sdT('Service')],
+                ['__booking_service',      _sdT('Service (booked)', null, 'Service')],
                 ['__booking_status',       _sdT('Status (raw text)')],
                 ['__booking_status_label', _sdT('Status')],
                 ['__booking_tone',         _sdT('Status colour (warning, success or secondary)')],
@@ -79883,7 +79883,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__booking_id',           _sdT('Booking ID')],
-                ['__booking_service',      _sdT('Service')],
+                ['__booking_service',      _sdT('Service (booked)', null, 'Service')],
                 ['__booking_status',       _sdT('Status (raw text)')],
                 ['__booking_status_label', _sdT('Status')],
                 ['__booking_tone',         _sdT('Status colour (warning, success or secondary)')],
@@ -86527,9 +86527,9 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'section', cssClass: '', customName: _sdT('Booking'),
                         _attrs: [{ name: 'aria-label', value: _sdT('Booking') }], _bindings: { eo_visible_if: 'has_services' } }, [
                         bkStep('booking_step_service', _sdT('Service step'), _sdT('Choose a service'), [
-                            createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Services') }, [
+                            createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Services (booked)', null, 'Services') }, [
                                 createNode('loop_area', {}, [
-                                    createNode('semantic', { tag: 'button', cssClass: 'list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-3 text-start', customName: _sdT('Service'),
+                                    createNode('semantic', { tag: 'button', cssClass: 'list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-3 text-start', customName: _sdT('Service (booked)', null, 'Service'),
                                         _attrs: [{ name: 'type', value: 'button' }], _bindings: { action: 'booking_service' } }, [
                                         createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Name and description') }, [
                                             createNode('semantic', { tag: 'span', cssClass: 'd-block fw-semibold', text: _sdT('Service name'), customName: _sdT('Service name'),

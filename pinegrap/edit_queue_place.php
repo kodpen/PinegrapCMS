@@ -52,7 +52,7 @@ if (($qp_id > 0) && ($qp_place === null)) {
 }
 
 $qp_desks = ($qp_place !== null) ? pg_waiting_desks($qp_id) : array();
-$qp_missing_words = array('services' => lang('Services'), 'hours' => lang('Hours'), 'ways' => lang('Taking a number'), 'desks' => lang('Desks'));
+$qp_missing_words = array('services' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'hours' => lang('Hours'), 'ways' => lang('Taking a number'), 'desks' => lang('Desks'));
 $qp_input = null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -227,7 +227,7 @@ $qp_service_row = function (array $service) use ($qp_remove) {
     return '<div class="pg-card-inner-row flex-wrap" data-pg-queue-row>'
         . '<input type="hidden" name="service_key[]" value="' . h($service['key'] ?? '') . '">'
         . '<input type="text" class="pg-input text-center flex-shrink-0" style="width:3.5rem" name="service_letter[]" maxlength="1" value="' . h($service['letter'] ?? '') . '" aria-label="' . h(lang('Letter of the service')) . '" data-pg-queue-letter>'
-        . '<input type="text" class="pg-input flex-grow-1" style="width:auto;min-width:10rem;flex-basis:10rem" name="service_name[]" maxlength="60" value="' . h($service['name'] ?? '') . '" aria-label="' . h(lang('Service')) . '" placeholder="' . h(lang('Service')) . '">'
+        . '<input type="text" class="pg-input flex-grow-1" style="width:auto;min-width:10rem;flex-basis:10rem" name="service_name[]" maxlength="60" value="' . h($service['name'] ?? '') . '" aria-label="' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '" placeholder="' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '">'
         . '<span class="pg-input w-auto flex-shrink-0"><input type="number" min="1" max="240" step="1" name="service_minutes[]" value="' . h((string) ($service['minutes'] ?? 10)) . '" aria-label="' . h(lang('Minutes a person takes')) . '"><span class="pg-input-end">' . h(lang('min')) . '</span></span>'
         . $qp_remove . '</div>';
 };
@@ -374,7 +374,7 @@ $qp_setup_html = '<form id="qp_form" action="edit_queue_place.php" method="post"
             <div class="col-12 md:col-6"><label class="pg-field-label" for="qp_address">' . h(lang('Address')) . '</label><input type="text" class="pg-input" id="qp_address" name="address" maxlength="255" value="' . h($qp_values['address']) . '"></div>
         </div>
         ' . pg_settings_fold(array(
-            array('key' => 'services', 'name' => lang('Services'), 'icon' => 'bi-ui-checks', 'tone' => '', 'line' => $qp_services_line, 'pill' => in_array('services', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('services', $qp_missing, true), 'html' => $qp_services_html),
+            array('key' => 'services', 'name' => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'icon' => 'bi-ui-checks', 'tone' => '', 'line' => $qp_services_line, 'pill' => in_array('services', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('services', $qp_missing, true), 'html' => $qp_services_html),
             array('key' => 'hours', 'name' => lang('Hours'), 'icon' => 'bi-clock', 'tone' => '', 'line' => $qp_hours_line, 'pill' => in_array('hours', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('hours', $qp_missing, true), 'html' => $qp_hours_html),
             array('key' => 'taking', 'name' => lang('Taking a number'), 'icon' => 'bi-qr-code', 'tone' => '', 'line' => $qp_taking_line, 'pill' => in_array('ways', $qp_missing, true) ? $qp_not_set : null, 'attention' => in_array('ways', $qp_missing, true), 'html' => $qp_taking_html),
             array('key' => 'notices', 'name' => lang('Messages'), 'icon' => 'bi-chat-dots', 'tone' => '', 'line' => $qp_notices_line, 'pill' => null, 'attention' => false, 'html' => $qp_notices_html),
@@ -529,7 +529,7 @@ $qp_number_html = '<dialog class="drawer drawer-end" id="qp_number_add" aria-lab
                 <button type="button" class="btn-close ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_service">' . h(lang('Service')) . '</label><select class="pg-input" id="qp_number_service" name="service">' . $qp_number_boxes . '</select></div>'
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="qp_number_service">' . h((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))) . '</label><select class="pg-input" id="qp_number_service" name="service">' . $qp_number_boxes . '</select></div>'
                 . ($qp_place['settings']['party_size'] ? $qp_number_field('party_size', 'number', lang('How many people come'), ' min="1" max="' . PG_WAITING_PARTY_MAX . '" step="1" value="1"') : '')
                 . $qp_number_field('name', 'text', lang('Name (optional)'), ' maxlength="100"')
                 . $qp_number_field('phone', 'tel', lang('Phone (optional)'), ' maxlength="40"')
