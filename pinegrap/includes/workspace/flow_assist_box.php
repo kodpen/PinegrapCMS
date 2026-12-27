@@ -183,6 +183,15 @@ function ws_step_assist_normalize($config)
 
     // One entry keeps the first; only the kinds that name entries keep any.
     $ids = ($kind === 'one') ? array_slice($ids, 0, 1) : (($kind === 'selected') ? array_slice($ids, 0, WS_ASSIST_MEMORY_ENTRIES_MAX) : array());
+    // What of the site's own watchers its job reads (watch_reads.php); a box
+    // that names none keeps no key.
+    $reads = array();
+
+    if (!empty($config['reads'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+        $reads = array_filter(array('reads' => ws_watch_named($config['reads'])));
+    }
+
     $tag = ($kind === 'tag') ? mb_substr(function_exists('ws_memory_tag') ? ws_memory_tag(ws_flow_line($memory['tag'] ?? '', 64)) : ws_flow_line($memory['tag'] ?? '', 32), 0, 32) : '';
 
     return array(
@@ -250,7 +259,7 @@ function ws_step_assist_normalize($config)
         // "May change the site after reading from outside"
         // (content_rules.php): off unless chosen.
         'outside_texts' => $flag($config['outside_texts'] ?? null, false),
-    );
+    ) + $reads;
 }
 
 /**

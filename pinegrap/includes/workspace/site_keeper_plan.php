@@ -532,6 +532,9 @@ function ws_keeper_duty_box($duty, $types = null)
         'web'        => $duty['can'] ? $duty['web'] : array(),
         'web_search' => $duty['can'] && $duty['web_search'],
         'mcp'        => $duty['can'] ? array_column($duty['mcp'], 'id') : array(),
+        // Of the kinds in no area the site's watchers are read by a key of
+        // the box (watch_reads.php), which drops any other name.
+        'reads'      => $duty['can'] ? $duty['reads'] : array(),
     );
 }
 

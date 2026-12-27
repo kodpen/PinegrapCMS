@@ -4719,25 +4719,11 @@ function get_system_status_checks()
             $alerts_detail = array();
             $alerts_states = array();
             $alerts_codes = pg_ops_alert_codes();
-            $alerts_facts = array(
+            $alerts_facts = pg_ops_alert_facts($alerts_recent, array(
                 'backup_age' => isset($backup_age_state) ? ($backup_age_state !== 'pass') : null,
                 'cron'       => (isset($cron_runs) && ($cron_runs !== null)) ? !empty($cron_stalled) : null,
-                'storage'    => null,
-                'security'   => null,
                 'base_move'  => ($base_move_stuck !== ''),
-            );
-
-            try {
-                if (isset($alerts_recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
-                    $alerts_storage = pg_os_health_recent(time());
-                    $alerts_facts['storage'] = ($alerts_storage['count'] >= pg_os_health_threshold());
-                }
-                if (isset($alerts_recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
-                    $alerts_facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
-                }
-            } catch (\Throwable $e) {
-                // A fact that cannot be read leaves its row saying only Sent.
-            }
+            ));
 
             foreach ($alerts_recent as $alerts_code => $alerts_row) {
 

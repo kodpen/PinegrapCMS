@@ -2214,7 +2214,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             return $read;
 
-        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'find_post_homes': case 'read_posts':
+        case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'read_watch': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 

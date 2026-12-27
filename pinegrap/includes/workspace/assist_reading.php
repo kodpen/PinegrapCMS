@@ -77,6 +77,10 @@ function ws_assist_reading_rows()
             'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
+        // Only the kinds the box names (watch_reads.php).
+        'read_watch'             => $of(array(
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+        )),
     );
 }
 
@@ -111,7 +115,7 @@ function ws_assist_reading_of($tool, $kind = '')
  */
 function ws_assist_reading_argument($tool)
 {
-    $names = array('read_module' => 'kind', 'read_site' => 'kind', 'read_report' => 'report');
+    $names = array('read_module' => 'kind', 'read_site' => 'kind', 'read_report' => 'report', 'read_watch' => 'kind');
 
     return $names[(string) $tool] ?? '';
 }
@@ -144,6 +148,11 @@ function ws_assist_reading_groups()
             'tools' => array('read_site'),
             'about' => 'store and content lists',
             'words' => array('envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
+        ),
+        'watch' => array(
+            'tools' => array('read_watch'),
+            'about' => 'the site\'s health',
+            'words' => array('uyarı', 'alert', 'güvenlik duvar', 'firewall', 'yedek', 'backup', 'bulunamayan sayfa', 'missing page', 'zamanlanmış', 'scheduled', 'siteyi izle', 'watch the site'),
         ),
         'mail' => array(
             'tools' => array('list_mail', 'read_mail_conversation'),
@@ -240,6 +249,7 @@ function ws_assist_reading_kinds($job, $tool, $kinds)
 function ws_assist_reading_tools($row, $job, $actor)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -260,6 +270,7 @@ function ws_assist_reading_tools($row, $job, $actor)
         ws_ai_module_reads_tools($tool, ws_assist_reading_kinds($job, 'read_module', ws_ai_module_reads_offered($asked, $actor))),
         ws_report_ai_tools($tool, ws_assist_reading_kinds($job, 'read_report', ws_report_ai_offered($asked, $actor))),
         ws_ai_reads_tools($tool, ws_assist_reading_kinds($job, 'read_site', ws_ai_reads_offered($asked, $actor))),
+        ws_watch_tools($tool, ws_assist_reading_kinds($job, 'read_watch', ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor))),
         ws_ai_posts_tools($tool, $asked, $actor),
         ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
         ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
@@ -390,6 +401,11 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             $read = ws_ai_rt_seen($state, ws_ai_reads_read($asked, $actor, $args));
             break;
 
+        case 'read_watch':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+            $read = ws_watch_read($actor, ws_watch_offered($job, ws_assist_job_settings($job)['reads'] ?? array(), $actor), $args);
+            break;
+
         case 'find_post_homes':
         case 'read_posts':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
@@ -474,6 +490,7 @@ function ws_assist_reading_label($tool, $kind)
         'campaigns'  => lang('Campaigns'),
         'orders'     => lang('Orders and sales'),
         'store'      => lang('Store settings'),
+        'watch'      => lang('The site\'s own watch'),
     );
 
     if (isset($tools[$tool])) {

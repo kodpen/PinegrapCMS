@@ -174,7 +174,8 @@ function ws_keeper_plan_difference($old, $new)
 function ws_keeper_named($about)
 {
     $about = (string) $about;
-    $own = array('publish' => lang('Publishing'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    $own = array('publish' => lang('Publishing'), 'web' => lang('Web addresses'), 'web_search' => lang('Web search')) + ws_watch_labels();
 
     if (isset($own[$about])) {
         return $own[$about];

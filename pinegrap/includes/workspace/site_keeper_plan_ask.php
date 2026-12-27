@@ -67,6 +67,13 @@ function ws_keeper_lists($viewer, $assistant, $model)
         }
     }
 
+    // What the site's own watchers found (watch_reads.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+
+    if (ws_watch_assistant($assistant) && ws_watch_open_to($viewer) && ws_assist_site_outside_allows($site, $assistant, '')) {
+        $reads += ws_watch_labels();
+    }
+
     $forms = array();
 
     foreach (ws_assist_sources($viewer) as $key => $source) {
@@ -126,6 +133,8 @@ function ws_keeper_holder($viewer, $lists)
     $types = ws_change_types();
     $staff = is_array($viewer) && ((int) ($viewer['role'] ?? 3) <= 2);
     $readable = is_array($viewer) ? ws_ref_types($viewer) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
+    $readable += ws_watch_open_to($viewer) ? ws_watch_labels() : array();
     $areas = array();
 
     foreach ($lists['areas'] as $area => $most) {
