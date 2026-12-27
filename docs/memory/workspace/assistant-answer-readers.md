@@ -5,6 +5,7 @@ description: The rule for what an assistant's answer may draw on where others re
 
 ## What may an answer draw on?
 - Architect (2026-12-26): an answer others read draws on the place it is written in and on what every reader of that place may read, the public channels. Not on another private channel or its discussions, a direct message, the asker's own talk or memory. With a guest among the readers: the place alone.
+- A flow's job is answered in every place its outputs go to, and what it reads is asked for all of them: `workspace-flows-assist-readings.md`.
 - In the asker's own talk, canvas, Studio and a note nobody else reads nothing is narrower.
 - A discussion reads as the channel it is about; a task has its channel's readers, a task in no channel and a shared note the team's.
 

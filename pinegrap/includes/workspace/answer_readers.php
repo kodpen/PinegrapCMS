@@ -27,7 +27,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *
  * @param array $row ws_ai_requests row
  * @return array alone, channel, told, outsider, task, claude (its channel
- *               gate is asked of a task), job (a flow's job answers)
+ *               gate is asked of a task), job (a flow's job answers), and
+ *               also, for a job whose answer is read in more places: those,
+ *               each with alone, channel, told and outsider
  */
 function ws_ai_answer_place($row)
 {
@@ -59,6 +61,12 @@ function ws_ai_answer_place($row)
     if ($told) {
         $place['told'] = (int) $told['id'];
         $place['outsider'] = ws_change_channel_outsider($told);
+    }
+
+    if ($place['job']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
+        return ws_assist_answer_places($place, (int) $row['assist_job_id']);
     }
 
     return $place;

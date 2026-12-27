@@ -108,6 +108,30 @@ function test_assistant_memory_job_guests_channel_in_both_orders()
 	pg_assert_same($cases['general']['texts'], $cases['general_other_shared']['texts'], 'another channel\'s share says nothing here');
 }
 
+// Every other reading of a job (messages, notes, tasks, files of a channel)
+// asks for the same places: 5 is its private report channel, 9 the
+// discussion about it, 6 public, 7 private.
+function test_assistant_memory_job_other_readings_ask_every_place()
+{
+	$cases = assistant_memory_job_cases();
+
+	foreach (array('reads_nothing', 'same') as $name) {
+		pg_assert_same(array(5, 6, 9), $cases['draws_' . $name], $name . ': the report channel is the only place');
+	}
+
+	foreach (array('public', 'private', 'team', 'value', 'variable', 'joined', 'home') as $name) {
+		pg_assert_same(array(6), $cases['draws_' . $name], $name . ': what everybody reads alone');
+	}
+
+	pg_assert_same(array(), $cases['draws_private_guest'], 'a guest reads one of them');
+	pg_assert_same(array(6), $cases['draws_public_guest'], 'a guest of another channel says nothing here');
+
+	$place = array('alone' => false, 'channel' => 5, 'told' => 5, 'outsider' => false, 'task' => 0, 'claude' => true, 'job' => false);
+	pg_assert_true(array($place, array('channel' => 9, 'claude' => false) + $place) == $cases['place_of_a_request'], 'a talk and an agent\'s request have one place, and only a job gets more');
+	pg_assert_contains("['also']", pg_test_function_source('ws_ai_drawn_page_readers'), 'who reads a page drawn for the answer');
+	pg_assert_contains("(ws_api_asked_key() === '')) ? ws_assist_api_job() : null", pg_test_function_source('ws_api_viewer'), 'an application at work on a job');
+}
+
 // A note kept with the box follows the same readers: those of the channel its
 // job reported to, and of the memory that job read.
 function test_assistant_memory_job_kept_notes_follow_the_readers()
@@ -152,7 +176,9 @@ function test_assistant_memory_job_left_out_is_a_warning()
 	$cases = assistant_memory_job_cases();
 
 	foreach (array('private', 'public', 'team', 'value', 'variable', 'home') as $name) {
-		$told = $cases['warned_' . $name][0];
+		$held = $cases['warned_' . $name][0];
+		pg_assert_same(array('readings_left_out', 'place', true), array($held['code'], $held['held'], $held['warning']), $name . ': nor the report channel itself');
+		$told = $cases['warned_' . $name][1];
 		pg_assert_same('memory_left_out', $told['code'], $name);
 		pg_assert_true($told['warning'], $name);
 		pg_assert_same(array('readers' => array(3), 'assistant' => array()), $told['left'], $name);
@@ -165,6 +191,7 @@ function test_assistant_memory_job_left_out_is_a_warning()
 	pg_assert_same(null, $cases['warned_tag'][0]['left'], 'a tag names none');
 	pg_assert_false(strpos($cases['warned_tag'][0]['text'], '#') !== false);
 	pg_assert_same(array(), $cases['warned_general']);
+	pg_assert_same(array('guest', 'place', ''), array($cases['held_guest'], $cases['held_place'], $cases['held_same']), 'the run says the same');
 
 	foreach (array('flows.php', 'flow_catalogue.php') as $file) {
 		pg_assert_contains('ws_step_assist_left_warnings(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file);
@@ -179,6 +206,10 @@ function test_assistant_memory_job_share_while_the_run_is_under_way()
 
 	pg_assert_same(array(0), $cases['run_read']['of']);
 	pg_assert_false($cases['hold_team']['waits'], 'before the share it writes');
+	pg_assert_same(array(0, 5), $cases['joined_of'], 'what it may have read of its report channel is kept as well');
+	pg_assert_true($cases['hold_loop']['waits'], 'every job of the run is asked, however many a loop made');
+	pg_assert_true($cases['hold_joined']['waits'], 'the channel joined after it had read');
+	pg_assert_false($cases['hold_joined_orders']['waits'], 'orders are of no channel');
 	pg_assert_true($cases['hold_shared']['waits'], 'the share is asked again before the post');
 	pg_assert_same(array(3), $cases['hold_shared']['asked'][0]['approvers']);
 	pg_assert_same(array(false, false, true), $cases['asked_again'], 'the answer kept for the process is forgotten where a job is handed its memory');

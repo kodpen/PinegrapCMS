@@ -613,8 +613,8 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
 }
 
 /**
- * The chosen records the boxes of a graph leave out (assist_readers.php),
- * looked for only where a box names some.
+ * What the boxes of a graph leave out of what their assistant reads
+ * (assist_readers.php), looked for only where a box asks one.
  *
  * @param int   $owner_id
  * @param array $graph      ws_flow_graph_normalize()
@@ -624,7 +624,7 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
 function ws_step_assist_left_warnings($owner_id, $graph, $channel_id)
 {
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
-        if (($node['kind'] === 'assist') && in_array($node['config']['memory']['kind'] ?? '', array('selected', 'one', 'tag'), true)) {
+        if ($node['kind'] === 'assist') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
 
             return ws_assist_memory_warnings($owner_id, $graph, $channel_id);

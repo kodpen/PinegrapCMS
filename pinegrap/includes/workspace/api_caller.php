@@ -56,6 +56,12 @@ function ws_api_viewer()
     // (ws_assist_api_as_person()).
     $both = api_current_app()['both'] ?? null;
     $viewer = $both ? ws_viewer_with($both, $viewer) : $viewer;
+    // An application whose calls name no request; the others read for theirs.
+    $job = (function_exists('ws_assist_api_job') && (ws_api_asked_key() === '')) ? ws_assist_api_job() : null;
+
+    if ($job) {
+        return ws_assist_api_reader($job, $viewer, api_request_method() === 'GET');
+    }
 
     return ws_api_claude_reader($viewer);
 }

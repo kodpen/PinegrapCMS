@@ -1344,7 +1344,7 @@
     "Flow “{var:1}” starts on its own at most {var:2} times an hour. More joined within the hour: they wait and start in the next hours, in the order they joined.": "“{var:1}” akışı kendiliğinden saatte en çok {var:2} kez başlar. Bir saat içinde bundan fazla katılan oldu: kalanlar bekliyor, katılma sırasıyla sonraki saatlerde başlayacak.",
     "Flow “{var:1}” starts on its own at most {var:2} times an hour. What another flow set off after that started nothing.": "“{var:1}” akışı kendiliğinden saatte en çok {var:2} kez başlar. Bundan sonra başka bir akışın yol açtıkları akışı başlatmadı.",
     "Flow “{var:1}” waits for {var:2} to approve this call. It runs with their own account.": "“{var:1}” akışı, bu çağrıyı {var:2} onaylayana kadar bekliyor. Çağrı onun kendi hesabıyla yapılır.",
-    "Flow “{var:1}” waits for {var:2}: this box writes where not everybody may open the memory its assistant read. Look at the run before you answer.": "“{var:1}” akışı {var:2} için bekliyor: bu kutu, asistanının okuduğu belleği herkesin açamadığı bir yere yazıyor. Yanıtlamadan önce çalıştırmaya bakın.",
+    "Flow “{var:1}” waits for {var:2}: this box writes where not everybody may open what its assistant read. Look at the run before you answer.": "“{var:1}” akışı {var:2} için bekliyor: bu kutu, asistanının okuduklarını herkesin açamadığı bir yere yazıyor. Yanıtlamadan önce çalıştırmaya bakın.",
     "Flow “{var:1}” · {var:2}": "“{var:1}” akışı · {var:2}",
     "Flow “{var:1}”, run {var:2}, failed at the box {var:3}: {var:4}": "“{var:1}” akışının {var:2} numaralı çalıştırması {var:3} kutusunda başarısız oldu: {var:4}",
     "Flow “{var:1}”, run {var:2}, is done.": "“{var:1}” akışının {var:2} numaralı çalıştırması tamamlandı.",

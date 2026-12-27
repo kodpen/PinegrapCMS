@@ -874,6 +874,7 @@
     "Left out of the stock value: {var:1} product(s) whose count is the supplier's": "Stok değerine katılmayan, sayısı tedarikçiye ait {var:1} ürün",
     "Left out of the widget, still drawn by the region: {var}": "Widget'a alınmadı, bölge çizmeye devam ediyor: {var}",
     "Left out of the widget: {var}": "Bileşenin dışında kalanlar: {var}",
+    "Left out of what it reads": "Okuduklarının dışında bırakıldı",
     "Left out unless it is ticked under Gather.": "Topla adımında işaretlenmedikçe dışarıda bırakılır.",
     "Left out, a new message came in: {var:1}": "Dışarıda bırakıldı, yeni mesaj geldi: {var:1}",
     "Left out, dated before the last run:": "Tarihi son koşudan önce olduğu için dışarıda kalanlar:",
