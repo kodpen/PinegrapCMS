@@ -117,3 +117,42 @@ function test_cart_press_again_typed_address()
 		$_SESSION = $saved;
 	}
 }
+
+// The small page is read with GET, so Back from the cart finds it again: what
+// was posted waits in the visitor's own session under a key of its own.
+function test_cart_press_again_kept_for_its_address()
+{
+	$saved = $_SESSION ?? null;
+
+	try {
+		$_SESSION = array('software' => array('token' => 'x'));
+		$first = pg_cart_press_keep(array('token' => '', 'pg_kept' => '1', 'product_id' => '12', 'password' => 'p', 'card_number' => '4111', 'gift' => array('to' => 'Ann')), true);
+		pg_assert_true(preg_match('/^[0-9a-f]{32}$/D', $first) === 1);
+		pg_assert_same(array('post' => array('product_id' => '12', 'gift' => array('to' => 'Ann')), 'file' => true), pg_cart_press_kept($first), 'no token, password or card');
+		pg_assert_same(false, strpos(json_encode($_SESSION), '4111'));
+
+		foreach (array('', str_repeat('0', 32), 'x', array($first), null) as $key) {
+			pg_assert_same(null, pg_cart_press_kept($key), json_encode($key));
+		}
+
+		$last = '';
+		for ($i = 0; $i < 5; $i++) {
+			$last = pg_cart_press_keep(array('product_id' => (string) $i), false);
+		}
+
+		pg_assert_same(null, pg_cart_press_kept($first), 'the oldest of six goes');
+		pg_assert_same('4', pg_cart_press_kept($last)['post']['product_id']);
+		pg_assert_same(5, count($_SESSION['software']['cart_press']));
+		pg_assert_same('', pg_cart_press_keep(array('note' => str_repeat('a', 70000)), false), 'too much for a session');
+	} finally {
+		$_SESSION = $saved;
+	}
+}
+
+function test_cart_press_again_address()
+{
+	$key = str_repeat('a', 32);
+	pg_assert_same('/pinegrap/catalog_detail.php?press_again=' . $key, pg_cart_press_address('/pinegrap/', $key, array()));
+	pg_assert_same('/pinegrap/catalog_detail.php?press_again=' . $key . '&pg_lang=de', pg_cart_press_address('/pinegrap/', $key, array('pg_lang' => 'de')), 'the language of the page');
+	pg_assert_same('/pinegrap/catalog_detail.php?press_again=' . $key, pg_cart_press_address('/pinegrap/', $key, array('pg_lang' => array('de'))));
+}

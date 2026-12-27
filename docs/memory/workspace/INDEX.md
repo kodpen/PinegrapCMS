@@ -97,6 +97,7 @@
 - agent-risk-tiers.md: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when an application agent's proposal is applied at once, the undo journal in ws_ai_changes (step 11.0.174), who may undo and when [decision: decisions-made-product-130.md, decisions-made-product-401.md, decisions-made-workspace-63.md]
 - agent-role.md: An agent's role from a fixed list (ws_agents.role, step 11.0.195, #9302): the list in code, an unknown key as no role, form, Agents card, member list, API; report columns for AP2 [decision: decisions-made-workspace-22.md]
 - agent-route-words.md: The words an application agent reads on its own routes: the brief's tool line, the answer route's 403, no-channel 422 and unheard-answer 422 and its description, a paused agent's 403 (CA6, #9768)
+- agent-security-test-engine.md: The security test of an application agent: three requests in its own queue about a made-up site, judged by code; what keeps it from the real site, when its result holds
 - agent-sessions.md: The asker's own Claude session over OAuth: @Claude waits 2 min for the asker's online connection, then the routine; claimed_device_id; via_client_id in the depth brake
 - agent-sets-own-door.md: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; closed until the security test; every knock goes only to a public address [decision: here]
 - agent-shown.md: How a registry agent shows (A4b2): the line under its waking message ("saw it · no answer needed", #8919), its tag and @ picker entry, kept off tasks, its own edits, two applications' lines kept apart [decision: decisions-made-workspace-19.md, decisions-made-workspace-21.md]
@@ -153,6 +154,7 @@
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
 - assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725) [decision: here]
+- assistant-asked-together-one-chain.md: Changes asked for in one sentence on one record and what hangs on it go as one chain in the order asked; where Pinegrap AI is told so, and which single cards a chain takes the place of
 - assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
@@ -163,6 +165,7 @@
 - assistant-canvas-live.md: change_canvas on the canvas a person has open is applied by their browser inside the request: the ask, who takes it, the wait and its ends, what the assistant is told, and what is late
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
+- assistant-card-difference.md: A proposal card's long text before Apply (#21871): cut around the first difference, a changed link or picture named, Compare fetched whole; a new offer as sentences (#21876)
 - assistant-card-made-document.md: The document an applied change made (invoice, delivery note, quote's invoice draft, new quote) kept with the change and linked from its card; what the decided line says and how it wraps
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
@@ -255,6 +258,8 @@
 - assistant-screen-view-switch.md: "Watch my screen" kept from screen to screen: the session key, the assistant_panel_state action, the eye taking the action's answer, #17285 not reproduced
 - assistant-screen-view.md: "Watch my screen" as text: the panel Assistant's eye button, what the text holds and never reads, the data-pg-secret mark, the screen_view block [decision: decisions-made-product-271.md]
 - assistant-screen-watch-hunt.md: Bug hunt of "Watch my screen" (#17399): secrets inside cells and notices, shut drawers, covers that missed after a scroll or zoom, another tab shared, Stop in one tab, the screens marked secret
+- assistant-search-counts.md: What search_records says of how many records there are: count is the whole number, shown the page's size, and when the number is not known (#21869)
+- assistant-setting-proposed.md: How Pinegrap AI proposes a site setting: the one record without an id to read first, the values and the screen it is told, "it is already so" (#21868)
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
 - assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once: chosen fields, rows handed out by the site, notes kept outside the model's memory
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
@@ -936,7 +941,7 @@
 - workspace-ai-read-module.md: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, calendars, bookings, volunteers, forms, campaigns, the Workspace's plan, day, time, board and memory; app scope first
 - workspace-ai-read-notes-rows.md: Pinegrap AI's record kinds note and table_row (agent-reach AR3): who reaches which note or row, the channel gate, the word search, 20 rows an answer, the notes lock
 - workspace-ai-read-report.md: Pinegrap AI's read_report (agent-reach AR2): the reports and routes it reads, periods, the asker as the caller, a closed channel, figures only, the cash flow apart
-- workspace-ai-read-site-orders.md: Pinegrap AI's read_site on orders reads them as the panel's Orders list opens (Complete or Exported, newest first) and says in a line which incomplete or cancelled orders it left out
+- workspace-ai-read-site-orders.md: Pinegrap AI's read_site on orders reads as the Orders list opens (placed, newest first), names the newest order placed, a cancelled one too, and names one without a number as View Order does
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
 - workspace-ai-read-site.md: Pinegrap AI's read_site (parity PP3a): store and content lists and records through the Site API's GET routes Claude reads, the app's scope checked first, the permission named, kinds left out and why
 - workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR7): mail, reports, notes, rows, site records, messages, flow runs, what waits, reach, the reply draft
@@ -1253,6 +1258,7 @@
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
+- workspace-flows-assist-picture.md: A made picture (m1) in the proposal of a flow's assistant job: which fields take it, the refusals, the public copy at the apply, a chain's step, Undo, what the card says
 - workspace-flows-assist-problem-go.md: An assistant box's problem names its field; "Go to the box", the box's problem mark and the tab marks lead to the tab and control that hold it (#14738)
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)
 - workspace-flows-assist-reading.md: What the assistant job of a flow box reads beside records: files, pictures, modules, reports, site, posts, flows, mail, messages; the area each stands under, whose rights hold, sizes

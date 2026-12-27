@@ -87,15 +87,17 @@ function pg_product_form_line_quantity_error(array $product, $reader = '')
  *                        backorder; for 'staff' id and the total quantity
  * @param string $reader  'cart', 'quote', 'staff', or '' where nothing
  *                        is checked next
+ * @param int|null $most  the limit it is held against, null for the forms
+ *                        one line has
  * @return bool
  */
-function pg_product_form_smaller_limit(array $product, $reader)
+function pg_product_form_smaller_limit(array $product, $reader, $most = null)
 {
     if ($reader === '') {
         return false;
     }
 
-    $forms = pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
+    $forms = $most ?? pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
     $maximum = ($reader === 'staff') ? 0 : (int) ($product['maximum_quantity'] ?? 0);
 
     if (($maximum > 0) && ($maximum < $forms)) {
@@ -117,8 +119,9 @@ function pg_product_form_smaller_limit(array $product, $reader)
 
 /**
  * Those of these lines or additions that ask for more pieces than one line
- * has forms for, as the sentence to show. Reads the products of the lines
- * over the limit only, so an ordinary quantity costs no query.
+ * has forms for, as the sentence to show: of the product's own form, else of
+ * a part of the set it is (pg_bundle_quantity_refusals()). An ordinary
+ * quantity costs the one query that knows the sets.
  *
  * @param array  $lines  key => product_id, quantity
  * @param string $reader see pg_product_form_smaller_limit()
@@ -126,6 +129,8 @@ function pg_product_form_smaller_limit(array $product, $reader)
  */
 function pg_product_form_quantity_refusals(array $lines, $reader = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_piece_limit.php');
+    $sets = pg_bundle_quantity_refusals($lines, $reader);
     $over = array();
 
     foreach ($lines as $key => $line) {
@@ -135,7 +140,7 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
     }
 
     if (!$over) {
-        return array();
+        return $sets;
     }
 
     // The counter counts its own location from the total
@@ -156,7 +161,7 @@ function pg_product_form_quantity_refusals(array $lines, $reader = '')
         }
     }
 
-    return $refusals;
+    return $refusals + $sets;
 }
 
 /**
@@ -189,9 +194,7 @@ function pg_product_form_lines_over_limit($order_id)
         "SELECT order_items.id, order_items.product_id, order_items.quantity
         FROM order_items
         WHERE (order_items.order_id = '" . (int) $order_id . "')
-            AND (order_items.added_by_offer = '0')
-            AND (order_items.quantity > " . pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0) . ")"
-            . pg_order_item_active_sql()), null, 'id'));
+            AND (order_items.added_by_offer = '0')" . pg_order_item_active_sql()), null, 'id'));
 }
 
 /**
@@ -461,7 +464,8 @@ function pg_product_form_missing(array $fields, $pieces, array $answers)
 
 /**
  * The required product form fields a cart's lines still leave empty, one
- * entry a field and piece. Lines saved for later are left out.
+ * entry a field and piece: the lines' own, then those of the parts of its
+ * sets. Lines saved for later are left out.
  *
  * @param int|string $order_id
  * @return array list of name (the field's control name), label
@@ -502,7 +506,9 @@ function pg_product_form_cart_missing($order_id)
         }
     }
 
-    return $out;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    return array_merge($out, pg_bundle_order_parts_missing($order_id));
 }
 
 /**
@@ -531,15 +537,17 @@ function pg_product_form_asked_at_checkout($checkout_to)
  * browser sends nothing for a group with every choice taken off.
  *
  * @param array $posted order item id => piece => field id => true
+ * @param int   $part   the part of a set whose fields these are, 0 for the
+ *                      lines' own
  * @return void
  */
-function pg_product_form_clear_unposted(array $posted)
+function pg_product_form_clear_unposted(array $posted, $part = 0)
 {
     foreach ($posted as $order_item_id => $pieces) {
         $field_ids = (array) db_values(
             "SELECT form_fields.id
             FROM form_fields
-            INNER JOIN order_items ON order_items.product_id = form_fields.product_id
+            INNER JOIN order_items ON " . (($part > 0) ? "form_fields.product_id = '" . (int) $part . "'" : 'order_items.product_id = form_fields.product_id') . "
             WHERE (order_items.id = '" . (int) $order_item_id . "') AND (form_fields.form_type = 'product')
                 AND ((form_fields.type = 'check box') OR ((form_fields.type = 'pick list') AND (form_fields.multiple = '1')))");
 

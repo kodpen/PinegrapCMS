@@ -368,6 +368,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
+            // A product still to be made is named by its own Product ID, as
+            // "See the difference" names it: it has no record to read it from.
+            $named = ($seen && ($type === 'product_new')) ? array_column((array) ($entry['fields'] ?? array()), 'to', 'name') : array();
+            $row['title'] = ((string) ($named['name'] ?? '') !== '') ? (string) $named['name'] : $row['title'];
+
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
                 $row['title'] = ws_assist_tr_card_title($title, $change);
@@ -604,6 +609,18 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     // "1 / 2 approvals (Ayşe)" while the approvals the box asks for wait.
     if ($pending && ((string) ($entry['approvals'] ?? '') !== '')) {
         $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $entry['approvals'];
+    }
+
+    // Pressed once and left waiting, as a picture of it could not be put.
+    if (($status === 'pending') && $sees && ((string) ($change['error'] ?? '') !== '')) {
+        $row['line'] = lang(array('string' => 'Not applied yet: {var:1}', 'vars' => (string) $change['error'])) . (($row['line'] !== '') ? ' · ' . $row['line'] : '');
+    }
+
+    // The pictures it puts on the record, by name.
+    foreach (($pending && $sees) ? (array) ($entry['fields'] ?? array()) : array() as $field) {
+        if ((string) ($field['name'] ?? '') === 'images') {
+            $row['line'] .= (($row['line'] !== '') ? ' · ' : '') . (string) $field['to'];
+        }
     }
 
     // A step of a chain is applied with the others, never on its own.

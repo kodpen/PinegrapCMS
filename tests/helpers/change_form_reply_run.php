@@ -99,7 +99,8 @@ function t_e($text) { return t_escape(null, $text); }
 function t_db($sql) { return t_query(null, $sql); }
 function t_q($sql, $values = array()) { return t_query(null, $sql, $values); }
 function t_yes() { return true; }
-function t_channel($id) { return array('id' => (int) $id, 'name' => 'orders', 'kind' => 'channel'); }
+/** Channel 3 is private, 4 the manager's own talk, 5 the talk of somebody else. */
+function t_channel($id) { return array('id' => (int) $id, 'name' => 'orders', 'kind' => ((int) $id > 3) ? 'assistant' : 'private', 'created_by' => ((int) $id === 5) ? 2 : 1); }
 function t_quiet() { return null; }
 function t_log($text) { $GLOBALS['log'][] = $text; }
 function t_has($table, $column = null) { return in_array($table . (($column !== null) ? '.' . $column : ''), $GLOBALS['has'], true); }
