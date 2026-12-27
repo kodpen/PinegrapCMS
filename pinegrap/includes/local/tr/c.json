@@ -1379,6 +1379,7 @@
     "Changed in {var:1} of {var:2} elements": "{var:2} öğenin {var:1} tanesinde değişti",
     "Changed invitation": "Değişen davet",
     "Changed last": "Son değişenler",
+    "Changed nothing": "Hiçbir şeyi değiştirmedi",
     "Changed on \"{var:1}\" since the copy was made:": "Kopya alındıktan sonra \"{var:1}\" sayfasında değişenler:",
     "Changed on Cloudflare": "Cloudflare'da değiştirilmiş",
     "Changed options": "Değiştirilen seçenekler",

@@ -264,6 +264,7 @@
 - checkout-kvkk-notice.md: KVKK notice link and optional consent box at checkout and sign-up (11.0.48): settings, why a page and a config_text row, injection and designer node, the kvkk copy, consent log row [decision: decisions-made-product-96.md]
 - checkout-legal-checkboxes.md: How the legal documents' checkboxes reach every checkout, what the cart document page shows (drawn snapshot or the values its link posts), its amounts, the server check in submit_order.php
 - checkout-on-account-custom-layout.md: "Put it on my account" on checkout pages with a custom layout: the $on_account variable, when it counts, what an older layout file has to add (#18746, PR #18779)
+- checkout-page-code-variables.md: Which variables of submit_order() a checkout page's Pre-Save and Post-Save Hook Code can read, the 19 names it lost, and the daily Site Log line that names them [decision: here]
 - checkout-page-no-longer.md: A page that is no checkout any more (widget taken off, type changed, Recycle Bin, draft): its settings row stays and has no say in a submit; the site's rule, where the buyer is led back [decision: here]
 - checkout-page-settings-row.md: How an order's checkout page finds its settings row (receipt, account switch, next page) outside the visitor's request: classic, designed, a row in both tables or none
 - checkout-payment-method-script.md: software.init_payment_method() (frontend.src.js and its .min twin): which checkout pages print it, what follows the chosen method, a page without card fields (#18428), its test
@@ -1338,7 +1339,7 @@
 - storefront-whole-number-boxes.md: Number of Payments, the points to convert and the quantity of a return request are read as typed: "1,5" is refused with its box named and kept, "1.250" is 1250 where the site groups that way
 - stripe-driver-hunt.md: Bug hunt of the Stripe PaymentIntents driver (2026-12-12): UGX/ISK amounts, Checkout locale of the card update page, classic charge refunds by webhook; what read clean and what was left
 - struck-price-whole-units.md: In a currency without decimals (yen) every "was" price the shop's pages and mails print is a whole unit: a placed order's struck price, the reference price, a set's saving (#21282)
-- submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer [decision: here]
+- submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - subscriber-card-expires-hunt.md: Bug hunt of a subscriber whose card expires (2026-12-23, #18846): charged on the day named, a new iyzico card beside the old one, the renewal line's schedule, a paused row's date
 - subscription-price-rise-hunt.md: Bug hunt of a shop that raises the price of its running subscriptions (2026-12-25): who pays what from when, who was told, a price typed wrong, 300 renewals on one day, the figures afterwards
 - subscriptions-account.md: The customer's subscriptions in My Account (slice 5a): the my_account "subscriptions" section, pause/resume/cancel at period end/update card, ownership, events, the job ending cancelled rows [decision: decisions-made-product-316.md, decisions-made-product-5.md]

@@ -4043,6 +4043,13 @@ body.workspace #header .pg-searchbar-kbd {
   top: -10px;
   right: -6px;
 }
+/* The same place in the drawer of a phone, where the avatar is 28px too. */
+@media (max-width: 767.98px) {
+  .pg-bar-in-drawer #header .pg-lic-badge {
+    top: -10px;
+    right: -6px;
+  }
+}
 
 /* ══ Breadcrumb bar ═══════════════════════════════════════════════════════
    Part of the chrome rather than of the content column, so it spans the full
@@ -6502,6 +6509,26 @@ body.toolbar {
   margin-top: 4px;
   color: var(--pg-fg-3);
   font-size: var(--pg-text-meta);
+}
+/* The assistant's short answer to it, in the look of its work list. */
+.pg-assistant-short {
+  display: flex;
+  align-self: stretch;
+  align-items: baseline;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius);
+  font-size: var(--pg-text-meta);
+  overflow-wrap: anywhere;
+}
+.pg-assistant-short .bi {
+  color: var(--pg-fg-3);
+}
+.pg-assistant-short > span:last-child {
+  min-width: 0;
 }
 /* Reactions under a line, as a channel's (.ws-react). */
 .pg-assistant-reactions {
@@ -18335,6 +18362,19 @@ html[data-bs-theme="dark"] .ws-group-icon {
 }
 @media (max-width: 359.98px) {
   .ws-channels-toggle-label {
+    display: none;
+  }
+}
+/* On a phone a direct message's way back is the arrow alone, a round as wide
+   as it is high, so the person's name takes the word's room. The button's
+   aria-label and title still say where it leads. */
+@media (max-width: 767.98px) {
+  .ws-head-direct > .ws-channels-toggle {
+    justify-content: center;
+    width: 2rem;
+    padding-inline: 0;
+  }
+  .ws-head-direct > .ws-channels-toggle > .ws-channels-toggle-label {
     display: none;
   }
 }

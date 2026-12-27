@@ -13,6 +13,7 @@
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *   pg_panel_assistant_talk_short   the short answer under a line written while it works
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_conversations the person's conversations, a page of the list
  *   pg_panel_assistant_conversation one of them opened to read
@@ -204,6 +205,13 @@ function pg_panel_assistant_talk_stop($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_talk_short($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_short(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_decide($request, $action)

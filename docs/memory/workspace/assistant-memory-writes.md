@@ -14,7 +14,7 @@ description: How an assistant writes the three memories: remember, correct_memor
 - A channel's and a person's own memory: at once when the person asked in so many words, or said it themselves; else a card asks. So what a page, a file, a record or a customer says is never stored unasked, and an order in it stores nothing.
 - "Said it": all but a quarter of the words of the record, compared by four letters, and every number and address stand in the message. What the person only quotes does not count.
 - The general memory: at once only when a plain sentence names it and asks (no question, no "not"), and the person said the content; else the card.
-- Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read` of the work file), a place others read is written by a card alone: `ws_request_writes_shared_at_once()`.
+- Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read` of the work file), a place others read is written by a card alone (`assistant-writes-at-once.md`).
 - Removing asks for words of removing. The words are Turkish and English; in another language a card asks.
 - Not caught: a customer's words pasted without quotes read as the person's own.
 

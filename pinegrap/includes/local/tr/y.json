@@ -1469,6 +1469,7 @@
     "Your own plans from My calendar. Changes are made on the site.": "My calendar'daki kendi planlarınız. Değişiklikler sitede yapılır.",
     "Your own plans go to a calendar of their own in {var:1}: title, days and times only. Plans shared with you are never written.": "Kendi planlarınız {var:1} içinde kendilerine ait bir takvime yazılır: yalnızca başlık, günler ve saatler. Sizinle paylaşılan planlar hiç yazılmaz.",
     "Your own plans on My calendar, for your own devices and connections only": "Takvimimdeki kendi planlarınız, yalnızca kendi cihazlarınız ve bağlantılarınız için",
+    "Your own plans or memory were opened in this conversation, so what others read is asked.": "Bu sohbette kendi planlarınız ya da belleğiniz açıldı; başkalarının okuduğu yerler için size sorulur.",
     "Your own return period (days)": "Mağazanızın iade süresi (gün)",
     "Your own return period must be a whole number of days, or empty.": "Mağazanızın iade süresi tam gün sayısı olmalı ya da boş bırakılmalı.",
     "Your own rule": "Kendi kuralınız",

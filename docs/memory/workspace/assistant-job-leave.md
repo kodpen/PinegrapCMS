@@ -28,6 +28,7 @@ description: A talk's leave for one job: what a job is ("Go on"), the card that 
 - Putting a product on sale and switching an offer ask too: `sale-flags-ask-a-person.md`.
 - Under a standing leave such a card says "This cannot be undone, so it is asked." (`asks` on the card).
 - A change that names a new record still asked waits with it, its card says so (`assistant-new-records.md`).
+- Once the person's own plans or memory were opened, what others read (`assistant-writes-at-once.md`).
 - Bulk asks, but `mail_state` (`pinegrap-ai-mail-state.md`).
 - A change the person could not make is refused by `ws_change_apply()` and stays a proposal, with the refusal's sentence on its card (`refused` in the work file). Not reached: Studio, Console.
 

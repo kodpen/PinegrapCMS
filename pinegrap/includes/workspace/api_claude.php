@@ -2578,6 +2578,14 @@ function ws_api_claude_picture($params)
 
     $drawing = isset($args['drawing']);
 
+    // Drawn with no card into a folder others open (ai_own_plans.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), 'draw_picture', $args, $studio);
+
+    if ($kept_in !== '') {
+        api_fail(403, 'forbidden', $kept_in);
+    }
+
     if ($drawing && !$studio) {
         api_fail_validation(lang('A 3D draft goes under a picture in the Page Design Studio alone; elsewhere it is laid on a canvas.'), 'drawing');
     }

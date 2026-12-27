@@ -562,6 +562,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0)
 
             if ($mark !== '') {
                 $lines[$index]['added'] = $mark;
+                $lines[$index]['short'] = $held['entry']['said'];
             }
         }
     }
@@ -682,6 +683,35 @@ function pg_design_ai_tab_added($user, $agent)
     ws_talk_added_open_now($viewer, $talk);
 
     return ws_talk_added_now($viewer, $talk);
+}
+
+/**
+ * The short answer to a line written while the assistant works
+ * (assistant_talk_short.php). The model may take a while: the person's
+ * other screens are not held up by the session.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @param int    $message_id the line
+ * @return string '' for the mark alone
+ */
+function pg_design_ai_tab_short($user, $agent, $message_id)
+{
+    $viewer = (((string) $agent !== '') && pg_design_ai_may_use($user)) ? pg_design_ai_tab_viewer($user) : null;
+    $talk = $viewer ? pg_design_ai_tab_talk($viewer, (string) $agent) : null;
+
+    if (!$talk) {
+        return '';
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php');
+
+    return ws_talk_short($viewer, $talk, (int) $message_id);
 }
 
 /**

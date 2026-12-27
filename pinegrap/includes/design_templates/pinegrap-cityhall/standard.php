@@ -384,7 +384,7 @@ $standard_pages[] = array(
                         $el('div', 'p-4 rounded-3 bg-body-tertiary mb-4', lang('Popular Topics'), array(
                             $heading('h2', lang('Popular topics'), 'h5 fw-semibold mb-3'),
                             $el('nav', 'list-group', lang('Topics'), array(
-                                $help_topic('bi-grid', lang('Services'), '{{page:services}}'),
+                                $help_topic('bi-grid', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), '{{page:services}}'),
                                 $help_topic('bi-megaphone', lang('Public Notices'), '{{page:notices}}'),
                                 $help_topic('bi-calendar-event', lang('Events'), '{{page:events}}'),
                                 $help_topic('bi-diagram-3', lang('Departments'), '{{page:departments}}'),
@@ -846,7 +846,7 @@ $standard_widgets = array(
                             $link(lang('Title'), '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
                                 array('_bindings' => array('href' => '__result_url', 'text' => '__result_title'))),
                         )),
-                        $para(lang('Services'), 'small fw-semibold text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
+                        $para((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), 'small fw-semibold text-primary mb-1', array_merge(array('customName' => lang('Result Section')), $bind('__result_section'))),
                         $para(lang('Excerpt'), 'small text-body-secondary mb-0', $bind('__result_excerpt')),
                     )),
                 )),

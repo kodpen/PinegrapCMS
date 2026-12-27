@@ -7452,8 +7452,8 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_ai_feedback_tool_run($row, (array) $args);
     }
 
-    // What a plan says is not carried into a channel (ai_own_plans.php).
-    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), $name, (array) $args);
+    // What a plan or the person's memory says is not carried to others (ai_own_plans.php).
+    $kept_in = ws_ai_own_plans_kept_in(ws_talk_work_file((int) $row['id']), $name, (array) $args, $window === 'studio');
 
     if ($kept_in !== '') {
         return array('error' => $kept_in);

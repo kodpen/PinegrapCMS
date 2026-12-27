@@ -17,7 +17,7 @@ description: The assistant box's second assistants (fallback, second): keys, che
 ## How does the second pair of eyes look?
 - After an answer of the job that left proposals pending (`ws_assist_answered()`), `ws_assist_second_ask()` writes one review request: `agent` the second, `note_text` `[second pair of eyes] #12 #13` (the mark tells it apart, `ws_assist_second_is()`), no schema change.
 - Until it answered nothing of that answer is applied at once; the job does not wait for decisions.
-- Hand-over (`ws_assist_second_handover_text()`): the instruction, each record as the actor reads it and each proposal as data blocks, one line a proposal "#<n> suitable" / "#<n> not suitable: <reason>". Pinegrap AI and model assistants get `answer`, `fail`, `search_records`, `read_record` only; Claude and the agents get it from their brief route without a job token; an MCP agent's json changes are dropped.
+- Hand-over (`ws_assist_second_handover_text()`): the instruction and its values, each record as the actor reads it and each proposal as data blocks, one line a proposal "#<n> suitable" / "#<n> not suitable: <reason>". Pinegrap AI and model assistants get `answer`, `fail`, `search_records`, `read_record` only; Claude and the agents get it from their brief route without a job token; an MCP agent's json changes are dropped.
 - The answer (`ws_assist_second_verdicts()`) is kept in `config.second_seen` {id: {ok, reason}} and a `second` log line each. Suitable: applied at once where the gate says apply. Not named clearly, not suitable, or a review that failed or ran out of time: set aside with its reason.
 - Its tokens count in the job's budget.
 

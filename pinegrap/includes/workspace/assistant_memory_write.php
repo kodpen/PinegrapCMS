@@ -330,18 +330,6 @@ function ws_memory_record_goes($words, $action, $general, $text)
 }
 
 /**
- * Whether a request may still write at once, with no card, into a place
- * others read: not once the person's own plans or a record of their own
- * memory were read in its conversation, whose words it could carry there. Pure.
- *
- * @param array $file the request's work file (ws_talk_work_file())
- */
-function ws_request_writes_shared_at_once($file)
-{
-    return empty($file['own_plans_read']) && empty($file['own_memory_read']);
-}
-
-/**
  * ws_memory_record_goes() of a stored or proposed change. A record of a
  * channel other than the request's own always asks.
  *
@@ -350,6 +338,7 @@ function ws_request_writes_shared_at_once($file)
  */
 function ws_memory_record_at_once($request, $change)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     $of = ws_memory_record_of($change);
 
     if (($of === null) || (ws_memory_kind($of) === '') || (($of['user_id'] === 0) && !ws_request_writes_shared_at_once(ws_talk_work_file((int) ($request['id'] ?? 0))))) {
@@ -559,7 +548,8 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
 
 /**
  * Applies the writes an answer brought that need no card, once they are
- * stored (ws_changes_store()). The rest stay on their cards.
+ * stored (ws_changes_store()). The rest stay on their cards. An answer that
+ * writes a record of the person's own knows it as one that read it.
  */
 function ws_memory_records_stored($request, $ids)
 {
@@ -570,11 +560,20 @@ function ws_memory_records_stored($request, $ids)
     }
 
     $viewer = ws_ai_viewer((int) $request['requested_by']);
+    $own = false;
 
     foreach ($viewer ? (array) db_items("SELECT * FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ") AND record_type = 'memory_record' AND status = 'pending' ORDER BY id") : array() as $row) {
         if (ws_memory_record_at_once($request, $row)) {
             ws_change_apply($viewer, (int) $row['id'], 'assist');
         }
+
+        $own = $own || ((int) (ws_memory_record_of($row)['user_id'] ?? 0) > 0);
+    }
+
+    // After the loop: what the person wrote themselves goes as the tool said.
+    if ($own) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+        ws_assistant_memory_own_read(array('request' => (int) $request['id'], 'talk' => (int) $request['channel_id']), (int) $request['requested_by']);
     }
 }
 

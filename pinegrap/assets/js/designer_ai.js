@@ -126,6 +126,7 @@
                 if (l.id === m.id) {
                     asked = asked || (!!l.added && !m.mark);
                     l.added = m.mark || '';
+                    l.short = m.short || l.short || '';
                 }
             });
         });
@@ -1640,6 +1641,7 @@
                 replace(resp.request);
                 state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
                     here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
+                askShorts([{ id: resp.added, due: 1 }]);
             } else {
                 state.requests.unshift(resp.request);
             }
@@ -1704,6 +1706,7 @@
                 }
 
                 var asked = listMarks(state.lines, resp.added);
+                askShorts(resp.added);
 
                 draw();
                 announce(req, resp.request);
@@ -1751,11 +1754,38 @@
                 if (state.polling && resp.request.waiting) {
                     replace(resp.request);
                     listMarks(state.lines, resp.added);
+                    askShorts(resp.added);
                     draw();
                     watchLines(req);
                 }
             }).catch(function () {});
         }, 3000);
+    }
+
+    // The short answer under a line written while the assistant works, asked
+    // for once by this tab when the site says it is due.
+    var shortAsked = {};
+
+    function askShorts(marks) {
+        var agent = state.talk ? state.talk.agent : state.agent;
+
+        (marks || []).forEach(function (m) {
+            if (!m.due || shortAsked[m.id]) {
+                return;
+            }
+
+            shortAsked[m.id] = true;
+            post('ai_short', { agent: agent, line: m.id }).then(function (resp) {
+                if (resp.short) {
+                    (state.lines || []).forEach(function (l) {
+                        if (l.id === m.id) {
+                            l.short = resp.short;
+                        }
+                    });
+                    draw();
+                }
+            }).catch(function () {});
+        });
     }
 
     function replace(req) {
@@ -2780,7 +2810,8 @@
         var text = words(l.text);
 
         if (l.from === 'me') {
-            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added);
+            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added) +
+                ((l.added && l.short) ? '<div class="sd-ai-short"><span class="bi bi-chat-left-text" aria-hidden="true"></span><span>' + esc(l.short) + '</span></div>' : '');
         }
 
         var cards = l.cards || [];

@@ -13,7 +13,7 @@ description: The Pinegrap AI box of flows (kind ai, B2): modes, settings, classi
 - A named outcome or `other` with no arrow ends that branch (as an approval's approved).
 
 ## What goes out?
-- `ws_step_ai_messages()`: a `writer` system prompt with the mode's task, the site's language for write and summarize; the user message is the filled prompt, then the filled text as `pg_ai_data_block('text', …)`. Nothing else of the run, record or site is sent.
+- `ws_step_ai_messages()`: a `writer` system prompt with the mode's task, the site's language for write and summarize; the user message is the prompt, then its values (`workspace-flows-assist-values.md`) and the text as `pg_ai_data_block('text', …)`. Nothing else of the run, record or site is sent.
 - Through `pg_ai_chat()` only (site quota, hold, licence bookkeeping), temperature 0.5 for write, 0.1 otherwise, 4,000 tokens.
 
 ## How does it read the answer? (`ws_step_ai_parse()`, pure)
