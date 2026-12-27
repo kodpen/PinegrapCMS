@@ -56,6 +56,8 @@ function ws_ai_writing_groups()
  */
 function ws_ai_only_asks($request, $work)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
+
     // Both letters i are read as one: a capital I may be either.
     $plain = function ($text) {
         return str_replace(array('ı', "i\u{0307}"), 'i', mb_strtolower((string) $text, 'UTF-8'));
