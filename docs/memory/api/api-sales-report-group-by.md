@@ -20,7 +20,7 @@ module: order_report
 - The currency level is `orders.currency_code` (what the customer shopped in), `currency` is `orders.charged_currency`: they differ in a shop that only shows prices in another currency.
 
 ## What is the rest row?
-- `limit` (1 to 250, 50 when left out) counts groups with a value, largest `base_total` first; a group's currencies are never split by it. What is left comes as one row a currency with `rest` true and `group` null, `groups_left_out` says how many groups are in it. In the offer rest an order of two offers left out counts once.
+- `limit` (1 to 250, 50 when left out) counts groups with a value, largest `base_total` first, or most orders first with `sort=orders`; a group's currencies are never split by it. What is left comes as one row a currency with `rest` true and `group` null, `groups_left_out` says how many groups are in it. In the offer rest an order of two offers left out counts once.
 - The orders without a value have `group` null too, with `rest` false and the screen's name ("[Not Specified]", "None", "No offer applied"). They always come, after the groups and outside the limit. A known country without a state is a region of its own: `group` '' and the country's name.
 
 ## What does Pinegrap AI read?

@@ -37,6 +37,7 @@ function ws_report_ai_catalogue()
 {
     return array(
         'sales'          => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'orders and sales totals by day or month, or by offer, country or source (by), as charged: refunds not taken off'),
+        'products_sold'  => array('route' => 'reports.sales', 'scope' => 'orders:read', 'about' => 'best sellers: units and revenue of each product sold, invoiced or not'),
         'visitors'       => array('route' => 'reports.visitors', 'scope' => 'visitors:read', 'about' => 'visits split by one dimension (by)'),
         'traffic'        => array('route' => 'reports.traffic', 'scope' => 'visitors:read', 'about' => 'visits and page views by day'),
         'search'         => array('route' => 'reports.search', 'scope' => 'visitors:read', 'about' => 'search engine clicks, impressions, queries and pages'),
@@ -52,7 +53,7 @@ function ws_report_ai_catalogue()
         'not_found'      => array('route' => 'seo.not_found', 'scope' => 'seo:read', 'about' => 'addresses that answered "not found", most requested first'),
         'aging'          => array('route' => 'erp.reports.aging', 'scope' => 'erp:read', 'about' => 'open invoices by age at the period\'s end (by: sales or purchase)'),
         'vat'            => array('route' => 'erp.reports.vat', 'scope' => 'erp:read', 'about' => 'VAT calculated and deductible'),
-        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product'),
+        'profit'         => array('route' => 'erp.reports.profit', 'scope' => 'erp:read', 'about' => 'revenue, cost and profit by month and product, from the invoices issued'),
         'cash_flow'      => array('route' => 'erp.reports.cashflow', 'scope' => 'erp_cash:read', 'about' => 'money in and out of the tills and bank accounts'),
         'erp_dashboard'  => array('route' => 'erp.dashboard', 'scope' => 'erp:read', 'about' => 'the accounting\'s first screen: what customers owe and the store owes, this month\'s profit, expenses to pay, low stock, open quotes (no period)'),
         'cash_forecast'  => array('route' => 'erp.reports.cash_forecast', 'scope' => 'erp_cash:read', 'about' => 'money expected in and out of the tills over the next 90 days (no period)'),
@@ -132,6 +133,8 @@ function ws_report_ai_tools($tool, $keys)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_lists.php');
+
     $catalogue = ws_report_ai_catalogue();
     $about = array();
 
@@ -144,6 +147,7 @@ function ws_report_ai_tools($tool, $keys)
             'report' => array('type' => 'string', 'enum' => array_values($keys)),
             'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out. The two years are the firm\'s fiscal years in profit, cash_flow and aging, calendar years elsewhere.'),
             'by'     => array('type' => 'string', 'description' => 'Optional. sales: offer, offer_code, referral_source, payment_method, country, region, currency, status, utm_source, utm_medium, utm_campaign, utm_term or utm_content (by day or month when left out; one row a currency, never add two). visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
+            'order'  => array('type' => 'string', 'description' => 'Optional: the figure a list is ranked by. ' . ws_report_ai_orders_told($keys) . '. The first is used when left out.'),
             'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
         ), array('report')),
     );
@@ -267,27 +271,30 @@ function ws_report_ai_query($key, $period, $by, $page_id = 0)
             return $window + array('interval' => ($days > 62) ? 'month' : 'day');
 
         case 'visitors':
-            return $window + array('by' => ($by !== '') ? $by : 'channel', 'limit' => '20');
+            return $window + array('by' => ($by !== '') ? $by : 'channel', 'limit' => '21');
 
         case 'lead_sources':
             return $window + (($by !== '') ? array('by' => $by) : array());
 
         case 'search':
-            return $window + array('limit' => '15');
+            return $window + array('limit' => '16');
 
         case 'page_clicks':
-            return $window + array('limit' => '20');
+            return $window + array('limit' => '21');
 
         case 'page':
             return $window + array('page_id' => (string) (int) $page_id, 'limit' => '1');
 
-        case 'traffic':
         case 'top_content':
-        case 'cart_recovery':
         case 'vitals':
+            return $window + array('limit' => '11');
+
+        case 'traffic':
+        case 'cart_recovery':
         case 'vat':
             return $window;
 
+        case 'products_sold':
         case 'profit':
             return $window + array('limit' => '20');
 
@@ -815,7 +822,14 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         return array('error' => 'The page report needs page_id, the page\'s id.');
     }
 
-    $query = ws_report_ai_query($key, $period, $by, $page_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_lists.php');
+    $order = ws_report_ai_order($key, $args['order'] ?? '', $by);
+
+    if (!empty($order['error'])) {
+        return array('error' => $order['error']);
+    }
+
+    $query = array_merge(ws_report_ai_query($key, $period, $by, $page_id), $order['query']);
 
     ws_report_ai_api_load();
 
@@ -839,6 +853,9 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         $done = array('status' => 404, 'body' => null);
     } elseif ($key === 'cash_flow') {
         $done = ws_report_ai_cash_flow($owner, $query);
+    } elseif ($key === 'products_sold') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai_products.php');
+        $done = ws_report_ai_products($query);
     } else {
         $done = ws_report_ai_route_run(ws_report_ai_route_for($route, $owner, $asker), $query, $scopes);
     }
@@ -848,7 +865,9 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-    $figures = ws_ai_money_tell(ws_report_ai_figures($key, (array) $done['body']), 'report:' . $key);
+    $cut = ws_report_ai_lists_cut($key, ws_report_ai_figures($key, (array) $done['body']), $query);
+    $figures = ws_ai_money_tell($cut['figures'], 'report:' . $key);
+    $told = ws_report_ai_told($key, $figures, $cut['more'], $order['word'], $query, api_has_scope($scopes, $catalogue['products_sold']['scope']));
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
@@ -861,7 +880,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     return array(
         'report'  => $key,
         'period'  => ws_report_ai_period_read($key, $period, $query),
-        'note'    => 'Money is written as the site shows it, with its currency: tell it as it is written.',
+        'note'    => implode(' ', array_merge($told, array('Money is written as the site shows it, with its currency: tell it as it is written.'))),
         'figures' => $figures,
     );
 }

@@ -74,7 +74,7 @@ function ws_assist_reading_rows()
         'read_report'            => $of(array(
             'page_info'      => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues'),
             'redirects'      => array('not_found'),
-            'own:orders'     => array('sales', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
+            'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
     );

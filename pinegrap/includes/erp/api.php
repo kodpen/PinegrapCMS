@@ -2123,6 +2123,7 @@ function erp_api_routes()
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
                 array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product, account and goods_sent_again_orders rows to list; products_count, accounts_count and goods_sent_again_orders_count say how many there are.'),
+                array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('profit', 'revenue', 'quantity'), 'default' => 'profit', 'description' => 'What products is ranked by, over all of them, before limit cuts it.'),
             ),
         ),
 
