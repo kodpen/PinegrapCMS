@@ -427,6 +427,7 @@
 - event-page-head.md: The head of a designed event page: canonical address, title and description per event and date; 404 for a date that is not there, noindex for the bare page (#20674)
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
+- event-ticket-changes-api.md: The API writes on an order reservation (move to another date, fewer pieces), what they ask, a call sent twice, a dry run, and the events reservation moved, reduced and day closed [decision: here]
 - event-ticket-fewer-pieces.md: Fewer pieces on View Order: the reservation line of an order that awaits its payment is made smaller; when it is refused, how the amounts are worked out, what a payment of the old total meets [decision: here]
 - event-ticket-guest-name.md: Whose name a ticket, the check-in list and its file show when one buyer orders for many: which product form fields are read as first, last or whole name, by their Field Name
 - event-ticket-kinds-site.md: How the site sells an event's kinds of ticket: the reserve form with a quantity a kind, what refuses it, a press sent twice, the waiting list by kind, the ticket and mails that name the kind

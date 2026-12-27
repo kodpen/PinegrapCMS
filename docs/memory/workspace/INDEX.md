@@ -425,6 +425,7 @@
 - canvas-tables.md: The tables bound to a canvas (ws_canvas_tables, 11.0.190, #8960): who binds, read or write, 20 a canvas, the card's line of tables, cleanup, a page's read
 - change-card-required-fields.md: A change card never empties a field its kind requires (product code, group or event name, all that says who a contact is), and says how many filled fields it empties for good
 - change-erp-account-contact.md: The change kind erp_account sets an account's contact, discount rate and "Uses the prices of": its checks, what a contact's card fills, all or nothing, who reads what
+- change-kind-channel-message.md: The change kind channel_message: an assistant proposes a message or a forward in another channel and a person presses it, never at once; what the card says, who presses [decision: here]
 - change-order-cancel-money.md: What a card, a chain's step, a scheduled "cancel", the API and an assistant say of the money of an order a change cancelled: refunded, to give back by hand, no clear answer
 - channel-activity-hunt.md: Bug hunt of the channel Activity tab (2026-12-19): what was fixed, what read clean, what was left
 - channel-activity-repositories.md: The Activity tab's repository block when a channel has more than one repository link (#13820): every repository named, counts said to cover all, no label line linked [decision: decisions-made-product-181.md]
@@ -1297,7 +1298,7 @@
 - workspace-flows-assist-form-new.md: Creating forms area of the assistant box: kind form_new (a draft page holding one Custom Form block), tool propose_form, its checks, who applies, undo while no record, the new form's drawer [decision: here]
 - workspace-flows-assist-job-changes.md: The write route of a "Complete with an assistant" job (workspace.assist_jobs.changes.propose): order of its checks, the gate for each change, the job's change limit, a trial, what is stored
 - workspace-flows-assist-job-read.md: GET /workspace/assist-jobs/{id}, an assistant box's job read (state, progress, log, questions, tokens); assist on a run step; job_id on WorkspaceChange and its list filter [decision: here]
-- workspace-flows-assist-job-scope.md: A job of the "Complete with an assistant" box on the external API and the MCP server: the job token, how a call carrying it is narrowed, the job's write route, the refusals
+- workspace-flows-assist-job-scope.md: A job of the "Complete with an assistant" box on the external API and the MCP server: the job token, how a call carrying it is narrowed, the job's write route, the refusals [decision: here]
 - workspace-flows-assist-jobs.md: Jobs of the flow box "Complete with an assistant": start, gate, brief, tools, change limit, settling, outcomes, values, recheck
 - workspace-flows-assist-limits.md: Limits and approval tab of the assistant box: who decides, decision time, the limits and their stops, token budget, hours (gate line eight), Report with live and quiet card
 - workspace-flows-assist-list.md: Jobs of the flow box "Complete with an assistant" over a list: the source registry, the three filters, the cursor, skip by hash, one request a record, limits, Preview
@@ -1310,6 +1311,7 @@
 - workspace-flows-assist-overview.md: Start file of the flow box "Complete with an assistant" (kind assist): what it is, the decisions that bind it, its parts by their labels, which memory file holds what, how a part is added [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-page-new.md: New page area of the assistant box (AB26, #13993): kinds page_new and page_publish, tool propose_page, the template page, always a draft, "May publish" and gate line seven, the drawer
 - workspace-flows-assist-page-text.md: Page text and review date areas of the assistant box: kinds page_text, review_date, record_review_date, tool propose_page_text and its refusals, the drawer's tab, note and date line, undo
+- workspace-flows-assist-picture-fields.md: A flow's assistant job puts its picture or photo beside a product - in a record's upload field, as a page's share picture, on a new page, in a file's place; the version, the credit, a deleted upload
 - workspace-flows-assist-picture.md: A made picture (m1) or a chosen free photo (p1) in the proposal of a flow's assistant job: which fields take it, refusals, the file put at the apply, licence, Undo, how the card shows them
 - workspace-flows-assist-problem-go.md: An assistant box's problem names its field; "Go to the box", the box's problem mark and the tab marks lead to the tab and control that hold it (#14738)
 - workspace-flows-assist-queue.md: "If the job before is still running" of the assistant box: Skip this time, or Queue this run (a queued job, ws_assist_queue_next(), the job's start split in begin, wait and go)

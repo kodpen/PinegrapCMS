@@ -138,6 +138,7 @@
 - campaign-fields-not-filled.md: Which mail-merge fields (^^first_name^^) each kind of campaign fills, the one list, and the warning on the screens, in the API and on an assistant's card about the others
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
 - campaigns-list-channel-warnings.md: When Communication › Campaigns warns "SMS is not set up" and when it says the server cannot send e-mail: only about a channel one of the listed campaigns uses
+- cancellation-question-closing-button.md: The question before a cancellation closes with "Do Not Cancel" ("Vazgeç"), never "Cancel" ("İptal Et"): pgConfirm({cancels: true}), data-confirm-cancels, the Workspace's ask()
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - canvas-video-hunt.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
