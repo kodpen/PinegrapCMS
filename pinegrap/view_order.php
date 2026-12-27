@@ -2460,8 +2460,6 @@ if (!$_POST) {
     // would not post.
     $output_mark_paid_button = '';
     if ($order_awaiting_payment) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
-        $part_payment_question = pg_order_part_payment_question($head_order, $head_order['part_payment']);
         $output_mark_paid_button =
             '<form method="post" class="d-inline">
                 ' . get_token_field() . '
@@ -2469,7 +2467,7 @@ if (!$_POST) {
                 <input type="hidden" name="id" value="' . h($id) . '">
                 <input type="hidden" name="send_to" value="' . h($_GET['send_to'] ?? '') . '">
                 <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($head_order)) . '" autocomplete="off">
-                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button ' . (($order_on_account && !pg_order_gift_card_short_waits($head_order)) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . (pg_order_gift_card_short_waits($head_order) ? h(pg_order_short_text($head_order, 'question')) : ($order_payment_pending_on_stripe ? lang('Record that Stripe completed the payment for this order?') : ($order_payment_pending ? lang('Record that PayPal completed the payment for this order?') : (($part_payment_question !== '') ? h($part_payment_question) : (pg_order_card_uncharged($head_order) ? lang('Record that the card of this order has been charged?') : ($order_on_account ? lang('Record that this order, put on the customer\'s account, has been paid? A receipt recorded for its invoice does this by itself, and the order is sent without it.') : lang('Record that the bank transfer for this order has arrived?'))))))) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
+                <button type="submit" name="submit_mark_paid" value="paid" class="pg-button ' . (($order_on_account && !pg_order_gift_card_short_waits($head_order)) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . h(pg_order_payment_question($head_order)) . h(pg_order_paid_mail_line($head_order)) . '"><i class="bi bi-cash-coin"></i>' . lang('Payment Received') . '</button>
             </form>';
     }
 

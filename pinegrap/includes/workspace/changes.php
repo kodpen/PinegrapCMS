@@ -341,8 +341,9 @@ function ws_change_types()
             'tag'     => 'order',
             'table'   => 'orders',
             // Those after "ship" write its documents (the ERP's right is
-            // asked for too, change_order_documents.php) and its label.
-            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'),
+            // asked for too, change_order_documents.php), its label and its
+            // money (change_order_money.php).
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit'),
             // What an update of these fields, or the action itself (true),
             // ends: the refusal of a later step of a chain, by its key
             // (ws_change_refusal_key()).
@@ -354,6 +355,7 @@ function ws_change_types()
             'marks'   => array('edocument' => array('provider')),
             'hangs'   => array('contact' => 'contact_id'),
             'names'   => array('order_number'),
+            'money'   => ws_order_money_fields(),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
                 // The buyer's note, kept as the checkout keeps it.
@@ -1195,6 +1197,10 @@ function ws_change_fields_for($type, $action)
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
+    if (in_array($action, array('paid', 'credit'), true)) {
+        return ws_order_money_fields_of($action);
+    }
+
     // An order marked as shipped, a submission answered or tied to a contact
     // take their own.
     if (in_array($action, array('ship', 'reply', 'contact'), true)) {
@@ -1240,7 +1246,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? null))))))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['money'][$name] ?? null)))))))));
 }
 
 /**
@@ -4371,8 +4377,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
-            // no tracking number, today. So may its delivery note and label.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email'), true)) {
+            // no tracking number, today. So may its delivery note, its label
+            // and its money.
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4614,8 +4621,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         }
 
         // So is the address of a delivery note, where there are several, and
-        // of a label, where there is one.
-        if (($type === 'order') && in_array($action, array('waybill', 'label'), true)) {
+        // of a label, where there is one, and an amount of the order's money.
+        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit'), true)) {
             $list = ws_order_documents_fill($action, $record, $list);
         }
 
@@ -4951,6 +4958,10 @@ function ws_change_enum_label($type, $value)
         $labels = ws_event_kinds();
     }
 
+    if ($type === 'order') {
+        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'));
+    }
+
     // How a refund goes back, as the return's screen names it.
     if (($type === 'return') && in_array($value, array('driver', 'manual'), true)) {
         return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
@@ -5094,6 +5105,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     switch ($field[0]) {
         case 'money':
+            // An order's amount is in the currency it was charged in.
+            if (($type === 'order') && ($name === 'amount') && ($record_id > 0) && pg_order_charged_ready()) {
+                return ws_order_money_out((array) db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $record_id . "'"), (int) $value);
+            }
+
             return ws_money_out((int) $value);
 
         case 'bool':
@@ -7084,7 +7100,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
     // An order's document is tagged: its number is for who may open the ERP.
     if (ws_order_document_is($type, $action)) {
-        $lines = array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>');
+        // Its money makes none, and its amount is not for the channel.
+        $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
         $sentence = ws_order_document_sentence($action);
     } elseif (ws_change_document_is($type, $action)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
@@ -7185,7 +7202,7 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         }
     }
 
-    return array('table' => $tables[$type], 'action' => 'update');
+    return array('table' => $tables[$type], 'action' => (($type === 'order') && ($action === 'credit')) ? 'refund' : 'update');
 }
 
 /**
