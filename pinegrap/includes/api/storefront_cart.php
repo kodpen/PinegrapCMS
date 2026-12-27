@@ -121,8 +121,9 @@ function api_storefront_cart_row($order_id) {
 
 // The guest's cart the Pinegrap-Cart-Token header opens, null without the
 // header. A token that was sent and does not hold is refused, never read as
-// no token.
-function api_storefront_cart_of_token() {
+// no token. $ordered lets one that was right for a cart since closed name it:
+// the retry of the call that ordered it is given its recorded answer.
+function api_storefront_cart_of_token($ordered = false) {
 
 	$token = trim((string)api_header('Pinegrap-Cart-Token'));
 
@@ -137,7 +138,7 @@ function api_storefront_cart_of_token() {
 	$order = ($parts === null) ? null : api_storefront_cart_row($parts['order_id']);
 	$state = api_storefront_cart_token_state($token, $order, (int)$app['id'], time(), pg_encryption_key_own());
 
-	if ($state === 'closed') {
+	if (($state === 'closed') && !$ordered) {
 
 		api_storefront_cart_closed($order);
 
@@ -149,7 +150,7 @@ function api_storefront_cart_of_token() {
 
 	}
 
-	if ($state !== 'ok') {
+	if (!in_array($state, array('ok', 'closed'), true)) {
 
 		api_fail(401, 'cart_token_invalid', lang('The cart token is not valid.'));
 

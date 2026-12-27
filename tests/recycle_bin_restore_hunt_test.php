@@ -64,7 +64,7 @@ function test_recycle_entry_in_bin_is_asked()
 }
 
 // An item binned from a direct message's folder the restorer does not see
-// (pg_explorer_direct_folders_hidden()) is not put in the root: there it
+// (pg_folders_hidden_ids()) is not put in the root: there it
 // would be open to everybody. Its folder still exists, so it is no "gone".
 function test_recycle_restore_target_hidden_folder()
 {
@@ -79,7 +79,7 @@ function test_recycle_restore_target_hidden_folder()
 
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_recycle.php');
 	$restore = substr($handler, strpos($handler, 'function pg_explorer_handle_recycle_restore('));
-	pg_assert_contains('pg_explorer_direct_folders_hidden()', $restore, 'restore passes the hidden folders');
+	pg_assert_contains('pg_folders_hidden_ids()', $restore, 'restore passes the hidden folders');
 	pg_assert_contains("\$target['reason'] === 'hidden'", $restore, 'restore refuses them');
 }
 

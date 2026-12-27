@@ -44,6 +44,6 @@ function test_bell_own_comment_ladder_asks_it()
 
 	pg_assert_contains('comments.created_user_id', $visible, 'the writer is read');
 	pg_assert_contains("!pg_notification_comment_own(", $visible, 'the writer does not see it');
-	pg_assert_contains('pg_folder_edit_access(', $visible, 'the folder is still asked');
+	pg_assert_contains('pg_folder_edit_right(', $visible, 'the folder is still asked');
 	pg_assert_contains('return pg_notification_comment_visible($notification, $rights);', pg_test_function_source('pg_notification_visible'), 'the one ladder');
 }

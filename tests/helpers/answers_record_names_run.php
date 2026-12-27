@@ -85,6 +85,7 @@ function pg_folder_edit_access($folder, $user_id, $role)
 	return ($role < 3) || (bool) db_value("SELECT aclfolder_folder FROM aclfolder WHERE aclfolder_user = " . (int) $user_id . " AND aclfolder_folder = " . (int) $folder);
 }
 
+function pg_folder_hidden($id, $person = null) { return false; }
 function pg_folder_access_tree()
 {
 	return array('rows' => array(3 => array('folder_id' => 3, 'folder_parent' => 0, 'folder_access_control_type' => 'private')), 'bin' => 0);

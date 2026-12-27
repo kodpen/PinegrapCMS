@@ -52,13 +52,15 @@ function test_person_marks_a_key_is_kept_once()
 
 function test_person_marks_an_entry_that_does_not_open_is_passed_over()
 {
-	$row = json_decode(pg_person_keys_with('', 'one', 'two'), true);
+	// The key has spaces, which base64 never writes: a short word stands in a
+	// sealed value by chance now and then.
+	$row = json_decode(pg_person_keys_with('', 'the first key', 'two'), true);
 	$row = json_encode(array_merge(array('pgenc2:broken', 'plain', 7, null, pg_sealed_value_seal('else', 'another')), $row));
 
-	pg_assert_same(array('one'), pg_person_keys_open($row, 'two'));
-	pg_assert_same(array('two', 'one'), pg_person_keys_open(pg_person_keys_without(pg_person_keys_with($row, 'two', 'three'), 'two'), 'three'));
+	pg_assert_same(array('the first key'), pg_person_keys_open($row, 'two'));
+	pg_assert_same(array('two', 'the first key'), pg_person_keys_open(pg_person_keys_without(pg_person_keys_with($row, 'two', 'three'), 'two'), 'three'));
 	pg_assert_same(array(), pg_person_keys_open('not a list', 'two'));
-	pg_assert_same(false, strpos($row, 'one'), 'no key stands in it as it is');
+	pg_assert_same(false, strpos($row, 'the first key'), 'no key stands in it as it is');
 	pg_assert_same(null, pg_person_keys_with('', 'one', ''), 'nothing to seal it with');
 }
 

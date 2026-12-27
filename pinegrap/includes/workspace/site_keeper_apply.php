@@ -29,21 +29,36 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
 
 /**
- * The kinds of change that only the team meets. After words from outside a
- * keeper goes on writing these alone; a kind that does not stand here waits
- * for a person, a new one too. Pure.
+ * Why a change waits for a person because its job knows words from outside,
+ * '' where the keeper goes on. A text somebody outside reads, by the one list
+ * of every assistant's job; what cannot be undone; and whatever else the team
+ * does not meet alone: an amount, a switch, a redirect, a kind nobody placed.
  *
- * @return string[]
+ * @param array      $change ws_ai_changes row
+ * @param array|null $types  ws_change_types()
+ * @return string '' | list | tier3 | met
  */
-function ws_keeper_team_kinds()
+function ws_keeper_outside_why($change, $types = null)
 {
-    return array('task', 'task_note', 'task_file', 'note', 'review_date', 'record_review_date');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
+    $type = (string) $change['record_type'];
+    $kinds = ws_outside_texts_kinds();
+
+    if (ws_outside_texts_waits(array('type' => $type, 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id'], 'fields' => (array) json_decode((string) $change['fields'], true)))) {
+        return 'list';
+    }
+
+    if (ws_assist_change_tier($type, (string) $change['action'], ws_assist_change_fields($change), $types) >= WS_TIER_IRREVERSIBLE) {
+        return 'tier3';
+    }
+
+    return in_array($type, array_merge($kinds['team'], $kinds['room']), true) ? '' : 'met';
 }
 
 /**
  * Does a change wait for a person because its job knows words from outside?
  * The duty's own switch lets it go on, but for an assistant whose reads are
- * not seen here. Pure but for the catalogue.
+ * not seen here.
  *
  * @param array      $change  ws_ai_changes row
  * @param bool       $outside ws_outside_words_read()
@@ -58,10 +73,7 @@ function ws_keeper_outside_waits($change, $outside, $switch, $unseen, $types = n
         return false;
     }
 
-    $type = (string) $change['record_type'];
-
-    return !in_array($type, ws_keeper_team_kinds(), true)
-        || (ws_assist_change_tier($type, (string) $change['action'], ws_assist_change_fields($change), $types) >= WS_TIER_IRREVERSIBLE);
+    return ws_keeper_outside_why($change, $types) !== '';
 }
 
 /**

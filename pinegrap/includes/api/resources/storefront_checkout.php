@@ -214,14 +214,16 @@ function api_storefront_checkout_row($order_id) {
 
 }
 
-// The lines the website put in the cart and this API cannot sell, as messages.
+// The lines the website put in the cart and this API cannot sell, as messages:
+// a gift card, whose recipient no call takes. A product form answered on the
+// website stands in nobody's way; one that is not is told by missing.
 function api_storefront_checkout_unsupported($order_id) {
 
 	$messages = array();
 
 	foreach (api_rows("SELECT id, product_id, product_name FROM order_items WHERE (order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql() . " ORDER BY id") as $line) {
 
-		if (((int)$line['product_id'] > 0) && api_storefront_cart_asks_details($line['product_id'])) {
+		if (api_storefront_checkout_gift_card($line['product_id'])) {
 
 			$messages[] = api_storefront_cart_message('error', 'unsupported_cart', lang(array(
 				'string' => '{var:1} asks for details this API does not take. It can be bought on the website.',
@@ -233,6 +235,18 @@ function api_storefront_checkout_unsupported($order_id) {
 	}
 
 	return $messages;
+
+}
+
+// Whether a product is a gift card, or a set that holds one.
+function api_storefront_checkout_gift_card($product_id) {
+
+	$product_id = (int)$product_id;
+
+	return ($product_id > 0) && (bool)api_value("SELECT products.id FROM products
+		WHERE (products.gift_card = 1) AND ((products.id = '" . $product_id . "')"
+		. (pg_bundles_ready() ? " OR products.id IN (SELECT product_bundle_items.product_id FROM product_bundle_items WHERE product_bundle_items.bundle_id = '" . $product_id . "')" : '') . ")
+		LIMIT 1");
 
 }
 

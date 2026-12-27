@@ -116,7 +116,31 @@ function ws_ai_change_kinds_words()
         'menu_item'       => array('menü', 'menu'),
         'plan_item'       => array('toplantı', 'izin', 'meeting', 'leave plan'),
         'note'            => array('not ', 'note'),
+        'erp_account'     => array('cari hesa', 'cari kart', 'cariler', 'carisi', 'cariye', 'cariyi', 'carinin', 'bu cari', 'yeni cari', 'current account'),
     );
+}
+
+/**
+ * Whether a request asks to remind somebody of what they owe: a word for
+ * reminding, or for writing about what is late, beside one for the money or
+ * who owes it. A reminder for the person, of a task, a booking or an event is
+ * none. Pure.
+ *
+ * @param string $words
+ * @return bool
+ */
+function ws_ai_change_kinds_reminds($words)
+{
+    $said = strtr(mb_strtolower(str_replace('İ', 'i', (string) $words), 'UTF-8'), array('ı' => 'i', 'ş' => 's', 'ğ' => 'g', 'ç' => 'c', 'ö' => 'o', 'ü' => 'u'));
+    $late = '(?:vadesi gec|gecik|overdue|unpaid|odenmemis)';
+
+    if (preg_match('/\b(?:gorev|randevu|rezervasyon|toplanti|etkinli|takvim|sepet|siparis|kargo|kampanya|tasks?\b|booking|appointment|meeting|event\b|events\b|calendar|cart\b|carts\b|orders?\b|campaign)|\bremind (?:me|us)\b|\b(?:bana|bize)\b(?! (?:\w+ ){0,2}(?:borc|odeme))|\bhatirlatma(?:si)? (?:kur|ekle)/', $said)) {
+        return false;
+    }
+
+    return preg_match('/\b(?:hatirlat|uyar|remind|dunning|chase\b)/', $said)
+        ? (bool) preg_match('/\b(?:' . $late . '|fatura|odeme|borc|bakiye|tahsil|alacak|cari(?:ler|ye|si)|musteri|firma|ltd\b|invoice|payment|owe|debt|balance|accounts\b|customer|compan)/', $said)
+        : (bool) preg_match('/^(?=.*\b' . $late . ')(?=.*\b(?:fatura|odeme|borc|invoice|payment))(?=.*\b(?:e-?posta|e-?mail|mail|mesaj)).*$/s', $said);
 }
 
 /**
@@ -167,6 +191,11 @@ function ws_ai_change_kinds_named($words, $types)
         })) {
             unset($score['product']);
         }
+    }
+
+    // Before the invoice and the customer it names as well.
+    if (isset($types['erp_account']) && ws_ai_change_kinds_reminds($words)) {
+        $score['erp_account'] = PHP_INT_MAX;
     }
 
     arsort($score);
@@ -353,6 +382,11 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     $rules = array();
     $names = array();
     $length = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    // Told once a request, with the first kind that holds an amount.
+    $currency = array_filter(array_keys($told), function ($kind) use ($types) {
+        return isset($types[$kind]) && ws_change_currency_kind($kind);
+    }) ? '' : ws_change_currency_guide($new);
 
     foreach ($new as $kind) {
         $text = ws_ai_change_kinds_rules($asker, $channel_id, array($kind), $bulk);
@@ -373,7 +407,7 @@ function ws_ai_change_kinds_gate($row, &$state, $kinds, $given = array(), $bulk 
     }
 
     return array(
-        'rules' => $rules ? implode("\n", $rules) : 'They are in the answer above.',
+        'rules' => $rules ? implode("\n", array_filter(array_merge(array($currency), $rules), 'strlen')) : 'They are in the answer above.',
         'note'  => 'Nothing is proposed yet and nothing went wrong: these are the fields and rules of ' . implode(', ', $names ?: $kinds) . '. Make the call again, with one of the actions and the fields as they are told here.',
     );
 }

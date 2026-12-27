@@ -63,9 +63,10 @@ function ws_canvas_check($doc, $measure = null)
         }
     }
 
-    // The style rules split drawings share, under the id they are scoped to.
+    // The style rules and gradients split drawings share, under the id the
+    // rules are scoped to.
     $defs = is_string($doc['svgDefs'] ?? null) ? $doc['svgDefs'] : '';
-    $sheet = (strpos($defs, '<style') !== false) ? array('defs' => $defs, 'root' => (string) ($doc['svgRootId'] ?? '')) : null;
+    $sheet = preg_match('/<(?:style|linearGradient|radialGradient)\b/', $defs) ? array('defs' => $defs, 'root' => (string) ($doc['svgRootId'] ?? '')) : null;
     $found = array();
 
     foreach ($scenes as $scene) {
@@ -251,8 +252,9 @@ function ws_canvas_check_draws($node, $depth = 0)
  * @return array[] box (x0, y0, x1, y1 on the board), text, inside (a part
  *                 of a drawing), words, size (of its letters), align,
  *                 lines, straight (its sides run along the board's), holds
- *                 (a shape that can be words' box), solid (the box it
- *                 hides everything under, or null), faint
+ *                 (a shape that can be words' box), round (a circle or an
+ *                 ellipse), solid (the box it hides everything under, or
+ *                 null), faint
  */
 function ws_canvas_check_pieces($layer, $measure, $sheet = null)
 {
@@ -264,7 +266,7 @@ function ws_canvas_check_pieces($layer, $measure, $sheet = null)
     }
 
     $piece = array('box' => null, 'text' => false, 'inside' => false, 'words' => '', 'size' => 0.0, 'align' => 'left', 'lines' => 1,
-        'straight' => abs(sin(deg2rad($l['rot']))) < 0.001 && (cos(deg2rad($l['rot'])) > 0), 'holds' => false, 'solid' => null, 'faint' => false);
+        'straight' => abs(sin(deg2rad($l['rot']))) < 0.001 && (cos(deg2rad($l['rot'])) > 0), 'holds' => false, 'round' => false, 'solid' => null, 'faint' => false);
     $alpha = (float) (pg_image_draw_number($layer, 'opacity', 0, 1, 1) ?? 1.0) * pg_image_draw_group_opacity($layer);
     // A field beyond these mixes the layer with what lies under it, or
     // cuts or bends it: it then hides nothing for sure.
@@ -280,7 +282,8 @@ function ws_canvas_check_pieces($layer, $measure, $sheet = null)
 
     if (in_array($type, array('rect', 'ellipse'), true)) {
         $filled = in_array($layer['fill'] ?? '', array('solid', 'soft'), true) || is_array($layer['fill'] ?? null);
-        $piece['holds'] = $piece['straight'] && ($alpha >= 0.05);
+        $piece['holds'] = $piece['straight'] && ($alpha * ws_canvas_check_layer_paint($layer) >= ws_canvas_check_faint());
+        $piece['round'] = ($type === 'ellipse');
 
         if (($type === 'rect') && $piece['straight'] && $plain && $filled && (($layer['fill'] ?? '') === 'solid') && preg_match('/^#[0-9a-f]{6}$/i', (string) ($layer['color'] ?? ''))) {
             $piece['solid'] = ws_canvas_check_solid($piece['box'], (float) ($layer['radius'] ?? 0));
@@ -336,7 +339,9 @@ function ws_canvas_check_measured($layer, $l, $measure)
             $wide = max($wide, pg_pptx_canvas_measure($line, $plain) - $plain['spacing'] * $plain['size']);
         }
 
-        $pad = 2 * (float) ($layer['pad'] ?? 0) * $plain['size'];
+        // Only a background has room around the letters, as the editor and
+        // pg_image_draw_text_layout() lay it out.
+        $pad = empty($layer['bg']) ? 0 : 2 * (float) ($layer['pad'] ?? 0) * $plain['size'];
         $size = array($wide + $pad, count($lines) * $plain['size'] * (float) ($layer['lineHeight'] ?? 1.25) + $pad);
     }
 
@@ -376,11 +381,20 @@ function ws_canvas_check_drawing($markup, $sheet, $frame, $piece, $plain, $alpha
         return array();
     }
 
-    ws_canvas_words_bake($root, ws_canvas_words_elements($root));
+    $nodes = ws_canvas_words_elements($root);
+    ws_canvas_words_bake($root, $nodes);
+
+    $ids = array();
+
+    foreach ($nodes as $node) {
+        if ($node->hasAttribute('id')) {
+            $ids[$node->getAttribute('id')] = $node;
+        }
+    }
 
     $pieces = array();
     $piece = array('inside' => true, 'holds' => false, 'solid' => null, 'text' => false) + $piece;
-    $walk = function ($node, $m, $alpha, $plain, $depth) use (&$walk, &$pieces, $piece) {
+    $walk = function ($node, $m, $alpha, $plain, $depth) use (&$walk, &$pieces, $piece, $ids) {
         $name = $node->localName;
 
         if (($depth > 32) || in_array($name, array_merge(ws_canvas_split_defs(), array('title', 'desc', 'metadata')), true) || (ws_canvas_words_look($node, 'display') === 'none')
@@ -433,17 +447,136 @@ function ws_canvas_check_drawing($markup, $sheet, $frame, $piece, $plain, $alpha
 
         $fill = ws_canvas_split_inherited($node, 'fill');
         $fill = ($fill === '') ? 'black' : $fill;
+        $line = ws_canvas_split_inherited($node, 'stroke');
+        $width = ws_canvas_split_inherited($node, 'stroke-width');
+        $line = (($line === '') || (($width !== '') && (ws_canvas_split_number($width) <= 0))) ? 'none' : $line;
+        $seen = max($alpha * ws_canvas_words_alpha(ws_canvas_split_inherited($node, 'fill-opacity')) * ws_canvas_check_paint($fill, $ids),
+            $alpha * ws_canvas_words_alpha(ws_canvas_split_inherited($node, 'stroke-opacity')) * ws_canvas_check_paint($line, $ids));
         $alpha *= ws_canvas_words_alpha(ws_canvas_split_inherited($node, 'fill-opacity'));
-        $stroked = !in_array(ws_canvas_split_inherited($node, 'stroke'), array('', 'none'), true);
         $on = ws_canvas_split_through($box, $m);
         $radius = max(ws_canvas_split_number($node->getAttribute('rx')), ws_canvas_split_number($node->getAttribute('ry'))) * max(abs($m[0]), abs($m[3]));
-        $pieces[] = array('box' => $on, 'straight' => $straight, 'holds' => $straight && ((($fill !== 'none') && ($alpha >= 0.05)) || $stroked),
+        $pieces[] = array('box' => $on, 'straight' => $straight, 'holds' => $straight && ($seen >= ws_canvas_check_faint()), 'round' => ($name !== 'rect'),
             'solid' => (($name === 'rect') && $straight && $plain && ($alpha >= 1) && ws_canvas_split_color($fill)) ? ws_canvas_check_solid($on, $radius) : null) + $piece;
     };
 
     $walk($root, $frame, $alpha, $plain, 0);
 
     return $pieces;
+}
+
+/**
+ * The opacity below which a shape is a tint of the ground and no box words
+ * stand in. At a tenth black on white is #e6e6e6, a contrast of 1.25 to 1,
+ * and any other pair of colours less: its edge is not seen as one. The glass
+ * cards of dark drawings, white at a tenth and more, stay boxes. Pure.
+ *
+ * @return float
+ */
+function ws_canvas_check_faint()
+{
+    return 0.1;
+}
+
+/**
+ * The opacity of a paint where it is weakest: 0 for none, for a colour
+ * without any and for a gradient that fades out to nothing at a stop, so
+ * the shape has no edge there. A pattern or a paint not understood counts
+ * as full. Pure.
+ *
+ * @param string       $paint a fill or a stroke
+ * @param DOMElement[] $ids
+ * @return float
+ */
+function ws_canvas_check_paint($paint, $ids)
+{
+    $target = ws_canvas_words_target($paint, $ids);
+
+    if (!$target || !in_array($target->localName, array('linearGradient', 'radialGradient'), true)) {
+        return ws_canvas_check_colour_alpha($paint);
+    }
+
+    // The stops are its own, else those of the gradient its href names.
+    foreach (ws_canvas_words_gradient_chain($target, $ids) as $gradient) {
+        $weakest = null;
+
+        foreach ($gradient->childNodes as $stop) {
+            if (($stop instanceof DOMElement) && ($stop->localName === 'stop')) {
+                $alpha = ws_canvas_words_alpha($stop->getAttribute('stop-opacity')) * ws_canvas_check_colour_alpha($stop->getAttribute('stop-color'));
+                $weakest = ($weakest === null) ? $alpha : min($weakest, $alpha);
+            }
+        }
+
+        if ($weakest !== null) {
+            return $weakest;
+        }
+    }
+
+    // A gradient without a stop paints nothing.
+    return 0.0;
+}
+
+/**
+ * The opacity a colour is written with: the fourth part of rgba(), hsla(),
+ * #rgba and #rrggbbaa. Pure.
+ *
+ * @param string $colour
+ * @return float
+ */
+function ws_canvas_check_colour_alpha($colour)
+{
+    $colour = strtolower(trim((string) $colour));
+
+    if (in_array($colour, array('none', 'transparent'), true)) {
+        return 0.0;
+    }
+
+    if (preg_match('/^#(?:[0-9a-f]{3}([0-9a-f])|[0-9a-f]{6}([0-9a-f]{2}))$/', $colour, $m)) {
+        return isset($m[2]) ? hexdec($m[2]) / 255 : hexdec($m[1]) / 15;
+    }
+
+    if (preg_match('/^(?:rgb|hsl)a?\((?:[^,\/]+,[^,\/]+,[^,\/]+,|[^,\/]+\/)([^,\/]+)\)$/', $colour, $m)) {
+        return ws_canvas_words_alpha($m[1]);
+    }
+
+    return 1.0;
+}
+
+/**
+ * The same of a drawn layer: its line's opacity, else its fill's, a
+ * gradient's at its weakest stop. From a Soft edge of 20 the blur eats a
+ * quarter of the shorter side and the shape is a glow. Pure.
+ *
+ * @param array $layer
+ * @return float
+ */
+function ws_canvas_check_layer_paint($layer)
+{
+    if ((pg_image_draw_number($layer, 'soft', 0, 100, 0) ?? 0) >= 20) {
+        return 0.0;
+    }
+
+    if ((float) ($layer['stroke'] ?? 1) > 0) {
+        return 1.0;
+    }
+
+    $fill = $layer['fill'] ?? '';
+
+    if (in_array($fill, array('', 'none'), true)) {
+        return 0.0;
+    }
+
+    if (($fill === 'gradient') && is_array($layer['grad']['stops'] ?? null)) {
+        $weakest = 1.0;
+
+        foreach ($layer['grad']['stops'] as $stop) {
+            $weakest = is_array($stop) ? min($weakest, pg_image_draw_number($stop, 'alpha', 0, 1, 1) ?? 1.0) : $weakest;
+        }
+
+        return $weakest;
+    }
+
+    // The light fill, as pg_image_draw_canvas() lays it.
+    return ($fill === 'soft') ? 0.28 : 1.0;
 }
 
 /**
@@ -526,8 +659,9 @@ function ws_canvas_check_edge($box, $w, $h)
 /**
  * Words wider or taller than the box they stand in: the topmost shape under
  * them that holds the point they are laid from and enough of them to be
- * their box. A marker's stroke, a stripe, a dot and a panel that runs from
- * edge to edge are behind words, not around them. Pure.
+ * their box. A marker's stroke, a stripe, a dot, a circle the artboard's
+ * edge cuts and a panel that runs from edge to edge are behind words, not
+ * around them. Pure.
  *
  * @param array[] $pieces
  * @param int     $n the words' place in it
@@ -553,6 +687,11 @@ function ws_canvas_check_holder($pieces, $n, $w, $h)
         $b = $pieces[$i]['box'];
 
         if (!$pieces[$i]['holds'] || ($from < $b[0]) || ($from > $b[2]) || ($middle < $b[1]) || ($middle > $b[3])) {
+            continue;
+        }
+
+        // A round shape the edge cuts is a sun or a blob of the ground.
+        if ($pieces[$i]['round'] && (($b[0] < -1) || ($b[1] < -1) || ($b[2] > $w + 1) || ($b[3] > $h + 1))) {
             continue;
         }
 

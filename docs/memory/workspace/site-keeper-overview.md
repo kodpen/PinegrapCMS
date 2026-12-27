@@ -26,6 +26,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
 - What a run applies by itself, the guard before the write, the name on what it writes: `site-keeper-alone.md`; its open proposals: `site-keeper-waiting.md`.
 - The duties as flows, their wakes and the report channel: `site-keeper-duties.md`.
+- What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 

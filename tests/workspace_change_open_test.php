@@ -69,6 +69,8 @@ namespace PgChangeOpen {
 	function e($value) { return \SQLite3::escapeString((string) $value); }
 	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (9, 10)'; }
 
+	function pg_folder_hidden($id, $person = null) { return false; }
+
 	function pg_folder_access_tree()
 	{
 		$rows = array();

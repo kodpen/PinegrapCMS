@@ -687,6 +687,7 @@
         var h = ctx.h;
         var task = ctx.task;
         var data = ctx.drawer.values();
+        var draft = ctx.drawer.fields.description.draft;
 
         if (data.title === '') {
             notSaved(ctx, key, h.t('title_required'));
@@ -727,6 +728,11 @@
                     }
                 });
                 return;
+            }
+
+            // The words went with the form, whichever row saved it.
+            if (draft) {
+                draft.drop();
             }
 
             return h.api('ws_task_get', { task_id: task.id }).then(function (got) {
@@ -2330,8 +2336,9 @@
     // The form's writing box takes the text's place; "Save" and "Cancel"
     // end its row of tools, Ctrl+Enter saves, Esc gives up (asked first
     // when something was written). The box may be carried over a drawing of
-    // the page: they work on the page shown then (drawer.page).
-    function editDescription(ctx, part, edit) {
+    // the page: they work on the page shown then (drawer.page). quiet: words
+    // of an earlier visit are put back, the focus stays where it is.
+    function editDescription(ctx, part, edit, quiet) {
         var h = ctx.h;
         var field = ctx.drawer.fields.description;
         var box = field.input.closest('.ws-desc-field');
@@ -2343,6 +2350,10 @@
             // "Files" does not show one added meanwhile yet: read again.
             var shown = ctx.drawer.page;
             var late = (ctx.drawer.lateFiles || []).length > 0;
+
+            if (field.draft) {
+                field.draft.drop();
+            }
 
             redraw(shown, shown.task, { focus: 'description', writing: false });
 
@@ -2383,7 +2394,35 @@
         });
 
         showWriting(part, box, edit);
-        field.input.focus();
+
+        if (!quiet) {
+            field.input.focus();
+        }
+    }
+
+    // A description left half written when the drawer closed stands in its
+    // open box again (workspace_task_drafts.js). The stored text may have
+    // changed meanwhile: files that joined it stay with the next save, any
+    // other change is said under the box.
+    function takeUp(ctx, part) {
+        var drawer = ctx.drawer;
+        var field = drawer.fields.description;
+        var left = (ctx.editable && field.draft) ? field.draft.kept : null;
+        var now = left ? field.value() : '';
+
+        if (!left || (left.raw === now)) {
+            return;
+        }
+
+        drawer.lateFiles = filesCame(left.base, now, []);
+        field.put(left.raw, left.labels);
+
+        if (withLateFiles(left.base, drawer.lateFiles) !== now) {
+            ctx.state.why = { key: 'description', text: ctx.h.t('tr_draft_over') };
+        }
+
+        editDescription(ctx, part, part.querySelector('[data-ws-tr-key="description"]'), true);
+        why(ctx, part, 'description', field.input);
     }
 
     // The writing box in the text's place, "Edit" gone from the heading.
@@ -2704,6 +2743,11 @@
 
             box.appendChild(begun || pillBox);
             box.classList.toggle('is-writing', !!begun);
+
+            // One left unsent when the drawer closed stands there again.
+            if (!begun && drawer.draftOf('note')) {
+                writeNote(ctx, box, pillBox, true);
+            }
         }
 
         if (step) {
@@ -2717,7 +2761,8 @@
 
     // The note pill pressed: the writing box of today takes the foot, its
     // step button kept beside it; Esc on an empty box gives the pill back.
-    function writeNote(ctx, box, pillBox) {
+    // quiet: the focus stays where it is.
+    function writeNote(ctx, box, pillBox, quiet) {
         var composer = ctx.drawer.noteComposer(null);
         var input = composer.querySelector('[contenteditable="true"], textarea');
 
@@ -2738,7 +2783,7 @@
             }
         });
 
-        if (input) {
+        if (input && !quiet) {
             input.focus();
         }
     }
@@ -2911,6 +2956,8 @@
 
         if (told && kept.box) {
             writeOn(ctx, told, kept);
+        } else if (told && !state.kept) {
+            takeUp(ctx, told);
         }
 
         body.appendChild(folds(ctx, form));

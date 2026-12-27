@@ -53,7 +53,7 @@ function pg_explorer_list_filter($request)
 // puts it in. That is the folder it came from, or the root, named with the
 // reason, when that folder is gone or is in the bin itself (a binned folder is
 // named as it was before the bin parked its name). An item out of a folder
-// this person does not see ($hidden_ids, pg_explorer_direct_folders_hidden())
+// this person does not see ($hidden_ids, pg_folders_hidden_ids())
 // never names the one it came from: a file goes back there, anything else is
 // refused by Restore, and the entry says so. Only folders, pages and files go back into a
 // folder; other rows name none. $map is pg_explorer_folder_map(); $bin_id is
@@ -610,7 +610,7 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
             LEFT JOIN user ON recycle_bin.deleted_by = user.user_id");
 
         if ($rows) {
-            $hidden_ids = pg_explorer_direct_folders_hidden();
+            $hidden_ids = pg_folders_hidden_ids();
 
             foreach ($rows as $row) {
                 $bin_entry = pg_explorer_bin_entry($row, $recycle['retention_days'], $map_for_names, time(), $recycle['folder_id'], pg_explorer_root_folder_id(), $hidden_ids);

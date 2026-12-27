@@ -16,8 +16,8 @@ description: The Site keeper's run without a person: what it applies by itself, 
 - The same new record was just made by the same run, one at work at the same time, or the duty's run before that was cut (`ws_keeper_made_already()`).
 
 ## What may it still do after words from outside?
-- Architect (2026-12-27): only work inside the team (`ws_keeper_team_kinds()`). Every other kind waits, a new one too, and so does a tier 3 change, unless a person turned the duty's `outside_texts` on. `ws_keeper_outside_waits()` is the one place; the permission's list of kinds, fields and allowed values, when it comes, is asked there first.
-- So a duty that approves comments waits for a person until it has that switch or that list.
+- Architect (2026-12-27): only work inside the team, `team` and `room` of the one list `ws_outside_texts_kinds()`; a task that guests read waits. Every other kind waits, one nobody placed too (a redirect writes no text but moves a visitor), and so does a tier 3 change.
+- `ws_keeper_outside_why()` says which: list, tier3 or met. A person's switch `outside_texts` on the duty lets all of it go on (`ws_keeper_outside_waits()`).
 
 ## Whose name stands on what it writes?
 - "Site keeper, run 12, permission 3": the audit trail's username, the activity log's user and the decision under the card. `ws_keeper_as_run()` sets it and takes it back. The change's snapshot keeps run, job, duty and revision under `keeper`; the job's config `keeper_run` keeps duty, revision at the start and what woke it.

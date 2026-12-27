@@ -719,7 +719,8 @@ function ws_can_audit_channel($rights, $channel)
  * it where only the person who asked reads the answer. Else the place
  * itself, the channel whose readers read it with its discussions, and the
  * public channels, which everybody in the team reads; with somebody from
- * outside the team among the readers, the place alone.
+ * outside the team among the readers, the place alone. The answer of a
+ * flow's job may be read in more places (also): all of them are asked.
  *
  * @param array $place   ws_ai_answer_place()
  * @param array $channel
@@ -728,6 +729,12 @@ function ws_can_audit_channel($rights, $channel)
 function ws_answer_draws_on($place, $channel)
 {
     $id = (int) ($channel['id'] ?? 0);
+
+    foreach ((array) ($place['also'] ?? array()) as $other) {
+        if (!ws_answer_draws_on($other, $channel)) {
+            return false;
+        }
+    }
 
     if (!empty($place['alone']) || (($id > 0) && ($id === (int) $place['channel']))) {
         return true;

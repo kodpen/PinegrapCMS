@@ -62,6 +62,9 @@ function _site_keeper_proofs_job()
 		function ws_assist_gate() { return "apply"; }
 		function ws_assist_log() {}
 		function ws_assist_told_keep() {}
+		function ws_ai_answer_place() { return array(); }
+		function ws_assist_reads_of() { return array(); }
+		function ws_assist_memory_note() {}
 		function ws_assist_item() { return 1; }
 		function ws_assist_tr_read($present) { return $present; }
 		function ws_ai_money_record($type, $present) { return $present; }

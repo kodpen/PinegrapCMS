@@ -405,6 +405,8 @@
         return new Promise(function (resolve) {
             var picked = null;
             var parts = root.pgUI.dialog.build({ size: 'sm', title: title, closeLabel: t('Close'), className: 'pg-source-choice' });
+            // The Assistant column waits behind it (pg_assistant_panel.js).
+            parts.root.setAttribute('data-pg-question', '');
             var list = doc.createElement('div');
             list.className = 'd-grid gap-3';
             choices.forEach(function (choice) {

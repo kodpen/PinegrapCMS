@@ -1,6 +1,6 @@
 ---
 name: api-storefront-idempotency-key
-description: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; what a retried confirm needs
+description: Whose Idempotency-Key it is on a storefront route: the customer's session, the guest's cart or the stated address; tokens are asked before a recorded answer; how a retried confirm is answered
 ---
 
 ## Whose is an Idempotency-Key on a storefront route?
@@ -14,8 +14,9 @@ description: Whose Idempotency-Key it is on a storefront route: the customer's s
 - Signing out (`ended_token`) takes a token whose hour is over or whose session ended.
 - A valid customer token beside a dead cart token is answered from the customer's own records: the retry of the call that joined the cart.
 
-## What does the confirm have to add?
-- A confirm closes the cart, so its retry comes with a token that answers 410. That one route needs its record given back to the holder of the right token of the ordered cart: a mark on its row, read where `api_storefront_cart_of_token()` is asked. No other route gets the mark.
+## How is the retry of a confirm answered?
+- A confirm closes the cart, so its retry comes with a token that answers 410. That one route is marked `orders_cart`: `api_storefront_cart_of_token(true)` lets a right token of a closed cart name it, so its recorded answer is given back. No other route has the mark.
+- Without a key, or with another one, a second confirm is 410 `cart_closed` with the `order_number`.
 
 ## Tests?
 - `tests/api_storefront_cart_test.php` (`test_storefront_key_*`), helper `tests/helpers/storefront_key_run.php`.

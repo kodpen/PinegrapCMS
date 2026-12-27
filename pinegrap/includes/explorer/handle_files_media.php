@@ -404,7 +404,7 @@ function pg_explorer_handle_optimize($type, $request, $user)
 
         $file = db_item("SELECT id, name, folder, type, design, optimized FROM files WHERE id = '" . e($item_id) . "'");
 
-        if (!$file) {
+        if (!$file || pg_folder_hidden($file['folder'])) {
             continue;
         }
 
@@ -525,7 +525,7 @@ function pg_explorer_handle_webp($type, $request, $user)
 
         $file = db_item("SELECT id, name, folder, type, design, attachment FROM files WHERE id = '" . e($item_id) . "'");
 
-        if (!$file) {
+        if (!$file || pg_folder_hidden($file['folder'])) {
             continue;
         }
 

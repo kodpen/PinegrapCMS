@@ -282,9 +282,10 @@ function pg_course_problem_blocks(array $problem)
  */
 function pg_course_folder_options()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
     $out = array();
 
-    foreach ((array) db_items("SELECT folder_id, folder_name FROM folder ORDER BY folder_name ASC") as $row) {
+    foreach ((array) db_items("SELECT folder_id, folder_name FROM folder WHERE folder_id > 0" . pg_folders_hidden_sql('folder_id') . " ORDER BY folder_name ASC") as $row) {
         if (get_access_control_type($row['folder_id']) === 'private') {
             $out[(int) $row['folder_id']] = pg_row_own_name((string) $row['folder_name'], $row['folder_id']);
         }

@@ -87,15 +87,6 @@
         return found;
     }
 
-    // Page designs are only read where one yes is not enough
-    // (ws_assist_design_level()).
-    function designHeld(config) {
-        var deciders = config.deciders || {};
-
-        return (config.areas.page_design === 'propose') && ((config.partial === 'none')
-            || ((deciders.kind === 'chosen') && (deciders.need === 'all') && ((deciders.ids || []).length > 1)));
-    }
-
     // A copy of a preset's levels, all areas.
     function presetLevels(preset, offer) {
         return Object.assign({}, (offer.presets || {})[preset] || {});
@@ -190,10 +181,6 @@
                 words.appendChild(K.el('div', 'wsf-assist-area-help', area.help));
             }
 
-            if ((area.key === 'page_design') && designHeld(node.config)) {
-                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.design_held));
-            }
-
             // The New page row's template page, while the area is not off.
             if ((area.key === 'page_new') && h.offer.page_new && (node.config.areas[area.key] !== 'off')) {
                 words.appendChild(drawTemplate(node, h));
@@ -277,8 +264,8 @@
         box.appendChild(row);
     }
 
-    // "May change the site after reading from outside": off, such a
-    // text or picture waits for a person; off unless chosen.
+    // "May change the site, answer and publish after reading from outside":
+    // off, such a change waits for a person; off unless chosen.
     function drawOutside(box, node, h) {
         var K = h.K;
         var row = K.el('div', 'wsf-assist-publish mb-3');
@@ -682,6 +669,6 @@
     window.PGWsFlowAssistPerm = {
         draw: draw,
         presetName: presetName,
-        pure: { designHeld: designHeld, levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
+        pure: { levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
     };
 }());

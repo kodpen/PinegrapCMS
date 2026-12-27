@@ -3828,7 +3828,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_invoice':
-            return ws_erp_invoice_check($action, $record, (array) $values);
+            return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -4474,6 +4474,28 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // An amount the person named in another currency, as the record keeps
+        // it; what was converted is told on the card (change_currency.php).
+        $foreign = array();
+
+        if (!empty($change['currency']) && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sent = ws_change_currency_apply($type, $action, $record, $fields, $change['currency']);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+            $foreign = $sent['named'];
+        }
+
+        // Reference tags an assistant wrote where a field holds plain words.
+        if (!$typed && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $fields = ws_plain_fields_worded($asker, $type, $record, $fields, $allowed);
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;
@@ -4761,6 +4783,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = ws_erp_invoice_fill($action, $record, $list);
+            // What a flow or an application is told is kept for others.
+            $asker['names_order'] = ($action === 'payment') && !$for_proposal && !$typed && ws_erp_payment_order_told($asker_id, $channel_id, $task_id);
         } elseif (($type === 'erp_account') && ($action === 'remind')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
             $list = ws_erp_reminder_fill($record, $list);
@@ -4809,6 +4833,22 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        // What customers read of an offer names the amounts of its card.
+        if (!$typed && ($action !== 'delete') && in_array($type, array('offer', 'shipping_method'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $sums = ws_change_currency_text_refusal($type, $list);
+
+            if ($sums !== '') {
+                return $refuse($sums);
+            }
+        }
+
+        foreach ($list as $index => $item) {
+            if (isset($foreign[$item['name']])) {
+                $list[$index]['named'] = $foreign[$item['name']];
+            }
+        }
+
         // The kind's own check reads the records it names, so a change that
         // names one not made yet meets it when it is applied.
         $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
@@ -4825,8 +4865,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
         if ($check !== '') {
-            return $refuse($check) + array('held' => true, 'same' => (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already'))
-                || (($type === 'erp_account') && ($action === 'remind') && (ws_erp_reminder_read($record_id)['key'] === 'already')));
+            // Its order is named to the asker alone, who may see it: what a
+            // flow or an application is told is kept for other readers.
+            $remind = (($type === 'erp_account') && ($action === 'remind'))
+                ? ws_erp_reminder_read($record_id, !$for_proposal && !$typed && !empty($asker['ecommerce'])) : array('why' => '', 'key' => '');
+
+            return $refuse(($remind['why'] !== '') ? $remind['why'] : $check) + array('held' => true, 'same' => ($remind['key'] === 'already')
+                || (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already')));
         }
 
         if (($type === 'order') && ($action === 'update')) {
@@ -4948,6 +4993,18 @@ function ws_change_required_refusal($type, $record, $values)
 }
 
 /**
+ * Does a field's value say something? A list does once one of its entries
+ * does. Pure.
+ *
+ * @param mixed $value as ws_change_value() gives it
+ * @return bool
+ */
+function ws_change_value_filled($value)
+{
+    return is_array($value) ? (bool) array_filter($value, 'ws_change_value_filled') : (trim((string) $value) !== '');
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -4965,7 +5022,7 @@ function ws_change_create_check($type, $list)
 
     $required = $types[$type]['required'] ?? array();
     $has = array_filter($required, function ($name) use ($values) {
-        return isset($values[$name]) && (trim((string) $values[$name]) !== '');
+        return isset($values[$name]) && ws_change_value_filled($values[$name]);
     });
 
     if (!empty($required) && empty($has)) {
@@ -5414,10 +5471,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return lang(array('string' => '{var:1} text{suffix:1}', 'vars' => $count, 'suffix' => ((int) $count === 1) ? '' : 's'));
 
         case 'answers':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
             $pairs = array();
 
             foreach ((array) $value as $name => $answer) {
-                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : trim(preg_replace('/\s+/u', ' ', strip_tags((string) $answer))));
+                $pairs[] = $name . ': ' . ((trim((string) $answer) === '') ? '—' : ws_plain_field_words($answer));
             }
 
             $text = implode(' · ', $pairs);
@@ -5482,9 +5540,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     }
 
     // Descriptions may carry markup: the card shows the words. A field that
-    // names the record is shown whole, as the record is named.
+    // names the record is shown whole, as the record is named, and so is a
+    // plain text, as it will be stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
     $text = ws_change_name_value($types[$type] ?? array(), $field, $value)
-        ?? ws_change_plain_text($value);
+        ?? ((ws_plain_field_sort($type, $name) === 'plain') ? ws_plain_field_line($value) : ws_change_plain_text($value));
 
     if ($text === '') {
         return lang('(empty)');
@@ -5992,6 +6052,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             }
 
             $items[] = $entry;
+        }
+
+        // The amounts named in another currency, beside what the card sets.
+        if ($sees && (strpos((string) $row['fields'], '"named"') !== false)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+            $items = array_merge($items, ws_change_currency_rows($fields));
         }
 
         // How many addresses a new campaign takes, while it waits.

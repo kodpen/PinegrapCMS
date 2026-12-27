@@ -382,7 +382,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($item_id) . "'");
 
-                if (!$file || pg_recycle_is_inside($file['folder'])) {
+                if (!$file || pg_recycle_is_inside($file['folder']) || pg_folder_hidden($file['folder'])) {
                     $gone++;
                     break;
                 }
@@ -472,7 +472,7 @@ function pg_explorer_handle_recycle_delete($type, $request, $user)
 
                 $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-                if (!$folder || (($item_id != $bin_id) && pg_recycle_is_inside($item_id))) {
+                if (!$folder || (($item_id != $bin_id) && pg_recycle_is_inside($item_id)) || pg_folder_hidden($item_id)) {
                     $gone++;
                     break;
                 }
@@ -1047,12 +1047,12 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
         // Back to where it came from; to the root when that place is
         // gone or is itself in the bin by now.
-        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_explorer_direct_folders_hidden());
+        $target = pg_explorer_restore_target($entry['original_parent_id'], $folder_map, pg_recycle_folder_id(false), $root_id, pg_folders_hidden_ids());
         $target_id = $target['id'];
 
-        // It came from a direct message's folder this person is not in: a
-        // file goes back there, where the two people of that message alone
-        // open it; anything else stays in the bin for them.
+        // It came from a folder this person is not shown: a file goes back
+        // there, where whoever may open that folder's files opens it;
+        // anything else stays in the bin for them.
         if (($target['reason'] === 'hidden') && ($item_kind === 'file')) {
             $target_id = (int) $entry['original_parent_id'];
         } elseif ($target['reason'] === 'hidden') {
@@ -1071,7 +1071,9 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
             continue;
         }
 
-        if (check_edit_access($target_id) == false) {
+        $may_put = ($target['reason'] === 'hidden') ? pg_folder_edit_right($target_id, $user['id'], $user['role']) : check_edit_access($target_id);
+
+        if ($may_put == false) {
             $errors[] = lang('You do not have access to move items to the folder that you selected.');
             continue;
         }
@@ -1198,7 +1200,8 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
 
 // The folder that holds a name a restored folder wanted: its id, its path
 // from the top and whether the File Manager shows it (an archived folder
-// or a direct message's folder is out of sight). null when none holds it.
+// is out of sight). null when none holds it, or a folder this person is not
+// shown does (pg_folder_hidden()).
 function pg_explorer_name_holder($name, $except_id)
 {
     $row = db_item(
@@ -1207,7 +1210,7 @@ function pg_explorer_name_holder($name, $except_id)
         ORDER BY folder_id
         LIMIT 1");
 
-    if (!$row) {
+    if (!$row || pg_folder_hidden($row['folder_id'])) {
         return null;
     }
 

@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_texts.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function site_keeper_apply_test_types()
@@ -130,31 +131,51 @@ function test_site_keeper_apply_after_words_from_outside()
 
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('page', array('title' => 'x'))), 'a text');
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('product', array('price' => 1))), 'an amount');
-	pg_assert_same(false, $waits(site_keeper_apply_test_change('task', array('title' => 'x'))), 'work inside the team');
-	pg_assert_same(true, $waits(site_keeper_apply_test_change('task', array('title' => 'x'), 'delete')), 'but nothing that cannot be undone');
+	pg_assert_same(false, $waits(site_keeper_apply_test_change('note', array('title' => 'x'), 'create')), 'work inside the team');
+	pg_assert_same(true, $waits(site_keeper_apply_test_change('note', array('title' => 'x'), 'delete')), 'but nothing that cannot be undone');
 	pg_assert_same(false, $waits(site_keeper_apply_test_change('product', array('price' => 1)), true), 'the switch a person turned on');
 	pg_assert_same(true, $waits(site_keeper_apply_test_change('product', array('price' => 1)), true, true), 'which reaches no assistant whose reads are not seen');
 	pg_assert_same(false, ws_keeper_outside_waits(site_keeper_apply_test_change('page', array('title' => 'x')), false, false, false, $types), 'a run that read none');
 }
 
-// A new kind of change stands in one of the two lists here, by a decision;
-// until then the guard holds it, as it knows the team's kinds alone.
-function test_site_keeper_apply_every_kind_is_the_teams_or_met_outside()
+// The one list of the kinds (outside_texts.php) says which of them only the
+// team meets; a kind nobody placed waits.
+function test_site_keeper_apply_every_kind_has_one_answer()
 {
-	$met = array('product', 'product_new', 'stock', 'product_group', 'variant_set', 'offer', 'page', 'page_text', 'page_new', 'page_publish', 'form', 'record_new', 'form_new',
-		'translation', 'record_translation', 'comment', 'redirect', 'file', 'calendar_event');
-	$kinds = array();
+	$kinds = ws_outside_texts_kinds();
 
-	foreach (ws_assist_area_rows() as $row) {
-		$kinds = array_merge($kinds, array_keys($row['kinds']));
+	foreach ($kinds['team'] as $type) {
+		pg_assert_true(isset($kinds['goes'][$type]) && !isset($kinds['waits'][$type]), $type . ' of the team stands in goes');
 	}
 
-	pg_assert_same(array(), array_intersect($met, ws_keeper_team_kinds()), 'in one list alone');
-	pg_assert_same(array(), array_values(array_diff($kinds, $met, ws_keeper_team_kinds())), 'a kind nobody placed');
-	pg_assert_same(array(), array_values(array_diff(ws_keeper_team_kinds(), $kinds)), 'a kind of no area');
+	foreach ($kinds['room'] as $type) {
+		pg_assert_same(false, in_array($type, $kinds['team'], true), $type . ' stands in one of the two');
+	}
+
+	$answers = array();
+
+	foreach (ws_assist_area_rows() as $row) {
+		foreach (array_keys($row['kinds']) as $type) {
+			// The two of a room are asked for their task, which takes a database.
+			if (!in_array($type, $kinds['room'], true)) {
+				$answers[ws_keeper_outside_why(site_keeper_apply_test_change($type, array('a_text' => 'x')))][] = $type;
+			}
+		}
+	}
+
+	sort($answers['']);
+	$team = $kinds['team'];
+	sort($team);
+	pg_assert_same($team, $answers[''], 'only the team\'s own go on');
+	pg_assert_same(array('', 'list', 'met'), array_values(array_intersect(array('', 'list', 'tier3', 'met'), array_keys($answers))));
+	pg_assert_same(true, in_array('redirect', $answers['met'], true), 'a redirect writes no text and moves a visitor');
+	pg_assert_same('met', ws_keeper_outside_why(site_keeper_apply_test_change('comment', array('published' => false))), 'a comment hidden');
+	pg_assert_same('list', ws_keeper_outside_why(site_keeper_apply_test_change('comment', array('published' => true))), 'a comment shown');
+	pg_assert_same('tier3', ws_keeper_outside_why(site_keeper_apply_test_change('product', array('price' => 5))));
+	pg_assert_same('tier3', ws_keeper_outside_why(site_keeper_apply_test_change('note', array(), 'delete')));
 
 	foreach (array('order', 'contact', 'mail_reply', 'campaign', 'a_kind_to_come') as $type) {
-		pg_assert_same(true, ws_keeper_outside_waits(site_keeper_apply_test_change($type, array('x' => 1)), true, false, false, site_keeper_apply_test_types()), $type);
+		pg_assert_true(ws_keeper_outside_why(site_keeper_apply_test_change($type, array('x' => 1)), site_keeper_apply_test_types()) !== '', $type);
 	}
 }
 

@@ -287,7 +287,7 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
 
         $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
 
-        if (!$file) {
+        if (!$file || pg_folder_hidden($file['folder'])) {
             continue;
         }
 
