@@ -6154,6 +6154,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // by an assistant's job (agent_tiers.php), or a kind undone whoever
         // applied it: a member who may change the record may undo it.
         $asks = $pending && ws_change_row_asks_always($row, $types);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
         $by_agent = in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true);
         $can_undo = !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time(), $types)
             && (ws_agent_undo_reverse($row, $types) !== null) && ws_change_allowed($viewer, $type, (int) $row['record_id']);
@@ -6236,7 +6237,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'type'         => $type,
             'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : (($form_id > 0) ? (ws_change_form_known($form_id)['name'] ?: $types[$type]['label']) : $types[$type]['label'])),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
-            'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
+            'note'         => ($setting !== '') ? lang('Changes the whole site.') : (($sees && ((string) $design['note'] !== '')) ? $design['note'] : (($sees && $pending) ? ws_content_rules_card_says($row) : '')),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types) || ws_change_document_is($type, $action)
                 || in_array('tick', array_column(array_filter($types[$type]['choices'] ?? array(), function ($choice) use ($action) { return in_array($action, $choice['actions'], true); }), 'form'), true) || $asks || ($moves && ($action === 'email')),
             // Asked every time: the card's two answers (ws_change_asks_words()).

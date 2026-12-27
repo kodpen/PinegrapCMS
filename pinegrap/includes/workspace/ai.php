@@ -2363,6 +2363,9 @@ function ws_ai_step($row)
             ws_content_rules_private_read((int) $row['id'], true);
         }
 
+        // What a job read is the job's (content_rules.php).
+        ws_content_rules_job_read($row, $state, $name, $call['args'], $result);
+
         // A page of a search that may be cut (bulk_reach.php).
         if ($name === 'search_records') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
