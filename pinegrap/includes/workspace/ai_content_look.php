@@ -58,6 +58,37 @@ function ws_content_look_rows($rows)
 }
 
 /**
+ * ws_ai_tools()'s maker with what the look adds to the post tools: the
+ * subject find_post_homes looks for, and the person's word for draft_post.
+ *
+ * @param callable $tool
+ * @return callable
+ */
+function ws_content_look_tool($tool)
+{
+    return function ($name, $description, $properties, $required) use ($tool) {
+        $added = array(
+            'find_post_homes' => array('about' => array('type' => 'string', 'description' => 'The subject of the post to write: what the site already has on it comes as already. Renew that one instead of writing a second.')),
+            'draft_post'      => array('anyway' => array('type' => 'boolean', 'description' => 'Only when the person said to write it although the site has an article on the subject.')),
+        );
+
+        return call_user_func($tool, $name, $description, $properties + ($added[$name] ?? array()), $required);
+    };
+}
+
+/**
+ * A post tool's answer with the articles its look found. Pure.
+ *
+ * @param array $state content_look_near
+ * @param array $answer
+ * @return array
+ */
+function ws_content_look_added($state, $answer)
+{
+    return empty($state['content_look_near']) ? $answer : array('already' => $state['content_look_near'], 'already_note' => WS_CONTENT_LOOK_TOLD) + $answer;
+}
+
+/**
  * What a call that would write a second article on a subject is answered in
  * a window, '' where it may write. The person's own word lets it through,
  * and so does a request that the site's content rules held already: one

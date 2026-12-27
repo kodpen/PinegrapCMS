@@ -347,6 +347,9 @@ function test_site_content_look_holds_once()
 	pg_assert_same(array(), ws_content_look_hold(array('content_rules_at' => 3), $near, false), 'the request was stopped for the content rules');
 	pg_assert_true((bool) ws_content_look_hold(array('content_rules_at' => -1), $near, false), 'told at the start is no stop');
 
+	pg_assert_same(array('already', 'already_note', 'id'), array_keys(ws_content_look_added(array('content_look_near' => $near), array('id' => 4))));
+	pg_assert_same(array('id' => 4), ws_content_look_added(array(), array('id' => 4)));
+
 	$state = array('content_look' => true);
 	pg_assert_same(array(), ws_content_look_proposal($state, array('form_id' => 5, 'answers' => array('title' => 'x'))), 'a proposal is held once');
 	$state = array();

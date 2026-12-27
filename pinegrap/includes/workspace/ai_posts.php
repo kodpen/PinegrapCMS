@@ -585,14 +585,15 @@ function ws_ai_posts_offered($row, $asker)
  */
 function ws_ai_posts_tools($tool, $row, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+    $tool = ws_content_look_tool($tool);
+
     if (!ws_ai_posts_offered($row, $asker)) {
         return array();
     }
 
     return array(
-        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(
-            'about' => array('type' => 'string', 'description' => 'The subject of the post to write: what the site already has on it comes as already. Renew that one instead of writing a second.'),
-        ), array()),
+        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
         $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
             'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
@@ -600,7 +601,6 @@ function ws_ai_posts_tools($tool, $row, $asker)
         $tool('draft_post', 'Write a new post in one home as a draft: saved for later, never live; the person publishes it on its own screen. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); what was removed is told back.', array(
             'home'   => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'values' => array('type' => 'object', 'description' => 'Field name => value, by the names find_post_homes gives: text, HTML for a rich text field, a list of option values for a multiple choice, a file id for a picture field. A Status field is set to the draft option for you. A home of kind page takes title, body (HTML) and description, and is made as a draft page copying its newest article.'),
-            'anyway' => array('type' => 'boolean', 'description' => 'Only when the person said to write it although the site has an article on the subject.'),
         ), array('home', 'values')),
     );
 }
@@ -1008,6 +1008,9 @@ function ws_ai_posts_read($caller, $home, $count)
  */
 function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+    unset($state['content_look_near']);
+
     if (!ws_ai_posts_offered($row, $asker)) {
         return array('error' => 'Posts cannot be read or written here.');
     }
@@ -1016,7 +1019,6 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
     $all = ws_ai_posts_all_homes($asker, $name === 'draft_post');
 
     if ($all['error'] !== '') {
@@ -1036,10 +1038,9 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $about = is_string($args['about'] ?? null) ? trim(mb_substr($args['about'], 0, 300)) : '';
-        $already = ($about === '') ? array() : ws_content_look_post(array('title' => $about), array());
+        $state['content_look_near'] = ($about === '') ? array() : ws_content_look_post(array('title' => $about), array());
 
-        return ($already ? array('already' => $already, 'already_note' => WS_CONTENT_LOOK_TOLD) : array())
-            + array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
+        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
     }
 
     $id = is_scalar($args['home'] ?? null) ? (int) $args['home'] : 0;
@@ -1099,11 +1100,12 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $post = $written['post'] + ($near ? array('near' => $near[0]) : array());
+    $state['content_look_near'] = $near;
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
 
-    return ($near ? array('already' => $near, 'already_note' => WS_CONTENT_LOOK_TOLD) : array()) + array(
+    return array(
         'drafted' => true,
         'id'      => $post['id'],
         'visible' => $written['visible'],
