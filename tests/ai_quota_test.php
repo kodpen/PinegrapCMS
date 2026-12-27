@@ -89,7 +89,7 @@ function test_ai_quota_view_during_the_day()
 {
 	$view = pg_ai_quota_view(ai_quota_test_quota(), ai_quota_test_reset() - 60);
 
-	pg_assert_same(array('used' => 1200, 'limit' => 5000, 'percent' => 24, 'tone' => 'success', 'resets_at' => ai_quota_test_reset()), $view, 'a quarter used');
+	pg_assert_same(array('used' => 1200, 'limit' => 5000, 'percent' => 24, 'tone' => 'success', 'resets_at' => ai_quota_test_reset(), 'used_cached' => 0), $view, 'a quarter used');
 	pg_assert_same('warning', pg_ai_quota_view(ai_quota_test_quota(array('used' => 4000)), 0)['tone'], 'at 80%');
 	pg_assert_same('danger', pg_ai_quota_view(ai_quota_test_quota(array('used' => 5000)), 0)['tone'], 'the limit reached');
 	pg_assert_same(100, pg_ai_quota_view(ai_quota_test_quota(array('used' => 9000)), 0)['percent'], 'past the limit');
@@ -134,6 +134,57 @@ function test_ai_quota_card_html()
 	pg_assert_contains(h(lang(array('string' => '{var:1} tokens, no daily limit', 'vars' => pg_ai_quota_number(1200)))), $unlimited, 'the count alone');
 	pg_assert_false(strpos($unlimited, 'mt-1" style="font-size') !== false, 'no reset line when not known');
 	pg_assert_same('', pg_ai_quota_card_html(null), 'nothing to show');
+}
+
+function test_ai_quota_cached_reads_are_kept_when_sent()
+{
+	$ai = array('enabled' => true, 'daily_tokens' => 5000, 'used' => 1234);
+
+	foreach (array(1234567, 0) as $sent) {
+		$quota = pg_ai_quota_from(array('ai' => $ai + array('used_cached' => $sent)), 100);
+
+		pg_assert_same($sent, $quota['used_cached'] ?? null, 'kept: ' . $sent);
+		pg_assert_same($quota, pg_ai_quota_decode(json_encode($quota)), 'read back: ' . $sent);
+	}
+
+	pg_assert_false(array_key_exists('used_cached', pg_ai_quota_from(array('ai' => $ai), 100)), 'an answer without the field');
+	pg_assert_false(array_key_exists('used_cached', pg_ai_quota_decode(json_encode(ai_quota_test_quota()))), 'a row kept before the field');
+
+	foreach (array(-1, 12.5, '900', 'many', true, null, array(5)) as $odd) {
+		pg_assert_false(array_key_exists('used_cached', pg_ai_quota_from(array('ai' => $ai + array('used_cached' => $odd)), 100)), 'dropped: ' . json_encode($odd));
+		pg_assert_false(array_key_exists('used_cached', pg_ai_quota_decode(json_encode(ai_quota_test_quota(array('used_cached' => $odd))))), 'dropped from the row: ' . json_encode($odd));
+	}
+}
+
+function test_ai_quota_cached_reads_shown_until_the_day_ends()
+{
+	$quota = ai_quota_test_quota(array('used_cached' => 1234567));
+	$view = pg_ai_quota_view($quota, ai_quota_test_reset() - 60);
+	$line = lang(array('string' => 'Read from the cache: {var:1}', 'vars' => pg_ai_quota_number(1234567)));
+
+	pg_assert_same(1234567, $view['used_cached'], 'during the day');
+	pg_assert_same(24, $view['percent'], 'the share is of the counted tokens alone');
+	pg_assert_same($line, pg_ai_quota_cached_line($view), 'the line');
+
+	$html = pg_ai_quota_card_html($view);
+	pg_assert_same(1, substr_count($html, h($line)), 'on the card once');
+	pg_assert_true(strpos($html, h($line)) > strpos($html, h(pg_ai_quota_line($view))), 'after the day\'s figure');
+
+	$ended = pg_ai_quota_view($quota, ai_quota_test_reset());
+	$none = array(
+		'the day ended'  => $ended,
+		'zero'           => pg_ai_quota_view(ai_quota_test_quota(array('used_cached' => 0)), 0),
+		'not sent'       => pg_ai_quota_view(ai_quota_test_quota(), 0),
+		'an older shape' => array('used' => 1, 'limit' => 0, 'percent' => 0, 'tone' => 'success', 'resets_at' => 0),
+	);
+	$start = strtok(lang(array('string' => 'Read from the cache: {var:1}', 'vars' => '#')), '#');
+
+	pg_assert_same(0, $ended['used_cached'], 'the count starts again');
+
+	foreach ($none as $case => $empty) {
+		pg_assert_same('', pg_ai_quota_cached_line($empty), 'no line: ' . $case);
+		pg_assert_false(strpos(pg_ai_quota_card_html($empty), h($start)) !== false, 'nothing on the card: ' . $case);
+	}
 }
 
 function test_ai_quota_reads_back_what_this_request_kept()
