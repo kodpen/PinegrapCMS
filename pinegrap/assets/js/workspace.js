@@ -24532,7 +24532,7 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
-                        var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+                        var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.
                         if (missing) {
@@ -24542,13 +24542,15 @@
 
                         // The question before a deletion says what was chosen too.
                         if (question && choices) {
-                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
-                                return said.textContent;
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-choice'), function (row) {
+                                var typed = row.querySelector('[data-ws-choice][type=email]');
+
+                                return typed ? row.querySelector('label').textContent + ': ' + typed.value + '.' : row.querySelector('.ws-change-warning').textContent;
                             })).join(' ');
                         }
 
-                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
-                            return box.getAttribute('data-ws-choice');
+                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+                            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
                         });
                         var go = question ? ask(question, allow, true) : Promise.resolve(true);
 

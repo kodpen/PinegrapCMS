@@ -17,6 +17,8 @@ description: Start file of the assistant's chains: which file says what a chain 
 - Bookings and site events: `assistant-chains-census-bookings.md`.
 - Forms and paid forms: `assistant-chains-census-forms.md`.
 - Returns: `assistant-chains-census-returns.md`.
+- A quote accepted, rejected, opened again and e-mailed, as built:
+  `assistant-chain-quote-moves.md`.
 - Quotes and invoices: `assistant-chains-census-invoices.md`; money received
   and late payers: `assistant-chains-census-payments.md`.
 - Wholesale customers: `assistant-chains-census-customers.md`.

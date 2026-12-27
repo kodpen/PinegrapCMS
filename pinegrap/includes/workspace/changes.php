@@ -481,16 +481,18 @@ function ws_change_types()
         // whole, its lines included, and saved by the quote editor's own save
         // (erp_quote_save()), which numbers it; or an existing one turned
         // into an invoice draft (action invoice, no fields) by the quote
-        // screen's erp_quote_to_invoice(). Changing, sending or signing a
-        // quote stays on the quote's screen. A cart quote is another kind of
-        // record and never one of these.
+        // screen's erp_quote_to_invoice(); or marked, opened again or
+        // e-mailed (change_quote_moves.php). Changing or signing a quote
+        // stays on its screen. A cart quote is another kind of record and
+        // never one of these.
         'erp_quote' => array(
             'label'   => lang('Sales quote'),
             'right'   => 'erp',
             'tag'     => 'erp_quote',
             'table'   => 'erp_quotes',
-            'actions' => array('create', 'invoice'),
+            'actions' => array('create', 'invoice', 'accept', 'reject', 'reopen', 'email'),
             'makes'   => array('invoice' => 'invoice'),
+            'marks'   => array('email' => array('mail')),
             'names'   => array('full_number'),
             'fields'  => array(
                 'account_id'  => array('ids', 'erp_account', lang('Current account'), 'account_id'),
@@ -502,6 +504,29 @@ function ws_change_types()
                 'lines'       => array('erp_lines', array(100, 255), lang('Lines'), 'line_data'),
                 // erp_manual_header_build() keeps 5000 characters.
                 'notes'       => array('long', 5000, lang('Notes'), 'notes'),
+            ),
+            'email'   => array(
+                'subject' => array('text', 255, lang('Subject'), ''),
+                'message' => array('long', 5000, lang('Message'), ''),
+            ),
+            // The address is a person's to give, at the press.
+            'choices' => array(
+                'to'         => array(
+                    'form'    => 'text',
+                    'actions' => array('email'),
+                    'file'    => 'change_quote_moves.php',
+                    'label'   => lang('Recipient e-mail'),
+                    'shows'   => 'ws_quote_to_shows',
+                    'refuses' => 'ws_quote_to_refusal',
+                ),
+                'guest_link' => array(
+                    'form'    => 'switch',
+                    'actions' => array('email'),
+                    'file'    => 'change_quote_moves.php',
+                    'label'   => lang('Add a guest link to accept and sign the quote online'),
+                    'shows'   => 'ws_quote_link_shows',
+                    'said'    => 'ws_quote_link_said',
+                ),
             ),
         ),
         'product_group' => array(
@@ -1129,8 +1154,13 @@ function ws_change_fields_for($type, $action)
 
     // A sales quote turned into an invoice draft takes no field, nor does an
     // order's document but the address of a delivery note or a label.
-    if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv'), true)) {
+    if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true)) {
         return array();
+    }
+
+    // Only the text of an e-mail is taken: its address is not an assistant's.
+    if ($action === 'email') {
+        return array_diff_key($type['email'] ?? array(), array('to' => 1));
     }
 
     if (in_array($action, array('waybill', 'label'), true)) {
@@ -1182,7 +1212,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? null))))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['email'][$name] ?? null)))))));
 }
 
 /**
@@ -3636,7 +3666,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_quote':
-            return ($action === 'invoice') ? ws_change_erp_quote_invoice_refusal($record) : ws_change_erp_quote_refusal($values);
+            return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
 
         case 'variant_set':
             return ($action === 'update') ? ws_change_vs_refusal($viewer, $record, (array) $values) : ws_change_variant_set_refusal($viewer, $values);
@@ -4299,13 +4329,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             $snapshot = $record;
             unset($snapshot['content']);
-        } elseif (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv'), true)) {
+        } elseif (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen'), true)) {
             // A sales quote turned into an invoice draft, or an order's
             // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
             // no tracking number, today. So may its delivery note and label.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label'), true)) {
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -5686,6 +5716,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $items = ws_change_form_reply_rows($fields);
         }
 
+        // A quote's move, or what its e-mail says.
+        $moves = ($type === 'erp_quote') && !in_array($action, array('create', 'invoice'), true);
+
+        if ($moves) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+            $items = ($sees && ws_change_erp_quote_load()) ? ws_quote_rows($row, $values) : $items;
+        }
+
         // For a new record that is not made yet, or a deleted one, the name
         // from the proposal stands in for the tag.
         $label = '';
@@ -5757,6 +5795,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         } elseif ($sees && $pending && ($type === 'form') && (($action === 'reply') || ($action === 'contact'))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
             $warning = ws_change_form_reply_warning($viewer, $action, (int) $row['record_id'], $values);
+        } elseif ($sees && $pending && $moves) {
+            $warning = ws_quote_warning($action, (int) $row['record_id']);
         } elseif ($sees && $pending && ($type === 'form') && (($action === 'create') || (($action === 'update') && array_key_exists('complete', $values)))) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
             $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
@@ -5788,7 +5828,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         if ($choices && $pending) {
             $offered = $may && !empty($can_post[$place]) && (((int) ($row['assist_job_id'] ?? 0) <= 0) || (ws_assist_decide_context($row) === null));
-            $choices_html = ws_change_choices_html(ws_change_choices_shown($choices, $action, (int) $row['record_id'], $values), (int) $row['id'], $offered);
+            $choices_html = ws_change_choices_html(ws_change_choices_of_change($choices, $row), (int) $row['id'], $offered);
         } elseif ($choices && ($row['status'] === 'applied')) {
             $chosen = ws_change_choices_said($choices, json_decode((string) ($row['snapshot'] ?? ''), true)['choices'] ?? null);
         }
@@ -5863,6 +5903,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         if (ws_order_document_is($type, $action)) {
             $action_labels = ws_order_document_labels();
+        } elseif ($moves) {
+            $action_labels = array_map('current', ws_quote_words());
         }
 
         $out[(int) $row[$by]][] = array(
@@ -5872,7 +5914,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types) || ws_order_document_is($type, $action)
-                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks,
+                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks || ($moves && ($action === 'email')),
             // Asked every time: the card's two answers (ws_change_asks_words()).
             'asks'         => $asks,
             'words'        => $asks ? ws_change_asks_words() : null,
@@ -6477,6 +6519,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     $set = $shown ? ws_change_choices_set($shown, $choices) : array();
     $begun = $set ? ws_change_choices_start($shown, $set, $viewer, $action, (int) $change['record_id']) : array();
+
+    // An e-mail of a quote: the address the person gave at the press.
+    if (($type === 'erp_quote') && ($action === 'email')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+        $record = ws_quote_pressed($record, $change, $set);
+    }
+
     $done = ws_change_write($viewer, $type, $action, $record, $values, false, $set);
 
     if (function_exists('ws_assist_up_in_hand')) {
@@ -6932,6 +6981,13 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     if (ws_order_document_is($type, $action)) {
         $lines = array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>');
         $sentence = ws_order_document_sentence($action);
+    }
+
+    // Neither whom a quote went to nor what was written to them.
+    if (($type === 'erp_quote') && !in_array($action, array('create', 'invoice'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+        $lines = array();
+        $sentence = ws_quote_words()[$action][2];
     }
 
     $answer = ($action === 'create') ? ws_change_decision_answer($type, $values, implode(' · ', $lines)) : '';
@@ -8286,9 +8342,7 @@ function ws_change_erp_quote_load()
         return false;
     }
 
-    if (!function_exists('erp_manual_lines_build') || !function_exists('erp_quote_save')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
     return function_exists('erp_quote_save') && erp_quotes_ready();
 }
@@ -8542,28 +8596,27 @@ function ws_change_erp_quote_refusal($values)
 }
 
 /**
- * Why a sales quote cannot be turned into an invoice draft now, or '': the
- * quote screen's rule (erp_quote_invoice_refusal()), on the quote as
+ * Why an existing sales quote cannot be moved, e-mailed or invoiced now, or
+ * '': the quote screen's rules (ws_quote_refusal()), on the quote as
  * erp_quote() reads it, its invoice's status included (an invoiced quote
  * whose draft was deleted or whose invoice was cancelled may be invoiced
- * again). Asked when the change is proposed and again when it is applied.
+ * again) or as a chain's earlier steps leave it. Asked when the change is
+ * proposed and again when it is applied.
  *
+ * @param string     $action
  * @param array|null $record as ws_change_record() read it
+ * @param array      $values
  * @return string
  */
-function ws_change_erp_quote_invoice_refusal($record)
+function ws_change_erp_quote_move_refusal($action, $record, $values = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+
     if (!ws_change_erp_quote_load()) {
         return lang('Quotes come with the software update; run the update to use them.');
     }
 
-    $quote = erp_quote((int) ($record['id'] ?? 0));
-
-    if ($quote === null) {
-        return lang('The quote could not be found.');
-    }
-
-    return erp_quote_invoice_refusal($quote);
+    return ws_quote_refusal($action, ws_quote_as_left($record), $values);
 }
 
 /**
@@ -8572,10 +8625,10 @@ function ws_change_erp_quote_invoice_refusal($record)
  * trail and webhooks), written in the name of the person who applies it. The
  * invoice action turns the quote into an invoice draft with the quote
  * screen's erp_quote_to_invoice() (erp.quote.invoiced), the person who
- * applies it as the draft's creator.
+ * applies it as the draft's creator; the others are ws_quote_write()'s.
  *
  * @param array      $viewer
- * @param string     $action create, invoice
+ * @param string     $action create, invoice, accept, reject, reopen, email
  * @param array|null $record
  * @param array      $values
  * @return array ok, error, id; invoice_id for the invoice action
@@ -8601,6 +8654,12 @@ function ws_change_write_erp_quote($viewer, $action, $record, $values)
         )));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'invoice_id' => (int) $made['invoice_id']);
+    }
+
+    if ($action !== 'create') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+
+        return ws_quote_write($viewer, $action, $record, $values);
     }
 
     $saved = erp_quote_save(ws_change_erp_quote_data($values, (int) $viewer['id']), 0, (int) $viewer['id']);

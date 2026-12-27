@@ -135,6 +135,33 @@
         }
 
         said.id = "pg_chain_said_" + step.change_id + "_" + choice.key;
+        // A text the step needs, filled in until the person writes in it.
+        if (choice.form === "text") {
+            var typed = one.typed[step.position] = one.typed[step.position] || {};
+            box = el("input", "pg-input");
+            box.type = "email";
+            box.multiple = true;
+            box.required = true;
+            box.maxLength = 500;
+            box.id = said.id + "_box";
+            box.disabled = one.running || !!one.off[step.position];
+            box.value = set[choice.key] = typed[choice.key] ? set[choice.key] : choice.value;
+            box.setAttribute("autocomplete", "off");
+            box.setAttribute("aria-describedby", said.id);
+            box.addEventListener("input", function () {
+                typed[choice.key] = true;
+                set[choice.key] = box.value;
+            });
+            said.textContent = choice.on;
+            label = el("label", "pg-text-2 d-block mt-2 mb-1", choice.label);
+            label.htmlFor = box.id;
+            [said, label, box].forEach(function (part) { row.appendChild(part); });
+            if (!one.off[step.position]) {
+                one.ticks.push(box);
+            }
+
+            return row;
+        }
         said.setAttribute("aria-live", "polite");
         box.type = "checkbox";
         box.checked = !!set[choice.key];
@@ -427,7 +454,9 @@
             chain_id: one.data.chain.id,
             "do": what,
             position: position,
-            choices: Object.keys(set).filter(function (key) { return set[key]; })
+            choices: Object.keys(set).filter(function (key) { return set[key]; }).map(function (key) {
+                return typeof set[key] === "string" ? key + "=" + set[key] : key;
+            })
         }).then(function (answer) {
             return take(one, answer);
         });
@@ -490,7 +519,7 @@
 
     function press(one, what) {
         var steps = ticked(one);
-        var missing = one.ticks.filter(function (box) { return !box.checked; })[0];
+        var missing = one.ticks.filter(function (box) { return !box.checkValidity(); })[0];
 
         if (one.running) {
             return;
@@ -536,7 +565,7 @@
         var drawn = {node: el("div", ""), given: given || {}};
 
         if (!one) {
-            one = held[data.chain.id] = {off: {}, set: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false, ticks: []};
+            one = held[data.chain.id] = {off: {}, set: {}, typed: {}, drawn: [], holders: [], warnings: [], error: "", at: 0, running: false, ticks: []};
         }
         if (one.running && one.data) {
             // Read before the steps that ran meanwhile.

@@ -743,13 +743,13 @@
 
         if (data.can_apply) {
             var applying = function (word) {
-                var missing = choices ? choices.querySelector("[data-ws-choice][required]:not(:checked)") : null;
+                var missing = choices ? choices.querySelector("[data-ws-choice]:invalid") : null;
                 if (missing) {
                     missing.reportValidity();
                     return;
                 }
-                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked") : [], function (box) {
-                    return box.getAttribute("data-ws-choice");
+                var set = Array.prototype.map.call(choices ? choices.querySelectorAll("[data-ws-choice]:checked, [data-ws-choice][type=email]") : [], function (box) {
+                    return box.getAttribute("data-ws-choice") + (box.type === "email" ? "=" + encodeURIComponent(box.value) : "");
                 });
                 var apply = word + (set.length ? ":" + set.join(",") : "");
                 // A bulk change asks first, naming how many records.
