@@ -563,7 +563,7 @@ function ws_record_site_return_search(&$state, $try)
 
     $rows = (array) api_rows('SELECT * FROM order_returns' . (empty($where) ? '' : ' WHERE ' . implode(' AND ', $where))
         . ' ORDER BY id DESC LIMIT ' . (int) WS_RECORD_SITE_MAX);
-    $rows = pg_return_rows_waived($rows);
+    $rows = pg_return_rows_stated(pg_return_rows_waived($rows));
     $items = pg_return_items_of(array_map(function ($row) {
         return (int) $row['id'];
     }, $rows));

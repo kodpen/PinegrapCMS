@@ -187,6 +187,14 @@ function test_return_payment_api_says_it_beside_the_date()
 	pg_assert_same(array('2026-10-24', true), $told('part'));
 	pg_assert_same(array('2026-10-24', true), $told(''));
 	pg_assert_same(array(null, null), $told('none', 'cancelled'), 'no refund falls due');
+
+	// A withdrawal's day stands before its goods are sent, and may wait.
+	$payments = array(9 => array('status' => 'complete', 'money' => 6000, 'payment' => ''));
+	$stated = array('withdrawal_id' => '4', 'stated_at' => strtotime('2026-10-01 12:00:00'), 'goods_waived_at' => 0);
+	$keys = array('refund_deadline' => 0, 'refund_may_wait' => 0);
+	pg_assert_same(array('refund_deadline' => '2026-10-15', 'refund_may_wait' => true), array_intersect_key(api_order_return_present(array('status' => 'approved', 'shipped_at' => 0) + $stated + $row, array(), array(), $payments), $keys));
+	pg_assert_same(array('refund_deadline' => '2026-10-15', 'refund_may_wait' => false), array_intersect_key(api_order_return_present($stated + $row, array(), array(), $payments), $keys), 'sent on the 10th');
+	pg_assert_same(array('refund_deadline' => null, 'refund_may_wait' => null), array_intersect_key(api_order_return_present(array('status' => 'closed') + $stated + $row, array(), array(), $payments), $keys));
 }
 
 // Every answer that shows a return prepares the orders' payments.

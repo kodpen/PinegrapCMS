@@ -24,7 +24,7 @@ description: Customer return model (includes/fn/returns.php; order_returns, orde
 - Otherwise it is the latest of `ship_tos.ship_date` + 3 days, `ship_tos.delivery_date` and the day a parcel that did arrive arrived (`parcel_delivered`); none known: `shipping-method-no-days-no-estimate.md`. A repaired piece's parcel does not count.
 - The number of days is [[shop-return-period]]'s: 14 for a shop that has not saved its own.
 - No date at all: a customer request is refused with "contact us"; staff record it. A customer request also needs the goods to have left: a parcel that left (`units-to-send.md`), a shipped quantity or a ship date that has come (`pg_return_goods_left()`); before that it is a cancellation.
-- Refund deadline (`pg_return_refund_deadline()`): 14 days after `shipped_at`, when the goods reached the carrier (RG 32909, 24 May 2025), else after `received_at`.
+- Refund deadline (`pg_return_refund_deadline()`): 14 days after `shipped_at`, the carrier has the goods (RG 32909), else `received_at`; [[withdrawal-return-money-day]].
 
 ## What does a caller still check itself?
 - That the order is the customer's (`orders.user_id`), or the person's commerce rights; the activity log, the mails and the bell (`order_return.php` does all three).
