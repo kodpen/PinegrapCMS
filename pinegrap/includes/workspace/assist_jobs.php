@@ -1675,7 +1675,8 @@ function ws_assist_start($row, $asker)
     // A turn of a list: its record and its fields as they are now, as data,
     // and what is left of the job's changes.
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
-        $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
@@ -1694,16 +1695,25 @@ function ws_assist_start($row, $asker)
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
 
+    // The site's own rules for what visitors read; apart from $brief, whose
+    // records may be proposed for (content_rules.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules = ws_content_rules_start($instruction);
+
     $state = array(
         'messages'    => array(
             array('role' => 'system', 'content' => ws_assist_system_prompt($asker, ws_ai_readable_types($asker), (bool) $item)),
-            array('role' => 'user', 'content' => $brief . "\n\n" . ws_assist_cap_line($changes_max)),
+            array('role' => 'user', 'content' => ($rules ? implode("\n", $rules) . "\n" : '') . $brief . "\n\n" . ws_assist_cap_line($changes_max)),
         ),
         'proposals'   => array('changes' => array()),
         'seen'        => array(),
         'request'     => $instruction,
         'changes_max' => $changes_max,
     );
+
+    if ($rules) {
+        $state['content_rules_at'] = -1;
+    }
 
     // Records the instruction names (a value of the run, such as the form
     // submitted) may be proposed for without being looked up first; so may
@@ -1806,7 +1816,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 }
 
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-                $args = ws_assist_picture_args($job, $args);
+                $args = ws_assist_picture_args($row, $state, $job, $args);
 
                 return isset($args['error']) ? $args : ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
                     return ws_ai_propose_chain($row, $state, $args);
@@ -1847,9 +1857,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
                 return $refusal;
             }
 
-            // A picture it made, by the job's own id (assist_picture.php).
+            // A picture it made or chose, by the job's own id (assist_picture.php).
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
-            $args = ws_assist_picture_args($job, $args);
+            $args = ws_assist_picture_args($row, $state, $job, $args);
 
             if (isset($args['error'])) {
                 return $args;

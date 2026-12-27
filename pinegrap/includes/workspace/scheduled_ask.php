@@ -106,7 +106,7 @@ function ws_scheduled_ask($viewer, $row, $action, $place)
         'action' => (string) $action['action'],
         'id'     => (int) $action['id'],
         'fields' => (array) $action['fields'],
-    )), (int) $viewer['id'], (int) $row['channel_id']);
+    )), (int) $viewer['id'], (int) $row['channel_id'], 0, false, false, array(), null, array(), true);
 
     if (!$input['ok']) {
         $held = ws_scheduled_change_held($viewer, (int) $row['channel_id'], $action, $input);

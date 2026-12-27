@@ -49,6 +49,7 @@ function pg_test_chain_names_tool($scene)
 	return pg_test_chain_names(<<<'SCENE'
 function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { $GLOBALS['asked'][] = $field; return ''; }
 function ws_change_measures_unsaid($kind, $fields) { return ''; }
+function ws_ai_answer_place($row) { return array('alone' => true); }
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
 take('ai_standing', array('ws_ai_standing_id'));
 take('ai_change_kinds', array('ws_ai_change_kinds_gate'));

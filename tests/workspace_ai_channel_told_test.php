@@ -256,7 +256,8 @@ function test_workspace_ai_channel_told_rule()
 	$source = pg_test_function_source('ws_ai_answer_readers_rule');
 	pg_assert_contains('if (!ws_viewer_answers_others($asker)) {', $source);
 	pg_assert_contains('Something may have been left out', $source);
-	pg_assert_contains("ws_talk_assistant_on(\$agent)", $source);
+	pg_assert_contains('ws_ai_answer_own_talk_says($row)', $source);
+	pg_assert_contains("ws_talk_assistant_on((string) (\$row['agent']", pg_test_function_source('ws_ai_answer_own_talk_says'));
 	pg_assert_contains('ws_ai_answer_readers_rule($row, $asker)', pg_test_function_source('ws_ai_system_prompt'));
 	pg_assert_false(ws_viewer_answers_others(array('id' => 5)), 'a person');
 	pg_assert_false(ws_viewer_answers_others(workspace_ai_channel_told_asker('own_talk')), 'their own talk');

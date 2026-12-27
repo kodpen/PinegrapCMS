@@ -341,8 +341,9 @@ function ws_change_types()
             'tag'     => 'order',
             'table'   => 'orders',
             // Those after "ship" write its documents (the ERP's right is
-            // asked for too, change_order_documents.php) and its label.
-            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'),
+            // asked for too, change_order_documents.php), its label and its
+            // money (change_order_money.php).
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'paid', 'credit'),
             // What an update of these fields, or the action itself (true),
             // ends: the refusal of a later step of a chain, by its key
             // (ws_change_refusal_key()).
@@ -354,6 +355,7 @@ function ws_change_types()
             'marks'   => array('edocument' => array('provider')),
             'hangs'   => array('contact' => 'contact_id'),
             'names'   => array('order_number'),
+            'money'   => ws_order_money_fields(),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
                 // The buyer's note, kept as the checkout keeps it.
@@ -1195,6 +1197,10 @@ function ws_change_fields_for($type, $action)
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
+    if (in_array($action, array('paid', 'credit'), true)) {
+        return ws_order_money_fields_of($action);
+    }
+
     // An order marked as shipped, a submission answered or tied to a contact
     // take their own.
     if (in_array($action, array('ship', 'reply', 'contact'), true)) {
@@ -1240,7 +1246,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? null))))))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['money'][$name] ?? null)))))))));
 }
 
 /**
@@ -2753,7 +2759,9 @@ function ws_change_record($type, $id, $changed = false)
         $row['__answer_kinds'] = array();
         $row['__files'] = ws_cp_record_files((int) $row['id'], (int) $row['page_id']);
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.office_use_only, fd.data
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.wysiwyg, ff.office_use_only, fd.data, fd.type AS data_type
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
             WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
@@ -2761,7 +2769,8 @@ function ws_change_record($type, $id, $changed = false)
             if (!isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
                 $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
-                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1));
+                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1),
+                    'rich' => ws_plain_field_answer_rich($answer, (string) $answer['data_type']));
             }
         }
     }
@@ -4078,11 +4087,14 @@ function ws_change_delete_blocked($type, $record)
  *                            earlier step lifts (ws_change_refusal_key())
  * @param array $left         and what the earlier steps leave its record in,
  *                            column => value (change_chain_records.php)
+ * @param bool  $typed        the values are a person's typing or a flow's,
+ *                            no assistant's: a plain text field takes a
+ *                            tag as it is written
  * @return array ok, error, rows (type, action, record_id, fields, reason,
  *               snapshot; new and replaces where given; waits, the refusal a
  *               step waits to see lifted; chain, of a chain's step)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null, $left = array())
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null, $left = array(), $typed = false)
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -4365,8 +4377,9 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
-            // no tracking number, today. So may its delivery note and label.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email'), true)) {
+            // no tracking number, today. So may its delivery note, its label
+            // and its money.
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label', 'email', 'paid', 'credit'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4456,6 +4469,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     // finds the record as the change left it.
                     foreach ($to as $answer_name => $answer) {
                         $to[$answer_name] = pg_duration_answer(pg_coll_field_kinds((int) ($record['page_id'] ?? 0)), (int) ($record['__answer_kinds'][$answer_name]['id'] ?? 0), $answer);
+
+                        // An assistant's HTML is printed as it stands, so
+                        // it is kept as the rich text editor may hold it.
+                        if (!$typed && !empty($record['__answer_kinds'][$answer_name]['rich']) && ((string) $from[$answer_name] !== (string) $to[$answer_name])) {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+                            $to[$answer_name] = ws_plain_field_rich_kept($to[$answer_name]);
+                        }
                     }
 
                     $to = array_merge($from, $to);
@@ -4601,8 +4621,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         }
 
         // So is the address of a delivery note, where there are several, and
-        // of a label, where there is one.
-        if (($type === 'order') && in_array($action, array('waybill', 'label'), true)) {
+        // of a label, where there is one, and an amount of the order's money.
+        if (($type === 'order') && in_array($action, array('waybill', 'label', 'paid', 'credit'), true)) {
             $list = ws_order_documents_fill($action, $record, $list);
         }
 
@@ -4622,6 +4642,16 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         foreach ($list as $item) {
             if ($action !== 'delete') {
                 $proposed[$item['name']] = $item['to'];
+            }
+        }
+
+        // HTML in a field that shows it as code.
+        if (!$typed && ($action !== 'delete')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+            $markup = ws_plain_fields_refusal($type, $record, $list);
+
+            if ($markup !== '') {
+                return $refuse($markup);
             }
         }
 
@@ -4928,6 +4958,10 @@ function ws_change_enum_label($type, $value)
         $labels = ws_event_kinds();
     }
 
+    if ($type === 'order') {
+        $labels += array('payment' => lang('The payment of the order'), 'gift_card_short' => lang('The part still to be paid'));
+    }
+
     // How a refund goes back, as the return's screen names it.
     if (($type === 'return') && in_array($value, array('driver', 'manual'), true)) {
         return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
@@ -5071,6 +5105,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     switch ($field[0]) {
         case 'money':
+            // An order's amount is in the currency it was charged in.
+            if (($type === 'order') && ($name === 'amount') && ($record_id > 0) && pg_order_charged_ready()) {
+                return ws_order_money_out((array) db_item("SELECT charged_currency FROM orders WHERE id = '" . (int) $record_id . "'"), (int) $value);
+            }
+
             return ws_money_out((int) $value);
 
         case 'bool':
@@ -6399,7 +6438,7 @@ function ws_change_apply_record_check($viewer, $change)
  */
 function ws_change_job_pictures($change)
 {
-    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"m[1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
+    return ((int) ($change['assist_job_id'] ?? 0) > 0) && (preg_match('/"[mp][1-9][0-9]{0,3}"/', (string) ($change['fields'] ?? '')) === 1);
 }
 
 /**
@@ -6617,7 +6656,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
 
-    // The pictures put, by name.
+    // The pictures put, by name and with a photo's credit.
     if ($pictures !== null) {
         $done['notice'] = trim((string) ($done['notice'] ?? '') . "\n" . $pictures['said']);
         ws_change_log($pictures['said']);
@@ -7061,7 +7100,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 
     // An order's document is tagged: its number is for who may open the ERP.
     if (ws_order_document_is($type, $action)) {
-        $lines = array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>');
+        // Its money makes none, and its amount is not for the channel.
+        $lines = isset($done['made']) ? array('<#' . $done['made']['type'] . ':' . (int) $done['made']['id'] . '>') : array();
         $sentence = ws_order_document_sentence($action);
     } elseif (ws_change_document_is($type, $action)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
@@ -7162,7 +7202,7 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
         }
     }
 
-    return array('table' => $tables[$type], 'action' => 'update');
+    return array('table' => $tables[$type], 'action' => (($type === 'order') && ($action === 'credit')) ? 'refund' : 'update');
 }
 
 /**
@@ -9199,6 +9239,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 
     $id = (int) $record['id'];
     $notice = '';
@@ -9221,12 +9262,14 @@ function ws_change_write_form($viewer, $action, $record, $values)
             }
 
             $kept = (int) db_value("SELECT id FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field['id'] . "' ORDER BY id LIMIT 1");
+            // HTML is printed as such only from an answer stored as it.
+            $html = !empty($field['rich']) && pg_form_answer_is_rich($answer, '', true);
 
             if ($kept > 0) {
-                db("UPDATE form_data SET data = '" . e($answer) . "' WHERE id = '" . $kept . "' LIMIT 1");
+                db("UPDATE form_data SET data = '" . e($answer) . "'" . ($html ? ", type = 'html'" : '') . " WHERE id = '" . $kept . "' LIMIT 1");
             } else {
                 db("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', 'standard')");
+                    VALUES ('" . $id . "', '" . (int) $field['id'] . "', '" . e($answer) . "', '" . e($name) . "', '" . ($html ? 'html' : 'standard') . "')");
             }
         }
 

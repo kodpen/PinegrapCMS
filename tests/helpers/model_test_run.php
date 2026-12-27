@@ -133,7 +133,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 // own requires stay out: what the loop needs is named here.
 $files = array(
 	'ai.php', 'ai_request_language.php', 'ai_done_claim.php', 'ai_answer_shapes.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_images.php', 'ai_files.php', 'page_ai.php',
-	'canvas_ai.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
+	'canvas_ai.php', 'contact_values.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_talk_screen.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',

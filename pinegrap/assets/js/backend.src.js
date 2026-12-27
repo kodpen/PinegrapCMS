@@ -8437,7 +8437,7 @@ function create_filter(properties) {
 
     // prepare content for field cell
     var field_cell_html =
-        '<select class="form-control" id="filter_' + filter_number + '_field" name="filter_' + filter_number + '_field" aria-label="' + prepare_content_for_html(pg_filter_control_name(lang('Field'), filter_number)) + '" onchange="update_value_cell(' + filter_number + '); update_dynamic_value(' + filter_number + ')">\n\
+        '<select class="form-control" id="filter_' + filter_number + '_field" name="filter_' + filter_number + '_field" aria-label="' + prepare_content_for_html(pg_filter_control_name(lang('Field'), filter_number)) + '" onchange="update_value_cell(' + filter_number + '); update_dynamic_value(' + filter_number + '); update_filter_rules(' + filter_number + ')">\n\
             <option value=""></option>';
 
     // loop through all field options in order to prepare field options for pick list
@@ -8542,6 +8542,7 @@ function create_filter(properties) {
 
     update_value_cell(filter_number, properties['value']);
     update_dynamic_value(filter_number, properties['dynamic_value'], properties['dynamic_value_attribute']);
+    update_filter_rules(filter_number, properties['operator']);
 
     if (problem) {
         show_filter_problem(filter_number, problem, properties);
@@ -8660,6 +8661,50 @@ function update_value_cell(filter_number, value) {
 
             break;
         }
+    }
+}
+
+// What the chosen field asks of its row: a field with 'no_sizes' is not
+// offered the size operators (a saved filter keeps the one it has, stored,
+// until another is chosen), and its 'help' line stands under the value box.
+function update_filter_rules(filter_number, stored) {
+    var field_value = document.getElementById('filter_' + filter_number + '_field').value;
+    var select = document.getElementsByName('filter_' + filter_number + '_operator')[0];
+    var value_box = document.getElementById('filter_' + filter_number + '_value');
+    var chosen = select.value;
+    var rules = {};
+
+    for (var i = 0; i < field_options.length; i++) {
+        if (field_options[i]['value'] == field_value) {
+            rules = field_options[i];
+            break;
+        }
+    }
+
+    // the whole list is kept beside the select, so another field gets it back
+    select.pgOperators = select.pgOperators || Array.prototype.slice.call(select.options);
+    select.pgOperators.forEach(function (option) {
+        if (rules['no_sizes'] && (option.value != stored) && /^is (less|greater) than/.test(option.value)) {
+            option.remove();
+        } else {
+            select.appendChild(option);
+        }
+    });
+
+    select.value = chosen;
+
+    if (select.value != chosen) {
+        select.value = 'is equal to';
+    }
+
+    if (rules['help'] && value_box) {
+        var help = document.createElement('div');
+
+        help.id = 'filter_' + filter_number + '_help';
+        help.className = 'form-text text-start';
+        help.textContent = rules['help'];
+        value_box.setAttribute('aria-describedby', help.id);
+        value_box.parentNode.appendChild(help);
     }
 }
 
@@ -15275,6 +15320,12 @@ var pgSettingsModal = (function () {
             if (event.isTrusted && inCodeField(event.target)) {
                 touched = true;
                 review();
+            }
+
+            // Nor does keep() hold a text area shut as the pane was painted
+            // (a folded row, a drawer): a person's edit there is the pane's too.
+            if (control && (control.tagName === 'TEXTAREA') && form && (control.form === form) && heldSet && !heldSet.has(control)) {
+                touched = true;
             }
         }, true);
 

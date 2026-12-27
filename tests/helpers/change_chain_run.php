@@ -142,7 +142,7 @@ function ws_change_types()
 			'status' => array('text', 50, 'Status', 'status'),
 			'place'  => array('text', 50, 'Place', 'place'),
 			'address_id' => array('int', 10, 'Shipping address', ''),
-		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
+		) + ws_order_money_fields(), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
 			'tell' => array('form' => 'switch', 'actions' => array('update'), 'label' => 'Tell them'),
 			'sure' => array('form' => 'tick', 'actions' => array('update'), 'label' => 'I counted it'),
 		)),

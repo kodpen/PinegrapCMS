@@ -155,6 +155,7 @@
 - card-expiration-split.md: How submit_order.php splits the card's single Expiration field into month and year (pg_card_expiration_split()), and the "Undefined array key 1" fault it fixed (#13038)
 - card-kept-by-order.md: What an order keeps of its card while a payment gateway is chosen, whether or not anything was charged, and where a saved card's digits come from when Stripe's message completes the order
 - card-last-four-with-gateway.md: With a payment gateway chosen an order keeps the card's last four digits: where the panel names the orders staff bring to that, who may, what is asked first and what is kept
+- card-number-filter-last-four.md: Order Report's Card Number filter: a save keeps the last four digits, every operator offered compares them for everybody, no size operator, the help line, how a saved value is shown
 - card-orders-without-payment.md: System Status and the daily maintenance scan name placed card orders that carry neither a card nor a payment: which orders count, what the line says, its cost
 - card-payment-disputed-hunt.md: Bug hunt of a card payment the buyer's bank takes back (2026-12-25): finding the order, the proof, a won, lost and partial case, how each is recorded today; what was fixed, read clean, left [decision: decisions-made-product-362.md, decisions-made-product-367.md]
 - card-surcharge-rounding.md: Card surcharge (ECOMMERCE_SURCHARGE_PERCENTAGE) as a figure: pg_percent_of() in minor units, the same on every PHP version; the classic pages post what submit_order() charges (PR #1388)
@@ -805,7 +806,7 @@
 - order-report-by-offer.md: Order Reports' "Offer" level: an order stands under every offer that changed it, by the marks of the offer's use count; names, order, shares, the Discount column [decision: decisions-made-product-324.md]
 - order-report-default-period.md: Order Report: the period it opens on is 31 calendar days ago to today (pg_order_report_default_range()), also across a clock change; the screen reads the clock once
 - order-report-empty-and-sort.md: Order Report: a period with no order says so in place of the table, a share of a zero whole is a dash, the sort choice "Name or date" (stored as alphabet)
-- order-report-filters.md: Order Report filters: each Field's column, one with no field refused, "does not contain" on lines (none may match), a saved Card Number value shown as the person may see it
+- order-report-filters.md: Order Report filters: each Field's column, one with no field refused, "does not contain" on lines (none may match), what the Card Number level reads (its filter: card-number-filter-last-four.md)
 - order-report-hunt.md: Bug hunt of the Order Report, its ready reports and GET /reports/sales, 2026-12-12: what was fixed, what was left, what read clean
 - order-report-level-storage.md: A new "Summarize by" level of Order Reports needs a schema step (order_reports.summarize_by_1..3 are ENUMs, an unknown level is saved as ''); which stored rows tell what an offer brought
 - order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691) [decision: decisions-made-panel-5.md]

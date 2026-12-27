@@ -65,7 +65,9 @@ function assistant_own_memory_site()
 		'ws_memory_index_rows'     => 'return array_values($GLOBALS["aoms"]["records"]);',
 		'ws_assistant_memory_reach' => 'return array("general" => false, "channel" => null, "person" => $GLOBALS["aoms"]["switch"] ? 3 : 0);',
 		'ws_ai_viewer'             => 'return array("id" => (int) func_get_arg(0));',
-		'ws_ai_card_read'          => 'return $GLOBALS["aoms"]["cards"][func_get_arg(2)] ?? null;',
+		// Others read what is asked in channel 9; a card for them has no contact value.
+		'ws_change_told_to_others' => 'return (int) func_get_arg(0)["channel_id"] === 9;',
+		'ws_ai_card_read'          => '$card = $GLOBALS["aoms"]["cards"][func_get_arg(2)] ?? null; return ($card && !empty(func_get_args()[3])) ? array("rows" => array("Email: changed")) + $card : $card;',
 	);
 	$code = '';
 
@@ -274,6 +276,17 @@ function test_assistant_own_memory_lines_and_cards_of_records()
 		pg_assert_same($given, $read($handle, $row), $handle . ' in a channel');
 		pg_assert_same($handle !== 'c9', $read($handle, array('channel_id' => 6)), $handle . ' in the talk itself');
 	}
+
+	// What stays in the talk is looked for in the whole card, before the
+	// contact values are left out of it.
+	$GLOBALS['aoms']['cards']['c3'] = array('rows' => array('Email: ada@example.com')) + $card;
+	$rows = function ($row) use ($talk) {
+		return aoms_ws_ai_card_read_for($row, array('id' => 3), $talk, 'c3')['rows'] ?? null;
+	};
+	pg_assert_same(array('Email: changed'), $rows($row), 'for a channel');
+	pg_assert_same(array('Email: ada@example.com'), $rows(array('channel_id' => 6)), 'in the talk itself');
+	$GLOBALS['aoms']['records'][5] = array('title' => 'ada@example.com') + $GLOBALS['aoms']['records'][4];
+	pg_assert_same(null, $rows($row), 'a title that is a contact value');
 
 	$GLOBALS['aoms']['files'][21] = array('own_memory_read' => 1);
 	pg_assert_false($read('c1', $row), 'no card once a record was read');

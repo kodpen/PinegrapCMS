@@ -6,7 +6,7 @@
  * connection, its key, the connection test, the latest requests and the
  * setup steps), Pinegrap AI in the channels (its switch, application, key,
  * connection test and the latest requests), the daily digest (who writes it,
- * when, where and on what), the Workspace agents (each edited in a drawer with
+ * when, where and on what), the site's content rules, the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
  * the canvas templates, the assistant jobs
@@ -87,6 +87,14 @@ if ($ws_card !== '') {
 if (ws_claude_schema_ready()) {
     $ws_digest = ws_digest_settings_values();
     $ws_parts['ws-digest'] = array('html' => ws_digest_settings_card_html($ws_digest, (int) $ws_viewer['role'] === 0)) + $ws_digest['fold'];
+}
+
+// ── Content rules ──
+// The site's own text an assistant reads before it writes what visitors read.
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $ws_rules = ws_content_rules();
+    $ws_parts['ws-content-rules'] = array('html' => ws_content_rules_card_html($ws_rules, (int) $ws_viewer['role'] === 0)) + ws_content_rules_fold($ws_rules);
 }
 
 // ── Workspace agents ──

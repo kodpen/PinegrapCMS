@@ -159,7 +159,7 @@ function _pitem_tree($more = array())
 
 // $tree given its parts as the widget door does, drawn and finished as the
 // order view draws it: the loop once per item, the item lists published.
-function _pitem_render($tree, $email = false)
+function _pitem_render($tree, $email = false, $part_data = array(), $order_forms = array())
 {
 	$json = pg_sw_default_parts_apply(json_encode($tree), 'order_view', array(), $email);
 	$tree = json_decode($json, true);
@@ -174,6 +174,7 @@ function _pitem_render($tree, $email = false)
 		$items = _pitem_items();
 		$rows = pg_sw_list_order_item_parts_rows($items, array(5 => _pitem_fields()), array(11 => _pitem_data()),
 			array(12 => _pitem_cards()), '_pitem_money', '_pitem_date');
+		if ($part_data) $rows = _pitem_bundle_rows($items, $rows, $part_data, $order_forms);
 		pg_sw_list_publish('order', pg_sw_list_order_rows(array(), $items, array(), array()) + $rows);
 		$out = '';
 		foreach ($items as $item) {
@@ -188,6 +189,21 @@ function _pitem_render($tree, $email = false)
 		pg_sw_finish_close();
 	}
 	return pg_sw_finish_widget_html($html, $scope);
+}
+
+// pg_sw_list_order_item_bundle_rows() as the product writes it, the fields of
+// a part's form given here in place of the database's.
+function _pitem_bundle_rows(&$items, $rows, $part_data, $order_forms)
+{
+	if (!function_exists('PitemBundle\\pg_sw_list_order_item_bundle_rows')) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+		eval('namespace PitemBundle;
+function pg_order_part_form($part) {
+	return array("fields" => array(array("id" => $part, "name" => "field", "label" => ($part == 58) ? "Words" : "Colour", "type" => "text box", "information" => "", "wysiwyg" => 0)));
+}
+' . pg_test_function_source('pg_sw_list_order_item_bundle_rows'));
+	}
+	return PitemBundle\pg_sw_list_order_item_bundle_rows($items, $rows, $part_data, $order_forms);
 }
 
 // The old output: each row's name, then its blocks.
@@ -325,8 +341,114 @@ function test_widget_parts_item_blocks_placed_beats_pushed()
 	pg_assert_same($flat, pg_sw_default_parts_apply($flat, 'order_view'), 'no main loop');
 }
 
+// The forms of the products inside a set are drawn with their questions and
+// answers: the list inside a box is found by the box's key, digits alone.
+function test_widget_parts_item_set_part_answers_drawn()
+{
+	$answer = function ($part, $data, $piece) {
+		return array('form_field_id' => $part, 'name' => 'field', 'type' => 'standard', 'data' => $data, 'quantity_number' => $piece);
+	};
+	$part = function ($id, $title, $units) {
+		return array('product_id' => $id, 'code' => 'P' . $id, 'title' => $title, 'form_name' => 'Engraving', 'type' => 'One Form per Quantity', 'units' => $units, 'pieces' => $units, 'gone' => false);
+	};
+	$data = array(
+		11 => array(58 => array($answer(58, 'cup one', 1), $answer(58, 'cup two', 2)), 59 => array($answer(59, 'saucer red', 1))),
+		13 => array(58 => array($answer(58, 'mug cup', 1))),
+	);
+	$forms = array(
+		11 => array('own' => 2, 'parts' => array($part(58, 'Cup', 2), $part(59, 'Saucer', 1))),
+		13 => array('own' => 0, 'parts' => array($part(58, 'Cup', 1))),
+	);
+	foreach (array('order page' => array(_pitem_tree(), false), 'receipt' => array(_pitem_table_tree(), true)) as $case => $drawn) {
+		$html = _pitem_visible(_pitem_render($drawn[0], $drawn[1], $data, $forms));
+		$at = 0;
+		foreach (array('Ticket', 'Ada & Lin', 'Grace', 'Words cup one', 'Words cup two', 'Colour saucer red', 'Gift ', 'Mug', 'Words mug cup') as $words) {
+			$next = strpos($html, $words, $at);
+			pg_assert_true($next !== false, $case . ': ' . $words . ' in its place in ' . $html);
+			if (strpos($words, ' cup') || strpos($words, ' red')) pg_assert_same(1, substr_count($html, $words), $case . ': ' . $words . ' once');
+			$at = (int)$next;
+		}
+	}
+
+	$items = _pitem_items();
+	$rows = pg_sw_list_order_item_parts_rows($items, array(5 => _pitem_fields()), array(11 => _pitem_data()), array(), '_pitem_money', '_pitem_date');
+	$rows = _pitem_bundle_rows($items, $rows, $data, $forms);
+	$keys = array_merge(array_column($rows['order.item_forms'][11], '__form_key'), array_column($rows['order.item_forms'][13], '__form_key'));
+	pg_assert_same(6, count(array_unique($keys)), 'a key of its own for every box: ' . implode(' ', $keys));
+	foreach ($keys as $key) pg_assert_true((bool)preg_match('/^\d{1,18}$/', $key), 'digits: ' . $key);
+	pg_assert_same(18, strlen('4294967295' . substr($keys[2], 2)), 'the longest item id still fits the reader');
+}
+
+// The receipt e-mail's items: a table whose rows the loop repeats, then
+// $more in the loop.
+function _pitem_table_tree($more = array())
+{
+	return _pitem_node('root', array(), array(_pitem_node('semantic', array('tag' => 'table'), array(_pitem_node('semantic', array('tag' => 'tbody'), array(
+		_pitem_node('loop_area', array(), array_merge(array(_pitem_node('semantic', array('tag' => 'tr'), array(
+			_pitem_node('semantic', array('tag' => 'td', '_bindings' => array('text' => '__item_name'))),
+			_pitem_node('semantic', array('tag' => 'td', 'text' => 'Paid', '_attrs' => array(array('name' => 'colspan', 'value' => '2')))),
+		))), $more)),
+	))))));
+}
+
+function _pitem_table_loop($json)
+{
+	$tree = json_decode($json, true);
+	return $tree['children'][0]['children'][0]['children'][0]['children'];
+}
+
+// Where the loop repeats table rows, a block stands in a row and a cell under
+// its product: a div in a tbody is moved out, above the table.
+function test_widget_parts_item_blocks_stand_in_table_rows()
+{
+	$html = _pitem_render(_pitem_table_tree(), true);
+	$shape = preg_replace('/\s+/', '', preg_replace('~<div class="pg-ov-item-(form|gift-card) mt-2".*?</fieldset>\s*</div>~s', '[$1]', $html));
+	pg_assert_same('<table><tbody>'
+		. '<tr><td>Ticket</td><tdcolspan="2">Paid</td></tr><trclass="pg-hide-if-empty"><tdcolspan="3">[form]</td></tr>'
+		. '<tr><td>Gift</td><tdcolspan="2">Paid</td></tr><trclass="pg-hide-if-empty"><tdcolspan="3">[gift-card]</td></tr>'
+		. '<tr><td>Mug</td><tdcolspan="2">Paid</td></tr></tbody></table>',
+		str_replace('data-pg-bind="text:item_name"', '', $shape), 'each block under its product, none under a plain one');
+
+	// Given once, and the same tree again after a save.
+	$json = pg_sw_default_parts_apply(json_encode(_pitem_table_tree()), 'order_view');
+	pg_assert_same(array('tr', 'tr', 'tr'), array_map(function ($n) { return $n['props']['tag']; }, _pitem_table_loop($json)));
+	pg_assert_same($json, pg_sw_default_parts_apply($json, 'order_view'), 'nothing is added twice');
+
+	// A layout saved with the blocks beside the rows is mended as well.
+	$beside = _pitem_table_tree(array_merge(pg_sw_part_order_item_form(), pg_sw_part_order_item_gift_card()));
+	pg_assert_same(_pitem_table_loop($json), _pitem_table_loop(pg_sw_default_parts_apply(json_encode($beside), 'order_view')), 'the same rows');
+
+	// A list repeating rows of its own, and a block the design placed in a
+	// cell, stay as they are.
+	$row = _pitem_node('semantic', array('tag' => 'tr'), array(_pitem_node('semantic', array('tag' => 'td', '_bindings' => array('text' => '__form_name')))));
+	$own = array(_pitem_node('loop_area', array('source' => 'order.item_forms'), array($row)),
+		_pitem_node('semantic', array('tag' => 'tr'), array(_pitem_node('semantic', array('tag' => 'td'), pg_sw_part_order_item_gift_card()))));
+	$json = pg_sw_default_parts_apply(json_encode(_pitem_table_tree($own)), 'order_view');
+	pg_assert_same(json_decode(json_encode($own), true), array_slice(_pitem_table_loop($json), 1), 'the design\'s own places');
+
+	// A part drawn elsewhere on the page keeps its shape between its fences.
+	$part = pg_sw_part_order_item_form();
+	$away = pg_sw_away_inject(json_encode(_pitem_table_tree()), array('k0' => $part[0]));
+	$loop = _pitem_table_loop(pg_sw_default_parts_apply($away, 'order_view'));
+	pg_assert_same('pg-ov-item-form mt-2', $loop[2]['props']['cssClass'], 'the part between its fences');
+
+	// The cart's three blocks, the payment schedule a list and no box.
+	$loop = _pitem_table_loop(pg_sw_default_parts_apply(json_encode(_pitem_table_tree()), 'shopping_cart'));
+	pg_assert_same(array('tr', 'tr', 'tr', 'tr'), array_map(function ($n) { return $n['props']['tag'] ?? $n['type']; }, $loop), 'the cart');
+	pg_assert_same('cart.item_schedule', $loop[3]['children'][0]['children'][0]['props']['source']);
+}
+
 // The editor's parts (style_designer.js) are the server's.
 function test_widget_parts_item_editor_twin()
+{
+	_pitem_twin(_pitem_tree(array(
+		_pitem_node('content', array('contentType' => 'paragraph', 'cssClass' => 'mb-0', 'text' => '^^__item_form_data_html^^')),
+	)), true);
+	_pitem_twin(_pitem_table_tree(), false);
+	_pitem_twin(_pitem_table_tree(pg_sw_part_order_item_form()), false);
+}
+
+function _pitem_twin($tree, $parts)
 {
 	if (!function_exists('exec')) return;
 	$out = array();
@@ -349,12 +471,9 @@ function test_widget_parts_item_editor_twin()
 		. $cut("\n    var SW_DEFAULT_LOOP_TAILS = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartOrderTimeline', '_sdPartOrderStatusBadge',
 		'_sdPartPlaced', '_sdPartValue', '_sdPartItemLegend', '_sdPartItemLine', '_sdPartOrderItemForm', '_sdPartOrderItemGiftCard',
-		'_sdMainLoop', '_sdDefaultLoopTails', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
+		'_sdMainLoop', '_sdDefaultLoopTails', '_sdLoopBlocksInRows', '_sdDefaultTails', '_sdPartOrderCard', '_sdPartOrderReturns', '_sdPartOrderReturnMoves', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnForm', '_sdPartSentence', '_sdPartOrderReturnQtyCell', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderCancelForm', '_sdPartOrderCancelSubmit', '_sdPartOrderReturnsList', '_sdPartOrderLegalLink', '_sdPartOrderLegal', '_sdPartOrderWithdrawal', '_sdPartOrderLegalKvkk') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
-	$tree = _pitem_tree(array(
-		_pitem_node('content', array('contentType' => 'paragraph', 'cssClass' => 'mb-0', 'text' => '^^__item_form_data_html^^')),
-	));
 	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\n"
 		. "function _sdT(s) { return s; }\nfunction _sdDateSample() { return '20.10.2026'; }\nfunction _sdMoney() { return '100,00'; }\n"
 		. "function _sdListIsSourced(n) { return !!(n && n.type === 'loop_area' && n.props && typeof n.props.source === 'string' && n.props.source !== ''); }\n"
@@ -362,7 +481,7 @@ function test_widget_parts_item_editor_twin()
 	$script = 'var tree = ' . json_encode($tree) . ";\n"
 		. "var changed = _sdDefaultParts(tree, 'order_view', null);\n"
 		. "var tails = _sdDefaultLoopTails(tree, 'order_view', null) && _sdDefaultTails(tree, 'order_view', null);\n"
-		. "console.log(JSON.stringify({ changed: changed && tails, again: _sdDefaultParts(tree, 'order_view', null) || _sdDefaultLoopTails(tree, 'order_view', null) || _sdDefaultTails(tree, 'order_view', null), tree: tree }));\n";
+		. "console.log(JSON.stringify({ parts: changed, tails: tails, again: _sdDefaultParts(tree, 'order_view', null) || _sdDefaultLoopTails(tree, 'order_view', null) || _sdDefaultTails(tree, 'order_view', null), tree: tree }));\n";
 	$file = @tempnam(sys_get_temp_dir(), 'pgparts');
 	if ($file === false) return;
 	file_put_contents($file, $stubs . $src . $script);
@@ -373,7 +492,8 @@ function test_widget_parts_item_editor_twin()
 	pg_assert_same(0, $code, $printed);
 	$answer = json_decode($printed, true);
 	pg_assert_true(is_array($answer), 'Node printed JSON: ' . $printed);
-	pg_assert_true($answer['changed'], 'the editor gave the parts');
+	pg_assert_same($parts, $answer['parts'], 'an old token\'s part');
+	pg_assert_true($answer['tails'], 'the editor gave the blocks');
 	pg_assert_false($answer['again'], 'a tree with its parts has nothing left to give');
 
 	$server = json_decode(pg_sw_default_parts_apply(json_encode($tree), 'order_view'), true);

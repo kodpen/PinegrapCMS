@@ -478,7 +478,18 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // New products and variant products: the rows are checked as a single create.
     if ($action === 'create') {
-        return ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        $made = ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+
+        foreach ($made['ok'] ? array_values((array) ($made['spec']['rows'] ?? array())) : array() as $index => $row) {
+            $markup = ws_plain_fields_values_refusal($type, null, ws_bulk_create_fields($row));
+
+            if ($markup !== '') {
+                return array('ok' => false, 'error' => 'rows[' . (int) $index . ']: ' . $markup, 'spec' => null, 'matched' => 0, 'sample' => array());
+            }
+        }
+
+        return $made;
     }
 
     // Pictures for many products: rows of a product and its files.
@@ -1476,6 +1487,12 @@ function ws_bulk_step($change_id)
             }
 
             $check = ws_change_check($viewer, $type, 'update', $record, $values);
+
+            // What an assistant wrote for each record.
+            if (($check === '') && ($spec['operation'] === 'generate')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+                $check = ws_plain_fields_values_refusal($type, $record, $values);
+            }
         }
 
         if ($check !== '') {
