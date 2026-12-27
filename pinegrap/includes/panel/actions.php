@@ -125,6 +125,7 @@ function pg_panel_actions()
         'assistant_talk_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_sync', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_talk_answers' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_answers', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_stop' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_stop', 'exempt' => true, 'token' => true, 'write' => true),
+        'assistant_talk_short' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_short', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_conversations' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversations', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_conversation' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_conversation_rename' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_conversation_rename', 'exempt' => true, 'token' => true, 'write' => true),

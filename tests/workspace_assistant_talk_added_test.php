@@ -75,7 +75,7 @@ function ws_ai_viewer($id) { return array('id' => $id, 'member' => true); }
 function ws_talk_asker_reads($asker, $channel) { return $GLOBALS['reads']; }
 function ws_talk_ask_plan($assistant, $skip = array()) { return $assistant; }
 function ws_talk_ask_refusal() { return $GLOBALS['refuse'] ? 'no' : ''; }
-function ws_talk_ai_spent() { return false; }
+function ws_talk_ai_spent() { return $GLOBALS['spent'] ?? false; }
 function ws_ai_ready() { return true; }
 function ws_talk_screen_view_keep($id, $user, $text) { $GLOBALS['log'][] = 'screen ' . $id . ' ' . $text; }
 function ws_ai_own_plans_since($channel) { return $GLOBALS['plan_read'] ?? 0; }

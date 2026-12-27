@@ -213,6 +213,7 @@ function test_assistant_panel_actions_gate()
 		'assistant_talk_attach' => array('pg_panel_assistant_talk_attach', true),
 		'assistant_talk_sync'   => array('pg_panel_assistant_talk_sync', false),
 		'assistant_talk_stop'   => array('pg_panel_assistant_talk_stop', true),
+		'assistant_talk_short'  => array('pg_panel_assistant_talk_short', true),
 	);
 
 	foreach ($expected as $name => $row) {
@@ -226,7 +227,7 @@ function test_assistant_panel_actions_gate()
 	}
 	require_once(PG_FUNCTIONS_DIR . '/includes/panel/assistant.php');
 
-	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_attach', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop') as $handler) {
+	foreach (array('pg_panel_assistant_panel_state', 'pg_panel_assistant_talk_open', 'pg_panel_assistant_talk_send', 'pg_panel_assistant_talk_attach', 'pg_panel_assistant_talk_sync', 'pg_panel_assistant_talk_stop', 'pg_panel_assistant_talk_short') as $handler) {
 		$body = pg_test_function_source($handler);
 		pg_assert_true(strpos($body, 'pg_panel_assistant_session();') < strpos($body, 'validate_token();'), $handler . ': the session, then the token');
 		pg_assert_true(strpos($body, 'validate_token();') < strpos($body, 'pg_panel_assistant_gate('), $handler . ': the token before anything is read');

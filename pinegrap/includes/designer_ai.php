@@ -6055,7 +6055,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON. A
  * new call is listed in pg_design_ai_call_ids() with the ids it takes.
  *
- * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
+ * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_short | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save | ai_look_check
  * @param array  $request the decoded request body
  * @param array  $user
@@ -6212,6 +6212,10 @@ function pg_design_ai_panel($sub, $request, $user)
             // The allowance is read again once a request has ended.
             return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'], 'added' => $added)
                 : array('status' => 'success', 'request' => $state['request'], 'added' => $added, 'usage' => pg_design_ai_usage());
+
+        // The short answer to a line written while the assistant works.
+        case 'ai_short':
+            return array('status' => 'success', 'short' => pg_design_ai_tab_short($user, (string) ($request['agent'] ?? ''), (int) ($request['line'] ?? 0)));
 
         case 'ai_console_result':
             $answered = pg_design_ai_console_answer($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''),

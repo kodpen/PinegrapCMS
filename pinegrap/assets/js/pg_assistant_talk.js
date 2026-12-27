@@ -17,8 +17,9 @@
  * here), Stop stands beside Send and the talk is read again every few
  * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
  * running work and carries its mark, "Waiting for the next step", then
- * "Taken into the work" (item.added); Claude takes none in, so in its talk
- * Send is Stop. "+" picks a file that goes with the next
+ * "Taken into the work" (item.added), and under the mark of the first few
+ * a short answer (item.short); Claude takes none in, so in its talk Send
+ * is Stop. "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -684,12 +685,34 @@
             return mark;
         }
 
-        // The marks as they stand now, for lines drawn before.
+        // The marks as they stand now, for lines drawn before, and the short
+        // answer under them; one due is asked for once by this window.
+        var shortAsked = {};
+
         function takeMarks(marks) {
             (marks || []).forEach(function (one) {
                 lines.forEach(function (item) {
                     if (item.id === one.id) {
                         item.added = one.mark || "";
+                        item.short = one.short || item.short || "";
+                    }
+                });
+                if (one.due && !shortAsked[one.id]) {
+                    shortAsked[one.id] = true;
+                    askShort(one.id);
+                }
+            });
+        }
+
+        function askShort(id) {
+            send({action: "assistant_talk_short", assistant: assistant.key, id: id}).done(function (answer) {
+                var text = (answer && answer.status === "success" && answer.data && answer.data.short) || "";
+
+                lines.forEach(function (item) {
+                    if (text && (item.id === id) && !item.short) {
+                        item.short = text;
+                        say.textContent = text;
+                        draw("stay");
                     }
                 });
             });
@@ -725,6 +748,12 @@
             wrap.appendChild(node);
             if (item.added && !inEdit) {
                 wrap.appendChild(addedMark(item.added));
+                if (item.short) {
+                    var brief = el("div", "pg-assistant-short");
+                    brief.appendChild(icon("bi-chat-left-text"));
+                    brief.appendChild(el("span", "", item.short));
+                    wrap.appendChild(brief);
+                }
             }
             if (item.reactions && item.reactions.length) {
                 wrap.appendChild(reactionRow(item));
