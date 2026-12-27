@@ -32,6 +32,8 @@ if (!function_exists('pg_short_link_name_from_address')) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_redirects.php');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
+
 /**
  * The addresses the old site showed an item at, none when it had none worth
  * a redirect: a WordPress or Squarespace post or page by its <link> (a ?p=
@@ -211,8 +213,7 @@ function pg_import_redirect_destination($kind, $id)
     }
 
     if ($kind === 'product') {
-        $page = pg_page_type_live_row('catalog detail');
-        $page_id = $page ? (int) $page['page_id'] : 0;
+        $page_id = pg_import_product_page();
 
         if ($page_id <= 0) {
             return lang('The site has no catalog detail page to show the product on.');
@@ -228,18 +229,13 @@ function pg_import_redirect_destination($kind, $id)
             return '';
         }
 
-        $page_name = (string) db_value("SELECT page.page_name
-            FROM form_item_view_pages
-            JOIN page ON page.page_id = form_item_view_pages.page_id
-            WHERE form_item_view_pages.custom_form_page_id = '" . (int) $record['page_id'] . "' AND form_item_view_pages.collection = 'a'"
-            . pg_designer_not_binned_sql('page.page_folder') . "
-            ORDER BY form_item_view_pages.page_id LIMIT 1");
+        $page = pg_import_item_page($record['page_id'], $id);
 
-        if ($page_name === '') {
+        if ($page === null) {
             return lang('The form has no page that shows its records.');
         }
 
-        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page_name, $record['reference_code'], $record['address_name'], check_if_pretty_urls_are_enabled($record['page_id']), defined('PATH') ? PATH : '/'));
+        return array('destination_type' => 'url', 'url' => pg_import_redirect_record_url($page['page_name'], $record['reference_code'], $record['address_name'], pg_sw_record_named_on_page($page['page_id'], $record['page_id']), defined('PATH') ? PATH : '/'));
     }
 
     return '';

@@ -11,7 +11,7 @@ module: content, widgets, widgets_wishlist, importers
 
 ## Which links were fixed (2026-12-22)?
 - The Favourites widget's shop link (`pg_wishlist_widget_shop_url()`, type `catalog`): with none left the link drops.
-- The content import's redirects (`pg_import_redirect_destination()`): a product's `catalog detail` page, a record's page of its form; with none the redirect is skipped with a reason.
+- The content import's redirects (`pg_import_redirect_destination()`): a product's page and a record's page, designed or classic (`platform/import-record-page.md`); with none the redirect is skipped with a reason.
 - The automatic product page (`pg_sw_auto_catalog_detail_page()`: lists, cart, search, feeds): only a signed-in Manager or above got the binned page.
 - The calendar widget's event links (`_pg_sw_calendar_event_page_url()`, type `calendar event view`): with none the rows print without a link.
 - The product address the Mailchimp sync sends (`mailchimp.php`, type `catalog detail`, the last changed one in the site map).
