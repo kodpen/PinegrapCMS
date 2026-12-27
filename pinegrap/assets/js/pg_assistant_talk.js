@@ -2206,7 +2206,7 @@
             }
 
             replyRow.appendChild(icon("bi-reply"));
-            replyRow.appendChild(el("span", "pg-assistant-reply-text", String(words.replying_to || "").replace("{name}", replyTo.name).replace("{text}", replyTo.text)));
+            replyRow.appendChild(el("span", "pg-assistant-reply-text", String(words.replying_to || "").replace("{name}", function () { return replyTo.name; }).replace("{text}", function () { return replyTo.text; })));
             var off = el("button", "pg-icon-button pg-icon-button-sm no-popover");
             off.type = "button";
             off.setAttribute("aria-label", words.remove);

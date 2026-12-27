@@ -217,7 +217,7 @@ StyleDesigner.definePart('sketchdetails', function (K) {
         _skdLine('name', '', false);
         _skdLine('address', v.address ? esc(site + v.address) : '', false);
         var w = _skdWidget(v.type);
-        _skdLine('type', w ? esc(_sdT('Brings the widget {var:1}: built where the sketch has a {var:2} box, else under the header.')).replace('{var:1}', '<b>' + esc(w[0]) + '</b>').replace('{var:2}', esc(w[1])) : '', false);
+        _skdLine('type', w ? esc(_sdT('Brings the widget {var:1}: built where the sketch has a {var:2} box, else under the header.')).replace('{var:1}', function () { return '<b>' + esc(w[0]) + '</b>'; }).replace('{var:2}', function () { return esc(w[1]); }) : '', false);
         _skdLine('menu', '', false);
         _skdLine('title', '', false);
         _skdLine('description', '', false);
