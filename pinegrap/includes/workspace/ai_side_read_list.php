@@ -5,9 +5,10 @@
  * Workspace - how a side read (ai_side_read.php) goes through a long list:
  * the reader names the fields it needs, the site hands out the rows some at
  * a time, and what is found in them is given to note_found and kept outside
- * the conversation, in $aside['found']. The rows are put away after that,
- * so each is sent to the model once and none is lost with them. The reader
- * never holds a cursor and never counts.
+ * the conversation, in $aside['found']. The conversation begins again after
+ * that with what the site keeps and the next rows (ws_side_read_begun()), so
+ * each row is sent to the model once and no note stands there without the
+ * rows it was made from. The reader never holds a cursor and never counts.
  *
  * $aside['list'] is the list on the way, $aside['lists'] the ones gone
  * through. Every read runs through $read(name, args), the request's own
@@ -33,9 +34,6 @@ define('WS_SIDE_READ_TEXT', 400);
 
 /** Characters of the note on one record. */
 define('WS_SIDE_READ_NOTE', 200);
-
-/** What the reader is told of its notes once the records are out of sight. */
-define('WS_SIDE_READ_STANDS', 'They stand: do not take them back.');
 
 /** The addresses of one order that are told: whole, as a part that is missing may stand in any. */
 define('WS_SIDE_READ_ADDRESSES', 20);
@@ -94,14 +92,16 @@ function ws_side_read_note_tool()
         'parameters'  => array(
             'type'       => 'object',
             'properties' => array(
-                'found'   => array('type' => 'array', 'description' => 'One entry for each record that matters to the question; empty when none does.', 'items' => array(
+                'found'   => array('type' => 'array', 'description' => 'One entry for each record that matters to the question; empty when none does. With rest, only the exceptions.', 'items' => array(
                     'type'       => 'object',
                     'properties' => array(
                         'id'   => array('type' => 'string', 'description' => 'the id in its row'),
                         'note' => array('type' => 'string', 'description' => 'the finding with its figure, in a few words'),
+                        'yes'  => array('type' => 'boolean', 'description' => 'true: it is one of those the question asks for; false: it is not, and is noted for another reason'),
                     ),
-                    'required'   => array('id', 'note'),
+                    'required'   => array('id', 'note', 'yes'),
                 )),
+                'rest'    => array('type' => 'boolean', 'description' => 'Where most of the rows are alike: what yes is for every row you did not note. The site then counts and lists them.'),
                 'remarks' => array('type' => 'string', 'description' => 'What holds for no single record, in a sentence.'),
                 'enough'  => array('type' => 'boolean', 'description' => 'true when the question is answered and the rows still to come cannot change it'),
             ),
@@ -205,16 +205,21 @@ function ws_side_read_cell($value)
  * a part that is missing is what is looked for. Pure.
  *
  * @param mixed $addresses delivery_addresses of a row
+ * @param mixed $billing   its billing_address, named where it is the only one
  * @return array|string one address, a list of them, or words where there is none
  */
-function ws_side_read_addresses($addresses)
+function ws_side_read_addresses($addresses, $billing = null)
 {
     if (!is_array($addresses)) {
         return '(not given here)';
     }
 
     if (!$addresses) {
-        return '(none: it is sent nowhere)';
+        $billed = array_filter((array) $billing, function ($value) {
+            return is_scalar($value) && (trim((string) $value) !== '');
+        });
+
+        return $billed ? '(no delivery address is kept, a billing address alone)' : '(no delivery address is kept, nor a billing address)';
     }
 
     $told = array_map(function ($address) {
@@ -603,7 +608,7 @@ function ws_side_read_list_open($read, &$aside, $before, $name, $args, $until)
     if ($passes && (!$asked || !ws_side_read_unread($new, $passes))) {
         $left = $asked ? array() : ws_side_read_unread(array_merge($new, $named, $record), $passes);
 
-        return array('error' => 'You went through this list already: ' . implode(' ', array_map('ws_side_read_looked', $passes)) . ' Your notes were written from its rows and stand: do not read the records one by one to check them. Where the question needs a field not read yet, go through it again with that in fields; else write the summary.')
+        return array('error' => 'You went through this list already: ' . implode(' ', array_map('ws_side_read_looked', $passes)) . ' What you noted from its rows is kept. Where the question needs a field not read yet, go through it again with that in fields; else write the summary.')
             + ($left ? array('not_read_yet' => implode(', ', $left)) : array());
     }
 
@@ -803,7 +808,7 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
             $shown = array('id' => $id) + ((($label !== '') && ($label !== $id)) ? array('is' => $label) : array());
 
             foreach ($list['fields'] as $path) {
-                $shown[$path] = ($path === 'delivery_addresses') ? ws_side_read_addresses($row[$path] ?? null) : ws_side_read_cell($flat[$path] ?? '');
+                $shown[$path] = ($path === 'delivery_addresses') ? ws_side_read_addresses($row[$path] ?? null, $row['billing_address'] ?? null) : ws_side_read_cell($flat[$path] ?? '');
             }
 
             if ($list['record']) {
@@ -865,13 +870,14 @@ function ws_side_read_hand($read, &$aside, $until, $first = false)
  * Takes the reader's notes and moves the list on. A note counts only for a
  * record that was shown; an order's number is taken for its id.
  *
- * @param array    $aside by reference: found, remarks, list, lists, messages
+ * @param array    $aside by reference: found, remarks, words, list, lists
  * @param array    $args  found, remarks, enough
  * @param int      $left  model calls left after this one
  * @param bool     $fresh the rows on the table came in this same turn, unseen
+ * @param bool     $words the reader wrote its findings as plain words, in remarks
  * @return array what the reader is told
  */
-function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false)
+function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false, $words = false)
 {
     $kind = (string) ($aside['list']['kind'] ?? '');
     $shown = $fresh ? array_diff_key($aside['list']['ids'], array_flip($aside['list']['table']['ids'])) : (array) ($aside['list']['ids'] ?? array());
@@ -909,16 +915,28 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         }
 
         // A later pass reads other fields: its note stands beside the earlier one.
-        $had = ($aside['found'][$kind . ':' . $id] ?? array()) + array('pass' => $pass, 'before' => '');
-        $before = ($had['pass'] === $pass) ? $had['before'] : $had['note'] . '; ';
-        $aside['found'][$kind . ':' . $id] = array('id' => $id, 'is' => (string) $shown[$id], 'note' => $before . mb_substr($note, 0, WS_SIDE_READ_NOTE), 'before' => $before, 'pass' => $pass);
+        $had = ($aside['found'][$kind . ':' . $id] ?? array()) + array('pass' => $pass, 'before' => '', 'note' => '');
+        $before = ($had['pass'] === $pass) ? $had['before'] : (($had['note'] !== '') ? $had['note'] . '; ' : '');
+        $aside['found'][$kind . ':' . $id] = array('id' => $id, 'is' => (string) $shown[$id], 'note' => $before . mb_substr($note, 0, WS_SIDE_READ_NOTE), 'before' => $before, 'pass' => $pass)
+            + (is_bool($one['yes'] ?? null) ? array('yes' => $one['yes']) : (isset($had['yes']) ? array('yes' => $had['yes']) : array()));
         $kept++;
+    }
+
+    // The rows on the table that were not noted, where the reader says what they are.
+    if (is_bool($args['rest'] ?? null) && isset($aside['list']) && !$fresh) {
+        foreach ($aside['list']['table']['ids'] as $id) {
+            $had = $aside['found'][$kind . ':' . $id] ?? array('id' => (string) $id, 'is' => (string) ($aside['list']['ids'][$id] ?? ''), 'note' => '', 'before' => '', 'pass' => -1);
+
+            if ($had['pass'] !== $pass) {
+                $aside['found'][$kind . ':' . $id] = array('yes' => $args['rest'], 'pass' => $pass) + $had;
+            }
+        }
     }
 
     $remark = is_scalar($args['remarks'] ?? null) ? trim((string) $args['remarks']) : '';
 
     if ($remark !== '') {
-        $aside['remarks'][] = mb_substr($remark, 0, 1500);
+        $aside[$words ? 'words' : 'remarks'][] = mb_substr($remark, 0, 1500);
     }
 
     $said = array('kept' => $kept) + ($not ? array('not_among_the_rows_shown' => implode(', ', array_slice($not, 0, 20))) : array());
@@ -935,15 +953,6 @@ function ws_side_read_noted($read, &$aside, $args, $left, $until, $fresh = false
         $list['sums'] = ws_side_read_sums_add($list['sums'], $one[0], $one[1]);
     }
 
-    if (isset($list['at'], $aside['messages'][$list['at']])) {
-        // A bare "put away" reads as if no row had come: a reader then takes
-        // its own notes for made up.
-        $fields = array_merge($list['fields'], $list['record']);
-        $aside['messages'][$list['at']]['content'] = 'The next ' . $list['table']['rows'] . ' rows of the list were shown to you here, each with ' . ($fields ? implode(', ', $fields) : 'its name')
-            . '. You wrote the notes that follow from them; the rows were taken out afterwards to make room. ' . WS_SIDE_READ_STANDS;
-    }
-
-    unset($list['at']);
     $list['table'] = array('ids' => array(), 'rows' => 0, 'amounts' => array());
 
     if (($list['end'] === '') && !empty($args['enough'])) {
@@ -975,12 +984,12 @@ function ws_side_read_list_done(&$aside)
 
     $ids = ws_side_read_ids_told($list);
 
-    return array('done' => ws_side_read_looked(end($aside['lists'])), 'noted' => count((array) ($aside['found'] ?? array())))
+    return array('done' => ws_side_read_looked(end($aside['lists'])))
         + (($ids !== '') ? array('ids_to_open_one' => $ids) : array())
         + ((!empty($list['cut']) && (count($list['cut']) < $list['looked'])) ? array('ids_with_a_cut_text' => ws_side_read_ids_told(array('looked' => count($list['cut']), 'ids' => array_fill_keys($list['cut'], '')))) : array())
         + (!empty($list['over']) ? array('not_read_yet' => implode(', ', $list['over'])) : array())
         + array_filter(array('added_up_by_the_site' => ws_side_read_sums_told(array_slice($aside['lists'], -1))))
-        + array('now' => 'You wrote your notes while the rows lay before you: they stand as they are, neither to be taken back nor read again. Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them.');
+        + array('now' => 'Write the summary, unless the question needs another read; for fields of this list not read yet call it again with them.');
 }
 
 /**
@@ -1046,6 +1055,22 @@ function ws_side_read_looked($list)
 }
 
 /**
+ * How many records the question asks for, by the yes of the notes: the
+ * number of notes is not that number. '' where they carry none. Pure.
+ *
+ * @param array[] $found
+ * @return string
+ */
+function ws_side_read_counted($found)
+{
+    $said = array_column($found, 'yes');
+    $yes = count(array_filter($said));
+
+    return $said ? ' Of the records noted ' . $yes . ' are among those the question asks for (yes) and ' . (count($said) - $yes) . ' are not (no)'
+        . ((count($said) < count($found)) ? '; of ' . (count($found) - count($said)) . ' it was not said' : '') . '.' : '';
+}
+
+/**
  * The notes kept so far, one a line, as many as fit. Pure.
  *
  * @param int     $room  characters
@@ -1056,8 +1081,23 @@ function ws_side_read_notes_told($found, $room)
     $lines = '';
     $left = count($found);
 
-    foreach ($found as $one) {
-        $line = '- ' . $one['id'] . ((($one['is'] !== '') && ($one['is'] !== $one['id'])) ? ' (' . $one['is'] . ')' : '') . ': ' . $one['note'] . "\n";
+    // Those the question asks for first: they are what a cut must not reach.
+    $rank = function ($one) {
+        return !isset($one['yes']) ? 1 : ($one['yes'] ? 0 : 2);
+    };
+    $sorted = array();
+
+    foreach (array(0, 1, 2) as $of) {
+        foreach ($found as $one) {
+            if ($rank($one) === $of) {
+                $sorted[] = $one;
+            }
+        }
+    }
+
+    foreach ($sorted as $one) {
+        $line = '- ' . $one['id'] . ((($one['is'] !== '') && ($one['is'] !== $one['id'])) ? ' (' . $one['is'] . ')' : '')
+            . (isset($one['yes']) ? ($one['yes'] ? ' yes' : ' no') : '') . (($one['note'] !== '') ? ': ' . $one['note'] : '') . "\n";
 
         if (mb_strlen($lines) + mb_strlen($line) > $room) {
             break;

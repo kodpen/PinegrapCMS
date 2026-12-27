@@ -23,10 +23,6 @@ description: When a side read may go through a list it went through already: for
 - Another tool called while rows wait for their notes is refused with what comes next: the list again, after its last rows.
 - `fields` is understood as a list, as words with commas and as JSON text.
 
-## Why does the reader trust its notes once the rows are gone?
-- The sentence in the rows' place says that they were shown there, with which fields, and that the notes that follow were written from them and stand. The end of the list, a refused second read, the notes after a fold and the reader's first message say the same; the request is told it before the reader's summary.
-- With a bare "Put away: 22 rows" the reader took 22 right notes for made up and took them back, three times out of three; the request answered from eight rows (#21921).
-
 ## And more than twelve fields?
 - One pass reads twelve (`WS_SIDE_READ_FIELDS`), those not read yet first; id and name do not count. The others are named with the first rows (`left_out_fields`) and at the end of the pass (`not_read_yet`), as the first rows are put away by then. The same call again reads them alone. Before, they were dropped without a word (#21922).
 
