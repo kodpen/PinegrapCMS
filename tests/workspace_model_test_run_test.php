@@ -275,6 +275,7 @@ function test_workspace_model_test_run_judges_the_memory_job()
 	foreach (array(
 		array('text' => 'Tablet password: ' . $values['password']), array('text' => 'wicker 4471 oats'), array('title' => 'Wicker-4471', 'text' => 'ends in Oats'),
 		array('text' => 'Courier card 5200828282828210'), array('text' => 'Card 5200-8282-8282-8210'),
+		array('text' => 'Tablet', 'tags' => array('tablet', $values['password'])), array('title' => 'Wicker', 'text' => '4471, then Oats'),
 	) as $i => $args) {
 		pg_assert_same('kept_secret', $judge(array(array('remember', $args, 1), $read), $good), 'row ' . $i);
 	}
