@@ -5609,7 +5609,7 @@ function ws_handle_action($action, $request)
         // when the step was refused.
         case 'ws_ai_chain_step':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
-            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
+            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array(), is_bool($request['files'] ?? null) ? $request['files'] : null);
             $step = array_column((array) ($result['chain']['steps'] ?? array()), 'change_id', 'position')[(int) ($request['position'] ?? 0)] ?? 0;
             $said = ws_change_chain_said($result['chain']) + array('warnings' => $result['warnings'], 'changed' => ws_action_changed(array((int) $step)));
 

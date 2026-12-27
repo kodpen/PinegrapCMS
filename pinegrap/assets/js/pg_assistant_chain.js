@@ -268,7 +268,13 @@
                 body.appendChild(el("p", "pg-text-meta fg-danger", step.error));
             }
             if (step.made_html && step.made_html !== chain.head.html) {
-                body.appendChild(fieldRow({html: step.made_html}));
+                var made = body.appendChild(fieldRow({html: step.made_html}));
+                var file = fileOf(step);
+
+                if (file) {
+                    made.appendChild(document.createTextNode(" "));
+                    made.appendChild(file);
+                }
             }
             // Money a cancelled order still owes is said while later steps wait.
             if (step.found && step.found.owed && drawn.given.found) {
@@ -279,6 +285,55 @@
         return line.node;
     }
 
+    // The document a step made: its own screen in a new tab, or why there is
+    // no file.
+    function fileOf(step) {
+        var file = step.file;
+
+        if (!file) {
+            return null;
+        }
+        if (!file.url) {
+            return el("span", "pg-text-meta", file.note);
+        }
+        var link = el("a", "pg-link-secondary d-inline-flex align-items-center gap-1");
+        var sign = link.appendChild(el("i", "bi " + (file.word === "PDF" ? "bi-file-earmark-pdf" : "bi-upc-scan")));
+
+        sign.setAttribute("aria-hidden", "true");
+        link.appendChild(el("span", "", file.word));
+        link.href = file.url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.setAttribute("aria-label", file.word + ": " + step.position + ". " + step.title);
+
+        return link;
+    }
+
+    // Whether the documents go into the channel, and who will open them there.
+    function filesRow(one) {
+        var offer = one.data.chain.files;
+        var row = el("div", "ws-change-choice");
+        var label = el("label", "d-inline-flex align-items-center gap-2");
+        var box = el("input", "pg-checkbox");
+        var said = el("p", "pg-text-meta mb-0", offer.text);
+
+        said.id = "pg_chain_files_" + one.data.chain.id;
+        box.type = "checkbox";
+        box.checked = (one.files === undefined) ? offer.chosen : one.files;
+        box.disabled = one.running;
+        box.setAttribute("autocomplete", "off");
+        box.setAttribute("aria-describedby", said.id);
+        box.addEventListener("change", function () {
+            one.files = box.checked;
+        });
+        label.appendChild(box);
+        label.appendChild(el("span", "pg-text-2", offer.label));
+        row.appendChild(label);
+        row.appendChild(said);
+
+        return row;
+    }
+
     // What came of it, a line a step under the folded card: its record as a
     // link, why it was not done, what was found, and Undo.
     function results(one, given) {
@@ -286,7 +341,7 @@
         var list = el("ol", "pg-assistant-chain-steps");
 
         one.data.chain.steps.forEach(function (step) {
-            var line = lineOf(one, step, null, el("span", "", step.title), step.made_html || step.record_html, []);
+            var line = lineOf(one, step, null, el("span", "", step.title), step.made_html || step.record_html, [fileOf(step)].filter(Boolean));
 
             if (step.can_undo) {
                 var undo = el("button", "pg-assistant-card-undo", words.undo);
@@ -354,6 +409,9 @@
         });
         if (over && chain.applied + chain.steps.filter(function (step) { return step.state === "undone" || step.error; }).length > 0) {
             notes.push(results(one, drawn.given));
+        }
+        if (chain.files) {
+            notes.push(filesRow(one));
         }
         one.warnings.filter(function (text) {
             // Said on its step already.
@@ -461,6 +519,7 @@
             chain_id: one.data.chain.id,
             "do": what,
             position: position,
+            files: one.files,
             choices: Object.keys(set).filter(function (key) { return set[key]; }).map(function (key) {
                 return typeof set[key] === "string" ? key + "=" + set[key] : key;
             })

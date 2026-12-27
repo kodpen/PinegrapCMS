@@ -651,6 +651,7 @@
     "You may not make this change yourself.": "Bu değişikliği siz de yapamıyorsunuz.",
     "You may not move reservations of this event.": "Bu etkinliğin rezervasyonlarını taşıyamazsınız.",
     "You may not open its folder.": "Klasörünü açma yetkiniz yok.",
+    "You may not open this document.": "Bu belgeyi açma yetkiniz yok.",
     "You may not open this file, so it cannot be sent.": "Bu dosyayı açma yetkiniz yok, bu yüzden gönderilemez.",
     "You may not open this file.": "Bu dosyayı açma yetkiniz yok.",
     "You may not open {var:1}, so it stays where it is.": "{var:1} dosyasını açma yetkiniz yok, bu yüzden olduğu yerde kalıyor.",

@@ -246,12 +246,12 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 		return array('ok' => false, 'error' => $GLOBALS['fails'][$at]);
 	}
 
-	if (ws_order_document_is($type, $action)) {
-		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
-	}
-
 	if (isset($GLOBALS['kinds'][$type]['write'])) {
 		return $GLOBALS['kinds'][$type]['write']($record, $values, $action);
+	}
+
+	if (ws_order_document_is($type, $action)) {
+		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
 	}
 
 	$GLOBALS['did'][] = $at . ' ' . ($record['id'] ?? 'new') . ' ' . json_encode($values) . ($set ? ' +' . implode(',', $set) : '');
@@ -318,11 +318,15 @@ function ws_assist_tr_kinds() { return array(); }
 function ws_pf_now($field, $now, $was) { return $now; }
 function ws_pf_pair($field, $from, $to) { return array('from' => $from, 'to' => $to); }
 function ws_answer_tags_said($text) { return $text; }
-function ws_channel($id) { return ((int) $id > 0) ? array('id' => (int) $id) : null; }
-function ws_can_post_channel($viewer, $channel) { return true; }
+function ws_channel($id) { return ((int) $id > 0) ? array('id' => (int) $id) + ($GLOBALS['room'] ?? array()) : null; }
+function ws_can_post_channel($viewer, $channel) { return empty($GLOBALS['shut']); }
+function ws_channel_is_assistant_talk($channel) { return ($channel['kind'] ?? '') === 'assistant'; }
+function ws_channel_is_thread($channel) { return ($channel['kind'] ?? '') === 'thread'; }
+function ws_channel_is_guest($channel) { return ($channel['kind'] ?? '') === 'guest'; }
+function ws_guests_ready() { return false; }
 function ws_can_read_channel($viewer, $channel) { return true; }
 function ws_changes_map($viewer, $ids, $by = 'message_id') { return $GLOBALS['cards'] ? $GLOBALS['cards']($ids) : array(); }
-function ws_refs_resolve($viewer, $tokens) { return array(); }
+function ws_refs_resolve($viewer, $tokens) { return array_fill_keys($GLOBALS['known'] ?? array(), array('known' => true, 'meta' => '')); }
 function ws_render_inline($text, $refs) { return h($text); }
 function ws_plain_text($viewer, $text, $refs) { return $text; }
 function ws_time_label($at) { return 'now'; }

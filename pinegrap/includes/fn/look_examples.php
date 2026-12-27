@@ -827,7 +827,8 @@ function pg_look_examples_chain_card()
     );
 
     return array('sample' => lang('A sample: nothing is sent.')) + ws_change_chain_talk_card(array('id' => 1, 'state' => 'waiting', 'total' => 3, 'applied' => 0, 'next' => 1, 'asker' => '', 'proposer' => '',
-        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
+        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(),
+        'files' => array('label' => lang('Put the PDFs in this channel'), 'text' => lang('Every member of the channel will be able to open them.'), 'chosen' => false), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
 }
 
 /**

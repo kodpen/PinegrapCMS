@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_files.php');
 
 /**
  * Writes what the chain keeps of a step into its row, beside whatever else
@@ -436,9 +437,11 @@ function ws_change_chain_logged($step, $total, $end)
  *                           the one left out; a chain that moved on meanwhile
  *                           runs nothing
  * @param string[] $choices  what the person set for that step
+ * @param bool|null $files   whether the documents go into the channel, null
+ *                           to leave it as it was
  * @return array ok, error, warnings, chain (ws_change_chain_card())
  */
-function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = array())
+function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = array(), $files = null)
 {
     $chain_id = (int) $chain_id;
 
@@ -462,6 +465,10 @@ function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = 
     }
 
     try {
+        if ($files !== null) {
+            ws_change_chain_files_keep(ws_change_chain_read($chain_id, (int) $viewer['id'])[0], $files);
+        }
+
         $steps = ws_change_chain_read($chain_id, (int) $viewer['id']);
         $chain = ws_change_chain_state($steps);
         $step = $chain['step'];
@@ -508,6 +515,7 @@ function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = 
 
         if (($chain['state'] === 'done') && ($chain['applied'] > 0)) {
             ws_change_chain_told($viewer, $steps);
+            $result['warnings'] = array_merge($result['warnings'], ws_change_chain_files_post($viewer, $steps));
         }
 
         ws_message_touch($steps[0]['message_id']);
