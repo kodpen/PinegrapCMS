@@ -50,6 +50,7 @@ function pg_test_chain_names_tool($scene)
 function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { $GLOBALS['asked'][] = $field; return ''; }
 function ws_change_measures_unsaid($kind, $fields) { return ''; }
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
+take('ai_change_kinds', array('ws_ai_change_kinds_gate'));
 take('ai_chain', array('ws_ai_chain_steps', 'ws_ai_propose_chain'));
 $row = array('requested_by' => 1, 'channel_id' => 3);
 $tool = function ($chain) use ($row) { $state = array(); $said = ws_ai_propose_chain($row, $state, array('chain' => $chain)); return array($said, $state); };
