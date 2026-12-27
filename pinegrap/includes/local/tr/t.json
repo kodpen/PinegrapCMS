@@ -17371,7 +17371,7 @@
     "the routine's address": "rutinin adresi",
     "the routine's token": "rutinin belirteci",
     "the rows of submitted form ({var:1}) could not be saved": "gönderilen formun ({var:1}) satırları kaydedilemedi",
-    "the run stopped at its ceiling of tokens first": "çalışma önce token tavanında durdu",
+    "the run stopped at its ceiling first": "çalışma önce sınırına ulaşıp durdu",
     "the sales agreement and the terms of use": "satış sözleşmesi ve kullanım şartlarını",
     "the same as now": "şimdikiyle aynı",
     "the same name twice": "aynı ad iki kez",

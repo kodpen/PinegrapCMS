@@ -20,7 +20,7 @@ description: The Site keeper's permission at the gate of its jobs (site_keeper_g
 - One line for each reason a job: "Not done: outside the permission" with the names that lack (areas, kinds, changes; never a record), "Not done: the site's settings", or "Not done: words from outside were read" for publishing, which no permission lets through then (`outside_words.php`). Kind `not_done`, `ws_keeper_not_done()`.
 
 ## Which tools is a keeper not given?
-- `ws_keeper_tools_not()`, each with its reason: `ask_question`, `load_tools`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory.
+- `ws_keeper_tools_not()`, each with its reason: `ask_question`, `read_memory`, `note_for_next_time`, `search_messages`, `list_mail`, `read_mail_conversation`; and `read_module` of the memory.
 - `test_site_keeper_gate_every_tool_is_held_or_not_given()` is red for a new tool of a job until it is placed: held by the gate, or here.
 - `ws_assist_tool_run()` asks `ws_keeper_call_refused()` once before any tool runs: a new check of a call as a whole goes in there.
 - A page's design (`assist_design.php`) is held by its own area `page_design`; no plan is offered it yet, as it takes the Designer role.

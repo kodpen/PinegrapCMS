@@ -324,7 +324,7 @@ function ws_keeper_report_names($keeper, $figures)
 }
 
 /**
- * The duties cut at their ceiling on more than half of their runs in the last
+ * The duties cut at their ceiling of tokens on more than half of their runs in the last
  * seven days, whatever the summary's own period.
  *
  * @param int $actor the keeper's number
@@ -336,7 +336,7 @@ function ws_keeper_cut_often($actor, $now)
     $out = array();
 
     // A title that holds these words has its quotes escaped in the log.
-    foreach ((array) db_items("SELECT node_id, COUNT(*) AS runs, SUM(CASE WHEN log LIKE '%\"why\":\"ceiling\"%' THEN 1 ELSE 0 END) AS cut, SUM(tokens_in + tokens_out) AS tokens
+    foreach ((array) db_items("SELECT node_id, COUNT(*) AS runs, SUM(CASE WHEN log LIKE '%\"why\":\"ceiling\"%' AND log NOT LIKE '%\"of\":\"records\"%' AND log NOT LIKE '%\"of\":\"calls\"%' THEN 1 ELSE 0 END) AS cut, SUM(tokens_in + tokens_out) AS tokens
         FROM ws_assist_jobs WHERE actor_id = '" . (int) $actor . "' AND trial = 0 AND finished_at >= '" . ((int) $now - 7 * 86400) . "' AND finished_at < '" . (int) $now . "' GROUP BY node_id") as $row) {
         if ((2 * (int) $row['cut'] > (int) $row['runs']) && (strpos((string) $row['node_id'], 'd_') === 0)) {
             $out[substr((string) $row['node_id'], 2)] = array('runs' => (int) $row['runs'], 'cut' => (int) $row['cut'], 'tokens' => (int) round((int) $row['tokens'] / (int) $row['runs']));

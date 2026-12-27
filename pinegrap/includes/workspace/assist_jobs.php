@@ -1892,7 +1892,11 @@ function ws_assist_start($row, $asker)
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
-    $memory = ws_assist_memory_given($row, $job, $asker);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $keeper = ws_keeper_job_is($job);
+    // A run of the Site keeper starts empty: its wake's brief below is all.
+    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = ws_assist_proposed_count((int) $job['id']);
@@ -1915,6 +1919,7 @@ function ws_assist_start($row, $asker)
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
+    $brief .= $keeper ? ws_keeper_wake_brief($job) : '';
     $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
