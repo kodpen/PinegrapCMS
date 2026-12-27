@@ -15576,6 +15576,10 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     pg_order_freed_return_log($order_id, $order_log_number);
 
+    // What its return paid of it is taken back in the accounting service.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+    pg_accounting_sync_exchange_changed($order_id);
+
     // ── Cancel the subscriptions the order started ─────────────────────
     // Before the payment is voided, so a slow payment service there cannot
     // keep the card from being let go. One that could not be cancelled (a
@@ -16521,6 +16525,10 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     }
 
     pg_order_restore_gift_cards($order_id, (string) $cancelled_order['order_number'], $cancelled_order['cancelled_at'] ?? 0);
+
+    // And sent there again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_exchange.php');
+    pg_accounting_sync_exchange_changed($order_id);
 
     $restored_commissions = pg_order_restore_commissions($order_id);
     $commission_line = pg_order_commission_restore_line(pg_order_log_number($cancelled_order), $restored_commissions['restored'], $restored_commissions['started']);
