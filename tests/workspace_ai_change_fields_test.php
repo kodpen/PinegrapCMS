@@ -63,6 +63,7 @@ function _ai_change_fields_load()
 		function ws_changes_input($changes) { S::$checks++; $fields = $changes[0]["fields"]; $ok = ($changes[0]["action"] !== "create") || !empty($fields["name"]);
 			return $ok ? array("ok" => true, "error" => "", "rows" => array(array("fields" => array()))) : array("ok" => false, "error" => "changes[0]: name is required", "rows" => array()); }
 		function ws_change_card_told() { return array(); }
+		function ws_change_told_to_others() { return false; }
 		function ws_change_fields_typed() { return array(); }
 		function ws_change_twins_told() { return ""; }
 		function ws_off_sale_told() { return array(); }

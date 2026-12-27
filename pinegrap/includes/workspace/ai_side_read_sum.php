@@ -128,11 +128,18 @@ function ws_side_read_sums_add($sums, $amounts, $status)
  */
 function ws_side_read_sums_told($lists, $text = 'ws_ai_money_text')
 {
-    $told = array();
+    $told = $before = array();
 
     foreach ($lists as $list) {
         $fields = array_slice(array_intersect_key((array) ($list['sums'] ?? array()), array_flip((array) ($list['sum_of'] ?? array()))), 0, WS_SIDE_READ_SUMS, true);
+        $rows = ($list['key'] ?? '') . '|' . ($list['from'] ?? 0);
         $texts = $not = array();
+
+        // The same sum of the same rows, read again in a second pass, is said once.
+        $fields = array_filter($fields, function ($field, $path) use ($before, $rows) {
+            return !isset($before[$rows][$path]) || ($before[$rows][$path] !== $field);
+        }, ARRAY_FILTER_USE_BOTH);
+        $before[$rows] = $fields + ($before[$rows] ?? array());
 
         foreach ($fields as $path => $field) {
             if (!empty($field['not'])) {

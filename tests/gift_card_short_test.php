@@ -165,6 +165,6 @@ function test_gift_card_short_amount_in_the_order_currency()
 	$print = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains("pg_order_money(\$row, (int) \$row['gift_card_short'])", $print, 'the printed order');
 
-	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains("pg_order_short_text(\$head_order, 'question')", $screen, 'the confirm text');
+	$question = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
+	pg_assert_contains("pg_order_short_text(\$order, 'question')", $question, 'the confirm text');
 }

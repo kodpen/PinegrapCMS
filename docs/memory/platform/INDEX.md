@@ -534,6 +534,7 @@
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-calendar-page.md: Page cache: a page with a calendar is kept at its own address (FC7, PR #21910), which condition its event page has to meet, when the copy ends, why ?view= and ?date= are drawn each time
 - page-cache-cart-forms.md: Add to Cart, back-in-stock and currency forms on a page of the page cache (PR #21797): which forms are marked, the small page "One more step" without scripts, form.submit() of the currency list
+- page-cache-classic-pages.md: Page cache on classic catalog, product, form, calendar and event pages and the comment form: the question in a layout, "Back" kept by the browser tab, what stays in the session
 - page-cache-consent-answer.md: A visitor who answered the cookie notice gets the kept page: one copy, drawn as unanswered; the head's line and pg_consent.js read the answer's cookie
 - page-cache-customer-posts.md: Which POST of a signed-in customer empties the page cache and which does not: the list of cart and checkout scripts, what a sale, a cancellation or a comment marks itself, the test a new script fails
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure

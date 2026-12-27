@@ -407,6 +407,7 @@
 - workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
 - xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
+- xero-late-retry.md: How the Xero driver finds what an earlier try made before it writes again (Idempotency-Key gone): credit note Reference mark, createdByMyApp, payments read from the document
 - xero-one-piece-item.md: A line Xero is sent as one instead of its quantity goes on a second untracked item of the product, code "<SKU> (pg-<id>-sum)": which lines, its code, its pairing, credit notes
 - xero-page-hunt.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean
 - xero-service-facts.md: What Xero asks of the accounting sync (2026-11): sign-in, tokens, scopes, app tiers, Custom Connections closing, limits, sale records, Idempotency-Key

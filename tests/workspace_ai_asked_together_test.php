@@ -28,6 +28,7 @@ function workspace_ai_asked_together_ran($scene)
 {
 	$ran = pg_test_change_chain('
 function ws_ai_propose_refusal() { return ""; }
+function ws_ai_answer_place($row) { return array("alone" => true); }
 function ws_change_item_show($type, $item, $most, $id) { return ws_change_show($type, $item["name"], is_array($item["to"]) ? implode(", ", $item["to"]) : $item["to"], $most); }
 function ws_task_whole_sent($viewer, $action, $record, $fields) { return array("error" => "", "fields" => $fields); }
 function ws_change_measures_unsaid($kind, $fields) { return ""; }

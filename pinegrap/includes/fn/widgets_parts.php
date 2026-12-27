@@ -181,8 +181,8 @@ function &pg_sw_main_loop_ref(&$node)
 }
 
 // Adds to the end of $tree's main loop each row block of $kind its row
-// does not place (pg_sw_default_loop_tail_parts()). Returns whether
-// anything was added.
+// does not place (pg_sw_default_loop_tail_parts()), in a row of its own
+// where the loop repeats table rows. Returns whether anything changed.
 function pg_sw_default_loop_tails(&$tree, $kind, $cfg)
 {
     $all = pg_sw_default_loop_tail_parts();
@@ -208,7 +208,68 @@ function pg_sw_default_loop_tails(&$tree, $kind, $cfg)
         }
         $added = true;
     }
+    if ($loop !== null) $added = pg_sw_loop_blocks_in_rows($loop, array_column($all[$kind], 0)) || $added;
     return $added;
+}
+
+// Puts each row block of $placing (lists of the tokens that place one) that
+// stands beside the table rows of the main loop $loop into a row of its own:
+// one cell over all columns, dropped when the block came out empty. A browser
+// and a mail client move a div out of a tbody, above the table. A part drawn
+// elsewhere on the page keeps its fences and its shape
+// (pg_sw_away_inject()). Returns whether anything changed.
+function pg_sw_loop_blocks_in_rows(&$loop, $placing)
+{
+    $children = (isset($loop['children']) && is_array($loop['children'])) ? array_values($loop['children']) : array();
+    $columns = 0;
+    foreach ($children as $child) {
+        if (!pg_sw_draws_table_row($child, false)) continue;
+        $n = 0;
+        foreach (isset($child['children']) && is_array($child['children']) ? $child['children'] : array() as $cell) {
+            $span = 1;
+            foreach (isset($cell['props']['_attrs']) && is_array($cell['props']['_attrs']) ? $cell['props']['_attrs'] : array() as $a) {
+                if (isset($a['name'], $a['value']) && strtolower((string)$a['name']) === 'colspan') $span = max(1, (int)$a['value']);
+            }
+            $n += $span;
+        }
+        $columns = max($columns, $n, 1);
+    }
+    if ($columns === 0) return false;
+    $changed = false;
+    foreach ($children as $i => $child) {
+        $type = isset($child['type']) ? $child['type'] : '';
+        if (($type !== 'semantic' && $type !== 'loop_area') || pg_sw_draws_table_row($child, true)) continue;
+        if ($i > 0 && isset($children[$i - 1]['props']['html']) && strpos((string)$children[$i - 1]['props']['html'], '<!--pg-wpart-s:') === 0) continue;
+        if (!pg_sw_placed($child, call_user_func_array('array_merge', $placing))) continue;
+        // The block's conditions go to the row, so a record without the block
+        // draws no empty row.
+        $when = array();
+        foreach (pg_sw_cond_names() as $name) {
+            foreach (array('_bindings', '_bindParams') as $kept) {
+                if (!isset($child['props'][$kept][$name])) continue;
+                $when[$kept][$name] = $child['props'][$kept][$name];
+                unset($child['props'][$kept][$name]);
+            }
+        }
+        $children[$i] = pg_sw_part_el('tr', 'pg-hide-if-empty', 'Row', $when, array(
+            pg_sw_part_el('td', '', 'Cell', $columns > 1 ? array('_attrs' => array(array('name' => 'colspan', 'value' => (string)$columns))) : array(), array($child)),
+        ));
+        $changed = true;
+    }
+    if ($changed) $loop['children'] = $children;
+    return $changed;
+}
+
+// Whether $node is a table row; with $lists also a list that repeats one.
+function pg_sw_draws_table_row($node, $lists)
+{
+    if (!is_array($node) || !isset($node['type'])) return false;
+    if ($node['type'] === 'semantic') return isset($node['props']['tag']) && strtolower((string)$node['props']['tag']) === 'tr';
+    if (!$lists || $node['type'] !== 'loop_area') return false;
+    foreach (isset($node['children']) && is_array($node['children']) ? $node['children'] : array() as $child) {
+        if (pg_sw_draws_table_row($child, true)) return true;
+    }
+    return false;
 }
 
 // $tree_json with every node that draws an old token of $kind given its
@@ -238,8 +299,9 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
         if (!pg_sw_placed($plain, $pair[0])) $due[] = $pair[1];
     }
     // A row block is due unless the whole tree places it (then the row
-    // itself is read below).
-    $loop_due = false;
+    // itself is read below). A layout with table rows is read too: one saved
+    // before may hold a block beside them (pg_sw_loop_blocks_in_rows()).
+    $loop_due = isset($loop_tails[$kind]) && stripos($tree_json, '"tag":"tr"') !== false;
     foreach (isset($loop_tails[$kind]) ? $loop_tails[$kind] : array() as $pair) {
         if (!pg_sw_placed($plain, $pair[0])) { $loop_due = true; break; }
     }

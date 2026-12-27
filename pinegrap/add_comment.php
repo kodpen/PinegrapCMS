@@ -19,6 +19,16 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
+// Sent from a kept page before the form had its token: the page is drawn
+// afresh with what was typed, and nothing is stored.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+$again = pg_form_values_again_comment($_POST, $_FILES);
+
+if ($again !== '') {
+    header('Location: ' . $again, true, 303);
+    exit();
+}
+
 validate_token_field();
 
 check_banned_ip_addresses('add comment');

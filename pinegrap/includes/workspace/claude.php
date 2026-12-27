@@ -2374,7 +2374,7 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship, invoice, edocument, waybill, unbill, return_inv, label): status (incomplete|complete|exported|cancelled), notes
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv, label, paid, credit): status (incomplete|complete|exported|cancelled), notes
           (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
@@ -2397,7 +2397,9 @@ Work through the queue:
           one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
-          the service may charge for it.
+          the service may charge for it. paid (records the payment it waits for)
+          and credit (what a cancelled order owes, as store credit) take no
+          field and mail by themselves: the site puts the amount on the card.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,

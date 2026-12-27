@@ -6,7 +6,7 @@ module: page_cache_event, page_cache
 
 ## When is a page with a calendar kept?
 - While `page_cache_forms` is on, at the page's own address without a query: this month, the coming events or the day, as its settings say. `?view=`, `?date=` and `?calendar_id=` are drawn each time, invented values too, so nobody can fill the cache with months.
-- Only when the events open on a designed page that finds its way back from the browser (`pg_page_cache_calendar_kept()`), or on no page. A calendar whose events open on a classic event page is drawn each time (`personal_calendar`): its copy would not tell the session the address that page prints. The classic calendar page is drawn each time too.
+- Only when the events open on a page that finds its way back from the browser (`pg_page_cache_event_page_finds_back()`): a designed one whose links can be marked, the classic event page, or no page. The classic calendar page is kept by the same rule.
 - "Back to Calendar" from there: `page-cache-event-address.md`.
 
 ## Whose page is the copy?

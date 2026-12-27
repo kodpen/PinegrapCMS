@@ -130,7 +130,8 @@ function ws_change_step_name($row, $kind, $form_id)
  * order. Kept for the request.
  *
  * @param int $form_id the form's page
- * @return array name ('' when the form is gone), fields: name => label, title
+ * @return array name ('' when the form is gone), fields: name => label, title,
+ *               contact (its answer is a contact value, contact_values.php)
  */
 function ws_change_form_known($form_id)
 {
@@ -142,16 +143,18 @@ function ws_change_form_known($form_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $out = array('name' => '', 'fields' => array());
 
     if (($form_id > 0) && (ws_ai_agenda_form_page($form_id) !== null)) {
         $out['name'] = ws_change_name_text(ws_ai_agenda_form_name($form_id));
 
-        foreach ((array) db_items("SELECT name, label, rss_field, office_use_only FROM form_fields
+        foreach ((array) db_items("SELECT name, label, type, contact_field, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . $form_id . "' AND name <> '' ORDER BY sort_order, id") as $field) {
             $out['fields'] += array((string) $field['name'] => array(
                 'label' => (string) $field['label'],
                 'title' => ((string) $field['rss_field'] === 'title') && ((int) $field['office_use_only'] === 0),
+                'contact' => ((string) ($field['type'] ?? '') === 'email address') || ws_contact_value_called($field['contact_field'] ?? '') || ws_contact_value_called($field['label']) || ws_contact_value_called($field['name']),
             ));
         }
     }

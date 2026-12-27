@@ -973,6 +973,8 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
     $refs = ws_refs_resolve($viewer, $tokens);
     $heard = function_exists('ws_voice_transcripts') ? ws_voice_transcripts($rows) : array();
     $mail = function_exists('ws_mail_items_map') ? ws_mail_items_map($rows) : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($viewer, $rows);
     $lines = array();
 
     foreach ($rows as $row) {
@@ -983,6 +985,10 @@ function ws_recap_transcript($viewer, $channel, $since_id, $limit, $chars)
             $text = ws_voice_with_transcript($text, $heard[(int) $row['file_id']], 400);
         } elseif (($text === '') && ((string) $row['file_name'] !== '')) {
             $text = '[file: ' . $row['file_name'] . ']';
+        }
+
+        if (isset($forwarded[(int) $row['id']])) {
+            $text = ws_recap_untag(ws_forward_told_beside($text, $forwarded[(int) $row['id']], 400));
         }
 
         $lines[] = '[' . date('d.m H:i', (int) $row['created_at']) . ' · ' . ws_recap_author($row, $viewer['id'], $mail) . ']'

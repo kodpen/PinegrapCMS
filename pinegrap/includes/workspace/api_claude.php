@@ -999,6 +999,9 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
             // person's own words; '' while there is none (yet).
             'transcript'          => ($message && ($body === (string) $message['body'])) ? ws_api_requests_transcript($message, $read) : '',
             'reply_to_transcript' => $parent ? ws_api_requests_transcript($parent, $read) : '',
+            // The messages it forwards, other people's words; [] for none.
+            'forwards'            => ($message && ($body === (string) $message['body'])) ? ws_api_message_forwards($message, $read['forwards']) : array(),
+            'reply_to_forwards'   => $parent ? ws_api_message_forwards($parent, $read['forwards']) : array(),
             // The files it carries: every file of the group of files sent
             // with it (ws_file_groups.php), else its own; [] for none.
             'files'               => ws_api_request_files($message, $read['groups'][(int) $row['message_id']] ?? array()),
@@ -1087,6 +1090,7 @@ function ws_api_claude_request_schema()
         'status'           => 'string',
         'channel'          => array('id' => 'integer', 'name' => 'string', 'kind' => 'string'),
         'message'          => array('id' => 'integer', 'text' => 'string', 'body' => 'string', 'reply_to_id' => 'integer?', 'reply_to_text' => 'string', 'transcript' => 'string', 'reply_to_transcript' => 'string',
+            'forwards' => array(ws_api_message_forward_schema()), 'reply_to_forwards' => array(ws_api_message_forward_schema()),
             'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string'))),
         'note'             => array('id' => 'integer', 'title' => 'string', 'body' => 'string'),
         'design'           => array('page_id' => 'integer', 'page_name' => 'string', 'node_id' => 'string', 'scope' => 'string', 'from_editor' => 'boolean'),
@@ -1360,8 +1364,9 @@ function ws_api_claude_record_line_schema()
 /**
  * The cards of an answer as the call that sent them is told
  * (ws_change_cards_fields_told()). A card is drawn for each reader by their
- * own rights; what stands on a record not every reader may open is not told
- * to Claude, who writes for all of them.
+ * own rights; Claude, who writes for all of them, is told no value of a
+ * contact field where others read the answer, and nothing of what stands on
+ * a record not every reader may open.
  *
  * @param array   $row  ws_ai_requests
  * @param array[] $rows ws_changes_input() rows
@@ -1372,7 +1377,7 @@ function ws_api_claude_cards_told($row, $rows)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
     $asker = ws_ai_asker($row);
-    $cards = ws_change_cards_fields_told($rows);
+    $cards = ws_change_cards_fields_told($rows, false, ws_change_told_to_others($row));
 
     foreach (array_values((array) $rows) as $index => $change) {
         if (!$asker || !ws_ai_change_told($asker, $change)) {
@@ -1470,7 +1475,18 @@ function ws_api_claude_record($params)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
     $read += ws_ai_record_order_told($read);
 
-    api_ok(ws_api_claude_record_present(ws_ai_record_noted($read, $type, $record_id, array())));
+    $read = ws_ai_record_noted($read, $type, $record_id, array());
+
+    // With somebody outside the team among the readers of the answer the
+    // contact values are named and not given (contact_values.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $given = ws_contact_values_read($row, 'read_record', $read);
+
+    foreach (array_keys(array_diff_key((array) ($read['fields'] ?? array()), (array) ($given['fields'] ?? array()))) as $name) {
+        $given['shortened'][$name] = trim(substr((string) ($given['note'] ?? ''), strlen((string) ($read['note'] ?? ''))));
+    }
+
+    api_ok(ws_api_claude_record_present($given));
 }
 
 function ws_api_claude_instructions($params)
@@ -1613,7 +1629,9 @@ function ws_api_claude_talk($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $read = ws_contact_values_read($row, 'read_talk', ws_talk_read_lines($asker, $channel, $params, $away));
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key($read, array('note' => 1)));
 }
 
 // What ws_api_claude_talk() returns.
@@ -1645,13 +1663,14 @@ function ws_api_claude_talk_card($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $params['handle']);
 
     if (!$card) {
         api_fail_not_found(lang('Card'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + $card);
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key(ws_contact_values_read($row, 'read_card', $card), array('note' => 1)));
 }
 
 // What ws_api_claude_talk_card() returns.
@@ -3390,6 +3409,9 @@ function ws_api_channel_context($params)
         return isset($heard[(int) $row['file_id']]) ? ws_voice_transcript_clean($heard[(int) $row['file_id']]) : null;
     };
 
+    // The copies the forwards among them carry.
+    $forwards = ws_api_message_forwards_map($viewer, array_column(array_merge($rows, $decided, $about ? array($about) : array()), 'id'));
+
     $author = function ($row) {
         if ($row['sender_kind'] === 'user') {
             return ws_person_name($row['sender_id']);
@@ -3403,7 +3425,7 @@ function ws_api_channel_context($params)
         return in_array($row['sender_kind'], array('guest', 'mail'), true) ? ws_ai_author($row, null, false) : '';
     };
 
-    $thread = $parent ? ws_api_context_thread_present($parent, $about, $about ? $author($about) : '', $about ? ws_plain_text($viewer, $about['body'], $refs) : '', $about ? $transcript($about) : null, $about ? ws_api_request_files($about) : array()) : null;
+    $thread = $parent ? ws_api_context_thread_present($parent, $about, $about ? $author($about) : '', $about ? ws_plain_text($viewer, $about['body'], $refs) : '', $about ? $transcript($about) : null, $about ? ws_api_request_files($about) : array(), $about ? ws_api_message_forwards($about, $forwards) : array()) : null;
 
     $messages = array();
 
@@ -3425,6 +3447,7 @@ function ws_api_channel_context($params)
             // Every file of its send, as a request's message.files: a file
             // shared before the request is read from here.
             'files'       => ws_api_request_files($row),
+            'forwards'    => ws_api_message_forwards($row, $forwards),
             'task_id'     => ((int) $row['task_id'] > 0) ? (int) $row['task_id'] : null,
             'created_at'  => api_time($row['created_at']),
         );
@@ -3438,6 +3461,7 @@ function ws_api_channel_context($params)
             'kind'       => (string) $row['kind'],
             'author'     => $author($row),
             'text'       => ws_plain_text($viewer, $row['body'], $refs),
+            'forwards'   => ws_api_message_forwards($row, $forwards),
             'created_at' => api_time($row['created_at']),
         );
     }
@@ -3530,9 +3554,10 @@ function ws_api_channel_context_tasks($tasks_read, $load)
  * @param string      $text       its words as the reader reads them
  * @param string|null $transcript its recording's machine transcript, null for none
  * @param array[]     $files      ws_api_request_files() of that message
+ * @param array[]     $forwards   ws_api_message_forwards() of that message
  * @return array
  */
-function ws_api_context_thread_present($parent, $about, $author, $text, $transcript = null, $files = array())
+function ws_api_context_thread_present($parent, $about, $author, $text, $transcript = null, $files = array(), $forwards = array())
 {
     return array(
         'channel' => array(
@@ -3548,6 +3573,7 @@ function ws_api_context_thread_present($parent, $about, $author, $text, $transcr
             'text'        => (string) $text,
             'transcript'  => ($transcript !== null) ? (string) $transcript : null,
             'files'       => array_values((array) $files),
+            'forwards'    => array_values((array) $forwards),
             'task_id'     => ((int) $about['task_id'] > 0) ? (int) $about['task_id'] : null,
             'created_at'  => api_time($about['created_at']),
         ) : null,
@@ -3561,8 +3587,8 @@ function ws_api_channel_context_schema()
         'channel'    => array('id' => 'integer', 'name' => 'string', 'kind' => 'string', 'topic' => 'string', 'summary' => 'string'),
         'left_out'   => array('string'),
         'thread'     => 'WorkspaceContextThread?',
-        'decisions'  => array(array('id' => 'integer', 'kind' => 'string', 'author' => 'string', 'text' => 'string', 'created_at' => 'datetime')),
-        'messages'   => array(array('id' => 'integer', 'parent_id' => 'integer?', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'outside' => 'boolean', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'task_id' => 'integer?', 'created_at' => 'datetime')),
+        'decisions'  => array(array('id' => 'integer', 'kind' => 'string', 'author' => 'string', 'text' => 'string', 'forwards' => array(ws_api_message_forward_schema()), 'created_at' => 'datetime')),
+        'messages'   => array(array('id' => 'integer', 'parent_id' => 'integer?', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'outside' => 'boolean', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'forwards' => array(ws_api_message_forward_schema()), 'task_id' => 'integer?', 'created_at' => 'datetime')),
         'open_tasks' => array(array('id' => 'integer', 'number' => 'string', 'title' => 'string', 'status' => 'string', 'due_date' => 'date?', 'assignees' => array(array('user_id' => 'integer', 'name' => 'string')))),
     );
 }
@@ -3579,5 +3605,5 @@ function ws_api_context_thread_schema()
 
 function ws_api_context_message_schema()
 {
-    return array('id' => 'integer', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'task_id' => 'integer?', 'created_at' => 'datetime');
+    return array('id' => 'integer', 'kind' => 'string', 'sender_kind' => 'string', 'author' => 'string', 'text' => 'string', 'transcript' => 'string?', 'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string')), 'forwards' => array(ws_api_message_forward_schema()), 'task_id' => 'integer?', 'created_at' => 'datetime');
 }

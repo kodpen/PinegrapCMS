@@ -1,0 +1,389 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the money of an order as actions of the order kind, beside its
+ * documents (change_order_documents.php): the payment it waits for recorded
+ * ("paid"), and the refund of a cancelled order given as store credit
+ * ("credit"). Each runs the order screen's own write, asks for the right that
+ * screen asks, the shop's, and writes only the amount its card showed: it is
+ * worked out again under the lock of that write.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * What an action would do to an order as it stands. Pure but for the texts.
+ *
+ * @param string $action one of ws_order_money_actions()
+ * @param array  $order  orders row
+ * @param array  $facts  ws_order_money_facts()
+ * @param array  $values the change's fields: amount, part, credit
+ * @return array why, key, run, made as ws_order_document_plan()
+ */
+function ws_order_money_plan($action, $order, $facts, $values)
+{
+    $no = function ($why, $key = '') use ($order) {
+        return array('why' => (string) $why, 'key' => $key, 'run' => '', 'made' => ($key === 'already') ? array('type' => 'order', 'id' => (int) $order['id']) : null);
+    };
+    $yes = array('why' => '', 'key' => '', 'run' => (string) $action, 'made' => null);
+    $status = (string) $order['status'];
+
+    if ($action === 'paid') {
+        $awaited = $facts['awaited'];
+        $part = (string) ($values['part'] ?? '');
+
+        if ($status === 'incomplete') {
+            return $no(lang('This order was never placed, so a payment cannot be recorded on it.'));
+        }
+
+        if (((int) ($order['paid_at'] ?? 0) > 0) && ($status !== 'cancelled') && (($awaited === null) || ($part === 'payment'))) {
+            return $no(lang('This order is marked as paid already.'), 'already');
+        }
+
+        if ($awaited === null) {
+            return $no(lang('This order is not awaiting payment.'));
+        }
+
+        if (($part !== '') && ($part !== $awaited['part'])) {
+            return $no(pg_order_payment_shown_text());
+        }
+
+        if (isset($values['amount']) && ((int) $values['amount'] !== $awaited['amount'])) {
+            return $no(ws_order_money_moved_text($order, $awaited['amount']));
+        }
+
+        return ($status === 'cancelled') ? $no(lang('This order was cancelled, so a payment cannot be recorded on it.'), 'order_cancelled') : $yes;
+    }
+
+    $refund = (string) ($order['refund_status'] ?? '');
+
+    if ($status === 'cancelled') {
+        if (($refund === 'refunded') && $facts['given']) {
+            return $no(lang('The refund of this order was given as store credit already.'), 'already');
+        }
+
+        if (!in_array($refund, array('manual_required', 'failed', 'pending'), true)) {
+            return $no(lang('This order is not waiting for a refund.'));
+        }
+    }
+
+    if ($facts['held'] !== '') {
+        return $no($facts['held']);
+    }
+
+    if (!$facts['account']) {
+        return $no(lang('This order has no customer account to give store credit to.'));
+    }
+
+    if (($status === 'incomplete') || ($facts['owed'] <= 0)) {
+        return $no(lang('This order is not waiting for a refund.'));
+    }
+
+    $moved = isset($values['amount']) ? pg_order_refund_shown_refusal($order, $facts['owed'], (int) $values['amount']) : '';
+
+    if ($moved !== '') {
+        return $no($moved);
+    }
+
+    if ($facts['elsewhere'] !== '') {
+        return $no($facts['elsewhere'] . ' ' . lang('Nothing was given. Give it on the order\'s own screen, which asks you to confirm.'));
+    }
+
+    if ($facts['credit'] === null) {
+        return $no(pg_credit_refund_rate_error());
+    }
+
+    if (isset($values['credit']) && ((int) $values['credit'] !== $facts['credit'])) {
+        return $no(lang(array('string' => 'The store credit for this refund is {var:1} now, not the amount of this change, so nothing was given. Propose it again for the new amount.', 'vars' => array(ws_money_out($facts['credit'])))));
+    }
+
+    return ($status === 'cancelled') ? $yes : $no(lang('Only the refund of a cancelled order is given as store credit.'), 'order_open');
+}
+
+/**
+ * Why a payment is not recorded: the order waits for another amount than the
+ * change holds.
+ *
+ * @param array $order
+ * @param int   $amount what it waits for now, in minor units
+ * @return string
+ */
+function ws_order_money_moved_text($order, $amount)
+{
+    return lang(array('string' => 'This order waits for {var:1} now, not the amount of this change, so nothing was recorded. Propose it again for the new amount.', 'vars' => array(ws_order_money_out($order, $amount))));
+}
+
+/**
+ * The payment an order waits for, as Payment Received records it; null for
+ * none. A cancelled order is read as it would be once it is restored.
+ *
+ * @param array $order orders row
+ * @return array|null part (payment or gift_card_short), amount
+ */
+function ws_order_money_awaited($order)
+{
+    if ((string) $order['status'] === 'cancelled') {
+        $order['status'] = 'complete';
+    }
+
+    $part = pg_order_record_payment_plan($order);
+
+    if ($part === '') {
+        return null;
+    }
+
+    $order['received'] = pg_order_erp_received((int) $order['id']);
+    $order['returned'] = pg_order_erp_returned((int) $order['id']);
+
+    return array('part' => $part, 'amount' => ($part === 'gift_card_short') ? (int) $order['gift_card_short'] : pg_order_cod_remainder(array('gift_card_short' => 0) + $order));
+}
+
+/**
+ * What ws_order_money_plan() asks beside the order's row.
+ *
+ * @param string $action
+ * @param array  $order orders row
+ * @return array awaited for "paid"; for "credit" owed and credit (minor
+ *               units, credit null without a known rate), account, given,
+ *               held (a refund nobody knows the end of), elsewhere (money
+ *               that pays another invoice)
+ */
+function ws_order_money_facts($action, $order)
+{
+    if ($action === 'paid') {
+        return array('awaited' => ws_order_money_awaited($order));
+    }
+
+    $id = (int) $order['id'];
+    $owed = pg_order_cancel_refund_owed($order);
+    $attempt = pg_refund_attempt_open($id);
+    $elsewhere = pg_refund_elsewhere($id, (int) $owed['payment']);
+
+    return array(
+        'owed'      => (int) $owed['total'],
+        'credit'    => pg_credit_refund_card_base((int) $owed['total'], (int) $owed['payment'], pg_credit_refund_bonus(), pg_order_card_rate_for($id), pg_order_money_step($id)),
+        'account'   => pg_credit_refund_possible(pg_order_rights_user_id($order)),
+        'given'     => pg_credit_refund_card_id((string) ($order['refund_reference'] ?? '')) > 0,
+        'held'      => ($attempt !== null) ? pg_refund_attempt_held_text($order, $attempt) : '',
+        'elsewhere' => pg_refund_elsewhere_asks($elsewhere, null) ? pg_refund_elsewhere_text($elsewhere) : '',
+    );
+}
+
+/**
+ * The files of the money functions that no request loads by itself.
+ *
+ * @return void
+ */
+function ws_order_money_load()
+{
+    foreach (array('order_return_paid', 'order_refund_processed', 'order_refund_attempts', 'refund_money_elsewhere', 'order_paid_mail', 'order_mail_address') as $file) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php');
+    }
+}
+
+/**
+ * ws_order_money_plan() of an order as it is now.
+ *
+ * @param string $action
+ * @param int    $order_id
+ * @param array  $values
+ * @return array why, key, run, made; state (null for no such order), facts
+ */
+function ws_order_money_read($action, $order_id, $values)
+{
+    ws_order_money_load();
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    if (!is_array($order)) {
+        return array('why' => lang('Order not found.'), 'key' => '', 'run' => '', 'made' => null, 'state' => null, 'facts' => array());
+    }
+
+    $facts = ws_order_money_facts($action, $order);
+
+    return ws_order_money_plan($action, $order, $facts, $values) + array('state' => array('order' => $order), 'facts' => $facts);
+}
+
+/**
+ * The amounts of an action, and the payment it records, kept with it as they
+ * are now: what its card shows and its press compares. What was given stays.
+ *
+ * @param string  $action
+ * @param array   $record
+ * @param array[] $list field rows: name, from, to
+ * @return array[]
+ */
+function ws_order_money_fill($action, $record, $list)
+{
+    $facts = ws_order_money_read($action, (int) $record['id'], array())['facts'];
+    $now = ($action === 'paid') ? (array) ($facts['awaited'] ?? array()) : array('amount' => $facts['owed'] ?? null, 'credit' => $facts['credit'] ?? null);
+
+    foreach (array_keys(ws_order_money_fields_of($action)) as $name) {
+        if (isset($now[$name]) && !in_array($name, array_column($list, 'name'), true)) {
+            $list[] = array('name' => $name, 'from' => null, 'to' => $now[$name]);
+        }
+    }
+
+    return $list;
+}
+
+/**
+ * Whether the write of an action mails the customer.
+ *
+ * @param string $action
+ * @param array  $order  orders row
+ * @return bool
+ */
+function ws_order_money_mails($action, $order)
+{
+    ws_order_money_load();
+
+    if ($action === 'paid') {
+        $awaited = ws_order_money_awaited($order);
+
+        return ($awaited !== null) && (pg_order_paid_mail_notice($order, $awaited['part']) === 'email');
+    }
+
+    return (pg_order_mail_address((int) $order['id']) !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+}
+
+/**
+ * What a person has to know before the press: which payment is recorded or
+ * what the customer gets, that no other money moves, the mail that goes, and
+ * what takes it back.
+ *
+ * @param string $action
+ * @param array  $read   ws_order_money_read()
+ * @return string '' when nothing would be written
+ */
+function ws_order_money_warning($action, $read)
+{
+    $order = $read['state']['order'];
+
+    if (($read['run'] === '') && !in_array($read['key'], array('order_open', 'order_cancelled'), true)) {
+        return '';
+    }
+
+    $mail = ws_order_money_mails($action, $order);
+
+    if ($action === 'paid') {
+        return pg_order_payment_question($order) . ($mail ? ' ' . lang('The buyer is told by e-mail.') : '')
+            . ' ' . ws_order_document_way_back($action);
+    }
+
+    return lang('The customer\'s account gets the store credit in place of the money, and nothing goes back the way it was paid.')
+        . ($mail ? ' ' . lang('The customer is told of it by e-mail.') : '')
+        . (($read['key'] === 'order_open') ? ' ' . lang('Where the cancellation sends the money back by itself, no store credit is given.') : '')
+        . ' ' . ws_order_document_way_back($action);
+}
+
+/**
+ * Writes an action through the order screen's own function.
+ *
+ * @param array  $viewer
+ * @param string $action
+ * @param int    $order_id
+ * @param array  $values  the amounts its card showed
+ * @return array ok, error, made (null: it makes no record), told
+ */
+function ws_order_money_write($viewer, $action, $order_id, $values)
+{
+    ws_order_money_load();
+
+    // No amount was shown, so none is written.
+    if (!isset($values['amount']) || (($action === 'paid') && !isset($values['part'])) || (($action === 'credit') && !isset($values['credit']))) {
+        return array('ok' => false, 'error' => lang('Invalid request.'));
+    }
+
+    return ($action === 'paid') ? ws_order_paid_write($viewer, $order_id, $values) : ws_order_credit_write($viewer, $order_id, $values);
+}
+
+/**
+ * Records the payment an order waits for. The order is read again under the
+ * lock pg_order_record_payment() writes under, so the amount compared is the
+ * amount recorded.
+ *
+ * @param array $viewer
+ * @param int   $order_id
+ * @param array $values
+ * @return array ok, error, made, told
+ */
+function ws_order_paid_write($viewer, $order_id, $values)
+{
+    if (!pg_order_cancel_lock($order_id)) {
+        return array('ok' => false, 'error' => pg_order_cancel_busy_message());
+    }
+
+    try {
+        $why = ws_order_money_read('paid', $order_id, $values)['why'];
+
+        if (($why === '') && !pg_order_record_payment((int) $order_id, (int) $viewer['id'], (string) $values['part'])) {
+            $why = lang('This order is not awaiting payment.');
+        }
+    } finally {
+        pg_order_cancel_unlock($order_id);
+    }
+
+    return ($why !== '') ? array('ok' => false, 'error' => $why) : array('ok' => true, 'error' => '', 'made' => null, 'told' => array(lang('Payment recorded.')));
+}
+
+/**
+ * Gives the refund of a cancelled order as store credit. The amount goes
+ * with it, and pg_credit_refund_cancelled_order() compares it again under the
+ * lock every refund of the order takes.
+ *
+ * @param array $viewer
+ * @param int   $order_id
+ * @param array $values
+ * @return array ok, error, made, told
+ */
+function ws_order_credit_write($viewer, $order_id, $values)
+{
+    $read = ws_order_money_read('credit', $order_id, $values);
+    $done = ($read['why'] === '') ? pg_credit_refund_cancelled_order((int) $order_id, (int) $viewer['id'], (int) $values['amount']) : array('ok' => false, 'error' => $read['why']);
+
+    if (empty($done['ok'])) {
+        return array('ok' => false, 'error' => (string) $done['error']);
+    }
+
+    $vars = array(pg_return_money_text($done['amount'], $read['state']['order']), pg_return_money_text($done['credit']));
+    $told = array($done['mailed']
+        ? lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}. The customer was told by e-mail.', 'vars' => $vars))
+        : lang(array('string' => 'The refund of {var:1} was given as store credit of {var:2}, but the e-mail to the customer could not be sent.', 'vars' => $vars)));
+
+    // Store credit whose receipt is not tied to the order is still on the
+    // customer's account; whoever sees the documents card is told.
+    if (defined('ERP_ENABLED') && ERP_ENABLED && !empty($viewer['erp'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+        $told = array_values(array_filter(array($told[0], erp_order_credit_message((int) $order_id)), 'strlen'));
+    }
+
+    return array('ok' => true, 'error' => '', 'made' => null, 'told' => $told);
+}
+
+/**
+ * The rows of what an order takes now for its money.
+ *
+ * @param int $order_id
+ * @return array[] as the documents of ws_change_order_now()
+ */
+function ws_order_money_now($order_id)
+{
+    $out = array();
+
+    foreach (ws_order_money_actions() as $action) {
+        $read = ws_order_money_read($action, $order_id, array());
+        $out[] = array('step' => $action, 'label' => ws_order_document_labels()[$action], 'state' => ($read['key'] === 'already') ? 'done' : (($read['run'] !== '') ? 'ready' : 'unavailable'))
+            + (($read['run'] !== '') ? array('propose' => $action) : array('why_not' => ($action === 'credit') && ($read['key'] === '') && ($read['facts']['elsewhere'] !== '') ? lang('Part of the money pays another invoice, so it is given on the order\'s own screen.') : $read['why']));
+    }
+
+    return $out;
+}

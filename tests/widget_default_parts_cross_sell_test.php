@@ -209,7 +209,7 @@ function test_widget_parts_cross_sell_editor_twin()
 	};
 	$src = $cut("\n    var SD_COND_NAMES = ", ";\n") . $cut("\n    var SW_DEFAULT_PARTS = {", "\n    };\n") . $cut("\n    var SW_DEFAULT_LOOP_TAILS = {", "\n    };\n");
 	foreach (array('_sdDefaultParts', '_sdPartTokenOf', '_sdPartHost', '_sdPartEl', '_sdPartWhen', '_sdPartCatalogCrumbs', '_sdPartCatalogBreadcrumb',
-		'_sdPartCatalogCrossSell', '_sdDefaultLoopTails', '_sdMainLoop', '_sdPartPlaced', '_sdListIsSourced', '_sdPartOrderItemForm', '_sdPartOrderItemGiftCard') as $fn) {
+		'_sdPartCatalogCrossSell', '_sdDefaultLoopTails', '_sdLoopBlocksInRows', '_sdMainLoop', '_sdPartPlaced', '_sdListIsSourced', '_sdPartOrderItemForm', '_sdPartOrderItemGiftCard') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$trees = array(

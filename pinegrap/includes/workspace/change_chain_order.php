@@ -78,6 +78,9 @@ function ws_change_order_now($asker, $order_id, $scopes)
         $rows = array_merge($rows, ws_order_parasut_now((int) $order_id));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money.php');
+    $rows = array_merge($rows, ws_order_money_now((int) $order_id));
+
     $out += $rows ? array('documents' => $rows) : array();
 
     if (empty($asker['erp']) || !in_array('erp:read', (array) $scopes, true) || !defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {

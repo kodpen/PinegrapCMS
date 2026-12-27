@@ -270,7 +270,8 @@ function ws_assist_claude_brief($row, $as = null, $rules = false)
     // where the site sends that kind out.
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
         $item = ws_assist_request_item($row);
-        $fields = $item ? ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');

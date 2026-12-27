@@ -59529,7 +59529,7 @@ const StyleDesigner = (function () {
 
     // Adds to the end of the main loop of `tree` each row block of `kind`
     // its row does not place (pg_sw_default_loop_tails()). Returns whether
-    // anything was added. `parts`: the page's part nodes of this widget
+    // anything changed. `parts`: the page's part nodes of this widget
     // (_sdPagePartsOf()); a block one of them places is placed, as the
     // server hands them to the widget before it gives the default parts.
     function _sdDefaultLoopTails(tree, kind, cfg, parts) {
@@ -59554,7 +59554,48 @@ const StyleDesigner = (function () {
             host.children = (host.children || []).concat(t[1](cfg || null));
             added = true;
         });
+        if (loop && _sdLoopBlocksInRows(loop, tails)) added = true;
         return added;
+    }
+
+    // Puts each row block of `tails` that stands beside the table rows of
+    // the main loop into a row of its own, one cell over all columns
+    // (pg_sw_loop_blocks_in_rows()). Returns whether anything changed.
+    function _sdLoopBlocksInRows(loop, tails) {
+        var isRow = function (n) { return !!n && n.type === 'semantic' && String((n.props || {}).tag || '').toLowerCase() === 'tr'; };
+        var drawsRow = function (n) { return isRow(n) || (!!n && n.type === 'loop_area' && (n.children || []).some(drawsRow)); };
+        var columns = 0;
+        (loop.children || []).filter(isRow).forEach(function (tr) {
+            var n = 0;
+            (tr.children || []).forEach(function (cell) {
+                var span = 1;
+                (((cell || {}).props || {})._attrs || []).forEach(function (a) {
+                    if (a && String(a.name).toLowerCase() === 'colspan') span = Math.max(1, parseInt(a.value, 10) || 1);
+                });
+                n += span;
+            });
+            columns = Math.max(columns, n, 1);
+        });
+        if (!columns) return false;
+        var tokens = [].concat.apply([], tails.map(function (t) { return t[0]; }));
+        var changed = false;
+        loop.children = loop.children.map(function (child) {
+            if (!child || (child.type !== 'semantic' && child.type !== 'loop_area') || drawsRow(child) || !_sdPartPlaced(child, tokens)) return child;
+            changed = true;
+            var when = {};
+            SD_COND_NAMES.forEach(function (name) {
+                ['_bindings', '_bindParams'].forEach(function (kept) {
+                    var from = (child.props || {})[kept];
+                    if (!from || from[name] === undefined) return;
+                    (when[kept] = when[kept] || {})[name] = from[name];
+                    delete from[name];
+                });
+            });
+            return _sdPartEl('tr', 'pg-hide-if-empty', _sdT('Row'), when, [
+                _sdPartEl('td', '', _sdT('Cell'), columns > 1 ? { _attrs: [{ name: 'colspan', value: String(columns) }] } : {}, [child])
+            ]);
+        });
+        return changed;
     }
 
     // The products bought together (pg_sw_part_catalog_cross_sell()): a box
