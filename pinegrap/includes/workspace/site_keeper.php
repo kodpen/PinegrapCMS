@@ -20,6 +20,16 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Whether a site can have a keeper at all. Off until its set-up screen is
+ * there: no row is drawn and none can be set up. data/config.php names true
+ * for a test server. The step that turns it on adds the row pgset-ws-keeper
+ * to the search of the settings (includes/settings/registry.php).
+ */
+if (!defined('WS_SITE_KEEPER_OPEN')) {
+    define('WS_SITE_KEEPER_OPEN', false);
+}
+
+/**
  * Whether the table is there: between the new files and the upgrade it is not.
  *
  * @return bool
@@ -37,7 +47,7 @@ function ws_site_keeper_ready()
  */
 function ws_site_keeper_offered()
 {
-    return ws_ai_license_problem() === '';
+    return WS_SITE_KEEPER_OPEN && (ws_ai_license_problem() === '');
 }
 
 /**

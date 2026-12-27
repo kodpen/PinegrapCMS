@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - the Site keeper's record in the external API and MCP, read
+ * Workspace - the Site keeper's record in the external API, read
  * only (site_keeper.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -38,6 +38,8 @@ function ws_site_keeper_api_routes()
             'description' => 'The one assistant that is given the site\'s daily duties: offered (whether this site can have one now), state (none, set_up, paused or ended), its assistant, share (the part of the day\'s allowance it may use, in percent) and when it was set up, allowed and ended. Every field but offered and state is null while state is none.',
             'details'     => 'For an administrator\'s own application or connection; an assistant\'s key is refused. A site has one keeper; ended is the last one it had. What the keeper is allowed and whom it reports to are not in the answer.',
             'params'      => array(),
+            // No tool of an assistant until a site can have a keeper.
+            'mcp'         => false,
         ),
     );
 }

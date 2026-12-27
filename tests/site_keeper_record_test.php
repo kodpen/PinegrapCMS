@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/php_run.php');
@@ -33,15 +34,16 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * $offered, $ready and $now are what the site answers.
  *
  * @param string $script fills $out
+ * @param bool   $open   WS_SITE_KEEPER_OPEN
  * @return mixed $out, null where PHP cannot be started again
  */
-function site_keeper_test_run($script)
+function site_keeper_test_run($script, $open = true)
 {
 	if (!extension_loaded('pdo_sqlite')) {
 		return null;
 	}
 
-	$ran = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
+	$ran = pg_test_php_run(($open ? 'define("WS_SITE_KEEPER_OPEN", true);' : '') . 'define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 class db { public static $con = null; public static $hit = 0; }
 $offered = true; $ready = true; $log = array(); $before_insert = null;
 $admin = array('id' => 1, 'role' => 0, 'member' => true); $manager = array('id' => 2, 'role' => 2, 'member' => true); $member = array('id' => 3, 'role' => 3, 'member' => true);
@@ -179,6 +181,37 @@ function test_site_keeper_refuses_what_may_not_be()
 	pg_assert_same('set_up', $out['kept'], 'where it is no longer offered the record stays');
 	pg_assert_same(true, $out['admin'], 'and an administrator can still end it');
 	pg_assert_same(array(null, false), $out['old'], 'before the upgrade there is none');
+}
+
+// Before the set-up screen is there it is offered nowhere: none can be set
+// up, no row is drawn, and no assistant has a tool that speaks of it.
+function test_site_keeper_is_shut_until_it_is_opened()
+{
+	$out = site_keeper_test_run('$out = array(ws_site_keeper_offered(), ws_site_keeper_create($admin, "ai", 1000)["ok"], rows());', false);
+
+	if ($out !== null) {
+		pg_assert_same(array(false, false, 0), $out);
+	}
+
+	pg_assert_same(false, WS_SITE_KEEPER_OPEN);
+	pg_assert_same(null, ws_site_keeper_part(array('id' => 1, 'role' => 0, 'member' => true)));
+
+	foreach (ws_site_keeper_api_routes() as $route) {
+		pg_assert_same(false, $route['mcp'] ?? true, $route['id']);
+	}
+}
+
+// One calm sentence either way; the contact page only where it is not offered.
+function test_site_keeper_card_says_one_sentence()
+{
+	$here = ws_site_keeper_card_html(true);
+	$elsewhere = ws_site_keeper_card_html(false);
+
+	pg_assert_same(array(0, 1), array(substr_count($here, '<a '), substr_count($elsewhere, '<a href="https://www.kodpen.com/iletisim"')));
+
+	foreach (array($here, $elsewhere) as $html) {
+		pg_assert_same(0, preg_match('/bi-lock|alert|pg-tone-|<button|<input|licen[cs]e/i', $html));
+	}
 }
 
 // Whether it is offered is asked in one place: no other file of the keeper
