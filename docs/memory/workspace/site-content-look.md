@@ -7,7 +7,6 @@ module: site_content
 ## What happens when an assistant writes on a subject the site already has?
 - In a window (`draft_post`): the first call is not run and answers `already` with the old article's title, address and language. It is written when the person says so (`anyway` true); the result and the draft's card ("Already on the site", a link) name the old one too.
 - `find_post_homes` takes `about`, the subject, and answers `already` before anything is written.
-- `propose_change` of a new record in a form whose records a page shows: held once a request, then the same call goes on, as its card asks the person anyway.
 - `POST /workspace/post-drafts` (Claude, an application): the draft is written as before and the answer has `similar_content` (title, url, language, what_to_do), null when there is none; a dry run too. A caller that worked keeps working.
 - The flow box "Write a post": written as its settings say, live included, and the box's sentence names the old article. Nobody is there to ask.
 - One request is stopped once: where the site's content rules held it (`content_rules_at` of 0 or more), the look only tells.
@@ -21,6 +20,7 @@ module: site_content
 
 ## What is not held?
 - `POST /forms/{id}/submissions`: importers write there; the `blog-post` skill of the MCP server tells the look instead.
+- `propose_change` of a new form record (kind `form`, create): nothing is written until the person applies its card.
 - A new page made in the page design tools: its content may be anything (a price list, a contact page) and it stays a proposal a designer applies.
 - "Save as a draft post" on a document's card: the person pressed it.
 

@@ -1008,9 +1008,6 @@ function ws_ai_posts_read($caller, $home, $count)
  */
 function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
-    unset($state['content_look_near']);
-
     if (!ws_ai_posts_offered($row, $asker)) {
         return array('error' => 'Posts cannot be read or written here.');
     }
@@ -1036,9 +1033,6 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
                 return (strpos((string) $key, '__') !== 0) && !in_array($key, array('ids', 'template', 'folder'), true);
             }, ARRAY_FILTER_USE_KEY);
         }
-
-        $about = is_string($args['about'] ?? null) ? trim(mb_substr($args['about'], 0, 300)) : '';
-        $state['content_look_near'] = ($about === '') ? array() : ws_content_look_post(array('title' => $about), array());
 
         return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
     }
@@ -1086,21 +1080,13 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
-    $near = ws_content_look_post($values, $home['__fields'] ?? array());
-    $held = ws_content_look_hold($state, $near, ($args['anyway'] ?? false) === true);
-
-    if ($held) {
-        return $held;
-    }
-
     $written = ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
     }
 
-    $post = $written['post'] + ($near ? array('near' => $near[0]) : array());
-    $state['content_look_near'] = $near;
+    $post = $written['post'] + (empty($state['content_look_near']) ? array() : array('near' => $state['content_look_near'][0]));
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;

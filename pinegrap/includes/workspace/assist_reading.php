@@ -384,8 +384,8 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
 
         case 'find_post_homes':
         case 'read_posts':
-            $read = ws_ai_posts_tool_run($asked, $state, $name, $args, $actor);
-            $read = ws_content_look_added($state, $read);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+            $read = ws_content_look_tool_run($asked, $state, $name, $args, $actor);
             break;
 
         case 'list_mail':

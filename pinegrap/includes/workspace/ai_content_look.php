@@ -28,10 +28,9 @@ define('WS_CONTENT_LOOK_TOLD', 'The site already has an article on this subject.
  *
  * @param mixed   $values field name => value
  * @param array[] $fields the home's fields
- * @param int     $now    0 for the clock
  * @return array[] title, url, language; none when there is no such article
  */
-function ws_content_look_post($values, $fields, $now = 0)
+function ws_content_look_post($values, $fields)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
@@ -40,21 +39,31 @@ function ws_content_look_post($values, $fields, $now = 0)
     $texts = array_filter((array) $values, function ($value) use ($title) {
         return is_string($value) && (trim($value) !== $title);
     });
+    $text = html_entity_decode(strip_tags(str_replace('<', ' <', implode(' ', $texts))), ENT_QUOTES, 'UTF-8');
 
-    return ws_content_look_rows(($title === '') ? array() : pg_site_content_look($title, html_entity_decode(strip_tags(str_replace('<', ' <', implode(' ', $texts))), ENT_QUOTES, 'UTF-8'), ($now > 0) ? $now : time()));
+    return array_map(function ($row) {
+        return array_intersect_key($row, array('title' => 1, 'url' => 1, 'language' => 1));
+    }, ($title === '') ? array() : pg_site_content_look($title, $text, time()));
 }
 
 /**
- * The articles as they are named to the assistant and the person. Pure.
+ * ws_content_look_post() for a home by its id: a form's title is the field
+ * with that role, a folder of article pages (below 0) has no fields.
  *
- * @param array[] $rows pg_site_content_present()
+ * @param int   $home
+ * @param mixed $values
  * @return array[]
  */
-function ws_content_look_rows($rows)
+function ws_content_look_home($home, $values)
 {
-    return array_map(function ($row) {
-        return array_intersect_key($row, array('title' => 1, 'url' => 1, 'language' => 1));
-    }, array_values((array) $rows));
+    if ($home <= 0) {
+        return ws_content_look_post($values, array());
+    }
+
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+    return ws_content_look_post($values, api_form_fields_present($home));
 }
 
 /**
@@ -77,25 +86,48 @@ function ws_content_look_tool($tool)
 }
 
 /**
- * A post tool's answer with the articles its look found. Pure.
+ * Runs a post tool (ws_ai_posts_tool_run()) with the look before it: a
+ * second article on a subject is not written until the person says so, and
+ * the one that is there is named beside whatever is.
  *
- * @param array $state content_look_near
- * @param array $answer
+ * @param array      $row
+ * @param array      $state by reference: content_look_near, for the draft's card
+ * @param string     $name
+ * @param array      $args
+ * @param array|null $asker
  * @return array
  */
-function ws_content_look_added($state, $answer)
+function ws_content_look_tool_run($row, &$state, $name, $args, $asker)
 {
-    return empty($state['content_look_near']) ? $answer : array('already' => $state['content_look_near'], 'already_note' => WS_CONTENT_LOOK_TOLD) + $answer;
+    $near = array();
+
+    if (ws_ai_posts_offered($row, $asker) || ($name === 'find_post_homes')) {
+        if (($name === 'find_post_homes') && is_string($args['about'] ?? null)) {
+            $near = ws_content_look_post(array('title' => trim(mb_substr($args['about'], 0, 200))), array());
+        } elseif (($name === 'draft_post') && is_array($args['values'] ?? null)) {
+            $near = ws_content_look_home((int) (is_scalar($args['home'] ?? null) ? $args['home'] : 0), $args['values']);
+            $held = ws_content_look_hold($state, $near, ($args['anyway'] ?? false) === true);
+
+            if ($held) {
+                return $held;
+            }
+        }
+    }
+
+    $state['content_look_near'] = $near;
+    $told = ws_ai_posts_tool_run($row, $state, $name, $args, $asker);
+
+    return ($near && empty($told['error'])) ? array('already' => $near, 'already_note' => WS_CONTENT_LOOK_TOLD) + $told : $told;
 }
 
 /**
  * What a call that would write a second article on a subject is answered in
- * a window, '' where it may write. The person's own word lets it through,
+ * a window, empty where it may write. The person's own word lets it through,
  * and so does a request that the site's content rules held already: one
  * request is stopped once (content_rules_at, content_rules.php). Pure.
  *
  * @param array   $state  the conversation
- * @param array[] $near   ws_content_look_rows()
+ * @param array[] $near   ws_content_look_post()
  * @param bool    $anyway the person said to write it all the same
  * @return array empty, or error and already
  */
@@ -109,38 +141,4 @@ function ws_content_look_hold($state, $near, $anyway)
         'error'   => 'Not written. ' . WS_CONTENT_LOOK_TOLD . ' Only when the person says to write it all the same, in this request too, call again with anyway true.',
         'already' => $near,
     );
-}
-
-/**
- * The hold for a proposed new record of a form that is a home of posts: a
- * card asks the person anyway, so the second call of a request goes on.
- *
- * @param array $state  by reference: content_look, set once it was held
- * @param array $values the change's fields: form_id, answers
- * @return array ws_content_look_hold()
- */
-function ws_content_look_proposal(&$state, $values)
-{
-    $form = (int) (is_scalar($values['form_id'] ?? null) ? $values['form_id'] : 0);
-
-    if (($form <= 0) || !empty($state['content_look']) || !is_array($values['answers'] ?? null)) {
-        return array();
-    }
-
-    ws_report_ai_api_load();
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
-
-    if ((pg_ap_record_page($form) === null) && (api_form_classic_record_page($form) === null)) {
-        return array();
-    }
-
-    $held = ws_content_look_hold($state, ws_content_look_post($values['answers'], api_form_fields_present($form)), false);
-
-    if ($held) {
-        $state['content_look'] = true;
-        $held['error'] = 'Not proposed yet. ' . WS_CONTENT_LOOK_TOLD . ' Only when the person says to write it all the same, make the same call again.';
-    }
-
-    return $held;
 }

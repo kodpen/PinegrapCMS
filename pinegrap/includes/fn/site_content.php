@@ -325,11 +325,6 @@ function pg_site_content_rows($folders, $match, $params, $order, $score = '', $t
  * record) and 'date': the page its address opens is as open as its own, and
  * its record is still on the site. A record of a classic list changed since
  * the index read it waits for the next run; a calendar event is no article.
- *
- * @param array[]    $rows    pg_site_content_rows()
- * @param int[]      $folders pg_site_content_folders()
- * @param array|null $lists   pg_search_open_lists(), read when needed
- * @return array[]
  */
 function pg_site_content_open($rows, $folders, &$lists = null)
 {
@@ -498,9 +493,9 @@ function pg_site_content_record_facts($rows, $forms)
 /**
  * A row as it is told: title, url, kind, language, date (a page's last
  * change, a record's day), summary (the description, else the opening of the
- * text) and key words. Pure.
+ * text) and key words.
  */
-function pg_site_content_present($row, $base, $source)
+function pg_site_content_present($row)
 {
     $plain = function ($text) {
         return trim((string) preg_replace('/\s+/u', ' ', (string) $text));
@@ -527,9 +522,9 @@ function pg_site_content_present($row, $base, $source)
 
     return array(
         'title'    => $title,
-        'url'      => $base . $row['url'],
+        'url'      => URL_SCHEME . HOSTNAME_SETTING . PATH . $row['url'],
         'kind'     => (string) $row['kind'],
-        'language' => in_array($language, array('tr', 'en'), true) ? $language : (string) $source,
+        'language' => in_array($language, array('tr', 'en'), true) ? $language : pg_tr_source_language(),
         'date'     => (int) $row['date'],
         'summary'  => (mb_strlen($summary) > 200) ? rtrim(mb_substr($summary, 0, 200)) . '…' : $summary,
         'keywords' => array_slice(array_values($words), 0, 8),
@@ -575,12 +570,7 @@ function pg_site_content_list($about, $limit, $after = 0)
         } while (count($read) === 100);
     }
 
-    $base = URL_SCHEME . HOSTNAME_SETTING . PATH;
-    $source = pg_tr_source_language();
-
-    return array('next' => $next, 'rows' => array_map(function ($row) use ($base, $source) {
-        return pg_site_content_present($row, $base, $source);
-    }, $rows));
+    return array('next' => $next, 'rows' => array_map('pg_site_content_present', $rows));
 }
 
 /**
@@ -662,13 +652,12 @@ function pg_site_content_look($title, $text, $now)
     });
     $texts = $kept ? array_column((array) db_items("SELECT id, SUBSTR(content, 1, 20000) AS content FROM search_items WHERE id IN (" . implode(',', array_map('intval', array_column($kept, 'id'))) . ")"), 'content', 'id') : array();
     $out = array();
-    $base = URL_SCHEME . HOSTNAME_SETTING . PATH;
 
     foreach (array_merge($fresh, $kept) as $row) {
         $row['content'] = (string) ($row['content'] ?? ($texts[$row['id']] ?? ''));
 
         if (pg_site_content_same_subject($row['near'], $text, $row['content'])) {
-            $out[] = array('near' => $row['near']) + pg_site_content_present($row, $base, pg_tr_source_language());
+            $out[] = array('near' => $row['near']) + pg_site_content_present($row);
         }
     }
 

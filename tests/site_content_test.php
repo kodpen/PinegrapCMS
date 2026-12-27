@@ -336,8 +336,7 @@ function test_site_content_look()
 
 function test_site_content_look_holds_once()
 {
-	$near = ws_content_look_rows(array(array('title' => 'Choosing a coffee grinder', 'url' => 'https://shop.example/post', 'language' => 'en', 'summary' => 'x', 'near' => 1.0)));
-	pg_assert_same(array(array('title' => 'Choosing a coffee grinder', 'url' => 'https://shop.example/post', 'language' => 'en')), $near);
+	$near = array(array('title' => 'Choosing a coffee grinder', 'url' => 'https://shop.example/post', 'language' => 'en'));
 
 	$held = ws_content_look_hold(array(), $near, false);
 	pg_assert_same($near, $held['already']);
@@ -347,13 +346,14 @@ function test_site_content_look_holds_once()
 	pg_assert_same(array(), ws_content_look_hold(array('content_rules_at' => 3), $near, false), 'the request was stopped for the content rules');
 	pg_assert_true((bool) ws_content_look_hold(array('content_rules_at' => -1), $near, false), 'told at the start is no stop');
 
-	pg_assert_same(array('already', 'already_note', 'id'), array_keys(ws_content_look_added(array('content_look_near' => $near), array('id' => 4))));
-	pg_assert_same(array('id' => 4), ws_content_look_added(array(), array('id' => 4)));
-
-	$state = array('content_look' => true);
-	pg_assert_same(array(), ws_content_look_proposal($state, array('form_id' => 5, 'answers' => array('title' => 'x'))), 'a proposal is held once');
-	$state = array();
-	pg_assert_same(array(), ws_content_look_proposal($state, array('answers' => array('title' => 'x'))), 'no form named');
+	$made = array();
+	$tool = ws_content_look_tool(function ($name, $description, $properties, $required) use (&$made) {
+		$made[$name] = array_keys($properties);
+	});
+	$tool('find_post_homes', '', array(), array());
+	$tool('draft_post', '', array('home' => array()), array('home'));
+	$tool('read_posts', '', array('home' => array()), array('home'));
+	pg_assert_same(array('find_post_homes' => array('about'), 'draft_post' => array('home', 'anyway'), 'read_posts' => array('home')), $made);
 }
 
 // The draft's card and a flow box name the article as well.
