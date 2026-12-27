@@ -822,6 +822,7 @@ function ws_ai_pk_is_roadmap() { return false; }
 function ws_task_whole_rows() { return null; }
 function ws_change_show($type, $name, $value) { return (string) $value; }
 function ws_change_item_show($type, $item) { return (string) $item['to']; }
+function ws_change_pair_show($type, $field, $item) { return array('from' => (string) ($item['from'] ?? ''), 'to' => (string) $item['to'], 'cut' => false, 'source' => null); }
 function ws_plain_text($viewer, $text) { return $text; }
 function ws_change_moves() { return array(); }
 function ws_agent_undo_kinds() { return array(); }
