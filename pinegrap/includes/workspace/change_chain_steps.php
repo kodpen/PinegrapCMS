@@ -489,6 +489,17 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 $item['new'] = 'step' . $position;
             }
 
+            // A return invoice where the step before makes a cancellation
+            // possible would be a second document nobody takes back.
+            if (($type === 'order') && ($action === 'return_inv') && isset($lifted['order:' . (int) ($item['id'] ?? 0)]['order_open'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_advice.php');
+                $return = ws_order_chain_return_refusal($asker, (int) $item['id']);
+
+                if ($return !== '') {
+                    return $refuse($at . $return);
+                }
+            }
+
             $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()),
                 $moves[$type . ':' . (int) ($item['id'] ?? 0)]['left'] ?? array());
 

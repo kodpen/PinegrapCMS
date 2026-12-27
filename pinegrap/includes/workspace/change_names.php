@@ -790,6 +790,11 @@ function ws_change_sees($viewer, $type, $right, $row)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
+    // A record of the memory: whoever reads that memory.
+    if ((string) $type === 'memory_record') {
+        return ws_memory_record_sees($viewer, $row);
+    }
+
     // An e-mail conversation: whoever reads the channel it is kept in.
     if ((string) $type === 'mail_state') {
         return ws_ai_mk_sees($viewer, (int) $row['record_id']);
@@ -1007,7 +1012,7 @@ function ws_change_decision_kinds()
             'channel_file', 'channel_note', 'memory', 'note_word',
             'mail_reply', 'mail_state', 'message_file', 'message_mark', 'message_task', 'approval',
         ),
-        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'own_plan', 'own_quiet_hours'),
+        'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'own_plan', 'own_quiet_hours', 'memory_record'),
     );
 }
 

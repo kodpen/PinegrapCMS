@@ -3187,6 +3187,11 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
         return $talk;
     }
 
+    // A record of the memory: whoever writes the memory it is kept in.
+    if ($type === 'memory_record') {
+        return ws_memory_record_allowed($viewer, $record_id);
+    }
+
     // A person's own plan: its owner alone, a member for a new one.
     if ($type === 'own_plan') {
         return ws_personal_plan_is_own($viewer, $record_id);
@@ -3695,6 +3700,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'flow_state':
         case 'plan_item':
         case 'memory':
+        case 'memory_record':
         case 'mail_reply':
         case 'mail_state':
             return function_exists('ws_ai_wk_check') ? ws_ai_wk_check($viewer, $type, $action, $record, (array) $values) : '';
@@ -4025,7 +4031,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
     $types = ws_change_types();
     $asker = ws_change_viewer_for_id($asker_id);
 
-    foreach (array_slice(array_values($changes), 0, WS_CHANGES_PER_ANSWER) as $index => $change) {
+    // The writes of the memory have a most of their own.
+    $memories = count(array_keys(array_filter(array_column($changes, 'type'), 'is_string'), 'memory_record', true));
+
+    if (($memories > 0) && ($memories > WS_MEMORY_RECORD_WRITES)) {
+        return array('ok' => false, 'error' => WS_MEMORY_RECORD_OVER, 'rows' => array());
+    }
+
+    foreach (array_slice(array_values($changes), 0, WS_CHANGES_PER_ANSWER + $memories) as $index => $change) {
         $where = 'changes[' . $index . ']: ';
         $refuse = function ($message) use ($where) {
             return array('ok' => false, 'error' => $where . $message, 'rows' => array());
@@ -4160,6 +4173,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             continue;
         }
 
+        if (($type === 'memory_record') && ($lifted !== null)) {
+            return $refuse(lang('The memory is no step of a chain. Send it as a change of its own.'));
+        }
+
         if (!in_array($action, $types[$type]['actions'], true)) {
             return $refuse(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($type, implode(', ', $types[$type]['actions'])))));
         }
@@ -4221,6 +4238,18 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // (task_whole.php).
         if (($type === 'task') && ($action !== 'delete') && !empty($fields)) {
             $sent = ws_task_whole_sent($asker, $action, $record, $fields);
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
+        // The hours a room is closed, as what its days keep open
+        // (ai_booking_room_kinds.php).
+        if ($type === 'booking_room') {
+            $sent = ws_ai_br_sent($record, $fields, date('Y-m-d'));
 
             if ($sent['error'] !== '') {
                 return $refuse($sent['error']);
@@ -4555,6 +4584,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
         }
 
+        // A stored record of the memory: whose it is, and what its Undo needs.
+        if (($type === 'memory_record') && ($record !== null)) {
+            $kept = ws_memory_record_kept($action, $record, $list);
+            $list = $kept['list'];
+            $snapshot = $kept['snapshot'];
+        }
+
         // Asked for once more, so it is no twin of an equal one that waits
         // (change_twins.php): kept with the proposal.
         $again = !$for_proposal && ($action === 'create') && !empty($change['again']);
@@ -4713,6 +4749,12 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     ws_change_twins_stored($request);
+
+    // Kept in the memory with the answer, where no card has to ask.
+    if (in_array('memory_record', array_column($rows, 'type'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+        ws_memory_records_stored($request, $ids);
+    }
 
     return $ids;
 }
@@ -5854,6 +5896,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
             'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
         );
+
+        if ($type === 'memory_record') {
+            $at = count($out[(int) $row[$by]]) - 1;
+            $out[(int) $row[$by]][$at] = ws_memory_record_entry($row, $out[(int) $row[$by]][$at]);
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
@@ -6114,8 +6161,9 @@ function ws_change_apply_record_check($viewer, $change)
             $was = array();
         }
 
+        // Words the change was not to keep were left out of it (held).
         $moved = (($action === 'update') || ($action === 'delete')) && ($field[3] !== '')
-            && ($now !== $was);
+            && ($now !== $was) && empty($item['held']);
 
         // A tick's number names another item by now, or the task left the
         // status it had: neither shows in the field's own value.
@@ -6498,13 +6546,20 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    if (($channel === null) || ($chain > 0)) {
+    // What a record of the memory says goes into no decision, which the
+    // place's assistants would read: its card alone tells it.
+    if (($channel === null) || ($chain > 0) || ($type === 'memory_record')) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
-                decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
+                decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'" . (($by_kind !== '') ? ", applied_by_kind = '" . $by_kind . "'" : '') . "
             WHERE id = '" . (int) $change['id'] . "'");
         ws_after_look_change($change, $record_id, $values);
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
+
+        if ($channel && ($chain === 0)) {
+            ws_message_touch($change['message_id']);
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
         ws_change_twins_done($check['change'], $record_id);
 
@@ -9785,6 +9840,14 @@ function ws_change_write_task_note($viewer, $action, $record, $values)
 
     if ($agent !== '') {
         $app_id = ws_proposal_app_id($agent);
+    }
+
+    // Proposed by a model assistant: in its own name, or, once it is
+    // deleted, in that of the person who applies it.
+    $model = function_exists('ws_change_model_agent') ? ws_change_model_agent($change) : '';
+
+    if ($model !== '') {
+        $app_id = (int) (ws_assistant($model)['app_id'] ?? 0);
     }
 
     $done = ws_task_note_add($viewer, $task, ws_tokens_normalise((string) ($values['text'] ?? '')), $app_id);

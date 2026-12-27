@@ -74,7 +74,7 @@ function ws_assist_reading_rows()
         'read_report'            => $of(array(
             'page_info'      => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues'),
             'redirects'      => array('not_found'),
-            'own:orders'     => array('sales', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
+            'own:orders'     => array('sales', 'products_sold', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
             'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
         )),
     );
@@ -353,6 +353,8 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
     // Read again: a person who left the team after the gate reads nothing.
     $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
     $asked = ws_assist_reading_row($row);
@@ -371,7 +373,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             break;
 
         case 'read_module':
-            $read = ws_ai_pk_seen($state, ws_ai_module_reads_read($asked, $actor, $args));
+            $read = ws_ai_rt_seen($state, ws_ai_pk_seen($state, ws_ai_module_reads_read($asked, $actor, $args)));
             break;
 
         case 'read_report':
@@ -379,7 +381,7 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
             break;
 
         case 'read_site':
-            $read = ws_ai_reads_read($asked, $actor, $args);
+            $read = ws_ai_rt_seen($state, ws_ai_reads_read($asked, $actor, $args));
             break;
 
         case 'find_post_homes':

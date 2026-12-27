@@ -100,6 +100,37 @@ function api_load_owner($user_id) {
 
 }
 
+// Is this the row of an account whose rights can be asked? A missing role
+// must never be read as 0, which is a role of its own. Pure.
+function api_owner_known($owner) {
+
+	return is_array($owner) && ((int)($owner['id'] ?? 0) > 0) && is_numeric($owner['role'] ?? null);
+
+}
+
+// Whose rights a read has: the person it is given (the one an assistant
+// answers, in a request of the panel, which has no calling application), else
+// the owner of the calling application. With neither known, a person who holds
+// no right.
+function api_reads_for($owner = null) {
+
+	if (($owner === null) && function_exists('api_current_app')) {
+
+		$owner = api_current_app()['owner'] ?? null;
+
+	}
+
+	return api_owner_known($owner) ? $owner : array(
+		'id'               => 0,
+		'username'         => '',
+		'role'             => 3,
+		'manage_ecommerce' => false,
+		'manage_contacts'  => false,
+		'manage_forms'     => false
+	);
+
+}
+
 // The account's permission columns beyond the three read by name. The
 // column list comes from the schema cache (pg_schema_columns()), so a call
 // asks no query for it once the cache knows the table; SHOW COLUMNS is the

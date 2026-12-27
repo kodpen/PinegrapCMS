@@ -118,6 +118,7 @@
 - erp-edoc-send-cancel-hunt.md: The bug hunt in the ERP's outgoing e-documents (2026-12-04): send, hand-over to GİB, status question, cancel; three faults fixed (PR #13156), one issue, what is clean and left
 - erp-edoc-send-readiness.md: What the provider would refuse, asked before it is: missing-field lists and format helpers, the repair form, the not-ready filter, the final-consumer number, sales-only rules, GİB's date order.
 - erp-edoc-settings-card.md: The E-Invoice card (pgset-invoice, Site Settings › Accounting): e-Document Provider choice (only a connected one), Test the connection, the owner decision to keep it there
+- erp-edoc-unclear-answer.md: A send or a hand-over to GİB that ended without an answer is asked about before it runs again: how it is known, the mark on the invoice row, who may confirm (#21890)
 - erp-efatura-threshold-settings.md: The two e-Fatura threshold settings: config columns, constants, the card that edits them and how a typed amount is read.
 - erp-efatura-threshold.md: The e-Fatura threshold warning (includes/erp/efatura_threshold.php): sales without VAT, last year weighed until 1 July, the daily cache, the System Status tile. [decision: decisions-made.md]
 - erp-expense-category-names.md: Expense Categories names: each is its own (case and spacing ignored), blank and nameless-code rows refused, old duplicates still save (#14045)

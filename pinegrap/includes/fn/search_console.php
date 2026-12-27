@@ -1203,7 +1203,7 @@ function pg_gsc_daily($from, $to)
 }
 
 /**
- * The pages or the searches of a range, most clicks first.
+ * The pages or the searches of a range, most clicks or impressions first.
  *
  * Grouped by row_key, the hash of the exact text: the table's collation takes
  * "ödev" and "odev", or "/Page" and "/page", for the same text, while Google
@@ -1212,9 +1212,10 @@ function pg_gsc_daily($from, $to)
  * card's three) names the same rows as the screen's first ones.
  *
  * @param string $kind 'page' or 'query'
+ * @param string $sort 'clicks' or 'impressions'
  * @return array name, clicks, impressions, ctr, position
  */
-function pg_gsc_top($kind, $from, $to, $limit = 25)
+function pg_gsc_top($kind, $from, $to, $limit = 25, $sort = 'clicks')
 {
     $column = ($kind === 'page') ? 'page' : 'query';
 
@@ -1227,7 +1228,7 @@ function pg_gsc_top($kind, $from, $to, $limit = 25)
         FROM seo_search_daily
         WHERE kind = '" . (($kind === 'page') ? 'page' : 'query') . "' AND day BETWEEN '" . e($from) . "' AND '" . e($to) . "'
         GROUP BY row_key
-        ORDER BY clicks DESC, impressions DESC, name ASC, row_key ASC
+        ORDER BY " . (($sort === 'impressions') ? 'impressions DESC, clicks DESC' : 'clicks DESC, impressions DESC') . ", name ASC, row_key ASC
         LIMIT " . max(1, (int) $limit));
 
     $top = array();

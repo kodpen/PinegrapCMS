@@ -45,6 +45,17 @@ function pg_order_send_again_reasons()
 }
 
 /**
+ * How an order may follow another. Pure but for lang().
+ *
+ * @return array orders.follows_kind => label; a sale of its own is '' and not
+ *               among them
+ */
+function pg_order_follow_kind_labels()
+{
+    return array('exchange' => lang('Exchange')) + pg_order_send_again_reasons();
+}
+
+/**
  * An order's name in a link to it. Pure but for lang().
  *
  * @param array $order id, order_number

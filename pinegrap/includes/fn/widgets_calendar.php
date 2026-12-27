@@ -81,7 +81,9 @@ function pg_sw_calendar_reserve_form_html($action, $token, $send_to, $page_id, $
         return '';
     }
 
-    return '<form action="' . h($action) . '" method="post" class="d-inline">'
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+    return '<form action="' . h($action) . '" method="post" class="d-inline"' . pg_form_values_mark('cart') . '>'
         . $token
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'
         . '<input type="hidden" name="page_id" value="' . (int)$page_id . '">'

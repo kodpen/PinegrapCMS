@@ -73,6 +73,13 @@ function ws_ai_proposal_buttons($state, $types = null)
         }
     }
 
+    foreach ((array) ($proposals['memory'] ?? array()) as $change) {
+        if (!empty($change['card'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+            $buttons[] = ws_memory_record_yes($change['action']);
+        }
+    }
+
     if (!empty($proposals['mcp_calls'])) {
         $buttons[] = lang('Apply');
     }

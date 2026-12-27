@@ -13,13 +13,15 @@
  * application lacks is answered with the permission to grant and where,
  * the insufficient_scope hint Claude gets (pg_agent_guide_hint()). Then
  * the route runs with that scope narrowed to what the person who asked may
- * delegate (api_effective_scopes()), as read_report runs (report_ai.php).
+ * delegate (api_effective_scopes()) and with that person as its owner
+ * (ws_report_ai_route_for()), as read_report runs (report_ai.php).
  * A request asked in a channel closed to Pinegrap AI reads none. A gift
  * card's code is the money, so only its last four digits are shown.
  * Nothing is written.
  *
  * A route whose handler reads the calling application (api_current_app():
- * customers, subscriptions, feedback, content review) is not a kind: a
+ * customers, subscriptions, feedback, content review) and has no row
+ * function that takes the person who asked is not a kind: a
  * panel request has no application, and setting one would make the rest
  * of the request an API call. Customers are read through the contact tag.
  *
@@ -651,12 +653,17 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
     }
 
-    // The amounts are written before the answer is measured and fitted.
+    $route = ws_report_ai_route_for($route, $owner, $asker);
+
+    // The amounts and the tags are written before the answer is measured and
+    // fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
-    $run = function ($query) use ($route, $granted, $owner, $key, $readable) {
-        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
+    $sums = !empty($row['whole_rows']);
+    $run = function ($query) use ($route, $granted, $owner, $key, $readable, $sums) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
 
         if (($key === 'orders') && ((int) $done['status'] === 200)) {
@@ -665,6 +672,7 @@ function ws_ai_reads_read($row, $asker, $args)
 
         return $done;
     };
+    $run = ws_ai_rt_run($run, $key);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     if (!empty($row['whole_rows'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');

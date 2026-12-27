@@ -50,7 +50,7 @@ function ws_ai_money_names()
         'price', 'compare_at_price', 'extra_shipping_cost', 'subtotal', 'discount', 'tax', 'shipping', 'surcharge', 'gift_card',
         'gift_card_discount', 'installment_charges', 'refunded_amount', 'parasut_invoice_total', 'new_amount', 'old_balance', 'new_balance',
         'base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'from_subtotal', 'min_subtotal', 'trigger_subtotal',
-        'deposit_refunded', 'refund_suggested', 'kept_amount',
+        'deposit_refunded', 'refund_suggested', 'kept_amount', 'return_paid',
         // Accounting documents, accounts and tills.
         'amounts', 'amount_base', 'balance', 'balance_fc', 'credit_limit', 'credit_owed', 'unit_price', 'discount_amount', 'tax_total', 'tax2',
         'tax2_amount', 'withholding', 'withholding_amount', 'line_total', 'grand_total', 'grand_total_base', 'paid', 'over_allocated',
@@ -316,12 +316,19 @@ function ws_ai_money_tell($node, $kind, $currency = '', $text = 'ws_ai_money_tex
  *
  * @param array  $done status, body
  * @param string $kind a kind of read_site or read_module
+ * @param bool   $sums whether a side read is to add up its rows
  * @return array status, body
  */
-function ws_ai_money_run($done, $kind)
+function ws_ai_money_run($done, $kind, $sums = false)
 {
     if (((int) ($done['status'] ?? 0) === 200) && is_array($done['body'] ?? null)) {
-        $done['body'] = ws_ai_money_tell($done['body'], $kind);
+        $body = $done['body'];
+        $done['body'] = ws_ai_money_tell($body, $kind);
+
+        if ($sums) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_sum.php');
+            $done['body'] = ws_side_read_amounts_put($done['body'], $body, $kind);
+        }
     }
 
     return $done;

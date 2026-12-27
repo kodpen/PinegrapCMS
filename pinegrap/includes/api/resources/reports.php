@@ -162,7 +162,7 @@ function api_reports_sales($params) {
 
 	if ($group_by !== '') {
 
-		$grouped = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, isset($params['limit']) ? (int)$params['limit'] : 50);
+		$grouped = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, isset($params['limit']) ? (int)$params['limit'] : 50, isset($params['sort']) ? (string)$params['sort'] : 'total');
 
 	}
 
@@ -241,13 +241,14 @@ function api_reports_sales_levels() {
 //
 // A row holds one currency, the one its orders were charged in, so a group
 // sold in two is two rows; base_total and base_net_sales read each order at
-// its own rate. $limit counts the groups that have a value, the largest first;
-// what is past it comes as a rest row for each currency.
+// its own rate. $limit counts the groups that have a value, the largest first
+// by base_total, or by orders with $sort 'orders'; what is past it comes as a
+// rest row for each currency.
 //
 // $where and $joins pick and read the orders as api_reports_sales() does,
 // $sales is pg_gift_card_sales() of the same orders, with the goods an
 // exchange took back (back, back_charged).
-function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit) {
+function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit, $sort = 'total') {
 
 	$levels = api_reports_sales_levels()[$group_by];
 
@@ -370,7 +371,7 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 	$groups = api_reports_sales_group_names($group_by, $groups);
 
-	uasort($groups, function($a, $b) {
+	uasort($groups, function($a, $b) use ($sort) {
 
 		if ($a['known'] !== $b['known']) {
 
@@ -378,7 +379,9 @@ function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $l
 
 		}
 
-		return ($b['base_total'] <=> $a['base_total']) ?: strnatcasecmp($a['name'], $b['name']);
+		$orders = ($sort === 'orders') ? (array_sum(array_column($b['rows'], 'orders')) <=> array_sum(array_column($a['rows'], 'orders'))) : 0;
+
+		return $orders ?: (($b['base_total'] <=> $a['base_total']) ?: strnatcasecmp($a['name'], $b['name']));
 
 	});
 

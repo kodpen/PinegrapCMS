@@ -19,8 +19,14 @@ description: Rooms and devices over the Site API and MCP: the routes, a room's d
 
 ## Which checks do the writes share?
 - `pg_booking_resources_checked()`, `pg_booking_needs_checked()` and their saves (`includes/fn/booking_resource_settings.php`), the screen's own. The words of a refusal live in `pg_booking_resource_refusal_text()` and `pg_booking_need_refusal_text()`; the screen, the routes and the change cards read them there.
-- `days_out_of_use` is sent as days (`day`, `last_day`, `hours`) and laid out as the drawer's rows (`api_booking_room_day_rows()`); what is no day becomes a row the screen's check refuses, so a slip never closes a whole day.
+- `days_out_of_use` is sent as days (`day`, `last_day`, `open_hours`) and laid out as the drawer's rows (`api_booking_room_day_rows()`); what is no day becomes a row the screen's check refuses, so a slip never closes a whole day.
 - `position` counts from 1 and moves the others, as Move up and Move down do.
+
+## Which hours are the open ones?
+- `open_hours` of a day in `days_out_of_use`, read and written: the only hours of that day it can be booked in; empty is closed all day. The name was `hours` until #21932, before any release; an item that still sends `hours` is 422, as passed over it would close the whole day.
+- `closed_hours` (writes only: `day`, `last_day`, `hours`) says what is closed; `api_booking_room_closed_out()` reckons what stays open. A day that kept hours keeps what is left of them, a day closed whole stays so, any other day keeps the rest of itself: a room has no weekly hours. Up to `24:00`; a stretch over midnight is two items.
+- A room's day (`out_of_use`) gives closed times, and says so.
+- Neither the API nor an assistant reads or writes a staff member's days off, or the hours of a queue's place, which are stored in the same shape.
 
 ## Why a route for a setting?
 - `api-settings-no-endpoint.md` keeps settings off the API; the plan of rooms and devices (architect, 2026-12-24) names these two, which hold no secret and whose guard is the role.

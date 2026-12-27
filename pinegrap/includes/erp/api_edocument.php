@@ -85,13 +85,7 @@ function erp_api_edocument_send_refusal($invoice, $confirmed)
         return array('code' => $code, 'message' => (string) $gate['reason']);
     }
 
-    $lost = erp_edoc_invoice_send_stalled($invoice);
-
-    if (!$lost && erp_edoc_supports('send_lost', $gate['provider'])) {
-        $lost = !empty(erp_edoc_call('send_lost', array($invoice), $gate['provider'])['lost']);
-    }
-
-    if ($lost && !$confirmed) {
+    if (!$confirmed && erp_edoc_invoice_send_unclear($invoice)) {
         return array('code' => 'edocument_unclear', 'message' => lang('The last send of this invoice ended without an answer, so the document may already be at the e-document provider. Look there first; send confirm_unclear true only when it is not there.'));
     }
 
@@ -129,10 +123,12 @@ function erp_api_edocument_send_refusal($invoice, $confirmed)
 /**
  * Why the draft the provider keeps is not handed to the tax authority now.
  *
- * @param array $invoice  An erp_invoices row
+ * @param array $invoice    An erp_invoices row
+ * @param bool  $confirmed  a person looked at the provider: the document of
+ *                          an unanswered hand-over is still a draft there
  * @return array ['code' => string, 'message' => string], code '' for nothing
  */
-function erp_api_edocument_hand_over_refusal($invoice)
+function erp_api_edocument_hand_over_refusal($invoice, $confirmed)
 {
     if (erp_api_edocument_gone($invoice)) {
         return array('code' => 'edocument_already_sent', 'message' => lang('The document has already gone; ask after its status instead of handing it over twice.'));
@@ -146,6 +142,10 @@ function erp_api_edocument_hand_over_refusal($invoice)
 
     if (((string) $invoice['edoc_status'] !== 'created') || !erp_edoc_supports('submit_invoice', (string) $invoice['edoc_provider'])) {
         return array('code' => 'edocument_not_sendable', 'message' => lang('Only a draft the e-document provider keeps is handed to GİB. Ask after its status first.'));
+    }
+
+    if (!$confirmed && erp_edoc_invoice_hand_over_unclear($invoice)) {
+        return array('code' => 'edocument_unclear', 'message' => lang('The last hand-over of this document ended without an answer, so GİB may already have it. Refresh its state first; send confirm_unclear true only when it is still a draft at the e-document provider.'));
     }
 
     return array('code' => '', 'message' => '');
@@ -174,12 +174,12 @@ function erp_api_edocument_present($invoice)
         'gib_uuid' => (string) $invoice['gib_uuid'],
         'sent_at' => api_time((int) $invoice['edoc_sent_at']),
         // The provider's last words: a refusal, or what it says of the state.
-        'message' => (string) $invoice['edoc_error'],
+        'message' => erp_edoc_invoice_last_message($invoice),
         'is_test' => ($carrier !== '') && !empty(erp_edoc_environment($carrier)['is_test']),
         'can_send' => ($send['code'] === ''),
         'send_refusal' => ($send['code'] !== '') ? $send['code'] : null,
         'send_refusal_message' => ($send['code'] !== '') ? $send['message'] : null,
-        'can_hand_over' => (erp_api_edocument_hand_over_refusal($invoice)['code'] === ''),
+        'can_hand_over' => (erp_api_edocument_hand_over_refusal($invoice, false)['code'] === ''),
         'can_refresh' => ((string) $invoice['edoc_provider'] !== '') && ((string) $invoice['edoc_external_id'] !== ''),
     );
 }
@@ -223,9 +223,10 @@ function erp_api_invoices_edocument_send($params)
 {
     $invoice = erp_api_edocument_invoice($params['id']);
     $hand_over = !empty($params['hand_over']);
+    $confirmed = !empty($params['confirm_unclear']);
     $refusal = $hand_over
-        ? erp_api_edocument_hand_over_refusal($invoice)
-        : erp_api_edocument_send_refusal($invoice, !empty($params['confirm_unclear']));
+        ? erp_api_edocument_hand_over_refusal($invoice, $confirmed)
+        : erp_api_edocument_send_refusal($invoice, $confirmed);
 
     if ($refusal['code'] !== '') {
         api_fail(409, $refusal['code'], $refusal['message']);
@@ -241,6 +242,10 @@ function erp_api_invoices_edocument_send($params)
         // Whether the call goes as far as the tax authority or leaves a draft.
         'reaches_gib' => $hand_over || erp_edoc_autosend() || !erp_edoc_supports('submit_invoice', $provider),
     ));
+
+    if ($confirmed) {
+        erp_edoc_invoice_unclear_confirm((int) $invoice['id']);
+    }
 
     $user_id = (int) erp_api_owner()['id'];
     $result = $hand_over ? erp_edoc_invoice_submit((int) $invoice['id'], $user_id) : erp_edoc_invoice_send((int) $invoice['id'], $user_id);
