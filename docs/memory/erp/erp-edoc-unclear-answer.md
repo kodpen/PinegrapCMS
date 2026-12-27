@@ -9,7 +9,7 @@ description: A send or a hand-over to GİB that ended without an answer is asked
 
 ## When is the last hand-over to GİB unclear? (`erp_edoc_invoice_hand_over_unclear()`)
 - `erp_edoc_invoice_submit()` writes the mark `[?]` to `edoc_error` before it calls the driver, and the status stays `created`. An answer replaces it; an `unclear` one is written behind it (`[?] <the provider's words>`). So a time-out and a process killed in the middle leave the same mark.
-- The mark is not written over: a row it cannot be written to is not handed over.
+- When the mark cannot be written, the document is not handed over.
 - Ask After the Status that is answered clears it (the poll writes `edoc_error`): the provider has then said where the document stands.
 - `edoc_error` is shown through `erp_edoc_invoice_last_message()`, never read raw: it puts a sentence in the mark's place. A new screen that prints the column uses it.
 
