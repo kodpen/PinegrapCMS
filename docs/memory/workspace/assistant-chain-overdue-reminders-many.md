@@ -27,6 +27,6 @@ Files: `includes/workspace/bulk_reminders.php`, on the card of rows in `bulk_wor
 - Title, number of invoices, sums by currency. No address and no phone, on the card, in the reply or in the decision; the decision names the accounts by their tags.
 
 ## Where is it tested?
-- `tests/workspace_bulk_reminders_test.php`. 200 accounts: card in 0.9 s, each run of 10 at most 0.2 s (sandbox, mail to a stand-in). PR #PRNUM.
+- `tests/workspace_bulk_reminders_test.php`. 200 accounts: card in 0.9 s, each run of 10 at most 0.2 s (sandbox, mail to a stand-in). PR #22120.
 
 Related: assistant-bulk-work.md, assistant-chain-many-orders.md
