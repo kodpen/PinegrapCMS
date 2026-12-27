@@ -21,6 +21,9 @@ description: In a channel the asker's own reply under a question an assistant is
 - When the request ends, `ws_talk_added_settle()` asks it as an ordinary question of the same assistant, answered next; several late lines are a question each, and a person's five open requests are the limit there as everywhere. A stopped request asks nobody.
 - An end whose process was cut is finished by the writer's own screen when it draws the message.
 
+## A reply written while a late one is being answered?
+- It joins the request of the late reply, though it stands beside it under the first question; a second and a third late one after the other stay one conversation (`ws_channel_added_open()`, #22234). Before, it got no mark and no answer.
+
 ## Who reads the short answer?
 - Everyone who reads the channel, so its call carries the rule of answers others read (`ws_ai_answer_readers_rule()`) and contact values not in the asker's own words are drawn as "…" (`ws_contact_values_refusal()`). The writer's window alone asks for it (`ws_added_short`).
 
