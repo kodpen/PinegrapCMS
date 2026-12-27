@@ -572,6 +572,13 @@
             });
         }
 
+        // The questions the stack draws out of the log, as one text.
+        function askedNow() {
+            return asked ? asked.items.map(function (one) {
+                return one.message_id;
+            }).join(",") : "";
+        }
+
         // A question is read in its card, and once answered in its line; one
         // passed over stays as it was asked.
         function withoutAsked(list) {
@@ -2447,12 +2454,13 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
 
+                var stood = askedNow();
                 takeQuestions(got);
                 if (cards) {
                     cards.told(cards.cardsOf(lines), cards.cardsOf(after));
                 }
                 // Nothing new: the drawn cards keep the lines they hold.
-                if (running || got.questions || (JSON.stringify(after) !== before)) {
+                if (running || (askedNow() !== stood) || (JSON.stringify(after) !== before)) {
                     lines = after;
                     draw("stay");
                 }

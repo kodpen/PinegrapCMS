@@ -3160,7 +3160,8 @@
         press.message_id = req.records.id;
 
         return window.pgAssistantCards.post(press).then(function (data) {
-            var item = req.records;
+            // The request may have been read again meanwhile.
+            var item = (requestById(req.id) || req).records || req.records;
             var after = data.card;
 
             // A list or form open in another tab shows it as well.
