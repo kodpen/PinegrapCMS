@@ -20,6 +20,9 @@ description: What Pinegrap AI is told of a card of many rows (orders, tasks, pla
 ## What of an answer others read?
 - The rule of `assistant-contact-values.md` and no new one: the heading without its values, and contact values in a title masked.
 
+## What are Claude and the applications told?
+- The answer to their rehearsal and to their proposal carries the same facts as `many` in the card's row (`ws_change_card_many_told()`), taken off when the asker may not see the card's values.
+
 ## And cards of products and other records?
 - `ws_change_bulk_told()` gives the first three names as `first`, and `more` for how many it does not name.
 

@@ -1322,26 +1322,3 @@ function ws_bulk_work_refusal($bulk, $seen, $scopes)
 
     return $refused;
 }
-
-/**
- * What a call proposed, as the model is told.
- *
- * @return array
- */
-function ws_bulk_work_told($checked)
-{
-    $left = array();
-
-    foreach ($checked['sample'] as $row) {
-        if (($row['state'] ?? '') === 'refused') {
-            $left[] = array('row' => $row['label'], 'why' => $row['to']);
-        }
-    }
-
-    return array(
-        'ok'      => true,
-        'matched' => $checked['matched'],
-        'note'    => 'Proposed, not done: one card with ' . $checked['matched'] . ' rows, which the person who asked applies together or row by row. Propose none of them again one at a time. Then call answer, saying what you propose and how many.'
-            . (!empty($left) ? ' The rows of left_out are not proposed: say each with its reason.' : ''),
-    ) + (!empty($left) ? array('left_out' => $left) : array());
-}

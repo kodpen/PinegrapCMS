@@ -1641,6 +1641,7 @@ function ws_api_claude_cards_told($row, $rows)
     foreach (array_values((array) $rows) as $index => $change) {
         if (!$asker || !ws_ai_change_told($asker, $change)) {
             $cards[$index]['fields'] = array();
+            unset($cards[$index]['many']);
         }
     }
 
