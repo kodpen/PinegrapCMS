@@ -1,6 +1,6 @@
 ---
 name: site-keeper-single-wakes
-description: The Site keeper's single wakes (site_keeper_single_wakes.php, table ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, the outside-words mark of a note, pause and end
+description: The Site keeper's single wakes (site_keeper_single_wakes.php, ws_site_keeper_wakes): the tool set_wake and its limits, one for a matter, taken once, a note's outside-words mark, pause and end
 ---
 
 ## What is a single wake?
