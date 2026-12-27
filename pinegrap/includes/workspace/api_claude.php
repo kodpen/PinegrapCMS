@@ -682,7 +682,12 @@ function ws_api_claude_reader($viewer)
         return $viewer;
     }
 
-    $place = ws_api_claude_read_place(ws_api_claude_request_named(), (int) $viewer['id'], api_request_method() !== 'GET');
+    $named = ws_api_claude_request_named();
+    $place = ($named > 0) ? ws_api_claude_read_place($named, (int) $viewer['id'], api_request_method() !== 'GET') : ws_api_claude_unnamed_place();
+
+    if ($place === null) {
+        return $viewer;
+    }
 
     // With a guest among the readers the place alone: not the team's channel
     // groups and planning board either.
@@ -691,6 +696,18 @@ function ws_api_claude_reader($viewer)
     }
 
     return array('answers_in' => $place) + $viewer;
+}
+
+/**
+ * What a general call of Claude's key reaches when it names no request: the
+ * public channels alone. The one place this rule stands in; null leaves
+ * such a call the whole reach of the application's owner.
+ *
+ * @return array|null as ws_ai_answer_place(), with request and claude
+ */
+function ws_api_claude_unnamed_place()
+{
+    return array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
 }
 
 /**
@@ -712,7 +729,7 @@ function ws_api_claude_request_named()
  */
 function ws_api_claude_request_missing()
 {
-    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude()
+    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude() && (ws_api_claude_unnamed_place() !== null)
         && in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) ? ws_api_claude_request_text() : '';
 }
 
@@ -742,8 +759,7 @@ function ws_api_own_things_stop($viewer)
 
 /**
  * The place a general read of Claude's is made for (ws_ai_answer_place()):
- * that of the request it names, one of Claude's own that is open; with none
- * named, no place, so the public channels alone. A request that is not
+ * that of the request it names, one of Claude's own that is open. A request that is not
  * Claude's, is closed, is held by its asker's own session or whose place is
  * gone answers alike, as one that is not there. The owner reads for their
  * own talk alone; another person's gives what everybody reads.
@@ -756,12 +772,6 @@ function ws_api_own_things_stop($viewer)
 function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
-
-    $none = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
-
-    if ($request_id <= 0) {
-        return $none;
-    }
 
     if (isset($places[$request_id])) {
         return $places[$request_id];
@@ -780,7 +790,7 @@ function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        $place = $none;
+        return $places[$request_id] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true);
     }
 
     return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;

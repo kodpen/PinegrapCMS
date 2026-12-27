@@ -48,7 +48,7 @@ function workspace_claude_request_reads_viewer($call)
 			. 'function db_item($sql) { preg_match("/id = \'(\d+)\'/", $sql, $id); $row = $GLOBALS["wcrr"]["requests"][(int) $id[1]] ?? null;'
 			. ' return ($row && ($row["agent"] === "claude") && in_array($row["status"], array("queued", "sent", "running"), true) && (strpos($sql, "agent = \'claude\'") !== false) && (strpos($sql, "\'" . $row["status"] . "\'") !== false)) ? $row : false; }';
 
-		foreach (array('ws_api_claude_reader', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_read_place') as $function) {
+		foreach (array('ws_api_claude_reader', 'ws_api_claude_unnamed_place', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_read_place') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
 
@@ -288,7 +288,7 @@ function workspace_claude_request_reads_writes()
 		. 'function api_fail($status, $code, $message) { throw new \RuntimeException($status . " " . $message); }'
 		. 'function db_values($sql) { $GLOBALS["wcrr_sql"] = $sql; return array("7"); }';
 
-	foreach (array('ws_api_claude_request_named', 'ws_api_claude_request_missing', 'ws_api_claude_request_text', 'ws_api_own_things_stop', 'ws_api_claude_channel_stop', 'ws_claude_running_message_ids') as $function) {
+	foreach (array('ws_api_claude_request_named', 'ws_api_claude_unnamed_place', 'ws_api_claude_request_missing', 'ws_api_claude_request_text', 'ws_api_own_things_stop', 'ws_api_claude_channel_stop', 'ws_claude_running_message_ids') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
