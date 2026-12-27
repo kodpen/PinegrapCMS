@@ -181,6 +181,11 @@ function ws_talk_work_line($name, $args, $result, $now)
         return null;
     }
 
+    // The short propose_change only brought the whole one (ai_change_short.php).
+    if (($name === 'propose_change') && !empty($result['loaded'])) {
+        return null;
+    }
+
     // A side read is one row, once it has ended (ai_side_read.php).
     $aside = null;
 

@@ -206,9 +206,9 @@ function test_ws_bulk_work_tool_is_given_for_tasks()
 	};
 
 	pg_assert_true(in_array('propose_bulk_change', $names(array('task')), true));
-	pg_assert_false(in_array('propose_change', $names(array('task')), true));
+	pg_assert_true(in_array('propose_change', $names(array('task')), true), 'always there, short (ai_change_short.php)');
 	pg_assert_true(in_array('propose_bulk_change', $names(array('change')), true));
-	pg_assert_same(array('load_tools'), $names(array()));
+	pg_assert_same(array('propose_change', 'load_tools'), $names(array()));
 	pg_assert_contains('hand_over', ws_bulk_work_guide());
 }
 

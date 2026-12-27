@@ -118,7 +118,7 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 	// A model without eyes: its service refuses the picture, or falls over it.
 	if (is_array($fault) && is_array($payload['messages'][1]['content'] ?? null)) { return array('http' => $fault[0], 'json' => array('error' => array('message' => $fault[1])), 'body' => json_encode(array('error' => $fault[1])), 'headers' => '', 'errno' => 0, 'error' => ''); }
 
-	$json = model_test_stand_in($payload, is_array($fault) ? '' : $fault);
+	$json = isset($GLOBALS['script']) ? model_test_scripted($GLOBALS['script'], count($payloads) - 1) : model_test_stand_in($payload, is_array($fault) ? '' : $fault);
 
 	foreach ((array) ($json['choices'][0]['message']['tool_calls'] ?? array()) as $call) { $calls[] = $call['function']['name']; }
 
@@ -135,7 +135,8 @@ $files = array(
 	'assistant_talk_ask.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
 	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php',
+	'ai_change_short.php'
 );
 
 foreach ($files as $file) {
@@ -351,5 +352,39 @@ $scenarios = array(
 		return $out;
 	},
 );
+
+// One request with the turns of the model written out by the test:
+// argv[2] is JSON, request (the words) and turns (lists of [tool, args]).
+$scenarios['script'] = function () {
+	global $argv, $payloads, $agent;
+	$given = json_decode((string) ($argv[2] ?? ''), true);
+	$GLOBALS['script'] = $given['turns'];
+	$job = array('request' => $given['request'], 'called' => $given['request']);
+	$run = array('by' => 74, 'provider' => $agent['provider'], 'model' => $agent['model'], 'base' => $agent['door_url'], 'job' => array('turns' => 0, 'steps' => 0, 'calls' => array(), 'state' => ws_model_test_state($job)));
+
+	do {
+		$now = ws_model_test_turn($agent, $run);
+		$run['job'] = $now['job'];
+	} while (($now['end'] === '') && ($now['error'] === '') && ($now['refused'] === '') && (count($payloads) < 8));
+
+	$sent = array();
+	foreach ($payloads as $payload) {
+		$kind = 'none';
+		foreach ($payload['tools'] as $tool) {
+			if ($tool['function']['name'] === 'propose_change') { $kind = isset(((array) $tool['function']['parameters']['properties'])['id']) ? 'whole' : 'short'; }
+		}
+		$sent[] = $kind;
+	}
+
+	$told = array();
+	foreach ($run['job']['state']['messages'] as $message) {
+		if ($message['role'] === 'tool') { $told[] = $message['content']; }
+	}
+
+	return array(
+		'sent' => $sent, 'told' => $told, 'end' => $now['end'], 'text' => $now['text'], 'error' => $now['error'] . $now['refused'],
+		'changes' => (array) ($run['job']['state']['proposals']['changes'] ?? array()), 'refused' => !empty($run['job']['state']['propose_refused']),
+	);
+};
 
 echo json_encode($scenarios[(string) ($argv[1] ?? '')]());

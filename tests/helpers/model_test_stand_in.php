@@ -87,3 +87,22 @@ function model_test_stand_in($payload, $fault = '')
 		'usage' => array('prompt_tokens' => (int) (strlen(json_encode($payload)) / 4), 'completion_tokens' => 40),
 	);
 }
+
+/**
+ * The answer of a model whose turns a test wrote out; the last one repeats.
+ *
+ * @param array[] $turns each a list of [tool, args], or a text
+ * @param int     $turn
+ * @return array the answer's JSON
+ */
+function model_test_scripted($turns, $turn)
+{
+	$said = $turns[min($turn, count($turns) - 1)];
+	$message = array('role' => 'assistant', 'content' => is_string($said) ? $said : null);
+
+	foreach (is_array($said) ? $said : array() as $i => $call) {
+		$message['tool_calls'][] = array('id' => 'call_' . $turn . '_' . $i, 'type' => 'function', 'function' => array('name' => $call[0], 'arguments' => json_encode($call[1])));
+	}
+
+	return array('choices' => array(array('finish_reason' => is_array($said) ? 'tool_calls' : 'stop', 'message' => $message)), 'usage' => array('prompt_tokens' => 100, 'completion_tokens' => 40));
+}

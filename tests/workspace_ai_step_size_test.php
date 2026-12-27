@@ -251,10 +251,10 @@ function test_workspace_ai_step_size_pick()
 
 	$picked = ws_ai_tools_pick($all, array('report'));
 
-	pg_assert_same(array('answer', 'read_record', 'read_report', 'some_new_tool', 'load_tools'), $names($picked));
-	pg_assert_contains('list_mail (list and read e-mail conversations)', $picked[4]['function']['description']);
-	pg_assert_contains('propose_change (propose a change to records)', $picked[4]['function']['description']);
-	pg_assert_same(array('names'), $picked[4]['function']['parameters']['required']);
+	pg_assert_same(array('answer', 'read_record', 'read_report', 'propose_change', 'some_new_tool', 'load_tools'), $names($picked));
+	pg_assert_contains('list_mail (list and read e-mail conversations)', $picked[5]['function']['description']);
+	pg_assert_false(strpos($picked[5]['function']['description'], 'propose_change') !== false, 'propose_change is sent short, not named');
+	pg_assert_same(array('names'), $picked[5]['function']['parameters']['required']);
 
 	pg_assert_same(array('answer', 'read_record', 'list_mail', 'read_report', 'propose_change', 'some_new_tool'), $names(ws_ai_tools_pick($all, array('report', 'mail', 'change'))), 'nothing left: no load_tools');
 }
