@@ -2067,6 +2067,9 @@
         if (window.pgAssistantPlans && data.plans) {
             pgAssistantPlans.attach({holder: holder, plans: data.plans, send: send});
         }
+        if (window.pgAssistantPlans && data.past) {
+            pgAssistantPlans.attach({holder: holder, plans: data.past, send: send});
+        }
 
         // The list of the conversations before, in the talk's place.
         if (window.pgAssistantConversations) {

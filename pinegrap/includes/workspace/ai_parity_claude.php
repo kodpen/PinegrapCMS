@@ -96,6 +96,7 @@ function ws_ai_parity_tools()
         'list_waiting'             => 'workspace.my_day.get',
         'read_talk'                => 'workspace.claude.requests.talk',
         'read_card'                => 'workspace.claude.requests.talk.card',
+        'search_past_talks'        => 'workspace.claude.requests.talk.past',
         'read_file'                => 'workspace.files.content',
         'view_image'               => 'workspace.files.content',
         'ask_page_design'          => 'workspace.claude.requests.page_design',

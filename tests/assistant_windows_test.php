@@ -59,6 +59,8 @@ function assistant_windows_load()
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
+		// The person's line speaks of something said before.
+		'ws_past_tools'                => 'return array(call_user_func(func_get_arg(0), "search_past_talks", "", array(), array()));',
 		'ws_ai_viewer'                 => 'return array("id" => 3, "member" => 1, "role" => 0, "ecommerce" => 1, "erp" => 1, "calendars" => 1, "translate" => 1);',
 		'ws_task'                      => 'return array("id" => 9, "channel_id" => 5);',
 		'ws_ai_app'                    => 'return array("id" => 1, "scopes" => pg_design_ai_scopes());',

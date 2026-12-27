@@ -3120,7 +3120,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person', 'ask_to_watch_screen'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_aside', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'search_past_talks', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person', 'ask_to_watch_screen'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names(), ws_assistant_memory_tool_names());
 }
 
 /**
@@ -6584,6 +6584,7 @@ function ws_ai_tools($row)
         if (((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
             $tools[] = ws_talk_read_tool($tool);
             $tools[] = ws_ai_card_tool($tool);
+            $tools = array_merge($tools, ws_past_tools($tool, $row, ws_channel((int) $row['channel_id'])));
         }
 
         // What load_tools may bring (ws_ai_studio_tools_pick()).
@@ -6626,6 +6627,7 @@ function ws_ai_tools($row)
     if ($talk) {
         $tools[] = ws_talk_read_tool($tool);
         $tools[] = ws_ai_card_tool($tool);
+        $tools = array_merge($tools, ws_past_tools($tool, $row, ws_channel((int) $row['channel_id'])));
         $tools[0]['function']['parameters']['properties']->more = array('type' => 'boolean', 'description' => 'True when the work asked for is not finished with this answer and more steps follow: the answer then ends with a "Go on" button, and the person\'s press of it asks you to carry on. Say in the text what the next steps are.');
 
         // A page's content or design: the Studio's own request is started
@@ -7577,6 +7579,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'view_image':
             return function_exists('ws_ai_view_image_run') ? ws_ai_view_image_run($asker, $state, (array) $args) : array('error' => 'Pictures cannot be shown here.');
+
+        case 'search_past_talks':
+            return ws_past_look($row, $asker, (array) $args);
 
         case 'read_card':
             return ws_ai_card_tool_run($row, $asker, (array) $args);

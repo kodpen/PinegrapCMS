@@ -308,6 +308,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Read a card');
     }
 
+    if ($tool === 'search_past_talks') {
+        return lang('Looked in past conversations');
+    }
+
     if ($tool === 'read_my_plans') {
         return lang('Read your plans');
     }
