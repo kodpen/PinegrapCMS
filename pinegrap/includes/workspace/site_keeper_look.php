@@ -42,9 +42,12 @@ function ws_site_keeper_look($now)
         return false;
     }
 
-    foreach (array('bootstrap', 'site_keeper', 'site_keeper_plan', 'site_keeper_permission', 'site_keeper_report', 'site_keeper_summary') as $file) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_summary.php');
 
     $keeper = ws_site_keeper();
     $trial_until = ws_keeper_permission($keeper)['trial_until'];
