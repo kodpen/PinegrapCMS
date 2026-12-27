@@ -403,7 +403,10 @@ if (!$translations_is_import && !$translations_is_export) {
                         $message = lang(array('string' => 'The placeholders of the source text ({var:1}) have to appear in the translation as well.', 'vars' => array(implode(' ', pg_tr_tokens_of($string['source_text'])))));
                         break;
                     case 'markup':
-                        $message = lang('The translation has to carry the same inline tags as the source text.');
+                        // "words": the editor's box that shows words, not tags.
+                        $message = empty($request['words'])
+                            ? lang('The translation has to carry the same inline tags as the source text.')
+                            : lang('The translation has to keep the bold words, links and line breaks of the source text, as many as there. Write over the words part by part.');
                         break;
                     case 'empty':
                         $message = lang('The translation shows nothing: it has only spaces or invisible characters. Write the translation, or empty the box to take it away.');
