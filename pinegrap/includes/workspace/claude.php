@@ -1054,8 +1054,9 @@ function ws_claude_api_base()
 }
 
 /**
- * After a request of Claude's closed: a line of the talk no call told it is
- * asked as the next question (assistant_talk_added.php). It starts no run:
+ * After a request of Claude's or an application agent's closed: a line its
+ * asker added and no call told is asked as the next question
+ * (assistant_talk_added.php). It starts no run:
  * the one under way reads the queue again before it stops.
  *
  * @param array $row ws_ai_requests
@@ -2275,8 +2276,9 @@ Work through the queue:
       do in their talk, ask before you make anything, once a job, with
       POST /workspace/claude/requests/{id}/questions: it ends the request
       instead of an answer, and what they chose comes in a new one's brief.
-      What they write there while you work is read between your steps, and once
-      before you answer, with POST /workspace/claude/requests/{id}/added.
+      What they write there while you work, or in a channel as a reply under
+      their question, is read between your steps, and once before you answer,
+      with POST /workspace/claude/requests/{id}/added.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
@@ -2695,6 +2697,8 @@ function ws_claude_js_strings()
 {
     return array(
         'claude_meta'           => lang('AI assistant'),
+        'added_waiting'         => lang('Waiting for the next step'),
+        'added_taken'           => lang('Taken into the work'),
         'claude_member'         => lang('AI assistant · asked with @Claude'),
         'claude_reply_hint'     => lang('Claude answers this without @Claude.'),
         'claude_not_ready'      => lang('Not connected yet: send it to see how to set it up'),

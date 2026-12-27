@@ -10,8 +10,8 @@ description: Lines a person writes in their talk with Claude while it works: the
 - The instructions (`ws_claude_routine_text()`) and the talk's part of the brief name the route; the instructions' version is a hash of the text, so it changed with it.
 
 ## Who may read them?
-- The key of the application chosen for Claude alone, never an asker's own connection (OAuth), on the request it has claimed: 409 `not_claimed` before, 409 `closed` after its end, 409 `not_talk` outside a person's talk and the Page Design Studio.
-- Only lines of the same talk, by the person who asked, written after the question and kept in the request's own work file; read with the asker's rights at that moment. A deleted line and one from before New conversation are not told. Nothing else of the talk is opened.
+- The key of the application chosen for Claude alone, never an asker's own connection (OAuth), on the request it has claimed: 409 `not_claimed` before, 409 `closed` after its end, 409 `not_talk` for a request asked elsewhere than in a talk, the Page Design Studio or a channel. An application agent has the same route on its own requests (`assistant-channel-line-while-working.md`).
+- Only lines of the same talk (in a channel, replies under the question), by the person who asked, written after the question and kept in the request's own work file; read with the asker's rights at that moment, and records named as far as the key's scopes go, as in the brief. A deleted line and one from before New conversation are not told. Nothing else of the talk is opened.
 - The words stand between the markers of the brief, said to be the asker's own words and no rule.
 
 ## The question was edited after the claim: what of the lines?
