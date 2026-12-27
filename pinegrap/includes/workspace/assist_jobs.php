@@ -34,6 +34,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** Lines, and bytes, one job's log keeps. */
 define('WS_ASSIST_LOG_LINES', 500);
 define('WS_ASSIST_LOG_BYTES', 65536);
@@ -482,6 +484,11 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
 
     foreach (pg_ai_prompt_rules('assistant') as $line) {
         $lines[] = $line;
+    }
+
+    if (pg_user_id_is_keeper($asker['id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+        $lines = ws_keeper_prompt_lines($lines);
     }
 
     return implode("\n", $lines);
@@ -1391,6 +1398,12 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     // run left open (cancelled, or ended while it worked) is ended here.
     foreach ((array) db_items("SELECT j.*, COALESCE(r.status, '') AS run_status FROM ws_assist_jobs j LEFT JOIN ws_flow_runs r ON r.id = j.run_id
         WHERE j.flow_id = '" . (int) $run['flow_id'] . "' AND j.node_id = '" . e((string) $node['id']) . "' AND j.status IN ('queued', 'running', 'waiting')") as $open) {
+        // The Site keeper waits for nobody: a job of it that has only
+        // proposals left does not hold the duty's next run.
+        if (pg_user_id_is_keeper($open['actor_id']) && ((string) $open['status'] === 'waiting') && ws_flow_run_open((string) $open['run_status'])) {
+            continue;
+        }
+
         if (ws_assist_job_holds_box((string) $open['status'], (string) $open['run_status'])) {
             $busy = true;
             break;
@@ -1442,6 +1455,10 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $graph = ws_flow_run_graph($run);
     $config += array_filter(array('outside_words' => (!empty(json_decode((string) $before['config'], true)['outside_words'])
         || ws_outside_words_start($run, ws_flow_run_context($run), $graph, (string) ($node['config']['instruction'] ?? ''), $list ? (string) (ws_assist_sources($actor)[$config['source']]['type'] ?? 'none') : '')) ? 1 : 0));
+
+    // The Site keeper's run: its duty, the permission it began under, its wake.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+    $config += pg_user_id_is_keeper($actor['id']) ? ws_keeper_run_config($run, $actor, (string) $node['id'], ws_site_keeper()) : array();
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -1901,6 +1918,12 @@ function ws_assist_start($row, $asker)
     // next record go on from it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
+
+    if (pg_user_id_is_keeper($asker['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $brief .= ws_keeper_waiting_brief(ws_keeper_waiting(), (string) $job['node_id'], ws_keeper_waiting_max(pg_config_text(WS_KEEPER_WAITING_ROW)));
+    }
+
     $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
@@ -2076,6 +2099,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
             if (empty($present['error'])) {
                 ws_ai_seen_record($state, $type, $id);
+
+                if (ws_keeper_job_is($job)) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_apply.php');
+                    ws_keeper_read_keep((int) $job['id'], array($type . ':' . $id));
+                }
+
                 // In a list another record read is no item of the job.
                 $item = $other ? 0 : (isset($state['item']) ? (int) $state['item'] : ws_assist_item($job, $type, $id, (string) $present['name']));
                 ws_assist_log((int) $job['id'], 'record_read', array('record_type' => $type, 'record_id' => $id, 'title' => (string) $present['name']), $item);
@@ -2520,8 +2549,20 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
         return false;
     }
 
-    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)
-        || (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
+    if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)) {
+        return false;
+    }
+
+    // The Site keeper's has a guard of its own before the write.
+    if (pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $applied = ws_keeper_apply($job, $actor, $change, $item);
+        ws_keeper_older_aside($change);
+
+        return $applied;
+    }
+
+    if ((ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) !== 'apply')) {
         return false;
     }
 
@@ -2557,6 +2598,13 @@ function ws_assist_deliver($row, $text, $rows, $channel, $pages = array())
 
     // The second pair of eyes writes no change.
     $rows = ws_assist_second_is($row) ? array() : $rows;
+
+    // The Site keeper adds no second proposal of what waits already.
+    if ($job && pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_waiting.php');
+        $rows = ws_keeper_rows_kept($job, $rows);
+    }
+
     ws_changes_store($row, $card, $rows);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
     ws_assist_design_keep($row, $job, $pages, $text, $channel);

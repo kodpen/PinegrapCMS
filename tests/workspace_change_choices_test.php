@@ -44,7 +44,7 @@ function workspace_change_choices_test_run($action, $call, $extra = '')
 	$code = str_replace('mysqli_affected_rows(db::$con)', '1', $code);
 	$code = preg_replace('/^\s*require_once\(PG_FUNCTIONS_DIR[^\n]*ai_kind_files[^\n]*\n/m', '', $code);
 
-	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); $action = ' . var_export($action, true) . ";\n" . <<<'PHP'
+	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/includes/fn/site_keeper_number.php"; $action = ' . var_export($action, true) . ";\n" . <<<'PHP'
 $did = array();
 $row = array('id' => 5, 'status' => 'pending', 'requested_by' => 1, 'record_type' => 'thing', 'record_id' => 7, 'action' => $action, 'channel_id' => 3, 'message_id' => 9, 'snapshot' => '{"site":["kept"]}', 'fields' => json_encode(array(
 	array('name' => 'title', 'from' => 'A', 'to' => 'B'),

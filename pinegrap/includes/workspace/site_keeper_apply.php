@@ -1,0 +1,492 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what stands between a change of the Site keeper and the site.
+ * A change its permission allows is written by its run through the same
+ * ws_change_apply() as a person's press. Here it is asked, once before that
+ * and once more right before the write, whether it still may be: the
+ * permission, the trial week and the job are read anew each time. What may
+ * not be written stays a proposal on its card with the reason.
+ *
+ * Held with the reason: a record the run did not open, one that changed since
+ * it was opened, a page somebody has open in the editor, a new record that
+ * another run just made, and after words from outside every kind that
+ * visitors or customers meet, unless a person turned the duty's switch on.
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_run.php');
+
+/**
+ * The kinds of change that only the team meets. After words from outside a
+ * keeper goes on writing these alone; a kind that does not stand here waits
+ * for a person, a new one too. Pure.
+ *
+ * @return string[]
+ */
+function ws_keeper_team_kinds()
+{
+    return array('task', 'task_note', 'task_file', 'note', 'review_date', 'record_review_date');
+}
+
+/**
+ * Does a change wait for a person because its job knows words from outside?
+ * The duty's own switch lets it go on, but for an assistant whose reads are
+ * not seen here. Pure but for the catalogue.
+ *
+ * @param array      $change  ws_ai_changes row
+ * @param bool       $outside ws_outside_words_read()
+ * @param bool       $switch  the duty's outside_texts
+ * @param bool       $unseen  ws_content_rules_job_unseen()
+ * @param array|null $types   ws_change_types()
+ * @return bool
+ */
+function ws_keeper_outside_waits($change, $outside, $switch, $unseen, $types = null)
+{
+    if (!$outside || ($switch && !$unseen)) {
+        return false;
+    }
+
+    $type = (string) $change['record_type'];
+
+    return !in_array($type, ws_keeper_team_kinds(), true)
+        || (ws_assist_change_tier($type, (string) $change['action'], ws_assist_change_fields($change), $types) >= WS_TIER_IRREVERSIBLE);
+}
+
+/**
+ * A field's value as it is compared later. Pure.
+ *
+ * @param mixed $value ws_change_current_value()
+ * @return string
+ */
+function ws_keeper_value_mark($value)
+{
+    return substr(md5((string) json_encode($value, JSON_PARTIAL_OUTPUT_ON_ERROR)), 0, 12);
+}
+
+/**
+ * The marks of a record's fields as they are now, of the fields that one kind
+ * of change reads back; null for a record that is gone.
+ *
+ * @param string $type  a kind of ws_change_types()
+ * @param int    $id
+ * @param array  $types ws_change_types()
+ * @return array|null field => mark
+ */
+function ws_keeper_record_marks($type, $id, $types)
+{
+    $record = ws_change_record($type, (int) $id);
+
+    if (!is_array($record)) {
+        return null;
+    }
+
+    $marks = array();
+
+    foreach (array_keys((array) $types[$type]['fields']) as $name) {
+        $field = ws_change_field($types[$type], $name);
+
+        if ($field && ((string) ($field[3] ?? '') !== '')) {
+            $marks[$name] = ws_keeper_value_mark(ws_change_current_value($field, $record));
+        }
+    }
+
+    return $marks;
+}
+
+/**
+ * Keeps what the records a run just opened hold, for every kind of change its
+ * areas make of them. The last reading counts, as the assistant works from it.
+ *
+ * @param int      $job_id
+ * @param string[] $opened "tag:id"
+ */
+function ws_keeper_read_keep($job_id, $opened)
+{
+    $kinds = array();
+    $types = ws_change_types();
+
+    foreach (ws_assist_area_rows() as $row) {
+        // A kind that only makes new records reads none back.
+        foreach (array_keys(array_filter($row['kinds'], function ($actions) {
+            return $actions !== array('create');
+        })) as $type) {
+            if ((string) ($types[$type]['tag'] ?? '') !== '') {
+                $kinds[(string) $types[$type]['tag']][] = (string) $type;
+            } elseif (isset($types[$type])) {
+                $kinds[(string) $type][] = (string) $type;
+            }
+        }
+    }
+
+    $kept = array();
+
+    foreach (array_unique((array) $opened) as $one) {
+        $parts = explode(':', (string) $one) + array('', '0');
+
+        foreach (((int) $parts[1] > 0) ? ($kinds[$parts[0]] ?? array()) : array() as $type) {
+            $marks = ws_keeper_record_marks($type, (int) $parts[1], $types);
+
+            if ($marks !== null) {
+                $kept[$type . ':' . (int) $parts[1]] = $marks;
+            }
+        }
+    }
+
+    if ($kept) {
+        ws_assist_config_change((int) $job_id, function ($config) use ($kept) {
+            $config['keeper_read'] = $kept + (array) ($config['keeper_read'] ?? array());
+
+            return $config;
+        });
+    }
+}
+
+/**
+ * Has a record moved since the run opened it? Only the fields the change
+ * writes are compared, all of them for a deletion; one that holds the new
+ * value by now is left to the check of every proposal. Pure.
+ *
+ * @param array      $change ws_ai_changes row
+ * @param array|null $read   the marks kept as it was opened
+ * @param array|null $now    ws_keeper_record_marks() now
+ * @return string '' | unread | changed
+ */
+function ws_keeper_record_moved($change, $read, $now)
+{
+    if (!is_array($read)) {
+        return 'unread';
+    }
+
+    $names = ((string) $change['action'] === 'delete') ? array_keys($read) : ws_assist_change_fields($change);
+    $to = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
+
+    foreach ($names as $name) {
+        $holds = is_array($now) ? ($now[$name] ?? null) : null;
+
+        if (isset($read[$name]) && ($holds !== $read[$name]) && (!array_key_exists($name, $to) || ($holds !== ws_keeper_value_mark($to[$name])))) {
+            return 'changed';
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Has somebody replaced what the keeper wrote on a record last? Then the
+ * field is that person's: the keeper only proposes there from now on, until
+ * a person applies one of its proposals. Pure.
+ *
+ * @param array      $change ws_ai_changes row
+ * @param array[]    $wrote  the keeper's written changes of the record, newest first (fields, snapshot)
+ * @param array|null $now    ws_keeper_record_marks() now
+ * @return bool
+ */
+function ws_keeper_replaced($change, $wrote, $now)
+{
+    foreach (ws_assist_change_fields($change) as $name) {
+        foreach ((array) $wrote as $row) {
+            if (!in_array($name, ws_assist_change_fields($row), true)) {
+                continue;
+            }
+
+            $kept = json_decode((string) ($row['snapshot'] ?? ''), true);
+            $mark = $kept['keeper']['wrote'][$name] ?? null;
+            $to = array_column((array) json_decode((string) $row['fields'], true), 'to', 'name')[$name] ?? null;
+
+            // One a person applied has no mark; a list may be a part of what
+            // the record holds.
+            if (($mark === null) && is_scalar($to)) {
+                $mark = ws_keeper_value_mark($to);
+            }
+
+            if (($mark !== null) && ($mark !== (is_array($now) ? ($now[$name] ?? null) : null))) {
+                return true;
+            }
+
+            break;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Has somebody the page of a change open in the editor now?
+ *
+ * @param array $change
+ * @param array $types ws_change_types()
+ * @return bool
+ */
+function ws_keeper_record_open($change, $types)
+{
+    $id = (int) $change['record_id'];
+    $type = (string) $change['record_type'];
+
+    if (($id <= 0) || ((string) ($types[$type]['tag'] ?? '') !== 'page')) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_collab.php');
+
+    return pg_collab_ready() && ((int) db_value("SELECT COUNT(*) FROM designer_page_lock WHERE page_id = '" . $id . "' AND last_seen >= '" . (time() - PG_COLLAB_STALE) . "'") > 0);
+}
+
+/**
+ * Do two changes make the same new record? Pure.
+ *
+ * @param string $fields ws_ai_changes.fields
+ * @param string $other
+ * @return bool
+ */
+function ws_keeper_same_new($fields, $other)
+{
+    $values = function ($text) {
+        $to = array_column((array) json_decode((string) $text, true), 'to', 'name');
+        ksort($to);
+
+        return json_encode($to);
+    };
+
+    return $values($fields) === $values($other);
+}
+
+/**
+ * Did the keeper just make the record this change would make: by another
+ * change of the same run, a run that worked at the same time, or the duty's
+ * run before that was cut short and is begun again?
+ *
+ * @param array $job
+ * @param array $change
+ * @return bool
+ */
+function ws_keeper_made_already($job, $change)
+{
+    if ((string) $change['action'] !== 'create') {
+        return false;
+    }
+
+    $before = (int) db_value("SELECT MAX(id) FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "' AND id < '" . (int) $job['id'] . "'");
+
+    foreach ((array) db_items("SELECT c.fields FROM ws_ai_changes c INNER JOIN ws_assist_jobs j ON j.id = c.assist_job_id
+        WHERE c.requested_by = '" . PG_SITE_KEEPER_ID . "' AND c.id <> '" . (int) $change['id'] . "' AND c.status IN ('applying', 'applied')
+            AND c.record_type = '" . e((string) $change['record_type']) . "' AND c.action = 'create'
+            AND (j.run_id = '" . (int) $job['run_id'] . "' OR c.decided_at >= '" . (int) $job['created_at'] . "'
+                OR (j.id = '" . $before . "' AND (j.status IN ('failed', 'stopped') OR j.outcome = 'partial')))") as $other) {
+        if (ws_keeper_same_new((string) $change['fields'], (string) $other['fields'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Why a change of a keeper's job is not written now, by a code; '' where it
+ * may be. Everything is read anew.
+ *
+ * @param array $job    ws_assist_jobs row
+ * @param array $change ws_ai_changes row
+ * @param int   $now
+ * @return string '' | proposes (the duty only proposes this) | stopped | trial | permission | words | open | made | unread | changed | replaced
+ */
+function ws_keeper_apply_why($job, $change, $now)
+{
+    $keeper = ws_site_keeper();
+    $kept = ws_assist_job((int) $job['id']);
+
+    // The job as it is now: a person or the end of its run may have ended it.
+    if (!ws_keeper_duty_of($keeper, $job) || !$kept || ((string) $kept['status'] !== 'running')
+        || !ws_flow_run_open((string) db_value("SELECT status FROM ws_flow_runs WHERE id = '" . (int) $job['run_id'] . "'"))) {
+        return 'stopped';
+    }
+
+    $level = ws_assist_gate($kept, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+
+    if ($level !== 'apply') {
+        return ($level === 'propose') ? 'proposes' : 'permission';
+    }
+
+    if (ws_keeper_permission($keeper)['trial_until'] > (int) $now) {
+        return 'trial';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+    $types = ws_change_types();
+
+    if (ws_keeper_outside_waits($change, ws_outside_words_read($kept), !empty(ws_assist_job_settings($kept)['outside_texts']), ws_content_rules_job_unseen((string) $kept['assistant']), $types)) {
+        return 'words';
+    }
+
+    if (ws_keeper_record_open($change, $types)) {
+        return 'open';
+    }
+
+    if (ws_keeper_made_already($kept, $change)) {
+        return 'made';
+    }
+
+    if ((int) $change['record_id'] <= 0) {
+        return '';
+    }
+
+    $read = (array) ((json_decode((string) $kept['config'], true) ?: array())['keeper_read'] ?? array());
+    $type = (string) $change['record_type'];
+    $id = (int) $change['record_id'];
+    $marks = ws_keeper_record_marks($type, $id, $types);
+    $moved = ws_keeper_record_moved($change, $read[$type . ':' . $id] ?? null, $marks);
+
+    if ($moved !== '') {
+        return $moved;
+    }
+
+    return ws_keeper_replaced($change, (array) db_items("SELECT fields, snapshot FROM ws_ai_changes WHERE record_type = '" . e($type) . "' AND record_id = '" . $id . "'
+        AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND id <> '" . (int) $change['id'] . "' AND status IN ('applied', 'undone') ORDER BY id DESC LIMIT 200"), $marks) ? 'replaced' : '';
+}
+
+/**
+ * A reason as the card and the job's journal say it. Pure but for lang().
+ *
+ * @param string $why ws_keeper_apply_why()
+ * @return string '' for a change the duty only proposes
+ */
+function ws_keeper_why_said($why)
+{
+    $said = array(
+        'stopped'    => lang('The Site keeper was stopped before this was written.'),
+        'trial'      => lang('The Site keeper is in its trial week and changes nothing by itself.'),
+        'permission' => lang('The Site keeper\'s permission does not hold this change any more.'),
+        'words'      => lang('The job read words from outside, and visitors or customers meet this change, so a person applies it.'),
+        'unread'     => lang('The job did not open this record before it proposed the change.'),
+        'changed'    => lang('Somebody changed the record after the job read it.'),
+        'replaced'   => lang('A person changed what the Site keeper wrote here before, so it only proposes.'),
+        'open'       => lang('Somebody has this page open in the editor.'),
+        'made'       => lang('Another run of the Site keeper has just made the same record.'),
+    );
+
+    return $said[(string) $why] ?? '';
+}
+
+/**
+ * Leaves a change of the keeper on its card with the reason. Whoever took it
+ * gives it back, so a person can press; one that another worker took in the
+ * meantime is not touched.
+ *
+ * @param array  $change ws_ai_changes row
+ * @param string $said
+ * @param bool   $taken  this caller took it (ws_change_apply())
+ */
+function ws_keeper_leave($change, $said, $taken = false)
+{
+    db_q("UPDATE ws_ai_changes SET status = 'pending', error = ?, decided_by = 0, decided_at = 0 WHERE id = ? AND status = ?", array(mb_substr((string) $said, 0, 250), (int) $change['id'], $taken ? 'applying' : 'pending'));
+    ws_message_touch((int) $change['message_id']);
+}
+
+/**
+ * The last look before the write (ws_change_apply()): the change is taken
+ * already, so no other run has it.
+ *
+ * @param array $change ws_ai_changes row
+ * @return string '' or what the card says
+ */
+function ws_keeper_write_refused($change)
+{
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    if (!$job || !ws_keeper_job_is($job)) {
+        return '';
+    }
+
+    $why = ws_keeper_apply_why($job, $change, time());
+    $said = ($why === '') ? '' : (ws_keeper_why_said($why) ?: ws_keeper_why_said('permission'));
+
+    if ($said !== '') {
+        ws_keeper_leave($change, $said, true);
+    }
+
+    return $said;
+}
+
+/**
+ * Applies a change of the keeper's job, or leaves it as a proposal with the
+ * reason on its card and in the job's log.
+ *
+ * @param array $job
+ * @param array $actor  ws_site_keeper_viewer()
+ * @param array $change ws_ai_changes row, pending
+ * @param int   $item   its record's item
+ * @return bool whether it was applied
+ */
+function ws_keeper_apply($job, $actor, $change, $item)
+{
+    $why = ws_keeper_apply_why($job, $change, time());
+    $error = ws_keeper_why_said($why);
+
+    if ($why === '') {
+        ws_assist_applying(true);
+
+        try {
+            $done = ws_keeper_as_run($job, function () use ($actor, $change) {
+                return ws_change_apply($actor, (int) $change['id'], 'assist');
+            });
+        } finally {
+            ws_assist_applying(false);
+        }
+
+        if ($done['ok']) {
+            ws_keeper_written($job, $change);
+
+            return true;
+        }
+
+        $error = (string) $done['error'];
+    } elseif ($error !== '') {
+        ws_keeper_leave($change, $error);
+    }
+
+    if ($error !== '') {
+        ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
+            'record_id' => (int) $change['record_id'], 'error' => mb_substr($error, 0, 255)) + (($why === '') ? array() : array('why' => 'keeper_' . $why)), $item);
+    }
+
+    return false;
+}
+
+/**
+ * Keeps with a change the run wrote whose write it was and what the record
+ * held right after it. The run's own marks of these fields follow, so its
+ * second change of the record is laid against its first; every other field
+ * keeps the mark it was read with, so a person's change of it still shows.
+ *
+ * @param array $job
+ * @param array $change the change as it was before the write
+ */
+function ws_keeper_written($job, $change)
+{
+    $row = db_item("SELECT record_id, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change['id'] . "'");
+    $type = (string) $change['record_type'];
+    $id = (int) ($row['record_id'] ?? 0);
+    $now = array_intersect_key(($id > 0) ? (array) ws_keeper_record_marks($type, $id, ws_change_types()) : array(), array_flip(ws_assist_change_fields($change)));
+
+    db_q("UPDATE ws_ai_changes SET snapshot = ? WHERE id = ?", array(ws_keeper_marked_snapshot($row['snapshot'] ?? null, ws_keeper_mark_of($job, ws_site_keeper()) + array('wrote' => $now)), (int) $change['id']));
+
+    ws_assist_config_change((int) $job['id'], function ($config) use ($type, $id, $now) {
+        if (isset($config['keeper_read'][$type . ':' . $id])) {
+            $config['keeper_read'][$type . ':' . $id] = $now + $config['keeper_read'][$type . ':' . $id];
+        }
+
+        return $config;
+    });
+}
