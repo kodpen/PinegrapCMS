@@ -13858,6 +13858,8 @@
     "This page has an open experiment; end it before making a new version of the page.": "Bu sayfanın açık bir deneyi var; sayfanın yeni sürümünü oluşturmadan önce deneyi sonlandırın.",
     "This page has no form.": "Bu sayfada form yok.",
     "This page has no heading.": "Bu sayfada başlık yok.",
+    "This page has no page style, so visitors see an empty page.": "Bu sayfanın sayfa stili yok, bu yüzden ziyaretçiler boş bir sayfa görür.",
+    "This page has no page style, so visitors see an empty page. Ask a manager or an administrator to choose one for the page or its folder.": "Bu sayfanın sayfa stili yok, bu yüzden ziyaretçiler boş bir sayfa görür. Sayfa ya da klasörü için bir stil seçmesini bir menajerden ya da yöneticiden isteyin.",
     "This page has no page style, so visitors see an empty page. Choose a page style here, or make the page in the Page Design Studio instead: open your design there and press \"Add Page\".": "Bu sayfanın sayfa stili yok; ziyaretçiler boş bir sayfa görür. Buradan bir sayfa stili seçin ya da sayfayı Sayfa Tasarım Stüdyosu'nda yapın: tasarımınızı orada açıp \"Sayfa Ekle\"ye basın.",
     "This page has no region, picture or unnamed control.": "Bu sayfada bölge, resim ya da adsız denetim öğesi yok.",
     "This page has not been saved yet. Closing the tab deletes everything on it. Continue?": "Bu sayfa henüz kaydedilmedi. Sekme kapatılınca üzerindeki her şey silinir. Devam edilsin mi?",
