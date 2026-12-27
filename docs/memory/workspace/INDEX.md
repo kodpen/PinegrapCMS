@@ -188,6 +188,7 @@
 - assistant-chain-order-refund.md: Money of an order refunded through its payment service by an assistant's change (refund): amounts on the card, the press, an unclear or refused answer, the ERP's lines, what it cancels
 - assistant-chain-overdue-reminder.md: A payment reminder to one ERP account from a Workspace card (erp_account, action remind): which invoices it names, who is refused, the one-a-day limit, what stops the press
 - assistant-chain-overdue-reminders-many.md: Payment reminders to many ERP accounts as one card of rows (erp_account, operation run, value remind): who is found, who is left out, what the confirm counts, limits, a run cut off
+- assistant-chain-payment-order.md: An assistant's payment card on the invoice of an order (counter sale, Collect later, split, paid by card, cancelled): when it is refused, what stops a double, who reads the order's number
 - assistant-chain-payment.md: Money received against an invoice as the assistant proposes it (erp_invoice, action payment): which function it runs, what it asks the person, how one payment is stored once, how it is taken back
 - assistant-chain-pdfs.md: "The PDFs of the documents a chain of changes made: the PDF link on the result's lines, who sees it, the tick that puts the files in the channel, when they are posted and what is refused"
 - assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
@@ -224,6 +225,7 @@
 - assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order. [decision: here]
 - assistant-conversations-readers.md: The readers of a person's conversations with their assistants over all their talks: the list and its pages, the parts as spans, the name, the one of now, whose it is
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
+- assistant-design-card-newest.md: Why a design's card in an assistant's talk shows the version a later sentence, an undo or a save made, wherever the card stands; the requests it takes
 - assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document [decision: here]
 - assistant-disabled-writer.md: An assistant's answer, digest, suggestion or work card is not written in the name of a disabled account, and no assistant reads through one: who stands in instead, what says why nothing was written
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
@@ -427,6 +429,7 @@
 - canvas-card.md: The joined card of a canvas with a drawing and a page (CO7c, #9274): file.joined, part chips, the Drawing / Page switch, one Versions drawer with Show and Put back, which file each panel action reads [decision: decisions-made-workspace-20.md]
 - canvas-cards-read-together.md: How the cards of live pages and joined canvases on a page of messages are read once (versions, bound tables, shares) while each card still asks the reader's right to each table
 - canvas-chart-hunt.md: Bug hunt of the chart canvas operation (canvas_chart.php, canvas_guide.php, #16783): faults fixed, what read clean, what was left
+- canvas-check-boxes-and-letters.md: The check of a canvas's drawing: which shapes hold words and which are a glow, how wide its letters are estimated (İ, accents) and when a text's pad counts
 - canvas-consents.md: A live page's writes with consent (11.0.193, #9180): add and change through the bridge, the first-write question per page version, "Last written through <canvas>" on a row
 - canvas-data-below-zero.md: How the data layer's chart draws values below zero (a Data view on a site page, the canvas, the Data panel): the zero line, the scale, columns down, lines and areas, the donut's dash
 - canvas-data-follow.md: A channel's canvas card with data layers follows its tables (DV4, #11120): drawn again in the reader's browser from the rows they may read, nothing kept; the canvas_data action, the marks, the viewer
@@ -882,6 +885,8 @@
 - site-content-reading.md: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 - site-keeper-actor.md: Who acts in the Site keeper's runs: a number no account can have (PG_SITE_KEEPER_ID), what loads it, where it is nobody, whom a failure is told to, the closed list of a job's tools outside the gate [decision: here]
 - site-keeper-duties.md: The Site keeper's duties as flows: how the stored permission makes them, which wake is the start box, the channel they report to, why nobody else lists, opens, saves, copies or runs one [decision: here]
+- site-keeper-gate.md: The Site keeper's permission at the gate of its jobs (site_keeper_gate.php): what is read and done, what the job's log says was not done, which tools a keeper is not given, who decides on a proposal [decision: here]
+- site-keeper-overview.md: Start file of the site-keeper-* cluster: an assistant that keeps the site by itself inside a permission a person gave; the binding decisions, the parts and which file holds each
 - site-keeper-permission-kept.md: How the Site keeper's permission is stored (site_keeper_permission.php): the proposal and its mark, Allow, taking away, a second administrator, the history, the trial week [decision: here]
 - site-keeper-plan-question.md: How the Site keeper's assistant is asked for its plan (site_keeper_plan_ask.php), who answers, what the question may hold, and what a changed plan asks a person again (site_keeper_plan_difference.php)
 - site-keeper-plan.md: The Site keeper's plan (site_keeper_plan.php): what one duty's entry holds, how the assistant's answer is checked against the site's own lists, the cut to the rights of who allows it, the estimate [decision: here]
@@ -1003,7 +1008,7 @@
 - workspace-ai-allowance-asked-again.md: The hold of a spent daily Pinegrap AI allowance is asked again before midnight: who asks, the floor of five minutes, when it is lifted, and which screens say why a question waits (#21783)
 - workspace-ai-allowance-left.md: read_ai_allowance and GET /workspace/ai-allowance (parity PP21): how much of the day's AI tokens is left; the answers, who is offered it, when the gateway is asked, the times in the site's clock [decision: here]
 - workspace-ai-allowance-refusal.md: What a Pinegrap AI request does when the gateway refuses a call for the licence's allowance (429 quota_exceeded): each reason, the hold, the translated sentence, the answer already written (#17155)
-- workspace-ai-answer-mention.md: The asker's mention in front of Pinegrap AI's channel answer, and why a leading plain "@name" of the asker is dropped (#17156)
+- workspace-ai-answer-mention.md: The asker's mention in front of an assistant's channel answer, put once: the model's own leading mentions of the asker, as a tag or as "@name", are taken off (#17156, #22193)
 - workspace-ai-call-timeout.md: How long one Pinegrap AI model call may take (500 s, PG_AI_CALL_TIMEOUT 20-600), why it is no longer 55 s, what still cuts a call off, the levers to measure before changing limits [decision: here]
 - workspace-ai-channel-images.md: Pinegrap AI sees the pictures attached in a channel (#17190): which go with a request, the limits, the image_url parts, view_image, a model without vision
 - workspace-ai-flow-runs-waiting.md: Pinegrap AI's read_flow_runs (a flow's last runs, the failed box and its sentence) and list_waiting (open approvals, agent questions, unread inbox lines; read only) (agent-reach AR6)
