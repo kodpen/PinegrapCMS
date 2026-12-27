@@ -3601,6 +3601,7 @@
     "Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.": "Kargo ücreti dahil değildir; siparişin tamamı geri geldiğinde ekleyin. Ücret sipariş ekranından zaten iade edildiyse 0 yazın. Referans yalnız başka bir yolla yapılan iadede saklanır.",
     "Shipping is set up after installation.": "Kargo kurulumdan sonra ayarlanır.",
     "Shipping label created": "Kargo etiketi oluşturuldu",
+    "Shipping label {var:1} of order {var:2} was cancelled through the API by the application {var:3} (key {var:4}).": "{var:2} kayıt numaralı siparişin {var:1} numaralı kargo etiketi {var:3} uygulaması tarafından API üzerinden iptal edildi (anahtar {var:4}).",
     "Shipping labels": "Kargo etiketleri",
     "Shipping labels and tracking": "Kargo etiketleri ve takip",
     "Shipping labels were bought for this order. Cancel them with the carrier.": "Bu sipariş için kargo etiketleri satın alındı. Etiketleri kargo firmasında iptal edin.",

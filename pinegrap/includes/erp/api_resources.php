@@ -1245,6 +1245,29 @@ function erp_api_invoice_present($row, $lines)
     );
 }
 
+// What erp_api_edocument_present() (api_edocument.php) returns.
+function erp_api_edocument_schema()
+{
+    return array(
+        'invoice_id' => 'integer',
+        'number' => 'string',
+        'status' => 'string',
+        'kind' => 'string',
+        'provider' => 'string',
+        'external_id' => 'string',
+        'gib_number' => 'string',
+        'gib_uuid' => 'string',
+        'sent_at' => 'datetime?',
+        'message' => 'string',
+        'is_test' => 'boolean',
+        'can_send' => 'boolean',
+        'send_refusal' => 'string?',
+        'send_refusal_message' => 'string?',
+        'can_hand_over' => 'boolean',
+        'can_refresh' => 'boolean',
+    );
+}
+
 // What erp_api_invoice_present() returns, declared for the OpenAPI document.
 function erp_api_invoice_schema()
 {

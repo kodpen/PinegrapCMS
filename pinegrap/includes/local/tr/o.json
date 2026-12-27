@@ -1315,6 +1315,7 @@
     "Only a draft can be edited. An issued invoice is corrected with a return.": "Yalnız taslak düzenlenebilir. Kesilmiş fatura iade ile düzeltilir.",
     "Only a draft can be issued.": "Yalnız taslak kesilebilir.",
     "Only a draft of a visual design can be added to a bundle.": "Pakete yalnızca görsel tasarımın bir taslağı eklenebilir.",
+    "Only a draft the e-document provider keeps is handed to GİB. Ask after its status first.": "Yalnızca e-belge sağlayıcısında duran bir taslak GİB'e iletilir. Önce durumunu sorgulayın.",
     "Only a draft waiting at the provider is handed to GİB; ask after its status first.": "GİB'e yalnız sağlayıcıda bekleyen taslak verilir; önce durumunu sorun.",
     "Only a draft with no applications can be deleted.": "Yalnızca başvurusu olmayan bir taslak silinebilir.",
     "Only a failed request can be asked again, by the person who asked or an administrator.": "Yalnızca başarısız bir istek yeniden sorulabilir; bunu isteyen kişi ya da bir yönetici yapabilir.",
