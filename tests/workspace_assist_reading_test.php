@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
@@ -45,7 +46,8 @@ function workspace_assist_reading_load()
 		'ws_ai_asker'             => 'return func_get_arg(1);',
 		'ws_ai_viewer'            => '$GLOBALS["wart"]["asked"][] = (int) func_get_arg(0); return $GLOBALS["wart"]["person"];',
 		'ws_ai_readable_types'    => 'return array("order" => "x");',
-		'ws_assist_job_settings'  => 'return array("areas" => $GLOBALS["wart"]["areas"], "never" => array(), "scope" => array(), "hours" => array());',
+		'ws_assist_job_settings'  => 'return array("areas" => $GLOBALS["wart"]["areas"], "never" => array(), "scope" => array(), "hours" => array(), "reads" => $GLOBALS["wart"]["reads"]);',
+		'ws_watch_offered'        => 'return ws_watch_named(func_get_arg(1));',
 		'ws_assist_site_settings' => 'return array("never" => array(), "ceiling" => "apply", "outside" => $GLOBALS["wart"]["outside"], "outside_areas" => array("files"), "tier3" => false);',
 		'ws_assist_site_outside_allows' => 'return $GLOBALS["wart"]["outside"] === "all" || (func_get_arg(1) === "ai") || in_array(func_get_arg(2), array("files"), true);',
 		'ws_assist_log'           => '$GLOBALS["wart"]["log"][] = array("kind" => func_get_arg(1), "values" => func_get_arg(2));',
@@ -65,7 +67,7 @@ function workspace_assist_reading_load()
 		'ws_ai_pk_seen'           => 'return func_get_arg(1);',
 	);
 
-	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_content_look_tool_run',
+	foreach (array('ws_ai_file_tool_run', 'ws_ai_view_image_run', 'ws_ai_module_reads_read', 'ws_report_ai_read', 'ws_ai_reads_read', 'ws_watch_read', 'ws_content_look_tool_run',
 		'ws_mail_ai_list', 'ws_mail_ai_read', 'ws_search_ai_messages', 'ws_runs_ai_read_flow_runs', 'ws_flow_ai_read') as $name) {
 		$answers[$name] = '$GLOBALS["wart"]["readers"][] = "' . $name . '"; ' . $reader;
 	}
@@ -87,7 +89,7 @@ function workspace_assist_reading_load()
 function workspace_assist_reading_site($with = array())
 {
 	workspace_assist_reading_load();
-	$GLOBALS['wart'] = $with + array('person' => array('id' => 3, 'role' => 3, 'member' => 1), 'areas' => array(), 'outside' => 'all', 'open' => true, 'log' => array(), 'readers' => array(), 'asked' => array());
+	$GLOBALS['wart'] = $with + array('person' => array('id' => 3, 'role' => 3, 'member' => 1), 'areas' => array(), 'outside' => 'all', 'open' => true, 'reads' => array_keys(ws_watch_kinds()), 'log' => array(), 'readers' => array(), 'asked' => array());
 }
 
 // Every reading a job has: tool, kind, area.
@@ -123,7 +125,7 @@ function workspace_assist_reading_names($tools)
 function test_workspace_assist_reading_rows()
 {
 	$rows = ws_assist_reading_rows();
-	$catalogues = array('read_module' => ws_ai_module_reads_catalogue(), 'read_report' => ws_report_ai_catalogue(), 'read_site' => ws_ai_reads_catalogue());
+	$catalogues = array('read_module' => ws_ai_module_reads_catalogue(), 'read_report' => ws_report_ai_catalogue(), 'read_site' => ws_ai_reads_catalogue(), 'read_watch' => ws_watch_kinds());
 
 	foreach ($catalogues as $tool => $catalogue) {
 		$known = array_keys($catalogue);
@@ -239,7 +241,7 @@ function test_workspace_assist_reading_tools()
 	$tools = wart_ws_assist_reading_tools($row, $job, $GLOBALS['wart']['person']);
 	$names = workspace_assist_reading_names($tools);
 	sort($names);
-	pg_assert_same(array('read_module', 'read_report', 'read_site'), $names);
+	pg_assert_same(array('read_module', 'read_report', 'read_site', 'read_watch'), $names);
 
 	foreach ($tools as $tool) {
 		$name = $tool['function']['name'];
@@ -249,6 +251,9 @@ function test_workspace_assist_reading_tools()
 			pg_assert_same('', ws_assist_reading_of($name, $kind)['area'], $kind . ' is in no area');
 		}
 	}
+
+	workspace_assist_reading_site(array('reads' => array()));
+	pg_assert_false(in_array('read_watch', workspace_assist_reading_names(wart_ws_assist_reading_tools($row, $job, $GLOBALS['wart']['person'])), true), 'a box that names no watcher has no such tool');
 
 	workspace_assist_reading_site(array('person' => null));
 	pg_assert_same(array(), wart_ws_assist_reading_tools($row, $job, array('id' => 3)));
@@ -287,7 +292,8 @@ function test_workspace_assist_reading_pick()
 // instructions brings a tool it does not need.
 function test_workspace_assist_reading_first_step_small()
 {
-	$groups = ws_assist_reading_groups();
+	// read_watch is offered to a job whose box names watchers, no other.
+	$groups = array_diff_key(ws_assist_reading_groups(), array('watch' => 0));
 	$size = function ($given) use ($groups) {
 		return strlen(json_encode(ws_ai_load_tools_tool(array_map(function ($group) {
 			return $group['named'] ?? $group['tools'];
