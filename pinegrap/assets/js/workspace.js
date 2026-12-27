@@ -24443,6 +24443,12 @@
                 if (change.choices_html) {
                     choices = el('div', 'ws-change-choices');
                     setHtml(choices, change.choices_html);
+
+                    // Set before this drawing, it is set again.
+                    if (window.pgAssistantCards) {
+                        window.pgAssistantCards.choices(choices);
+                    }
+
                     card.appendChild(choices);
                 }
 
