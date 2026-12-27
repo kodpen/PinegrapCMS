@@ -469,6 +469,7 @@ description: Generated from the module field of the memory files: each includes/
 - `file_version_rows`: [[image-editor-artifact-mark]]
 - `files`: [[code-editor-files-hunt]], [[create-file-hunt]], [[design-files-modify-dialog]], [[design-files-screens]], [[disk-full-hunt]], [[document-archive-hunt]], [[edit-design-file-retired]], [[edit-file-retired]], [[editor-edit-file-save-guards]], [[explorer-file-window-stale-save]], [[file-name-unchanged-kept]], [[file-record-every-door]], [[file-record-or-no-file]], [[import-my-site-scans]], [[language-copy-asks-its-source]], [[name-length-refusal]], [[object-storage-unmovable-come-home]], [[panel-upload-door]], [[settings-public-image-pickers]], [[site-picture-rename]], [[stored-file-name-upload-rule]], [[theme-javascript-files-hunt]], [[theme-screens-names-and-returns]], [[upload-base64-decode]], [[upload-design-files-hunt]]
 - `firewall_settings_fold`: [[firewall-settings-fold-hunt]], [[settings-firewall]], [[settings-firewall-https-logs]], [[settings-firewall-limits]]
+- `folder_hidden`: [[folder-shown-to-who-opens-its-files]]
 - `form_account`: [[form-account-shared-device]]
 - `form_account_mails`: [[form-account-told-by-mail]], [[form-paid-link]]
 - `form_answers`: [[designed-form-answers-kept]], [[designed-form-question-retired]]
