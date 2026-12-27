@@ -229,8 +229,9 @@ function ws_keeper_unlocks($operations)
  * What an act that cannot be told from its record is known by: a new record
  * by its kind and its name with the spaces folded, in lower case; a message,
  * a parcel or money by its record and all it says. '' for a change of a
- * record's values, which refuses itself when the value is there already.
- * Pure.
+ * record's values, which refuses itself when the value is there already, and
+ * for a task, a note or an appointment: a daily duty makes "Check the stock"
+ * every morning. Pure.
  *
  * @param string $type
  * @param string $action
@@ -240,7 +241,7 @@ function ws_keeper_unlocks($operations)
  */
 function ws_keeper_act_key($type, $action, $record_id, $fields)
 {
-    if (in_array((string) $action, array('update', 'delete', 'add', 'remove'), true)) {
+    if (in_array((string) $action, array('update', 'delete', 'add', 'remove'), true) || in_array((string) $type, array('task', 'task_note', 'task_file', 'note', 'calendar_event'), true)) {
         return '';
     }
 

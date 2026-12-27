@@ -212,6 +212,7 @@ function test_site_keeper_guards_do_an_act_once()
 	pg_assert_same($key('form', 'reply', 4, array('a' => 1, 'b' => 2)), $key('form', 'reply', 4, array('b' => 2, 'a' => 1)));
 	pg_assert_true($key('form', 'reply', 4, array('a' => 1)) !== $key('form', 'reply', 5, array('a' => 1)));
 	pg_assert_same(array('', ''), array($key('product', 'update', 4, array('title' => 'A')), $key('page', 'delete', 4, array())));
+	pg_assert_same(array('', '', ''), array($key('task', 'create', 0, array('title' => 'Check the stock')), $key('note', 'create', 0, array('title' => 'A')), $key('calendar_event', 'create', 0, array('title' => 'A'))), 'a daily duty makes the same task every morning');
 
 	if (!extension_loaded('pdo_sqlite')) {
 		return;
