@@ -531,7 +531,8 @@ function pg_import_media_known($related, $tries)
 
 /**
  * The stored file of an address: one these imports fetched already, else
- * fetched now (the full-size picture of a WordPress size variant first).
+ * fetched now (the full-size picture of a WordPress size variant first),
+ * unless the import leaves the files out.
  *
  * @param array  $import pg_import_get()
  * @param int[]  $related pg_import_related_ids()
@@ -556,6 +557,10 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
 
     if ($known !== null) {
         return array('ok' => true, 'id' => $known['id'], 'name' => $known['name'], 'reason' => '', 'again' => false);
+    }
+
+    if (pg_import_left_out($import, 'file_folder')) {
+        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => lang('Files are left out of this import.'), 'again' => false);
     }
 
     $reason = '';

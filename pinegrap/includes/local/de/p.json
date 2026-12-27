@@ -278,6 +278,7 @@
     "Pages are averaging {var:1} ms today.": "Seiten liegen heute im Schnitt bei {var:1} ms.",
     "Pages are coming back in {var:1} ms, which is comfortable.": "Seiten antworten in {var:1} ms, das ist komfortabel.",
     "Pages are designed on the canvas: drag blocks, write on the page, publish every tab at once.": "Seiten werden auf der Leinwand gestaltet: Blöcke ziehen, direkt auf der Seite schreiben, alle Tabs auf einmal veröffentlichen.",
+    "Pages are left out of this import.": "Seiten sind von diesem Import ausgenommen.",
     "Pages are saved as drafts and published later, and form records can be translated.": "Seiten werden als Entwurf gespeichert und später veröffentlicht, und Formulareinträge können übersetzt werden.",
     "Pages are slower than yesterday, and the performance log will say which ones.": "Seiten sind langsamer als gestern; das Leistungsprotokoll zeigt, welche.",
     "Pages are slower than yesterday, and {var:1} will say which ones.": "Seiten sind langsamer als gestern; {var:1} zeigt, welche.",
