@@ -62,7 +62,7 @@ function pg_page_cache_forms_save($on)
 function pg_form_values_kinds()
 {
     return array(
-        'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php'),
+        'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php', 'reserve_calendar_event.php'),
         'form' => array('custom_form.php'),
     );
 }
@@ -305,9 +305,10 @@ function pg_form_values_kept_post(array $post, array $get, array $server)
  * @param string $form    liveform name
  * @param string $back    the form's page, a path
  * @param string $message the line, translated; '' for the usual one
+ * @param int    $index   the liveform's index, for a form kept by its record
  * @return string an address for Location, or ''
  */
-function pg_form_values_again($form, $back, $message = '')
+function pg_form_values_again($form, $back, $message = '', $index = 0)
 {
     if (!pg_form_values_kept_post($_POST, $_GET, $_SERVER)) {
         return '';
@@ -315,9 +316,9 @@ function pg_form_values_again($form, $back, $message = '')
 
     unset($_POST['pg_kept'], $_REQUEST['pg_kept']);
 
-    pg_upgrade_keep_post($form);
+    pg_upgrade_keep_post($form, $index);
 
-    $liveform = new liveform($form);
+    $liveform = new liveform($form, $index);
     $liveform->add_notice(($message !== '') ? $message : lang('One more step: press the button again.'));
 
     $back = pg_safe_redirect_path($back);

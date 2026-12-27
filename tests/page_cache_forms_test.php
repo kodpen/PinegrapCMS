@@ -134,7 +134,7 @@ function test_page_cache_forms_off_changes_nothing()
 function test_page_cache_forms_kinds()
 {
 	pg_assert_same(array(
-		'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php'),
+		'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php', 'reserve_calendar_event.php'),
 		'form' => array('custom_form.php'),
 	), pg_form_values_kinds());
 
@@ -166,7 +166,10 @@ function test_page_cache_forms_renderers_that_mark()
 
 	sort($found);
 	pg_assert_same(array(
+		'includes/fn/event_ticket_form.php',
+		'includes/fn/stock_notify.php',
 		'includes/fn/widgets.php',
+		'includes/fn/widgets_calendar.php',
 		'includes/fn/widgets_cart.php',
 		'includes/fn/widgets_catalog.php',
 	), $found);
