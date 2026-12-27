@@ -245,7 +245,7 @@ function file_loads_all_before($place, $loaders)
 			foreach (array_merge($own[0], $own[1]) as $one) {
 				$block = end($one[0]);
 
-				if (array_key_exists($block, $both)) {
+				if ($one[0] && array_key_exists($block, $both)) {
 					$both[$block] = ($both[$block] === null) ? $one[1] : ($both[$block] | $one[1]);
 					$around = array_slice($one[0], 0, -1);
 				}
