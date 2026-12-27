@@ -1214,6 +1214,30 @@ function pg_assistant_talk_stop($user, $request)
 }
 
 /**
+ * assistant_talk_short: the short answer to a line written while the
+ * assistant works (assistant_talk_short.php), asked by the window that sees
+ * the line is due one (ws_talk_added_now()).
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, id (the line)
+ * @return array a respond() answer: short, '' for the mark alone
+ */
+function pg_assistant_talk_short($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php');
+
+    return array('status' => 'success', 'data' => array('short' => ws_talk_short($viewer, $talk, (int) ($request['id'] ?? 0))));
+}
+
+/**
  * The assistant the person last chose in the picker, kept with the open
  * state for the session; '' for none.
  *
