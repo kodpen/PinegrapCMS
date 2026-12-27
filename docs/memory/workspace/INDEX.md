@@ -256,7 +256,7 @@
 - assistant-studio-own-plans.md: "Read my plans" in the Page Design Studio's Assistant tab: where its switch and its sign stand, when read_my_plans is given there, who sees a proposal that may hold a plan's words
 - assistant-studio-records.md: Records read and proposed from the Page Design Studio's Assistant tab: the tools load_tools brings there, what each list costs, where a record's card stands, which button does what
 - assistant-talk-ask-hunt.md: Bug hunt of asking in an assistant talk: the fault fixed (Pinegrap AI answered a talk's later question first), what is sound, the Studio tab's bell question answered [decision: here]
-- assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, one question at a time [decision: here]
+- assistant-talk-ask.md: ws_messages.asked_place holds either the place a talk was asked from or the word unattended. Asking in a talk with an assistant: no name needed, refusals, the answer, the queue of a talk [decision: here]
 - assistant-talk-canvas-checks.md: What change_canvas and canvas-steps refuse: a step's fields and values, a layer by id or name, a step that changes nothing, a font, an alignment or a fill the canvas passes over
 - assistant-talk-canvas-files.md: The pictures of Files an assistant puts on a canvas in a talk: one reader for the open canvas and the talk's designs, and a size never stored measured, never 1 x 1 (#16579) [decision: here]
 - assistant-talk-canvas-hunt.md: The bug hunt of the Artifact Canvas Assistant's work over a photo (2026-12-22): what was fixed in the server's check and keeping of its steps, what read clean, what was left
@@ -274,6 +274,7 @@
 - assistant-talk-line-bar-show.md: When an Assistant column talk line's bar (reaction, Reply, Copy) shows and where: the room above the line, no click pinning, tap outside and Escape close it
 - assistant-talk-line-bar.md: A talk line's bar and menu (reaction, Reply, Copy, Edit), the reply's box hooked to the bubble, "Replying to" over the field, and what the assistant is told of a reply [decision: here]
 - assistant-talk-line-edit.md: Edit on the person's own line of a talk with an assistant: the box, the hold while it is open, "Being edited, … is waiting", the "edited" mark, the site's run answering only saved words
+- assistant-talk-line-while-working.md: A line a person writes in a talk while the assistant works opens no second request: the running request takes it in at its next step, in order and once; a late line becomes the next question
 - assistant-talk-overview.md: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out [decision: decisions-made-product-233.md]
 - assistant-talk-rules.md: The rules every change to a person's talk with an assistant keeps: whose talk, what an assistant is told, whose rights act, one server module and two drawings, cost, the words on screen
 - assistant-talk-screen-hunt.md: Bug hunt of what an assistant is told of the screen a talk line was asked on (includes/workspace/assistant_talk_screen.php, 2026-12-19): the faults fixed, what was read clean, the limits left

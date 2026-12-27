@@ -105,6 +105,7 @@
 - api-docs-webhook-events.md: The Webhook events section of the API reference (api_docs.php and integration.php/docs): the catalogue table linking to one block per event with the fields of data and the sample's delivered body
 - api-drawer-refused-save.md: An application's window in Application Access after a refused Save: reopened on the fault's tab with what was typed, the sentence under the faulty field, rejected IP chips marked, the focus there
 - api-dry-run.md: Making an external API write rehearsable (X-Dry-Run or ?dry_run=true): the route flag, where api_dry_run_stop() goes, batch endpoints, the *_check() split, side effects a rehearsal skips
+- api-edocument-and-label-cancel.md: An invoice sent to the e-document provider, its state read, and a shipping label cancelled over the Site API and MCP (#21830): the codes, an unclear answer
 - api-endpoint-rules.md: Writing an external API endpoint: one route row, one presenter, list paging and batch reads, body checks, nullable fields, error codes, formats, partial updates, mirroring panel changes [decision: decisions-made-schema-9.md]
 - api-erp-order-profit-routes.md: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): erp:read, what each answers, the period, channel and product filters, the break-even on a product row, the MCP tools [decision: here]
 - api-experiments-feedback-review-hunt.md: Bug hunt of the Site API's experiments, feedback and content review resources (2026-12-22): six faults fixed, what read clean, what was left
