@@ -3564,7 +3564,9 @@ function ws_ai_log_answered($channel)
         return ws_model_log_answered($running, $channel);
     }
 
-    return lang(array('string' => 'Pinegrap AI answered a request in #{var:1}', 'vars' => $channel['name']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+
+    return ws_channel_log_answered('Pinegrap AI', $channel, lang(array('string' => 'Pinegrap AI answered a request in #{var:1}', 'vars' => $channel['name'])));
 }
 
 /**
