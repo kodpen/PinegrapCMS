@@ -14,4 +14,4 @@ description: Decisions made, schema part 109 (2026-12-25, polls 496 and 497), ow
 ## How are an order line's proofs stored? (owner, 2026-12-25, poll 497, message 7748)
 - `order_item_proofs`, one row a version, kept as evidence; `products.proof_required` TINYINT UNSIGNED NOT NULL DEFAULT 0, so an order of such a product waits by itself and staff are told.
 - That an order waits is worked out from the proofs; `orders` gets no column.
-- Not chosen: the table without the product mark. The 17th turn on the migration file. The columns: `plans/order-line-proofs-rules.md`.
+- Not chosen: the table without the product mark. The 17th turn on the migration file. The columns: `commerce/order-line-proofs-model.md`.

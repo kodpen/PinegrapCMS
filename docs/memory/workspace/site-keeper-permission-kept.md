@@ -19,6 +19,11 @@ description: How the Site keeper's permission is stored (site_keeper_permission.
 - Architect (2026-12-27): what stood stays, whoever allowed it; what is new is held against the rights of who allows it. Changed words steer every right of a duty, so they are taken only from a person who could allow the whole duty; else the duty stays as it stood and its card says why. `ws_keeper_plan_cut_new()` is the one place of this rule.
 - `given` keeps who allowed which part (duty key, code, what it is about).
 
+## What does only a person turn on?
+- Architect (2026-12-27): "May change the site after reading from outside" (`outside_texts` of a duty, what it does: `job-outside-words-switch.md`) is off unless a person turned it on. A plan that carries it has it cut away with a note on the card (`ws_keeper_plan_over()`, and the reading of the assistant's answer).
+- The Permission step draws `ws_keeper_person_switch()` beside the changes that cannot be undone, in the warning tint; null where the duty applies nothing. The duties turned on go into `ws_keeper_allow()` as `$on`; for a duty that is allowed already its plan is proposed again first.
+- It stands for the words it was turned on for: changed words turn it off. It is given only by a person who holds every "Applies" of the duty, and goes with the last one.
+
 ## What needs no permission?
 - `ws_keeper_narrow()`: a lower level, a kind, a source, a wake, a duty or an address less, at once and also where the keeper is no longer offered. Without its last duty the keeper has nothing allowed and is not ended.
 

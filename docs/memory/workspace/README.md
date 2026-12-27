@@ -33,7 +33,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `agent-canvas-*`: 29 files; start at `agent-canvas-overview.md`.
 - `agent-door-*`: 6 files; start at `agent-doors.md`.
 - `agent-question-*`: 6 files; start at `agent-questions.md`.
-- `assistant-chain-*`: 32 files; start at `assistant-chains-overview.md`.
+- `assistant-chain-*`: 33 files; start at `assistant-chains-overview.md`.
 - `assistant-reach-*`: 6 files.
 - `assistant-screen-*`: 20 files; start at `assistant-screen-overview.md`.
 - `assistant-talk-*`: 32 files; start at `assistant-talk-overview.md`.
@@ -50,7 +50,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 8 files; start at `share-links.md`.
-- `site-keeper-*`: 9 files.
+- `site-keeper-*`: 11 files; start at `site-keeper-overview.md`.
 - `workflow-tables-*`: 59 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 29 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
@@ -76,7 +76,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-personal-*`: 14 files; start at `workspace-personal-overview.md`.
 - `workspace-record-*`: 6 files.
 - `workspace-rounder-*`: 9 files; start at `workspace-rounder-overview.md`.
-- `workspace-task-*`: 39 files; start at `workspace-task-overview.md`.
+- `workspace-task-*`: 40 files; start at `workspace-task-overview.md`.
 - `workspace-text-*`: 6 files.
 - `workspace-voice-*`: 21 files; start at `workspace-voice-overview.md`.
 

@@ -619,7 +619,7 @@ function ws_content_rules_box_may_wait($config, $ceiling)
     }
 
     foreach (ws_assist_area_rows() as $key => $row) {
-        if (array_intersect_key($row['kinds'], ws_content_rules_kinds()) && (ws_assist_level_min((string) ($areas[$key] ?? 'read'), (string) $ceiling) === 'apply')) {
+        if ((array_intersect_key($row['kinds'], ws_content_rules_kinds()) || ($key === 'page_design')) && (ws_assist_level_min((string) ($areas[$key] ?? 'read'), (string) $ceiling) === 'apply')) {
             return true;
         }
     }
@@ -714,10 +714,11 @@ function ws_content_rules_marked($change)
  * Why a marked change waits, for its card: said where it would have been
  * applied by itself, as a flow that no longer applies is taken for a fault.
  *
- * @param array $change ws_ai_changes
+ * @param array  $change ws_ai_changes
+ * @param string $level  what its box allows, asked of its kind when not given
  * @return string '' for a change that is not marked or that nothing applies
  */
-function ws_content_rules_card_says($change)
+function ws_content_rules_card_says($change, $level = '')
 {
     if (((int) ($change['assist_job_id'] ?? 0) <= 0) || !ws_content_rules_marked($change)) {
         return '';
@@ -726,7 +727,7 @@ function ws_content_rules_card_says($change)
     $job = ws_assist_job((int) $change['assist_job_id']);
     $areas = $job ? (array) (ws_assist_job_settings($job)['areas'] ?? array()) : array();
 
-    if (ws_assist_area_level($areas, (string) $change['record_type'], (string) $change['action']) !== 'apply') {
+    if ((($level !== '') ? $level : ws_assist_area_level($areas, (string) $change['record_type'], (string) $change['action'])) !== 'apply') {
         return '';
     }
 

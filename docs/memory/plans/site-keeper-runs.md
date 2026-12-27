@@ -13,12 +13,12 @@ description: Site keeper, its wakes (repeating by permission, single ones by its
 ## Whose allowance does it spend?
 - Owner (2026-12-27): the site's, never that of the person who set it up. A run its own wake started counts on nobody in "Use by person" (`workspace/assistant-use-what-counts.md`).
 - Pinegrap AI: the licence's daily counter (`workspace/workspace-ai-token-counter.md`). A connected assistant: its own key, counted in tokens the same way. Owner (2026-12-27): a site may run a keeper on a connected key alone.
-- Owner (2026-12-27): the keeper has a share of the day, 30 % by default and a setting, so people's own work is not starved, and each duty a ceiling a run. When the share ends it stops until the day turns and mails once.
+- Owner (2026-12-27): the keeper has a share of the day, 30 % by default and a setting, so people's own work is not starved, and each duty a ceiling a run (`site-keeper-run-limits.md`). When the share ends it stops until the day turns and mails once.
 - A duty that would not fit the day is said in the plan before it is allowed, with the keeper's own estimate.
 
 ## What stops it?
 - "Pause" on the screen, and a link in every mail that opens the screen after sign-in. A stop is read before each tool call and each write.
-- A duty that failed three runs in a row pauses and is reported; the other duties go on.
+- A duty that failed three runs in a row pauses and is reported; the other duties go on. A cut run is not always a failed one.
 - A daily count of tier 3 changes (default 10) and of mails to customers; the box's hourly and depth brakes hold.
 - A failed security test, a changed model with no passed test, an ended licence or allowance: no run, one mail.
 

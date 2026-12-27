@@ -258,3 +258,66 @@ function test_designer_ai_check_text_links_leave_anchor_targets_out()
 	));
 	pg_assert_same(array(), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), _designer_ai_check_known())), 'an old named anchor is reached');
 }
+
+// Tabs of every kind as pg_design_ai_apply_ops() makes them of the HTML the
+// assistant writes, with one pane on the page.
+function _designer_ai_check_tabs($html)
+{
+	$tree = array('type' => 'root', '_id' => 'sd_1', 'props' => array(), 'children' => array());
+	$result = pg_design_ai_apply_ops($tree, array(array('op' => 'insert', 'parent' => 'sd_1', 'html' => $html)));
+	pg_assert_true($result['ok'], $result['error']);
+
+	return $result['tree'];
+}
+
+function _designer_ai_check_tab_codes($tree, $known = array())
+{
+	return _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known + _designer_ai_check_known()));
+}
+
+function test_designer_ai_check_tabs_without_a_pane()
+{
+	$tree = _designer_ai_check_tabs('<ul class="nav nav-tabs" role="tablist">'
+		. '<li class="nav-item"><button class="nav-link active" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#new">New</button></li>'
+		. '<li class="nav-item"><button class="nav-link" type="button" role="tab" data-bs-toggle="tab" data-bs-target="#gone">Gone <b>pane</b></button></li>'
+		. '<li class="nav-item"><button class="nav-link" type="button" role="tab" data-bs-toggle="tab" aria-controls="new">No target</button></li>'
+		. '<li class="nav-item"><button class="nav-link" type="button">Button alone</button></li>'
+		. '<li class="nav-item"><a class="nav-link" href="#" role="tab">Link alone</a></li>'
+		. '<li class="nav-item"><a class="nav-link" href="#new" data-bs-toggle="tab">Link</a></li>'
+		. '<li class="nav-item"><button class="nav-link" type="button" role="tab" aria-controls="new">Named pane</button></li>'
+		. '<li class="nav-item"><button class="nav-link" type="button" disabled>Off</button></li>'
+		. '</ul><div class="tab-content"><div class="tab-pane active" id="new">New</div></div>');
+
+	pg_assert_same(array('components:tab_no_pane:Gone pane', 'components:tab_no_pane:No target', 'components:tab_no_pane:Button alone', 'components:tab_no_pane:Link alone'),
+		_designer_ai_check_tab_codes($tree), 'a dead tab is told once, not as a link too');
+
+	// A script of the page may work the tabs Bootstrap does not.
+	pg_assert_same(array('components:tab_no_pane:Gone pane', 'components:tab_no_pane:No target'), _designer_ai_check_tab_codes($tree, array('scripted' => true)));
+	$tree['children'][] = array('type' => 'content', '_id' => 'sd_90', 'props' => array('contentType' => 'custom_html', 'html' => '<script>tabs()</script>'), 'children' => array());
+	pg_assert_same(2, count(_designer_ai_check_tab_codes($tree)));
+}
+
+function test_designer_ai_check_menu_and_other_toggles_are_no_tabs()
+{
+	pg_assert_same(array(), _designer_ai_check_tab_codes(_designer_ai_check_tabs('<ul class="nav nav-pills"><li><a class="nav-link active" href="/about">About</a></li><li><a class="nav-link" href="/contact">Contact</a></li>'
+		. '<li><a class="nav-link" href="#prices">Prices</a></li></ul><ul class="nav nav-tabs"><li><a class="nav-link" href="/about">About</a></li>'
+		. '<li><button type="button" data-bs-toggle="dropdown">More</button></li></ul><h2 id="prices">Prices</h2>')));
+}
+
+function test_designer_ai_check_tab_shows_a_placed_components_pane()
+{
+	$tree = _designer_ai_check_tabs('<button type="button" role="tab" data-bs-toggle="tab" data-bs-target="#inside">Team</button>');
+	$known = _designer_ai_check_known(array(3 => array('type' => 'semantic', 'props' => array('tag' => 'div', 'id' => 'inside'), 'children' => array())));
+
+	pg_assert_same(array('components:tab_no_pane:Team'), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)));
+	$tree['children'][] = array('type' => 'shared_ref', '_id' => 'sd_91', 'props' => array('sharedId' => 3, 'sharedName' => 'Team'), 'children' => array());
+	pg_assert_same(array(), _designer_ai_check_codes(pg_design_ai_check_findings(pg_design_ai_check_collect($tree), $known)));
+}
+
+function test_designer_ai_check_tab_words()
+{
+	$one = array('kind' => 'components', 'code' => 'tab_no_pane', 'value' => 'Team', 'node' => 'sd_4');
+
+	pg_assert_same('The tab “Team” shows nothing', pg_design_ai_check_problem_text($one));
+	pg_assert_contains('the tab "Team" has no pane on the page', pg_design_ai_check_brief(array('problems' => array($one))));
+}

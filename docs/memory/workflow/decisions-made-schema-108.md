@@ -8,7 +8,7 @@ description: Decisions made, schema part 108 (2026-12-25, polls 492, 494 and 495
 
 ## How is a withdrawal statement stored? (owner, 2026-12-25, agent channel poll 492, message 7726)
 - In tables of its own, as a statement is no return: it is received before the goods leave, for a service and where the shop has returns off, and is kept unchanged as evidence.
-- `order_withdrawals` and `order_withdrawal_items`; `order_returns.withdrawal_id` INT UNSIGNED NOT NULL DEFAULT 0 ties a return to its statement; `products.withdrawal_exempt` VARCHAR(16) NOT NULL DEFAULT '' marks a product with no right of withdrawal by its reason. The columns: `plans/withdrawal-online-rules.md`.
+- `order_withdrawals` and `order_withdrawal_items`; `order_returns.withdrawal_id` INT UNSIGNED NOT NULL DEFAULT 0 ties a return to its statement; `products.withdrawal_exempt` VARCHAR(16) NOT NULL DEFAULT '' marks a product with no right of withdrawal by its reason. The columns: `commerce/order-withdrawals.md`.
 - Not chosen: the tables without the product mark; columns on `order_returns`.
 - The 15th turn on the open version's migration file.
 

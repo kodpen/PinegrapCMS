@@ -6,7 +6,7 @@ description: What the Workspace's searches find by words: every word in any orde
 ## Where is the rule, and who asks it?
 - `includes/workspace/search_words.php`, alone: `ws_search_words_sql($query, $fields)` is the condition, `ws_search_phrase_first()` reads the rows with the whole phrase before the others, `ws_search_holds()` is the same rule on a text already read.
 - Asked by the search box (Ctrl+K; so GET /workspace/search and MCP), the # list's messages, Pinegrap AI's search_messages, My Notes, the Decision Timeline, My Tasks and every `ws_tasks_list()` search. A new search asks it too and writes no LIKE of its own.
-- Panel records (`ws_ref_search()`) and mail keep their own.
+- Panel records (`ws_ref_search()`), Pinegrap AI's `search_records` and mail keep their own.
 
 ## What does it find?
 - Every word, in any order, punctuation around a word left out. Words in quotes ("…", “…”, „…“, «…», 「…」) stay a phrase; one still open runs to the end. `%` and `_` are letters.
@@ -28,7 +28,7 @@ description: What the Workspace's searches find by words: every word in any orde
 ## What does My Tasks say about finished tasks?
 - A search with "Open tasks" set: `finished` in the answer of `ws_tasks` (`ws_my_tasks_finished_found()`, the reader's rights). The empty List says "3 finished tasks match" with "Show finished tasks"; with open ones found the line stands under them. The Board has it over its empty columns, else below them.
 - The press sets Filter to "Finished tasks" and, on the Board, moves to the first column with a card.
-- "T-41" finds the task by its number there too.
+- "T-41" finds the task by its number there too; who else reads it, and lists of numbers: `assistant-numbers-read-and-named.md`.
 
 ## What stays open?
 - Asking for one writer or a span of dates (option C of #19227): not built.

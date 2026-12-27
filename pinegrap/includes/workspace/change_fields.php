@@ -428,6 +428,15 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
         $out[] = $row;
     }
 
+    // What was converted, as the card's last row says it.
+    if (array_filter(array_column((array) $list, 'named'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+
+        foreach (ws_change_currency_rows($list) as $row) {
+            $out[] = array('field' => 'currency', 'label' => $row['label'], 'to' => $row['to']);
+        }
+    }
+
     return $out;
 }
 
@@ -657,6 +666,10 @@ function ws_change_card_told_note($card = array(), $held = false)
         $says = ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.';
     } elseif (in_array('reply_to', $without, true)) {
         $says = ' Say that the mail goes to the address of the submission and that the card shows it under ' . lang('To') . '.';
+    }
+
+    if (in_array('currency', ws_change_card_told_names($card, true), true)) {
+        $says .= ' The person named an amount in another currency: say the amount they named, the rate and the amount of the card, and that it is converted.';
     }
 
     if ($held || $without) {
