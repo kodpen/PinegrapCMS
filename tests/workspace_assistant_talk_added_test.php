@@ -78,8 +78,9 @@ function ws_talk_ask_refusal() { return $GLOBALS['refuse'] ? 'no' : ''; }
 function ws_talk_ai_spent() { return $GLOBALS['spent'] ?? false; }
 function ws_ai_ready() { return true; }
 function ws_talk_screen_view_keep($id, $user, $text) { $GLOBALS['log'][] = 'screen ' . $id . ' ' . $text; }
-function ws_ai_own_plans_since($channel) { return $GLOBALS['plan_read'] ?? 0; }
-function ws_ai_own_plans_mark_read($id) { $GLOBALS['log'][] = 'plans known ' . $id; }
+function ws_ai_own_marks() { return array('plan_read', 'memory_read'); }
+function ws_ai_own_plans_since($channel, $marks) { return $GLOBALS[$marks[0]] ?? 0; }
+function ws_ai_own_plans_mark_read($id, $mark) { $GLOBALS['log'][] = $mark . ' known ' . $id; }
 function ws_message_system($channel, $text) { $GLOBALS['log'][] = 'said ' . $text; }
 function ws_ai_after_send($viewer, $channel, $message_id, $body, $followed = false, $answer = false)
 {
@@ -333,11 +334,11 @@ PHP
 }
 
 // The queue is carried by any open session: a late line never reads the
-// "Read my plans" switch of that one, and the talk's own mark stays.
+// "Read my plans" switch of that one, and each of the talk's own marks stays.
 function test_workspace_talk_added_reads_no_switch_of_another_session()
 {
 	$run = workspace_talk_added_run(<<<'PHP'
-$_SESSION = array('pg_assistant_panel_plans' => 1); $plan_read = 60;
+$_SESSION = array('pg_assistant_panel_plans' => 1); $plan_read = 60; $memory_read = 61;
 say(63); status('answered'); ws_talk_added_settle(1);
 echo json_encode(array('log' => $log, 'file' => ws_talk_work_file(2)));
 PHP
@@ -347,7 +348,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('log' => array('plans known 2'), 'file' => array('lines' => array())), $run, 'the plans are not opened');
+	pg_assert_same(array('log' => array('plan_read known 2', 'memory_read known 2'), 'file' => array('lines' => array())), $run, 'the plans are not opened');
 }
 
 // "For this job" was given for the work as it was asked then: a line taken

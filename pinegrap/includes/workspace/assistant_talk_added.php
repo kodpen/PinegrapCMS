@@ -747,8 +747,8 @@ function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
 }
 
 /**
- * A late line's request in a talk whose conversation read a plan of the
- * person's knows it too (ws_ai_own_plans_mark_read()). It reads none itself:
+ * A late line's request in a talk whose conversation opened something of the
+ * person's own (ws_ai_own_marks()) knows it too (ws_ai_own_plans_mark_read()). It reads none itself:
  * the switch "Read my plans" is of the person's session, and whoever carries
  * the queue may be somebody else.
  *
@@ -762,12 +762,14 @@ function ws_talk_added_plans_known($channel, $message_id)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     }
 
-    if (ws_ai_own_plans_since($channel) <= 0) {
-        return;
-    }
+    foreach (ws_ai_own_marks() as $mark) {
+        if (ws_ai_own_plans_since($channel, array($mark)) <= 0) {
+            continue;
+        }
 
-    foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND status IN ('queued', 'sent', 'running')") as $id) {
-        ws_ai_own_plans_mark_read((int) $id);
+        foreach ((array) db_values("SELECT id FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND status IN ('queued', 'sent', 'running')") as $id) {
+            ws_ai_own_plans_mark_read((int) $id, $mark);
+        }
     }
 }
 
