@@ -17,6 +17,7 @@ description: Census of what an assistant answer carries (each change card, a tas
 | `mcp_call` | fixed by #17229 | fixed by #17229 | act | dead #17247 | fixed by #17229 | fixed by #17229 |
 | `flow` | act | act | act | dead #17247 | act | link |
 | `scheduled` | act | act | act | dead #17247 | act | link |
+| `memory_record` | act | act | act | dead #17247 | act | link |
 | `task_draft` | fixed by #17290 | fixed by #17290 | act | dead #17247 | fixed by #17290 | fixed by #17290 |
 | `page_design` | act | act | — | act | act | link |
 | `picture` | act | act | — | dead #17247 | act | link |

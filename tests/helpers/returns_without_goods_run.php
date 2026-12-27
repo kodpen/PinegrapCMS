@@ -133,6 +133,11 @@ function pg_return_exchange_shown($shown, $return, $order)
 	return $shown;
 }
 
+function pg_return_exchange_order($return)
+{
+	return null;
+}
+
 // The exchange order it paid was cancelled: every one there is.
 function pg_order_return_paid_freed($order_id, $refunded_at) { return (int) $order_id > 0; }
 function pg_return_money_text($cents, $order = null) { return number_format($cents / 100, 2); }

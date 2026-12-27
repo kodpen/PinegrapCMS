@@ -661,7 +661,9 @@ function ws_mcp_agent_request_state($row, $viewer = null)
             break;
 
         default:
-            $label = trim(lang(array('string' => '@{var:1} could not answer', 'vars' => $alias)) . ': ' . (string) $row['error'], ': ');
+            // Written nowhere else in a channel: the line's title has it whole.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $label = trim(lang(array('string' => '@{var:1} could not answer', 'vars' => $alias)) . ': ' . ws_fail_said($row), ': ');
             $icon = 'bi-exclamation-circle';
             break;
     }
@@ -929,8 +931,10 @@ function ws_mcp_agent_touch($row)
  */
 function ws_mcp_agent_fail($row, $reason, $status = 'failed')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+
     db("UPDATE ws_ai_requests SET status = '" . (($status === 'cancelled') ? 'cancelled' : 'failed') . "',
-            error = '" . e(trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $reason), 0, 250))) . "',
+            " . ws_fail_columns(ws_fail_whole($reason)) . ",
             answered_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 
@@ -971,8 +975,9 @@ function ws_mcp_agent_drop_pending($row, $reason, $by = 0)
     db("UPDATE ws_mcp_calls SET status = 'dismissed', finished_at = '" . time() . "' WHERE id IN (" . $ids . ") AND status = 'pending'");
 
     if (function_exists('ws_changes_ready') && ws_changes_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
         db("UPDATE ws_ai_changes SET status = '" . (((int) $by > 0) ? 'dismissed' : 'failed') . "',
-                error = '" . (((int) $by > 0) ? '' : e(mb_substr((string) $reason, 0, 250))) . "',
+                error = '" . (((int) $by > 0) ? '' : e(ws_fail_short($reason))) . "',
                 decided_by = '" . (int) $by . "', decided_at = '" . time() . "'
             WHERE request_id = '" . (int) $row['id'] . "' AND record_type = 'mcp_call' AND record_id IN (" . $ids . ") AND status = 'pending'");
     }

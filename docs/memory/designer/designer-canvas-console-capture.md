@@ -11,7 +11,7 @@ description: Measured 2026-12-05 on the real editor: how the canvas page's conso
 ## What is caught, and with what?
 - `console.log`, `info`, `warn`, `error`: wrap the canvas window's four functions and call the original. The caller's place is the first frame of `new Error().stack` that is not the hook.
 - An uncaught error, also one thrown later in a timer: `error` on the canvas window gives message, file, line. A refused promise nobody handles: `unhandledrejection`.
-- A script, a stylesheet or an `<img>` that fails to load: the same `error` listener in the capture phase, the event's target is the element.
+- A script, a stylesheet or an `<img>` that fails to load: the same `error` listener in the capture phase, the event's target is the element. One with an empty address (`<img src="">`) fires it too, asks for no file and is left out, here and in the Assistant's check.
 - The status (404) of a script, an `<img>`, a font and an XMLHttpRequest: a `PerformanceObserver` on `resource`, `responseStatus`. A missing font also fires `loadingerror` on `document.fonts`.
 
 ## What is no page told?

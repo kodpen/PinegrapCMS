@@ -14,9 +14,12 @@ description: Start file of the assistant's chains: which file says what a chain 
 - An order's documents, as built: `assistant-chain-order-documents.md`; its
   label, a cancel's stock and Paraşüt's own documents:
   `assistant-chain-order-label-restock.md`.
+- An invoice from words to e-mail, as built: `assistant-chain-invoice.md`.
 - Bookings and site events: `assistant-chains-census-bookings.md`.
 - Forms and paid forms: `assistant-chains-census-forms.md`.
 - Returns: `assistant-chains-census-returns.md`.
+- A quote accepted, rejected, opened again and e-mailed, as built:
+  `assistant-chain-quote-moves.md`.
 - Quotes and invoices: `assistant-chains-census-invoices.md`; money received
   and late payers: `assistant-chains-census-payments.md`.
 - Wholesale customers: `assistant-chains-census-customers.md`.

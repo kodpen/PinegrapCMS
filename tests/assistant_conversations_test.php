@@ -392,6 +392,7 @@ CREATE TABLE files (id INTEGER PRIMARY KEY, folder INT); INSERT INTO files VALUE
 foreach (array('assistant_talk_view', 'assistant_conversations_view') as $file) {
 	eval(preg_replace("~require_once\\(PG_FUNCTIONS_DIR \\. '/includes/workspace/assistant_conversations(_search)?\\.php'\\);~", '', substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
 }
+function ws_notes_ready() { return true; }
 function ws_assistants() { return array('ai' => array('avatar' => 'ai.svg')); }
 function ws_agent_avatar_url($agent) { return 'any.svg'; }
 function ws_day_label($day, $year = false) { return $day; }
@@ -602,8 +603,8 @@ PHP
 function test_assistant_conversations_view_is_no_road_of_the_api()
 {
 	// No route of the Site API, none of MCP and no Workspace action reads
-	// the list: only the four actions of a signed-in person's panel do.
-	$own = array('assistant_conversations.php', 'assistant_conversations_search.php', 'assistant_conversations_view.php');
+	// the list: only the five actions of a signed-in person's panel do.
+	$own = array('assistant_conversations.php', 'assistant_conversations_note.php', 'assistant_conversations_search.php', 'assistant_conversations_view.php');
 	$readers = array();
 
 	foreach ($own as $file) {
@@ -619,11 +620,11 @@ function test_assistant_conversations_view_is_no_road_of_the_api()
 			continue;
 		}
 
-		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_(search|view)/', (string) file_get_contents($file));
+		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_(note|search|view)/', (string) file_get_contents($file));
 		pg_assert_same(0, $found, basename($file) . ' reads no conversation');
 	}
 
-	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true, 'assistant_conversation_pin' => true) as $name => $write) {
+	foreach (array('assistant_conversations' => false, 'assistant_conversation' => false, 'assistant_conversation_rename' => true, 'assistant_conversation_pin' => true, 'assistant_conversation_note' => true) as $name => $write) {
 		$action = pg_panel_actions()[$name];
 		pg_assert_same(array('assistant.php', 'pg_panel_' . $name, true, true, $write), array($action['file'], $action['handler'], $action['exempt'], $action['token'], $action['write']), $name);
 	}
@@ -652,9 +653,9 @@ function test_assistant_conversations_script_heads_and_command()
 
 /**
  * Runs $scenario in the world of assistant_conversations_test_view() with
- * the search field's readers loaded, over the search box's own rule
- * (search_words.php). ws_message_hides holds what a person deleted for
- * themselves.
+ * the search field's readers and "Save as note" loaded, over the search box's
+ * own rule (search_words.php). ws_message_hides holds what a person deleted
+ * for themselves; notes are written by a stand-in of ws_note_save().
  *
  * @param string $scenario echoes one JSON value
  * @return mixed
@@ -662,14 +663,22 @@ function test_assistant_conversations_script_heads_and_command()
 function assistant_conversations_test_search($scenario)
 {
 	return assistant_conversations_test_view(<<<'PHP'
+define('URL_SCHEME', 'https://');
+define('HOSTNAME_SETTING', 'site.test');
+define('WS_NOTE_MAX', 2000);
 function escape_like($text) { return addcslashes($text, '\\%_'); }
 function ws_voice_schema_ready() { return false; }
 function ws_message_hides_ready() { return true; }
 function ws_rows_as_read($viewer, $rows) { return array_map(function ($row) { return ((int) $row['id'] === ($GLOBALS['titled'] ?? 0)) ? array('body' => 'A title held back') + $row : $row; }, $rows); }
+function ws_note_own_sql($alias) { return ''; }
+function ws_tokens_normalise($body) { return $body; }
+function ws_person_name($id) { return 'Person ' . $id; }
+function ws_change_types() { return array('contact' => array('tag' => 'contact'), 'setting' => array('tag' => '')); }
+function ws_note_save($viewer, $data) { db("INSERT INTO ws_notes (user_id, title, body) VALUES (" . $viewer['id'] . ", '" . e($data['title']) . "', '" . e($data['body']) . "')"); return array('ok' => true, 'error' => '', 'note_id' => (int) $GLOBALS['pdo']->lastInsertId()); }
 foreach (array('name_search', 'unspaced_text') as $file) { require_once $pg_dir . '/includes/fn/' . $file . '.php'; }
 eval(str_replace('function pg_list_search_connection_charset(', 'function real_search_charset(', substr((string) file_get_contents($pg_dir . '/includes/fn/list_paging.php'), 5)));
 function pg_list_search_connection_charset() { return 'utf8mb4'; }
-foreach (array('search_words', 'assistant_conversations_search') as $file) {
+foreach (array('search_words', 'assistant_conversations_search', 'assistant_conversations_note') as $file) {
 	eval(preg_replace(array('/^ *require_once.*$/m', '/function ws_search_people\(/'), array('', 'function real_search_people('), substr((string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php'), 5)));
 }
 function ws_search_people() { return array(6 => ws_search_fold('Zoë')); }
@@ -678,8 +687,11 @@ foreach (array('commands' => array('ws_fold', 'ws_text_like_sql'), 'palette' => 
 	$source = (string) file_get_contents($pg_dir . '/includes/workspace/' . $file . '.php');
 	foreach ($names as $name) { preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found); eval($found[0]); }
 }
+pg_test_sqlite_function($pdo, 'GET_LOCK', function () { return 1; });
+pg_test_sqlite_function($pdo, 'RELEASE_LOCK', function () { return 1; });
 $pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT 'message'; ALTER TABLE ws_messages ADD COLUMN parent_id INT DEFAULT 0; ALTER TABLE ws_messages ADD COLUMN file_id INT DEFAULT 0;
-CREATE TABLE ws_message_hides (message_id INT, user_id INT); CREATE TABLE ws_refs (source_type TEXT, source_id INT, ref_type TEXT, ref_id INT); INSERT INTO ws_refs VALUES ('message', 23, 'user', 6);");
+CREATE TABLE ws_message_hides (message_id INT, user_id INT); CREATE TABLE ws_notes (id INTEGER PRIMARY KEY, user_id INT, title TEXT, body TEXT);
+CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, record_type TEXT, record_id INT, action TEXT, status TEXT); CREATE TABLE ws_refs (source_type TEXT, source_id INT, ref_type TEXT, ref_id INT); INSERT INTO ws_refs VALUES ('message', 23, 'user', 6);");
 $find = function ($viewer, $query, $before = '') { $answer = ws_conversations_answer($viewer, array('query' => $query, 'before' => $before))['data']; return array_map(function ($row) { return array($row['key'], isset($row['hit']) ? (int) $row['hit']['id'] : null); }, $answer['rows']); };
 
 PHP
@@ -843,4 +855,63 @@ PHP
 	pg_assert_same('Pinned', $run[3]['2']);
 	pg_assert_same(array_fill(0, 4, 'error'), $run[4], 'another person\'s, one of now, one that is gone');
 	pg_assert_same(array(true, 1), array_slice($run, 5), 'and nothing is written; the newest part alone carries it');
+}
+
+function test_assistant_conversations_note_is_saved_once()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$pdo->exec("UPDATE ws_messages SET body = 'New conversation', sender_kind = 'system' WHERE id = 11; INSERT INTO ws_messages (id, channel_id, sender_kind, sender_id, body) VALUES (2, 7, 'app', 1, 'Answer one'), (20, 8, 'system', 0, 'Stopped.'); INSERT INTO ws_messages (id, channel_id, body, deleted_at) VALUES (12, 8, 'Goes on with <#order:12>', 0), (13, 8, 'Taken back', 5)");
+$save = function ($viewer, $key) { $answer = ws_conversation_note($viewer, array('key' => $key)); return isset($answer['data']) ? array($answer['data']['url'], $answer['data']['existing']) : $answer['message']; };
+$out = array('first' => $save($five, '2'), 'again' => $save($five, '2'), 'notes' => db_items('SELECT user_id, title, body FROM ws_notes'));
+$pdo->exec("UPDATE ws_notes SET body = 'Mine now'");
+$out['changed'] = $save($five, '2');
+$out['tagged'] = $save($five, '3');
+$out['title'] = db_value('SELECT title FROM ws_notes ORDER BY id DESC LIMIT 1');
+$out['now'] = $save($five, 'now-7');
+$out['refused'] = array($save($six, '2'), $save($five, '5'), $save($five, '99'), $save($five, 'now-8'));
+for ($id = 1001; $id <= 1250; $id++) { $pdo->exec("INSERT INTO ws_messages (id, channel_id, body) VALUES ($id, 9, 'Satır ş $id')"); }
+$pdo->exec("INSERT INTO ws_channel_eras (id, channel_id, title, first_message_id, last_message_id) VALUES (20, 9, 'Long', 1001, 1250)");
+$save($five, '20');
+$long = (string) db_value('SELECT body FROM ws_notes ORDER BY id DESC LIMIT 1');
+$out['long'] = array(mb_strlen($long) <= WS_NOTE_MAX, strpos($long, 'Satır ş 1001') !== false, substr($long, -strlen('did not fit into the note.')));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('/pinegrap/workspace_notes.php?note=1', false), $run['first']);
+	pg_assert_same(array('/pinegrap/workspace_notes.php?note=1', true), $run['again'], 'pressed twice: the note it made');
+	pg_assert_same(1, count($run['notes']));
+	$note = $run['notes'][0];
+	$when = date('d.m.Y H:i', 100);
+	pg_assert_same(array(5, 'The first'), array((int) $note['user_id'], $note['title']));
+	pg_assert_same("**Person 5** · $when\nOne\n\n**Pinegrap AI** · $when\nAnswer one\n\n**Person 5** · $when\nGoes on with <#order:12>", $note['body'], 'both parts, a record by its tag; no quiet and no deleted line');
+	pg_assert_same(array('/pinegrap/workspace_notes.php?note=2', false), $run['changed'], 'a note its person changed is left as it is');
+	pg_assert_same('Conversation with Pinegrap AI', $run['title'], 'first words that name a record give no title');
+	pg_assert_same(false, $run['now'][1], 'that of now can be saved too');
+	pg_assert_same(array_merge(array_fill(0, 3, 'This conversation is not there any more.'), array('This conversation holds no line to save.')), $run['refused']);
+	pg_assert_same(array(true, true, 'did not fit into the note.'), $run['long'], 'as many lines as a note holds, and it says so');
+}
+
+function test_assistant_conversations_note_holds_files_and_proposals()
+{
+	$run = assistant_conversations_test_search(<<<'PHP'
+$pdo->exec("INSERT INTO ws_ai_changes VALUES (1, 'contact', 9, 'update', 'applied'), (2, 'contact', 8, 'delete', 'applied'), (3, 'contact', 0, 'create', 'pending'), (4, 'setting', 3, 'update', 'applied')");
+$cards = array(array('id' => 1, 'action' => '', 'kind' => 'Contact', 'name' => 'Ayla', 'status' => 'applied', 'line' => 'Applied'), array('id' => 't3', 'kind' => 'Task', 'name' => 'Call', 'status' => 'pending'));
+$line = ws_conversation_line(array('id' => 1, 'mine' => false, 'quiet' => false, 'file' => array('name' => 'a[1].pdf', 'url' => '/a.pdf'), 'cards' => $cards, 'pictures' => array(array('file_id' => 2, 'name' => 'secret.png', 'url' => '/secret.png')), 'documents' => array(array('title' => 'Plan', 'html' => 'x'))), array());
+echo json_encode(array('tags' => ws_conversation_note_tags(array(1, 2, 3, 4)), 'line' => ws_conversation_note_line($line, " Words \n", 'A*b', 100, $cards, ws_conversation_note_tags(array(1)), 'https://site.test'),
+	'files' => array(ws_conversation_note_file(array('name' => 'x', 'url' => 'javascript:alert(1)'), 'https://site.test'), ws_conversation_note_file(array('name' => 'x', 'url' => '/a(1).png'), 'https://site.test'))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(1 => '<#contact:9>'), $run['tags'], 'not a deleted record, one not made yet nor a kind without a tag');
+	pg_assert_same("**Ab** · " . date('d.m.Y H:i', 100) . "\nWords\n[a 1 .pdf](https://site.test/a.pdf)\nFile\n- Plan\n- Contact: <#contact:9> · Applied\n- Task: Call · Not applied", $run['line'], 'a file its person lost the right to has no name');
+	pg_assert_same(array('x', 'x'), $run['files'], 'no other kind of address, none that would end the link early');
 }

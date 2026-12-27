@@ -131,7 +131,8 @@ function test_liveform_captcha_answer_id()
 	pg_assert_same('captcha_submitted_answer', pg_captcha_answer_id(0));
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php');
-	pg_assert_contains('<label class="software_captcha_question" for="\' . h($answer_id) . \'">', $source, 'the question labels the box');
+	pg_assert_contains('<label class="software_captcha_question" for="captcha_submitted_answer_2">3 + 4</label><input>',
+		pg_captcha_question_html('', 'captcha_submitted_answer_2', '3 + 4', '<input>'), 'the question labels the box');
 	pg_assert_contains("'id' => \$answer_id,", $source, 'the box carries the id');
 }
 

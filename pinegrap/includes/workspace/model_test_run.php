@@ -473,7 +473,8 @@ function ws_model_test_problem($agent, $response)
         $problem = 'error';
     }
 
-    if ($problem === 'error') {
+    if (in_array($problem, array('error', 'too_long', 'refused'), true)) {
+        $problem = 'error';
         $now['error'] = ws_model_http_error($agent, $response);
         $now['http'] = (int) ($response['http'] ?? 0);
         return $problem;

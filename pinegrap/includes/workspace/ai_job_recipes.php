@@ -79,13 +79,19 @@ function ws_ai_job_recipes()
  *
  * @param array[]    $tools in the chat API's function format
  * @param array|null $asker
+ * @param string[]|null $told the kinds of change told in propose_change, whose
+ *                            recipes alone it takes (ai_change_kinds.php); null for every one
  * @return array[]
  */
-function ws_ai_job_recipes_told($tools, $asker)
+function ws_ai_job_recipes_told($tools, $asker, $told = null)
 {
     $names = array();
 
     foreach (ws_ai_job_recipes() as $name => $recipe) {
+        if (($told !== null) && ($recipe['tool'] === 'propose_change') && !in_array($recipe['kind'], $told, true)) {
+            continue;
+        }
+
         if (($recipe['kind'] === '') || ws_change_allowed($asker, $recipe['kind'])) {
             $names[] = $name;
         }

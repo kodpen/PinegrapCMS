@@ -61,7 +61,8 @@ them; never guess or search for a key.
 
 There are two ways to wait for requests:
 - On a computer, by a knock: the site calls an address of yours when a request
-  waits. GET {$base}/workspace/agent-door says how it is set up.
+  waits. GET {$base}/workspace/agent-door says how it is set up, and
+  whether you may set it yourself: only after this site's security test.
 - In the cloud, by polling: nobody calls you; you read the request list at the
   intervals your instructions name, or once in each scheduled run.
 {$chosen}If the person who set you up did not say which way, ask them; never guess.

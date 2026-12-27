@@ -228,7 +228,7 @@ function test_ws_flow_draft_card_heading()
 {
 	$strings = ws_flow_draft_js_strings();
 
-	foreach (array('fd_drafts_ai', 'fd_drafts_claude', 'fd_waiting') as $key) {
+	foreach (array('fd_drafts_ai', 'fd_drafts_claude', 'fd_drafts_named', 'fd_waiting') as $key) {
 		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== ''), $key);
 	}
 
@@ -236,7 +236,7 @@ function test_ws_flow_draft_card_heading()
 	pg_assert_contains('{1}', $strings['fd_waiting'], 'names who asked');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_contains("(byAi ? 'fd_drafts_ai' : 'fd_drafts_claude')", $js, 'heading by who drafted');
+	pg_assert_contains("{ ai: 'fd_drafts_ai', claude: 'fd_drafts_claude', named: 'fd_drafts_named' }", $js, 'heading by who drafted');
 	pg_assert_contains("change.type === 'flow'", $js, 'flow cards told apart');
 	pg_assert_contains("'fd_waiting'", $js, 'waiting line of a flow card');
 }

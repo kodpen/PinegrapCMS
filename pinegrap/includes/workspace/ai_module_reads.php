@@ -106,7 +106,7 @@ function ws_ai_module_reads_catalogue()
         'event_reservations'    => $kind('calendars', 'calendars.event_reservations', '', 'calendars:read', array('of' => '{id}'), 'an event\'s reservations (of_id: the event)'),
         'bookings'              => $kind('bookings', 'bookings.list', 'bookings.get', 'bookings:read', array('of' => 'resource_id', 'status' => 'status', 'from' => 'from', 'to' => 'to'), 'appointments booked, each with the rooms and devices it took (of_id: a room or device; a name with customer_sees false is not for the customer)'),
         'booking_times'         => $kind('bookings', 'bookings.slots', '', 'bookings:read', array('of' => 'booking', 'search' => 'service', 'from' => 'day'), 'the free times of one day, by staff member, in the site\'s time zone (from: the day, needed; of_id: a booking, for the times it may move to and whom it may go to; else search: a service\'s id, for a new one)'),
-        'booking_rooms'         => $kind('bookings', 'bookings.resources.list', 'bookings.resources.get', 'bookings:read', array(), 'the rooms and devices bookings take, with their days out of use'),
+        'booking_rooms'         => $kind('bookings', 'bookings.resources.list', 'bookings.resources.get', 'bookings:read', array(), 'the rooms and devices bookings take, with their days out of use (open_hours: the only hours of such a day it can be booked in; none, closed all day)'),
         'booking_room_day'      => $kind('bookings', 'bookings.resources.day', '', 'bookings:read', array('of' => '{id}', 'from' => 'day'), 'when a room or device is taken on one day, in the site\'s time zone (of_id: the room or device; from: the day, needed)'),
         'booking_services'      => $kind('bookings', 'bookings.services.list', '', 'bookings:read', array(), 'the services booked, each with the rooms and devices it needs'),
         'volunteer_programmes'  => $kind('volunteers', 'volunteer.programmes', '', 'customers:read', array('status' => 'state'), 'volunteer programmes and their roles'),
@@ -651,16 +651,21 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    // The amounts are written before the answer is measured and fitted.
+    // The amounts and the tags are written before the answer is measured and
+    // fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
-    $run = function ($query) use ($route, $effective, $key, $readable) {
-        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    $sums = !empty($row['whole_rows']);
+    $run = function ($query) use ($route, $effective, $key, $readable, $sums) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
 
         return $done;
     };
+    // The plan board's kinds say themselves what each of their rows is.
+    $run = ($kind['area'] === 'plans') ? $run : ws_ai_rt_run($run, $key);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
     $drafts = ws_ai_draft_reads_asked($row, $args);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;

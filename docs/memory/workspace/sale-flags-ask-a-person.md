@@ -25,6 +25,6 @@ description: Putting a product on sale and switching an offer are asked of a per
 - "Is there a standing permission" is asked in `ws_change_standing_permission()`; the kinds that may ever have one are `ws_change_standing_kinds()`: product `enabled`, offer `status`. How one is given and when it holds: `assistant-standing-leave.md`.
 
 ## Why does this card have Undo after a person pressed Allow?
-- `ws_agent_undo_asked()` opens it for an update of those two kinds, for 7 days, with the right read again. Any other change a person applied has none, as before. No Undo for a bulk change, a new record, a product group (it writes its products too), or with a field of tier 3 beside it.
+- `ws_agent_undo_asked()` opens it for an update of those two kinds, for 7 days, with the right read again. So has a change of a product's alt texts alone (`assistant-picture-texts.md`); any other change a person applied has none. No Undo for a bulk change, a new record, a product group (it writes its products too), or with a field of tier 3 beside it.
 
 Test: `tests/sale_flags_ask_test.php`. Related: `agent-risk-tiers.md`, `assistant-asking-cards.md`

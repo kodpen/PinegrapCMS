@@ -8,6 +8,7 @@ module: region_list, field_list
 - `view_regions.php`: one printed list per filter, named `view_regions_all_<kind>_regions` (`pg_region_list_names()`; an unknown filter is common regions). `view_ads.php` (`view_ads`, the ad region filter stays a session filter) and `view_fields.php` (`view_fields`). All are in `pg_list_table_printed_lists()`; sort codes are the column keys.
 - Cells and columns live in `includes/fn/region_list.php` (ad, login, dynamic/designer/common regions, ads) and `includes/fn/field_list.php`; the screens only read rows and draw. The name links to the edit screen (`data-pg-open`); the old Edit buttons are gone.
 - Fields print in the form's order; Position (1..n) is the default sort and brings that order back. Delete Selected posts `fields[]` (`ids_field`) to `delete_fields.php` unchanged; a designer form has no selection bar button and no quick edit.
+- An ad whose ad region is gone has null for the region's name and type (LEFT JOIN): both cells are empty. Such a value is cast to a string before it is an array key, or PHP 8.5 logs `Using null as an array offset` (#21953).
 
 ## What changes in place?
 - Ad region: name, display type, transition type and duration, autoplay, interval, continuous (checks: `pg_ad_region_name_error()`, `pg_ad_region_behavior_errors()` on the row with the new value). A static region shows its transition values empty but they still edit, as the edit screen keeps them.

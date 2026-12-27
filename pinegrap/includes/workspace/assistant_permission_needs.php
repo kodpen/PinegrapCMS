@@ -57,6 +57,9 @@ function ws_ai_permission_tool_register()
         'refusal' => array(
             'propose_change'      => $kinds,
             'propose_bulk_change' => array_merge($kinds, array('ws_ai_mk_bulk_refusal')),
+            'remember'            => array('ws_ai_wk_scope_refusal'),
+            'correct_memory'      => array('ws_ai_wk_scope_refusal'),
+            'forget_memory'       => array('ws_ai_wk_scope_refusal'),
             'read_site'           => array('ws_ai_reads_scope_refusal'),
             'read_page_as_visitor' => array('ws_ai_reads_scope_refusal'),
             'read_module'         => array('ws_ai_module_reads_scope_refusal'),

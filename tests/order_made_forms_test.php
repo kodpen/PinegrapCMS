@@ -157,6 +157,29 @@ PHP
 	), $run);
 }
 
+function test_order_made_forms_a_viewer_without_a_role_is_shown_nothing()
+{
+	$run = _order_made_forms_run(<<<'PHP'
+set_error_handler(function ($level, $text) { $GLOBALS['said'][] = $text; return true; });
+$GLOBALS['said'] = array();
+$GLOBALS['order'] = array('id' => '40', 'order_number' => '1009');
+foreach (array('nobody' => array(), 'no role' => array('id' => 5), 'forms right alone' => array('manage_forms' => true)) as $name => $viewer) {
+	$out[$name] = array(pg_order_made_forms_api(40, $viewer, array('orders:read', 'forms:read')), pg_order_made_forms_order(7, $viewer));
+}
+$out['said'] = $GLOBALS['said'];
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(
+			'nobody' => array(array(), ''),
+			'no role' => array(array(), ''),
+			'forms right alone' => array(array(), ''),
+			'said' => array(),
+		), $run);
+	}
+}
+
 function test_order_made_forms_without_the_column_reads_and_writes_nothing()
 {
 	$run = _order_made_forms_run(<<<'PHP'

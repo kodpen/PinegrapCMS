@@ -26,6 +26,6 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 ## What does a channel shared with a guest show?
 - Its own records alone, in every assistant's request, an agent's brief and the Memory tab (`ws_memory_guests_read()`: a guest's room, a channel shared now, a discussion of either): a guest reads what an agent answers from its brief. The team opens the other two tabs from the Workspace list's More; Move stays on the rows.
 
-- What an assistant is given of the three: `assistant-memory-digest.md`.
+- What an assistant is given of the three: `assistant-memory-digest.md`; how it writes them: `assistant-memory-writes.md`.
 
 Related: docs/memory/workspace/channel-memory.md, docs/memory/workspace/channel-memory-general.md

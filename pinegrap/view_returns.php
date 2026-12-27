@@ -115,7 +115,8 @@ foreach ($rows as $row) {
     $output_refund_due = '';
 
     if ($refund_due !== '') {
-        $output_refund_due = (strcmp($today, $refund_due) > 0)
+        $refund_waits = pg_return_refund_waits($row);
+        $output_refund_due = (!$refund_waits && (strcmp($today, $refund_due) > 0))
             ? '<span class="fg-danger fw-semibold">' . h(pg_return_day_text($refund_due)) . '</span>'
             : h(pg_return_day_text($refund_due));
 
@@ -126,6 +127,8 @@ foreach ($rows as $row) {
         if ($payment !== '') {
             $output_refund_due .= '<div class="small fg-secondary text-wrap">' . h(($payment === 'none') ? pg_return_payment_unrecorded_text() : lang('Partially paid')) . '</div>';
         }
+
+        $output_refund_due .= $refund_waits ? '<div class="small fg-secondary text-wrap">' . h(lang('May wait for the goods')) . '</div>' : '';
     }
 
     // The return's number opens it. Approve Selected acts on the requests

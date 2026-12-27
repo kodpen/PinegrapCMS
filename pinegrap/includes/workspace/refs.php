@@ -269,7 +269,7 @@ function ws_record_kinds()
             'prefixes'   => array('fat', 'fatura', 'invoice', 'f'),
             'right'      => 'erp',
             'scope'      => 'erp:read',
-            'change'     => '',
+            'change'     => 'erp_invoice',
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,

@@ -92,29 +92,6 @@ function ws_request_language_remind($state)
 }
 
 /**
- * A request without the line the Assistant column writes behind the
- * person's words, "(Orders · Period: This month)": it is in the panel's
- * language. The line ends a message, but a recording's words or the next
- * message of the person may follow it. Pure.
- *
- * @param string $text
- * @return string
- */
-function ws_request_language_screen_line_out($text)
-{
-    $pieces = preg_split('/(\r\n|\r|\n|(?=\[voice message, (?:not transcribed|machine transcript)))/', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: array($text);
-
-    foreach ($pieces as $index => $piece) {
-        if (ws_talk_screen_line_parts($piece)) {
-            $piece = rtrim($piece);
-            $pieces[$index] = substr($piece, 0, -strlen('(' . ws_talk_screen_line_text($piece) . ')')) . ' ';
-        }
-    }
-
-    return implode('', $pieces);
-}
-
-/**
  * The words without the texts the site sends in the person's name, in the
  * panel's language: a button that is the whole message ("Go on"), and the
  * line that counts the notes of a canvas sent without a message, their own
@@ -155,7 +132,7 @@ function ws_request_language_site_text_out($text)
 function ws_request_language_words($text)
 {
     // Before the cut, which would open a line's brackets.
-    $text = mb_substr(ws_request_language_screen_line_out((string) $text), 0, WS_REQUEST_LANGUAGE_READ);
+    $text = mb_substr(ws_talk_person_words($text), 0, WS_REQUEST_LANGUAGE_READ);
     $name = '\p{Lu}[^\s<>:;,.!?]*';
     $joint = '(?:of|and|for|the|with|ve|ile|için|&|-)';
 

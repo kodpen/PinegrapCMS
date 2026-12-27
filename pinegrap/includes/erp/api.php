@@ -851,7 +851,7 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'hand_over', 'in' => 'body', 'type' => 'bool', 'description' => 'true hands the draft the provider keeps (status created) to GİB, as Hand to GİB on the invoice screen. Nothing new is made there.'),
-                array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'true once a person looked at the provider and the document of a 409 edocument_unclear is not there. Left out, a send after an unanswered one is refused; a dry run refuses it the same way.'),
+                array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'true once a person looked at the provider and the document of a 409 edocument_unclear is not there. With hand_over: once it is known to be still a draft there. Left out, a send or a hand-over after an unanswered one is refused; a dry run refuses it the same way.'),
             ),
         ),
 
@@ -2125,6 +2125,7 @@ function erp_api_routes()
                 array('name' => 'to', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day of the period, with from.'),
                 array('name' => 'orders', 'in' => 'query', 'type' => 'bool', 'description' => 'Also count the completed orders no invoice has been raised for yet, by their order date, the goods at today\'s average cost; those placed before the day the books start are left out and counted in before_books_count. Off when left out.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 500, 'default' => 50, 'description' => 'How many product, account and goods_sent_again_orders rows to list; products_count, accounts_count and goods_sent_again_orders_count say how many there are.'),
+                array('name' => 'sort', 'in' => 'query', 'type' => 'enum', 'values' => array('profit', 'revenue', 'quantity'), 'default' => 'profit', 'description' => 'What products is ranked by, over all of them, before limit cuts it.'),
             ),
         ),
 
