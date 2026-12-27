@@ -6220,9 +6220,8 @@ function pg_design_ai_ws_action($viewer, $action, $id)
     }
 
     // Counted by a flow's job, not written yet.
-    $said = (($result['code'] ?? '') === 'waiting') ? lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => 1)) : '';
-
-    return array('ok' => $result['ok'], 'error' => $result['error'], 'said' => $said);
+    return array('ok' => $result['ok'], 'error' => $result['error'])
+        + ((($result['code'] ?? '') === 'waiting') ? array('said' => lang(array('string' => '{var:1} approved, waiting for the other deciders.', 'vars' => 1))) : array());
 }
 
 /* ---------------------------------------------------------------------------
