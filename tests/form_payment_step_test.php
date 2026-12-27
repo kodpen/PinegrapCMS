@@ -138,7 +138,7 @@ function test_form_payment_methods_leave_out_only_what_is_listed()
 
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment'), $answer['checkout'] ?? $answer, 'the checkout offers all four');
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_values(array_diff($answer['checkout'] ?? array(), array_keys($answer['step'] ?? array()))), 'what the step leaves out');
-	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'PayTR'), array_keys($answer['left_out'] ?? array()), 'the list names them');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_keys($answer['left_out'] ?? array()), 'the list names them');
 
 	foreach ($answer['left_out'] ?? array() as $method => $reason) {
 		pg_assert_true(strlen($reason) > 20, $method . ' has its reason');
@@ -518,4 +518,87 @@ function test_form_payment_buyer_starts_with_the_signed_in_customer_alone()
 	$source = pg_test_function_source('pg_form_payment_buyer_start');
 	pg_assert_contains("(int) (\$order['user_id'] ?? 0) !== \$user_id", $source, "the order is the customer's own");
 	pg_assert_false(strpos($source, 'email_address =') !== false);
+}
+
+// PayTR is told the payer's name, address and phone number in one request;
+// it takes no zip code.
+function test_form_payment_paytr_asks_for_its_own_fields()
+{
+	$places = _test_form_payment_places();
+	$order = function ($columns = array()) {
+		return _test_form_payment_order($columns + array('billing_phone_number' => '0216 000 00 00'));
+	};
+	$nowhere = array('billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => '');
+
+	pg_assert_same(array(), pg_form_payment_missing('PayTR', $order(), $places), 'a whole order');
+	pg_assert_same(array('phone_number'), pg_form_payment_missing('PayTR', $order(array('billing_phone_number' => '')), $places));
+	pg_assert_same(array(), pg_form_payment_missing('PayTR', $order(array('billing_country' => 'US', 'billing_state' => 'NY')), $places), 'no zip code');
+	pg_assert_same(array('address_1', 'city', 'country', 'state'), pg_form_payment_asked('PayTR', $order($nowhere), $places));
+
+	$draw = function ($methods, $columns) use ($places, $order) {
+		return pg_form_payment_buyer_html(array_combine($methods, $methods), $order($columns), 'pay-form', $places)['html'];
+	};
+	pg_assert_contains('name="billing_phone_number"', $draw(array('PayTR'), array('billing_phone_number' => '')));
+	pg_assert_false(strpos($draw(array('PayTR', 'Offline Payment'), array('billing_phone_number' => '')), 'data-pg-pay-for="') !== false, 'one method: every field is its own');
+
+	// Beside iyzico each is asked for its own fields alone.
+	$both = $draw(array('Pay With Iyzico', 'PayTR'), array('billing_phone_number' => '', 'billing_last_name' => ''));
+	pg_assert_same(1, substr_count($both, ' data-pg-pay-for="PayTR"'), 'the phone number is PayTR\'s');
+	pg_assert_same(1, substr_count($both, 'data-pg-pay-for="'), 'the last name is both\'s');
+
+	// A way with nothing left to ask stands under no heading.
+	$one = $draw(array('Pay With Iyzico', 'PayTR'), array('billing_country' => 'US', 'billing_state' => 'NY'));
+	pg_assert_contains('var m=["Pay With Iyzico"];', $one);
+	pg_assert_false(strpos($one, 'PayTR') !== false, 'the zip code is iyzico\'s alone');
+}
+
+// The step's order has a currency of its own, whatever the visitor's cart is in.
+function test_form_payment_methods_follow_the_currency_of_their_own_order()
+{
+	$answer = pg_test_php_run('require $pg_dir . "/functions.php";
+foreach (array("BASE_CURRENCY_CODE" => "TRY", "ECOMMERCE_PAY_WITH_IYZICO" => true, "ECOMMERCE_IYZIPAY_API_KEY" => "made-up", "ECOMMERCE_IYZIPAY_SECRET_KEY" => "made-up") as $constant => $value) {
+	define($constant, $value);
+}
+$iyzico = array("Pay With Iyzico");
+echo json_encode(array(
+	"a cart in SEK" => pg_payment_order_currency_methods($iyzico, array("charged_currency" => "SEK")),
+	"a deposit" => pg_payment_order_currency_methods($iyzico, array("charged_currency" => "")),
+	"no cart" => pg_payment_order_currency_methods($iyzico),
+));');
+
+	if ($answer !== null) {
+		pg_assert_same(array('a cart in SEK' => array(), 'a deposit' => array('Pay With Iyzico'), 'no cart' => array('Pay With Iyzico')), $answer);
+	}
+
+	pg_assert_contains("pg_payment_checkout_methods(array('order' => \$order))", pg_test_function_source('pg_form_payment_methods'), 'the step names its order');
+	pg_assert_contains("\$order['order'] ?? null", pg_test_function_source('pg_payment_checkout_methods'), 'the checkout goes on with the cart');
+
+	foreach (array('pg_form_payment_retry_html', 'pg_form_payment_charge', 'pg_booking_pay_html', 'pg_booking_pay_charge') as $function) {
+		pg_assert_same(1, preg_match('/pg_form_payment_methods\(\$order\[\'offline_payment_allowed\'\](?: \?\? 0)?, \$order\)/', pg_test_function_source($function)), $function . '()');
+	}
+}
+
+// A service whose own message completes the order leads the visitor back to
+// the form or the booking, not to the shop's pages.
+function test_form_payment_way_back_of_a_service_that_finishes_nothing()
+{
+	_test_form_payment_places();
+	pg_assert_same('', pg_form_payment_back_mode(''), 'offline payment');
+	pg_assert_same('pay_with_iyzico_return', pg_form_payment_back_mode('pay_with_iyzico'));
+	pg_assert_same('payment_back', pg_form_payment_back_mode('paytr'));
+	pg_assert_false(pg_payment_is_return_mode('payment_back'), 'no return of the checkout');
+
+	pg_assert_true(pg_payment_load('paytr'));
+	$page = 'https://shop.example.com/pinegrap/custom_form.php?mode=payment_back&page_id=5';
+	pg_assert_same(array('ok_url' => $page, 'fail_url' => $page), pg_payment_paytr_return_urls(array('basket_id' => 'booking-12', 'return_url' => $page)));
+
+	foreach (array('pg_form_payment_return', 'pg_booking_pay_return') as $function) {
+		$source = pg_test_function_source($function);
+		$stop = strpos($source, "pg_payment_can(\$key, 'complete')");
+		pg_assert_true(($stop !== false) && ($stop < strpos($source, "'complete', array(\$order")), $function . '(): nothing to complete');
+	}
+
+	foreach (array('booking_slots.php', 'custom_form.php') as $file) {
+		pg_assert_contains("\$_GET['mode'] === 'payment_back'", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
 }
