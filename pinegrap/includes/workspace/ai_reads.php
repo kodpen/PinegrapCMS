@@ -704,6 +704,12 @@ function ws_ai_reads_read($row, $asker, $args)
         }
     }
 
+    // A menu no page draws is told as such.
+    if ($key === 'menus') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+        $done['body'] = ws_ai_menu_use_site($asker, (array) $done['body'], is_scalar($args['search'] ?? null) ? (string) $args['search'] : '');
+    }
+
     $left_out = trim(ws_ai_reads_left_out_note($left, (array) $done['body']) . ' ' . ws_ai_reads_texts_left_out($key, $id > 0));
 
     return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))

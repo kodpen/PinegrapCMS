@@ -4229,6 +4229,13 @@ function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value
         }
     }
 
+    // An item of a menu no page draws (ai_menu_use.php).
+    if ($type === 'menu_item') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+
+        return ws_ai_menu_use_refusal($row, $state, $action, $id, $field, $value);
+    }
+
     // A task or a note its application lacks the permission for (ai_ws_writes.php).
     return ws_ai_ws_writes_scope_refusal($type, (array) (ws_ai_app()['scopes'] ?? array()));
 }

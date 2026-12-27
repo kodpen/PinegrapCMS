@@ -6159,6 +6159,11 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         $warning = trim($warning . ' ' . (($sees && $pending) ? ws_change_empties_line($row, $types, $fields) : ''));
 
+        if ($sees && $pending && ($type === 'menu_item')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php');
+            $warning = trim(ws_ai_menu_use_card_line($action, (int) $row['record_id'], $values) . ' ' . $warning);
+        }
+
         // What the person chooses at the press, and what they chose. A box
         // whose deciders are named writes for all of them: none of them sets it.
         $choices = $sees ? ws_change_choices_load($types[$type]) : array();
