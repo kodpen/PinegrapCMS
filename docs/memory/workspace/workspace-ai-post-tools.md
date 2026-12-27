@@ -4,7 +4,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 ---
 
 ## What do the tools do?
-- `find_post_homes`: where the site keeps posts, within the asker's rights. `read_posts` (home, 1-5): the newest live posts (`drafts`: `assistant-reads-drafts.md`). `draft_post` (home, values): a new post there as a draft. All in `includes/workspace/ai_posts.php`. Flow box: `workspace-flows-write-post-box.md`.
+- `find_post_homes`: where the site keeps posts, within the asker's rights. `read_posts` (home, 1-5): the newest live posts (`drafts`: `assistant-reads-drafts.md`). `draft_post` (home, values): a new post there as a draft. In `includes/workspace/ai_posts.php`. A post already there: `assistant-post-change.md`. Flow box: `workspace-flows-write-post-box.md`.
 - For a person's request, not an MCP alias or the Studio's page request; group `post` of `ws_ai_tool_groups()` (blog, makale, gönderi, haber, post, article, news, collection).
 
 ## What is a home?
@@ -22,7 +22,7 @@ description: Pinegrap AI's post tools find_post_homes, read_posts and draft_post
 - Publishing is the person's, on the record's screen. No `publish_post` tool exists; one added later is a change kind that asks every time (`decisions-made-product-234.md`).
 
 ## Which permissions does it need?
-- Pinegrap AI's key with `forms:read` (find, read) or `forms:write` (draft); without it the model is told to ask the person to grant it on the app's row in Site Settings > Assistants and agents. Then the key narrowed to the asker (`ws_report_ai_scopes()`), and the API's folder rule (`api_form_owner_filter()`) with the asker as owner.
+- Pinegrap AI's key with `forms:read` (find, read) or `forms:write` (draft); without it the model names it and Site Settings > Assistants and agents. Then the key narrowed to the asker (`ws_report_ai_scopes()`), and the API's folder rule (`api_form_owner_filter()`) with the asker as owner.
 - The route runs with `api_current_app()` set to Pinegrap AI's key owned by the asker, and `sessionusername` for the log, all restored after (`ws_ai_posts_route_run()`); a panel request has none again (`api_current_app(false)`).
 
 ## What does the person see?

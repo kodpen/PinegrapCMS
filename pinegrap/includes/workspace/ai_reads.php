@@ -566,11 +566,14 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
     }
 
-    // The amounts are written before the answer is measured and fitted.
+    // The amounts and the tags are written before the answer is measured and
+    // fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     $run = function ($query) use ($route, $granted, $owner, $key) {
         return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
     };
+    $run = ws_ai_rt_run($run, $key);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
 

@@ -164,10 +164,10 @@ function ws_ai_posts_homes_note($count)
     }
 
     if ((int) $count === 1) {
-        return 'Read the earlier posts of this home with read_posts, then write the new one in their shape with draft_post.';
+        return 'Read the earlier posts of this home with read_posts, then write a new one in their shape with draft_post. A post that is there already is changed in place: read_posts says how.';
     }
 
-    return 'The site keeps posts in more than one place. Unless the request names one, name them in your answer and ask which one to write in; do not draft before you know.';
+    return 'The site keeps posts in more than one place. Unless the request names one, name them in your answer and ask which one to write in; do not draft before you know. A post that is there already is changed in place: read_posts says how.';
 }
 
 /**
@@ -585,7 +585,7 @@ function ws_ai_posts_tools($tool, $row, $asker)
 
     return array(
         $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
-        $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
+        $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures), the record each post is, and how one that is there is changed. Write a new post in the same shape and language.', array(
             'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
         ), array('home')),
@@ -1007,6 +1007,8 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
     $all = ws_ai_posts_all_homes($asker, $name === 'draft_post');
 
     if ($all['error'] !== '') {
@@ -1046,28 +1048,31 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => $read['error']);
         }
 
-        $posts = $read['posts'];
+        $posts = ws_ai_rt_posts($asker, $home['kind'], $read['posts']);
+        $unsent = array();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
         $beside = empty($args['drafts']) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE);
 
         if (ws_ai_draft_reads_asked($row, $args)) {
-            $unsent = ws_ai_draft_reads_fit(ws_ai_draft_reads_posts($asker, $caller, $home, $count));
+            $unsent = ws_ai_draft_reads_fit(ws_ai_rt_posts($asker, $home['kind'], ws_ai_draft_reads_posts($asker, $caller, $home, $count)));
             $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
         }
 
+        $beside += array('to_change' => ws_ai_rt_posts_told($home['kind'], array_merge($posts, $unsent)));
+
         if ($home['kind'] === 'page') {
-            return $beside + array(
+            return ws_ai_rt_seen($state, $beside + array(
                 'home'  => $home['name'],
                 'posts' => $posts,
                 'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
-            );
+            ));
         }
 
-        return $beside + array(
+        return ws_ai_rt_seen($state, $beside + array(
             'home'  => $home['name'],
             'posts' => $posts,
             'note'  => empty($posts) ? 'No live post yet: write the new one by the fields alone.' : 'Write the new post in the same shape: its headings, its length, the fields it fills, its language.',
-        );
+        ));
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
@@ -1082,16 +1087,17 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
 
-    return array(
-        'drafted' => true,
-        'id'      => $post['id'],
+    $record = ws_ai_rt_posts($asker, $home['kind'], array(array('id' => $post['id'])))[0];
+    ws_ai_rt_seen($state, $record);
+
+    return array('drafted' => true) + $record + array(
         'visible' => $written['visible'],
         'open'    => $post['url'],
         'removed' => $written['removed'],
         'note'    => ($home['kind'] === 'page')
             ? 'Made as a draft page, a copy of the folder\'s newest article with its title and body written; nothing is live. Say so in one or two sentences, that its other texts (a date, an author, a lead) are still that article\'s to look over, that the person publishes it from the page editor, and name what removed lists, if anything.'
             : 'Saved as a draft for later; nothing is live. Say so in one or two sentences, that the person publishes it from its screen, and name what removed lists, if anything.',
-    );
+    ) + (isset($record['change']) ? array('to_change' => ws_ai_rt_posts_told($home['kind'], array($record))) : array());
 }
 
 /* ---------------------------------------------------------------------------

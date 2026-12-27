@@ -7209,13 +7209,19 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return ws_mail_ai_offered($row, $asker) ? ws_mail_ai_read($asker, $state, (array) $args) : array('error' => 'E-mails cannot be read here.');
 
         case 'read_module':
-            return ws_ai_pk_seen($state, ws_ai_module_reads_read($row, $asker, (array) $args));
+            $read = ws_ai_pk_seen($state, ws_ai_module_reads_read($row, $asker, (array) $args));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
+            return ws_ai_rt_seen($state, $read);
 
         case 'read_report':
             return ws_report_ai_read($row, $asker, $state, (array) $args);
 
         case 'read_site':
-            return ws_ai_reads_read($row, $asker, (array) $args);
+            $read = ws_ai_reads_read($row, $asker, (array) $args);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
+
+            return ws_ai_rt_seen($state, $read);
 
         case 'read_aside':
             return ws_side_read_open($row, $state, (array) $args);

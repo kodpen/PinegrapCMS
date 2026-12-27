@@ -4,7 +4,7 @@ description: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, ca
 ---
 
 ## What does read_module read?
-- `read_module {kind, id, of_id, search, status, from, to, language, limit, cursor}` in `includes/workspace/ai_module_reads.php`. `ws_ai_module_reads_catalogue()` holds each kind's list and get route, scope and the query parameters the arguments fill.
+- `read_module {kind, id, of_id, search, status, from, to, language, limit, cursor}` in `includes/workspace/ai_module_reads.php`. `ws_ai_module_reads_catalogue()` holds each kind's routes, scope and query parameters. Rows' tags: `assistant-post-change.md`.
 - Accounting (`erp:read`): accounts, account statement, invoices, recurring invoices, delivery notes, quotes and the asker's quote templates, purchase orders, expenses and categories, stock levels, moves, plan and counts, one order's profit, profitability. Cash (`erp_cash:read`): receipts, tills and banks, cheques.
 - Translations (`translations:read`): languages, one page's progress, strings, glossary, updates (every engine's jobs; `/translations/jobs` is Claude's own queue, no kind). Calendars: calendars, events, locations, an event's reservations. Bookings, their free times (`booking_times`). Volunteers (`customers:read`).
 - Forms (`forms:read`): forms (one with its fields), fields, submissions, a submission's replies and revisions (`of_id` form + `id` submission), the record view, application programmes and entries. Campaigns (`campaigns:read`): e-mail campaigns, recipients, SMS campaigns, campaign profiles.
