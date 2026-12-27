@@ -24,6 +24,7 @@ description: The rule for what an assistant's answer may draw on where others re
 
 ## What does the assistant say?
 - `ws_ai_answer_readers_rule()`: something may have been left out, not what nor that it was; when it did not find what was asked for it ends with "I can tell you more in our own talk." No count or title hints at the rest.
+- Where the request may read the asker's own talk ("Remember"), the same line names that talk as given too; without it a model refused a talk it was allowed, "the channel is public" (#22191). The short answer to an added line reads no talk and is not told of one.
 - Of one record asked for by its id: `ws_ai_record_refusal()` (assistant-claude-request-reads.md).
 
 ## What keeps another rule?
