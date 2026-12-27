@@ -33,7 +33,7 @@ description: Site keeper, what a second reading of the plan changed (2026-12-27)
 
 ## What about tools and agents from outside?
 - The permission stores an MCP server's tools by name with a hash of each definition; a tool that changed or appeared later is off until a person allows it. The MCP version is pinned in SK15 after reading the current specification.
-- An outside agent reports its own model, so the site cannot check a model change there. Proposal, the owner's call: an outside keeper gets no tier 3 kind.
+- An outside agent reports its own model, so the site cannot check a model change there. Owner (2026-12-27): it may get tier 3 kinds by the permission, a deletion never (`site-keeper-permission.md`).
 - A text published for visitors is marked as written with an assistant by default. The EU's transparency rule and the OWASP list for agents are read at SK0.
 
 ## What changed in the steps?
