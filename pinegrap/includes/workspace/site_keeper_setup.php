@@ -96,7 +96,7 @@ function ws_keeper_setup_card_html($title, $help, $body, $foot)
  * The site's assistants as the first step tells them: those that can be the
  * keeper, then those that cannot now and why.
  *
- * @return array[] key, name, avatar, line, refused, test (a model
+ * @return array[] key, name, avatar, line, passed, refused, test (a model
  *                 assistant's raw row whose test can be run, or null),
  *                 settings (the address where what it lacks is set)
  */
@@ -132,6 +132,7 @@ function ws_keeper_setup_assistants()
             'name'    => (string) $assistant['name'],
             'avatar'  => (string) ($assistant['avatar'] ?? ''),
             'line'    => $model ? implode(' · ', array_filter(array(ws_model_provider_name((string) $model['provider']), (string) $model['model']), 'strlen')) : (((string) $key === 'ai') ? lang('The site\'s own assistant') : ''),
+            'passed'  => $model && ws_model_test_passed((string) $key),
             'refused' => $lacks ? ws_model_agent_missing($model) : ws_site_keeper_assistant_refusal($key),
             'test'    => ($model && !$lacks) ? $model : null,
             // What it lacks is set there, on its own row.
@@ -157,7 +158,7 @@ function ws_keeper_setup_assistants()
  */
 function ws_keeper_setup_assistant_html($assistants, $chosen)
 {
-    return ws_keeper_setup_card_html(lang('Which assistant does the work?'), lang('It works while nobody is signed in, so only an assistant that passed its test can be chosen.'),
+    return ws_keeper_setup_card_html(lang('Which assistant does the work?'), lang('It works while nobody is signed in, so a model assistant has to pass its test first.'),
         '<div data-ws-keeper-assistants>' . ws_keeper_setup_assistants_html($assistants, $chosen) . '</div>',
         '<a class="pg-button pg-button-ghost" href="site_keeper.php">' . h(lang('Cancel')) . '</a><button type="button" class="pg-button pg-button-fill" data-ws-keeper-go="2" data-none="' . h(lang('Choose an assistant of this site.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
 }
@@ -188,7 +189,8 @@ function ws_keeper_setup_assistants_html($assistants, $chosen)
     foreach ($can as $at => $one) {
         $cards .= '<div class="form-field form-field-card"><input class="radio" type="radio" name="ws_keeper_assistant" id="ws-keeper-assistant-' . $at . '" value="' . h($one['key']) . '"' . (($one['key'] === $chosen) ? ' checked' : '') . '>'
             . '<label class="pg-start-head" for="ws-keeper-assistant-' . $at . '">' . $face($one) . '<strong class="ws-keeper-name">' . h($one['name']) . '</strong><span class="pg-start-mark" aria-hidden="true"><i class="bi bi-check"></i></span></label>'
-            . (($one['line'] !== '') ? '<div class="pg-text-2">' . h($one['line']) . '</div>' : '') . '</div>';
+            . (($one['line'] !== '') ? '<div class="pg-text-2">' . h($one['line']) . '</div>' : '')
+            . '<div><span class="pg-pill ' . ($one['passed'] ? 'pg-tone-teal">' . h(lang('Test passed')) : 'pg-tone-gray">' . h(lang('No test yet'))) . '</span></div></div>';
     }
 
     foreach ($assistants as $one) {

@@ -190,6 +190,25 @@ function test_site_keeper_refuses_what_may_not_be()
 	pg_assert_same(array(null, false), $out['old'], 'before the upgrade there is none');
 }
 
+// Pinegrap AI is let in untested only as long as a keeper does not act alone:
+// whoever lets it act alone has to bring its test first.
+function test_site_keeper_untested_assistant_is_a_stand_in()
+{
+	$out = site_keeper_test_run('
+		$out["now"] = ws_site_keeper_assistant_refusal("ai");
+		define("WS_SITE_KEEPER_ALONE", true);
+		$out["alone"] = array(ws_site_keeper_assistant_refusal("ai"), ws_site_keeper_create($admin, "ai", 1000)["ok"], ws_site_keeper_assistant_refusal("model:4"));');
+
+	if ($out !== null) {
+		pg_assert_same('', $out['now']);
+		pg_assert_same(array('This assistant has not passed its test yet, so it cannot be the Site keeper.', false, ''), $out['alone']);
+	}
+
+	$gate = PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php';
+	$alone = is_file($gate) && (preg_match("/define\('WS_SITE_KEEPER_ALONE', true\)/", (string) pg_test_read_source($gate)) === 1);
+	pg_assert_false($alone && (WS_SITE_KEEPER_UNTESTED !== ''), 'no assistant acts alone untested');
+}
+
 // Nobody is there when it runs: a model assistant whose test does not hold,
 // and an agent that works out no plan here, cannot be the keeper.
 function test_site_keeper_takes_a_tested_assistant_alone()

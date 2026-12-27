@@ -1010,6 +1010,7 @@
     "Test mode pages; for live keys, the same pages without /test in the address.": "Test modu sayfaları; canlı anahtarlar için adreste /test olmadan aynı sayfalar.",
     "Test mode sends to the Aras Kargo test service, which takes the test user Aras gives; nothing is shipped there.": "Test modu, Aras'ın verdiği test kullanıcısıyla çalışan Aras Kargo test servisine gönderir; orada hiçbir şey taşınmaz.",
     "Test mode ships every parcel as an unstamped letter: the label is free and no carrier takes it.": "Test modu her paketi pulsuz mektup olarak gönderir: etiket ücretsizdir ve hiçbir kargo firması teslim almaz.",
+    "Test passed": "Testi geçti",
     "Test preparation lesson": "Sınava hazırlık dersi",
     "Test pull": "Deneme çekmesi",
     "Test results": "Tahlil sonuçları",

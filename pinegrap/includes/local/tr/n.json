@@ -3258,6 +3258,7 @@
     "No test email was sent: the saved settings name no sending service, SMTP account or connected account.": "Test e-postası gönderilmedi: kayıtlı ayarlarda gönderim hizmeti, SMTP hesabı ya da bağlı hesap yok.",
     "No test sent yet": "Henüz deneme gönderilmedi",
     "No test was mailed: a user may send {var:1} tests an hour.": "Deneme gönderilmedi: bir kullanıcı saatte {var:1} deneme gönderebilir.",
+    "No test yet": "Henüz testi yok",
     "No text failed.": "Başarısız metin yok.",
     "No text has been scanned yet. Press \"Update translations\": the pages are read and their texts are listed here.": "Henüz hiçbir metin taranmadı. \"Çevirileri güncelle\"ye basın: sayfalar okunur ve metinleri burada listelenir.",
     "No text has been scanned yet. Press \"{var:1}\": the pages are read and their texts are listed here.": "Henüz hiçbir metin taranmadı. \"{var:1}\" düğmesine basın: sayfalar okunur ve metinleri burada listelenir.",

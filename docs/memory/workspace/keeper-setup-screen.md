@@ -17,7 +17,8 @@ description: The Site keeper's screen (site_keeper.php): what opens it, what it 
 - The reports go first to the address of who sets it up; a plan that is there keeps its own addresses and channel.
 
 ## Which assistant may be the keeper?
-- `ws_site_keeper_assistant_refusal()` (`site_keeper.php`), asked by the screen, by "Continue" and by `ws_site_keeper_create()`: a model assistant whose test holds for the model it runs on, Pinegrap AI while it is on (it has no test of its own on the site), no outside agent.
+- `ws_site_keeper_assistant_refusal()` (`site_keeper.php`), asked by the screen, by "Continue" and by `ws_site_keeper_create()`: a model assistant whose test holds for the model it runs on, no outside agent.
+- Architect (2026-12-27): Pinegrap AI, which has no test on the site yet, is let in only as a stand-in while `WS_SITE_KEEPER_ALONE` is false: `WS_SITE_KEEPER_UNTESTED`, one line, held by a test. The step that brings its test empties it. Its card says "No test yet".
 - An assistant that is not tested shows "Run the test", which opens its test's card in the list; `ws-model-test-done` of the card's script draws the list again once one more can be chosen. One that lacks a key leads to its settings.
 
 ## How fast is it? (sandbox, 2026-12-27)

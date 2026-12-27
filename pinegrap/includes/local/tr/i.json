@@ -2128,7 +2128,7 @@
     "It will help you to increase the amount of product stock with the barcode device.": "Barkod cihazı ile ürün stok miktarını arttırmanıza yardımcı olacaktır.",
     "It will send e-mail from the mailboxes you tick, to any address, in the name of {var:1}, with nobody reading it first. A mail it reads can try to talk it into sending what it should not. Every mail it sends is in the Site Log and in the mailbox's Sends.": "İşaretlediğiniz posta kutularından, herhangi bir adrese, {var:1} adına, önce kimse okumadan e-posta gönderecek. Okuduğu bir e-posta, onu göndermemesi gereken bir şeyi göndermeye ikna etmeye çalışabilir. Gönderdiği her e-posta Site Günlüğü'nde ve posta kutusunun Gönderilenler'indedir.",
     "It works for 10 minutes.": "Kod 10 dakika geçerlidir.",
-    "It works while nobody is signed in, so only an assistant that passed its test can be chosen.": "Kimse oturum açmamışken çalışır, bu yüzden yalnızca testini geçmiş bir asistan seçilebilir.",
+    "It works while nobody is signed in, so a model assistant has to pass its test first.": "Kimse oturum açmamışken çalışır, bu yüzden bir model asistanının önce testini geçmesi gerekir.",
     "It would ask: \"{var:1}\"": "Soru sorardı: \"{var:1}\"",
     "It would fail.": "Başarısız olurdu.",
     "It would fail: {var:1}": "Başarısız olurdu: {var:1}",

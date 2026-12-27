@@ -85,10 +85,10 @@ function test_site_keeper_screen_ready_duties_hold_a_time_and_no_right_of_their_
 function site_keeper_screen_test_assistants()
 {
 	return array(
-		array('key' => 'ai', 'name' => 'Pinegrap AI', 'avatar' => '', 'line' => 'Own', 'refused' => '', 'test' => null, 'settings' => ''),
-		array('key' => 'model:4', 'name' => '<b>Writer</b>', 'avatar' => 'a"b.png', 'line' => '', 'refused' => '', 'test' => null, 'settings' => ''),
-		array('key' => 'claude', 'name' => 'Claude', 'avatar' => '', 'line' => '', 'refused' => 'Not yet', 'test' => null, 'settings' => ''),
-		array('key' => 'model:6', 'name' => 'No key', 'avatar' => '', 'line' => '', 'refused' => 'Its key is missing', 'test' => null, 'settings' => 'welcome.php#settings/x'),
+		array('key' => 'ai', 'name' => 'Pinegrap AI', 'avatar' => '', 'line' => 'Own', 'passed' => false, 'refused' => '', 'test' => null, 'settings' => ''),
+		array('key' => 'model:4', 'name' => '<b>Writer</b>', 'avatar' => 'a"b.png', 'line' => '', 'passed' => true, 'refused' => '', 'test' => null, 'settings' => ''),
+		array('key' => 'claude', 'name' => 'Claude', 'avatar' => '', 'line' => '', 'passed' => false, 'refused' => 'Not yet', 'test' => null, 'settings' => ''),
+		array('key' => 'model:6', 'name' => 'No key', 'avatar' => '', 'line' => '', 'passed' => false, 'refused' => 'Its key is missing', 'test' => null, 'settings' => 'welcome.php#settings/x'),
 	);
 }
 
@@ -103,6 +103,7 @@ function test_site_keeper_screen_offers_only_an_assistant_that_can_be_the_keeper
 	pg_assert_contains('&lt;b&gt;Writer&lt;/b&gt;', $html);
 	pg_assert_contains('src="a&quot;b.png"', $html);
 	pg_assert_contains('Not yet', $html);
+	pg_assert_same(array(1, 1), array(substr_count($html, h(lang('Test passed'))), substr_count($html, h(lang('No test yet')))), 'each card tells the state of its test');
 	pg_assert_contains('href="welcome.php#settings/x"', $html);
 
 	// One that cannot be chosen any more is not kept chosen.
