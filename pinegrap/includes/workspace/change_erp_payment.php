@@ -64,7 +64,7 @@ function ws_erp_payment_order($invoice)
  *
  * @param array $invoice the erp_invoices row
  * @param bool  $names   the answer may name the order and link the invoice:
- *                       it is read by a person with the right to orders alone
+ *                       the asker has the right to orders and no guest reads it
  * @return string
  */
 function ws_erp_payment_order_refusal($invoice, $names)
@@ -80,6 +80,22 @@ function ws_erp_payment_order_refusal($invoice, $names)
         ? lang(array('string' => 'Invoice {var:1} is of order {var:2}, which waits for its payment: that is recorded on the order, with "{var:3}" on the order\'s screen.',
             'vars' => array('<#invoice:' . (int) $invoice['id'] . '>', (string) ($order['order_number'] ?: $order['id']), lang('Payment Received'))))
         : lang(array('string' => 'The order of this invoice waits for its payment: that is recorded on the order, with "{var:1}" on the order\'s screen.', 'vars' => lang('Payment Received')));
+}
+
+/**
+ * Whether the answer to a proposal may name the order: nobody outside the
+ * team reads the place it is written in.
+ *
+ * @param int $asker_id
+ * @param int $channel_id
+ * @param int $task_id
+ * @return bool
+ */
+function ws_erp_payment_order_told($asker_id, $channel_id, $task_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    return !ws_ai_answer_place(array('requested_by' => (int) $asker_id, 'channel_id' => (int) $channel_id, 'task_id' => (int) $task_id))['outsider'];
 }
 
 /**

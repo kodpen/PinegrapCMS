@@ -18,7 +18,8 @@ module: order_payment_received
 - The card keeps the order's `paid_at` (`seen.paid_at` on `amount`). When it changed, nothing is recorded: the money may be the same. The open amount alone would not tell, as `paid_at` leaves it. An order that came to wait meanwhile is refused too.
 
 ## Who reads the order's number?
-- The asker alone, with the right to orders, in the answer of the tool, beside the invoice's tag. What a flow, an application or the press is told is kept for other readers and says the reason without the order, as #22179's reminder does.
+- The asker with the right to orders, in the answer of the tool, beside the invoice's tag; a team channel reads it with them, as a record the asker names keeps the asker's right (assistant-answer-readers.md). Where a guest reads the place (`ws_erp_payment_order_told()`) and without that right, the reason is given without the order.
+- What a flow, an application or the press is told is kept for other readers and never names the order.
 
 ## When is the till asked for?
 - After the refusal: the assistant proposes with what was said, and the site answers what to ask or why not. Its instructions told it to ask for the till first.

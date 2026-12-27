@@ -4762,7 +4762,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
             $list = ws_erp_invoice_fill($action, $record, $list);
             // What a flow or an application is told is kept for others.
-            $asker['reads_alone'] = !$for_proposal && !$typed;
+            $asker['names_order'] = ($action === 'payment') && !$for_proposal && !$typed && ws_erp_payment_order_told($asker_id, $channel_id, $task_id);
         } elseif (($type === 'erp_account') && ($action === 'remind')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
             $list = ws_erp_reminder_fill($record, $list);

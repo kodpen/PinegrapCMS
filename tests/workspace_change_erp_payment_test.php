@@ -211,8 +211,8 @@ function test_workspace_change_erp_payment_is_the_orders_own_while_it_waits()
 {
 	$scene = '$GLOBALS["invoice"]["order_id"] = 12; $GLOBALS["order"] = array("type" => "online", "payment_method" => "Offline Payment") + $GLOBALS["order"]; ';
 	$ask = '$ask = function ($viewer) { return ws_erp_invoice_check("payment", $GLOBALS["invoice"], array("amount" => 5000), $viewer); }; ';
-	list($asker, $others, $rightless, $nobody) = workspace_change_erp_payment_run($scene . $ask . 'return array($ask(array("ecommerce" => true, "reads_alone" => true)),
-		$ask(array("ecommerce" => true, "reads_alone" => false)), $ask(array("ecommerce" => false, "reads_alone" => true)), $ask(array()));')['out'];
+	list($asker, $others, $rightless, $nobody) = workspace_change_erp_payment_run($scene . $ask . 'return array($ask(array("ecommerce" => true, "names_order" => true)),
+		$ask(array("ecommerce" => true, "names_order" => false)), $ask(array("ecommerce" => false, "names_order" => true)), $ask(array()));')['out'];
 
 	pg_assert_contains('order 1042', $asker, 'before the till is asked for');
 	pg_assert_contains('Payment Received', $asker, 'the button by the name the screen shows');
@@ -231,7 +231,22 @@ function test_workspace_change_erp_payment_is_the_orders_own_while_it_waits()
 	pg_assert_same(array($others, ''), workspace_change_erp_payment_run($scene . '$GLOBALS["invoice"]["status"] = "draft"; $read = ws_erp_invoice_read("payment", 4); return array($read["why"], $read["key"]);')['out']);
 
 	// Read by others wherever nobody but the asker is answered.
-	pg_assert_contains("\$asker['reads_alone'] = !\$for_proposal && !\$typed;", pg_test_function_source('ws_changes_input'));
+	pg_assert_contains("\$asker['names_order'] = (\$action === 'payment') && !\$for_proposal && !\$typed && ws_erp_payment_order_told(\$asker_id, \$channel_id, \$task_id);", pg_test_function_source('ws_changes_input'));
+}
+
+// Channel 5 is the team's, 6 a guest's room; task 8 stands in the latter.
+function test_workspace_change_erp_payment_names_no_order_where_a_guest_reads()
+{
+	$place = 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/answer_readers.php");
+		function ws_channel($id) { return in_array($id, array(5, 6), true) ? array("id" => $id, "kind" => "private", "guest" => ($id === 6)) : null; }
+		function ws_task($id) { return ($id === 8) ? array("id" => 8, "channel_id" => 6) : null; }
+		function ws_channel_is_thread($channel) { return false; }
+		function ws_channel_is_assistant_talk($channel) { return false; }
+		function ws_channel_is_guest($channel) { return $channel["guest"]; }
+		function ws_guests_ready() { return false; }
+		$told = function ($channel, $task = 0) { return ws_erp_payment_order_told(1, $channel, $task); }; ';
+
+	pg_assert_same(array(true, false, false, true), workspace_change_erp_payment_run($place . 'return array($told(5), $told(6), $told(0, 8), $told(0));')['out']);
 }
 
 // The money the card is about may be what paid the order since: paid_at

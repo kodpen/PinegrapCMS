@@ -377,7 +377,7 @@ function ws_erp_invoice_never($action)
  * @param array|null $record
  * @param array      $values
  * @param array      $viewer whom it is told to; an order is named only where
- *                           reads_alone says nobody else reads the answer
+ *                           names_order says who reads the answer allows it
  * @return string
  */
 function ws_erp_invoice_check($action, $record, $values, $viewer = array())
@@ -393,7 +393,7 @@ function ws_erp_invoice_check($action, $record, $values, $viewer = array())
         }
     }
 
-    $read = ws_erp_invoice_read($action, (int) ($record['id'] ?? 0), !empty($viewer['reads_alone']) && !empty($viewer['ecommerce']));
+    $read = ws_erp_invoice_read($action, (int) ($record['id'] ?? 0), !empty($viewer['names_order']) && !empty($viewer['ecommerce']));
 
     if (($action === 'payment') && is_array($read['invoice'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
