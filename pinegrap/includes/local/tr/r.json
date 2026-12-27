@@ -873,6 +873,7 @@
     "Records found ({var:1}): {var:2}.": "Bulunan kayıtlar ({var:1}): {var:2}.",
     "Records how long each request takes, so slow pages can be found. The measurement is written after the response has been sent, so visitors do not wait for it.": "Her isteğin ne kadar sürdüğünü kaydeder, böylece yavaş sayfalar bulunabilir. Ölçüm yanıt gönderildikten sonra yazılır, ziyaretçi beklemez.",
     "Records in the list, at most": "Listedeki kayıt sayısı, en fazla",
+    "Records it had opened: {var:1}, the last one “{var:2}”. Changes it proposed: {var:3}.": "Açtığı kayıt: {var:1}, sonuncusu “{var:2}”. Önerdiği değişiklik: {var:3}.",
     "Records left for the next run": "Sıradaki çalıştırmaya kalan kayıtlar",
     "Records left out": "Dışarıda kalan kayıtlar",
     "Records looked at": "Bakılan kayıtlar",

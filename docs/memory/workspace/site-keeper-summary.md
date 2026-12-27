@@ -17,6 +17,7 @@ module: system_status
 - Runs and changes: jobs that ended in the period. "Waits for you": changes pending now, so one a person accepted is not in it.
 - Refused: `refused` lines of the job's log and web addresses off the list. They are counted in the text of the log; a title that holds the same words has its quotes escaped and is not counted.
 - "Not done": the refusals, failures, "A person said no", and why a run stopped (its last `stopped` line, said by `ws_assist_card_stop_reason()`).
+- A duty whose runs spend more on average than the figure the person was shown (`tokens_run`) is named with both numbers.
 - The month: tokens since its first second against the plan's tokens a day times the days since it was allowed. No money: the site keeps no price of a token.
 
 ## What did the sandbox show that SQLite did not?
