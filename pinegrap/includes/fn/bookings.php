@@ -1149,7 +1149,12 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
         return array('answer' => $claim['answer'], 'id' => 0);
     }
 
-    $lane = $unstaffed ? pg_booking_resource_lane($claim, 0) : 0;
+    $lane = 0;
+
+    if ($unstaffed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+        $lane = pg_booking_resource_lane($claim, 0);
+    }
 
     $customer = pg_booking_customer($booking);
 
