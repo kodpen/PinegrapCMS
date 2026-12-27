@@ -82,6 +82,8 @@ function ws_ai_pd_pick($lists, $fields)
  */
 function ws_ai_pd_lists($form_page_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
     $form_page_id = (int) $form_page_id;
     $lists = array();
 
