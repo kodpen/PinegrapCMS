@@ -1361,9 +1361,10 @@ function ws_ai_request_state($viewer, $row)
 }
 
 /**
- * Why an open request waits, while its assistant is held: the label of
- * ws_ai_request_state(), or Claude's own for its hold. '' when nothing holds
- * it. For the places that say "working" in words of their own.
+ * Why an open request waits, while its assistant is held or works on another
+ * one first: the label of ws_ai_request_state(), or the assistant's own. ''
+ * when nothing holds it. For the places that say "working" in words of
+ * their own.
  *
  * @param array $viewer
  * @param array $row
@@ -1380,6 +1381,25 @@ function ws_request_waits_line($viewer, $row)
         $hold = ws_ai_config()['hold_until'];
     } elseif (ws_claude_request_is_claudes($agent)) {
         $hold = ws_claude_config()['hold_until'];
+    }
+
+    $model = (strpos($agent, 'model:') === 0);
+
+    // A model assistant waits out its own provider's failure, the request it
+    // had taken before it included.
+    if ($model && in_array((string) $row['status'], array('queued', 'sent', 'running'), true)) {
+        $own = ws_model_agent_row((int) substr($agent, 6));
+
+        if ($own && (ws_model_agent_blocked($own) === 'held')) {
+            return ws_claude_request_state_own($viewer, array('status' => 'queued') + $row)['label'];
+        }
+    }
+
+    // One request at a time for each assistant the site runs.
+    if ((($agent === 'ai') || $model) && ($hold <= time()) && ((string) $row['status'] === 'queued')
+        && db_value("SELECT id FROM ws_ai_requests WHERE agent = '" . e($agent) . "' AND status IN ('sent', 'running') AND id != '" . (int) $row['id'] . "'"
+            . (function_exists('ws_edit_hold_free_sql') ? ws_edit_hold_free_sql() : '') . " LIMIT 1")) {
+        return ws_claude_request_state_own($viewer, $row)['label'];
     }
 
     return (($hold > time()) && in_array((string) $row['status'], $open, true)) ? ws_claude_request_state_own($viewer, $row)['label'] : '';

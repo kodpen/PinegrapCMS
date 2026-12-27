@@ -124,6 +124,25 @@ function test_workspace_ai_allowance_ask_before_a_talks_line_is_refused()
 	pg_assert_false($read['held'], 'and nothing holds it');
 }
 
+// The other reasons a question does not run: its turn, and a model
+// assistant's provider that does not answer. A stopped one waits for nothing.
+function test_workspace_ai_question_says_that_it_waits_its_turn()
+{
+	$read = workspace_ai_allowance_ask_run('turn');
+
+	if ($read === null) {
+		return;
+	}
+
+	pg_assert_same('', $read['alone'], 'about to run');
+	pg_assert_same('Waiting for Pinegrap AI', $read['behind'], 'another one runs first');
+	pg_assert_same('', $read['runs']);
+	pg_assert_same('', $read['other_agent'], 'another assistant\'s work is not ahead of it');
+	pg_assert_same('@model:3 queued', $read['model_held']);
+	pg_assert_same('@model:3 queued', $read['model_held_running'], 'taken before the failure, waits for the next try');
+	pg_assert_same('', $read['model_stopped']);
+}
+
 function test_workspace_ai_allowance_ask_every_screen_draws_the_line()
 {
 	pg_assert_contains("\$data['waits'] = ws_talk_waits_line(\$viewer, \$open);", pg_test_function_source('pg_assistant_talk_open'));

@@ -658,7 +658,7 @@ function test_assistant_panel_box_says_that_the_question_waits()
 
 	// Outside the branch that runs only when Stop comes or goes: a question
 	// that begins to run keeps Stop and changes its words.
-	pg_assert_same(1, preg_match('/hintMark\.hidden = joins;\s+\}\s+hintText\.textContent = boxHint\(joins, waitsFor, words\);/', $talk));
+	pg_assert_same(1, preg_match('/hintMark\.hidden = joins;\s+\}\s+hintText\.textContent = boxHint\(joins, held \|\| waitsFor, words\);/', $talk));
 	pg_assert_same(1, preg_match('/^    function boxHint\(.*?^    \}$/ms', $talk, $found));
 
 	$out = array();

@@ -2269,7 +2269,7 @@
                 halt.hidden = !joins;
                 hintMark.hidden = joins;
             }
-            hintText.textContent = boxHint(joins, waitsFor, words);
+            hintText.textContent = boxHint(joins, held || waitsFor, words);
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);

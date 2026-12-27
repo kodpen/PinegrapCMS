@@ -20,7 +20,7 @@ module: assistant_panel
 - A card or an asked question ends the request, so a line written then is an ordinary question.
 
 ## What does the person see?
-- Stop beside Send, the hint "The assistant is working. What you write is taken into the work." (while a hold keeps the question waiting: "Your question waits. What you write is taken into it.", #21975), and under the line "Waiting for the next step", then "Taken into the work". The same in every window of the talk's script and in the Studio's Assistant tab; the sample stands on Design examples, "Assistant talk".
+- Stop beside Send, the hint "The assistant is working. What you write is taken into the work." (while it waits, by `ws_request_waits_line()` or an edit: "Your question waits. What you write is taken into it.", #21975), and under the line "Waiting for the next step", then "Taken into the work". The same in every window of the talk's script and in the Studio's Assistant tab; the sample stands on Design examples, "Assistant talk".
 - In the Studio one `ai_status` call carries several steps (up to `WS_AI_BUDGET` seconds), so while a line waits a second call with `look` reads the marks and carries nothing (`watchLines()`).
 
 ## Which lines still ask on their own?
