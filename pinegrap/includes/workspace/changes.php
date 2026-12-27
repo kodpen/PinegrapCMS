@@ -3828,7 +3828,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_invoice':
-            return ws_erp_invoice_check($action, $record, (array) $values);
+            return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -4761,6 +4761,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = ws_erp_invoice_fill($action, $record, $list);
+            // What a flow or an application is told is kept for others.
+            $asker['reads_alone'] = !$for_proposal && !$typed;
         } elseif (($type === 'erp_account') && ($action === 'remind')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
             $list = ws_erp_reminder_fill($record, $list);

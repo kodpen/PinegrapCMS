@@ -1,6 +1,7 @@
 ---
 name: assistant-chain-payment-order
 description: An assistant's payment card on the invoice of an order (counter sale, Collect later, split, paid by card, cancelled): when it is refused, what stops a double, who reads the order's number
+module: order_payment_received
 ---
 
 ## When is the payment of an order's invoice refused?
