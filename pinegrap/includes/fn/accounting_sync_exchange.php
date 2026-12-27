@@ -481,6 +481,10 @@ function pg_accounting_sync_exchange_send(array $context, array $row, $service)
         return pg_accounting_sync_xero_refused(lang('The order is gone.'));
     }
 
+    if ($service !== 'xero') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_quickbooks.php');
+    }
+
     $valid = ($service === 'xero') ? 'xero_uuid_valid' : 'pg_accounting_sync_quickbooks_id_valid';
     $state = ((string) $sale['order']['status'] === 'cancelled') ? 'c' : 's';
     $remote_id = call_user_func($valid, $row['remote_id']) ? (string) $row['remote_id'] : '';
@@ -497,8 +501,11 @@ function pg_accounting_sync_exchange_send(array $context, array $row, $service)
     $role = pg_accounting_sync_xero_payment_role($sale['order']['payment_method'] ?? '');
 
     if ($context['accounts'][$role]['id'] === '') {
-        return ($service === 'xero') ? pg_accounting_sync_xero_not_ready(lang('The accounts are not chosen on Xero\'s Connections page.'))
-            : pg_accounting_sync_quickbooks_no_accounts();
+        if ($service !== 'xero') {
+            return pg_accounting_sync_quickbooks_no_accounts();
+        }
+
+        return pg_accounting_sync_xero_not_ready(lang('The accounts are not chosen on Xero\'s Connections page.'));
     }
 
     $account = (string) $context['accounts'][$role]['id'];
@@ -582,6 +589,8 @@ function pg_accounting_sync_exchange_make(array $context, array $row, $service, 
         return pg_accounting_sync_xero_send_document($context, $row, 'ACCRECCREDIT', $buyer, $lines, $fields + array('inclusive' => true));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_quickbooks.php');
+
     $lines = array_map(function ($line) { return array('line_total' => $line['amount'] - $line['tax_total']) + $line; }, $document['lines']);
 
     return pg_accounting_sync_quickbooks_send_document($context, $row, 'RefundReceipt', $buyer, $lines,
@@ -633,6 +642,8 @@ function pg_accounting_sync_exchange_done(array $context, array $row, $service, 
 function pg_accounting_sync_exchange_undo(array $context, array $row, $service, $remote_id, $paid)
 {
     if ($service !== 'xero') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_quickbooks.php');
+
         $undone = pg_accounting_sync_quickbooks_void($context, 'RefundReceipt', $remote_id, pg_accounting_sync_key($row, 'void-' . $remote_id));
 
         // 610: QuickBooks has no such record any more.
