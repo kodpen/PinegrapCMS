@@ -321,6 +321,38 @@ function ws_rights_for_id($user_id)
 }
 
 /**
+ * A reader with every right a record's tag asks for named: one that is
+ * missing is a right the reader does not have, a missing role a User's and a
+ * missing id nobody's. ws_rights_for_id() names the Workspace's own rights
+ * alone; those on the site's modules are ws_viewer_rights()'s. Pure.
+ *
+ * @param array $viewer ws_viewer(), ws_rights() or a part of them
+ * @return array
+ */
+function ws_viewer_filled($viewer)
+{
+    return (array) $viewer + array(
+        'id'           => 0,
+        'role'         => 3,
+        'member'       => false,
+        'assign'       => false,
+        'board'        => false,
+        'settings'     => false,
+        'replies'      => false,
+        'ecommerce'    => false,
+        'contacts'     => false,
+        'erp'          => false,
+        'erp_cash'     => false,
+        'erp_readonly' => false,
+        'forms'        => false,
+        'calendars'    => false,
+        'users'        => false,
+        'emails'       => false,
+        'designs'      => false,
+    );
+}
+
+/**
  * ws_rights_for_id() for several accounts, in one query: ws_rights() is
  * handed what it would read for each and decides as ever.
  *

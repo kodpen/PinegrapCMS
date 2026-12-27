@@ -2046,7 +2046,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  *
  * One query per type, however many messages the tags came from.
  *
- * @param array $viewer
+ * @param array $viewer a right it does not name is one the reader does not have
  * @param array $tokens ws_tokens() rows, from any number of texts
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
  *               a kind with a total, a time or a status also end and tone
@@ -2056,6 +2056,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  */
 function ws_refs_resolve($viewer, $tokens)
 {
+    $viewer = ws_viewer_filled($viewer);
     $ids = array();
 
     foreach ((array) $tokens as $token) {

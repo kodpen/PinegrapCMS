@@ -53,8 +53,7 @@ function ws_notice_whole($text)
  */
 function ws_notice_reader($viewer)
 {
-    $viewer = (array) $viewer + array('id' => 0, 'role' => 3, 'member' => false, 'ecommerce' => false, 'contacts' => false,
-        'erp' => false, 'erp_cash' => false, 'forms' => false, 'calendars' => false, 'users' => false);
+    $viewer = ws_viewer_filled($viewer);
 
     return isset($viewer['record_scopes']) ? $viewer : ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
