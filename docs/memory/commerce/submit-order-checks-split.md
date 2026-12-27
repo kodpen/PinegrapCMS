@@ -23,10 +23,8 @@ In `includes/fn/checkout_contact.php`, for `submit_order.php` and `express_order
 - `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents.
 - `billing_information.php` still has its own copy.
 
-## Which variables does a page's own code find in `submit_order()`?
-- Pre-save and post-save code is eval'd inside the function and reads its variables; one that is gone reads as empty, without an error. So a move out of it hands the figures back under their old names: `$minimum_order`, `$offer_use`, `$customer_quantity`, `$stock_hold`, `$opt_in_written`, and `$product`, the order's last line.
-- Architect (2026-12-27): 19 names are not kept, none of them says anything a page could need. Loops and notices: `$product_description`, `$tax_rule_notice`, `$over_line_id`, `$over_line_error`, `$form_field_name`, `$form_field_error`, `$index`, `$over`, `$lines_in_order`, `$required_product`, `$free_line`. The contact's UPDATE: `$sql_fax`, `$sql_tax`, `$sql_opt_in`, `$contact_old_email`, `$audit_before`. Whichever query ran last: `$query`, `$result`, `$row`.
-- `test_submit_steps_a_pages_own_code_finds_its_variables` holds both lists; a name in neither is red.
+## Which variables does a page's own code find there?
+- [[checkout-page-code-variables]]
 
 ## How do the tests read the submit in its order?
 - `pg_test_checkout_source()` (`tests/helpers/checkout_source.php`) writes the moved functions back in place of their calls; `submit_order_steps_test.php` holds the rows and the order of the checks.
