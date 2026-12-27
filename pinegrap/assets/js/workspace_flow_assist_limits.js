@@ -338,10 +338,20 @@
                 shares.push([now, t('fl_assist_tokens_share', now)]);
             }
 
+            // So does a number of tokens set over the API.
+            if (config.tokens.kind === 'number') {
+                now = 'number';
+                shares.push([now, t('fl_assist_tokens_number', String(config.tokens.value))]);
+            }
+
             var pick = K.select(shares, now, true);
 
             pick.addEventListener('change', function () {
                 var share = parseInt(pick.value, 10) || 0;
+
+                if (pick.value === 'number') {
+                    return;
+                }
 
                 config.tokens = (share > 0) ? { kind: 'share', value: share } : { kind: 'none', value: 0 };
                 h.changed();

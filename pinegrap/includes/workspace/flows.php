@@ -5194,6 +5194,7 @@ function ws_flow_js_strings()
         'fl_assist_tokens'       => lang('Token budget'),
         'fl_assist_tokens_none'  => lang('No budget of its own'),
         'fl_assist_tokens_share' => ws_js_template('{var:1}% of the day\'s allowance', 1),
+        'fl_assist_tokens_number' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_tokens_number_help' => lang('Tokens one job may spend; 0 for no budget of its own.'),
         'fl_assist_overlap'      => lang('If the job before is still running'),
         'fl_assist_overlap_skip' => lang('Skip this time'),
