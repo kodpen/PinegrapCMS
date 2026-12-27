@@ -100,6 +100,12 @@ function pg_import_comment_place($item, $import)
         return array('reason' => $problem['reason']) + $place;
     }
 
+    // The import made it, and somebody deleted it since; one in the Recycle
+    // Bin is still there.
+    if (!$in_file && !pg_import_item_there($post_kind, $target_id)) {
+        return array('reason' => lang('The post of this comment was deleted on this site since.')) + $place;
+    }
+
     if ($post_kind === 'record') {
         $form_page_id = $in_file ? 0 : (int) db_value("SELECT page_id FROM forms WHERE id = '" . $target_id . "'");
         $place['page_id'] = ($form_page_id > 0) ? (int) db_value("SELECT page_id FROM form_item_view_pages
