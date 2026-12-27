@@ -28,6 +28,44 @@ define('WS_SITE_KEEPER_BUSY_LOOK', 300);
 define('WS_SITE_KEEPER_SPENT_LOOK', 3600);
 
 /**
+ * The keeper's live flows by the duty each is made of.
+ *
+ * @return array duty key => ws_flows row
+ */
+function ws_site_keeper_live_flows()
+{
+    $flows = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "' AND status = 'live'") as $flow) {
+        $flows[ws_site_keeper_duty_of(ws_flow_graph_of($flow))] = $flow;
+    }
+
+    return $flows;
+}
+
+/**
+ * When each live duty wakes next at a time of its own, for the keeper's
+ * screen: its caller asks who reads. A duty that waits for events alone is
+ * not in it.
+ *
+ * @return array duty key => unix time
+ */
+function ws_site_keeper_next_wakes()
+{
+    $next = array();
+
+    foreach (ws_site_keeper_live_flows() as $key => $flow) {
+        $at = (int) db_value("SELECT MIN(next_run_at) FROM ws_scheduled_actions WHERE flow_id = '" . (int) $flow['id'] . "' AND status = 'active' AND next_run_at > 0");
+
+        if ($at > 0) {
+            $next[$key] = $at;
+        }
+    }
+
+    return $next;
+}
+
+/**
  * Brings the further wakes of every live duty into line with the permission.
  * The start box's own row, the oldest of the flow, is the publishing's
  * (ws_flow_anchor_sync()); a pause and an end reach every row of the flow
@@ -42,8 +80,7 @@ function ws_site_keeper_wakes_sync($viewer, $plan, $now)
 {
     $missing = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_flows WHERE owner_id = '" . PG_SITE_KEEPER_ID . "' AND status = 'live'") as $flow) {
-        $key = ws_site_keeper_duty_of(ws_flow_graph_of($flow));
+    foreach (ws_site_keeper_live_flows() as $key => $flow) {
         $duty = ws_keeper_plan_duty($plan, $key);
 
         if ($duty) {

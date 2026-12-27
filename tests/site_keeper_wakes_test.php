@@ -101,6 +101,7 @@ $out['rows'] = $rows();
 $now += 86400;
 ws_site_keeper_wakes_sync($viewer, $plan, $now);
 $out['again'] = $rows() === $out['rows'];
+$out['next'] = ws_site_keeper_next_wakes() === array('a' => mktime(8, 30, 0, 3, 13, 2026));
 // Paused with the flow, and on again.
 db("UPDATE ws_scheduled_actions SET status = 'paused'"); db("UPDATE ws_scheduled_actions SET status = 'active' WHERE id = 1");
 ws_site_keeper_wakes_sync($viewer, $plan, $now);
@@ -127,6 +128,7 @@ PHP
 	pg_assert_same(array('a' => 0), $out['made']);
 	pg_assert_same(array(array(1, 'daily', 'active', 0, 8, true, 'hidden'), array(2, 'order.created', 'active', 0, 8, true, 'hidden'), array(3, 'weekly', 'active', $out['friday'], 8, true, 'hidden')), $out['rows']);
 	pg_assert_true($out['again'], 'an unchanged duty writes nothing');
+	pg_assert_true($out['next'], 'the soonest time of a duty; an event has none');
 	pg_assert_same(array('active', 'active', 'active'), $out['resumed']);
 	pg_assert_same(array('active', 'active', 'cancelled'), $out['less']);
 	pg_assert_same(array(array('daily', 'active'), array('order.created', 'active'), array('hourly', 'active')), $out['more'], 'the ended row is used again');
