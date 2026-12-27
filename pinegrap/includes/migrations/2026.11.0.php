@@ -430,7 +430,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
 	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
-	upgrade_2026_11_0_report_card_numbers();    // 11.0.447
+	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
 
 }
 
@@ -16009,7 +16009,7 @@ function upgrade_2026_11_0_ws_site_keepers() {
 
 }
 
-// 11.0.447 - Every Card Number filter of a saved Order Report with more than
+// 11.0.445 - Every Card Number filter of a saved Order Report with more than
 // four digits keeps its last four, whatever its operator, by the rule a save
 // uses (includes/fn/order_report_saved_filters.php). This cannot be undone:
 // the rest of the number is kept nowhere. A second run finds nothing to cut.
