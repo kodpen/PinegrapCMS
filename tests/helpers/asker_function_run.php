@@ -146,6 +146,10 @@ foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $path) {
 }
 
 foreach ($result['reads'] as $name => $read) {
+	if (isset($routes[$read['route']])) {
+		api_route_load($routes[$read['route']]);
+	}
+
 	$asker = function_exists($read['handler'] . '_for') ? $read['handler'] . '_for' : '';
 	$result['reads'][$name]['asker'] = $asker;
 
