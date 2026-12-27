@@ -28,4 +28,4 @@ module: document_text, site_search
 
 Tests: `tests/document_text_test.php`, `tests/site_search_query_test.php`.
 
-Related: docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/search-index-run-failures.md, docs/memory/platform/document-archive-hunt.md
+Related: docs/memory/designer/search-file-readers.md, docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/search-index-run-failures.md, docs/memory/platform/document-archive-hunt.md

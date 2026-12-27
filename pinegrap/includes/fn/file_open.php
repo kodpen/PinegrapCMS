@@ -370,8 +370,8 @@ function pg_files_places($files, $copies = true)
 /**
  * The files among these rows that belong to something beside their folder (an
  * ERP document, a conversation's or a note's file, a chat's, a form's or
- * a comment's upload), whoever asks: the site search holds none of them, as
- * it knows no more of a reader than the folders they may view. A folder below
+ * a comment's upload), whoever asks: the site search's index holds none of
+ * them. A folder below
  * a conversation's or a note's and opened to visitors keeps its files there.
  *
  * @param array $files files rows: id, name, folder_id (or folder), attachment

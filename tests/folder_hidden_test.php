@@ -145,7 +145,7 @@ PHP;
 	}
 
 	$result = pg_test_php_run('error_reporting(E_ALL); $box = ' . var_export($box, true) . '; $person = ' . (int) $person . '; $more = ' . (int) $more . ";\n" . $world . "\n" . $doors . '
-		function pg_load_user_row($id) { return array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); }
+		if (!function_exists("pg_load_user_row")) { function pg_load_user_row($id) { return array("id" => $id, "role" => $GLOBALS["roles"][$id], "member_id" => "", "manage_workspace" => ($GLOBALS["roles"][$id] > 2) ? 1 : 0); } }
 		' . $after . '
 		require_once(PG_FUNCTIONS_DIR . "/includes/fn/folder_hidden.php");
 		$queries = 0;
@@ -419,4 +419,103 @@ function test_room_of_a_file_survives_a_loop_and_the_bin()
 		$pdo->exec("CREATE TABLE recycle_bin (id INTEGER, item_type TEXT, item_id INTEGER, original_parent_id INTEGER)"); $run("INSERT INTO recycle_bin VALUES (1, \'folder\', 22, 12)");';
 	pg_assert_same('workspace', folder_hidden_test_below(1, $binned)[42], 'a folder thrown away is asked where it lay');
 	pg_assert_same('open', folder_hidden_test_below(6, $binned)[42]);
+}
+
+/**
+ * What the site search keeps, for the request's person, of rows for a page,
+ * for one file in each folder of folder_hidden_test_below(), for one in a
+ * guest folder (61) and for a name no file has.
+ *
+ * @param int    $person
+ * @param string $after
+ * @param int    $more   that many files more in folder 22
+ * @return array|null listed (folder ids, 'page'), queries
+ */
+function folder_hidden_test_search($person, $after = '', $more = 0)
+{
+	$run = folder_hidden_test_run($person, '
+		foreach (array(array(42, 22), array(43, 22, "public"), array(48, 22), array(49, 48), array(51, 31), array(52, 51), array(45, 5), array(61, 1, "guest")) as $row) { $folder(...$row); }
+		$run("INSERT INTO ws_channels VALUES (8, \'public\', 48)");
+		$run("ALTER TABLE files ADD COLUMN design INTEGER DEFAULT 0");
+		$rows = array(array("page_id" => 5, "url" => "page", "title" => "Page"), array("page_id" => 0, "url" => "gone.txt", "title" => "gone.txt"));
+		foreach (array(11, 12, 22, 42, 43, 49, 52, 45, 61) as $id) {
+			$run("INSERT INTO files (id, name, folder, attachment) VALUES (" . (900 + $id) . ", \'f$id.txt\', $id, 0)");
+			$rows[] = array("page_id" => 0, "url" => "f$id.txt", "title" => "f$id.txt", "folder" => $id);
+		}
+		for ($n = 0; $n < ' . (int) $more . '; $n++) {
+			$run("INSERT INTO files (id, name, folder, attachment) VALUES (" . (5000 + $n) . ", \'more$n.txt\', 22, 0)");
+			$rows[] = array("page_id" => 0, "url" => "more$n.txt", "title" => "more$n.txt", "folder" => "more");
+		}
+		' . $after . '
+		' . pg_test_function_source('pg_search_items_open') . '
+		' . (function_exists('pg_search_items_files_open') ? pg_test_function_source('pg_search_items_files_open') : '') . '
+		$before = $queries;
+		$answers = array("listed" => array());
+		foreach (pg_search_items_open($rows) as $row) { $answers["listed"][] = $row["folder"] ?? $row["url"]; }
+		$answers["queries"] = $queries - $before;
+	');
+
+	return $run ? $run['answers'] : null;
+}
+
+function test_site_search_lists_staff_the_files_they_may_open()
+{
+	foreach (array(1, 2, 3) as $person) {
+		$answers = folder_hidden_test_search($person);
+
+		if ($answers === null) {
+			return;
+		}
+
+		pg_assert_same(array('page', 11, 49, 45, 61), $answers['listed'], 'outside the private channel and the note, person ' . $person);
+	}
+
+	pg_assert_same(array('page', 11, 12, 22, 42, 43, 49, 45, 61), folder_hidden_test_search(6)['listed'], 'a manager in the channel');
+
+	$audit = '$run("DELETE FROM ws_channel_members WHERE user_id = 6"); $_SESSION["software"]["ws_audit"] = array(2 => 1);';
+	pg_assert_same(array('page', 11, 12, 22, 42, 43, 49, 45, 61), folder_hidden_test_search(1, $audit)['listed'], 'the channel open for inspection');
+}
+
+function test_site_search_asks_as_a_channel_is_now()
+{
+	$public = folder_hidden_test_search(1, '$run("UPDATE ws_channels SET kind = \'public\' WHERE id = 2");');
+
+	if ($public === null) {
+		return;
+	}
+
+	pg_assert_same(array('page', 11, 12, 22, 42, 43, 49, 45, 61), $public['listed'], 'a public channel');
+	pg_assert_same(array('page', 49, 45, 61), folder_hidden_test_search(1, '$run("UPDATE ws_channels SET kind = \'private\' WHERE id = 1");')['listed'], 'one made private since its file was indexed');
+}
+
+function test_site_search_leaves_the_folders_own_access_to_its_fence()
+{
+	$nobody = folder_hidden_test_search(1, '$run("DELETE FROM user WHERE user_id = 1"); function pg_load_user_row($id) { return null; }');
+
+	if ($nobody === null) {
+		return;
+	}
+
+	$rows = array('page', 11, 12, 22, 42, 43, 49, 52, 45, 61);
+	pg_assert_same($rows, $nobody['listed'], 'nobody signed in');
+	pg_assert_same($rows, folder_hidden_test_search(9, '$run("DELETE FROM aclfolder WHERE aclfolder_user = 9"); $run("INSERT INTO ws_profiles VALUES (9, 1)");')['listed'], 'a user of the site who is in no channel');
+}
+
+function test_site_search_asks_once_for_all_its_files()
+{
+	$few = folder_hidden_test_search(1);
+
+	if ($few === null) {
+		return;
+	}
+
+	$many = folder_hidden_test_search(1, '', 90);
+	pg_assert_same($few['listed'], $many['listed']);
+	pg_assert_same($few['queries'], $many['queries'], 'no query a file');
+	pg_assert_true($few['queries'] < 25, 'queries: ' . $few['queries']);
+}
+
+function test_site_search_counts_what_is_left()
+{
+	pg_assert_contains('return pg_search_items_open($items);', pg_test_function_source('pg_search_fulltext_items'), 'both search pages read through one place, before they count');
 }
