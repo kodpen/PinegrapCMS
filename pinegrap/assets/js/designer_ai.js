@@ -2121,6 +2121,7 @@
         drawOff();
         setBusyDot();
         consoleSync();
+        askedChecks();
         picturesSync();
     }
 
@@ -2371,8 +2372,70 @@
         consoleRun(req, w);
     }
 
-    // Closing the Studio answers a line still asked: the assistant is told
-    // at once instead of waiting out its time.
+    /* ------------------------------------------------------------------
+       The browser's check an assistant waits for
+       ------------------------------------------------------------------ */
+
+    // Each wait by its id: 'runs' while the browser works, then 'told'.
+    var checkState = {};
+
+    // The check a request of this person's waits for, or null. Another tab
+    // may have the request's page: this one leaves the wait to it.
+    function checkWait(req) {
+        var w = (req && req.waiting && req.wait && req.wait.kind === 'check' && req.wait.id) ? req.wait : null;
+        var page = w && bridge() ? bridge().page() : null;
+
+        return (page && page.page_id === req.page_id) ? w : null;
+    }
+
+    // After every draw: the check runs by itself, in the hidden frame the
+    // one after an answer uses. Nothing is said when it fails: the check
+    // after the answer runs then.
+    function askedChecks() {
+        state.requests.forEach(function (req) {
+            var w = checkWait(req);
+
+            if (w && !checkState[w.id]) {
+                checkState[w.id] = 'runs';
+                askedCheck(req, w);
+            }
+        });
+    }
+
+    function askedCheck(req, w) {
+        var b = bridge();
+        var left = 0;
+
+        post('ai_look_check', { request_id: req.id, call_id: w.id, outcome: 'tree' }).then(function (resp) {
+            if (!resp.waits || !window.PgAiCheck || typeof b.previewDoc !== 'function') {
+                throw failure('', 'server');
+            }
+
+            left = resp.left;
+
+            return b.previewDoc(answerTree(resp));
+        }).then(function (html) {
+            // The last seconds are for sending what was found.
+            return window.PgAiCheck.run({ html: html, ms: Math.max(4000, left * 1000 - 7000) });
+        }).then(function (result) {
+            return { outcome: 'ran', result_json: JSON.stringify(result) };
+        }, function () {
+            return { outcome: 'closed' };
+        }).then(function (said) {
+            if (checkState[w.id] === 'told') {
+                return null;
+            }
+
+            checkState[w.id] = 'told';
+            said.request_id = req.id;
+            said.call_id = w.id;
+
+            return post('ai_look_check', said);
+        }).then(function () { poll(true); }, function () { poll(true); });
+    }
+
+    // Closing the Studio answers a line still asked and a check still
+    // running: the assistant is told at once instead of waiting out its time.
     if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', function () {
         var b = bridge();
 
@@ -2382,6 +2445,13 @@
             if (w && !consoleDone[w.id] && b) {
                 consoleDone[w.id] = true;
                 b.post('ai_console_result', { request_id: req.id, call_id: w.id, outcome: 'closed', rows_json: '[]' }, { keepalive: true });
+            }
+
+            w = checkWait(req);
+
+            if (w && checkState[w.id] !== 'told') {
+                checkState[w.id] = 'told';
+                b.post('ai_look_check', { request_id: req.id, call_id: w.id, outcome: 'closed' }, { keepalive: true });
             }
         });
     });
@@ -3251,7 +3321,7 @@
                 esc(req.waits) + '</span></div>';
         } else if (req.waiting) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
-                esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';
+                esc(req.status === 'queued' ? t('queued') : ((req.wait && req.wait.kind === 'check') ? t('checking') : t('working'))) + '</span></div>';
         } else if (req.status === 'cancelled') {
             html += '<div class="sd-ai-lr sd-ai-lr-wr"><span class="bi bi-pause-fill" aria-hidden="true"></span><span class="sd-ai-lr-what">' + esc(t('stopped')) + '</span>' +
                 (last ? '<small>' + esc(last) + '</small>' : '') + '</div>';

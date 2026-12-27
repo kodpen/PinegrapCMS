@@ -1868,6 +1868,14 @@ function ws_ai_step($row)
         return 'held';
     }
 
+    // What the browser's check found of the pages, before the model goes on
+    // or the answer that waited for it is written.
+    if (!empty($state['browser_check'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+
+        return ws_design_browser_step($row, $state, $steps);
+    }
+
     // A scheduled action the model asked for (propose_scheduled_action) is
     // drafted in a call of its own (scheduled_draft.php) before the
     // conversation goes on; with no turn left for it, it is left out.
@@ -2200,6 +2208,8 @@ function ws_ai_step($row)
                     continue;
                 }
             }
+
+            $state['answer_args'] = array_diff_key($call['args'], array('text' => 1));
 
             // Shown once its changes are applied where a leave stands.
             ws_talk_job_settle($row);
@@ -2796,6 +2806,14 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     if (!empty($state['proposals']['pages']) && !ws_digest_ai_is_request($row) && ((int) ($row['mcp_server_id'] ?? 0) === 0) && ws_design_ai()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
         $looked = ws_design_look_answer($row, $state);
+
+        // Then by the browser of the Studio that is open on the page: the
+        // answer waits for it, held (design_look_browser.php).
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+
+        if (($looked === '') && ws_design_browser_holds($row, $state, $steps, array('text' => $text, 'content' => $content, 'call_id' => $call_id, 'said' => $said, 'echo' => $echo))) {
+            return 'step';
+        }
     }
 
     // A request that asks for a task, answered without proposing one: sent
@@ -2844,6 +2862,10 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     }
 
     if ($result['ok']) {
+        if (!empty($state['browser_seen'])) {
+            ws_design_browser_stored($row, $state);
+        }
+
         return 'done';
     }
 
