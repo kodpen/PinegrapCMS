@@ -131,6 +131,20 @@ function test_claude_questions_route()
 	pg_assert_same($sorted, $places, 'every refusal comes before the write');
 }
 
+// The question about the screen is asked by the same route: alone, before
+// anything is written, and a second one of the conversation has its code.
+function test_claude_questions_route_asks_for_the_screen()
+{
+	$params = array_column(claude_job_questions_test_route()['params'] ?? array(), null, 'name');
+	pg_assert_same(array('bool', false), array($params['screen']['type'] ?? '', $params['screen']['required'] ?? null));
+	pg_assert_same(false, $params['questions']['required'] ?? null, 'the screen is asked without questions');
+
+	$source = pg_test_function_source('ws_api_claude_questions');
+	$both = strpos($source, "if (!empty(\$params['screen']) && !empty(\$params['questions'])) {");
+	pg_assert_true(($both !== false) && ($both < strpos($source, 'ws_talk_questions_prepare(')), 'both together are refused first');
+	pg_assert_same(1, preg_match("/case 'screen_asked':\s+api_fail\(409, 'already_asked'/", pg_test_function_source('ws_api_claude_questions_fail')));
+}
+
 // The tool: in the list of Claude's own key holding the scope, in no other.
 function test_claude_questions_tool_is_claudes_alone()
 {

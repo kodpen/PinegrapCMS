@@ -39,7 +39,7 @@ db::$pdo = new PDO('sqlite::memory:');
 db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 db::$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, message_id INT, note_id INT DEFAULT 0, task_id INT DEFAULT 0, page_id INT DEFAULT 0,
 	assist_job_id INT DEFAULT 0, mcp_server_id INT DEFAULT 0, requested_by INT, status TEXT, agent TEXT, reply_message_id INT DEFAULT 0, answered_at INT DEFAULT 0, created_at INT DEFAULT 0, error TEXT DEFAULT '', ai_state TEXT)");
-db::$pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, body TEXT, file_id INT DEFAULT 0, file_name TEXT DEFAULT '', deleted_at INT DEFAULT 0)");
+db::$pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, body TEXT, file_id INT DEFAULT 0, file_name TEXT DEFAULT '', deleted_at INT DEFAULT 0, asked_place TEXT DEFAULT '')");
 db::$pdo->exec("CREATE TABLE ws_polls (id INTEGER PRIMARY KEY AUTOINCREMENT, channel_id INT, message_id INT, multiple INT, agent_question INT DEFAULT 1, app_id INT DEFAULT 0, closed_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0)");
 db::$pdo->exec("CREATE TABLE ws_poll_options (id INTEGER PRIMARY KEY AUTOINCREMENT, poll_id INT, label TEXT, other INT)");
 db::$pdo->exec("CREATE TABLE votes (poll_id INT, user_id INT, option_id INT, other_text TEXT)");
@@ -108,6 +108,8 @@ function job_questions_load($file, $functions = array())
 	}
 
 	$code = (string) preg_replace('/^\s*require_once\(.*$/m', '', $code);
+	// What it keeps in data/ stands in this run's own folder.
+	$code = str_replace(array("PG_FUNCTIONS_DIR . '/data/assistant_talk/", "PG_FUNCTIONS_DIR . '/data/temp/"), "JOB_QUESTIONS_DIR . '/", $code);
 	eval(str_replace(array('mysqli_affected_rows(db::$con)', 'mysqli_insert_id(db::$con)'), array('db::$changed', 'db::$pdo->lastInsertId()'), $code));
 }
 
@@ -117,7 +119,15 @@ if (!defined('PG_INIT_LOADED')) {
 	define('PG_INIT_LOADED', true);
 }
 
+define('WS_CONVERSATION_OPEN', 4294967295);
+define('WS_TALK_PLACE_MAX', 100);
+    define('WS_AI_SCREEN_WATCH_TTL', 60);
 job_questions_load('assistant_talk_questions.php');
+job_questions_load('assistant_screen_question.php');
+job_questions_load('ai_screen.php', array('ws_ai_screen_path', 'ws_ai_screen_watch_fresh', 'ws_ai_screen_watching', 'ws_ai_screen_watch_mark'));
+job_questions_load('assistant_talk_screen_view.php');
+job_questions_load('assistant_talk_screen_picture.php');
+job_questions_load('assistant_talk_ask.php', array('ws_talk_place_parse', 'ws_talk_place_origins'));
 job_questions_load('ai_own_plans.php', array('ws_ai_own_plans_talk'));
 job_questions_load('access.php', array('ws_channel_is_assistant_talk'));
 job_questions_load('assistant_talk_ask.php', array('ws_talk_questions_on'));
@@ -136,6 +146,16 @@ $GLOBALS['claude_reacted'] = array();
 
 function ws_talk_work_path($id) { return ((int) $id > 0) ? JOB_QUESTIONS_DIR . '/request-' . (int) $id . '.json' : ''; }
 function ws_talk_read_refused($row, $channel) { return ((string) ($channel['kind'] ?? '') === 'assistant') && ((int) $row['requested_by'] === (int) $channel['created_by']) ? '' : 'no'; }
+function ws_channel_floor($id) { return (int) ($GLOBALS['floor'] ?? 0); }
+function ws_conversation_parts($viewer, $key, $row = array()) { return $GLOBALS['parts'] ?? array(); }
+function ws_ai_outside_forget($user_id) {}
+function ws_ai_fill_look_clean($raw) { return is_string($raw) ? json_decode($raw, true) : null; }
+function pg_assistant_panel_place($asked) { return in_array($asked, array('dashboard', 'workspace', 'canvas'), true) ? $asked : 'panel'; }
+function ws_talk_model_id($key) { return preg_match('/^model:([0-9]+)$/D', (string) $key, $found) ? (int) $found[1] : 0; }
+function ws_talk_model_rows() { return array('model:5' => array('app_id' => 15)); }
+function ws_talk_assistant_on($key) { return $GLOBALS['ready']; }
+function ws_model_agent_row($id) { return array('id' => (int) $id); }
+function ws_setup_sentence($agent) { return ''; }
 function ws_channel($id) { return $GLOBALS['channels'][(int) $id] ?? null; }
 function ws_message($id) { return db_item('SELECT * FROM ws_messages WHERE id = ' . (int) $id) ?: null; }
 function ws_interact_ready() { return true; }
@@ -239,15 +259,18 @@ $GLOBALS['channels'] = array(
 	1 => array('id' => 1, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 7),
 	2 => array('id' => 2, 'kind' => 'public', 'assistant' => '', 'created_by' => 7),
 	3 => array('id' => 3, 'kind' => 'assistant', 'assistant' => 'claude', 'created_by' => 7),
+	4 => array('id' => 4, 'kind' => 'assistant', 'assistant' => 'model:5', 'created_by' => 7),
 );
 $GLOBALS['system'] = array();
 
 function job_questions_request($more = array())
 {
+	$place = $more['place'] ?? '';
+	unset($more['place']);
 	$row = $more + array('channel_id' => 1, 'requested_by' => 7, 'status' => 'running', 'agent' => 'ai');
 
 	if (!isset($row['message_id'])) {
-		db('INSERT INTO ws_messages (channel_id, body) VALUES (' . (int) $row['channel_id'] . ", 'Make a campaign')");
+		db('INSERT INTO ws_messages (channel_id, body, asked_place) VALUES (' . (int) $row['channel_id'] . ", 'Make a campaign', '" . e($place) . "')");
 		$row['message_id'] = (int) db::$pdo->lastInsertId();
 	}
 
@@ -281,6 +304,44 @@ function job_questions_woken()
 	return array_map(function ($row) {
 		return array('id' => (int) $row['id'], 'agent' => $row['agent'], 'message_id' => (int) $row['message_id'], 'status' => $row['status'], 'round' => ws_talk_questions_of($row));
 	}, db_items("SELECT * FROM ws_ai_requests WHERE ai_state LIKE '%asked_round%' ORDER BY id"));
+}
+
+// A request of a line sent from a panel screen that asked to see it: the
+// request, what refused it, and the ids of its choices.
+function job_questions_screen($more = array(), &$code = '')
+{
+	$row = job_questions_request($more + array('place' => 'panel:add_product.php'));
+	$code = 'unset';
+	$refused = ws_talk_questions_ask($row, array(), array('screen' => true), $code);
+	$round = ws_talk_work_file((int) $row['id'])['asked'] ?? array();
+
+	return array('row' => $row, 'refused' => $refused, 'code' => $code, 'poll' => (int) ($round['polls'][0] ?? 0), 'screen' => $round['screen'] ?? null);
+}
+
+// The person's press on one choice (watch, picture or no), with what their
+// browser read; another person's with $by.
+function job_questions_press($asked, $choice, $browser, $by = 7)
+{
+	$ids = array_map('intval', db_values('SELECT id FROM ws_poll_options WHERE poll_id = ' . $asked['poll'] . ' ORDER BY id'));
+	$option = ($choice === 'no') ? end($ids) : (int) ($asked['screen'][$choice] ?? 0);
+	$answers = ($choice === '') ? array() : array(array('poll_id' => $asked['poll'], 'option_ids' => array($option)));
+	$sent = ws_talk_questions_send(array('id' => $by), ws_channel((int) $asked['row']['channel_id']), $asked['row']['id'], $answers, $choice === '', $browser);
+	$next = $sent['request_id'] ? db_item('SELECT * FROM ws_ai_requests WHERE id = ' . (int) $sent['request_id']) : array('id' => 0);
+	$file = $next['id'] ? ws_talk_work_file((int) $next['id']) : array();
+
+	return array('ok' => $sent['ok'], 'watch' => $sent['watch'] ?? null, 'on' => array(!empty($_SESSION['pg_assistant_panel_watch']), ws_ai_screen_watching(7)), 'agent' => $next['agent'] ?? '',
+		'view' => $file['screen_view'] ?? '', 'form' => $file['screen_form'] ?? null, 'picture' => $file['screen_picture'] ?? null, 'frame' => is_file(JOB_QUESTIONS_DIR . '/screen-' . (int) $asked['row']['message_id'] . '.jpg'),
+		'told' => $next['id'] ? implode("\n", ws_talk_questions_brief_lines(ws_talk_questions_of($next), ($next['agent'] === 'claude') ? (int) $next['id'] : 0)) : '', 'next' => $next);
+}
+
+// The switch and the conversation's question as at first.
+function job_questions_screen_reset()
+{
+	$_SESSION = array();
+	unset($GLOBALS['parts'], $GLOBALS['floor']);
+	db('DELETE FROM ws_polls');
+	array_map('unlink', array_filter(array_merge((array) glob(JOB_QUESTIONS_DIR . '/asked-screen-*'), (array) glob(JOB_QUESTIONS_DIR . '/assistant_watch_*'), (array) glob(JOB_QUESTIONS_DIR . '/*.jpg'))));
+	clearstatcache();
 }
 
 $person = array('id' => 7);
@@ -318,7 +379,7 @@ switch ((string) ($argv[1] ?? '')) {
 			'note' => array('note_id' => 4), 'task' => array('task_id' => 4), 'studio' => array('page_id' => 4), 'flow' => array('assist_job_id' => 4), 'server' => array('mcp_server_id' => 4)) as $name => $more) {
 			db('DELETE FROM ws_polls');
 			$row = job_questions_request($more);
-			$tools = ws_talk_questions_tools(function ($name) { return $name; }, $row, ws_channel((int) $row['channel_id']));
+			$tools = ws_talk_questions_tools(function ($name, $description, $properties, $required) { return $name; }, $row, ws_channel((int) $row['channel_id']));
 			$refused = ws_talk_questions_ask($row, array(), job_questions_round());
 			$out[$name] = array('offered' => $tools, 'refused' => $refused, 'polls' => (int) db_value('SELECT COUNT(*) FROM ws_polls'));
 		}
@@ -388,6 +449,108 @@ switch ((string) ($argv[1] ?? '')) {
 		$GLOBALS['spent'] = '';
 		$out['open'] = count(ws_talk_questions_open(1));
 		$out['later'] = ws_talk_questions_send($person, $talk, $row['id'], $answers);
+		break;
+
+	case 'screen':
+		if (!is_dir(JOB_QUESTIONS_DIR)) {
+			mkdir(JOB_QUESTIONS_DIR);
+		}
+
+		$canvas = imagecreatetruecolor(40, 20);
+		ob_start();
+		imagejpeg($canvas);
+		$frame = 'data:image/jpeg;base64,' . base64_encode((string) ob_get_clean());
+		$read = array('watch' => 1, 'place' => '', 'screen_view' => "Create Product\nEnable Product Form", 'screen_form' => '{"fields":[1]}');
+
+		foreach (array('watch' => array('watch', $read), 'unasked_picture' => array('watch', $read + array('screen_picture' => $frame)), 'picture' => array('picture', $read + array('screen_picture' => $frame)),
+			'unshared' => array('picture', $read), 'secret' => array('picture', array('screen_view' => ws_talk_screen_picture_secret_words()[0], 'screen_picture' => $frame) + $read), 'no' => array('no', $read + array('screen_picture' => $frame)),
+			'skipped' => array('', $read), 'not_the_browser' => array('watch', null), 'elsewhere' => array('watch', array('place' => 'canvas') + $read)) as $name => $press) {
+			job_questions_screen_reset();
+			$asked = job_questions_screen();
+			$out[$name] = array('asked' => array($asked['refused'], $asked['code'], count((array) $asked['screen']))) + job_questions_press($asked, $press[0], $press[1]);
+		}
+
+		foreach (array('claude' => 3, 'model' => 4) as $name => $channel_id) {
+			job_questions_screen_reset();
+			$asked = job_questions_screen(array('channel_id' => $channel_id, 'agent' => ws_channel($channel_id)['assistant']));
+			$out[$name] = array('asked' => array($asked['refused'], $asked['code'], count((array) $asked['screen'])), 'app' => (int) db_value('SELECT app_id FROM ws_polls WHERE id = ' . $asked['poll'])) + job_questions_press($asked, 'watch', $read);
+		}
+
+		job_questions_screen_reset();
+		$asked = job_questions_screen();
+		$out['other_person'] = job_questions_press($asked, 'watch', $read, 8);
+		break;
+
+	case 'screen_once':
+		$asked = job_questions_screen();
+		$no = job_questions_press($asked, 'no', array('watch' => 1));
+		// The job goes on: its own questions may follow, the screen's not.
+		$out['same_job'] = ws_talk_screen_ask_prepare($no['next'], null)['code'];
+		$out['own_after'] = ws_talk_questions_ask($no['next'], array(), job_questions_round());
+		$out['own_after_code'] = ws_talk_screen_ask_prepare($no['next'], null)['code'];
+		$sent = ws_talk_questions_send($person, $talk, (int) $no['next']['id'], null, true);
+		$out['own_sent'] = $sent['ok'];
+		$last = db_item('SELECT * FROM ws_ai_requests WHERE id = ' . (int) $sent['request_id']);
+		$out['after_own'] = ws_talk_screen_ask_prepare($last, null)['code'];
+		$later = job_questions_screen(array(), $code);
+		$out['later'] = $code;
+		$out['later_told'] = $later['refused'];
+		$out['later_polls'] = (int) db_value('SELECT COUNT(*) FROM ws_polls WHERE id > ' . $asked['poll'] . " AND message_id IN (SELECT id FROM ws_messages WHERE body LIKE 'May I%')");
+		// A conversation taken up again brings its question along, a new one does not.
+		$GLOBALS['parts'] = array(array('talk' => 1, 'first' => 1, 'last' => 1000), array('talk' => 1, 'first' => 2000, 'last' => WS_CONVERSATION_OPEN));
+		$out['continued'] = ws_talk_screen_ask_prepare($later['row'], null)['code'];
+		$GLOBALS['parts'] = array(array('talk' => 1, 'first' => (int) $later['row']['message_id'], 'last' => WS_CONVERSATION_OPEN));
+		$out['new_conversation'] = ws_talk_screen_ask_prepare($later['row'], null)['code'];
+		unset($GLOBALS['parts']);
+		$GLOBALS['floor'] = (int) $later['row']['message_id'] - 1;
+		$out['cleared'] = ws_talk_screen_ask_prepare($later['row'], null)['code'];
+		// The job's own questions first: the screen's comes too late.
+		job_questions_screen_reset();
+		$row = job_questions_request(array('place' => 'panel:add_product.php'));
+		ws_talk_questions_ask($row, array(), job_questions_round());
+		$sent = ws_talk_questions_send($person, $talk, $row['id'], null, true);
+		$out['after_round'] = ws_talk_screen_ask_prepare(db_item('SELECT * FROM ws_ai_requests WHERE id = ' . (int) $sent['request_id']), null)['code'];
+		// Not written: it was not asked.
+		job_questions_screen_reset();
+		$GLOBALS['fail_from'] = 1;
+		$failed = job_questions_screen();
+		$GLOBALS['fail_from'] = 0;
+		$out['unwritten'] = array($failed['refused'] !== '', job_questions_screen()['refused']);
+		break;
+
+	case 'screen_where':
+		foreach (array('talk' => array(), 'claude' => array('channel_id' => 3, 'agent' => 'claude'), 'model' => array('channel_id' => 4, 'agent' => 'model:5'), 'channel' => array('channel_id' => 2), 'other' => array('requested_by' => 8), 'note' => array('note_id' => 4), 'task' => array('task_id' => 4),
+			'design' => array('page_id' => 4), 'flow' => array('assist_job_id' => 4), 'server' => array('mcp_server_id' => 4), 'studio' => array('place' => 'studio:4'), 'canvas' => array('place' => 'canvas'),
+			'workspace' => array('place' => 'workspace'), 'dashboard' => array('place' => 'dashboard'), 'nowhere' => array('place' => ''), 'wrong_agent' => array('agent' => 'model:5')) as $name => $more) {
+			job_questions_screen_reset();
+			$row = job_questions_request($more + array('place' => 'panel:add_product.php'));
+			$tools = ws_talk_screen_ask_tools(function ($name, $description, $properties, $required) { return $name; }, $row, ws_channel((int) $row['channel_id']));
+			$code = 'unset';
+			$refused = ws_talk_questions_ask($row, array(), array('screen' => true), $code);
+			$out[$name] = array('offered' => $tools, 'code' => $code, 'polls' => (int) db_value('SELECT COUNT(*) FROM ws_polls'), 'claude' => count(ws_talk_screen_ask_claude_told($row)));
+		}
+
+		job_questions_screen_reset();
+		ws_talk_screen_view_keep_switch(true, 7);
+		$out['watching'] = job_questions_screen()['code'];
+		job_questions_screen_reset();
+		$row = job_questions_request(array('place' => 'panel:add_product.php'));
+		ws_talk_work_file_change((int) $row['id'], function ($file) { return array('screen_view' => 'Create Product') + $file; });
+		$out['read_already'] = ws_talk_screen_ask_prepare($row, null)['code'];
+		job_questions_screen_reset();
+		$row = job_questions_request(array('place' => 'panel:add_product.php'));
+		ws_talk_work_file_change((int) $row['id'], function ($file) { return array('documents' => array(array('id' => 1))) + $file; });
+		$out['begun'] = ws_talk_screen_ask_prepare($row, null)['code'];
+		break;
+
+	case 'ai_begun':
+		foreach (array('documents', 'voices', 'pictures', 'feedback', 'lines') as $made) {
+			db('DELETE FROM ws_polls');
+			$row = job_questions_request();
+			ws_talk_work_file_change((int) $row['id'], function ($file) use ($made) { return array($made => array(array('id' => 1))) + $file; });
+			$refused = ws_talk_questions_ask($row, array(), job_questions_round());
+			$out[$made] = array('refused' => $refused, 'polls' => (int) db_value('SELECT COUNT(*) FROM ws_polls'));
+		}
 		break;
 
 	case 'claude_round':
@@ -473,7 +636,7 @@ switch ((string) ($argv[1] ?? '')) {
 		break;
 }
 
-foreach ((array) glob(JOB_QUESTIONS_DIR . '/*.json') as $file) {
+foreach ((array) glob(JOB_QUESTIONS_DIR . '/*') as $file) {
 	unlink($file);
 }
 

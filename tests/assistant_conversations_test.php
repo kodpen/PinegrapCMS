@@ -613,7 +613,10 @@ function test_assistant_conversations_view_is_no_road_of_the_api()
 			continue;
 		}
 
-		$found = preg_match_all('/\b(' . implode('|', $readers) . ')\b|assistant_conversations_view/', (string) file_get_contents($file));
+		// The question about the screen goes once a conversation: it takes the
+		// first and last line of the asker's own one, and no text.
+		$barred = (basename($file) === 'assistant_screen_question.php') ? array_diff($readers, array('ws_conversation_parts')) : $readers;
+		$found = preg_match_all('/\b(' . implode('|', $barred) . ')\b|assistant_conversations_view/', (string) file_get_contents($file));
 		pg_assert_same(0, $found, basename($file) . ' reads no conversation');
 	}
 

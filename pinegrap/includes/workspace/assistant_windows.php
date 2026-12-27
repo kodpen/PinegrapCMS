@@ -97,7 +97,7 @@ function ws_assistant_abilities()
         'own_plans'    => ws_ai_own_plans_tool_names(),
         'memory'       => ws_assistant_memory_tool_names(),
         'feedback'     => ws_ai_feedback_tool_names(),
-        'ask'          => array('ask_person'),
+        'ask'          => array('ask_person', 'ask_to_watch_screen'),
         'voice'        => array('send_voice_message'),
         'page_start'   => array('ask_page_design'),
         'design'       => array(

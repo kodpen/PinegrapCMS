@@ -225,7 +225,8 @@ function pg_panel_assistant_talk_answers($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(), $request));
+    // A yes to the question about the screen writes the session's switch.
+    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(!empty($request['watch'])), $request));
 }
 
 function pg_panel_assistant_talk_leave($request, $action)

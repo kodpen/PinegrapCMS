@@ -553,6 +553,9 @@
                     send: function (request) {
                         return send($.extend({action: "assistant_talk_answers", assistant: assistant.key}, request));
                     },
+                    // A yes to the question about the screen, in the press.
+                    screen: opts.watchAsked,
+                    place: opts.place || "",
                     sent: function (data) {
                         asked = data.questions || asked;
                         lines = merge(lines, data.lines || []);
