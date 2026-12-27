@@ -4,7 +4,8 @@
  * Workspace - the Permissions tab of the flow box "Complete with an
  * assistant" (includes/workspace/assist_areas.php): the preset, a row for
  * each ready area with its level (the New page row with its template
- * page), "May publish", "Changes that cannot be undone", "Scope"
+ * page), "May publish", "May change the site after reading from
+ * outside", "Changes that cannot be undone", "Scope"
  * (what an area is narrowed to, opened with Narrow) and "Do not touch" (the box's own records with ×, an
  * add row that searches pages, forms and records by name, and the site's
  * entries, which cannot be removed here).
@@ -120,6 +121,7 @@
         drawPreset(box, node, h);
         drawAreas(box, node, h);
         drawPublish(box, node, h);
+        drawOutside(box, node, h);
         drawTier3(box, node, h);
         drawScope(box, node, h);
         drawNever(box, node, h);
@@ -252,6 +254,27 @@
         on.input.setAttribute('data-refocus', 'assist-publish-' + node.id);
         on.input.addEventListener('change', function () {
             node.config.publish = on.input.checked;
+            h.changed();
+        });
+        row.appendChild(on.row);
+        box.appendChild(row);
+    }
+
+    // "May change the site after reading from outside": off, such a
+    // text or picture waits for a person; off unless chosen.
+    function drawOutside(box, node, h) {
+        var K = h.K;
+        var row = K.el('div', 'wsf-assist-publish mb-3');
+        var on = K.form.switchRow('', node.config.outside_texts === true);
+        var words = K.el('span', 'wsf-assist-tier3-words', K.t('fl_assist_outside_texts'));
+
+        words.appendChild(K.el('span', 'pg-text-meta', ' · ' + K.t('fl_assist_outside_texts_help')));
+        on.row.classList.add('wsf-assist-switch');
+        on.row.appendChild(words);
+        on.input.disabled = !h.edit;
+        on.input.setAttribute('data-refocus', 'assist-outside-' + node.id);
+        on.input.addEventListener('change', function () {
+            node.config.outside_texts = on.input.checked;
             h.changed();
         });
         row.appendChild(on.row);

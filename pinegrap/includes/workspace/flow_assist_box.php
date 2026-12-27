@@ -247,6 +247,9 @@ function ws_step_assist_normalize($config)
         // (assist_page_new.php): off, and none, unless chosen.
         'publish'     => $flag($config['publish'] ?? null, false),
         'template'    => $number($config['template'] ?? 0),
+        // "May change the site after reading from outside"
+        // (content_rules.php): off unless chosen.
+        'outside_texts' => $flag($config['outside_texts'] ?? null, false),
     );
 }
 

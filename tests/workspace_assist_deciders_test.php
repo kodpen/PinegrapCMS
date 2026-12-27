@@ -149,6 +149,11 @@ function test_workspace_assist_deciders_only_a_decider_gets_buttons()
 	pg_assert_same(array('diff'), $none['buttons'], 'a reader who decides nothing has See the difference only');
 	pg_assert_contains('1 / 2 approvals (Ayşe)', $none['line']);
 
+	$noted = array('can_apply' => true, 'type_label' => 'Page', 'note' => 'It waits for a person.');
+	pg_assert_same('Page · It waits for a person.', ws_assist_card_change_row('waiting', 'Page', 'page', $change, $noted, true)['line'], 'the row says why it waits');
+	pg_assert_same('Page', ws_assist_card_change_row('waiting', 'Page', 'page', $change, $noted, false)['line'], 'not to who cannot open the record');
+	pg_assert_same('Page', ws_assist_card_change_row('done', 'Page', 'page', array('status' => 'applied') + $change, $noted, true)['line'], 'nor once it was applied');
+
 	$decider = ws_assist_card_change_row('waiting', 'Page', 'page', $change, array('can_apply' => true, 'can_dismiss' => true), true);
 	pg_assert_same(array('diff', 'apply', 'dismiss'), $decider['buttons']);
 
