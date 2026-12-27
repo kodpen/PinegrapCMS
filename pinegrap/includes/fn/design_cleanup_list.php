@@ -505,12 +505,12 @@ function pg_cleanup_design_lists($style_id)
     }
 
     // A system widget draws its default layout when its own tree is empty.
-    if (function_exists('pg_sw_starter_kinds') && function_exists('pg_sw_starter_layouts')) {
-        foreach (pg_sw_starter_kinds() as $kind) {
-            foreach (pg_sw_starter_layouts($kind) as $layout) {
-                pg_cleanup_add_tree($state, array('children' => array_merge($layout['body'], $layout['loop'])), '');
-                pg_cleanup_add_tree($state, $layout['wrap'], '');
-            }
+    pg_widget_load('gallery');
+    pg_widget_load('starters');
+    foreach (pg_sw_starter_kinds() as $kind) {
+        foreach (pg_sw_starter_layouts($kind) as $layout) {
+            pg_cleanup_add_tree($state, array('children' => array_merge($layout['body'], $layout['loop'])), '');
+            pg_cleanup_add_tree($state, $layout['wrap'], '');
         }
     }
 

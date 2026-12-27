@@ -49,6 +49,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // ) Every provider row carries exactly these tokens as keys.
 function pg_sw_list_sources()
 {
+    pg_widget_load('list_sources');
     return array(
         'form_record.values' => array(
             'family'       => 'form_record',
@@ -969,6 +970,8 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
     $templates = &_pg_sw_list_templates();
     // An order's long code or answer breaks inside its place.
     $breaks = is_array($scope) && isset($scope['kind']) && $scope['kind'] === 'order_view';
+
+    if ($breaks) pg_widget_load('order_lists');
 
     for ($level = 0; $level < 4 && strpos($html, $open) !== false; $level++) {
         $spans = _pg_sw_lists_find($html, $nonce);

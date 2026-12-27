@@ -774,6 +774,7 @@ function pg_op_list_rows($d)
             }
         }
     }
+    pg_widget_load('cart_lists');
     $out['checkout.offers'][0] = pg_sw_list_offer_rows($d['applied_offers'] ?? array());
     foreach ((array)($d['applied_gift_cards'] ?? array()) as $card) {
         if (!is_array($card) || !isset($card['amount_info'])) continue;
