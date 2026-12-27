@@ -114,7 +114,7 @@ function test_site_keeper_report_goes_to_each_reader()
 	}
 
 	pg_assert_same(1, substr_count($body, 'href='));
-	pg_assert_contains('href="https://shop.example/pinegrap/settings_workspace_assistants.php#pgset-ws-keeper"', $body);
+	pg_assert_contains('href="https://shop.example/pinegrap/settings_workspace_assistants.php"', $body);
 	pg_assert_false(strpos($body, '<form') !== false);
 }
 
