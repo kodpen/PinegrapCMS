@@ -962,6 +962,83 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second, $pho
 }
 
 /**
+ * The address an account's payment reminder goes to (pure).
+ *
+ * @param array $document  one of its documents, with account_email and
+ *                         customer_wanted
+ * @return string  '' when the account asked not to be written to or has no
+ *                 usable address
+ */
+function erp_overdue_customer_address($document)
+{
+    $address = (string) $document['account_email'];
+
+    return ($document['customer_wanted'] && ($address !== '') && filter_var($address, FILTER_VALIDATE_EMAIL)) ? $address : '';
+}
+
+/**
+ * Writes one account's payment reminder and stamps the documents it names
+ * with customer_notified_at. Which documents are named is the caller's.
+ *
+ * @param int   $account_id
+ * @param array $documents  at least one, from 0, as erp_overdue_money_owed()
+ *                          returns them
+ * @param int   $now
+ * @return string  'sent', 'skipped' (no address to write to) or 'failed'
+ */
+function erp_overdue_notify_customer($account_id, $documents, $now)
+{
+    $first = $documents[0];
+    $address = erp_overdue_customer_address($first);
+
+    if ($address === '') {
+        return 'skipped';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $sender = erp_overdue_notify_sender();
+    $phone = pg_organization_phone();
+    $has_second = (erp_overdue_sms_stage($documents) === 'second');
+
+    $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
+        return array(
+            'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+            'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second, $phone),
+        );
+    });
+
+    $sent = email(array(
+        'to'                 => $address,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => $sender,
+        'reply_to'           => $sender,
+        'subject'            => $mail['subject'],
+        'format'             => 'html',
+        'body'               => $mail['body'],
+        'type'               => 'system',
+        'queue'              => true,
+        // Stamped as mailed: the next digest would mail the customer again
+        // beside the kept message.
+        'keep_refused'       => 'handed',
+    ));
+
+    // A database restarted while the mail server answered would leave the
+    // documents unstamped, and the next run would mail the customer again.
+    if (function_exists('pg_db_guard_wait_back')) {
+        pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+    }
+
+    if (!$sent) {
+        return 'failed';
+    }
+
+    db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', array_map('intval', array_column($documents, 'id'))) . ")");
+
+    return 'sent';
+}
+
+/**
  * Writes to the customers whose documents are in this digest.
  *
  * One mail per account, listing that account's documents from both lists,
@@ -1003,14 +1080,9 @@ function erp_overdue_notify_customers($rows, $now)
         return $result;
     }
 
-    $sender = erp_overdue_notify_sender();
-
-    if ($sender === '') {
+    if (erp_overdue_notify_sender() === '') {
         return $result;
     }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
-    $phone = pg_organization_phone();
 
     foreach ($by_account as $account_id => $documents) {
         $documents = erp_overdue_money_owed(array_filter($documents, 'erp_overdue_customer_mail_owed'));
@@ -1022,55 +1094,7 @@ function erp_overdue_notify_customers($rows, $now)
             continue;
         }
 
-        $first = $documents[0];
-        $address = (string) $first['account_email'];
-
-        if (!$first['customer_wanted'] || ($address === '') || !filter_var($address, FILTER_VALIDATE_EMAIL)) {
-            $result['skipped']++;
-            continue;
-        }
-
-        $has_second = (erp_overdue_sms_stage($documents) === 'second');
-        $ids = array();
-
-        foreach ($documents as $row) {
-            $ids[] = (int) $row['id'];
-        }
-
-        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
-            return array(
-                'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
-                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second, $phone),
-            );
-        });
-
-        $sent = email(array(
-            'to'                 => $address,
-            'from_name'          => ORGANIZATION_NAME,
-            'from_email_address' => $sender,
-            'reply_to'           => $sender,
-            'subject'            => $mail['subject'],
-            'format'             => 'html',
-            'body'               => $mail['body'],
-            'type'               => 'system',
-            'queue'              => true,
-            // Stamped as mailed: the next digest would mail the customer again
-            // beside the kept message.
-            'keep_refused'       => 'handed',
-        ));
-
-        // A database restarted while the mail server answered would leave the
-        // documents unstamped, and the next run would mail the customer again.
-        if (function_exists('pg_db_guard_wait_back')) {
-            pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
-        }
-
-        if ($sent) {
-            db("UPDATE erp_invoices SET customer_notified_at = '" . (int) $now . "' WHERE id IN (" . implode(',', $ids) . ")");
-            $result['sent']++;
-        } else {
-            $result['failed']++;
-        }
+        $result[erp_overdue_notify_customer($account_id, $documents, $now)]++;
     }
 
     return $result;

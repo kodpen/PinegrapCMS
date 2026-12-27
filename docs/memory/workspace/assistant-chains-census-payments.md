@@ -14,9 +14,10 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 - A step has to choose the till: the screen's person picks it.
 
 ## A reminder to each late payer?
-- There is no button and no function for one account. `erp_overdue_check()` (`includes/erp/notify.php`), from its job and the ERP dashboard, runs `erp_overdue_notify_customers()` over all.
-- That one mails one letter an account, in the account's language, and stamps `customer_notified_at`. Passed over: an account that asked not to be written to, one with no valid address, an invoice whose order is paid, a document already mailed at that notice. It is silent unless the store's switches are on (`ERP_OVERDUE_NOTIFY_CUSTOMER`).
-- It takes the rows as its argument, but also queues text messages and keeps to the store's switch. A reminder by hand needs the part for one account cut out of it. The stamp holds the job back only for a notice already given (`erp_overdue_customer_mail_owed()`): the next notice writes again.
+- There is no button. `erp_overdue_check()` (`includes/erp/notify.php`), from its job and the ERP dashboard, runs `erp_overdue_notify_customers()` over all.
+- For each account that one calls `erp_overdue_notify_customer()`, which mails one letter, in the account's language, and stamps `customer_notified_at`. Passed over: an account that asked not to be written to, one with no valid address, an invoice whose order is paid, a document already mailed at that notice. It is silent unless the store's switches are on (`ERP_OVERDUE_NOTIFY_CUSTOMER`).
+- `erp_overdue_notify_customer($account_id, $documents, $now)` sends no text message and does not ask the store's switch; which documents it names is the caller's choice. `erp_overdue_customer_address()` says whether the account can be written to.
+- The stamp also holds back a later notice (`erp_overdue_customer_mail_owed()`, tried 2026-12-27): a mail sent before the first notice takes that notice's place, and one sent after the first notice takes the second's, whenever it went.
 - A late invoice can be put off with `erp_overdue_snooze()`; a reminder by hand leaves such an invoice out.
 
 ## The account's statement as a PDF?
@@ -27,6 +28,6 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 - `erp_late_fee_draft()` (`includes/erp/late_fee.php`) makes a draft invoice, or gives back the one that waits (`created` false). Refuses when nothing is to be charged. Way back: delete the draft.
 
 ## Can the chains be put together today?
-- None. The payment needs its kind; the late payers need a sender for one account first, then a card of rows, each applied alone, as CHN9 does for orders.
+- None. The payment needs its kind; the late payers have their sender for one account and need a card, then a card of rows, each applied alone, as CHN9 does for orders.
 
 Related: docs/memory/workspace/assistant-chains-census.md, docs/memory/workspace/assistant-chains-census-invoices.md
