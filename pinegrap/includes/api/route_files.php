@@ -33,6 +33,7 @@ function api_route_files() {
 		'bookings.services.'                 => 'booking_rooms',
 		'calendars.'                         => 'calendars',
 		'calendars.event_tickets'            => 'event_tickets',
+		'calendars.visitors'                 => 'event_tickets',
 		'campaigns.'                         => 'campaigns',
 		'campaigns.profiles.'                => 'campaign_profiles',
 		'cart_quotes.'                       => 'cart_quotes',
