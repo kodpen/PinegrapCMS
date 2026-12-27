@@ -793,22 +793,18 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
 {
     // A site user (role 3) without the right sees no whole card.
     $card_hidden = ($user['role'] == 3) && ($user['view_card_data'] == false);
-    $card_number = str_replace('"', '""', (string) $order['card_number']);
+    $card_number = (string) $order['card_number'];
+    $card_read = true;
 
     // An encrypted card number.
     if ((mb_substr($card_number, 0, 1) != '*') && (mb_strlen($card_number) > 16)) {
-        if (defined('ENCRYPTION_KEY') && extension_loaded('openssl')) {
-            $card_number = decrypt_credit_card_number($card_number, ENCRYPTION_KEY);
-
-            if (!is_numeric($card_number)) {
-                $card_number = '[decryption error]';
-            } elseif ($card_hidden) {
-                $card_number = protect_credit_card_number($card_number);
-            }
-        } else {
-            $card_number = '[decryption error]';
-        }
+        $card_number = (defined('ENCRYPTION_KEY') && extension_loaded('openssl')) ? decrypt_credit_card_number($card_number, ENCRYPTION_KEY) : '';
+        $card_read = is_numeric($card_number);
     }
+
+    // The rule of the order's screen; the quotes are doubled after it, so
+    // none is cut in two.
+    $card_number = $card_read ? str_replace('"', '""', pg_card_number_for_user($card_number, $user)) : '[decryption error]';
 
     $card_verification_number = str_replace('"', '""', (string) $order['card_verification_number']);
 
