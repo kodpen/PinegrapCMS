@@ -57,6 +57,22 @@ function test_submit_steps_a_guest_order_takes_and_fills_its_contact()
 	pg_assert_same(array('joins 3 to 21', 'tax number of 7', 'mail from  to ann@example.com', 'consent 3 true'), $checkouts['express']['new']['steps']);
 }
 
+// The first submit that fills a new contact announces it, once.
+function test_submit_steps_a_new_contact_is_announced_once()
+{
+	$announced = _submit_steps_run(false)['announced'];
+	$line = array('announces 3 ann@example.com');
+	pg_assert_same(array($line, array()), $announced['whole']);
+	pg_assert_same(array(array(), $line, array()), $announced['refused first']);
+
+	foreach (array('submit_order.php', 'express_order.php', 'billing_information.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		$at = strpos($source, 'pg_checkout_contact_announce(');
+		pg_assert_true(($at !== false) && ($at > strpos($source, 'pg_checkout_contact_write(')), $file . ': once it is filled in');
+		pg_assert_same(0, substr_count($source, 'pg_announce_contact_created('), $file);
+	}
+}
+
 function test_submit_steps_a_signed_in_buyer_keeps_the_own_contact()
 {
 	foreach (_submit_steps_run(true)['checkouts'] as $door => $cases) {
@@ -67,6 +83,22 @@ function test_submit_steps_a_signed_in_buyer_keeps_the_own_contact()
 		// Without the box the card stays, but for what an empty one takes.
 		pg_assert_same(array('Own', '', '', '', '22', 'T2', 'own@example.com', '1', ''), $cases['own, not updated']['row'], $door);
 		pg_assert_same(array('joins 2 to 21', 'tax number of 7', 'fills tax N9 traced', 'fills phone 555 traced', 'answers alone traced'), $cases['own, not updated']['steps'], $door);
+
+		// A card that names nobody takes the block when the form had no box to
+		// ask it, also one an earlier, refused submit made; it keeps a phone
+		// and a tax number it has.
+		$filled = array('Ann', "O'Neil", 'Austin', '555', '', '', 'ann@example.com', '1', '6');
+		pg_assert_same($filled, $cases['none yet']['row'], $door);
+		pg_assert_true(in_array('fills tax N9' . (($door === 'submit') ? ' traced' : ''), $cases['none yet']['steps'], true), $door . ': the tax number by its own rule');
+		pg_assert_same(array('Ann', "O'Neil", 'Austin', '111', '', 'T3', 'ann@example.com', '0', '6'), $cases['made by a refused one']['row'], $door);
+
+		// Billing data that is refused is not taken: the corrected one still can be.
+		pg_assert_same(array('', '', ''), array_slice($cases['none yet, refused']['row'], 0, 3), $door);
+
+		// An unticked box is the buyer's answer, and a card that names somebody is somebody's.
+		pg_assert_same(array('', '', ''), array_slice($cases['none yet, unticked']['row'], 0, 3), $door);
+		pg_assert_same('own@example.com', $cases['own, not drawn']['row'][6], $door);
+		pg_assert_same('', $cases['own, company alone']['row'][6], $door);
 
 		// An account without a contact is tied to the new one.
 		pg_assert_same(array(3, true, 3, array('6', '3', $whole)), array($cases['none yet']['contact'], $cases['none yet']['made'], $cases['none yet']['user'], $cases['none yet']['order']), $door);
