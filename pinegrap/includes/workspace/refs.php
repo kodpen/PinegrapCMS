@@ -3205,11 +3205,15 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut =
             break;
 
         case 'task':
+            // By its number (17 or #17); "T-17" as the screens write it is
+            // looked for in the titles too, the task itself first.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+            $asked = ws_task_number_asked($query);
             $where = ($number !== '')
                 ? "id = '" . (int) $number . "'"
-                : ws_ref_search_like_sql($query, array('title'));
+                : (($asked > 0) ? "(id = '" . $asked . "' OR " . ws_ref_search_like_sql($query, array('title')) . ')' : ws_ref_search_like_sql($query, array('title')));
 
-            $found = db_values("SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND " . $where . " ORDER BY (status IN ('done', 'cancelled')), id DESC LIMIT " . ($limit * 3));
+            $found = db_values("SELECT id FROM ws_tasks WHERE " . ws_task_live_sql() . " AND " . $where . " ORDER BY " . (($asked > 0) ? "(id = '" . $asked . "') DESC, " : '') . "(status IN ('done', 'cancelled')), id DESC LIMIT " . ($limit * 3));
             break;
 
         case 'channel':

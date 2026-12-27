@@ -9,6 +9,7 @@ description: What Pinegrap AI is told of a card of many rows (orders, tasks, pla
 ## What is it told now?
 - `ws_bulk_work_told()` (`includes/workspace/bulk_work_told.php`, loaded where used) reads the rows the card really keeps, never the filter: `card` (the card's own heading), `records` ("3 orders") and `rows` (5) apart, `steps` (each step, its rows and its records by name), `left_out` (records with one reason together, with the step in the reason).
 - An order is named by its number alone (`#1731`), a task by number and title, a plan item by its title; never by an internal id. The customer's name stays on the card.
+- `numbers` says once that these are order numbers and not ids, so that none is written inside a tag (`assistant-numbers-read-and-named.md`).
 - One list names at most 20 records (`WS_BULK_WORK_NAMES`) and 400 characters, then "and N more"; the counts are always whole.
 - A refused task is named by its number alone.
 

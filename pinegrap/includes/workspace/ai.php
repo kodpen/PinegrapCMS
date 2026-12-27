@@ -3890,6 +3890,9 @@ function ws_ai_deliver($row, $text, $proposals)
             return array('ok' => false, 'error' => 'page change: ' . $wrong);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_order_numbers_said($text, ws_ai_viewer((int) $row['requested_by']), $checked['rows']);
+
         $kept = ws_ai_note_answer($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), array('app_id' => (int) (ws_ai_app()['id'] ?? 0)), $pages);
 
         if (!$kept['closed']) {
@@ -3922,6 +3925,9 @@ function ws_ai_deliver($row, $text, $proposals)
         if ($wrong !== '') {
             return array('ok' => false, 'error' => 'page change: ' . $wrong);
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+        $text = ws_answer_order_numbers_said($text, ws_ai_viewer((int) $row['requested_by']), $checked['rows']);
 
         // A page's change stands in the asker's talk (assistant_page_proposals.php).
         if (ws_ai_task_answer($row, $text, $pages, array('app_id' => (int) (ws_ai_app()['id'] ?? 0)))) {
@@ -3976,6 +3982,9 @@ function ws_ai_deliver($row, $text, $proposals)
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/order_number_tags.php');
+    $text = ws_answer_order_numbers_said($text, ws_ai_viewer((int) $row['requested_by']), $checked['rows']);
 
     // An assistant's job posts no answer: its proposals wait on its work
     // card, under the card's message (assist_card.php).
@@ -6708,6 +6717,7 @@ function ws_ai_tools($row)
         $filters = ws_search_ai_record_properties($types);
 
         $tools[] = $tool('search_records', 'Find records by a word, a name or a number. Answers tags with names; read one with read_record.'
+            . (in_array('task', $types, true) ? ' Several tasks are one query: "' . ws_task_number(10) . ', ' . ws_task_number(13) . '".' : '')
             . (empty($filters) ? '' : ' Filters, with query left empty to find every record: ' . ws_search_ai_filters_words($types) . '.'), array(
             'type'  => array('type' => 'string', 'enum' => array_values(array_merge(array('all', 'user'), $types))),
             'query' => array('type' => 'string'),
@@ -7666,8 +7676,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             // Tasks, calendar events and plan items by their filters
-            // (search_ai.php).
-            if (in_array($type, ws_search_ai_filtered_kinds(), true) && ws_search_ai_filters_given((array) $args)) {
+            // (search_ai.php), and several tasks by their numbers.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+            $listed = ($type === 'task') && (count(ws_task_numbers_asked((string) ($args['query'] ?? ''))) > 1);
+
+            if ($listed || (in_array($type, ws_search_ai_filtered_kinds(), true) && ws_search_ai_filters_given((array) $args))) {
                 return ws_search_ai_records($asker, $state, $type, $query, (array) $args);
             }
 

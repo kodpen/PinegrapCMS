@@ -19,6 +19,7 @@ description: Pinegrap AI and numbers a person sees: an order's number never insi
 
 ## How is a task searched for by its number?
 - `includes/workspace/task_numbers.php`: `ws_task_number_asked()` reads `G-17` in every panel language's letter; `ws_task_numbers_asked()` reads one or a list (`G-10, G-13 and G-17`, `#10, #13`, `10, 13`).
+- The tool's text says that several tasks are one query.
 - Read by `search_records` with and without filters, the # list, Ctrl+K and My Tasks. Before #22242 the filtered search read `17` and `#17` only and said existing tasks were not there.
 - The tasks of those numbers come first; a title that holds the same words is shown after them. `17` and `#17` alone stay the number only.
 
