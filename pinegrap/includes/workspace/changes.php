@@ -3846,6 +3846,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'calendar':
         case 'booking':
             return function_exists('ws_ai_agenda_check') ? ws_ai_agenda_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A day closed on the calendar (change_calendar_day.php).
+        case 'calendar_day':
+            return ws_change_calendar_day_check($viewer, (array) $values);
         // A room or device of bookings, what a service needs (ai_booking_room_kinds.php).
         case 'booking_room':
         case 'booking_needs':
@@ -6049,8 +6052,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
 
         $pending = ($row['status'] === 'pending');
 
-        // How the customer hears of a booking's move (change_booking_move.php).
-        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
+        // How the customer hears of a booking's move (change_booking_move.php),
+        // what closing a day does (change_calendar_day.php).
+        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) . ws_change_calendar_day_warning($type, $viewer, $values) : '';
 
         if ($sees && $cancels) {
             $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
@@ -6226,7 +6230,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             // ... and whether a yes can be taken back for 7 days.
             'takes_back'   => $asks && ws_agent_undo_asked($row, $types) && (ws_agent_undo_reverse($row, $types) !== null),
             'action'       => $action,
-            'action_label' => $said ? '' : (($design['action'] !== '') ? $design['action'] : ($action_labels[$action] ?? '')),
+            'action_label' => $said ? '' : (($design['action'] !== '') ? $design['action'] : ($types[$type]['action_label'] ?? ($action_labels[$action] ?? ''))),
             'record_html'  => $record_html,
             'record_label' => $label,
             'fields'       => $items,

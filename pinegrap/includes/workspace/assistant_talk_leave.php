@@ -175,6 +175,8 @@ function ws_talk_leave_kinds()
         // mails the customer (ai_agenda_kinds.php).
         'calendar'       => 'may',
         'booking'        => 'asks',
+        // Mails everybody who reserved (change_calendar_day.php).
+        'calendar_day'   => 'asks',
         // Which times the site offers (ai_booking_room_kinds.php).
         'booking_room'   => 'asks',
         'booking_needs'  => 'asks',
