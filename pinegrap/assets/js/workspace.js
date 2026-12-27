@@ -24843,12 +24843,13 @@
         // who asked - applying it to the saved page or taking it back.
         designNode: function (message) {
             var self = this;
-            var box = el('div', 'ws-drafts ws-changes ws-design');
+            // Under a flow job's work card, in its look.
+            var box = el('div', 'ws-drafts ws-changes ws-design' + (message.assist ? ' ws-assist-designs' : ''));
 
             box.appendChild(el('div', 'ws-drafts-title', proposerText(message, self.channel, { ai: 'design_title_ai', claude: 'design_title_claude', named: 'design_title_agent' })));
 
             message.design.forEach(function (proposal) {
-                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
+                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status + (message.assist ? ' pg-card-inner' : ''));
                 var head = el('div', 'ws-draft-head');
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
@@ -24969,7 +24970,7 @@
                 if (proposal.gone) {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_gone')));
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
                     var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
 
@@ -24978,7 +24979,7 @@
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_dismissed', proposal.decider)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_dismissed', proposal.decider)));
                 } else if (proposal.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_stale')));
                 }

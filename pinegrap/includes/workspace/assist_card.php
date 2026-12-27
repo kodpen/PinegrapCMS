@@ -281,7 +281,8 @@ function ws_assist_card_tile($type, $question = false)
  * @param array   $entries change id => ws_changes_map() entry for this reader
  * @param array   $reader  sees (record type => bool), closed (record type => ids
  *                         not theirs to open), may_stop, run_url, actor (name),
- *                         stopped_by (name)
+ *                         stopped_by (name), design (the sentence on a
+ *                         page design that waits for others)
  * @param int     $now
  * @return array
  */
@@ -363,6 +364,13 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         }
 
         foreach ($by_record[$type . ':' . (int) $item['record_id']] ?? array() as $change) {
+            // Its buttons stand under the card (assist_design.php).
+            if ((string) $change['record_type'] === 'page_design') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+                $card['rows'][] = ws_assist_design_card_row($title, $change) + array('closed' => !$seen);
+                continue;
+            }
+
             $entry = $entries[(int) $change['id']] ?? null;
 
             if (is_array($entry) && isset($edited[(int) $change['id']])) {
@@ -492,8 +500,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $approve = 0;
         $dismiss = 0;
         $asked = 0;
+        $designs = 0;
 
         foreach ((array) $changes as $change) {
+            $designs += (((string) $change['record_type'] === 'page_design') && ((string) $change['status'] === 'pending')) ? 1 : 0;
+
             if (in_array((string) $change['status'], array('pending', 'applying'), true)) {
                 $entry = $entries[(int) $change['id']] ?? array();
                 // One asked every time is answered on its own row, never by
@@ -510,12 +521,16 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['foot']['time_left'] = ws_assist_card_time_left((int) ($job['decide_until'] ?? 0), $now);
 
         // What the reader may not decide waits for the person the flow runs
-        // for, and says so.
-        if (($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
+        // for, and says so; a page's design for whoever may change the page.
+        $pending = (int) $counts['pending'] - $designs;
+
+        if (($pending > 0) && ($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
             $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ((string) ($reader['actor'] ?? '') !== '') ? (string) $reader['actor'] : lang('the person the flow runs for')));
-        } elseif (($approve + $asked) < (int) $counts['pending']) {
-            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => (int) $counts['pending'] - $approve - $asked));
+        } elseif (($approve + $asked) < $pending) {
+            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => $pending - $approve - $asked));
         }
+
+        $card['foot']['others'] = trim($card['foot']['others'] . ' ' . (string) ($reader['design'] ?? ''));
 
         return $card;
     }
@@ -944,6 +959,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }, $jobs);
     $items = array();
     $proposed = array();
+    $designed = array();
 
     // The records are named as the reader may read them now, those of every
     // card of the page together.
@@ -958,6 +974,13 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         IF(record_type IN ('translation', 'record_translation'), fields, '') AS fields
         FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $job_ids) . ") ORDER BY id") as $change) {
         $proposed[(int) $change['assist_job_id']][] = $change;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+    foreach (ws_assist_design_rows($job_ids) as $change) {
+        $proposed[$change['assist_job_id']][] = $change;
+        $designed[$change['assist_job_id']][] = $change;
     }
 
     $types = function_exists('ws_change_types') ? ws_change_types() : array();
@@ -1017,6 +1040,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $reader['sees'] = $sees;
         $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
+        $reader['design'] = ws_assist_design_waits($viewer, $designed[(int) $job['id']] ?? array(), $job);
 
         // Who answers each open question (assist_answers.php).
         if ((string) $job['status'] === 'waiting') {

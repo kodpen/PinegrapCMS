@@ -127,6 +127,8 @@ function ws_assist_reading_argument($tool)
  */
 function ws_assist_reading_groups()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
     return array(
         'module' => array(
             'tools' => array('read_module'),
@@ -179,6 +181,14 @@ function ws_assist_reading_groups()
             'words' => array('fotoğraf seç', 'fotoğraf bul', 'görsel çiz', 'görsel hazırla', 'görsel oluştur', 'görseli hazırla', 'görseli oluştur', 'resim çiz', 'resmi çiz',
                 'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
                 'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
+        ),
+        // assist_design.php. Its words name a page's design: a job on a page's
+        // words or details has tools of its own.
+        'design' => array(
+            'tools' => array_keys(ws_assist_design_tool_kinds()),
+            'about' => 'read and change the design of a page',
+            'words' => array('sayfa tasarım', 'sayfanın tasarım', 'sayfanın düzen', 'sayfa düzen', 'sayfanın görünüm', 'sayfayı yeniden tasarla', 'sayfaya bölüm', 'bölüm ekle', 'görsel tasarımcı',
+                'page design', 'page\'s design', 'design of the page', 'page layout', 'layout of the page', 'look of the page', 'redesign the page', 'a section', 'visual design'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.
         'drawing3d' => array(

@@ -2837,16 +2837,29 @@ function pg_look_examples_assist_card_pattern($p)
         $picture('garden.jpg', lang('A garden in winter'), lang(array('string' => 'Photo by {var:1} via Openverse', 'vars' => 'Ada Example')) . ' · ' . lang('CC0 (no rights reserved)'), true),
     )));
 
+    // A page design it proposes stands under the card, drawn by designNode().
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    $button = function ($look, $icon, $text) {
+        return '<button type="button" class="pg-button ' . $look . ' pg-button-sm"><i class="bi ' . $icon . '" aria-hidden="true"></i>' . h($text) . '</button>';
+    };
+    $design = $card($job(4, 'waiting', '', array('decide_until' => $now + 20 * 3600)), array(array('proposed')),
+            array(array(ws_assist_design_row(array('id' => 1, 'page_id' => 1, 'status' => 'pending', 'error' => '', 'assist_job_id' => 4)), array())))
+        . '<div class="ws-drafts ws-changes ws-design ws-assist-designs"><div class="ws-drafts-title">' . h(lang('Page change Pinegrap AI proposes')) . '</div>'
+        . '<div class="ws-draft ws-change ws-change-pending pg-card-inner"><div class="ws-draft-head"><i class="bi bi-palette" aria-hidden="true"></i><b class="ws-change-record">' . h($titles[0]) . '</b></div>'
+        . '<div class="ws-draft-text">' . h(lang('A larger heading and a new section on what is on offer.')) . '</div><div class="ws-draft-actions">' . $button('pg-button-ghost', 'bi-eye', lang('Preview in the editor'))
+        . $button('pg-button-fill', 'bi-check2', lang('Apply to the page')) . $button('pg-button-ghost', 'bi-x-lg', lang('Dismiss')) . '</div></div></div>';
+
     return array(
         'id'      => 'pattern-assist-card',
         'title'   => lang('Assistant work card'),
-        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
+        'classes' => array('.pg-card-inner', '.ws-assist-card', '.ws-assist-head', '.ws-assist-mark', '.ws-assist-title', '.ws-assist-pill', '.ws-assist-progress', '.ws-assist-line', '.ws-assist-made-head', '.ws-assist-made-row', '.ws-assist-made-thumb', '.ws-assist-pics', '.ws-assist-pic', '.ws-assist-rows', '.ws-assist-row', '.ws-assist-row-text', '.ws-assist-row-title', '.ws-assist-row-side', '.ws-assist-question', '.ws-assist-question-head', '.ws-assist-question-text', '.ws-assist-choices', '.ws-assist-stats', '.ws-assist-foot', '.ws-assist-note', '.ws-assist-time', '.ws-assist-designs', '.pg-pill', '.pg-icon-tile', '.pg-icon-button'),
         'html'    => '<div class="d-flex flex-column gap-3">' . $card($job(1, 'running', ''), array(array('applied'), array('proposed'), array('nothing'), array('running'), array('queued'), array('queued')), array($change(1, 'applied', true, 'Erdal'), $change(2, 'pending', true)))
             . $card($job(2, 'waiting', '', array('decide_until' => $now + 23 * 3600)), array_merge(array(array('proposed'), array('proposed'), array('nothing'), array('question', $question), array('skipped')), $long), array($change(1, 'pending', true), $change(2, 'pending', true)), $made, $pictures)
             . $card($job(3, 'done', 'changed', array('finished_at' => $now, 'tokens_in' => 18000, 'tokens_out' => 200)), array_merge(array(array('applied'), array('rejected'), array('applied'), array('applied')), $long),
-                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '</div>'
+                array($change(1, 'applied', false, 'Erdal'), $change(2, 'dismissed', false), $applied(3, 'applied'), $applied(4, 'undone'))) . '<div>' . $design . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a flow\'s report channel: the one message of an assistant\'s job, kept up to date while it works. Working shows the bar and the record in hand; Waiting a row a proposal with See the difference, Approve and Dismiss, the questions and Approve all; Done what was applied and the run\'s figures. A reader sees only the buttons of what they may decide.')) . '</p>'
-            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('A change the job applied itself where its area is at Applies has Undo for 7 days, then reads Undone with who and when; Undo this run puts back every change of the run still open.')) . '</p>'
+            . '<p class="pg-text-meta">' . h(lang('A page design the job proposes is decided under the card, in the same look: its row in the card only says where it stands.')) . '</p>',
     );
 }
 

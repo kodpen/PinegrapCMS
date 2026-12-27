@@ -3034,6 +3034,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
             // One that waits for a person needs a channel to ask in.
             $step = ws_step_person_check($step, $viewer, $graph, $node, false, (int) ($flow['channel_id'] ?? 0));
 
+            // Asked as it is published alone: a decider who may no longer
+            // change pages later stops no run, its card says who it waits for.
+            if ($step['ok'] && ($node['kind'] === 'assist')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+                $designs = ws_assist_design_publish_refusal($viewer, $node['config']);
+                $step = ($designs === '') ? $step : array('ok' => false, 'error' => $designs) + $step;
+            }
+
             if (!$step['ok']) {
                 $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
                 continue;

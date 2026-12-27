@@ -804,7 +804,7 @@ function ws_assist_job_advance($job_id)
     $config = is_array($config) ? $config : array();
     $queued = (int) db_value("SELECT COUNT(*) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND status = 'queued'");
     $stopped = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
-    $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
+    $proposed = ws_assist_proposed_count((int) $job['id']);
     $verdict = ws_assist_advance_verdict($queued, $stopped, time() - (int) $job['started_at'], (int) ($config['time'] ?? WS_ASSIST_TIME),
         $proposed, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed),
         (int) $job['tokens_in'] + (int) $job['tokens_out'], (int) ($config['token_budget'] ?? 0));

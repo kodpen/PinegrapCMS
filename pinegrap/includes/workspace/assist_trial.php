@@ -74,6 +74,11 @@ function ws_assist_trial_tool_kinds()
         'find_photos'         => 'read',
         'read_canvas'         => 'read',
         'read_3d_guide'       => 'read',
+        'read_page'           => 'read',
+        'find_components'     => 'read',
+        'find_collections'    => 'read',
+        'read_recipe'         => 'read',
+        'check_design'        => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -81,6 +86,18 @@ function ws_assist_trial_tool_kinds()
         'propose_record'      => 'propose',
         'mark_checks'         => 'propose',
         'propose_page'        => 'propose',
+        'page_set'            => 'propose',
+        'page_replace'        => 'propose',
+        'page_insert'         => 'propose',
+        'page_remove'         => 'propose',
+        'page_css'            => 'propose',
+        'page_rewrite'        => 'propose',
+        'page_details'        => 'propose',
+        'replace_text_many'   => 'propose',
+        'place_component'     => 'propose',
+        'bind_list'           => 'propose',
+        'place_photo'         => 'propose',
+        'draw_illustration'   => 'propose',
         'ask_question'        => 'send',
         'draw_picture'        => 'send',
         'draw_canvas'         => 'send',
@@ -319,6 +336,11 @@ function ws_assist_trial_rows($items, $changes, $lines, $item_type, $reader = nu
     foreach ((array) $lines as $line) {
         if (((string) ($line['kind'] ?? '') === 'question') && ((int) ($line['item'] ?? 0) > 0)) {
             $asked[(int) $line['item']] = (string) ($line['values']['text'] ?? '');
+        }
+
+        // A page's design is not kept: its line says it (assist_design.php).
+        if (((string) ($line['kind'] ?? '') === 'proposed') && isset($line['values']['design'])) {
+            $by_record[(string) $line['values']['record_type'] . ':' . (int) $line['values']['record_id']][] = array(0, 1);
         }
     }
 
@@ -857,7 +879,9 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
         return $row['state'] === 'question';
     }));
     $stopped = in_array('stopped', array_column($lines, 'kind'), true);
-    $leaves = ws_assist_trial_leaves(array('proposed' => count($changes), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
+    $leaves = ws_assist_trial_leaves(array('proposed' => count($changes) + count(array_filter($lines, function ($line) {
+        return ((string) $line['kind'] === 'proposed') && isset($line['values']['design']);
+    })), 'questions' => $questions), (string) $job['status'] === 'failed', $stopped);
     $node = (string) ($config['trial_node'] ?? '');
     $sends = array();
     $kinds = ws_flow_kinds();

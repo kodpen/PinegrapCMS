@@ -52,12 +52,16 @@
             out[key] = (typeof kept[key] === 'string') ? kept[key] : offer.defaults[key];
         });
 
-        // A box saved before "Pictures and designs" makes them where its
-        // preset now does (ws_assist_area_makes_before()).
-        if (out.makes && Object.keys(kept).length && (typeof kept.makes !== 'string')) {
-            out.makes = (offer.makes_before || []).some(function (before) {
-                return Object.keys(before).every(function (key) { return out[key] === before[key]; });
-            }) ? 'propose' : 'off';
+        // A box saved before an area has there what its preset now means
+        // (ws_assist_areas_before()).
+        var missing = Object.keys(kept).length ? (offer.late || []).filter(function (key) { return typeof kept[key] !== 'string'; }) : [];
+
+        if (missing.length) {
+            var map = (offer.late_maps || []).filter(function (levels) {
+                return Object.keys(levels).every(function (key) { return (missing.indexOf(key) >= 0) || (out[key] === levels[key]); });
+            })[0] || {};
+
+            missing.forEach(function (key) { out[key] = map[key] || 'off'; });
         }
 
         return out;
