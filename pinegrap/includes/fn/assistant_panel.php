@@ -282,8 +282,7 @@ function pg_assistant_panel_place($asked)
  * assistant_talk_open answers, the place of a card that came from outside
  * the talk (ai_screen_outside.php), and the foot the writing box is drawn in.
  * On the Workspace screen its lines carry the place "Workspace", which names
- * no screen, and "Watch my screen" is left out: such a line is never sent
- * with the screen's text (ws_talk_screen_view_of_request()).
+ * no screen.
  *
  * @param bool   $open   open for this session
  * @param string $screen pg_assistant_panel_screen()
@@ -296,12 +295,12 @@ function pg_assistant_panel_column($open, $screen)
     $place = ($screen === 'workspace.php') ? 'workspace' : '';
     $watch = h(lang('Watch my screen'));
     $watching = pg_assistant_panel_watching();
-    $watch_button = ($place !== '') ? '' : '
+    $watch_button = '
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
                 ' . pg_assistant_panel_watch_menu();
 
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_no' => lang('The browser did not share this tab, so only its text is read.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'unread' => lang('This screen is not being watched'), 'unread_part' => lang('A part of this screen is not being watched.'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_no' => lang('The browser did not share this tab, so only its text is read.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
                 <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . $watch_button . '
@@ -330,7 +329,7 @@ function pg_assistant_panel_watch_menu()
 {
     $more = h(lang('Watch my screen: more'));
 
-    return '<span class="pg-menu-wrap pg-assistant-watch-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch-more no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="' . $more . '" title="' . $more . '"><i class="bi bi-chevron-down" aria-hidden="true"></i></button><ul class="menu"><li><button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-pg-assistant-picture><i class="bi bi-camera-video me-3" aria-hidden="true"></i>' . h(lang('Also as a picture')) . '</button></li></ul></span>';
+    return '<span class="pg-menu-wrap pg-assistant-watch-wrap"><button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch-more no-popover" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" aria-label="' . $more . '" title="' . $more . '"><i class="bi bi-chevron-down" aria-hidden="true"></i></button><ul class="menu"><li><button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-pg-assistant-picture><i class="bi bi-camera-video me-3" aria-hidden="true"></i>' . h(lang('Also as a picture')) . '</button></li><li class="px-5 pb-3 pg-text-meta" role="none" data-pg-assistant-picture-unseen hidden>' . h(lang('This assistant is not shown the screen as a picture: only its text is read.')) . '</li></ul></span>';
 }
 
 /**
@@ -339,7 +338,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, pictures, avatar, think, think_tip
+ * @return array[] key, name, pictures, sees_screen, avatar, think, think_tip
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -347,15 +346,22 @@ function pg_assistant_panel_assistants($assistants)
 
     foreach (ws_talk_assistants() as $key) {
         if (isset($assistants[$key])) {
+            // A model is shown pictures when its test said so.
+            $passed = false;
+
             if (ws_talk_model_id($key)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+                $passed = ws_model_test_passed($key, 'pictures');
             }
 
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
                 // Whether it is shown the pictures a line carries.
-                'pictures' => (ws_talk_model_id($key) === 0) || ws_model_test_passed($key, 'pictures'),
+                'pictures' => (ws_talk_model_id($key) === 0) || $passed,
+                // Whether the frame "Watch my screen" sends reaches it:
+                // Claude's route answers the screen's text alone.
+                'sees_screen' => ($key === 'ai') || $passed,
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
@@ -742,7 +748,7 @@ function pg_assistant_talk_send($user, $request)
 
     // Sent from the open column; the dashboard's card opens it itself
     // (assistant_panel_state) where the screen has one.
-    if (pg_assistant_panel_place($request['place'] ?? '') === 'panel') {
+    if (ws_talk_screen_place(pg_assistant_panel_place($request['place'] ?? ''))) {
         pg_assistant_panel_mark((int) $viewer['id'], true);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);
@@ -937,7 +943,7 @@ function pg_assistant_talk_attach($user, $request)
     $viewer = ws_viewer($user);
     $place = pg_assistant_panel_place($request['place'] ?? '');
 
-    if ($place === 'panel') {
+    if (ws_talk_screen_place($place)) {
         pg_assistant_panel_mark((int) $viewer['id'], true);
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_keep((int) $viewer['id']);

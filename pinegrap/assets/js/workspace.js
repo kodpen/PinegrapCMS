@@ -708,6 +708,28 @@
         return node;
     }
 
+    // Clears a conversation's place and marks what no assistant reads there,
+    // as text or as a picture ("Watch my screen", pg_assistant_watch.js): a
+    // direct message, and a private channel an admin opened to look into.
+    // Without a channel the place is any other screen's. beside: a panel
+    // beside the centre, so a part of the screen.
+    function centreFor(node, channel, beside) {
+        unwatched(node, channel && (channel.direct || channel.audit), beside ? 'part' : 'screen');
+
+        return clear(node);
+    }
+
+    // Marks a part that is not read, and for the Assistant column's line how
+    // much of the screen it is: 'screen' or 'part'.
+    function unwatched(node, on, much) {
+        node.toggleAttribute('data-pg-secret', !!on);
+        if (on) {
+            node.setAttribute('data-pg-unwatched', much);
+        } else {
+            node.removeAttribute('data-pg-unwatched');
+        }
+    }
+
     // ── Drawings ───────────────────────────────────────────────────────
 
     // Plain shapes, no words, coloured by the panel's theme (.pg-tour-art in
@@ -16724,7 +16746,7 @@
             self.drawSide();
             screenHeading(staff ? 'scheduled_actions' : 'scheduled_messages');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
             var head = el('div', 'ws-head');
             head.appendChild(channelsToggle());
 
@@ -16792,7 +16814,7 @@
             self.view = 'chat';
             self.drawSide();
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
 
             if (!window.PGChat) {
                 center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
@@ -16877,7 +16899,7 @@
                 self.view = '';
                 self.drawSide();
 
-                var talkCenter = clear(self.center);
+                var talkCenter = centreFor(self.center);
                 var talkHead = el('div', 'ws-head');
 
                 talkHead.appendChild(channelsToggle());
@@ -16890,7 +16912,7 @@
             self.drawSide();
             screenHeading('home');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center);
             // Today and its head are in the rounder look: Density is a
             // round icon button.
             var head = el('div', 'ws-head pg-round');
@@ -17691,7 +17713,7 @@
         },
 
         drawEmptyCenter: function () {
-            var center = clear(this.center);
+            var center = centreFor(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
             empty.appendChild(el('div', '', t('pick_channel')));
@@ -18187,7 +18209,7 @@
             var self = this;
             var channel = self.channel;
             var person = channel.direct.person || {};
-            var center = clear(self.center);
+            var center = centreFor(self.center, channel);
             var card = el('div', 'ws-channel-card ws-direct-card');
             var head = el('div', 'ws-head ws-head-channel ws-head-direct');
             var title = el('div', 'ws-head-title ws-head-row');
@@ -18405,7 +18427,7 @@
             self.stack = null;
             self.questionsLeftTab = self.questionsLeftTab || (self.tab !== 'messages');
 
-            var center = clear(self.center);
+            var center = centreFor(self.center, channel);
 
             // Header, one line: the channel's sign and name, how its work
             // stands, its department and its customer; then its people, a
@@ -34169,7 +34191,7 @@
             // Drawn again with the panel; a drag going on ends here.
             endResize();
 
-            var center = clear(panel);
+            var center = centreFor(panel, channel, true);
 
             center.appendChild(resizer);
 
@@ -40416,7 +40438,10 @@
             main.appendChild(top);
 
             if (note.excerpt && note.excerpt !== note.name) {
-                main.appendChild(el('div', 'pg-list-row-text ws-nb-item-excerpt', note.excerpt));
+                var excerpt = el('div', 'pg-list-row-text ws-nb-item-excerpt', note.excerpt);
+
+                unwatched(excerpt, window.PGWsNoteLock && window.PGWsNoteLock.behind(note), 'part');
+                main.appendChild(excerpt);
             }
 
             // The time sits on the line under the title, so a narrow list
@@ -41269,6 +41294,9 @@
             if (!headNode || !current) {
                 return;
             }
+
+            // Behind its owner's lock, open or not: no assistant reads it.
+            unwatched(pane, window.PGWsNoteLock && window.PGWsNoteLock.behind(current), 'part');
 
             if (head) {
                 head.destroy();
