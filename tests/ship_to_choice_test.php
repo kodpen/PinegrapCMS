@@ -63,3 +63,42 @@ function test_ship_to_choice_has_one_writer()
 	pg_assert_contains('pg_ship_to_choice_write($recipient[\'id\'],', $api);
 	pg_assert_false(strpos($page . $api, 'UPDATE ship_tos') !== false);
 }
+
+function test_ship_to_arrival_date_is_one_that_is_offered()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_to_choice.php');
+
+	$offered = array(
+		1 => array('id' => '1', 'name' => 'Feast', 'code' => 'F', 'arrival_date' => '2027-02-14', 'custom' => '0', 'custom_maximum_arrival_date' => '0000-00-00'),
+		2 => array('id' => '2', 'name' => '<b>Pick</b>', 'code' => 'P', 'arrival_date' => '0000-00-00', 'custom' => '1', 'custom_maximum_arrival_date' => '2027-03-01'),
+		3 => array('id' => '3', 'name' => 'Any', 'code' => 'A', 'arrival_date' => '0000-00-00', 'custom' => '1', 'custom_maximum_arrival_date' => '0000-00-00')
+	);
+	$told = function ($id, $day = '', $typed = true) use ($offered) {
+		$choice = pg_arrival_date_choice($offered, $id, $day, $typed);
+
+		return array((string) $choice['date']['id'], $choice['date']['arrival_date'], $choice['error'] !== '', $choice['custom'], $choice['read_as']);
+	};
+
+	pg_assert_same(array('1', '2027-02-14', false, false, ''), $told(1, '2020-01-01'), 'a fixed date has its own day');
+	pg_assert_same(array('', '', true, false, ''), $told(9), 'not offered');
+	pg_assert_same(array('', '', true, false, ''), $told('2x', '2027-02-03'));
+	pg_assert_same(array('2', '2027-03-01', false, true, ''), $told(2, '2027-03-01'), 'its last day');
+	pg_assert_same(array('2', '', true, true, ''), $told(2, '2027-03-02'), 'after its last day');
+	pg_assert_same(array('3', '2032-01-01', false, true, ''), $told(3, '2032-01-01'), 'no last day');
+	pg_assert_same(array('2', '2027-02-03', false, true, '2027-02-03'), $told(2, '0027-02-03'), 'a year of two digits');
+	pg_assert_same(array('2', '', true, true, ''), $told(2, '2027-02-30'));
+	pg_assert_same(array('2', '', true, true, ''), $told(2, 'soon'));
+	pg_assert_same(array('2', '', true, true, ''), $told(2, '', false), 'a day has to be typed');
+	pg_assert_contains('&lt;b&gt;Pick', pg_arrival_date_choice($offered, 2)['error'], 'the error is HTML');
+}
+
+function test_ship_to_arrival_dates_are_read_and_checked_in_one_place()
+{
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php');
+
+	pg_assert_contains('$arrival_dates = pg_arrival_dates_offered();', $page);
+	pg_assert_contains('pg_arrival_date_choice($arrival_dates, $arrival_date_id,', $page);
+	pg_assert_contains('pg_arrival_date_choice(pg_arrival_dates_offered(),', $api);
+	pg_assert_false(strpos($page . $api, 'FROM arrival_dates') !== false);
+}

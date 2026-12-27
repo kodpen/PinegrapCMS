@@ -928,7 +928,7 @@ if ($order_submitted == false) {
     // against VIES; the page comes back with the total that follows from it.
     $tax_exempt = pg_vat_checkout_apply($liveform, $tax_exempt, $_SESSION['ecommerce']['order_id'] ?? 0);
     
-    $sql_offline_payment_allowed = "";
+    $offline_payment_allowed = array();
     
     // if offline payment is enabled and the visitor is logged in, then check if we need to update offline payment allowed for this order
     // A member back from a payment service while an update's database steps
@@ -943,7 +943,7 @@ if ($order_submitted == false) {
         // checkout any more: what was set on the cart stays.
         if ((($user['role'] < 3) || ($user['set_offline_payment'] == TRUE))
             && ($pg_checkout_page !== null) && ($pg_checkout_page['widget'] === null)) {
-            $sql_offline_payment_allowed = "offline_payment_allowed = '" . escape($liveform->get_field_value('offline_payment_allowed')) . "',";
+            $offline_payment_allowed['offline_payment_allowed'] = $liveform->get_field_value('offline_payment_allowed');
         }
     }
     
@@ -957,32 +957,14 @@ if ($order_submitted == false) {
     }
 
     // update order information
-    $query =
-        "UPDATE orders
-        SET
-            billing_salutation = '" . escape($liveform->get_field_value('billing_salutation')) . "',
-            billing_first_name = '" . escape($liveform->get_field_value('billing_first_name')) . "',
-            billing_last_name = '" . escape($liveform->get_field_value('billing_last_name')) . "',
-            billing_company = '" . escape($liveform->get_field_value('billing_company')) . "',
-            billing_address_1 = '" . escape($liveform->get_field_value('billing_address_1')) . "',
-            billing_address_2 = '" . escape($liveform->get_field_value('billing_address_2')) . "',
-            billing_city = '" . escape($liveform->get_field_value('billing_city')) . "',
-            billing_state = '" . escape($liveform->get_field_value('billing_state')) . "',
-            billing_zip_code = '" . escape($liveform->get_field_value('billing_zip_code')) . "',
-            billing_country = '" . escape($liveform->get_field_value('billing_country')) . "',
-            billing_phone_number = '" . escape($liveform->get_field_value('billing_phone_number')) . "',
-            billing_fax_number = '" . escape($liveform->get_field_value('billing_fax_number')) . "',
-            billing_email_address = '" . escape($liveform->get_field_value('billing_email_address')) . "',
-            custom_field_1 = '" . escape($liveform->get_field_value('custom_field_1')) . "',
-            custom_field_2 = '" . escape($liveform->get_field_value('custom_field_2')) . "',
-            opt_in = '$opt_in',
-            tax_exempt = '$tax_exempt',
-            po_number = '" . escape($liveform->get_field_value('po_number')) . "',
-            $sql_offline_payment_allowed
-            referral_source_code = '" . escape($liveform->get_field_value('referral_source')) . "',
-            billing_complete = '0'
-        WHERE id = '" . ($_SESSION['ecommerce']['order_id'] ?? '') . "'";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_billing.php');
+    $billing = array('opt_in' => $opt_in, 'tax_exempt' => $tax_exempt, 'referral_source_code' => $liveform->get_field_value('referral_source')) + $offline_payment_allowed;
+
+    foreach (array_merge(pg_order_billing_columns(), array('custom_field_1', 'custom_field_2', 'po_number')) as $column) {
+        $billing[$column] = $liveform->get_field_value($column);
+    }
+
+    pg_order_billing_write($_SESSION['ecommerce']['order_id'] ?? 0, $billing);
 
     // If a custom billing form is enabled, then add custom billing form data to database,
     // but don't require fields yet because update button was clicked and not submit button.
@@ -996,32 +978,11 @@ if ($order_submitted == false) {
             'require' => false));
     }
     
-    $require_state = false;
-    $require_zip_code = false;
-
-    // If a country has been selected and then determine if state and zip code are required.
-    if ($liveform->get('billing_country')) {
-
-        // If there is a state in this system for the selected country, then require state.
-        if (db(
-            "SELECT states.id
-            FROM states
-            LEFT JOIN countries ON countries.id = states.country_id
-            WHERE countries.code = '" . e($liveform->get('billing_country')) . "'
-            LIMIT 1")
-        ) {
-            $require_state = true;
-        }
-
-        // If this country requires a zip code, then require it.
-        if (
-            db(
-                "SELECT zip_code_required FROM countries
-                WHERE code = '" . e($liveform->get('billing_country')) . "'")
-        ) {
-            $require_zip_code = true;
-        }
-    }
+    // A country whose states this system lists asks for one, and some ask for a zip code.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_to_choice.php');
+    $billing_needs = $liveform->get('billing_country') ? pg_ship_to_address_needs($liveform->get('billing_country')) : array('state' => false, 'zip_code' => false);
+    $require_state = $billing_needs['state'];
+    $require_zip_code = $billing_needs['zip_code'];
 
     $user_id = '';
     $contact_id = '';
@@ -1710,12 +1671,7 @@ if (ECOMMERCE_SHIPPING) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/ship_to_choice.php');
 
         // Get all active arrival dates, so later we know which arrival dates are valid for recipients
-        $arrival_dates = db_items(
-            "SELECT id, name, arrival_date, code, custom, custom_maximum_arrival_date
-            FROM arrival_dates
-            WHERE
-                " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME),
-            'id');
+        $arrival_dates = pg_arrival_dates_offered();
 
         $number_of_recipients = count($recipients);
     }
@@ -1885,76 +1841,17 @@ if (ECOMMERCE_SHIPPING) {
 
         // If the visitor selected an arrival date, then validate it
         if ($arrival_date_id) {
+            $custom_field = $prefix . 'custom_arrival_date_' . $arrival_date_id;
+            $arrival_choice = pg_arrival_date_choice($arrival_dates, $arrival_date_id, (string) prepare_form_data_for_input($liveform->get($custom_field), 'date'), $liveform->get($custom_field) != '');
+            $arrival_date = $arrival_choice['date'];
 
-            // Try to find an active/valid arrival date for the arrival date the visitor selected.
-            // If the selected arrival date is active/valid, then continue to validate
-            if (isset($arrival_dates[$arrival_date_id])) {
-                $arrival_date = $arrival_dates[$arrival_date_id];
+            // A year of two digits is shown as it was read.
+            if ($arrival_choice['read_as'] !== '') {
+                $liveform->set($custom_field, prepare_form_data_for_output($arrival_choice['read_as'], 'date'));
+            }
 
-                // If the arrival date has a custom field, set arrival date to custom arrival date and require custom field
-                if ($arrival_date['custom']) {
-                    
-                    $arrival_date['arrival_date'] = prepare_form_data_for_input(
-                        $liveform->get($prefix . 'custom_arrival_date_' . $arrival_date['id']),
-                        'date');
-
-                    $liveform->validate_required_field(
-                        $prefix . 'custom_arrival_date_' . $arrival_date['id'],
-                        lang(array('string' => 'A custom arrival date is required, because you selected {var:1}.', 'vars' => h($arrival_date['name']))) . $output_message_ship_to_name);
-                    
-                    // If there is not already an error for the custom date field, then validate date
-                    if (!$liveform->check_field_error($prefix . 'custom_arrival_date_' . $arrival_date['id'])) {
-
-                        // split date into parts
-                        $arrival_date_parts = explode('-', $arrival_date['arrival_date']);
-                        $year = $arrival_date_parts[0];
-                        $month = $arrival_date_parts[1];
-                        $day = $arrival_date_parts[2];
-                        
-                        // if the first two digits of the year are "00", then the user probably entered a 2 digit year, so set the year to a 4 digit year with "20" at the beginning
-                        if (mb_substr($year, 0, 2) == '00') {
-                            $year = '20' . mb_substr($year, 2, 2);
-                            $arrival_date['arrival_date'] = $year . '-' . $month . '-' . $day;
-                            $liveform->set(
-                                $prefix . 'custom_arrival_date_' . $arrival_date['id'],
-                                prepare_form_data_for_output($arrival_date['arrival_date'], 'date'));
-                        }
-                        
-                        // if custom date is not valid, then mark error
-                        if (
-                            !is_numeric($month) or !is_numeric($day) or !is_numeric($year)
-                            or !checkdate($month, $day, $year)
-                        ) {
-                            $liveform->mark_error(
-                                $prefix . 'custom_arrival_date_' . $arrival_date['id'],
-                                lang('The custom arrival date is not valid.') . $output_message_ship_to_name);
-
-                            $arrival_date['arrival_date'] = '';
-                        }
-                    }
-                    
-                    // if there is not already an error for the custom date field
-                    // and there is a maximum arrival date
-                    // and the submitted arrival date is greater than the maximum arrival date,
-                    // then prepare error and clear arrival date
-                    if (
-                        !$liveform->check_field_error($prefix . 'custom_arrival_date_' . $arrival_date['id'])
-                        and $arrival_date['custom_maximum_arrival_date'] != '0000-00-00'
-                        and $arrival_date['arrival_date'] > $arrival_date['custom_maximum_arrival_date']
-                    ) {
-                        $liveform->mark_error(
-                            $prefix . 'custom_arrival_date_' . $arrival_date['id'],
-                            lang(array('string' => 'The custom arrival date that you entered is after the latest allowed arrival date. Please enter a date that is on or before {var:1}.', 'vars' => prepare_form_data_for_output($arrival_date['custom_maximum_arrival_date'], 'date'))) . $output_message_ship_to_name);
-
-                        $arrival_date['arrival_date'] = '';
-                    }
-                }
-
-            // Otherwise the selected arrival date is not active/valid, so prepare error
-            } else {
-                $liveform->mark_error(
-                    $prefix . 'arrival_date',
-                    lang('Sorry, that arrival date is not currently available.') . $output_message_ship_to_name);
+            if ($arrival_choice['error'] !== '') {
+                $liveform->mark_error($arrival_choice['custom'] ? $custom_field : $prefix . 'arrival_date', $arrival_choice['error'] . $output_message_ship_to_name);
             }
         }
 
