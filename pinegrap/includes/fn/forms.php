@@ -5313,6 +5313,8 @@ function validate_order_item_for_arrival_date($order_item_id)
 }
 function get_update_currency_form()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     // On a site with markets the visitor changes their country instead: the
     // market holding it decides the currency.
     if (pg_markets_on()) {
@@ -5357,7 +5359,7 @@ function get_update_currency_form()
         // prepare option for currency
         $output_currency_options .= '<option value="' . $currency['id'] . '"' . $selected . '>' . h(pg_currency_label($currency['name'])) . ' (' . h($currency['code']) . ')</option>';
     }
-    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px">
+    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>
 
             ' . get_token_field() . '
 

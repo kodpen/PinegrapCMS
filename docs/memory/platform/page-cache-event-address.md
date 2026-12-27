@@ -8,7 +8,7 @@ module: page_cache_event, page_cache
 - While `page_cache_forms` is on: `?id=5`, and `?id=5&recurrence_number=2` for a repeat, letter for letter as the calendar and the sitemap write it, on a page whose Calendar Event widget shows that event. Off: every event page is drawn, to the byte as before.
 - The router only reads the spelling (`pg_page_cache_event_code()`). The widget, which has read the event, tells the gate (`pg_page_cache_event_shown()`), so an invented id, an unpublished event, a removed date and a date past the last one leave no copy.
 - A single event is drawn (200) whatever `recurrence_number` the address carries. Such an address is not kept: each number would be one more copy.
-- Not kept either: another order, a zero in front, a further parameter, another case of the page's name, the bare page. The classic event page is drawn each time.
+- Not kept either: another order, a zero in front, a further parameter, another case of the page's name, the bare page. The classic event page: `page-cache-classic-pages.md`.
 - `Cache-Control: private, max-age=0`, drawn or from the copy, as a record's address (`page-cache-record-address.md`).
 
 ## Whose page is the copy?

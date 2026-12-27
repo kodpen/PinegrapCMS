@@ -21,6 +21,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
 
 function get_catalog($properties) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
 
     // Nothing of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
@@ -189,7 +191,7 @@ function get_catalog($properties) {
                 <div class="catalog_browse" style="float: left">
                     <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/browse_catalog_menu.php" method="get" style="margin: 0em 0em 1em 0em">
                     <input type="hidden" name="current_page_id" value="' . h($page_id) . '" />
-                    <input type="hidden" name="previous_url_id" value="' . h(generate_url_id()) . '" />
+                    <input type="hidden" name="previous_url_id" value="' . h(pg_catalog_back_id()) . '" />
                     ' . (pg_tr_active() ? '<input type="hidden" name="pg_lang" value="' . h(pg_tr_language()) . '" />' : '') . '
                     <select name="product_group_id" class="software_select"><option value="' . $product_group_id . '">' . h($parent_product_group_name) . '</option>' .
                         get_product_group_options($current_product_group_id, $product_group_id, 0, 1, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, false) . '</select> <button type="submit" name="submit" value="Browse" class="software_input_submit_small_secondary" >' . lang('Browse') . '</button>
@@ -240,7 +242,7 @@ function get_catalog($properties) {
                 '<div class="catalog_search mobile_left mobile_width" style="float: right">
                     <form action="" method="get" class="mobile_align_left" style="text-align: right; margin: 0em 0em 1em 0em">' .
                         $output_hidden_fields . '
-                        <input type="hidden" name="previous_url_id" value="' . h(generate_url_id()) . '" />
+                        <input type="hidden" name="previous_url_id" value="' . h(pg_catalog_back_id()) . '" />
                         <span class="search">
                             <span class="simple">
                                 <input type="text" name="' . $page_id . '_query" value="' . h($search_query) . '" placeholder="' . h(lang('Search')) . '" class="software_input_text mobile_fixed_width query" style="margin-bottom: 0 !important">
@@ -409,7 +411,7 @@ function get_catalog($properties) {
                                 $output_keyword_links .= ', ';
                             }
                             
-                            $output_keyword_links .= '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '?query=' . urlencode($keyword) . '&previous_url_id=' . urlencode(generate_url_id()) . '">' . h($keyword) . '</a>';
+                            $output_keyword_links .= '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '?query=' . urlencode($keyword) . '&previous_url_id=' . urlencode(pg_catalog_back_id()) . '">' . h($keyword) . '</a>';
                         }
                     }
                     
@@ -482,13 +484,13 @@ function get_catalog($properties) {
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                 if (($top_item['type'] == 'product group') && ($top_item['display_type'] == 'browse')) {
-                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
+                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">' . lang('More Detail') . '</a></div>';
                     
                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
                 // so if there is a catalog detail page selected, then prepare link to catalog detail page
                 } elseif ($catalog_detail_page_id != 0) {
                     
-                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">' . lang('More Detail') . '</a></div>';
+                    $output_top_item_more_detail = '<div class="more_detail"><a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $top_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">' . lang('More Detail') . '</a></div>';
                 }
                 
                 $output_edit_container_start = '';
@@ -557,13 +559,13 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                                 if (($featured_item['type'] == 'product group') && ($featured_item['display_type'] == 'browse')) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                                     $output_link_end = '</a>';
                                     
                                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
                                 // so if there is a catalog detail page selected, then prepare link to catalog detail page
                                 } elseif ($catalog_detail_page_id != 0) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $featured_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                                     $output_link_end = '</a>';
                                 }
                                 
@@ -722,7 +724,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                                 if (($new_item['type'] == 'product group') && ($new_item['display_type'] == 'browse')) {
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                                     $output_link_end = '</a>';
                                     
                                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
@@ -737,7 +739,7 @@ function get_catalog($properties) {
                                         $id_name = 'product_id';
                                     }
                                     
-                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $new_item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                                     $output_link_end = '</a>';
                                 }
                                 
@@ -989,7 +991,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
                 if (($item['type'] == 'product group') && ($item['display_type'] == 'browse')) {
-                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($current_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                     $output_link_end = '</a>';
                     
                 // else this item is a product or a product group that is set to display its contents on a catalog detail page,
@@ -1004,7 +1006,7 @@ function get_catalog($properties) {
                         $id_name = 'product_id';
                     }
                     
-                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(generate_url_id()) . '">';
+                    $output_link_start = '<a href="' . OUTPUT_PATH . h(encode_url_path($catalog_detail_page_name)) . '/' . h(encode_url_path(pg_catalog_items_address($items_read, $item))) . '?previous_url_id=' . urlencode(pg_catalog_back_id()) . '">';
                     $output_link_end = '</a>';
                 }
                 
@@ -1193,14 +1195,13 @@ function get_catalog($properties) {
         $output_back_button = '';
         
         // if there is a previous url set, then add back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
+        if (pg_catalog_back_url() !== '') {
             // if back button label is blank, then set to "Back"
             if ($back_button_label == '') {
                 $back_button_label = lang('Back');
             }
             
-            $output_back_button = '<div class="edit_mode" style="margin-top: 1em; margin-bottom: 5px"><a href="' . h($_SESSION['software']['urls'][$_GET['previous_url_id']]) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
+            $output_back_button = '<div class="edit_mode" style="margin-top: 1em; margin-bottom: 5px"><a href="' . h(pg_catalog_back_url()) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
         }
         
         // prepare to output edit container for product group if necessary
@@ -1232,7 +1233,7 @@ function get_catalog($properties) {
         return pg_shop_html_with_texts(
             '<div class="software_catalog">
                 ' . $output_menu_and_search_forms . '
-                <div>
+                <div>' . pg_form_values_said('catalog_detail') . '
                     ' . $output_edit_container_start . '
                     ' . $output_full_description . '
                     ' . $output_featured_and_new_items . '
@@ -1284,7 +1285,7 @@ function get_catalog($properties) {
 
                 $currency_attributes =
                     'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" ' .
-                    'method="post"';
+                    'method="post"' . pg_form_values_mark('cart');
 
                 $currency_options = array();
 
@@ -1518,7 +1519,7 @@ function get_catalog($properties) {
 
         if ($items) {
             $catalog_url = PATH . encode_url_path($current_page_name) . '/';
-            $query_string = '?previous_url_id=' . urlencode(generate_url_id());
+            $query_string = '?previous_url_id=' . urlencode(pg_catalog_back_id());
 
             if ($catalog_detail_page_id) {
                 $catalog_detail_url = PATH . encode_url_path($catalog_detail_page_name) . '/';
@@ -1629,9 +1630,8 @@ function get_catalog($properties) {
         $back_button_url = '';
 
         // if there is a previous url set, then add back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
-            $back_button_url = $_SESSION['software']['urls'][$_GET['previous_url_id']];
+        if (pg_catalog_back_url() !== '') {
+            $back_button_url = pg_catalog_back_url();
 
             // If a back button label was not entered for the page, then set default label.
             if ($back_button_label == '') {
@@ -1648,7 +1648,7 @@ function get_catalog($properties) {
             'address' => true));
 
         $catalog_url = PATH . encode_url_path($current_page_name) . '/';
-        $query_string = '?previous_url_id=' . urlencode(generate_url_id());
+        $query_string = '?previous_url_id=' . urlencode(pg_catalog_back_id());
 
         // Loop through the product groups in order to prepare additional info.
         foreach ($product_groups as $key => $product_group) {
@@ -1668,7 +1668,7 @@ function get_catalog($properties) {
 
         $content = render_layout(array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages(),
+            'messages' => pg_form_values_said('catalog_detail') . $form->get_messages(),
             'currency' => $currency,
             'currency_attributes' => $currency_attributes,
             'currencies' => $currencies,

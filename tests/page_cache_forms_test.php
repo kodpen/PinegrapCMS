@@ -136,6 +136,7 @@ function test_page_cache_forms_kinds()
 	pg_assert_same(array(
 		'cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php', 'reserve_calendar_event.php'),
 		'form' => array('custom_form.php'),
+		'comment' => array('add_comment.php'),
 	), pg_form_values_kinds());
 
 	foreach (pg_form_values_kinds() as $scripts) {
@@ -166,12 +167,20 @@ function test_page_cache_forms_renderers_that_mark()
 
 	sort($found);
 	pg_assert_same(array(
+		'get_calendar_event_view_screen_content.php',
+		'get_catalog.php',
+		'get_catalog_detail.php',
+		'get_custom_form_screen_content.php',
+		'get_page_content.php',
 		'includes/fn/event_ticket_form.php',
+		'includes/fn/forms.php',
+		'includes/fn/markets_site.php',
 		'includes/fn/stock_notify.php',
 		'includes/fn/widgets.php',
 		'includes/fn/widgets_calendar.php',
 		'includes/fn/widgets_cart.php',
 		'includes/fn/widgets_catalog.php',
+		'includes/fn/widgets_comments.php',
 	), $found);
 	pg_assert_same(3, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), "pg_form_values_mark('cart')"), 'the card, the product, the back-in-stock form');
 	pg_assert_contains("pg_form_values_mark('cart')", pg_test_function_source('pg_sw_currency_form_html'));
@@ -245,9 +254,9 @@ function test_page_cache_forms_kinds_asked()
 {
 	pg_assert_same(array('cart'), pg_form_values_asked('cart'));
 	pg_assert_same(array('cart'), pg_form_values_asked('cart,cart'), 'each once');
-	pg_assert_same(array('cart', 'form:12', 'form:7'), pg_form_values_asked('cart,form:12,form:7,form:12'), 'site forms');
+	pg_assert_same(array('cart', 'form:12', 'form:7', 'comment:12'), pg_form_values_asked('cart,form:12,form:7,form:12,comment:12'), 'site and comment forms');
 
-	foreach (array('', null, array('cart'), 'login', 'cart,login', 'cart,', ' cart', "cart\n", 'form', 'form:', 'form:0', 'form:012', 'form:x', 'form:12:3', 'form:12345678901', 'cart:12', implode(',', array_fill(0, 11, 'cart'))) as $raw) {
+	foreach (array('', null, array('cart'), 'login', 'cart,login', 'cart,', ' cart', "cart\n", 'form', 'form:', 'form:0', 'form:012', 'form:x', 'form:12:3', 'form:12345678901', 'cart:12', 'comment', 'comment:0', implode(',', array_fill(0, 11, 'cart'))) as $raw) {
 		pg_assert_same(null, pg_form_values_asked($raw), json_encode($raw));
 	}
 }
@@ -453,7 +462,8 @@ function test_page_cache_forms_site_form_mark()
 
 	pg_assert_contains("(\$cf_payment['kind'] === '' && !\$cf_staff) ? pg_form_values_mark('form:' . \$form_page_id) : ''", $render);
 	pg_assert_contains('$cf_enctype . $cf_values . \'>\'', $render, 'nothing is added where there is no mark');
-	pg_assert_contains("(!\$signed_in && pg_page_cache_forms_on())", pg_test_function_source('pg_form_values_mark'));
+	pg_assert_contains('return pg_form_values_for_visitor() ?', pg_test_function_source('pg_form_values_mark'));
+	pg_assert_contains("!(defined('USER_LOGGED_IN') && USER_LOGGED_IN) && pg_page_cache_forms_on()", pg_test_function_source('pg_form_values_for_visitor'));
 }
 
 // The time that counts is the moment the values are given, however old the
@@ -570,7 +580,8 @@ function test_page_cache_forms_question_leaves_the_copy()
 	pg_assert_same(2, substr_count($taken, '<input type="hidden" name="captcha_validation" value="" autocomplete="off">'));
 	pg_assert_same(2, substr_count($taken, '<span class="pg-captcha-place">The question appears when you start filling in the form.</span>'));
 	pg_assert_same(2, preg_match_all('~<noscript>.*?The question comes after you press the button\.</noscript>~', $taken));
-	pg_assert_same(2, preg_match_all('~<input readonly autocomplete="off" type="number"[^>]* name="captcha_submitted_answer"~', $taken), 'a box that takes a touch');
+	pg_assert_same(2, preg_match_all('~<input autocomplete="off" type="number"[^>]* name="captcha_submitted_answer"[^>]* data-pg-required[\s>]~', $taken), 'the form goes without an answer');
+	pg_assert_same(0, preg_match('~\s(?:required|readonly|disabled)[\s=>]~', $taken), 'and the box looks as drawn');
 	pg_assert_same(array(), $page['reasons'], 'the page may be kept');
 	pg_assert_same(true, $page['anonymous']);
 
@@ -678,4 +689,117 @@ function test_page_cache_forms_question_without_scripts()
 
 	pg_assert_same(array('One more step: answer the question and press the button again.'), $said(array()));
 	pg_assert_same(array('One more step: choose your file again, answer the question and press the button again.'), $said(array('9' => array('name' => 'cv.pdf'))));
+}
+
+// ── The classic pages and the comment form ─────────────────────────────────
+
+// A comment form needs the token and the question, no drawn time and no key.
+function test_page_cache_forms_comment_form()
+{
+	$page = page_cache_forms_question_page(array('forms' => array('12' => 'comment')));
+
+	pg_assert_same(0, preg_match('/What is \d|[0-9a-f]{32}/', $page['taken']), 'no question, no key, no token');
+	pg_assert_same(array(array(), true), array($page['reasons'], $page['anonymous']));
+
+	$reply = json_decode(page_cache_forms_run(page_cache_forms_request(array(), array('captcha' => true,
+		'post' => array('forms' => 'comment:12', 'captcha' => array('comment:12' => '')))))['body'], true);
+	pg_assert_same(array('captcha'), array_keys($reply['forms']['comment:12']));
+	pg_assert_same(array(), pg_form_values_given('comment:12', 1000));
+}
+
+// A custom layout writes the question where it likes: as text it is found.
+function test_page_cache_forms_question_in_a_layout()
+{
+	$box = '<input class="form-control" type="number" name="captcha_submitted_answer" id="captcha_submitted_answer">';
+	$page = page_cache_forms_question_page(array('forms' => array('12' => array('layout' => '<label for="captcha_submitted_answer">QUESTION*</label>' . $box))));
+
+	pg_assert_same(1, preg_match('/What is \d \+ \d \?\*/', $page['drawn']));
+	pg_assert_same(0, preg_match('/What is \d|[0-9a-f]{32}/', $page['taken']), 'no question, no key, no token');
+	pg_assert_same(array(), $page['reasons']);
+	pg_assert_contains('<span data-pg-captcha><span class="pg-captcha-place">', $page['taken']);
+	pg_assert_same(1, preg_match('~<input autocomplete="off"[^>]* name="captcha_submitted_answer"[^>]* data-pg-required[\s>]~', $page['taken']));
+	pg_assert_same(1, substr_count($page['taken'], 'data-pg-captcha-changed="'));
+
+	// The classic sample site's own layout asks in the box.
+	$page = page_cache_forms_question_page(array('forms' => array('12' => array('layout' => '<input type="number" name="captcha_submitted_answer" placeholder="QUESTION">'))));
+	pg_assert_same(array(0, array()), array(preg_match('/What is \d|[0-9a-f]{32}/', $page['taken']), $page['reasons']));
+	pg_assert_contains(' data-pg-captcha type="number" name="captcha_submitted_answer" placeholder="The question appears when you start filling in the form."', $page['taken']);
+
+	foreach (array(
+		'in an attribute of something else' => '<div title="QUESTION">' . $box . '</div>',
+		'in the box and beside it' => '<p>QUESTION</p><input type="number" name="captcha_submitted_answer" placeholder="QUESTION">',
+		'twice' => '<p>QUESTION</p><label>QUESTION</label>' . $box,
+		'no box' => '<p>QUESTION</p>',
+		'not at all' => $box,
+	) as $label => $layout) {
+		$page = page_cache_forms_question_page(array('forms' => array('12' => array('layout' => $layout))));
+		pg_assert_same(array(array('captcha'), $page['drawn']), array($page['reasons'], $page['taken']), $label);
+	}
+}
+
+// The classic comment form prints errors and no notices: the line is one.
+function test_page_cache_forms_comment_without_scripts()
+{
+	$post = array('page_id' => '12', 'send_to' => '/product?x=1', 'message' => 'Good', 'captcha_validation' => '');
+	$answer = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'comment')));
+
+	pg_assert_same('https://www.example.com/product?x=1#software_add_comment', $answer['location']);
+	pg_assert_same(array('add_comment' => array('One more step: answer the question and press the button again.', false, 'Good')), $answer['errors']);
+
+	$bare = page_cache_forms_run(page_cache_forms_kept_post($post, array('door' => 'comment', 'cookies' => array())));
+	pg_assert_same('https://www.example.com/product?x=1&pg_again=1#software_add_comment', $bare['location'], 'without cookies');
+
+	$question = page_cache_forms_run(page_cache_forms_kept_post(array('kind' => 'question', 'captcha_validation' => 'x') + $post,
+		array('door' => 'comment', 'files' => array('file' => array('name' => 'a.jpg')))));
+	pg_assert_same(array('add_question' => array('One more step: choose your file again, then press the button again.', false, 'Good')), $question['errors']);
+	pg_assert_contains('#software_add_question', $question['location']);
+
+	$cross = page_cache_forms_kept_post($post, array('door' => 'comment'));
+	$cross['server']['HTTP_SEC_FETCH_SITE'] = 'cross-site';
+	pg_assert_same(array('', array()), array(page_cache_forms_run($cross)['location'], page_cache_forms_run($cross)['errors']), 'another site');
+	pg_assert_same('', page_cache_forms_run(page_cache_forms_kept_post(array('page_id' => array('12')) + $post, array('door' => 'comment')))['location'], 'a page that is a list');
+}
+
+function test_page_cache_forms_comment_order()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/add_comment.php');
+	$again = strpos($source, 'pg_form_values_again_comment($_POST, $_FILES)');
+
+	pg_assert_true(($again !== false) && ($again < strpos($source, "\nvalidate_token_field();")));
+}
+
+// The classic shop's links lose the line of the visitor's own list.
+function test_page_cache_forms_classic_catalog_back()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
+
+	foreach (array(
+		'<a class="x" href="/shop/pen?previous_url_id=pg-back">' => '<a class="x" href="/shop/pen" data-pg-catalog-link>',
+		'<a href="/shop?1_query=pen&previous_url_id=pg-back">' => '<a href="/shop?1_query=pen" data-pg-catalog-link>',
+		'<a href="/shop?a=1&amp;previous_url_id=pg-back&amp;b=2">' => '<a href="/shop?a=1&amp;b=2" data-pg-catalog-link>',
+		'<a href="/shop?previous_url_id=pg-back&amp;b=2">' => '<a href="/shop?b=2" data-pg-catalog-link>',
+		'<a href="#pg-catalog-back" class="back_button">' => '<a href="" hidden data-pg-catalog-back class="back_button">',
+		'<a href="/shop/pen?previous_url_id=3">' => '<a href="/shop/pen?previous_url_id=3">',
+		'<a href="/a"><img src="/b">' => '<a href="/a"><img src="/b">',
+	) as $drawn => $plain) {
+		pg_assert_same($plain, pg_catalog_back_plain($drawn));
+	}
+
+	// The tests' process has the setting off: drawn as ever.
+	pg_assert_same('<p>x</p>', pg_catalog_back_drawn('<p>x</p>'));
+}
+
+// A form a page only draws leaves the session as the page found it; one that
+// was sent, or stood there before, stays.
+function test_page_cache_forms_drawn_form_leaves_no_trace()
+{
+	foreach (array(
+		'drawn' => array('GET', array(), null),
+		'one was there' => array('GET', array('liveforms' => array('other' => array(array('x' => array('value' => '1'))))), array('other' => array(array('x' => array('value' => '1'))))),
+		'its own empty entry was there' => array('GET', array('liveforms' => array('catalog' => array())), array('catalog' => array())),
+		'after a post' => array('POST', array(), array('catalog' => array())),
+	) as $label => $case) {
+		$answer = page_cache_forms_run(array('door' => 'drawn', 'server' => array('REQUEST_METHOD' => $case[0]), 'session' => array('software' => array('token' => 't') + $case[1])));
+		pg_assert_same($case[2], $answer['forms'], $label);
+	}
 }
