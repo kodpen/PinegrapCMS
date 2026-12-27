@@ -213,50 +213,6 @@ function ws_bulk_search_told($kinds)
 }
 
 /**
- * Is this the empty value of a field? Pure.
- *
- * @param mixed $value as ws_change_value() gives it
- * @return bool
- */
-function ws_bulk_value_empty($value)
-{
-    return ($value === '') || ($value === array());
-}
-
-/**
- * Why a record cannot stand without what a change empties, or '': a field a
- * new record of its kind needs, of a contact the last of those that say who
- * it is (ws_change_create_check()).
- *
- * @param string $type
- * @param array  $record
- * @param array  $values field => value
- * @return string
- */
-function ws_bulk_bare_refusal($type, $record, $values)
-{
-    $kind = ws_change_types()[$type];
-    $required = (array) ($kind['required'] ?? array());
-    $emptied = array_intersect($required, array_keys(array_filter($values, 'ws_bulk_value_empty')));
-
-    if (!$emptied) {
-        return '';
-    }
-
-    if ($type !== 'contact') {
-        return lang(array('string' => '{var:1} is required', 'vars' => array($kind['fields'][reset($emptied)][2])));
-    }
-
-    foreach ($required as $name) {
-        if (trim((string) ($values[$name] ?? ws_change_current_value($kind['fields'][$name], $record))) !== '') {
-            return '';
-        }
-    }
-
-    return pg_contact_identity_message();
-}
-
-/**
  * Why a bulk change may not empty its field, or '': the first records it
  * would empty all refuse to lose it (the kind's own rule, not one record's).
  *
@@ -267,7 +223,7 @@ function ws_bulk_bare_refusal($type, $record, $values)
  */
 function ws_bulk_empty_refusal($asker, $spec, $ids)
 {
-    $empties = array_filter(($spec['operation'] === 'values') ? $spec['values'] : array($spec['value']), 'ws_bulk_value_empty');
+    $empties = array_filter(($spec['operation'] === 'values') ? $spec['values'] : array($spec['value']), 'ws_change_value_empty');
 
     if (!in_array($spec['operation'], array('set', 'values'), true) || !$empties) {
         return '';
@@ -283,13 +239,12 @@ function ws_bulk_empty_refusal($asker, $spec, $ids)
     foreach (($spec['operation'] === 'values') ? array_intersect($ids, array_keys($empties)) : $ids as $id) {
         $record = ws_change_record($spec['type'], $id);
 
-        if (($record === null) || ws_bulk_value_empty(ws_change_current_value($field, $record)) || !ws_change_allowed($asker, $spec['type'], (int) $id)) {
+        if (($record === null) || ws_change_value_empty(ws_change_current_value($field, $record)) || !ws_change_allowed($asker, $spec['type'], (int) $id)) {
             continue;
         }
 
         $values = array($spec['field'] => ($spec['operation'] === 'values') ? $spec['values'][$id] : $spec['value']);
-        $refusal = ws_bulk_bare_refusal($spec['type'], $record, $values);
-        $refusal = ($refusal !== '') ? $refusal : ws_change_check($asker, $spec['type'], 'update', $record, $values);
+        $refusal = ws_change_check($asker, $spec['type'], 'update', $record, $values);
 
         // One that may lose it: the others are told apart as it is applied.
         if (($refusal === '') || (--$most <= 0)) {
@@ -298,6 +253,47 @@ function ws_bulk_empty_refusal($asker, $spec, $ids)
     }
 
     return $refusal;
+}
+
+/**
+ * How many filled fields a bulk change empties among the records it reaches,
+ * for the question before it is applied: it has no Undo.
+ *
+ * @param array $spec checked by ws_bulk_input()
+ * @param int[] $ids  the records it reaches
+ * @return int
+ */
+function ws_bulk_empties($spec, $ids)
+{
+    $type = ws_change_types()[$spec['type']];
+    $field = $type['fields'][$spec['field']] ?? null;
+
+    if (!$field || ($field[0] === 'enum') || !in_array($spec['operation'], array('set', 'values'), true)) {
+        return 0;
+    }
+
+    if ($spec['operation'] === 'values') {
+        $ids = array_intersect($ids, array_keys(array_filter($spec['values'], 'ws_change_value_empty')));
+    } elseif (!ws_change_value_empty($spec['value'])) {
+        return 0;
+    }
+
+    if (!$ids) {
+        return 0;
+    }
+
+    // A column of the record's own table is counted in one query; the zero
+    // date is an empty one. A file's words, a barcode are read by record.
+    if (waf_table_has_column($type['table'], $field[3])) {
+        return (int) db_value("SELECT COUNT(*) FROM " . $type['table'] . " WHERE " . ($type['key'] ?? 'id') . " IN (" . implode(',', array_map('intval', $ids)) . ")
+            AND CAST(" . $field[3] . " AS CHAR) NOT IN ('', '0000-00-00')");
+    }
+
+    return count(array_filter($ids, function ($id) use ($spec, $field) {
+        $record = ws_change_record($spec['type'], $id);
+
+        return ($record !== null) && !ws_change_value_empty(ws_change_current_value($field, $record));
+    }));
 }
 
 /**

@@ -867,6 +867,8 @@ function ws_talk_change_card($change, $icon)
             'vars'   => (int) ($bulk['total'] ?? 0),
             'suffix' => ((int) ($bulk['total'] ?? 0) === 1) ? '' : 's',
         ));
+        // What it empties for good is said first.
+        $confirm = trim((string) ($bulk['empties'] ?? '') . ' ' . $confirm);
     }
 
     return array(
