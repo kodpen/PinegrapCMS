@@ -311,7 +311,7 @@ function test_api_orders_list_describes_the_delivery_addresses()
 	require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
 	$route = api_orders_list_test_route();
 	pg_assert_contains('delivery_addresses is listed only when it is named', $route['fields_told']);
-	pg_assert_contains('delivery_addresses', $route['description']);
+	pg_assert_contains('delivery_addresses', $route['details'], 'not in the description, which the MCP tool gives and which has no fields');
 	pg_assert_contains('$route[\'fields_told\']', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/openapi.php'));
 	pg_assert_same(array('id', 'line_1', 'line_2', 'district', 'city', 'state', 'zip', 'country'), array_keys(api_order_schema()['delivery_addresses'][0]));
 }
