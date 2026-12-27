@@ -59,14 +59,15 @@ function pg_catalog_back_url()
 
 /**
  * The drawn catalog or product page with plain links and a hidden button, and
- * its script; anything drawn the other way comes back as it is.
+ * its script; nothing drawn (the shop is off), or drawn the other way, comes
+ * back as it is.
  *
  * @param string $html
  * @return string
  */
 function pg_catalog_back_drawn($html)
 {
-    return pg_form_values_for_visitor() ? pg_catalog_back_plain((string) $html) . pg_catalog_back_script() : $html;
+    return (((string) $html !== '') && pg_form_values_for_visitor()) ? pg_catalog_back_plain((string) $html) . pg_catalog_back_script() : $html;
 }
 
 /**

@@ -21,13 +21,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php');
 
 function get_catalog($properties) {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
-
     // Nothing of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
         return '';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];

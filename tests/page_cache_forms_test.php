@@ -787,6 +787,7 @@ function test_page_cache_forms_classic_catalog_back()
 
 	// The tests' process has the setting off: drawn as ever.
 	pg_assert_same('<p>x</p>', pg_catalog_back_drawn('<p>x</p>'));
+	pg_assert_contains("((string) \$html !== '') && pg_form_values_for_visitor()", pg_test_function_source('pg_catalog_back_drawn'), 'a shop that is off draws no script either');
 }
 
 // A form a page only draws leaves the session as the page found it; one that
