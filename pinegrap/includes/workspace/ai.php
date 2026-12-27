@@ -4269,7 +4269,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     $errors = array();
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'paid', 'credit'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit'), true)) {
         $action = 'update';
     }
 
@@ -4411,7 +4411,7 @@ function ws_ai_propose_change($row, &$state, $args)
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
         $unknown = false;
         // An action with fields of its own takes no field of another action.
-        $own = in_array($action, array('ship', 'reply', 'contact'), true) ? ws_change_fields_for($types[$type], $action) : null;
+        $own = in_array($action, array('ship', 'reply', 'contact', 'payment'), true) ? ws_change_fields_for($types[$type], $action) : null;
 
         foreach ($values as $name => $value) {
             $kind = (($name === '') || (($own !== null) && !isset($own[$name]))) ? null : ws_change_field($types[$type], $name);
@@ -5410,7 +5410,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         // A draft, and what is done with it.
         if ($key === 'erp_invoice') {
-            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. For an order use the order\'s own invoice';
+            $line .= '. A new one is a sales invoice draft: account_id and lines, given as for a sales quote. issue gives a draft its number, edocument sends it to the e-document provider (both no field), email mails it to the account\'s own address (subject and message when asked for, else the shop\'s text). Asked for together they are one chain, each on step:1; none of the three can be taken back. payment records money received: amount in minor units, cash_account_id (the till or bank account, asked of the person, never chosen), and when said doc_date, payment_method (cash, transfer, card, cheque, other), exchange_rate, description. For an order use the order\'s own invoice, and Mark as paid on its screen';
         }
 
         // Marked as shipped: View Order's button, with its own fields.
@@ -6753,7 +6753,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'paid', 'credit', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'issue', 'accept', 'reject', 'reopen', 'email', 'payment', 'paid', 'credit', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),

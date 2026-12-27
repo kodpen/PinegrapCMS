@@ -44,10 +44,10 @@ function test_workspace_change_erp_invoice_is_a_persons_press()
 	$types = pg_test_ws_change_types();
 	$kind = $types['erp_invoice'];
 
-	pg_assert_same(array('create', 'issue', 'edocument', 'email'), $kind['actions']);
+	pg_assert_same(array('create', 'issue', 'edocument', 'email', 'payment'), $kind['actions']);
 
-	foreach (array('issue', 'edocument', 'email') as $action) {
-		pg_assert_true(ws_change_document_is('erp_invoice', $action), $action . ' has no way back');
+	foreach (array('issue', 'edocument', 'email', 'payment') as $action) {
+		pg_assert_true(ws_change_document_is('erp_invoice', $action), $action . ' is a person\'s press');
 		pg_assert_same(3, ws_change_tier('erp_invoice', $action, array(), $types), $action . ' is tier 3');
 	}
 
@@ -209,11 +209,11 @@ function test_workspace_change_erp_invoice_tells_the_truth_about_undoing()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 	$lasting = array();
 
-	foreach (array('create', 'issue', 'edocument', 'email') as $action) {
+	foreach (array('create', 'issue', 'edocument', 'email', 'payment') as $action) {
 		$lasting[$action] = ws_change_no_way_back(array('record_type' => 'erp_invoice', 'action' => $action, 'fields' => '[]'), pg_test_ws_change_types());
 	}
 
-	pg_assert_same(array('create' => false, 'issue' => true, 'edocument' => true, 'email' => true), $lasting);
+	pg_assert_same(array('create' => false, 'issue' => true, 'edocument' => true, 'email' => true, 'payment' => false), $lasting);
 }
 
 // A press runs in a request that has not opened the invoice's screen.

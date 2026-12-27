@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Runs a scene over one invoice for tests/workspace_change_erp_invoice_test.php
- * and prints what it returns as JSON: the real change_erp_invoice.php and the
- * real erp_invoice_issue(), draft digest and line amounts of the ERP, over a
+ * and tests/workspace_change_erp_payment_test.php and prints what it returns as JSON: the real change_erp_invoice.php and the
+ * real erp_invoice_issue(), draft digest, line amounts and erp_post_receipt()
+ * of the ERP, over a
  * row kept in memory, with the ERP's other readers and writers noted down. A
  * process of its own, as the test runner has the real ones.
  *
@@ -40,7 +41,8 @@ require_once(__DIR__ . '/function_text.php');
 class db { public static $con = null; }
 
 $invoice = array('id' => 4, 'status' => 'draft', 'direction' => 'sales', 'doc_type' => 'invoice', 'account_id' => 1, 'issue_date' => '2026-12-01', 'due_date' => '2026-12-31',
-	'currency' => 'USD', 'exchange_rate' => 1, 'full_number' => '', 'edoc_status' => 'none', 'edoc_provider' => '', 'notes' => '');
+	'currency' => 'USD', 'exchange_rate' => 1, 'full_number' => '', 'edoc_status' => 'none', 'edoc_provider' => '', 'notes' => '', 'order_id' => 0,
+	'exchange_rate_date' => '2026-12-01', 'exchange_rate_source' => 'base', 'grand_total' => 15291, 'grand_total_base' => 15291, 'paid_total' => 0);
 $lines = array(
 	array('product_id' => 0, 'description' => 'Consulting', 'quantity' => 3, 'unit_price' => 3333, 'discount_rate' => 7, 'tax_rate' => 18),
 	array('product_id' => 0, 'description' => 'Cloth', 'quantity' => 2, 'unit_price' => 1999, 'discount_rate' => 0, 'tax_rate' => 8),
@@ -49,6 +51,12 @@ $account = array('id' => 1, 'status' => 'active', 'kind' => 'customer', 'email' 
 $mails = array();
 $site = array('provider' => '', 'auto' => false, 'credit' => '', 'lock' => '', 'series' => 'ABC', 'missing' => array(), 'send' => '');
 $did = array();
+$tills = array(
+	array('id' => 2, 'name' => 'Till', 'currency' => 'USD', 'kind' => 'cash', 'is_active' => 1),
+	array('id' => 3, 'name' => 'Bank', 'currency' => 'USD', 'kind' => 'bank', 'is_active' => 1),
+	array('id' => 5, 'name' => 'Euro bank', 'currency' => 'EUR', 'kind' => 'bank', 'is_active' => 1),
+);
+$rates = array();
 
 function lang($text)
 {
@@ -68,15 +76,34 @@ function db_item($sql)
 		$then();
 	}
 
+	if (preg_match("/FROM erp_cash_accounts WHERE id = '(\d+)'/", $sql, $m)) {
+		return array_column($GLOBALS['tills'], null, 'id')[$m[1]] ?? null;
+	}
+
+	if (strpos($sql, 'FROM erp_accounts') !== false) {
+		return $GLOBALS['account'];
+	}
+
 	return (strpos($sql, 'FROM erp_invoices') !== false) ? $GLOBALS['invoice'] : null;
 }
-function db_items($sql) { return (strpos($sql, 'FROM erp_invoice_items') !== false) ? $GLOBALS['lines'] : array(); }
+function db_items($sql)
+{
+	if (strpos($sql, 'FROM erp_cash_accounts') !== false) {
+		return $GLOBALS['tills'];
+	}
+
+	return (strpos($sql, 'FROM erp_invoice_items') !== false) ? $GLOBALS['lines'] : array();
+}
 function db_value($sql)
 {
 	if (strpos($sql, '_LOCK(') !== false) {
 		did(strtok(substr($sql, 7), '('));
 
 		return empty($GLOBALS['site']['mail_locked']) ? 1 : 0;
+	}
+
+	if (preg_match('/^SELECT (\w+) FROM erp_cash_accounts/', $sql, $m)) {
+		return db_item($sql)[$m[1]] ?? null;
 	}
 
 	return preg_match('/^SELECT (\w+) FROM erp_invoices/', $sql, $m) ? $GLOBALS['invoice'][$m[1]] : '';
@@ -110,7 +137,46 @@ function erp_tax2_name() { return 'Second tax'; }
 function erp_lock_refusal($date) { return $GLOBALS['site']['lock']; }
 function erp_invoice_series($direction) { return $GLOBALS['site']['series']; }
 function erp_base_currency() { return 'USD'; }
-function erp_fx_currency_allowed($currency) { return $currency === 'USD'; }
+function erp_fx_enabled() { return !empty($GLOBALS['site']['fx']); }
+function erp_fx_currency_allowed($currency) { return ($currency === 'USD') || (($currency === 'EUR') && erp_fx_enabled()); }
+function erp_fx_rate_for($currency, $date) { return $GLOBALS['rates'][$date] ?? false; }
+function erp_fx_auto_diff() { return false; }
+function prepare_form_data_for_output($text, $type) { return $text; }
+
+// The receipt's own writers: the movement is noted, the invoice falls by what
+// is allocated.
+function erp_receipt_number_prepare($date) { }
+function erp_receipt_number_take($kind, $date) { return array(); }
+function erp_lock_rows($table, $ids) { return true; }
+function erp_query($sql) { return true; }
+function erp_overdue_column_exists($table, $column) { return true; }
+function erp_held_deposit_post_refusal($data) { return ''; }
+function erp_till_future_date_refusal($date) { return ($date > '2026-12-31') ? 'A day to come.' : ''; }
+function erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, $rate) { return (int) round($amount * $rate); }
+function erp_home_allocation_read($invoice_id, $amount, $rate, $ledger_id) { return array('base' => (int) round($amount * $rate)); }
+function erp_invoice_returned_total($id) { return 0; }
+function erp_cash_post($data)
+{
+	did($data['direction'] . ' ' . $data['amount'] . ' ' . $data['currency'] . ' till ' . $data['cash_account_id'] . ' ' . $data['payment_method'] . ' ' . $data['doc_date']
+		. ' at ' . $data['exchange_rate'] . ' ' . $data['exchange_rate_source'] . ' ' . $data['exchange_rate_date'] . ' = ' . $data['amount_base'] . ': ' . $data['description']);
+
+	return 71;
+}
+function erp_account_post($data) { return 72; }
+function erp_settle($data)
+{
+	did('settled ' . $data['amount']);
+	$GLOBALS['invoice']['paid_total'] += $data['amount'];
+	$GLOBALS['invoice']['status'] = ($GLOBALS['invoice']['paid_total'] >= $GLOBALS['invoice']['grand_total']) ? 'paid' : 'issued';
+
+	return true;
+}
+function erp_cash_rounding_post($movement, $cash_id, $exact) { did('rounded ' . $exact); return true; }
+function pg_cash_rounding($amount, $currency) { return empty($GLOBALS['site']['rounds']) ? $amount : ((int) round($amount / 5)) * 5; }
+function erp_store_credit_catch_up($order_id, $invoice_id, $user_id) { return true; }
+function erp_cash_refresh_balance($id) { return true; }
+function erp_account_refresh_balance($id) { return true; }
+function erp_event_receipt($id, $event, $invoice_id) { did($event); }
 function erp_zero_price_refusal($lines, $currency, $direction) { return in_array(0, array_column($lines, 'unit_price'), true) ? 'A line at 0?' : ''; }
 function erp_credit_refusal($account, $amount) { return $GLOBALS['site']['credit']; }
 function erp_mail_ready() { return true; }
@@ -150,6 +216,11 @@ function erp_mail_invoice_send($id, $to, $subject, $message, $user_id)
 // without the files they load.
 pg_test_functions_define(array(
 	'includes/workspace/change_erp_invoice.php' => array_keys(pg_test_functions_of_file('includes/workspace/change_erp_invoice.php')),
+	'includes/workspace/change_erp_payment.php' => array_keys(pg_test_functions_of_file('includes/workspace/change_erp_payment.php')),
+	'includes/erp/cash.php'                     => array('erp_post_receipt', 'erp_receipt_tills_offered', 'erp_till_usual_method', 'erp_till_option_label'),
+	'includes/erp/cash_rounding.php'            => array('erp_cash_rounding_exact'),
+	'includes/erp/settlement.php'               => array('erp_invoice_open_amount'),
+	'includes/erp/fx.php'                       => array('erp_fx_money_currency'),
 	'includes/erp/invoice_manual.php'           => array('erp_invoice_issue', 'erp_invoice_draft_digest'),
 	'includes/erp/products.php'                 => array(),
 	'includes/erp/on_behalf.php'                => array(),
@@ -182,7 +253,7 @@ function press($card)
 	}
 
 	$record['seen'] = array_column($card['fields'], 'seen', 'name');
-	$done = ws_change_write_erp_invoice(array('id' => 9), $card['action'], $record, array_column($card['fields'], 'to', 'name'));
+	$done = ws_change_write_erp_invoice(array('id' => 9, 'erp_cash' => empty($GLOBALS['site']['no_cash'])), $card['action'], $record, array_column($card['fields'], 'to', 'name'));
 
 	return $done['ok'] ? $done['told'] : $done['error'];
 }
