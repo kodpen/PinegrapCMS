@@ -131,8 +131,10 @@ function pg_withdrawal_list_rows(array $records)
 
     $names = pg_withdrawal_line_names(array_keys(array_replace(array(), ...array_values($pieces))));
 
+    $dues = pg_withdrawals_money_due($records);
+
     foreach ($records as $row) {
-        $rows[] = array('id' => (int) $row['id'], 'cells' => pg_withdrawal_list_cells($row, $pieces[(int) $row['id']] ?? array(), $names, date('Y-m-d')));
+        $rows[] = array('id' => (int) $row['id'], 'cells' => pg_withdrawal_list_cells($row, $pieces[(int) $row['id']] ?? array(), $names, date('Y-m-d'), $dues[(int) $row['id']]));
     }
 
     return $rows;
@@ -145,14 +147,15 @@ function pg_withdrawal_list_rows(array $records)
  * @param array  $lines order line id => pieces
  * @param array  $names pg_withdrawal_line_names()
  * @param string $today Y-m-d
+ * @param array  $due   pg_withdrawals_money_due() of the statement
  * @return array column key => pg_list_cell()
  */
-function pg_withdrawal_list_cells(array $row, array $lines, array $names, $today)
+function pg_withdrawal_list_cells(array $row, array $lines, array $names, $today, array $due)
 {
     $id = (int) $row['id'];
     $status = (string) $row['status'];
-    $due = pg_withdrawal_money_due($row['submitted_at']);
-    $waits = ($status === 'received');
+    // One nobody answered is late too, though the money may wait.
+    $late = ($due['day'] !== '') && (strcmp($today, $due['day']) > 0) && (($status === 'received') || !$due['waits']);
     $email = pg_privacy_shown_address($row['email'], 'words');
 
     return array(
@@ -162,7 +165,8 @@ function pg_withdrawal_list_cells(array $row, array $lines, array $names, $today
         'lines' => pg_list_cell(h(((int) $row['whole'] === 1) ? lang('The whole order') : lang(array('string' => '{var:1} item(s)', 'vars' => array(array_sum($lines)))))
             . '<div class="small fg-secondary text-wrap">' . h(implode(', ', pg_withdrawal_lines_text($lines, $names))) . '</div>'),
         'status' => pg_list_cell(pg_withdrawal_status_pill($status)
-            . ($waits ? '<div class="small text-wrap ' . ((strcmp($today, $due) > 0) ? 'fg-danger' : 'fg-secondary') . '">' . h(lang(array('string' => 'Money due by {var:1}', 'vars' => array(pg_return_day_text($due))))) . '</div>' : '')
+            . (($due['day'] !== '') ? '<div class="small text-wrap ' . ($late ? 'fg-danger' : 'fg-secondary') . '">' . h(lang(array('string' => 'Money due by {var:1}', 'vars' => array(pg_return_day_text($due['day']))))) . '</div>' : '')
+            . ((($due['day'] !== '') && $due['waits'] && ($status !== 'received')) ? '<div class="small fg-secondary text-wrap">' . h(lang('May wait for the goods')) . '</div>' : '')
             . (((int) $row['receipt_sent_at'] === 0) ? '<div class="small fg-secondary text-wrap">' . h(lang('Receipt not sent yet')) . '</div>' : '')),
     );
 }

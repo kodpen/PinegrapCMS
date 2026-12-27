@@ -83,6 +83,9 @@ function pg_calendar_event_date_remove($event_id, $number, $notify = false)
         db_q("INSERT INTO calendar_event_exceptions (calendar_event_id, recurrence_number) VALUES (?, ?)",
             array((string) (int) $event_id, (string) (int) $number)) or output_error('Query failed.');
 
+        // The calendar's link removes a date with GET, which marks nothing.
+        pg_page_cache_mark_dirty();
+
         pg_calendar_event_messages_follow($event_id, $waiting_messages);
 
         return array('state' => 'removed') + $answer;

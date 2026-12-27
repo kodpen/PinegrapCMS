@@ -31,6 +31,15 @@ function api_webhook_event_payloads() {
 
 	$order_sample = array('id' => 1042, 'order_number' => '100318');
 
+	// pg_order_follow_event_fields()
+	$follows = array(
+		'follows_kind'         => array('string', 'Empty for a sale of its own; exchange for the order a return was exchanged for; resend_broken, resend_lost, resend_wrong or resend_other for goods sent again.'),
+		'follows_order_id'     => array('integer?', 'The order it follows, null for a sale of its own.'),
+		'follows_order_number' => array('string?', 'That order\'s number, null for none.')
+	);
+
+	$follows_sample = array('follows_kind' => '', 'follows_order_id' => null, 'follows_order_number' => null);
+
 	// pg_order_tax()
 	$tax = array(
 		'tax_number' => array('string', 'The tax number the order goes by: its own, else its contact\'s; empty for none.'),
@@ -63,7 +72,9 @@ function api_webhook_event_payloads() {
 		'source'     => array('string', 'Who recorded the request: account (the customer in My Account), panel or api.'),
 		'reason'     => array('string', 'The reason\'s key, such as damaged or wrong_item.'),
 		'without_goods' => array('boolean', 'True when the shop does not want the goods back: nothing is sent, and the refund follows without them.'),
-		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back.')
+		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said; exchange_product_id is the size or colour the customer wants instead, null for money back.'),
+		'exchange_order_id'     => array('integer?', 'The order the return was exchanged for, null for none.'),
+		'exchange_order_number' => array('string?', 'That order\'s number, null for none.')
 	);
 
 	$shipment_problem = $order + array(
@@ -82,7 +93,7 @@ function api_webhook_event_payloads() {
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
-		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)));
+		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2), 'exchange_product_id' => null)), 'exchange_order_id' => null, 'exchange_order_number' => null);
 	};
 
 	$withdrawal = $order + array(
@@ -282,16 +293,16 @@ function api_webhook_event_payloads() {
 		'order.created' => array(
 			'fields' => $order + array(
 				'notes' => array('string', 'What the buyer wrote with the order, plain text with its line breaks, at most 1,000 characters; empty for nothing.')
-			) + $tax,
-			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.') + $tax_sample
+			) + $tax + $follows,
+			'sample' => $order_sample + array('notes' => 'Please leave it with the neighbour.') + $tax_sample + $follows_sample
 		),
 
 		'order.status_changed' => array(
 			'fields' => $order + array(
 				'status'   => array('string', 'The status now: complete or exported (a cancellation is announced as order.cancelled).'),
 				'previous' => array('string', 'The status before: complete, exported or cancelled (the order was restored).')
-			),
-			'sample' => $order_sample + array('status' => 'exported', 'previous' => 'complete')
+			) + $follows,
+			'sample' => $order_sample + array('status' => 'exported', 'previous' => 'complete') + $follows_sample
 		),
 
 		'order.shipped' => array(
@@ -299,16 +310,16 @@ function api_webhook_event_payloads() {
 				'ship_to_id'       => array('integer', 'The shipping address that gained a tracking number.'),
 				'tracking_numbers' => array('string[]', 'The address\'s tracking numbers; from a marketplace import only the one announced.'),
 				'ship_date'        => array('string?', 'The ship date (YYYY-MM-DD), null when none was entered.')
-			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample('created', null)
+			) + $parcels + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'tracking_numbers' => array('7350012345'), 'ship_date' => '2026-11-17') + $parcel_sample('created', null) + $follows_sample
 		),
 
 		'order.delivered' => array(
 			'fields' => $order + array(
 				'ship_to_id'    => array('integer', 'The shipping address that was delivered.'),
 				'delivery_date' => array('string', 'The day the goods arrived (YYYY-MM-DD).')
-			) + $parcels,
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample('delivered', '2026-11-19T11:20:00Z')
+			) + $parcels + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'delivery_date' => '2026-11-19') + $parcel_sample('delivered', '2026-11-19T11:20:00Z') + $follows_sample
 		),
 
 		'order.packed' => array(
@@ -320,8 +331,8 @@ function api_webhook_event_payloads() {
 				'scanned'    => array('integer', 'The units scanned into the box.'),
 				'missing'    => array('object[]', 'The units not scanned, each product_id and units; empty for a packed parcel.'),
 				'ships_later' => array('integer', 'The units of the address that were not in the shop when the parcel was packed and go in another one, 0 for none.')
-			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array(), 'ships_later' => 0)
+			) + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 3, 'missing' => array(), 'ships_later' => 0) + $follows_sample
 		),
 
 		'order.pack_short' => array(
@@ -332,16 +343,16 @@ function api_webhook_event_payloads() {
 				'units'      => array('integer', 'The units the address wants.'),
 				'scanned'    => array('integer', 'The units scanned into the box.'),
 				'missing'    => array('object[]', 'The units not scanned, each product_id and units.')
-			),
-			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 2, 'missing' => array(array('product_id' => 81, 'units' => 1)))
+			) + $follows,
+			'sample' => $order_sample + array('ship_to_id' => 1290, 'wave_id' => 12, 'packer_id' => 4, 'units' => 3, 'scanned' => 2, 'missing' => array(array('product_id' => 81, 'units' => 1))) + $follows_sample
 		),
 
 		'order.cancelled' => array(
 			'fields' => $order + array(
 				'reason'        => array('string', 'The reason given, empty for none.'),
 				'refund_status' => array('string', 'What happened to the payment: empty (nothing to refund), refunded, or manual_required (staff refund it by hand, also after the payment service refused).')
-			),
-			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded')
+			) + $follows,
+			'sample' => $order_sample + array('reason' => 'Customer asked to cancel', 'refund_status' => 'refunded') + $follows_sample
 		),
 
 		'order.return.requested' => array('fields' => $return, 'sample' => $return_sample('requested')),

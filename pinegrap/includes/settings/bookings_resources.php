@@ -80,7 +80,7 @@ $booking_need_row = function ($key, $number, $chosen, $options) use ($booking_jo
                                         <div class="d-flex align-items-start gap-3 mb-3" data-pg-booking-need>
                                             <input type="hidden" name="' . $name . '"' . $booking_joins . ' value="0"/>
                                             <div class="flex-grow-1 min-w-0" id="' . $place . '">
-                                                <select multiple name="' . $name . '"' . $booking_joins . ' class="form-control" aria-label="' . h(lang('One of')) . '" data-placeholder="' . h(lang('One of')) . '" data-pg-feedback-in="' . $place . '" data-pg-booking-resources>' . $options . '</select>
+                                                <select multiple name="' . $name . '"' . $booking_joins . ' class="form-control" aria-label="' . h(lang('One of')) . '" data-placeholder="' . h(lang('One of')) . '" data-pg-feedback-in="' . $place . '" data-pg-booking-resources data-pg-booking-all="' . h(lang('Choose all shown')) . '">' . $options . '</select>
                                             </div>
                                             <button type="button" class="pg-icon-button pg-icon-button-sm mt-1" data-pg-booking-remove-need aria-label="' . h(lang('Remove this need')) . '" title="' . h(lang('Remove this need')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                                         </div>';
@@ -169,7 +169,12 @@ $booking_resource_fields = function ($key, $resource) use ($booking_switch, $boo
                                 <div class="col-12">
                                     <label for="' . $id . '_name" class="form-label">' . lang('Name') . '</label>
                                     <input type="text" name="' . $name . '[name]"' . $booking_joins . ' id="' . $id . '_name" class="form-control" value="' . h($resource['name']) . '" maxlength="100"/>
-                                </div>' . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($resource['enabled']), lang('One that is no longer used is switched off rather than deleted, so its bookings keep it.'), $booking_form)
+                                </div>' . (($key === 'new') ? '
+                                <div class="col-12">
+                                    <label for="' . $id . '_count" class="form-label">' . lang('How many') . '</label>
+                                    <input type="number" name="' . $name . '[count]"' . $booking_joins . ' id="' . $id . '_count" class="form-control" value="1" min="1" max="' . PG_BOOKING_RESOURCES_AT_ONCE . '" step="1" inputmode="numeric" autocomplete="off" aria-describedby="' . $id . '_count_help"/>
+                                    <div class="form-text" id="' . $id . '_count_help">' . lang('Several of a kind are numbered: Desk becomes Desk 1, Desk 2 and on. A number that is in use is passed over.') . '</div>
+                                </div>' : '') . $booking_switch($name . '[enabled]', $id . '_enabled', lang('Can be booked'), !empty($resource['enabled']), lang('One that is no longer used is switched off rather than deleted, so its bookings keep it.'), $booking_form)
         . $booking_switch($name . '[customer_sees]', $id . '_customer_sees', lang('Name it to the customer'), !empty($resource['customer_sees']), lang('Its name stands in the booking messages and on the customer\'s booking page.'), $booking_form)
         . $booking_exceptions_part($name, $rows, lang('Days out of use'), ($key === 'new') ? lang('Days out of use') : lang(array('string' => 'Days out of use of {var:1}', 'vars' => $resource['name'])),
             lang('Without hours it is out of use the whole day; with hours it can be booked only within them. Past days drop off the list.')) . '
@@ -262,6 +267,49 @@ $pg_settings_scripts[] = '
                 if (window.pgFields) {
                     window.pgFields.init(scope);
                 }
+
+                scope.querySelectorAll("select[data-pg-booking-all]").forEach(offerAll);
+            }
+
+            // "Choose all shown", under the search box of a list: what
+            // the search leaves joins the choice, but for a resource that is
+            // switched off or that another need of the service has.
+            function offerAll(select) {
+                var menu = select.pgComboboxMenu;
+
+                if (!menu || menu.querySelector("[data-pg-booking-choose-all]")) {
+                    return;
+                }
+
+                var button = document.createElement("button");
+
+                button.type = "button";
+                button.className = "pg-button pg-button-quiet pg-button-sm flex-shrink-0 my-2";
+                button.setAttribute("data-pg-booking-choose-all", "");
+                button.textContent = select.getAttribute("data-pg-booking-all");
+                menu.insertBefore(button, select.pgComboboxList);
+
+                button.addEventListener("click", function () {
+                    var values = window.pgCombobox.get(select);
+                    var held = [];
+
+                    select.closest("[data-pg-booking-needs]").querySelectorAll("select[data-pg-booking-all]").forEach(function (other) {
+                        held = held.concat((other !== select) ? window.pgCombobox.get(other) : []);
+                    });
+
+                    menu.querySelectorAll(".menu-item").forEach(function (item) {
+                        var value = item.getAttribute("data-bs-value");
+
+                        if ((item.style.display !== "none") && (held.indexOf(value) === -1) && !select.querySelector("option[data-pg-booking-off][value=\\"" + value + "\\"]")) {
+                            values.push(value);
+                        }
+                    });
+
+                    // The list is drawn again with the choice, and its button with it.
+                    window.pgCombobox.set(select, values);
+                    offerAll(select);
+                    select.pgComboboxToggle.focus();
+                });
             }
 
             function wake(drawer) {

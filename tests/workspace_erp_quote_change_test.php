@@ -203,7 +203,7 @@ function test_workspace_erp_quote_kind_in_the_catalogue()
 	$types = pg_test_ws_change_types();
 
 	pg_assert_true(isset($types['erp_quote']), 'erp_quote is a kind of change');
-	pg_assert_same(array('create', 'invoice'), $types['erp_quote']['actions'], 'added, or turned into an invoice draft');
+	pg_assert_same(array('create', 'invoice', 'accept', 'reject', 'reopen', 'email'), $types['erp_quote']['actions'], 'added, turned into an invoice draft, moved or e-mailed');
 	pg_assert_same(array(), ws_change_fields_for($types['erp_quote'], 'invoice'), 'the invoice action takes no field');
 	pg_assert_same('erp', $types['erp_quote']['right'], 'with the ERP right');
 	pg_assert_same('erp_quote', $types['erp_quote']['tag'], 'tagged as a sales quote');
@@ -246,7 +246,7 @@ function test_workspace_erp_quote_is_checked_and_written_by_the_erp()
 	pg_assert_false(stripos($writer, 'INSERT') !== false, 'no row written by hand');
 	pg_assert_false(strpos($writer, 'erp_invoice') !== false, 'never an invoice');
 
-	pg_assert_contains("case 'erp_quote':\n            return (\$action === 'invoice') ? ws_change_erp_quote_invoice_refusal(\$record) : ws_change_erp_quote_refusal(\$values);",
+	pg_assert_contains("case 'erp_quote':\n            return (\$action === 'create') ? ws_change_erp_quote_refusal(\$values) : ws_change_erp_quote_move_refusal(\$action, \$record, (array) \$values);",
 		workspace_erp_quote_change_test_source('ws_change_check'), 'asked at proposal and at apply');
 	pg_assert_contains('ws_change_erp_quote_fill(', workspace_erp_quote_change_test_source('ws_changes_input'), 'laid out when proposed');
 }
@@ -285,10 +285,9 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 
 	pg_assert_contains('erp_quote_invoice_refusal($quote)', $to_invoice, 'the quote screen asks the shared rule');
 
-	$refusal = workspace_erp_quote_change_test_source('ws_change_erp_quote_invoice_refusal');
-
-	pg_assert_contains('erp_quote(', $refusal, 'the quote as erp_quote() reads it');
-	pg_assert_contains('erp_quote_invoice_refusal(', $refusal, 'the shared rule');
+	pg_assert_contains('ws_quote_refusal($action, ws_quote_as_left($record), $values)', workspace_erp_quote_change_test_source('ws_change_erp_quote_move_refusal'));
+	pg_assert_contains('= erp_quote(', pg_test_function_text('includes/workspace/change_quote_moves.php', 'ws_quote_as_left'), 'the quote as erp_quote() reads it');
+	pg_assert_contains('erp_quote_invoice_refusal(', pg_test_function_text('includes/workspace/change_quote_moves.php', 'ws_quote_refusal'), 'the shared rule');
 
 	$writer = workspace_erp_quote_change_test_source('ws_change_write_erp_quote');
 
@@ -297,7 +296,7 @@ function test_workspace_erp_quote_invoice_is_checked_and_written_by_the_erp()
 
 	$inputs = workspace_erp_quote_change_test_source('ws_changes_input');
 
-	pg_assert_contains("array('invoice', 'edocument', 'unbill', 'return_inv')", $inputs, 'the invoice action is proposed with no field');
+	pg_assert_contains("array('invoice', 'edocument', 'unbill', 'return_inv', 'accept', 'reject', 'reopen')", $inputs, 'the invoice action is proposed with no field');
 	pg_assert_contains('<#invoice:', workspace_erp_quote_change_test_source('ws_change_decision_text'), 'the decision tags the invoice draft');
 }
 
@@ -310,6 +309,6 @@ function test_workspace_erp_quote_invoice_is_offered_to_every_proposer()
 	$ai = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 
 	pg_assert_contains('invoice (of an erp_quote', $api, 'the API\'s changes parameter');
-	pg_assert_contains('erp_quote (create, invoice)', $claude, 'Claude\'s guide');
+	pg_assert_contains('erp_quote (create, invoice, accept, reject, reopen, email)', $claude, 'Claude\'s guide');
 	pg_assert_contains("array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', ", $ai, 'Pinegrap AI\'s propose_change');
 }

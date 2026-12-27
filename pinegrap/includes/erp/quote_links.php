@@ -670,3 +670,54 @@ function erp_quote_link_accept($token, $png, $signer_name, $shown_hash)
 
     return array('success' => true, 'error' => '');
 }
+
+/**
+ * E-mail the quote, with a new guest link in it when one is asked for. The
+ * new link replaces the live one only once the e-mail has gone: a refused
+ * address or a failed send drops it and leaves the customer's earlier link
+ * working. The quote's screen and a change made in the Workspace send it here.
+ *
+ * @param int    $quote_id
+ * @param string $to
+ * @param string $subject    '' for the usual one
+ * @param string $message    '' for the usual one
+ * @param int    $user_id
+ * @param bool   $with_link
+ * @return array success, error, linked (it went with a link), had_link (one
+ *               worked before it), link_dropped (it did not go, nor the link)
+ */
+function erp_quote_mail_send_linked($quote_id, $to, $subject, $message, $user_id, $with_link)
+{
+    $answer = array('success' => false, 'error' => '', 'linked' => false, 'had_link' => false, 'link_dropped' => false);
+    $link_url = '';
+    $link_id = 0;
+
+    if ($with_link) {
+        $answer['had_link'] = (erp_quote_link_live($quote_id) !== null);
+        $issued = erp_quote_link_issue($quote_id, $user_id, false);
+
+        if (!$issued['success']) {
+            return array('error' => (string) $issued['error']) + $answer;
+        }
+
+        $link_url = erp_quote_link_url($issued['token']);
+        $link_id = (int) $issued['id'];
+    }
+
+    $sent = erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link_url);
+
+    if (!$sent['success']) {
+        if ($link_id > 0) {
+            erp_quote_link_drop($quote_id, $link_id);
+        }
+
+        return array('error' => (string) $sent['error'], 'link_dropped' => ($link_id > 0)) + $answer;
+    }
+
+    if ($link_id > 0) {
+        erp_quote_link_revoke($quote_id, $link_id);
+        erp_quote_link_log_issued((string) (erp_quote($quote_id)['full_number'] ?? ''));
+    }
+
+    return array('success' => true, 'linked' => ($link_id > 0)) + $answer;
+}

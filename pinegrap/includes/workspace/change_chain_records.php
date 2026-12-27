@@ -112,6 +112,12 @@ function ws_change_chain_followed(&$moves, $types, $row, $record, $own, $positio
 {
     $type = (string) $row['type'];
 
+    if (($type === 'erp_quote') && ((string) $row['action'] !== 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
+
+        return ws_quote_chain_followed($moves, $row, $record, $own, $position);
+    }
+
     if (empty($types[$type]['follows']) || ((string) $row['action'] !== 'update')) {
         return array('error' => '', 'after' => 0);
     }
@@ -207,13 +213,13 @@ function ws_change_return_now($return)
 
 /**
  * What can be done to a sales quote now: where it stands (an open one past
- * its day is expired) and whether it can become an invoice draft.
+ * its day is expired) and each move it takes or why not.
  *
  * @param array    $asker    ws_change_viewer_for_id()
  * @param int      $quote_id
  * @param string[] $scopes   needs erp:read
- * @return array state, invoice (possible, why_not); empty for no such quote
- *               or no right to the ERP
+ * @return array state and ws_quote_now(); empty for no such quote or no right
+ *               to the ERP
  */
 function ws_change_quote_now($asker, $quote_id, $scopes)
 {
@@ -227,11 +233,7 @@ function ws_change_quote_now($asker, $quote_id, $scopes)
         return array();
     }
 
-    $why = ws_change_erp_readonly_refusal($asker, 'erp_quote');
-    $why = ($why !== '') ? $why : erp_quote_invoice_refusal($quote);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_quote_moves.php');
 
-    return array(
-        'state'   => erp_quote_state($quote),
-        'invoice' => array('possible' => ($why === '')) + (($why !== '') ? array('why_not' => $why) : array()),
-    );
+    return array('state' => erp_quote_state($quote)) + ws_quote_now($quote, ws_change_erp_readonly_refusal($asker, 'erp_quote'));
 }

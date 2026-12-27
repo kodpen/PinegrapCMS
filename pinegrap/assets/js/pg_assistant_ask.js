@@ -16,8 +16,9 @@
  * Used by pg_assistant_cards.js (change, design, setting, flow, task, leave,
  * bulk), pg_assistant_permission.js, pg_assistant_feedback.js,
  * pg_assistant_fill.js (values waiting to be written into the form),
- * pg_assistant_setup.js (a named assistant that is not set up) and
- * pg_assistant_chain.js (steps applied together, in order). What a
+ * pg_assistant_setup.js (a named assistant that is not set up),
+ * pg_assistant_chain.js (steps applied together, in order) and
+ * workspace_agent_door.js (an agent's push door at a routine's address). What a
  * button does, and what is drawn anew after it, stays with them.
  *
  * @author      Erdal Güral (Kodpen)
@@ -35,7 +36,7 @@
         return;
     }
 
-    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill", "setup", "chain"];
+    var KINDS = ["change", "design", "setting", "flow", "task", "leave", "permission", "bulk", "feedback", "fill", "setup", "chain", "door"];
     var RANKS = ["yes", "other", "no"];
 
     // The classes of the panel's and the Workspace's cards; a window with a
@@ -55,7 +56,8 @@
         line: "pg-text-meta pg-assistant-card-done",
         way: "pg-assistant-card-undo",
         arrow: "pg-icon-button pg-icon-button-sm pg-assistant-card-arrow",
-        error: "pg-text-meta fg-danger pg-assistant-card-error"
+        error: "pg-text-meta fg-danger pg-assistant-card-error",
+        field: "pg-assistant-card-field"
     };
 
     // The decided cards the reader opened, by kind and id: a talk is drawn
@@ -211,15 +213,108 @@
         node.appendChild(body);
     }
 
+    // The one field a card may ask with: a label bound to it, its help and
+    // its error. What is typed lives in the input alone: the spec names no
+    // value and nothing here keeps one. tell() says an error, busy() locks
+    // it, take() gives what was typed and empties it. Marked for the
+    // browser and its helpers as no place for a password they keep.
+    function field(spec, look) {
+        var node = el("div", look.field || LOOK.field);
+        var label = el("label", "pg-field-label", spec.label);
+        var input = el("input", "pg-input");
+        var error = el("div", "pg-field-help pg-field-error");
+        var help = spec.help ? el("div", "pg-field-help", spec.help) : null;
+
+        input.type = spec.type || "text";
+        input.id = "pg_assistant_ask_field_" + (seq += 1);
+        label.htmlFor = input.id;
+        error.id = input.id + "_error";
+        error.setAttribute("role", "alert");
+        error.hidden = true;
+        if (help) {
+            help.id = input.id + "_help";
+        }
+        [["autocomplete", (input.type === "password") ? "new-password" : "off"], ["spellcheck", "false"], ["autocapitalize", "off"],
+            ["data-lpignore", "true"], ["data-1p-ignore", ""], ["data-bwignore", "true"], ["data-form-type", "other"]].forEach(function (one) {
+            input.setAttribute(one[0], one[1]);
+        });
+        if (input.type === "password") {
+            input.setAttribute("data-pg-secret", "");
+        }
+
+        var part = {
+            node: node,
+            input: input,
+            enter: null,
+            tell: function (text) {
+                error.textContent = text || "";
+                error.hidden = !text;
+                input.setAttribute("aria-invalid", text ? "true" : "false");
+                input.setAttribute("aria-describedby", (text ? error.id + " " : "") + (help ? help.id : ""));
+            },
+            busy: function (on) {
+                input.disabled = !!on;
+            },
+            take: function () {
+                var typed = input.value;
+
+                input.value = "";
+
+                return typed;
+            }
+        };
+
+        input.addEventListener("keydown", function (event) {
+            if (event.key === "Enter" && !event.isComposing && !event.repeat && part.enter) {
+                event.preventDefault();
+                part.enter();
+            }
+        });
+        part.tell("");
+        add(node, [label, input, help, error]);
+
+        return part;
+    }
+
+    // The card's field, the same node however often the card is drawn while
+    // it waits: what is being typed is neither lost nor copied. Decided, it
+    // is emptied and gone; the opened card never shows it.
+    function fieldOf(node, spec, look) {
+        if (spec.decided || !spec.field) {
+            if (node.askField) {
+                node.askField.take();
+                node.askField = null;
+            }
+            return null;
+        }
+
+        node.askField = node.askField || field(spec.field, look);
+        node.askField.enter = function () {
+            (spec.buttons || []).some(function (one) {
+                if (one.rank === "yes" && one.node && !one.node.disabled) {
+                    one.run();
+                    return true;
+                }
+                return false;
+            });
+        };
+
+        return node.askField.node;
+    }
+
     // Draws a card into its node, over what the node held. spec: kind (of
     // KINDS; "" for a card that asks nothing: its line stands under its
     // facts, never folded), id, icon, title (a text or a node), does, facts,
-    // notes (what is to be known before a yes, and still after it), why (no
+    // field (id, label, type, help: the one thing typed on it, after the
+    // facts; the node's askField is its part), notes (what is to be known before a yes, and still after it), why (no
     // button, and the reason), trouble (a node), buttons (rank, text, run or
     // href, disabled), open (the arrow's words); once decided: decided
     // (icon, name, record: the address the name opens, text, trouble, ways).
     function paint(node, spec, look) {
         look = look || LOOK;
+
+        var typed = fieldOf(node, spec, look);
+
         node.textContent = "";
         node.className = (spec.decided && spec.kind) ? (look.decided || look.card) : look.card;
         node.setAttribute("data-ask", spec.kind);
@@ -232,6 +327,7 @@
         }
 
         asked(node, spec, look);
+        add(node, [typed]);
         add(node, spec.notes);
         if (spec.decided) {
             node.appendChild(line(spec, look));

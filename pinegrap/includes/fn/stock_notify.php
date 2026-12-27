@@ -157,15 +157,17 @@ function pg_stock_notify_email($value)
 }
 
 /**
- * The address typed into the back-in-stock form before its page was drawn
- * afresh (pg_form_values_again()). Never a text the design would take for a
- * value of its own (^^name^^).
+ * The address typed into the back-in-stock form, or an event's waiting line,
+ * before its page was drawn afresh (pg_form_values_again()). Never a text the
+ * design would take for a value of its own (^^name^^).
  *
+ * @param string $form  liveform name
+ * @param int    $index liveform index
  * @return string '' when none waits
  */
-function pg_stock_notify_typed_email()
+function pg_stock_notify_typed_email($form = 'catalog_detail', $index = 0)
 {
-    $typed = $_SESSION['software']['liveforms']['catalog_detail'][0]['email_address']['value'] ?? '';
+    $typed = $_SESSION['software']['liveforms'][$form][$index]['email_address']['value'] ?? '';
 
     return (is_string($typed) && (strpos($typed, '^^') === false)) ? pg_stock_notify_email($typed) : '';
 }
@@ -2020,22 +2022,25 @@ function pg_stock_notify_event_freed(array $dates)
  * @param string $email    the address to fill in, '' for none
  * @param array  $kinds    the kinds of ticket that are full on an event that
  *                         sells several: product id => name
+ * @param int    $chosen   the kind chosen before the page was drawn afresh
  * @return string
  */
-function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $email, array $kinds = array())
+function pg_stock_notify_event_form_html($action, $token, $send_to, $page_id, $event_id, $recurrence, $email, array $kinds = array(), $chosen = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     $field = 'pg-waiting-email-' . (int) $event_id . '-' . (int) $recurrence;
     $kind_html = '';
 
     foreach ($kinds as $kind => $title) {
-        $kind_html .= '<option value="' . (int) $kind . '">' . h($title) . '</option>';
+        $kind_html .= '<option value="' . (int) $kind . '"' . (((int) $kind === (int) $chosen) ? ' selected' : '') . '>' . h($title) . '</option>';
     }
 
     if ($kinds) {
         $kind_html = '<select name="waiting_kind" aria-label="' . h(lang('Ticket')) . '" class="form-select w-auto" style="max-width:100%;min-width:0">' . $kind_html . '</select>';
     }
 
-    return '<form action="' . h($action) . '" method="post"' . ($kinds ? ' id="pg-waiting-' . (int) $event_id . '"' : '') . ' class="pg-waiting-list d-flex flex-wrap align-items-center gap-2 mt-2">'
+    return '<form action="' . h($action) . '" method="post"' . ($kinds ? ' id="pg-waiting-' . (int) $event_id . '"' : '') . ' class="pg-waiting-list d-flex flex-wrap align-items-center gap-2 mt-2"' . pg_form_values_mark('cart') . '>'
         . $token
         . '<input type="hidden" name="send_to" value="' . h($send_to) . '">'
         . '<input type="hidden" name="page_id" value="' . (int) $page_id . '">'
@@ -2068,12 +2073,21 @@ function pg_stock_notify_event_line(array $event, $recurrence, $page_id, $send_t
         return '';
     }
 
+    // Beside a signed-in person's own address, what was typed on a kept page
+    // that was sent before it had its values.
+    $typed = array('email' => defined('USER_EMAIL_ADDRESS') ? (string) USER_EMAIL_ADDRESS : '', 'kind' => 0);
+    $before = $_SESSION['software']['liveforms']['reserve_calendar_event'][(int) $event['id']] ?? null;
+
+    if (isset($before['pg_again']['value'])) {
+        $typed = array('email' => pg_stock_notify_typed_email('reserve_calendar_event', (int) $event['id']), 'kind' => (int) ($before['waiting_kind']['value'] ?? 0));
+    }
+
     // The hidden form of the notice's "Stop waiting" button.
     $stop = pg_stock_notify_withdraw_form_once('event', OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/stock_notify.php', $send_to, (int) $event['id']);
 
     return pg_stock_notify_event_form_html(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/reserve_calendar_event.php',
         get_token_field(), $send_to, $page_id, (int) $event['id'], $recurrence,
-        defined('USER_EMAIL_ADDRESS') ? (string) USER_EMAIL_ADDRESS : '', $kinds)
+        $typed['email'], $kinds, $typed['kind'])
         . $stop;
 }
 

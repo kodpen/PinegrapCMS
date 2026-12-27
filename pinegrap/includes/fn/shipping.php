@@ -2445,6 +2445,19 @@ function pg_address_labels($country)
 }
 
 /**
+ * What a form says when its city or state box was left empty, with the word
+ * the box's label has for the country that was sent. In the page's language.
+ *
+ * @param  string $slot    'city' or 'state'
+ * @param  string $country countries.code or countries.name, '' for none
+ * @return string
+ */
+function pg_address_required_error($slot, $country)
+{
+    return lang(array('string' => '{var:1} is required.', 'vars' => array(lang(pg_address_labels($country)[$slot]))));
+}
+
+/**
  * Per label slot ('city', 'state'): the Turkish and the other words in the
  * page's language, and the default words a label may hold to be swapped
  * (English and translated; a label a designer or a layout reworded keeps its

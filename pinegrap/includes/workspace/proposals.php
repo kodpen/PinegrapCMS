@@ -420,16 +420,66 @@ function ws_change_proposal_agent($change)
 }
 
 /**
- * The name of the application that proposed a change.
+ * The name of the application or the model assistant that proposed a change.
  *
  * @param array|null $change ws_ai_changes row
- * @return string '' for a change an assistant proposed
+ * @return string '' for a change Claude, Pinegrap AI or an MCP server's agent proposed
  */
 function ws_change_proposer($change)
 {
     $agent = ws_change_proposal_agent($change);
 
-    return ($agent !== '') ? ws_proposal_name($agent) : '';
+    return ($agent !== '') ? ws_proposal_name($agent) : ws_change_model_name(ws_change_model_agent($change), (int) ($change['message_id'] ?? 0));
+}
+
+/**
+ * The agent a change was proposed under, when a model assistant proposed it.
+ *
+ * @param array|null $change ws_ai_changes row
+ * @return string model:<id>, '' for anybody else's
+ */
+function ws_change_model_agent($change)
+{
+    static $cache = array();
+
+    $request_id = is_array($change) ? (int) ($change['request_id'] ?? 0) : 0;
+
+    if (($request_id <= 0) || !ws_proposals_ready()) {
+        return '';
+    }
+
+    if (!isset($cache[$request_id])) {
+        $agent = (string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+        $cache[$request_id] = (ws_talk_model_id($agent) > 0) ? $agent : '';
+    }
+
+    return $cache[$request_id];
+}
+
+/**
+ * The name of a model assistant that proposed something: its own, and of one
+ * deleted since the name its message is shown with. It goes into the words
+ * of a decision, so it is cleaned as an application's is.
+ *
+ * @param string $agent      ws_ai_requests.agent
+ * @param int    $message_id its answer, 0 for none (a task's change)
+ * @return string '' for no model assistant's agent
+ */
+function ws_change_model_name($agent, $message_id)
+{
+    if (ws_talk_model_id($agent) <= 0) {
+        return '';
+    }
+
+    $known = ws_assistant($agent);
+    $name = $known ? (string) $known['name'] : '';
+
+    if (($name === '') && ((int) $message_id > 0)) {
+        $app_id = (int) db_value("SELECT sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "' AND sender_kind = 'app'");
+        $name = ($app_id > 0) ? (string) ws_app_sender($app_id)['name'] : '';
+    }
+
+    return ws_proposal_name_clean(($name !== '') ? $name : ws_assistant_name($agent));
 }
 
 /**

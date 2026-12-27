@@ -262,8 +262,10 @@ function ws_side_read_step($row, $state, $steps, $model)
     }
 
     // The conversation that did not fit is the side read's, not the request's.
-    if (in_array($problem, array('format', 'too_large'), true)) {
-        return ws_side_read_end($row, $state, $steps, '', ($problem === 'format') ? 'its model wrote a call that could not be read' : 'what it read was too much for one call');
+    if (in_array($problem, array('format', 'too_large', 'too_long', 'refused'), true)) {
+        $why = array('format' => 'its model wrote a call that could not be read', 'refused' => 'the AI service refused its request');
+
+        return ws_side_read_end($row, $state, $steps, '', $why[$problem] ?? 'what it read was too much for one call');
     }
 
     $closed = ws_ai_quota_step_end($row, $state, $problem);

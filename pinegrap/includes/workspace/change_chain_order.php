@@ -28,8 +28,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @return array status (now, may_become), ship (possible, why_not), and
  *               documents for whoever may use the ERP: step, state, can
  *               (what may be done now), propose (the action it is proposed
- *               as), why_not. No amount and no name of
- *               its own; empty for no such order or no right to orders
+ *               as), and why_not, warning or note (ws_order_step_words());
+ *               after_cancelled, how the invoice is taken back once the order
+ *               is cancelled (ws_order_after_cancel()). No amount and no name
+ *               of its own; empty for no such order or no right to orders
  */
 function ws_change_order_now($asker, $order_id, $scopes)
 {
@@ -81,14 +83,24 @@ function ws_change_order_now($asker, $order_id, $scopes)
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_advice.php');
     $state = erp_order_flow_state((int) $order_id);
+    $steps = (array) ($state['steps'] ?? array());
 
     // Whoever only reads the ERP is offered nothing to do.
-    $readonly = (ws_change_erp_readonly_refusal($asker, 'erp_account') !== '');
+    $readonly = ws_change_erp_readonly_refusal($asker, 'erp_account');
 
-    foreach ((array) ($state['steps'] ?? array()) as $key => $step) {
-        $action = $readonly ? '' : (string) ($step['action'] ?? '');
-        $propose = $readonly ? '' : ws_order_document_action_of((string) $key, $action, erp_order_flow_return_offered($state) && (erp_order_flow_return_refusal($state) === ''));
+    // Without a provider the card draws neither e-document; what is missing
+    // is said here, so that nobody is sent to look for a button.
+    if (is_array($state) && ((string) $state['provider'] === '') && !ws_order_parasut_road('invoice')) {
+        $none = array('state' => 'unavailable', 'action' => '');
+        $steps += array('edoc' => $none + array('label' => lang('e-Invoice or e-Archive'), 'reason' => ws_order_no_provider_text()),
+            'ewaybill' => $none + array('label' => lang('e-Delivery Note'), 'reason' => ''));
+    }
+
+    foreach ($steps as $key => $step) {
+        $action = ($readonly !== '') ? '' : (string) ($step['action'] ?? '');
+        $propose = ($readonly !== '') ? '' : ws_order_document_action_of((string) $key, $action, erp_order_flow_return_offered($state) && (erp_order_flow_return_refusal($state) === ''));
 
         // What Paraşüt writes is offered in a row of its own.
         if (($propose !== '') && (ws_order_document_road($propose) !== 'erp')) {
@@ -96,16 +108,36 @@ function ws_change_order_now($asker, $order_id, $scopes)
         }
 
         // Paper is what the Workspace issues.
-        if ($key === 'ewaybill') {
+        if (($key === 'ewaybill') && !in_array((string) $step['state'], array('done', 'waiting'), true)) {
+            $step = array('state' => 'unavailable', 'reason' => ws_order_ewaybill_text($state['steps']['ewaybill'] ?? null, (array) ($steps['waybill'] ?? array()))) + $step;
             $action = '';
-            $step['reason'] = lang('No e-Delivery Note is sent from here: propose the paper delivery note.');
+        }
+
+        if (($readonly !== '') && ((string) $step['state'] === 'ready')) {
+            $step = array('state' => 'blocked', 'reason' => $readonly) + $step;
+        }
+
+        // Said beside another warning too, which the card's step sets aside.
+        if ($propose === 'invoice') {
+            $gap = ws_order_seller_gap($state);
+
+            if (($gap !== '') && (strpos((string) $step['reason'], $gap) === false)) {
+                $step = array('warn' => true, 'reason' => trim((!empty($step['warn']) ? $step['reason'] : '') . ' ' . $gap)) + $step;
+            }
         }
 
         $words = erp_order_flow_actions()[(string) strtok($action, ':')] ?? array('');
         $out['documents'][] = array('step' => (string) $key, 'label' => (string) $step['label'], 'state' => (string) $step['state'])
             + (($action !== '') ? array('can' => (string) $words[0]) : array())
             + (($propose !== '') ? array('propose' => $propose) : array())
-            + ((trim((string) $step['reason']) !== '') ? array('why_not' => trim((string) $step['reason'])) : array());
+            + ws_order_step_words((string) $key, $step);
+    }
+
+    // What an order alone does not take yet, a chain that cancels it does.
+    if (is_array($state) && ($readonly === '') && in_array('cancelled', $may, true)
+        && (ws_change_check($asker, 'order', 'update', ws_change_record('order', (int) $order_id), array('status' => 'cancelled')) === '')) {
+        $after = ws_order_after_cancel(ws_order_document_facts('unbill', $state, $asker));
+        $out += $after ? array('after_cancelled' => $after) : array();
     }
 
     return $out;

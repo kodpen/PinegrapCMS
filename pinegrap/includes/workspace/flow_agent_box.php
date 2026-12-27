@@ -218,7 +218,8 @@ function ws_step_agent_settlement($request, $answer, $reply_id, $failed_routed, 
     }
 
     if (in_array($status, array('failed', 'cancelled'), true)) {
-        $error = trim((string) ($request['error'] ?? ''));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+        $error = trim(ws_fail_said($request));
 
         return array(
             'status'  => $failed_routed ? 'done' : 'failed',

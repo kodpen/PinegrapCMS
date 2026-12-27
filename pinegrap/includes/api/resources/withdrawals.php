@@ -140,6 +140,8 @@ function api_withdrawals_list($params) {
 
 	}
 
+	$dues = pg_withdrawals_money_due($statements);
+
 	$out = array();
 
 	foreach ($ids as $id) {
@@ -147,7 +149,7 @@ function api_withdrawals_list($params) {
 		// One removed with its order since the page was read is left out.
 		if (isset($statements[$id])) {
 
-			$out[] = api_withdrawal_present($statements[$id], (string)($numbers[(int)$statements[$id]['order_id']] ?? ''), $returns[$id] ?? array());
+			$out[] = api_withdrawal_present($statements[$id], (string)($numbers[(int)$statements[$id]['order_id']] ?? ''), $returns[$id] ?? array(), $dues[$id]);
 
 		}
 
@@ -160,7 +162,7 @@ function api_withdrawals_list($params) {
 // A statement as the API gives it. period and moves read the order as it is
 // now, some twenty queries: only the answer about one statement has them. Pure
 // but for the site's texts.
-function api_withdrawal_present($statement, $order_number, $return_ids, $period = null, $moves = null, $done = null) {
+function api_withdrawal_present($statement, $order_number, $return_ids, $due, $period = null, $moves = null, $done = null) {
 
 	$items = array();
 
@@ -169,8 +171,6 @@ function api_withdrawal_present($statement, $order_number, $return_ids, $period 
 		$items[] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity);
 
 	}
-
-	$waits = (string)$statement['status'] === 'received';
 
 	return array(
 		'id'              => (int)$statement['id'],
@@ -186,8 +186,10 @@ function api_withdrawal_present($statement, $order_number, $return_ids, $period 
 		'note'            => (string)$statement['note'],
 		'submitted_at'    => api_time($statement['submitted_at']),
 		'receipt_sent_at' => api_time($statement['receipt_sent_at']),
-		// The day the money is due, while nobody has answered.
-		'refund_due_by'   => $waits ? pg_withdrawal_money_due($statement['submitted_at']) : null,
+		// The day the money is due while it is not paid, and whether it may
+		// wait for the goods (pg_withdrawals_money_due()).
+		'refund_due_by'   => ($due['day'] !== '') ? $due['day'] : null,
+		'refund_may_wait' => ($due['day'] !== '') ? $due['waits'] : null,
 		'handled_at'      => api_time($statement['handled_at']),
 		'handled_by'      => ((int)$statement['handled_by'] > 0) ? (int)$statement['handled_by'] : null,
 		'staff_note'      => (string)$statement['staff_note'],
@@ -217,6 +219,7 @@ function api_withdrawal_schema() {
 		'submitted_at'    => 'datetime',
 		'receipt_sent_at' => 'datetime?',
 		'refund_due_by'   => 'date?',
+		'refund_may_wait' => 'boolean?',
 		'handled_at'      => 'datetime?',
 		'handled_by'      => 'integer?',
 		'staff_note'      => 'string',
@@ -324,6 +327,7 @@ function api_withdrawal_answer($id, $done = null) {
 		$statement,
 		$order_number,
 		$standing['returns'],
+		pg_withdrawals_money_due(array($statement))[(int)$statement['id']],
 		array('until' => ($timing['until'] !== '') ? $timing['until'] : null, 'estimated' => (bool)$timing['estimated'], 'late' => (bool)$timing['late']),
 		api_withdrawal_moves_present($statement, $standing, $order_number),
 		$done

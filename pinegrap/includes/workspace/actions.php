@@ -2864,6 +2864,9 @@ function ws_handle_action($action, $request)
                 // /flow's (ws_flows_here()).
                 'flows_here' => !empty($flows_here),
                 'flows'      => $flows_here,
+                // For whoever may edit agents: the push doors agents ask for
+                // here (agent_door_ask.php).
+                'door_asks'  => ws_agent_door_asks_here($viewer, $channel),
                 'messages'   => ws_message_payloads($viewer, $rows),
                 'has_more'   => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
                 // Messages are left between the last one read and the newest.
@@ -3007,6 +3010,15 @@ function ws_handle_action($action, $request)
 
                         if ($stack !== null) {
                             $out['question_stack'] = $stack;
+                        }
+                    }
+
+                    // The cards of the agents' push doors, by the same mark.
+                    if (isset($request['door_asks']) && ((int) ($request['era_id'] ?? 0) <= 0)) {
+                        $asks = ws_agent_door_asks_here($viewer, $channel, (string) $request['door_asks']);
+
+                        if ($asks !== null) {
+                            $out['door_asks'] = $asks;
                         }
                     }
 
