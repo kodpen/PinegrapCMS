@@ -118,8 +118,10 @@ function test_workspace_change_moves_item_words()
 	$decision = ws_change_decision_text(ws_change_types(), 'task', 'update', array($tick), array('item_checked' => 1), array('title' => 'Trip'), 4, array('ok' => true));
 	pg_assert_contains('Buy the tickets', $decision['body']);
 
-	foreach (array('ws_changes_map', 'ws_api_change_field_present', 'ws_assist_diff_tabs') as $function) {
-		pg_assert_contains('ws_change_item_show(', pg_test_function_source($function), $function);
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+
+	foreach (array('ws_changes_map' => 'pair_show', 'ws_api_change_field_present' => 'pair_show', 'ws_change_pair_whole' => 'item_show', 'ws_assist_diff_tabs' => 'item_show') as $function => $shows) {
+		pg_assert_contains('ws_change_' . $shows . '(', pg_test_function_source($function), $function);
 	}
 
 	$tab = ws_assist_diff_tabs('task', 'update', array($tick), null)[0];

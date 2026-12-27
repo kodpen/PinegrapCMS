@@ -39,7 +39,9 @@ function test_workspace_ref_file_search_leaves_the_workspace_branch_out()
 
 function test_workspace_ref_file_search_uses_the_rule()
 {
-	$source = pg_test_function_source('ws_ref_search');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', pg_test_function_source('ws_ref_search'), 'the search asks the shared conditions');
+
+	$source = pg_test_function_source('ws_ref_search_where');
 
 	pg_assert_same(1, preg_match("/if \(\\\$type === 'file'\) \{\s*\\\$where \.= ' AND ' \. ws_ref_file_search_where\(ws_library_parents\(\), ws_library_workspace_folder\(\)\);/", $source), 'the search of files asks ws_ref_file_search_where()');
 }

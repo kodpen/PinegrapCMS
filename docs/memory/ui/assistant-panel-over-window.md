@@ -18,7 +18,7 @@ module: assistant_panel
 
 ## Keys and focus?
 - What the column opens over itself goes into the window too, and a press on the backdrop closes that part first: `assistant-column-floating-parts.md`.
-- Escape inside the window is the window's: the column's own Escape handler does nothing while it is hosted, and Bootstrap gives the focus back to the window's opener.
+- Escape inside the window is the window's: the column's own Escape handler does nothing while it is hosted, and Bootstrap gives the focus back to the window's opener. Outside one, the topmost thing first: `assistant-column-escape.md`.
 - Close or the back arrow in a hosted column gives the focus to the last element it had in the window, else the window.
 - On a phone the covering column stays open after the window closes; the window's opener is inert behind it, so the focus goes to the column's field (`hidden.bs.dialog`).
 

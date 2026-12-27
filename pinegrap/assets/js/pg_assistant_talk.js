@@ -2884,5 +2884,33 @@
         };
     }
 
-    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows};
+    // Escape for the menu, list or box that stands open last in root and does
+    // not hold the node besides. One that lost the focus (a press on its plain
+    // text, or its focused button drawn again) never gets the key, and what
+    // lies under it would close instead: the key is handed to it here. True
+    // when it was taken; one that takes no key (a drawn example of a menu)
+    // holds nothing back.
+    var handing = false;
+
+    function escapeOpen(root, besides) {
+        if (handing) {
+            return true;
+        }
+
+        var open = Array.prototype.filter.call(root.querySelectorAll(".menu.show, .pg-assistant-pick-list:not([hidden]), .pg-assistant-pop:not([hidden]), .pg-assistant-past:not([hidden])"), function (node) {
+            return !(besides && node.contains(besides)) && (node.getClientRects().length > 0);
+        }).pop();
+
+        if (!open) {
+            return false;
+        }
+        handing = true;
+        try {
+            return !open.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true, cancelable: true}));
+        } finally {
+            handing = false;
+        }
+    }
+
+    window.pgAssistantTalk = {mount: mount, send: apiSend, rows: rows, escapeOpen: escapeOpen};
 })();
