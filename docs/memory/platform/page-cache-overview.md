@@ -12,7 +12,7 @@ module: page_cache, page_cache_forms
 - Why a page answers `bypass`, the reasons in their order, the `pg_nc` marker: `page-cache-gate.md`.
 - Where the copies lie, their key, lock, stale answer and midnight: `page-file-cache.md`.
 - Which address keeps a copy, case and slash: `page-cache-own-address.md`; a record's page and an unsent form's CAPTCHA in the session: `page-cache-record-address.md`.
-- A calendar event's page: `page-cache-event-address.md`.
+- A calendar event's page: `page-cache-event-address.md`; a page with a calendar: `page-cache-calendar-page.md`.
 - What makes copies old: `page-cache-invalidation.md`; a customer's cart, checkout and purchase: `page-cache-customer-posts.md`; jobs without a signed-in request: `page-cache-background-writers.md`.
 - A page with a form whose token is fetched later: `page-cache-form-values.md`; Add to Cart and the shop's other forms: `page-cache-cart-forms.md`.
 - Feeds: `page-cache-feeds.md`. A CDN or proxy in front: `page-cache-proxy-rules.md`.

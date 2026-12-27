@@ -14,7 +14,7 @@ module: page_cache_event, page_cache
 ## Whose page is the copy?
 - A stranger's. A sign-in, a cart, a currency or a sent form is drawn for that visitor, by the gate's usual rules; staff see their pencil on a page of their own.
 - "Back to Calendar" is the one part that belongs to a visit with an anonymous session. A drawn page prints the address from the session; the copy holds the link hidden and empty (`data-pg-calendar-back`, `pg_event_back_taken()`).
-- The calendar page leaves its address in the browser's `sessionStorage` (`pg_calendar_back`), and the event page's script shows the link with it, only for a path of this site. Without scripts a copy has no link; nor has an event opened in a new tab.
+- The calendar page leaves its address in the browser's `sessionStorage` (`pg_calendar_back`), and the event page's script gives it to the link, only as a path of this site, also over the session's: a kept calendar (`page-cache-calendar-page.md`) never told the session. Without scripts a copy has no link; nor has an event opened in a new tab.
 - A design that prints `__back_url` anywhere but in a link's address (a text, a condition, an attribute) keeps its page out (`personal_calendar_back`).
 
 ## When does the copy end?

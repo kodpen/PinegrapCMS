@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The page of a calendar event in the page cache, while the setting
+ * A calendar and the page of its event in the page cache, while the setting
  * page_cache_forms is on. The event widget says that it shows an event at the
  * address the calendar and the sitemap write for it
  * (pg_page_cache_event_shown()); the gate then lets that address through.
@@ -58,13 +58,16 @@ function pg_page_cache_event_query(array $event, $recurrence)
  * sale of its date closes, or the date is over and can no longer be reserved.
  * Pure but for the site's zone.
  *
- * @param array $event get_calendar_event()
+ * @param array $event  get_calendar_event()
  * @param int   $now
+ * @param bool  $listed a list shows the date until it is over, reserved or not
  * @return int 0 when nothing is left to change
  */
-function pg_page_cache_event_turns_at(array $event, $now)
+function pg_page_cache_event_turns_at(array $event, $now, $listed = false)
 {
-    if ((int) ($event['reservations'] ?? 0) !== 1) {
+    $reserved = ((int) ($event['reservations'] ?? 0) === 1);
+
+    if (!$reserved && !$listed) {
         return 0;
     }
 
@@ -73,13 +76,14 @@ function pg_page_cache_event_turns_at(array $event, $now)
     $minutes = (int) ($event['reservations_close_minutes'] ?? 0);
     $moments = array();
 
-    if (($start !== false) && ($minutes > 0)) {
+    if ($reserved && ($start !== false) && ($minutes > 0)) {
         $moments[] = $start - ($minutes * 60);
     }
 
     // The last second of the date still counts as before its end.
-    if ($end !== false) {
-        $moments[] = $end + 1;
+    // A date stored without an end is over as it starts.
+    if (($end !== false) || ($start !== false)) {
+        $moments[] = max((int) $start, (int) $end) + 1;
     }
 
     $ahead = array_filter($moments, function ($moment) use ($now) {
@@ -129,6 +133,47 @@ function pg_page_cache_event_shown(array $event, $recurrence)
     pg_page_cache_ends_by(pg_page_cache_event_turns_at($event, pg_page_cache_drawn_at()));
 
     return true;
+}
+
+/**
+ * Whether a calendar's page may be kept, which its widget asks. The copy
+ * writes no address into the session, so the page its events open on has to
+ * be one that finds its way back from the browser: a designed event page
+ * whose links pg_event_back_mark() can mark, or no page at all.
+ *
+ * @param array $cfg the calendar widget's settings
+ * @return bool
+ */
+function pg_page_cache_calendar_kept(array $cfg)
+{
+    if (!pg_page_cache_forms_on()) {
+        return false;
+    }
+
+    $page_id = _pg_sw_calendar_event_page_id($cfg);
+
+    if ($page_id === 0) {
+        return true;
+    }
+
+    $widget = pg_sw_page_widget($page_id, 'calendar_event_view');
+    $tree = $widget ? json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . (int) $widget['id'] . "'"), true) : null;
+
+    return is_array($tree) && pg_event_back_mark($tree);
+}
+
+/**
+ * Names the moments at which a kept calendar changes inside its day: a date
+ * it shows is over, which a list of coming dates drops, or its sale closes.
+ * A month or a week without the places left says nothing of either.
+ *
+ * @param array $details pg_sw_calendar_occurrence_details()
+ */
+function pg_page_cache_calendar_ends(array $details)
+{
+    foreach ($details as $detail) {
+        pg_page_cache_ends_by(pg_page_cache_event_turns_at($detail, pg_page_cache_drawn_at(), true));
+    }
 }
 
 /**
@@ -241,9 +286,10 @@ function pg_event_back_taken($html)
 }
 
 /**
- * The event page's script: gives the hidden links the calendar's address, a
- * path of this site, and shows them. A theme's display rule never shows a
- * hidden one.
+ * The event page's script: gives the links the address of the calendar this
+ * tab looked at last, a path of this site, and shows them. A link drawn from
+ * the session gets it too: a kept calendar never told the session. A theme's
+ * display rule never shows a hidden one.
  *
  * @return string
  */
@@ -252,7 +298,7 @@ function pg_event_back_script()
     return '<style>[data-pg-calendar-back][hidden]{display:none!important}</style>'
         . '<script>(function(){function f(){try{var a=sessionStorage.getItem("pg_calendar_back");'
         . 'if(!a||!/^\/(?![\/\\\\])/.test(a))return;'
-        . '[].forEach.call(document.querySelectorAll("[data-pg-calendar-back][hidden]"),function(e){'
+        . '[].forEach.call(document.querySelectorAll("[data-pg-calendar-back]"),function(e){'
         . 'if(e.getAttribute("data-pg-calendar-back")==="link")e.setAttribute("href",a);e.hidden=false;});}catch(e){}}'
         . 'f();document.addEventListener("DOMContentLoaded",f);})();</script>';
 }

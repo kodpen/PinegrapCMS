@@ -230,6 +230,32 @@ function test_page_cache_event_widget_answers_either_way()
 	pg_assert_contains("if (!\$back_kept) pg_page_cache_personal('calendar_back');", $source);
 }
 
+// ── The calendar ───────────────────────────────────────────────────────────
+
+// A list of coming dates drops one when it is over, reserved or not.
+function test_page_cache_event_listed_date_ends_the_copy()
+{
+	$at = strtotime('2027-03-10 08:00:00');
+	$free = page_cache_event_row(array('reservations' => '0', 'reservations_close_minutes' => 90));
+
+	pg_assert_same(strtotime('2027-03-10 12:00:01'), pg_page_cache_event_turns_at($free, $at, true), 'its sale closes nothing');
+	pg_assert_same(strtotime('2027-03-10 08:30:00'), pg_page_cache_event_turns_at(array('reservations' => '1') + $free, $at, true));
+	pg_assert_same(strtotime('2027-03-10 10:00:01'), pg_page_cache_event_turns_at(array('end_date_and_time' => '') + $free, $at, true), 'no end: over as it starts');
+}
+
+// The calendar widget is kept only when it says so; the classic page never.
+function test_page_cache_event_calendar_asks_before_it_is_kept()
+{
+	$keeper = pg_test_function_source('pg_sw_keep_calendar_address');
+	$widget = pg_test_function_source('_render_system_widget_calendar_view');
+
+	pg_assert_contains("if (!\$kept && function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');", $keeper);
+	pg_assert_contains('$kept = pg_page_cache_calendar_kept($cfg);', $widget);
+	pg_assert_contains('pg_page_cache_calendar_ends(', $widget);
+	pg_assert_contains('pg_sw_keep_calendar_address();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_calendar_view_screen_content.php'));
+	pg_assert_false(pg_page_cache_calendar_kept(array()), 'nothing is kept while the setting is off');
+}
+
 // ── The forms and the writers ──────────────────────────────────────────────
 
 function test_page_cache_event_form_is_asked_for_again_before_the_token()

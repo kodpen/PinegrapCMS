@@ -161,7 +161,7 @@ function &pg_page_cache_personal_reasons()
  * no act of the visitor.
  * Nor is looking at a calendar: last_calendar_view_url is the calendar page's
  * address, kept for the event page's way back (pg_sw_keep_calendar_address()).
- * The page that writes it is never kept, nor is one that prints it; an
+ * A page that prints it is never kept, nor is one that has to write it; an
  * event's page at its own address goes without it (page_cache_event.php).
  * Nor is a yes to marketing in the cookie notice: lead_journey, the visit it
  * lets the site keep (pg_lead_session_store()), is a list no page prints.

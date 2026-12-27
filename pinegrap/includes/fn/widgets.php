@@ -7835,13 +7835,14 @@ function pg_sw_page_address_kept($method, $address)
 
 // Keeps the address of the calendar the visitor looks at, where the event
 // page's "Back to Calendar" leads (the calendar widget and the classic
-// calendar view page). The page is drawn at every visit: a copy from the page
-// cache would not write the address. Returns the script that keeps it in the
-// browser too, for an event page that comes from the cache.
-function pg_sw_keep_calendar_address()
+// calendar view page). A copy from the page cache does not write the address,
+// so the page is drawn at every visit unless $kept says that its event page
+// reads it from the browser (pg_page_cache_calendar_kept()). Returns the
+// script that keeps it there.
+function pg_sw_keep_calendar_address($kept = false)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
+    if (!$kept && function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
     $address = (string)get_request_uri();
     if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
         $_SESSION['software']['last_calendar_view_url'] = $address;
@@ -11931,7 +11932,9 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     _pg_inject_messages_node($tree, 'calendar_view');
 
     // The event page's "back" link returns here.
-    $back_script = pg_sw_keep_calendar_address();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+    $kept = pg_page_cache_calendar_kept($cfg);
+    $back_script = pg_sw_keep_calendar_address($kept);
 
     $calendars = _pg_sw_calendars($cfg);
     $calendar_names = array();
@@ -12079,6 +12082,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     if ($daily || $has_places) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
         $day_details = pg_sw_calendar_occurrence_details($events);
+    }
+    if ($kept && ($view === 'upcoming' || $day_details)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        pg_page_cache_calendar_ends($day_details ?: pg_sw_calendar_occurrence_details($events));
     }
     if ($needs_detail && !$daily) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');

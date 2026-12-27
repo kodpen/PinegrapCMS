@@ -6,7 +6,8 @@
  * (includes/fn/page_cache.php): the calendar's address, kept for the event
  * page's "Back to Calendar", leaves the session anonymous, so the other pages
  * of the visit still come from the cache; the calendar page, which writes it,
- * is never kept, nor is a page that prints it (page_cache_event_test.php).
+ * is not kept unless its event page reads it from the browser, nor is a page
+ * that prints it (page_cache_event_test.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
