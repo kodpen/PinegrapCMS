@@ -15,7 +15,7 @@ description: Cookie consent bug hunts (#15061, 2026-12-17): close label, card he
 ## What did the second hunt (2026-12-17) fix?
 - A script marked `data-pg-consent` with `type="module"` lost its type when held and started as a classic script (imports fail); now kept as `data-pg-type="module"`, which `start()` in `pg_consent.js` gives back; an author holding a module by hand writes that attribute too. Tests: `test_consent_hold_marked_keeps_a_module_type`, `test_consent_js_started_script_keeps_its_type`.
 - A marketing refusal left the pop-up cookies an older front end wrote with an encoded name (`software%5Bauto_dialog_<id>%5D`, still read by `popup_memory()` in `frontend.src.js`): `pg_consent_revoke_names()` now lists that prefix too (`test_consent_revokes_the_encoded_pop_up_cookies`).
-- Read clean then: `consent_answer.php`, the page cache bypass on a `pg_consent` cookie, the Google Analytics hold in `get_page_content.php`, the map gate in `pg_map.js`, the pop-up wait in `frontend.src.js`, the policy address check.
+- Read clean then: `consent_answer.php`, the Google Analytics hold in `get_page_content.php`, the map gate in `pg_map.js`, the pop-up wait in `frontend.src.js`, the policy address check.
 
 ## What read clean?
 - `consent_answer.php`: method, origin, size, value checks, the rate limit and the refusal hooks; a sandbox Accept all wrote two `granted` rows, a withdrawal two `refused` rows and reloaded without the `_ga` cookies.

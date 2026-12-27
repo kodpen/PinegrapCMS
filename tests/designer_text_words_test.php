@@ -247,3 +247,43 @@ function test_designer_element_icon_is_one()
 		pg_assert_true(strpos($row, 'class="bi ' . $res['icons'][$i] . '"') !== false, 'the Overview\'s row shows the same: ' . $row);
 	}
 }
+
+// The Translate section for a content editor (_sdTrWords()): the source and
+// the translation as words; what goes to the server is markup for an inline
+// text and escaped words for a plain one.
+function test_designer_translate_section_reads_and_writes_words()
+{
+	$res = designer_text_words_run('function box(format, source, text, typed, locked) { var w = _sdTrWords({ format: format, source: source, locked: !!locked }, text);'
+		. ' typed.forEach(function (v) { var at = v.indexOf("|"); w.set(v.replace("|", ""), at === -1 ? v.length : at); });'
+		. ' return [w.source, w.shown, w.over, typed.length ? w.text() : null]; }'
+		. 'var F = "Questions & <b>answers</b>";'
+		. 'out = [box("inline", F, "", []), box("inline", F, "", ["Fragen & |answers", "Fragen & Antworten|"]), box("inline", F, "Fragen &amp; <b>Antworten</b>", ["Alle Fragen &| Antworten"]),'
+		. ' box("inline", "Q&A &lt;b&gt;", "", ["F&A <b>|"]), box("inline", F, "Fragen <b>x</b>", ["|"]), box("inline", F, "", [], true),'
+		. ' box("text", "Go & <see>", "", ["Los & <sieh> &lt;|"]), box("text", "Go", "Los & <x>", []), box("text", "Go", "Los", ["  "])];',
+		array('_sdWordsOpen', '_sdTrWords'));
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('Questions & answers', 'Questions & answers', true, null), $res[0], 'a formatted text without a translation starts with its own words');
+	pg_assert_same('Fragen &amp; <b>Antworten</b>', $res[1][3], 'written over part by part, the bold word stays');
+	pg_assert_same(array('Questions & answers', 'Fragen & Antworten', false, 'Alle Fragen &amp; <b>Antworten</b>'), $res[2], 'a kept translation is read without codes and keeps its formatting');
+	pg_assert_same(array('Q&A <b>', '', false, 'F&amp;A &lt;b&gt;'), $res[3], 'a text without formatting starts empty, a tag typed is text');
+	pg_assert_same('', $res[4][3], 'an emptied box takes the translation away');
+	pg_assert_same('', $res[5][1], 'a locked text shows no words that are not its translation');
+	pg_assert_same(array('Go & <see>', '', false, 'Los &amp; &lt;sieh&gt; &amp;lt;'), $res[6], 'a plain text is sent escaped');
+	pg_assert_same('Los & <x>', $res[7][1], 'and read as it is kept');
+	pg_assert_same('', $res[8][3], 'spaces alone are no translation');
+
+	// What the endpoint makes of them.
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/engines.php');
+
+	pg_assert_same(false, pg_tr_text_loses_words($res[6][3], 'text'), 'a sign typed in a plain text is not refused as a tag');
+	pg_assert_same('Los & <sieh> &lt;', pg_tr_sanitize_incoming($res[6][3], 'text'), 'the plain text is kept as typed');
+	pg_assert_same('Fragen & <b>Antworten</b>', pg_tr_sanitize_incoming($res[1][3], 'inline'), 'the inline text keeps its tag');
+	pg_assert_same('F&A &lt;b&gt;', pg_tr_sanitize_incoming($res[3][3], 'inline'), 'and a typed one stays words');
+	$check = pg_tr_result_check('Questions & <b>answers</b>', pg_tr_sanitize_incoming($res[1][3], 'inline'), 'inline');
+	pg_assert_true($check['ok'], 'the endpoint takes it');
+}

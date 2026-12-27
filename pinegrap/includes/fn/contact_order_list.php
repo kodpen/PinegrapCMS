@@ -223,6 +223,7 @@ function pg_contact_order_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_orders_for_contact',
+        'records' => 'order',
         'columns' => $columns,
         'from' => 'orders',
         'where' => "orders.contact_id = ? AND orders.status != 'incomplete'",

@@ -2922,7 +2922,7 @@
     // An answer's words: the line ends kept, a link to a screen of this
     // site ("[Orders](address)") as a link that leaves the Studio open.
     function words(text) {
-        return esc(text).replace(/\[([^\]\n]{1,160})\]\((https?:\/\/[^\s()]+|\/[^\s()]+)\)/g, function (all, name, address) {
+        return esc(text).replace(/\[([^\]\n]{1,160}|[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}(?:\[[^[\]\n]{0,300}\](?!\()[^[\]\n]{0,300}){0,4}\](?!\()[^[\]\n]{0,300}){1,5})\]\((https?:\/\/[^\s()]+|\/[^\s()]+)\)/g, function (all, name, address) {
             var url;
 
             try {
@@ -3110,6 +3110,9 @@
         if (asked && !consoleDone[asked.id] && !consoleGrant.session) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(t('console_waiting')) + '</span></div>';
+        } else if (req.waiting && req.waits) {
+            html += '<div class="sd-ai-lr sd-ai-lr-wr sd-ai-lr-waits"><span class="bi bi-hourglass-split" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
+                esc(req.waits) + '</span></div>';
         } else if (req.waiting) {
             html += '<div class="sd-ai-lr sd-ai-lr-run"><span class="bi bi-arrow-repeat" aria-hidden="true"></span><span class="sd-ai-lr-what">' +
                 esc(req.status === 'queued' ? t('queued') : t('working')) + '</span></div>';

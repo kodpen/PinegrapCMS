@@ -728,7 +728,11 @@ function ws_report_ai_route_run($route, $query, $scopes)
         }
     }
 
-    return array('status' => (int) $status, 'body' => $body);
+    // An assistant reads the site's day and hour; an application's call is
+    // answered in UTC.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+    return array('status' => (int) $status, 'body' => is_array($body) ? ws_ai_times_tell($body) : $body);
 }
 
 /**

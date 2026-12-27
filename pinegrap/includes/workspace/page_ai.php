@@ -167,8 +167,9 @@ function ws_page_ai_apply($html, $replacements)
  * @param int     $from       the character the part starts at
  * @return array
  */
-function ws_page_ai_present($html, $rows, $message_id, $from = 0)
+function ws_page_ai_present($html, $rows, $message_id, $from = 0, $local = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
     $length = mb_strlen($html);
     $from = max(0, min((int) $from, $length));
     $part = mb_substr($html, $from, ws_page_ai_read_max());
@@ -176,7 +177,7 @@ function ws_page_ai_present($html, $rows, $message_id, $from = 0)
     $versions = array();
 
     foreach (ws_page_versions_read($rows) as $version) {
-        $version['created_at'] = gmdate('Y-m-d H:i', (int) $version['created_at']) . ' UTC';
+        $version['created_at'] = $local ? ws_ai_time_in_zone($version['created_at']) : gmdate('Y-m-d H:i', (int) $version['created_at']) . ' UTC';
 
         // The model reads only what a version has.
         $versions[] = array_filter($version, function ($value) {
@@ -423,7 +424,8 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $
     }
 
     if ($name === 'read_live_page') {
-        return ws_page_ai_present($target['html'], $target['rows'], (int) $target['message']['id'], (int) ($args['from'] ?? 0));
+        // Claude reads it over the Site API: its times stay in UTC.
+        return ws_page_ai_present($target['html'], $target['rows'], (int) $target['message']['id'], (int) ($args['from'] ?? 0), $by === null);
     }
 
     $last = end($target['rows']);

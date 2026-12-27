@@ -385,7 +385,7 @@ if (!defined('PG_DESIGN_TEMPLATE_STILL_MAX_AGE')) define('PG_DESIGN_TEMPLATE_STI
 // drawing shows on the cards at once, inside one software version too.
 function pg_design_template_still_code()
 {
-    return @filemtime(__DIR__ . '/designer.php') . '-' . @filemtime(__DIR__ . '/design_preview_samples.php');
+    return @filemtime(__DIR__ . '/designer.php') . '-' . @filemtime(__DIR__ . '/design_preview_samples.php') . '-' . @filemtime(__DIR__ . '/design_preview_forms.php');
 }
 
 // The ETag of a template's still (design_preview.php ?template=&still=1):

@@ -48,6 +48,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/quickbooks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_xero.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_one_piece.php');
 
 // Calls a run makes in a minute before it holds the rest: QuickBooks allows
 // 500 a minute per company, and the site's own screens read it too.
@@ -63,10 +64,6 @@ define('PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES', 'pg-charges');
 // The item of the line that takes the part gift cards paid off a sale, made
 // on the Gift cards account.
 define('PG_ACCOUNTING_SYNC_QUICKBOOKS_GIFT_CARDS', 'pg-gift-cards');
-
-// The pairing of a product's second item, the one of its lines that go as one
-// instead of their quantity.
-define('PG_ACCOUNTING_SYNC_QUICKBOOKS_ONE_PIECE', 'products_one_piece');
 
 /* ---------------------------------------------------------------------------
    Pure parts
@@ -203,9 +200,8 @@ function pg_accounting_sync_quickbooks_item_name_again($name, $product_id)
 }
 
 /**
- * The name of a product's second item, the one of its lines that go as one:
- * "<item name> (pg-<id>-sum)" within 100 characters. A long name is cut
- * before the product's id, so two products never come to one name. Pure.
+ * The name of a product's second item, the one of its lines that go as one,
+ * within QuickBooks' 100 characters (pg_accounting_one_piece_names()). Pure.
  *
  * @param string $name       pg_accounting_sync_quickbooks_item_name()
  * @param int    $product_id
@@ -214,9 +210,7 @@ function pg_accounting_sync_quickbooks_item_name_again($name, $product_id)
  */
 function pg_accounting_sync_quickbooks_one_piece_name($name, $product_id, $again = false)
 {
-    $suffix = ' (pg-' . (int) $product_id . '-sum' . ($again ? '-2' : '') . ')';
-
-    return rtrim(mb_substr((string) $name, 0, 100 - mb_strlen($suffix))) . $suffix;
+    return pg_accounting_one_piece_names($name, $product_id, 100)[$again ? 1 : 0];
 }
 
 /**
@@ -335,10 +329,8 @@ function pg_accounting_sync_quickbooks_split(array $line)
 }
 
 /**
- * Whether a line is on its product's second item, which tracks no stock: the
- * line goes as one instead of its quantity, and on an item the shop tracks
- * as stock it would move the count by 1. A line that gives back one sold
- * (sale_line) is on the item that one was sold on. Pure.
+ * Whether a line is on its product's second item
+ * (pg_accounting_one_piece_line()). Pure.
  *
  * @param array $line product_id, sale_line (the sold line, when known), and
  *                    as for pg_accounting_sync_quickbooks_line()
@@ -346,12 +338,11 @@ function pg_accounting_sync_quickbooks_split(array $line)
  */
 function pg_accounting_sync_quickbooks_one_piece(array $line)
 {
-    return ((int) ($line['product_id'] ?? 0) > 0) && empty($line['gift_cards'])
-        && pg_accounting_sync_quickbooks_split($line['sale_line'] ?? $line)['one_piece'];
+    return pg_accounting_one_piece_line($line, 'pg_accounting_sync_quickbooks_split');
 }
 
 /**
- * The first line of a sale that sold a product, null for none. Pure.
+ * The line a gift card refund follows (pg_accounting_one_piece_first()). Pure.
  *
  * @param array $lines
  * @param int   $product_id
@@ -359,13 +350,7 @@ function pg_accounting_sync_quickbooks_one_piece(array $line)
  */
 function pg_accounting_sync_quickbooks_sale_line(array $lines, $product_id)
 {
-    foreach ($lines as $line) {
-        if ((int) ($line['product_id'] ?? 0) === (int) $product_id) {
-            return $line;
-        }
-    }
-
-    return null;
+    return pg_accounting_one_piece_first($lines, $product_id);
 }
 
 /**
@@ -873,7 +858,7 @@ function pg_accounting_sync_quickbooks_item_named(array $context, $name, $descri
  * Gift cards account; one paired or found before is moved to it once, and
  * the move is kept as an item_account pairing naming the account.
  *
- * A product's second item (PG_ACCOUNTING_SYNC_QUICKBOOKS_ONE_PIECE) is named
+ * A product's second item (PG_ACCOUNTING_ONE_PIECE) is named
  * after $name. One of that name tracked as stock is not taken: the item is
  * then looked for and made under its other name.
  *
@@ -896,7 +881,7 @@ function pg_accounting_sync_quickbooks_item_for(array $context, $product_id, $na
             : array('ok' => true, 'id' => (string) $pair['remote_id'], 'outcome' => array());
     }
 
-    $one_piece = ($local_table === PG_ACCOUNTING_SYNC_QUICKBOOKS_ONE_PIECE);
+    $one_piece = ($local_table === PG_ACCOUNTING_ONE_PIECE);
     $second = $one_piece ? pg_accounting_sync_quickbooks_one_piece_name($name, $product_id, true)
         : pg_accounting_sync_quickbooks_item_name_again($name, $product_id);
     $name = $one_piece ? pg_accounting_sync_quickbooks_one_piece_name($name, $product_id) : $name;
@@ -1022,7 +1007,7 @@ function pg_accounting_sync_quickbooks_items_for(array $context, array $lines, a
             $description = (trim((string) $product['short_description']) !== '') ? $product['short_description'] : ($line['description'] ?? '');
             $item = pg_accounting_sync_quickbooks_item_for($context, $product_id,
                 pg_accounting_sync_quickbooks_item_name($product['name'], $product_id), $description, pg_accounting_sync_key($row, 'item-' . $which),
-                $one_piece ? PG_ACCOUNTING_SYNC_QUICKBOOKS_ONE_PIECE : 'products', in_array($product_id, $gift_card_products, true));
+                $one_piece ? PG_ACCOUNTING_ONE_PIECE : 'products', in_array($product_id, $gift_card_products, true));
         } else {
             $item = pg_accounting_sync_quickbooks_item_for($context, 0, PG_ACCOUNTING_SYNC_QUICKBOOKS_CHARGES,
                 lang('Shipping and other charges'), pg_accounting_sync_key($row, 'item-0'));
@@ -1263,12 +1248,7 @@ function pg_accounting_sync_quickbooks_erp_document(array $context, array $row, 
 
     // A line given back is on the item it was sold on, whatever its quantity.
     if ($entity === 'CreditMemo') {
-        $sold = array_filter(array_map('intval', array_column($document['lines'], 'parent_line_id')));
-        $sold = $sold ? array_column((array) db_items("SELECT * FROM erp_invoice_items WHERE id IN (" . implode(',', $sold) . ")"), null, 'id') : array();
-
-        foreach ($document['lines'] as $index => $line) {
-            $document['lines'][$index]['sale_line'] = $sold[(int) ($line['parent_line_id'] ?? 0)] ?? null;
-        }
+        $document['lines'] = pg_accounting_one_piece_sold($document['lines']);
     }
 
     $order_number = ((int) $invoice['order_id'] > 0)

@@ -24,7 +24,8 @@ function test_initialize_order_binds_the_visitor_ids_as_numbers()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
-	pg_assert_contains('$result = db_q($query, array((int) USER_ID, (int) USER_CONTACT_ID, (string) $reference_code,', $source, 'new order row');
+	pg_assert_contains('$result = db_q($query, array($buyer[\'id\'], $buyer[\'contact_id\'], (string) $reference_code,', $source, 'new order row');
+	pg_assert_same(array(0, 0), array_values(array_intersect_key(pg_buyer(), array('id' => 1, 'contact_id' => 1))), 'nobody is 0, not text');
 	pg_assert_false(strpos($source, 'array((string) USER_ID, (string) USER_CONTACT_ID, (string) $reference_code') !== false, 'no text binding left');
 }
 
@@ -36,7 +37,7 @@ function test_initialize_order_owner_update_compares_numbers()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
-	pg_assert_contains("if (\$order && (((int) \$order['user_id'] !== (int) USER_ID) || ((int) \$order['contact_id'] !== (int) USER_CONTACT_ID))", $source, 'owner compared as numbers');
-	pg_assert_contains("db_q(\"UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?\", array((int) USER_ID, (int) USER_CONTACT_ID, (int) \$_SESSION['ecommerce']['order_id']));", $source, 'owner written as numbers');
+	pg_assert_contains("if (\$order && (((int) \$order['user_id'] !== \$buyer['id']) || ((int) \$order['contact_id'] !== \$buyer['contact_id']))", $source, 'owner compared as numbers');
+	pg_assert_contains("db_q(\"UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?\", array(\$buyer['id'], \$buyer['contact_id'], (int) \$_SESSION['ecommerce']['order_id']));", $source, 'owner written as numbers');
 	pg_assert_false(strpos($source, "contact_id = '\" . e(USER_CONTACT_ID) . \"'") !== false, 'no text binding left');
 }

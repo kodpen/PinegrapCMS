@@ -640,6 +640,8 @@ function pg_assistant_talk_open($user, $request)
     $data['work'] = array_merge(ws_talk_work_running($open), $pieces['rows']);
     // The assistant waits while its person edits the line that asked it.
     $data['held'] = ws_talk_held_name($open);
+    // Held for the day's allowance, or because it was not reached: why, and until when.
+    $data['waits'] = ws_talk_waits_line($viewer, $open);
     $data['assistants'] = pg_assistant_panel_lasts($viewer, $assistants);
 
     if ($talk && ws_talk_questions_on()) {
@@ -995,7 +997,8 @@ function pg_assistant_talk_again($given)
  *                       (the screen's text, answering a look)
  * @return array a respond() answer: lines, floor, running, work, held, pieces; again (the lines its again names, read once more)
  *               (those this tab may take), context (once ended), look (a
- *               look waits for the screen's text)
+ *               look waits for the screen's text), waits (why its
+ *               assistant does not work on it yet, '' for nothing)
  */
 function pg_assistant_talk_sync($user, $request)
 {
@@ -1033,6 +1036,7 @@ function pg_assistant_talk_sync($user, $request)
         'resting' => (count($open) === 0) && $pieces['waiting'] && (count($lines) >= count($read)),
         'work'    => array_merge(ws_talk_work_running($open), $pieces['rows']),
         'held'    => ws_talk_held_name($open),
+        'waits'   => ws_talk_waits_line($viewer, $open),
         'pieces'  => $pieces['offered'],
     );
 
@@ -1568,6 +1572,26 @@ function pg_record_form_attributes($kind, $id, $typed = false)
     }
 
     return ' data-pg-records="' . $kind . ':' . (int) $id . '"' . ($typed ? ' data-pg-records-typed' : '');
+}
+
+/**
+ * When a record was last saved and by whom, on the screen of a form that
+ * joined (pg_record_form_attributes()): exchanged once the record was saved
+ * again, and not because the time told from now reads otherwise.
+ *
+ * @param mixed  $timestamp Unix seconds; 0 for a record that has none
+ * @param string $username  '' when not known
+ * @return string HTML
+ */
+function pg_record_saved_html($timestamp, $username)
+{
+    $timestamp = (int) $timestamp;
+
+    return '<span id="record_saved_' . $timestamp . '" data-pg-records-part="saved">'
+        . (($timestamp > 0)
+            ? '<span data-pg-records-time>' . get_relative_time(array('timestamp' => $timestamp)) . '</span>' . (((string) $username !== '') ? ' ' . h($username) : '')
+            : '&mdash;')
+        . '</span>';
 }
 
 /**

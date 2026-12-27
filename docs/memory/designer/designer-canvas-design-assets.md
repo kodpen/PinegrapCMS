@@ -7,6 +7,7 @@ description: How a design's scripts and stylesheets reach the designer canvas: s
 - Once per canvas document. `applyAssetsToIframe()` compares the signature of the scripts the page on the canvas loads (`_sdCanvasJsSig()`: type, name, content or stamped URL, module flag) with the one stored on the document. When it changed, `_sdCanvasRealmReset()` replaces the iframe element with a fresh one; `document.open()` would keep the window, its timers and its globals.
 - Why: a script cannot be taken back once it has run (its timers, listeners and observers stay), so it never runs again on top of its previous copy. The editor's state carries over the reset: selection, zoom, width, dark canvas, grid and outline, scroll position, an open modal, offcanvas or dropdown menu (designer-canvas-open-state.md).
 - A new path that puts script on the canvas goes through this gate. Inline `<script>` inside a `custom_html` node is the exception: `renderCanvas()` rebuilds the body and `_reExecuteCanvasScripts()` runs it again on every render, so such code must be idempotent.
+- In what order they start and what they see of the document meanwhile: `designer-canvas-script-start.md`.
 
 ## How are stylesheets kept in step?
 - `<link>` families (Google Fonts `pg-gf-`, external CSS `pg-ext-css-`) are synced by difference (`_sdSyncCanvasLinks()`): links that already match are kept. Removing a stylesheet and adding it back restarts every animation it drives and lays the page out without it in between.

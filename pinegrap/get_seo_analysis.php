@@ -153,7 +153,7 @@ if ($type == 'page') {
             page_id AS id,
             page_name AS name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM page
@@ -165,7 +165,7 @@ if ($type == 'page') {
             id,
             name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM products
@@ -177,7 +177,7 @@ if ($type == 'page') {
             id,
             name,
             seo_score,
-            " . (pg_seo_schema_ready() ? "seo_flags," : "'0' AS seo_flags,") . "
+            " . (pg_seo_schema_ready() ? "seo_flags, seo_checked_at," : "'0' AS seo_flags,") . "
             seo_analysis,
             seo_analysis_current
         FROM product_groups

@@ -150,6 +150,22 @@ function ws_scope_groups()
             'read'        => '',
             'write'       => 'workspace:screen',
         ),
+        // The general memory and a person's own (api_memory.php), each half a
+        // row of its own. The channels' memory stays under Workspace.
+        'memory_read' => array(
+            'label'       => lang('Read memory'),
+            'description' => lang('Reads the general memory and the own memory of the person this application belongs to; a channel\'s memory is under Workspace'),
+            'icon'        => 'bi-journal-bookmark',
+            'read'        => 'memory:read',
+            'write'       => '',
+        ),
+        'memory_write' => array(
+            'label'       => lang('Write memory'),
+            'description' => lang('Reads, adds to, corrects and removes the entries of the general memory and of the own memory of the person this application belongs to'),
+            'icon'        => 'bi-journal-plus',
+            'read'        => '',
+            'write'       => 'memory:write',
+        ),
     );
 }
 
@@ -172,7 +188,7 @@ function ws_owner_scopes($owner)
 
     // Which mailbox a person may send from is checked when the mail is sent
     // (ws_mail_send_check()).
-    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen');
+    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen', 'memory:read', 'memory:write');
 }
 
 /**
@@ -320,6 +336,8 @@ function ws_openapi_objects()
         'WorkspaceClaudeRequest'  => 'ws_api_claude_request_schema',
         'WorkspaceClaudeBrief'    => 'ws_api_claude_brief_schema',
         'WorkspaceClaudeTalk'     => 'ws_api_claude_talk_schema',
+        'WorkspaceClaudeMemory'   => 'ws_api_claude_memory_schema',
+        'WorkspaceClaudeMemoryRecord' => 'ws_api_claude_memory_record_schema',
         'WorkspaceClaudeTalkCard' => 'ws_api_claude_talk_card_schema',
         'WorkspaceClaudeDrafts'   => 'ws_api_claude_drafts_schema',
         'WorkspaceClaudePageAsVisitor' => 'ws_api_claude_page_as_visitor_schema',
@@ -398,6 +416,7 @@ function ws_openapi_objects()
         'WorkspaceNote'           => 'ws_api_note_schema',
         'WorkspaceNoteRemoval'    => 'ws_api_note_removal_schema',
         'WorkspaceNoteGroup'      => 'ws_api_note_group_schema',
+        'WorkspaceNoteGroupRemoval' => 'ws_api_note_group_removal_schema',
         'WorkspaceTemplate'        => 'ws_api_template_schema',
         'WorkspaceTemplateApplied' => 'ws_api_template_applied_schema',
         'WorkspaceCommand'         => 'ws_api_command_schema',
@@ -2490,10 +2509,9 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_update',
             'dry_run'      => true,
-            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Change a note of a task',
-            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. Any other note gets 403, and so does an OAuth connection: a note does not keep which connection wrote it. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. an OAuth connection\'s those it wrote for the same person. Any other note gets 403, and to a connection so does one written before notes kept their connection (via null). Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2508,10 +2526,9 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_delete',
             'dry_run'      => true,
-            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Delete a note of a task',
-            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote; 403 otherwise, and for an OAuth connection. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote, through an OAuth connection those it wrote for the same person and that name it in via; 403 otherwise. It cannot be undone. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

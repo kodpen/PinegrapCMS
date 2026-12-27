@@ -171,6 +171,24 @@ function test_page_cache_forms_script_a_failed_call()
 		'after' => array('cart', 'submit', 'T'), 'noFetch' => $empty), $r);
 }
 
+// A list that sends its form itself (onchange="this.form.submit()") fires no
+// submit event: the call waits for the values too, and goes as it was made.
+function test_page_cache_forms_script_holds_a_form_a_script_sends()
+{
+	$r = page_cache_forms_script_run("
+		cart.submit(); r.held = [sent.length, calls.length]; cart.submit(); press(cart, part(cart)); r.once = [sent.length, calls.length];
+		last().answer(200, { token: 'T' }); pass(0); r.sent = sent.slice();
+		cart.submit(); r.fresh = sent[1];
+		docOn.visibilitychange(); cart.submit(); last().answer(403, null); pass(0); r.failed = sent[2];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('held' => array(0, 1), 'once' => array(0, 1), 'sent' => array(array('cart', 'bare', 'T')),
+		'fresh' => array('cart', 'bare', 'T'), 'failed' => array('cart', 'bare', '')), $r);
+}
+
 // Ten minutes, Back from the browser's history, a tab shown again.
 function test_page_cache_forms_script_values_grow_old()
 {

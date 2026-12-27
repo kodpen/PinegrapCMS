@@ -50,7 +50,7 @@ function test_referral_source_form_both_screens_draw_the_shared_card()
 	foreach (array('add_referral_source.php', 'edit_referral_source.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_contains('pg_referral_source_form_card(', $source, $file . ' draws the shared card');
-		pg_assert_contains('pg_referral_source_form_values($_POST)', $source, $file . ' reads the posted values through the shared helper');
+		pg_assert_contains(($file === 'add_referral_source.php') ? 'pg_referral_source_form_values($_POST)' : 'pg_referral_source_form_values(pg_form_opened_post($_POST, $now))', $source, $file . ' reads the posted values through the shared helper');
 		pg_assert_contains('validate_token_field()', $source, $file . ' checks the token');
 		pg_assert_contains('validate_ecommerce_access($user)', $source, $file . ' keeps its gate');
 	}

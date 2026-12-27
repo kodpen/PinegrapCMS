@@ -36,9 +36,9 @@ function test_erp_overdue_sms_uses_account_phone()
 // A landline on the account falls back to the linked contact's mobile.
 function test_erp_overdue_sms_falls_back_to_contact_mobile()
 {
-	$decision = erp_overdue_sms_decide(erp_overdue_sms_test_account(array('account_phone' => '0212 444 55 66', 'contact_mobile' => '+90 (544) 999 88 77')), true, true);
+	$decision = erp_overdue_sms_decide(erp_overdue_sms_test_account(array('account_phone' => '0212 444 55 66', 'contact_mobile' => '+90 (555) 555 55 55')), true, true);
 
-	pg_assert_same(array('number' => '905449998877', 'reason' => ''), $decision);
+	pg_assert_same(array('number' => '905555555555', 'reason' => ''), $decision);
 }
 
 function test_erp_overdue_sms_reasons()

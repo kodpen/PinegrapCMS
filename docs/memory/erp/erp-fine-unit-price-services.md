@@ -23,7 +23,7 @@ description: A line priced finer than a hundredth (0.085) at Paraşüt, İşbaş
 ## What does one piece cost?
 - At Paraşüt such a line goes on a card of its own that tracks no stock (`erp-parasut-one-piece-card.md`): the goods are taken out of the product's card there by hand.
 - İşbaşı keeps a card's unit and stock by item code, so such a line goes on a card of its own, `PG-<id>-SUM`; the product's own card is not touched.
-- QuickBooks: such a line goes on a second item of the product that tracks no stock (`api/quickbooks-one-piece-item.md`). At Xero it goes with 1 on the product's own item.
+- QuickBooks: such a line goes on a second item of the product that tracks no stock (`api/quickbooks-one-piece-item.md`), and so it does at Xero (`api/xero-one-piece-item.md`).
 
 ## What does an incoming e-invoice keep?
 - A price of up to four decimals as it stands (0.085 × 8,430), when it comes to the document's own line total; it used to be folded into one unit.

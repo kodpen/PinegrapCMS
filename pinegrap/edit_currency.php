@@ -35,6 +35,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/base_move_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_currency', $id);
 
 // Whether the stored row is the base currency: it can be neither deleted nor
@@ -99,7 +100,7 @@ if (!$_POST) {
                 ' . $liveform->output_notices() . '
                 ' . pg_base_move_sale_card($id) . '
                 ' . pg_base_move_card($id, $stored_base == 1, isset($_GET['go_on'])) . '
-                ' . (($question !== '') ? $question : '<form name="form" action="edit_currency.php" method="post">
+                ' . (($question !== '') ? $question : '<form name="form" action="edit_currency.php" method="post"' . pg_record_form_attributes('currency', $id, (bool) $liveform->check_form_errors()) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
                     ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
