@@ -45,6 +45,7 @@ function ws_assist_record_tile($kind, $values)
         'rule'        => array('bi-bookmark-check', ''),
         'edited'      => array('bi-pencil-square', 'amber'),
         'refused'     => array('bi-shield-x', 'rose'),
+        'not_done'    => array('bi-shield-x', 'amber'),
         'question'    => array('bi-question-lg', 'violet'),
         'answered'    => array('bi-reply', ''),
         'waiting'     => array('bi-hourglass-split', ''),
@@ -211,6 +212,21 @@ function ws_assist_record_sentence($line, $context)
             }
 
             return array('text' => lang('The proposal was edited'), 'detail' => $detail);
+
+        // The Site keeper's job: what its permission does not name, by name.
+        case 'not_done':
+            if ((string) ($values['why'] ?? '') === 'words') {
+                return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'site') {
+                return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+
+            return array('text' => lang('Not done: outside the permission'), 'detail' => array_map('ws_keeper_named', array_map('strval', (array) ($values['names'] ?? array()))));
 
         case 'refused':
             $action = (string) ($values['action'] ?? '');
