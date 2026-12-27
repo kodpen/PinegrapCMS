@@ -225,7 +225,9 @@ function api_openapi_build() {
 					'name'        => 'fields',
 					'in'          => 'query',
 					'required'    => false,
-					'description' => 'Comma separated top-level fields to keep in each record, for example id,name,price. id is always kept; an unknown name is ignored.',
+					'description' => 'Comma separated top-level fields to keep in each record, for example id,name,price. id is always kept; an unknown name is ignored.'
+						// A field that a listing gives only when it is named.
+						. (isset($route['fields_told']) ? ' ' . $route['fields_told'] : ''),
 					'schema'      => array('type' => 'string')
 				);
 

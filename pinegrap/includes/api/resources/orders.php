@@ -357,6 +357,51 @@ function api_order_shipment_address($row) {
 
 }
 
+// Whether GET /orders was asked for the delivery addresses: they are named in
+// ?fields=, as no listing carries them unasked. The input is that of the call
+// itself, of an entry of POST /batch or of an assistant's read. Pure.
+function api_orders_list_names_addresses($input) {
+
+	$fields = isset($input['fields']) && is_string($input['fields']) ? $input['fields'] : '';
+
+	return in_array('delivery_addresses', array_map('trim', explode(',', $fields)), true);
+
+}
+
+// The query of the addresses the given orders are sent to: one for the whole
+// page. $district_ready stands in for the schema probe in tests.
+function api_orders_addresses_sql($order_ids, $district_ready = null) {
+
+	if ($district_ready === null) {
+
+		$district_ready = pg_ship_to_district_ready();
+
+	}
+
+	return "SELECT id, order_id, address_1, address_2, " . ($district_ready ? "district, " : "") . "city, state, zip_code, country
+		FROM ship_tos
+		WHERE order_id IN (" . implode(',', array_map('intval', $order_ids)) . ")
+		ORDER BY id ASC";
+
+}
+
+// Where each of the given orders is sent: order id => its addresses, each with
+// the id of its shipment (shipments[].id of GET /orders/{id}). An order that
+// is sent nowhere, a counter sale or a download, has none.
+function api_orders_addresses($order_ids) {
+
+	$out = array_fill_keys(array_map('intval', $order_ids), array());
+
+	foreach ($out ? api_rows(api_orders_addresses_sql(array_keys($out))) : array() as $row) {
+
+		$out[(int)$row['order_id']][] = array('id' => (int)$row['id']) + api_order_shipment_address($row);
+
+	}
+
+	return $out;
+
+}
+
 // The shipping half of an order.
 //
 // The store keeps one ship_tos row per address an order goes to - most orders
@@ -364,7 +409,8 @@ function api_order_shipment_address($row) {
 // that row rather than off the order. So this is a block of its own instead of
 // a few more fields beside the billing address, and it is read for one order at
 // a time: a listing that carried it would need two more queries per row for
-// something the listing does not show.
+// something the listing does not show. The addresses alone come with a listing
+// that names them (api_orders_addresses()).
 //
 // ship_date is presented for what it is. It is a PLANNED dispatch date on many
 // configurations, filled in when the order is placed, which is why the store
@@ -839,9 +885,12 @@ function api_orders_list($params) {
 
 	$chain = api_orders_follow_chain($rows);
 
+	$addresses = api_orders_list_names_addresses(api_request_input()) ? api_orders_addresses(array_column($rows, 'id')) : null;
+
 	foreach ($rows as $row) {
 
-		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array(), 'shipping_word' => $states[(int)$row['id']]['shipping'] ?? null, 'follow_chain' => $chain[(int)$row['id']] ?? null));
+		$out[] = api_order_present($row + array('tax_lines' => $taxes[(int)$row['id']]['order'] ?? array(), 'shipping_word' => $states[(int)$row['id']]['shipping'] ?? null, 'follow_chain' => $chain[(int)$row['id']] ?? null))
+			+ (($addresses === null) ? array() : array('delivery_addresses' => $addresses[(int)$row['id']]));
 
 	}
 
@@ -3145,6 +3194,17 @@ function api_order_schema() {
 			'zip'     => 'string?',
 			'country' => 'string?'
 		),
+		// GET /orders only, and only where ?fields= names it.
+		'delivery_addresses' => array(array(
+			'id'       => 'integer',
+			'line_1'   => 'string',
+			'line_2'   => 'string',
+			'district' => 'string',
+			'city'     => 'string',
+			'state'    => 'string',
+			'zip'      => 'string',
+			'country'  => 'string'
+		)),
 		'currency' => 'string',
 		'prices_include_tax' => 'boolean?',
 		'parasut_invoice_total' => 'integer?',
