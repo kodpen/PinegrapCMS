@@ -85,6 +85,7 @@ function ws_ai_parity_writes()
             'workspace.claude.requests.document' => 'write_document',
             'workspace.claude.requests.work'     => 'left_out:workspace/claude-talk-tools',
             'workspace.claude.requests.questions' => 'ask_person',
+            'workspace.claude.requests.added'    => 'left_out:workspace/claude-talk-added-lines',
         ),
         'pins' => array(
             'workspace.messages.pin'            => 'pin_message',

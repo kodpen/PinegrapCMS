@@ -678,9 +678,9 @@ function test_assistant_panel_box_stays_open_while_it_works()
 	pg_assert_same('The assistant is working. What you write is taken into the work.', $words['hint_working']);
 	pg_assert_same('Waiting for the next step', $words['added_waiting']);
 	pg_assert_same('Taken into the work', $words['added_taken']);
-	pg_assert_contains('var takes = assistant.key !== "claude";', $talk, 'Claude takes no line into its work');
+	pg_assert_contains('var joins = busy();', $talk, 'every assistant takes a line into its work, Claude too');
 	pg_assert_contains('halt.hidden = !joins;', $talk, 'Stop beside Send');
-	pg_assert_contains('if (busy() && !takes) {', $talk, 'Send is Stop in Claude\'s talk alone');
+	pg_assert_false(strpos($talk, 'assistant.key !== "claude"'), 'Send is Stop in no talk');
 	pg_assert_contains('takeMarks(got.added);', $talk, 'the marks are read again with the talk');
 	pg_assert_contains('if (began === asks) {', $talk, 'a reading older than the last line does not end its wait');
 }

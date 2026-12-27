@@ -17,8 +17,7 @@
  * here), Stop stands beside Send and the talk is read again every few
  * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
  * running work and carries its mark, "Waiting for the next step", then
- * "Taken into the work" (item.added); Claude takes none in, so in its talk
- * Send is Stop. "+" picks a file that goes with the next
+ * "Taken into the work" (item.added). "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -329,9 +328,6 @@
             return running && !resting;
         }
 
-        // Whether a line sent while a request runs goes into its work; in
-        // Claude's talk Send is Stop meanwhile.
-        var takes = assistant.key !== "claude";
         // How many lines were sent: a reading that began before the last
         // one does not know what it asked.
         var asks = 0;
@@ -2282,8 +2278,7 @@
         });
 
         function drawBox() {
-            var stop = busy() && !takes;
-            var joins = busy() && takes;
+            var joins = busy();
             if (halt.hidden === joins) {
                 // The focus stays in the box when its button goes.
                 if (!joins && (document.activeElement === halt)) {
@@ -2294,10 +2289,9 @@
             }
             hintText.textContent = boxHint(joins, held || waitsFor, words);
             go.textContent = "";
-            go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
-            go.classList.toggle("is-stop", stop);
-            go.setAttribute("aria-label", stop ? words.stop : words.send);
-            go.title = stop ? words.stop : words.send;
+            go.appendChild(icon("bi-arrow-up"));
+            go.setAttribute("aria-label", words.send);
+            go.title = words.send;
         }
 
         // now: read at once (an edit box opened, closed or saved).
@@ -2777,10 +2771,6 @@
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (busy() && !takes) {
-                stopWork();
-                return;
-            }
             // The last line is still on its way.
             if (go.disabled) {
                 return;
@@ -2828,7 +2818,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!busy() || takes) {
+                } else {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }

@@ -1054,6 +1054,22 @@ function ws_claude_api_base()
 }
 
 /**
+ * After a request of Claude's closed: a line of the talk no call told it is
+ * asked as the next question (assistant_talk_added.php). It starts no run:
+ * the one under way reads the queue again before it stops.
+ *
+ * @param array $row ws_ai_requests
+ * @return void
+ */
+function ws_claude_added_settle($row)
+{
+    if ((int) ($row['channel_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+        ws_talk_added_settle((int) $row['id']);
+    }
+}
+
+/**
  * Gives up on runs that stopped answering and on requests that could not be
  * started in a day.
  */
@@ -1073,6 +1089,7 @@ function ws_claude_watchdog()
         LIMIT 50") as $row) {
         db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e(lang('Claude did not answer in time.')) . "' WHERE id = '" . (int) $row['id'] . "'");
         ws_claude_react((int) $row['message_id'], '👀', false);
+        ws_claude_added_settle($row);
 
         // A flow job is left unfinished (assist_claude.php).
         if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_claude_unfinished')) {
@@ -2251,6 +2268,8 @@ Work through the queue:
       do in their talk, ask before you make anything, once a job, with
       POST /workspace/claude/requests/{id}/questions: it ends the request
       instead of an answer, and what they chose comes in a new one's brief.
+      What they write there while you work is read between your steps, and once
+      before you answer, with POST /workspace/claude/requests/{id}/added.
       Asked in the person's talk with you, in a note or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
