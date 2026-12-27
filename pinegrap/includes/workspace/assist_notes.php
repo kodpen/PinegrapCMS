@@ -284,9 +284,41 @@ function ws_assist_notes_run($job, $args)
         return array('error' => $kept['error']);
     }
 
+    ws_assist_notes_carry((int) $job['id']);
     ws_assist_log((int) $job['id'], 'note', array('note' => mb_substr($note, 0, 160)));
 
     return array('ok' => true, 'note' => 'Kept for the next jobs of this box (' . $kept['count'] . ' notes).');
+}
+
+/**
+ * Marks a job that keeps a note after it read private material
+ * (content_rules.php): the note may repeat it to the next jobs of the box.
+ *
+ * @param int $job_id
+ */
+function ws_assist_notes_carry($job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    ws_assist_config_change((int) $job_id, function ($config) {
+        return empty($config['read_private']) ? $config : array('note_private' => 1) + $config;
+    });
+}
+
+/**
+ * Whether the box's working notes may repeat private material: a job of the
+ * box kept one after it read some, since the entry was made.
+ *
+ * @param array $job   ws_assist_jobs, the one that reads them
+ * @param array $entry ws_assist_notes_entry()
+ * @return bool
+ */
+function ws_assist_notes_private($job, $entry)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return (bool) db_value("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $job['flow_id'] . "' AND node_id = '" . e((string) $job['node_id']) . "'
+        AND id <> '" . (int) $job['id'] . "' AND updated_at >= '" . (int) $entry['created_at'] . "' AND config LIKE '%\"note_private\":1%' LIMIT 1");
 }
 
 /**
@@ -310,6 +342,10 @@ function ws_assist_notes_with($entries, $job, $actor)
 
     if (!$row || in_array((int) $row['id'], array_map('intval', array_column($entries, 'id')), true) || !ws_memory_can_read($actor, $row)) {
         return $entries;
+    }
+
+    if (ws_assist_notes_private($job, $row)) {
+        ws_content_rules_job_mark((int) $job['id']);
     }
 
     $entries[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);

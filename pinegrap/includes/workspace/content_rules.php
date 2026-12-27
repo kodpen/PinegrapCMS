@@ -465,6 +465,80 @@ function ws_content_rules_private_read($request_id, $set = null)
 }
 
 /**
+ * Notes that a flow's job read private material, for every later call and
+ * step of the job: what it read in one process it may write in another. Kept
+ * on the job (config.read_private), as a long log folds its lines.
+ *
+ * @param array  $row    ws_ai_requests, with its assist_job_id
+ * @param array  $state  the conversation's, by reference
+ * @param string $name   the tool
+ * @param array  $args
+ * @param mixed  $result what it answered
+ */
+function ws_content_rules_job_read($row, &$state, $name, $args, $result)
+{
+    if (((int) ($row['assist_job_id'] ?? 0) <= 0) || !ws_content_rules_job_read_is($name, $args, $result)) {
+        return;
+    }
+
+    $state['read_private'] = 1;
+    ws_content_rules_private_read((int) ($row['id'] ?? 0), true);
+    ws_content_rules_job_mark((int) $row['assist_job_id']);
+}
+
+/**
+ * Whether a tool of a job gave private material: a private call that was
+ * answered, a file (a message's), a search that found a note. Pure.
+ *
+ * @param string $name
+ * @param array  $args
+ * @param mixed  $result
+ * @return bool
+ */
+function ws_content_rules_job_read_is($name, $args, $result)
+{
+    if (!is_array($result) || !empty($result['error'])) {
+        return false;
+    }
+
+    return ws_content_rules_private_call($name, (array) $args) || in_array((string) $name, array('read_file', 'view_image'), true)
+        || (((string) $name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false));
+}
+
+/**
+ * @param int $job_id
+ * @return bool whether the job stands marked
+ */
+function ws_content_rules_job_mark($job_id)
+{
+    return ws_assist_config_change((int) $job_id, function ($config) {
+        return array('read_private' => 1) + $config;
+    });
+}
+
+/**
+ * @param array $job ws_assist_jobs
+ * @return bool the job carries ws_content_rules_job_mark()'s mark
+ */
+function ws_content_rules_job_private($job)
+{
+    return !empty(((array) json_decode((string) ($job['config'] ?? ''), true))['read_private']);
+}
+
+/**
+ * Whether what the assistant of a flow's job read cannot be known: Claude and
+ * an application agent hold a key of their own, whose calls without the job's
+ * token the job does not see. Pure.
+ *
+ * @param string $assistant ai, claude, model:<id>, agent:<id> or mcp:<id>
+ * @return bool
+ */
+function ws_content_rules_job_unseen($assistant)
+{
+    return ((string) $assistant === 'claude') || (strpos((string) $assistant, 'agent:') === 0);
+}
+
+/**
  * Whether a proposed change waits for a person's press whatever leave, box or
  * tier would apply it: it writes a text on a kind visitors read, the site has
  * content rules, and its request read private material, so a line of the rules
@@ -505,8 +579,7 @@ function ws_content_rules_waits($change, $private, $outside, $rules)
 /**
  * Whether a flow's box that applies by itself may find its texts waiting: it
  * applies a kind visitors read, and it may read the Workspace (mail, messages,
- * notes, plans). An assistant outside the site reads none of these in a job.
- * Pure.
+ * notes, plans), or what its assistant reads is not seen here. Pure.
  *
  * @param array  $config  ws_step_assist_normalize()
  * @param string $ceiling the site's highest level
@@ -517,7 +590,9 @@ function ws_content_rules_box_may_wait($config, $ceiling)
     $assistant = (string) ($config['assistant'] ?? '');
     $areas = (array) ($config['areas'] ?? array());
 
-    if ((($assistant !== 'ai') && (strpos($assistant, 'model:') !== 0)) || (($areas['workspace'] ?? 'read') === 'off')) {
+    $reads = (($assistant === 'ai') || (strpos($assistant, 'model:') === 0)) && (($areas['workspace'] ?? 'read') !== 'off');
+
+    if (!$reads && !ws_content_rules_job_unseen($assistant)) {
         return false;
     }
 
@@ -551,7 +626,10 @@ function ws_content_rules_flow_warnings($graph)
 
     foreach ($boxes as $node) {
         if (ws_content_rules_box_may_wait((array) $node['config'], (string) ws_assist_site_settings()['ceiling'])) {
-            $out[] = ws_flow_problem('content_rules_wait', (string) $node['id'], null, lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person once it has read mail, messages, notes or plans, because the site has content rules. Turn the area Workspace off on its Permissions tab to keep it from reading them.', 'vars' => array($names[(string) $node['id']] ?? ''))), true);
+            $name = $names[(string) $node['id']] ?? '';
+            $out[] = ws_flow_problem('content_rules_wait', (string) $node['id'], null, ws_content_rules_job_unseen($node['config']['assistant'] ?? '')
+                ? lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors always waits for a person: the site has content rules, and what this assistant reads outside the job is not seen here.', 'vars' => array($name)))
+                : lang(array('string' => 'The box {var:1} applies by itself, but a text it writes for visitors waits for a person once it has read mail, messages, notes or plans, because the site has content rules. Turn the area Workspace off on its Permissions tab to keep it from reading them.', 'vars' => array($name))), true);
         }
     }
 
@@ -570,23 +648,25 @@ function ws_content_rules_stamp($request, $row)
 {
     $snapshot = $row['snapshot'] ?? null;
 
-    if (((int) ($request['id'] ?? 0) <= 0) || !array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds()) || (ws_content_rules() === '')) {
+    $job = ((int) ($request['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $request['assist_job_id']) : null;
+
+    // A job's change may be stored with no request open.
+    if ((((int) ($request['id'] ?? 0) <= 0) && !$job) || !array_key_exists((string) ($row['type'] ?? ''), ws_content_rules_kinds()) || (ws_content_rules() === '')) {
         return $snapshot;
     }
 
-    $agent = (string) ($request['agent'] ?? '');
+    $agent = (string) ($request['agent'] ?? ($job['assistant'] ?? ''));
     $channel = ((int) ($request['channel_id'] ?? 0) > 0) ? ws_channel((int) $request['channel_id']) : null;
 
     if ($channel && ws_channel_is_thread($channel)) {
         $channel = ws_thread_parent_channel($channel) ?: $channel;
     }
 
-    $private = ws_content_rules_private_read((int) $request['id']) || ws_content_rules_private_place($request, $channel);
-    // A flow's job reads with its token, which opens no private kind
-    // (ws_assist_api_record_routes()); an MCP agent's job reads nothing here.
-    $outside = ((int) ($request['assist_job_id'] ?? 0) === 0) && ($agent !== 'ai') && (strpos($agent, 'model:') !== 0);
+    $private = ws_content_rules_private_read((int) ($request['id'] ?? 0)) || ws_content_rules_private_place($request, $channel) || ($job && ws_content_rules_job_private($job));
+    // An MCP agent's job reads nothing here.
+    $outside = $job ? ws_content_rules_job_unseen($agent) : (($agent !== 'ai') && (strpos($agent, 'model:') !== 0));
 
-    return ws_content_rules_waits($row, $private, $outside, true) ? array('rules_wait' => 1) + (array) $snapshot : $snapshot;
+    return ws_content_rules_waits($row, $private, $outside, true) ? array('rules_wait' => $private ? 1 : 2) + (array) $snapshot : $snapshot;
 }
 
 /**
@@ -598,6 +678,31 @@ function ws_content_rules_marked($change)
     $snapshot = $change['snapshot'] ?? '';
 
     return is_string($snapshot) && (strpos($snapshot, '"rules_wait"') !== false) && !empty(((array) json_decode($snapshot, true))['rules_wait']);
+}
+
+/**
+ * Why a marked change waits, for its card: said where it would have been
+ * applied by itself, as a flow that no longer applies is taken for a fault.
+ *
+ * @param array $change ws_ai_changes
+ * @return string '' for a change that is not marked or that nothing applies
+ */
+function ws_content_rules_card_says($change)
+{
+    if (((int) ($change['assist_job_id'] ?? 0) <= 0) || !ws_content_rules_marked($change)) {
+        return '';
+    }
+
+    $job = ws_assist_job((int) $change['assist_job_id']);
+    $areas = $job ? (array) (ws_assist_job_settings($job)['areas'] ?? array()) : array();
+
+    if (ws_assist_area_level($areas, (string) $change['record_type'], (string) $change['action']) !== 'apply') {
+        return '';
+    }
+
+    return ((int) (((array) json_decode((string) $change['snapshot'], true))['rules_wait'] ?? 0) === 2)
+        ? lang('It waits for a person: the site has content rules, and what this assistant read outside the job is not seen here.')
+        : lang('It waits for a person: the site has content rules, and the job read mail, messages, notes or plans.');
 }
 
 /* ---------------------------------------------------------------------------
