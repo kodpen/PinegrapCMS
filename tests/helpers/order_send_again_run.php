@@ -168,12 +168,12 @@ function pg_order_send_again_deliveries($order_id)
 		7 => array('id' => 7, 'name' => 'Cup', 'product_id' => 8) + $line, 8 => array('id' => 8, 'name' => 'Plate', 'product_id' => 9) + $line)));
 }
 
-function press(array $sent, array $order = array())
+function press(array $sent, array $order = array(), $only_check = false)
 {
 	shop::$did = array();
 
 	return pg_order_send_again_make($order + array('id' => 5, 'order_number' => '1001', 'status' => 'complete', 'type' => 'ecommerce'),
-		$sent + array('send_again_ship_to' => '3', 'send_again_qty' => array('7' => '1'), 'send_again_kind' => 'resend_broken', 'send_again_seen' => '0')) + array('did' => shop::$did);
+		$sent + array('send_again_ship_to' => '3', 'send_again_qty' => array('7' => '1'), 'send_again_kind' => 'resend_broken', 'send_again_seen' => '0'), $only_check) + array('did' => shop::$did);
 }
 
 function typed(array $change)
@@ -182,6 +182,7 @@ function typed(array $change)
 }
 
 $out = array();
+$out['checked'] = press(array(), array(), true);
 $out['made'] = press(array());
 $out['twice'] = press(array());
 

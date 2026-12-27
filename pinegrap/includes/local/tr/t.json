@@ -10836,6 +10836,7 @@
     "The summer timetable is here": "Yaz sefer saatleri yayında",
     "The summer timetable starts soon": "Yaz sefer saatleri yakında başlıyor",
     "The sums have changed. Check them and press again.": "Tutarlar değişti. Kontrol edip düğmeye yeniden basın.",
+    "The sums have changed. Show them to the person again, then send confirm_sums as it stands here.": "Tutarlar değişti. Kişiye yeniden gösterin, sonra confirm_sums değerini burada yazdığı gibi gönderin.",
     "The supplier answered with status {var:1}.": "Tedarikçi {var:1} durumuyla yanıt verdi.",
     "The supplier feed \"{var:1}\" was deleted. Its products stay and no longer follow it.": "\"{var:1}\" tedarikçi beslemesi silindi. Ürünleri kalır ve artık onu izlemez.",
     "The supplier feed could not be saved.": "Tedarikçi beslemesi kaydedilemedi.",

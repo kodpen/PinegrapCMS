@@ -4579,6 +4579,7 @@
     "product(s)": "ürün",
     "product, design, UX, research, design system": "ürün, tasarım, UX, kullanıcı deneyimi, araştırma, tasarım sistemi",
     "product-detail": "urun-detay",
+    "product_id is the id of the product wanted instead, or null for money back.": "product_id, yerine istenen ürünün kimliğidir; para iadesi için null gönderin.",
     "product_name parameter must be send.": "product_name parametresi gönderilmelidir.",
     "production": "üretim",
     "production-details": "oyun-ayrintilari",

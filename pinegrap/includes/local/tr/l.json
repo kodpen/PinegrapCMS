@@ -2166,6 +2166,7 @@
     "last seen {var:1}": "son görülme {var:1}",
     "last {var:1}": "son: {var:1}",
     "last {var:1} days": "son {var:1} gün",
+    "last_order_id is not the newest order that follows this one: none does.": "last_order_id bu siparişi izleyen en yeni sipariş değil: onu izleyen sipariş yok.",
     "late": "geciken",
     "late payment fee, late fee, interest, overdue, default interest": "late payment fee, late fee, interest, overdue, default interest, gecikme faizi, gecikme bedeli, faiz, vadesi geçmiş, temerrüt faizi",
     "late, doors, start": "geç, kapılar, başlangıç",

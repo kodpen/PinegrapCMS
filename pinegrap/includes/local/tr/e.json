@@ -2755,6 +2755,7 @@
     "Exchange for order {var:1}": "{var:1} numaralı siparişin değişimi",
     "Exchange or sent again": "Değişim ya da yeniden gönderim",
     "Exchange order": "Değişim siparişi",
+    "Exchange order {var:1} was made through the API by the application {var:2} (key {var:3}).": "Değişim siparişi {var:1}, API üzerinden {var:2} uygulaması (anahtar {var:3}) tarafından oluşturuldu.",
     "Exchange rate": "Kur",
     "Exchange rate date": "Kur tarihi",
     "Exchange rate note": "Döviz kuru notu",
