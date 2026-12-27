@@ -34,6 +34,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+
 // Access types from the most open to the most closed. The order is what
 // "widening" means below: a change may move a folder to the right, never to
 // the left.
@@ -740,17 +742,14 @@ function api_folders_list_for($owner, $params) {
 
 	$cursor_clause = '';
 
-	if (isset($params['cursor']) && $params['cursor'] !== '') {
+	// sort=newest walks the id the other way (list_order.php).
+	$descending = api_list_descending($params);
 
-		$cursor = api_cursor_decode($params['cursor']);
+	$cursor = api_list_cursor($params, $descending);
 
-		if ($cursor === null) {
+	if ($cursor !== null) {
 
-			api_fail(400, 'invalid_cursor', lang('The cursor is not readable. Start the listing again without one.'), 'cursor');
-
-		}
-
-		$cursor_clause = "folder.folder_id > '" . (int)$cursor['i'] . "'";
+		$cursor_clause = api_list_keyset_sql('', 'folder.folder_id', $cursor, $descending);
 
 	}
 
@@ -766,7 +765,7 @@ function api_folders_list_for($owner, $params) {
 
 	$rows = api_rows(api_folder_select()
 		. (empty($paged_where) ? '' : ' WHERE ' . implode(' AND ', $paged_where)) . "
-		ORDER BY folder.folder_id ASC
+		ORDER BY " . api_list_order_sql('', 'folder.folder_id', $descending) . "
 		LIMIT " . ($limit + 1));
 
 	$has_more = (count($rows) > $limit);
@@ -783,7 +782,7 @@ function api_folders_list_for($owner, $params) {
 
 		$last = $rows[count($rows) - 1];
 
-		$next_cursor = api_cursor_encode(0, $last['folder_id']);
+		$next_cursor = api_list_cursor_encode(0, $last['folder_id'], $descending);
 
 	}
 

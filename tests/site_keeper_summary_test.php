@@ -133,6 +133,41 @@ function test_site_keeper_summary_lays_the_month_against_the_estimate()
 	}
 }
 
+// A duty whose runs spend more than the person was shown is named with both
+// figures; one within its figure, or without one, is not.
+function test_site_keeper_summary_names_a_duty_over_its_figure()
+{
+	$out = site_keeper_summary_test_run('
+		$did = array("runs" => 2, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 3000, "reasons" => array(), "flow_id" => 1);
+		foreach (array(array("a" => 1499), array("a" => 1500), array()) as $guesses) { $out[] = array_slice(ws_keeper_summary_parts(array("a" => $did), array("a" => "Watch"), array("used" => 0, "expected" => 0), $guesses)[0]["lines"], 1); }
+		if (!function_exists("ws_keeper_plan")) { function ws_keeper_plan($plan) { return $plan; } }
+		$out[] = ws_keeper_report_guesses(array("permission" => array("v" => 1, "allowed" => array("v" => 1, "duties" => array(array("key" => "a", "tokens_run" => 1499))))));');
+
+	if ($out !== null) {
+		pg_assert_same(array(array('A run spends 1.500 tokens on average, more than the 1.499 it was planned with'), array(), array(), array('a' => 1499)), $out);
+	}
+}
+
+// A duty cut at its ceiling on more than half of its runs of seven days is
+// named with its figure and what its runs spent; at half it is not.
+function test_site_keeper_summary_names_a_duty_cut_often()
+{
+	$out = site_keeper_summary_test_run('
+		$cut = array("outcome" => "changed", "tokens_in" => 6980, "log" => line("stopped", array("why" => "ceiling", "looked" => 1)));
+		job("a", $noon - 60, $cut); job("a", $noon - 6 * 86400, $cut); job("a", $noon - 50, array("log" => line("record_read", array("title" => "\\"why\\":\\"ceiling\\"")))); job("a", $noon - 8 * 86400);
+		job("b", $noon - 60, $cut); job("b", $noon - 50); job("c", $noon - 60, array("actor_id" => 7) + $cut); job("c", $noon - 60, array("trial" => 1) + $cut);
+		$out["cuts"] = ws_keeper_cut_often(900, $noon);
+		$did = array("runs" => 1, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 7000, "reasons" => array(), "flow_id" => 1);
+		$out["lines"] = array_slice(ws_keeper_summary_parts(array("a" => $did), array("a" => "Watch"), array("used" => 0, "expected" => 0), array("a" => 2000), $out["cuts"])[0]["lines"], 1);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('a' => array('runs' => 3, 'cut' => 2, 'tokens' => 4700)), $out['cuts']);
+	pg_assert_same(array('Cut at its ceiling in 2 of its 3 runs of the last seven days: planned with 2.000 tokens a run, it spent 4.700 on average. It wants a larger figure or a narrower job.'), $out['lines']);
+}
+
 // Daily at its hour, weekly on its day, and at its hour on the day the
 // clock changes.
 function test_site_keeper_summary_is_due_by_the_sites_clock()

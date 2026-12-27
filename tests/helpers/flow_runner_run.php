@@ -89,6 +89,7 @@ function ws_flow_run_tell_owner($run, $state) { global $told; $failed = ($state 
 function ws_flow_run_announce_end() {}
 function ws_flow_run_announce_waiting() {}
 function ws_flow_anchor_run_ended() {}
+function pg_user_id_is_keeper() { return false; }
 function ws_request_carry($step) { return $step(); }
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id); }
 function ws_flow_builder($owner) { return true; }

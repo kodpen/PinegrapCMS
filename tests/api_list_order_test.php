@@ -234,6 +234,10 @@ function test_api_list_device_lists_take_newest()
 		'commissions.list'                     => array('includes/api/resources/commissions.php', 'api_commissions_list'),
 		'commissions.recurring_profiles.list'  => array('includes/api/resources/commissions.php', 'api_commission_recurring_profiles_list'),
 		'files.list'                           => array('includes/api/resources/files.php', 'api_files_list'),
+		'folders.list'                         => array('includes/api/resources/folders.php', 'api_folders_list'),
+		'menus.list'                           => array('includes/api/resources/menus.php', 'api_menus_list'),
+		'offers.list'                          => array('includes/api/resources/offers.php', 'api_offers_list'),
+		'pages.list'                           => array('includes/api/resources/pages.php', 'api_pages_list'),
 		'inventory.list'                       => array('includes/api/resources/inventory.php', 'api_inventory_list'),
 		'marketplaces.repricing'               => array('includes/api/resources/marketplace_repricing.php', 'api_marketplace_repricing_list'),
 		'product_attributes.list'              => array('includes/api/resources/product_attributes.php', 'api_product_attributes_list'),
@@ -249,7 +253,7 @@ function test_api_list_device_lists_take_newest()
 		$next = strpos($schema, "'id'      => '", (int) $start + 10);
 		$row = substr($schema, (int) $start, ($next === false) ? 6000 : $next - (int) $start);
 
-		pg_assert_true(preg_match("/'name' => 'sort',\s*'in' => 'query', 'type' => 'enum', 'values' => array\('oldest', 'newest'\), 'default' => 'oldest'/", $row) === 1,
+		pg_assert_true(preg_match("/'name' => 'sort',\s*'in' => 'query', 'type' => 'enum', 'values' => array\('oldest', 'newest'(?:, 'added')?\), 'default' => 'oldest'/", $row) === 1,
 			$route . ' declares sort with oldest the default');
 
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $where[0]);
@@ -260,5 +264,34 @@ function test_api_list_device_lists_take_newest()
 		pg_assert_true(strpos($body, 'api_list_descending($params)') !== false, $route . ' reads the sort');
 		pg_assert_true(strpos($body, 'api_list_cursor($params') !== false, $route . ' reads its cursor under the sort');
 		pg_assert_true(strpos($source, "list_order.php'") !== false, $where[0] . ' loads list_order.php');
+	}
+}
+
+// sort=added walks the id alone on a list that goes by the last change, and
+// has a cursor of its own.
+function test_api_list_added_walks_the_id_with_its_own_cursor()
+{
+	$added = array('sort' => 'added');
+	pg_assert_true(api_list_descending($added));
+	pg_assert_same('', api_list_column($added, 'products.timestamp'));
+	pg_assert_same('products.timestamp', api_list_column(array('sort' => 'newest'), 'products.timestamp'));
+	pg_assert_same('products.id DESC', api_list_order_sql(api_list_column($added, 'products.timestamp'), 'products.id', true));
+
+	$cursor = api_list_cursor_encode(1700, 9, true, true);
+	pg_assert_same('a.', substr($cursor, 0, 2));
+	pg_assert_same(array('v' => 1700, 'i' => 9), api_list_cursor_decode($cursor, true, true));
+	pg_assert_same(null, api_list_cursor_decode($cursor, true), 'not under newest');
+	pg_assert_same(null, api_list_cursor_decode($cursor, false), 'nor oldest');
+	pg_assert_same(null, api_list_cursor_decode(api_list_cursor_encode(1700, 9, true), true, true), 'and none of newest under it');
+	pg_assert_same("products.id < '9'", api_list_keyset_sql(api_list_column($added, 'products.timestamp'), 'products.id', array('v' => 1700, 'i' => 9), true));
+
+	$schema = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+	pg_assert_same(4, substr_count($schema, "'values' => array('oldest', 'newest', 'added')"));
+
+	foreach (array('products' => 'api_products_list', 'product_groups' => 'api_product_groups_list', 'pages' => 'api_pages_list', 'offers' => 'api_offers_list') as $file => $name) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file . '.php');
+		$body = substr($source, (int) strpos($source, 'function ' . $name . '('), 6000);
+		pg_assert_same(2, substr_count($body, 'api_list_column($params, '), $name . ' walks and orders by it');
+		pg_assert_contains('api_list_by_added($params)', $body, $name . ' marks its cursor');
 	}
 }

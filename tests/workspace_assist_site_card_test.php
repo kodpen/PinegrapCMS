@@ -227,8 +227,8 @@ function test_workspace_assist_site_card_read_where_the_box_reads()
 
 	pg_assert_contains('ws_assist_site_outside_allows($site, (string) ($job[\'assistant\'] ?? \'\')', $jobs, 'the gate');
 	pg_assert_contains('ws_assist_site_outside_readable(ws_assist_readable_in(', $jobs, 'the shared search and the tools');
-	pg_assert_contains('&& ws_assist_site_ai_spent()) {', $jobs, 'a new job of Pinegrap AI');
-	pg_assert_contains('|| ($ai && ws_assist_site_ai_spent());', $jobs, 'a refused request of Pinegrap AI');
+	pg_assert_contains('&& !pg_user_id_is_keeper($actor[\'id\']) && ws_assist_site_ai_spent()) {', $jobs, 'a new job of Pinegrap AI');
+	pg_assert_contains('|| ($ai && !pg_user_id_is_keeper($job[\'actor_id\']) && ws_assist_site_ai_spent());', $jobs, 'a refused request of Pinegrap AI');
 	pg_assert_contains("\$verdict = 'tokens';", $list, 'between records');
 	pg_assert_contains('ws_assist_site_outside_refusal(ws_assist_site_settings()', $box, 'the box\'s check');
 	pg_assert_contains('ws_assist_site_stop_all((int) $ws_viewer[\'id\'])', $save, 'Stop all');
