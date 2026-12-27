@@ -311,3 +311,16 @@ function test_site_keeper_context_a_reading_the_permission_does_not_hold_reaches
 		pg_assert_true(($gate !== false) && (strpos($run, $reader) > $gate), $reader . ' comes after the gate');
 	}
 }
+
+function test_site_keeper_context_the_empty_memory_has_every_part_a_job_reads()
+{
+	$keys = function ($source, $from) {
+		preg_match_all("/'([a-z]+)'\s*=>/", (string) substr($source, (int) strpos($source, $from), 900), $found);
+
+		return $found[1];
+	};
+	$given = pg_test_function_source('ws_assist_memory_given');
+	preg_match("/\\\$memory = \\\$keeper \? (array\(.*\)) : ws_assist_memory_given\(/", pg_test_function_source('ws_assist_start'), $empty);
+
+	pg_assert_same($keys($given, "return array(\n"), $keys($empty[1] ?? '', 'array('));
+}

@@ -1891,7 +1891,7 @@ function ws_assist_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
     $keeper = ws_keeper_job_is($job);
     // A run of the Site keeper starts empty: its wake's brief below is all.
-    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0) : ws_assist_memory_given($row, $job, $asker);
+    $memory = $keeper ? array('text' => '', 'ids' => array(), 'cut' => false, 'rule' => '', 'left' => 0, 'held' => '') : ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = ws_assist_proposed_count((int) $job['id']);
