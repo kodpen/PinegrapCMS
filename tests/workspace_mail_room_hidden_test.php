@@ -70,6 +70,11 @@ function workspace_mail_room_hidden_test_readers()
 		// Whether the channel a note is shared with is still there.
 		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
 		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_erase' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_erasure' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_export' => array('talk'),
+		'includes/fn/privacy_own_talks.php::pg_privacy_own_talks_sweep' => array('by:the talks of an account that is gone (pg_privacy_own_talks_gone_sql())'),
+		'includes/fn/privacy_own_talks.php::_pg_privacy_own_talks_delete' => array('key:folder_id'),
 		// The channels tied to the person whose data is erased.
 		'includes/fn/privacy_workspace_names.php::pg_privacy_ws_names_scope' => array('by:the channels tied to the contact, account or current account erased'),
 		// Every channel's folder, to know a file moved out of them.
@@ -149,6 +154,7 @@ function workspace_mail_room_hidden_test_readers()
 		// Those the conversation of now goes on from, by the kind.
 		'includes/workspace/assistant_talk_continue.php::ws_talk_parts_all' => array('talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talks' => array('talk'),
+		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_talk' => array('talk', 'key:folder_id', 'talk'),
 		'includes/workspace/assistant_conversation_delete.php::ws_conversation_delete_files_free' => array('talk'),
 		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
 		// The files in a talk folder of the person's own, by the kind; the

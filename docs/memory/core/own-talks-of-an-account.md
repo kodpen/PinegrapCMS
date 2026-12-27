@@ -1,6 +1,7 @@
 ---
 name: own-talks-of-an-account
 description: A person's conversations with the assistants at an account's deletion, at an erasure and in the data export; the job's sweep of talks whose account is gone
+module: privacy_own_talks
 ---
 
 ## What happens to the conversations when the account goes?

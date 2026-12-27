@@ -406,6 +406,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     $closed = pg_privacy_export_conversations_line($sections);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
     $own_memory = pg_privacy_own_memory_line($sections['workspace']['rows'] ?? array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $own_talks = pg_privacy_own_talks_line($sections['workspace']['rows'] ?? array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -423,6 +425,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     ) + ($unsure ? array('unsure_forms' => $unsure) : array())
         + (($own_notes !== '') ? array('own_notes' => $own_notes) : array())
         + (($own_memory !== '') ? array('own_memory' => $own_memory) : array())
+        + (($own_talks !== '') ? array('own_talks' => $own_talks) : array())
         + (($closed !== '') ? array('closed_conversations' => $closed) : array());
 }
 
@@ -637,7 +640,7 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
     }
 
-    foreach (array('own_notes', 'own_memory', 'closed_conversations') as $line) {
+    foreach (array('own_notes', 'own_memory', 'own_talks', 'closed_conversations') as $line) {
         if (!empty($document[$line])) {
             $html .= '<p class="muted">' . h((string) $document[$line]) . '</p>';
         }
@@ -1816,6 +1819,10 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
     // Their own assistant memory, whole in the file they take themselves.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
     $workspace[] = pg_privacy_own_memory_export($user_ids, pg_privacy_own_memory_readers($users, $sent_to));
+
+    // So are their conversations with the assistants.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+    $workspace[] = pg_privacy_own_talks_export($user_ids, pg_privacy_own_memory_readers($users, $sent_to));
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
