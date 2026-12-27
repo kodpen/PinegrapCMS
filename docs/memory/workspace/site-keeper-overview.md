@@ -27,6 +27,7 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 - The duties as flows, their wakes and the report channel: `site-keeper-duties.md`.
 - What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
+- The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.
 
 ## How is a new part added?

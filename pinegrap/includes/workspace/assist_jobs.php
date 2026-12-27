@@ -1534,6 +1534,12 @@ function ws_assist_job_begin($job, $actor, $channel, $config)
         return ws_assist_card_post(ws_assist_job($job_id), $channel, $config) > 0;
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+
+    if (ws_keeper_digest_ends($job, time())) {
+        return array('state' => 'empty', 'error' => '');
+    }
+
     if (!$quiet && !$card()) {
         return $failed(lang('The assistant cannot write in the report channel.'));
     }
@@ -1901,6 +1907,9 @@ function ws_assist_start($row, $asker)
         $closed = ws_assist_drawing_closed_line($job, $instruction);
         $brief .= ($closed !== '') ? "\n\n" . $closed : '';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+    $brief .= ws_keeper_digest_brief($job, time());
 
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
@@ -2451,6 +2460,8 @@ function ws_assist_answered($row, $text, $logged = false)
         return;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_digest_job.php');
+    ws_keeper_digest_answered($job, $row, (string) $text, time());
     ws_assist_job_settle((int) $job['id']);
 }
 
