@@ -13,13 +13,15 @@
  * application lacks is answered with the permission to grant and where,
  * the insufficient_scope hint Claude gets (pg_agent_guide_hint()). Then
  * the route runs with that scope narrowed to what the person who asked may
- * delegate (api_effective_scopes()), as read_report runs (report_ai.php).
+ * delegate (api_effective_scopes()) and with that person as its owner
+ * (ws_report_ai_route_for()), as read_report runs (report_ai.php).
  * A request asked in a channel closed to Pinegrap AI reads none. A gift
  * card's code is the money, so only its last four digits are shown.
  * Nothing is written.
  *
  * A route whose handler reads the calling application (api_current_app():
- * customers, subscriptions, feedback, content review) is not a kind: a
+ * customers, subscriptions, feedback, content review) and has no row
+ * function that takes the person who asked is not a kind: a
  * panel request has no application, and setting one would make the rest
  * of the request an API call. Customers are read through the contact tag.
  *
@@ -648,6 +650,8 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path_values'] = array('id' => (string) $id);
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
     }
+
+    $route = ws_report_ai_route_for($route, $owner, $asker);
 
     // The amounts are written before the answer is measured and fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');

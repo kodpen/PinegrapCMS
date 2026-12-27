@@ -796,7 +796,14 @@ function api_orders_list($params) {
 
 function api_orders_get($params) {
 
-	$order = api_order_full((int)$params['id']);
+	api_orders_get_for(api_current_app()['owner'], $params);
+
+}
+
+// The order for $owner; the assistant passes the person who asked.
+function api_orders_get_for($owner, $params) {
+
+	$order = api_order_full((int)$params['id'], $owner);
 
 	if ($order === null) {
 
@@ -841,8 +848,9 @@ function api_order_parasut_invoice_total($id) {
 }
 
 // One order as GET /orders/{id} answers it: the order with its lines and its
-// shipments; null when there is no such order.
-function api_order_full($id) {
+// shipments; null when there is no such order. $owner is whose rights it is
+// read with, the calling application's owner when left out (api_reads_for()).
+function api_order_full($id, $owner = null) {
 
 	require_once(dirname(__FILE__) . '/order_proofs.php');
 
@@ -885,7 +893,7 @@ function api_order_full($id) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
 
-	$made = pg_order_made_forms_api($id, (array)(api_current_app()['owner'] ?? null), api_current_scopes());
+	$made = pg_order_made_forms_api($id, api_reads_for($owner), api_current_scopes());
 
 	$answers = api_order_item_answers($id);
 

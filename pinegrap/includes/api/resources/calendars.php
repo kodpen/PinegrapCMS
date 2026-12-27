@@ -55,11 +55,7 @@ function api_calendar_ids_visible($owner = null) {
 
 	static $ids = array();
 
-	if ($owner === null) {
-
-		$owner = api_current_app()['owner'];
-
-	}
+	$owner = api_reads_for($owner);
 
 	if ((int)$owner['role'] < 3) {
 
@@ -1603,11 +1599,7 @@ function api_calendar_locations_require($owner = null) {
 
 	api_calendars_require();
 
-	if ($owner === null) {
-
-		$owner = api_current_app()['owner'];
-
-	}
+	$owner = api_reads_for($owner);
 
 	if ((int)$owner['role'] >= 3) {
 
@@ -1868,11 +1860,7 @@ function api_calendar_reservation_customer_shown($owner, $scopes) {
 
 function api_calendar_owner_reads_orders($owner = null) {
 
-	if ($owner === null) {
-
-		$owner = api_current_app()['owner'];
-
-	}
+	$owner = api_reads_for($owner);
 
 	return api_calendar_reservation_customer_shown($owner, api_current_scopes());
 
