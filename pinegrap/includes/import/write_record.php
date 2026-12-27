@@ -592,25 +592,40 @@ function pg_import_record_author_id($item, $related)
 }
 
 /**
+ * Why a post is not made a record, asked by the check and by the writer
+ * (pg_import_refusal()). The form is chosen after the check, which so says
+ * nothing of a form that is gone by the time of the run.
+ *
+ * @param array $item
+ * @param array $import pg_import_get()
+ * @return array{result:string,reason:string}
+ */
+function pg_import_precheck_record($item, $import = array())
+{
+    $page_id = (int) ($import['mapping']['form'] ?? 0);
+
+    if (!isset($import['check']) && (($page_id <= 0) || ((int) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . $page_id . "'") === 0))) {
+        return array('result' => 'failed', 'reason' => lang('The form chosen for the posts is not there.'));
+    }
+
+    return array('result' => 'skipped', 'reason' => pg_import_record_withheld($item));
+}
+
+/**
  * @param array $item
  * @param array $import pg_import_get()
  * @return array{result:string,id:int,reason:string}
  */
 function pg_import_write_record($item, $import)
 {
+    $refusal = pg_import_precheck_record($item, $import);
+
+    if ($refusal['reason'] !== '') {
+        return array('id' => 0) + $refusal;
+    }
+
     $mapping = (array) ($import['mapping'] ?? array());
     $page_id = (int) ($mapping['form'] ?? 0);
-
-    if (($page_id <= 0) || ((int) db_value("SELECT COUNT(*) FROM custom_form_pages WHERE page_id = '" . $page_id . "'") === 0)) {
-        return array('result' => 'failed', 'id' => 0, 'reason' => lang('The form chosen for the posts is not there.'));
-    }
-
-    $withheld = pg_import_record_withheld($item);
-
-    if ($withheld !== '') {
-        return array('result' => 'skipped', 'id' => 0, 'reason' => $withheld);
-    }
-
     $data = (array) ($item['data'] ?? array());
     $related = pg_import_related_ids($import);
     $fields = pg_import_record_form_fields($page_id);
