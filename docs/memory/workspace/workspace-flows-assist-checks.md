@@ -4,7 +4,7 @@ description: The checklist in the assistant box's instruction (AB27): "[ ]" line
 ---
 
 ## What is a check?
-- Every line of the instruction starting with "[ ]" (`ws_assist_checklist()`, at most 20, 255 characters each); the box keeps them as `checks` in `ws_step_assist_normalize()`, read from the filled instruction of the job. The note under the Instruction field says so (`fl_assist_checks_note`, `assistChecksNote()` in `workspace_flow.js`, found by its caption so it stays beside "Ready instructions").
+- Every line of the instruction starting with "[ ]" (`ws_assist_checklist()`, at most 20, 255 characters each); the box keeps them as `checks` in `ws_step_assist_normalize()`, read from the instruction as the author wrote it: a value's text adds no check. The note under the Instruction field says so (`fl_assist_checks_note`, `assistChecksNote()` in `workspace_flow.js`, found by its caption so it stays beside "Ready instructions").
 
 ## How does the assistant mark them?
 - Tool `mark_checks` {type, id, checks [{met, why}]}, offered to a job that may propose anything; one mark per check in order, a reason for each not met (`ws_assist_checks_marks()`). Id 0 marks the new record of the turn.

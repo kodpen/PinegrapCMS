@@ -262,7 +262,7 @@
 - image-settings-and-product-upload.md: Image config keys and defaults, product upload pipeline (image_profile=product), files.image_width/height cache rule, optimizable-percent badge cost. [decision: decisions-made-files.md, decisions-made-workspace-6.md]
 - image-upload-cap.md: Upload size cap (config.image_upload_max_dimension, 11.0.142, #4700): library uploads above N px shrunk in their own format; 0 off, 2560 on a new site; the doors
 - image-vary-check-hunt.md: Bug hunt of the WebP-through-a-CDN self-test (2026-12-06): the private address on a confirmed site, Age 0 as a hit, the Check through Cloudflare message; what read clean, what was left
-- import-check-comments-records.md: Import from another platform: which comments, records and files the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
+- import-check-comments-records.md: Import from another platform: which comments, records, files and left out authors the check counts as "Will be skipped", how it knows a comment's post, and which refusals only the run can know
 - import-collection-csv.md: Webflow and Wix collection CSV import (2026.11.0, kinds webflow and wix): one shared reader, a mapping row per column guessed by name, drafts, dates, Wix media, Webflow's old address typed
 - import-csv-cells.md: Content import: a backslash in a CSV cell means nothing; WooCommerce, Shopify, Wix, Squarespace, Webflow and collections read rows with pg_import_csv_cells() (escape "\0"), and why not '' or '\\'
 - import-cut-file.md: Content import: an XML export that ends early or is damaged: the check screen's warning, the status "Done, but the file ended early", how the reader knows, what a CSV cannot tell
@@ -530,7 +530,8 @@
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
-- outside-call-session-release.md: Panel pages that call an outside service let the session go first: the rule for a new one, the pages, the locks that keep a double press from sending twice, what still holds it
+- outside-call-double-press.md: The locks that keep a second press of a panel button from sending twice to an outside service: labels, marketplace packages, returns, questions, webhooks, connections, feeds, Cloudflare
+- outside-call-session-release.md: Panel pages that call an outside service let the session go first: the rule for a new one, the pages, what was not changed, what guards it
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-back.md: Back to a kept page after Add to Cart, sign-in or a currency choice loads it anew: the values 1 and 2 of pg_nc, the pageshow script in every kept page, what stays with its typed form
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request

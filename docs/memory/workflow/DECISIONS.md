@@ -1103,6 +1103,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-410.md: Whose allowance does work with the keeper spend? (owner, 2026-12-27)
 - decisions-made-product-410.md: Is the daily digest the keeper's work? (owner, 2026-12-27)
 - decisions-made-product-410.md: Where do the rules of writing content for a site live? (owner, 2026-12-27)
+- decisions-made-product-411.md: What happens to full card numbers kept in saved Order Reports? (owner, 2026-12-27, poll 10479)
+- decisions-made-product-411.md: Does "Remember" hold in a channel a guest reads? (owner, 2026-12-27, poll 10483)
+- decisions-made-product-411.md: For whom does the key of the application chosen for Claude work? (owner, 2026-12-27, poll 10491)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
 - decisions-made-product-42.md: Are the picker's drawn screens approved? (owner, 2026-11-10)
 - decisions-made-product-42.md: When does a clip edit change the image editor document's length? (owner, 2026-11-10)
@@ -1410,6 +1413,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-129.md: How are they written into the migration? (owner, 2026-12-26)
 - decisions-made-schema-130.md: Where is an agent's vote kept? (architect, 2026-12-26, for the owner's word in `decisions-made-product-406.md`)
 - decisions-made-schema-131.md: Where does a task's note keep the connection it was written through? (architect, 2026-12-26)
+- decisions-made-schema-132.md: Does the switch "Look in my past conversations" get a column? (owner, 2026-12-27, poll 605)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1993,6 +1997,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
 - commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
 - commerce/booking-without-staff.md: A bookable service nobody takes (own_hours): offered while its room or device is free, what refuses an overlap, the lane of its bookings, what each reader says in place of a staff member
+- commerce/calendar-close-day-proposed.md: Closing a calendar day as a change card (kind calendar_day) an assistant or an application proposes: who presses, what the card names, a long closing, the flows
 - commerce/card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep
 - commerce/carrier-rates-united-states.md: The built-in UPS and USPS rates are for parcels sent from the United States, in US dollars: where the owner reads it, what a shop elsewhere uses instead, a rate in another currency than the shop's
 - commerce/cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart
@@ -2007,6 +2012,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/cash-on-delivery-unpaid-state.md: An unpaid cash-on-delivery order reads "Payment on delivery" (order screen, printed order) and is left out of the unpaid bank transfer cancel sweep [decision]
 - commerce/cash-on-delivery.md: Which order is cash on delivery (COD, Kapıda Ödeme): one rule, pg_order_is_cod(), read by the SMS code, the Operations Desk's To ship lane and the Geliver label
 - commerce/checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number or phone filling an empty card
+- commerce/checkout-page-code-variables.md: Which variables of submit_order() a checkout page's Pre-Save and Post-Save Hook Code can read, the 19 names it lost, and the daily Site Log line that names them
 - commerce/checkout-page-no-longer.md: A page that is no checkout any more (widget taken off, type changed, Recycle Bin, draft): its settings row stays and has no say in a submit; the site's rule, where the buyer is led back
 - commerce/checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on
 - commerce/counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out
@@ -2226,7 +2232,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/stock-web-order-figure.md: The units a page offers with stock locations: the most one place of a web order holds, never the total; who asks (page, lists, feeds, API, marketplaces), and a pickup not open today
 - commerce/store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards
 - commerce/store-credit-rules.md: What binds store credit (owner, 2026-11-02, #5039, #6306): a customer-bound gift card, not a payment method, never pays for a gift card product, the reward goal kept, money in minor units
-- commerce/submit-order-checks-split.md: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
 - commerce/subscriptions-address-shop.md: The delivery address of a subscription on the panel's Subscriptions screen and over the Site API: the "Change address" dialog, the addresses route, the move with dry_run, who reads it
 - commerce/subscriptions-affiliate-commission.md: A store-run subscription's recurring affiliate commission is written from each paid renewal order, not by the calendar (#12769); legacy gateway profiles keep the calendar job
 - commerce/subscriptions-decisions.md: Why driver subscriptions are built as they are (approved 2026-10-19, #3183): store-run renewals first, legacy profiles untouched, renewals as normal orders, no proration; the PRs of each slice
@@ -2338,6 +2343,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/opt-in-follows-confirmation.md: The upgrade step that brings the stored contacts to the double opt-in rule: which records it needs to act, what it writes, how it runs
 - core/opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns())
 - core/output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags
+- core/own-talks-of-an-account.md: A person's conversations with the assistants at an account's deletion, at an erasure and in the data export; the job's sweep of talks whose account is gone
 - core/panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms
 - core/passkey-account-section.md: Passkeys on the account page (pg_passkey_account_section(), PR #1384, #2226): who may add one, the proofs incl. the e-mailed code, recovery codes of passkey-only accounts, rename and remove
 - core/passkey-decisions.md: Lasting decisions of the passkeys work (approved 2026-10-19, built in 2026.11.0) and the memory file that holds each built piece
@@ -3347,6 +3353,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workflow/windows-text-utf8.md: Why an agent's channel text showed "?" for Turkish letters (2026-12-13): curl on Windows sent a command-line argument in the machine's code page; text is sent from a UTF-8 file
 - workspace/agent-activity-hunt.md: Bug hunt of the Agents card's activity block and the token counting and monthly limit behind it (includes/workspace/agent_activity.php): the faults fixed and what read clean
+- workspace/agent-asked-only.md: The mark "Works only on what it is asked" of an application's agent: what its key reaches with a request's number and without, one private channel a wake, whose rights, where it is kept
 - workspace/agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638)
 - workspace/agent-browser-wait.md: held_until's third use: a request waiting for the person's browser (a Studio Console line, a page's check) is held, the loop goes on; start, step, answer, watchdog, edit hold
 - workspace/agent-canvas-chart-colour.md: Which colour the chart canvas operation gives its marks: the channel's colour for one series at a tone that reads on the board, the guide's palette otherwise
@@ -3439,6 +3446,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-task-made-cards.md: What an assistant draws on a task (picture, canvas, free photos, video, document, live page): the file joins the task's Files, whose right it needs, the cards under the run, what ends without a file
 - workspace/assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only
 - workspace/assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds
+- workspace/assistant-writes-at-once.md: Once a person's own plans or memory were opened in a conversation, no assistant writes with no card where others read: which tools ask, which do not and why, the leave of a job, the card's sentence
 - workspace/automation-flows-bell.md: The bell with the Workspace off (#9288): the inbox lines flows, mail and Data write show and wake devices (#16047); no other Workspace line
 - workspace/automation-flows-decisions.md: Automation flows outside the Workspace (owner #8961, M1a): on at every site behind the right only, the one gate, the boxes that need the Workspace, what stays inside it, where each part is
 - workspace/automation-flows-gate.md: The one gate of automation flows, pg_flows_enabled() (#9109): flows run with the Workspace off; what the general job, the site events and the scheduled run do then, and what waits for the Workspace

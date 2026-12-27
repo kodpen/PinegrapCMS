@@ -246,6 +246,16 @@ if ($ws_agent !== null) {
     if ($ws_saved_id > 0) {
         $liveform->add_notice(lang('The agent was saved.'));
 
+        // A schedule set here by somebody outside one of its private channels.
+        if (((int) $ws_agent['values']['wake_every'] > 0) && ((int) $ws_agent['values']['wake_every'] !== (int) ($ws_agent['current']['wake_every'] ?? 0))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+            $ws_wake_warning = ws_agent_asked_wake_warning($ws_viewer, $ws_saved_id);
+
+            if ($ws_wake_warning !== '') {
+                $liveform->add_warning($ws_wake_warning);
+            }
+        }
+
         // A new model assistant's own drawer opens after its save, with its
         // test: workspace_assistants.php reads this once.
         if (($ws_agent_id === 0) && ($ws_agent['values']['kind'] === 'model')) {

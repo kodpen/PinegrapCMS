@@ -302,6 +302,7 @@
 - job-opening-hunt.md: Bug hunt of a job opening from the notice to the hire (2026-12-23): the notice's closing hour, applications with files, review, interviews, the decision e-mails, export and erasure of the applicants
 - js-bundles.md: Scripts minified from a list (pg_js_bundles(), tools/build_js.php): the bundles, how a screen prints one, src mode, the CI check, the test, the Workspace drawer's loader on record screens.
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
+- js-replace-typed-text.md: JavaScript String.replace() reads a dollar sign in a replacement text, so a typed value goes in as a function answer; the Preview lost CSS with content:"$"; what is searched and what is left
 - json-endpoint-rules.md: Endpoints that speak JSON: rejections and CSRF failures in JSON with the right status, api.php reads a JSON body (FormData gets "Invalid action."), no pg_post_body_discarded() on a JSON body.
 - jsonld-script-escaping.md: How JSON-LD is printed inside <script type="application/ld+json"> so no value can break out of the element or swallow the page.
 - lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php (opcache) and, without OPcache, the word index lang_<code>.idx: speed, the signature that rebuilds them, atomic write, the gate
@@ -390,6 +391,7 @@
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
 - outside-mails-language.md: The language of an e-mail to an affiliate, a member or a person who asked about their data: pg_outside_mail_lang(), what the software knows about them, and every email() call to an outsider
 - outside-translator-hunt.md: Bug hunt of an outside translator on the Translations screen (2026-12-23): two people on one row, typed words lost, a "<" cut, an old file imported, the earlier wording; what is left
+- own-talks-of-an-account.md: A person's conversations with the assistants at an account's deletion, at an erasure and in the data export; the job's sweep of talks whose account is gone [decision: here]
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
 - page-language-figures.md: A page's figures and country names are written in the page's own language, source or translated, also where the software has no texts for it; the reader that decides, the table of separators
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal

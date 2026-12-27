@@ -3977,7 +3977,7 @@ function ws_api_routes_for_request($routes)
     foreach ($routes as $index => $route) {
         if (!preg_match('#^/workspace/(claude|agent-|canvas/|mcp-servers|personal-plans|(channels|tasks)/\{id\}/changes$)#', $route['path'])) {
             $routes[$index]['params'][] = array('name' => 'request', 'in' => 'query', 'type' => 'int', 'min' => 1,
-                'description' => 'Claude only: the request you work on.');
+                'description' => 'Claude, agents: your open request.');
 
             if (($route['method'] !== 'GET') && ws_api_claude_wider_carries($route)) {
                 $routes[$index]['params'][] = array('name' => 'wider', 'in' => 'query', 'type' => 'bool',

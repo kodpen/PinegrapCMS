@@ -322,7 +322,7 @@ StyleDesigner.definePart('mylibrary', function (K) {
         var html = K._sdPaletteItemHTML({ type: 'library', label: esc(it.name), icon: it.kind === 'row' ? 'bi-layout-three-columns' : 'bi-bookmark',
             extra: { libraryId: it.id } }, 'sd-lib-item');
         // The list's search reads the item's name and its group.
-        return html.replace(/ data-search="[^"]*"/, ' data-search="' + esc(' ' + _fold(it.name + ' ' + (it.group || ''))) + '"');
+        return html.replace(/ data-search="[^"]*"/, function () { return ' data-search="' + esc(' ' + _fold(it.name + ' ' + (it.group || ''))) + '"'; });
     }
 
     function _redraw() {

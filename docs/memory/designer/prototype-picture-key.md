@@ -17,7 +17,10 @@ module: designer
 ## What did it cost?
 - 20 pages, sandbox, headless, 8 openings each with nothing changed, old / new: all pictures loaded in 569-663 / 572-669 ms; with a stylesheet of 230 KB in the design 778-920 / 734-876 ms. One palette change draws 20 of 20 (2026-12-27).
 
-## What is left?
-- "Theme" can be pressed while the Prototype view is open: the pictures there keep the old look until the view is opened again or the map is drawn again.
+## Do the pictures follow a change made while the view is open?
+- Yes (#22102): `_sdThemeApply()`, `applyCanvasTheme()`, the theme file's select and the event `pg-design-theme-change` call `_sdProtoPicFollow()`. 250 ms after the last change every live picture whose key differs is marked `stale` and joins the same queue; one outside the margin waits until it comes near.
+- The old picture stays until the new one (`pic.next`) has loaded under it; a further change drops the half-loaded one. Zoom, selection and side panel do not move.
+- Reached with the view open: the "Theme" drawer's palettes, looks and "Undo"; Settings › Theme ("Colour mode", "Theme file"); undo and redo of a stylesheet step. The canvas bar's light/dark row and the Themes panel's tabs are hidden then; the drawer's own Light/Dark changes its cards only.
+- 20 pages, one palette change: all new after 710-1,030 ms, the 250 ms wait included; five quick changes load 20 pictures, not 100. With the view closed: no timer, no key read, no picture (sandbox, 2026-12-27).
 
 Related: docs/memory/designer/prototype-page-picture.md, docs/memory/designer/designer-preview-theme-file.md

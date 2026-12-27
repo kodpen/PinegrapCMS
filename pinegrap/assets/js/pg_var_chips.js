@@ -42,7 +42,7 @@
     var DRAG_TYPE = 'application/x-pg-var';
 
     function fill(template, value) {
-        return String(template || '').replace('{var:1}', value);
+        return String(template || '').replace('{var:1}', function () { return value; });
     }
 
     function chip(label, options) {

@@ -998,6 +998,12 @@ function submit_order($type) {
     $auto_registration = $row['auto_registration'] ?? '';
     $pre_save_hook_code = $row['pre_save_hook_code'] ?? '';
     $post_save_hook_code = $row['post_save_hook_code'] ?? '';
+
+    // Told here, well before either code runs: a name it reads that is no longer there.
+    if ((defined('PHP_REGIONS') and PHP_REGIONS) && (($pre_save_hook_code != '') || ($post_save_hook_code != ''))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_code_names.php');
+        pg_page_code_names_tell($settings_page_id, $pre_save_hook_code, $post_save_hook_code);
+    }
     $order_receipt_email = $row['order_receipt_email'] ?? '';
     $order_receipt_email_subject = $row['order_receipt_email_subject'] ?? '';
     $order_receipt_email_format = $row['order_receipt_email_format'] ?? '';

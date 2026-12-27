@@ -716,6 +716,10 @@ function pg_assistant_talk_open($user, $request)
 
     // The switch "Read my plans" of this talk (ai_own_plans.php).
     $data['plans'] = ws_ai_own_plans_view($key);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+
+    // "My memory" in the head's menu.
+    $data['memory'] = ws_my_memory_view($viewer);
     $data['max'] = defined('WS_MESSAGE_MAX') ? WS_MESSAGE_MAX : 4000;
     $data['upload_max'] = pg_assistant_panel_upload_max();
     // "+" offers the file manager too, where the screen printed the picker.
@@ -1211,6 +1215,30 @@ function pg_assistant_talk_stop($user, $request)
     }
 
     return array('status' => 'success', 'data' => array('stopped' => ws_talk_stop($viewer, $talk)));
+}
+
+/**
+ * assistant_talk_short: the short answer to a line written while the
+ * assistant works (assistant_talk_short.php), asked by the window that sees
+ * the line is due one (ws_talk_added_now()).
+ *
+ * @param array $user    validate_user()
+ * @param array $request assistant, id (the line)
+ * @return array a respond() answer: short, '' for the mark alone
+ */
+function pg_assistant_talk_short($user, $request)
+{
+    $viewer = ws_viewer($user);
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), $request['assistant'] ?? '');
+    $talk = ($key !== '') ? ws_talk_find($viewer, $key) : null;
+
+    if (!$talk) {
+        return array('status' => 'error', 'message' => lang('This assistant is not available.'));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php');
+
+    return array('status' => 'success', 'data' => array('short' => ws_talk_short($viewer, $talk, (int) ($request['id'] ?? 0))));
 }
 
 /**

@@ -21,11 +21,11 @@ description: Creating forms area of the assistant box: kind form_new (a draft pa
 
 ## Who applies, how is it undone?
 - A full designer (`pg_designer_is_full()`, roles 0-1); a made page's folder must be theirs to edit.
-- `create_reversible`: tier 2, so a box at "Applies" makes it at once. Undo bins the page (`pg_recycle_page()`) while the form has no record; with one it is refused ("This form has records, so it is not deleted from here."). A delete of the kind is tier 3 and refused the same way.
+- `create_reversible`: tier 2, so a box at "Applies" makes it at once; `notify_email` is tier 3. Undo bins the page (`pg_recycle_page()`) while the form has no record; with one it is refused ("This form has records, so it is not deleted from here."). A delete of the kind is tier 3 and refused the same way.
 
 ## What does the job call?
 - `propose_form` {name, fields [{label, type, required, choices}], on_submit {message, notify_email}, reason, rule}, offered while the area may create. It checks the form, then sends each field as `propose_change` of the kind through the job's runner (gate, limit, log); the rule is logged once. One new form per job turn: a second call replaces the first.
 
 ## What does the drawer show?
-- Its own drawer (`ws_assist_fn_diff()`, called from `ws_assist_diff()`): the form's name, "New form · N fields · not made yet" (then "made as a draft"), pill "New"; "Fields to make" as a table Field, Type, Mandatory (choices under the label); "Why:", "On submit:" (`ws_assist_fn_on_submit()`), where it looked, the rule; foot "Approve and make", "Edit" (name, message, address given), "Dismiss", once applied "Open the page" (the draft in the editor).
+- Its own drawer (`ws_assist_fn_diff()`): the form's name, "New form · N fields · not made yet" (then "made as a draft"), pill "New"; "Fields to make" as a table Field, Type, Mandatory (choices under the label); "Why:", "On submit:" (`ws_assist_fn_on_submit()`), where it looked, the rule; foot "Approve and make", "Edit" (name, message, address given), "Dismiss", once applied "Open the page" (the draft in the editor).
 - Undone, the meta line says "Undone" and the foot has no link: the page is in the Recycle Bin. Styles `.ws-fn-*` in `backend_ws_assist.src.css`.

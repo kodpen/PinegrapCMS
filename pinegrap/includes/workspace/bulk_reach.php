@@ -68,8 +68,8 @@ function ws_bulk_page_seen(&$state, $args, $result)
  */
 function ws_bulk_page_named($state, $bulk)
 {
-    // A job for many orders takes its ids without a scope (bulk_orders.php).
-    if (((string) ($bulk['scope'] ?? '') !== 'ids') && ((string) ($bulk['type'] ?? '') !== 'order')) {
+    // A job for many orders or accounts takes its ids without a scope.
+    if (((string) ($bulk['scope'] ?? '') !== 'ids') && !(ws_bulk_pressed_is($bulk) && ((string) ($bulk['scope'] ?? '') !== 'all'))) {
         return null;
     }
 

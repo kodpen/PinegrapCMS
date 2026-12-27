@@ -113,7 +113,7 @@ function test_ws_api_blocks()
 
 	pg_assert_contains('ws_api_block_reachable(', ws_tables_rest_test_source($search['handler']), 'the search keeps an assistant to where it may be asked');
 	pg_assert_contains('ws_api_block_reachable(', ws_tables_rest_test_source($get['handler']), 'and so does the read');
-	pg_assert_contains('ws_claude_channel_allowed(', ws_tables_rest_test_source('ws_api_block_reachable'));
+	pg_assert_contains('ws_api_asked_in_channel(', ws_tables_rest_test_source('ws_api_block_reachable'));
 	pg_assert_contains('ws_api_note_reachable(', ws_tables_rest_test_source('ws_api_block_reachable'));
 }
 

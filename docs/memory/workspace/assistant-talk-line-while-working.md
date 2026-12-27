@@ -8,6 +8,7 @@ module: assistant_panel
 - It joins the talk's open request (`ws_talk_added_join()`, `includes/workspace/assistant_talk_added.php`) and `ws_ai_step()` tells it at the next step as written while the assistant was working, in order, each once (#21634). Before, it was a second request that waited with no word, and its run knew nothing of what had been asked.
 - For Pinegrap AI, the model assistants the site runs and Claude, who fetches the lines between its steps by a route of its request (`claude-talk-added-lines.md`). An application agent has no talk of its own: a line in a channel asks it as before.
 - Only the asker's own lines, read with their rights at that moment; a line gives no right, tool or reach. A taken line ends the leave given for the job, as a new question does.
+- Under the mark of the first three lines stands a short answer (`assistant-talk-short-answer.md`).
 - With the day's allowance spent the line still joins; it is one more line of a request already paid for.
 
 ## Where does it stand which lines were taken?

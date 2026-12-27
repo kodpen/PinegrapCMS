@@ -509,7 +509,7 @@ function ws_api_channel_agent_wake($params)
 
     api_dry_run_stop('set', 'workspace_agent_wake', $out);
 
-    ws_agent_wake_save((int) $agent['id'], $values);
+    ws_agent_wake_save((int) $agent['id'], $values, (int) $viewer['id'], (int) $channel['id']);
     $out['message_id'] = ws_agent_wake_system_line($viewer, $channel, $agent, $values);
 
     api_ok($out);

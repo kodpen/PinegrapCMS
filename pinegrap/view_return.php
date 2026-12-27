@@ -204,9 +204,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Part of the money pays another invoice by now: nothing was
         // refunded, and the screen asks once more.
         if ($refunded['code'] === 'money_elsewhere') {
+            $refund_words = pg_return_refund_words(isset($_POST['refund_method']) ? (string) $_POST['refund_method'] : 'manual');
             pg_refund_elsewhere_keep('view_return.php', $return_id, $_POST, $refunded['elsewhere'], array(
-                'title'  => lang('Refund it all the same?'),
-                'button' => lang('Refund the Money'),
+                'title'  => $refund_words['again'],
+                'button' => $refund_words['button'],
             ));
             $liveform->add_fields_to_session();
             $liveform->add_warning(h($refunded['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
@@ -862,7 +863,7 @@ if ($refund_plan !== null) {
     $refund_bonus = pg_credit_refund_bonus();
     $output_credit_method = $by_credit ? '
                             <div class="form-field">
-                                <input class="radio" type="radio" name="refund_method" id="refund_method_credit" value="credit"' . (($method === 'credit') ? ' checked' : '') . '>
+                                <input class="radio" type="radio" name="refund_method" id="refund_method_credit" value="credit" autocomplete="off"' . (($method === 'credit') ? ' checked' : '') . '>
                                 <label class="" for="refund_method_credit">' . h(($refund_bonus > 0)
                                     ? lang(array('string' => 'Give it as store credit, with a {var:1}% bonus', 'vars' => array(pg_format_number($refund_bonus, (floor($refund_bonus) == $refund_bonus) ? 0 : 2))))
                                     : lang('Give it as store credit')) . '</label>
@@ -871,11 +872,11 @@ if ($refund_plan !== null) {
     $output_methods = ($by_driver || $by_credit) ? '
                         <div class="mb-5">' . ($by_driver ? '
                             <div class="form-field">
-                                <input class="radio" type="radio" name="refund_method" id="refund_method_driver" value="driver"' . (($method === 'driver') ? ' checked' : '') . '>
+                                <input class="radio" type="radio" name="refund_method" id="refund_method_driver" value="driver" autocomplete="off"' . (($method === 'driver') ? ' checked' : '') . '>
                                 <label class="" for="refund_method_driver">' . h(lang(array('string' => 'Refund through {var:1}', 'vars' => array($refund_plan['driver_label'])))) . '</label>
                             </div>' : '') . '
                             <div class="form-field">
-                                <input class="radio" type="radio" name="refund_method" id="refund_method_manual" value="manual"' . (($method === 'manual') ? ' checked' : '') . '>
+                                <input class="radio" type="radio" name="refund_method" id="refund_method_manual" value="manual" autocomplete="off"' . (($method === 'manual') ? ' checked' : '') . '>
                                 <label class="" for="refund_method_manual">' . h(lang('Record a refund made another way')) . '</label>
                             </div>' . $output_credit_method . '
                         </div>' : '
@@ -943,8 +944,7 @@ if ($refund_plan !== null) {
                         ' . $output_notify . '
                         ' . pg_return_not_to_buyer_html($can_mail, $liveform->field_in_session('not_to_buyer_asked')
                             ? ((string) $liveform->get_field_value('not_to_buyer') !== '')
-                            : ($goods_went_to !== '')) . '
-                        <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h(lang('The refund will be made and the return marked as refunded.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund the Money')) . '</button>
+                            : ($goods_went_to !== '')) . pg_return_refund_button_html(array_merge($by_driver ? array('driver') : array(), array('manual'), $by_credit ? array('credit') : array()), $method) . '
                     </form>
                 </div>
             </div>';
@@ -1071,11 +1071,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                             </div>' : '') . '
                         </div>';
     } elseif (in_array($refund_method, array('driver', 'manual', 'credit'), true)) {
-        $refund_method_text = array(
-            'driver' => lang('Through the payment service'),
-            'manual' => lang('Recorded, made another way'),
-            'credit' => lang('Store credit'),
-        );
+        $refund_method_text = pg_return_refund_methods();
 
         $output_refund = '
                         <div class="mt-5 small">
@@ -1297,7 +1293,7 @@ echo
     ' . $liveform->output_notices() . '
     ' . $output_refund_question . '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-        <a class="btn btn-sm btn-text theme-secondary" href="view_order.php?id=' . (int) $return['order_id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('View Order')) . '</a>
+        <a class="pg-button pg-button-ghost pg-button-sm" href="view_order.php?id=' . (int) $return['order_id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('View Order')) . '</a>
     </nav>
     <div class="row g-7"' . pg_record_form_attributes('return', $return_id) . '>
         <div class="col-12 lg:col-8 2xl:col-9 order-1">

@@ -37,11 +37,11 @@ function test_import_check_counts_what_the_run_does()
         return;
     }
 
-    foreach (array('no_item_page', 'reasons', 'page', 'earlier', 'earlier_alone', 'earlier_no_item_page', 'earlier_deleted', 'file_earlier') as $case) {
+    foreach (array('no_item_page', 'reasons', 'page', 'earlier', 'earlier_alone', 'earlier_no_item_page', 'earlier_deleted', 'earlier_page_deleted', 'earlier_page_deleted_alone', 'file_earlier') as $case) {
         pg_assert_same($a[$case]['run'], $a[$case]['check'], $case . ': written, imported before, left out');
     }
 
-    foreach (array('no_item_page', 'reasons', 'earlier_alone', 'earlier_no_item_page', 'file_earlier') as $case) {
+    foreach (array('no_item_page', 'reasons', 'earlier_alone', 'earlier_no_item_page', 'earlier_page_deleted_alone', 'file_earlier') as $case) {
         pg_assert_same($a[$case]['run_reasons'], $a[$case]['check_reasons'], $case . ': the same reasons in the same order');
     }
 }
@@ -79,6 +79,45 @@ function test_import_check_knows_the_posts_of_an_earlier_import()
     pg_assert_same(array(2, 1, 0), $a['earlier']['check']['comment'], 'a new comment on an earlier record and on an earlier page');
     pg_assert_same(array(1, 0, 1), $a['earlier_alone']['check']['comment'], 'the post is not in the file');
     pg_assert_same(array(0, 0, 1), $a['earlier_deleted']['check']['comment'], 'the record was deleted since');
+}
+
+function test_import_skips_a_comment_whose_post_was_deleted_since()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    $reason = 'The post of this comment was deleted on this site since.';
+
+    foreach (array('earlier_deleted', 'earlier_page_deleted', 'earlier_page_deleted_alone') as $case) {
+        pg_assert_same(array(0, 0, 1), $a[$case]['check']['comment'], $case . ': the check');
+        pg_assert_same(array(0, 0, 1), $a[$case]['run']['comment'], $case . ': the run');
+        pg_assert_same(array($reason), $a[$case]['check_reasons'], $case . ': the check names it');
+        pg_assert_true(in_array($reason, $a[$case]['run_reasons'], true), $case . ': the report names it');
+    }
+
+    pg_assert_same(0, $a['comments_on_no_page'], 'no comment is written on a page that is not there');
+}
+
+// The Authors row starts on "Leave out" and is chosen after the check: the
+// screen shows the counts that go with it.
+function test_import_authors_left_out_count_as_skipped()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/importers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/wordpress.php');
+
+    $rows = pg_import_wordpress_mapping();
+    $makes = array_filter(array_map(function ($row) { return $row['makes'] ?? ''; }, $rows));
+
+    pg_assert_same(array('authors' => 'user'), $makes, 'the row whose leaving out skips a kind');
+    pg_assert_true(empty($rows['authors']['default']) && ($rows['authors']['left_out'] !== ''), 'it starts left out and has its reason');
+
+    $counts = array('user' => array('made' => 2, 'skipped' => 3, 'failed' => 1, 'seen' => 0), 'page' => array('made' => 4, 'skipped' => 0, 'failed' => 0, 'seen' => 0));
+    $left_out = pg_import_counts_left_out($counts, 'user');
+
+    pg_assert_same(array('made' => 0, 'skipped' => 3, 'failed' => 3, 'seen' => 0), $left_out['user'], 'the new ones are skipped');
+    pg_assert_same($counts['page'], $left_out['page'], 'another kind stays');
+    pg_assert_same($left_out, pg_import_counts_left_out($left_out, 'comment'), 'a kind the file does not hold');
 }
 
 // The form is chosen after the check, so what hangs on that choice is the

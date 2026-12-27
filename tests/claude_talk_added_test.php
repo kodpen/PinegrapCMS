@@ -116,6 +116,7 @@ function ws_talk_cut($text, $most, $line = false) { return $text; }
 function ws_talk_ask_plan($assistant, $skip = array()) { return $assistant; }
 function ws_talk_ask_refusal() { return ''; }
 function ws_ai_own_plans_since($channel) { return 0; }
+function ws_ai_own_marks() { return array('own_plans_read', 'own_memory_read'); }
 function ws_claude_after_send($viewer, $channel, $message_id, $body, $followed = false) { $GLOBALS['pdo']->exec("INSERT INTO ws_ai_requests (channel_id, message_id, status) VALUES (12, $message_id, 'queued')"); return true; }
 $pdo->exec("CREATE TABLE ws_messages (id INT, channel_id INT DEFAULT 12, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 1, body TEXT DEFAULT 'More', file_name TEXT DEFAULT '', asked_place TEXT DEFAULT '', created_at INT DEFAULT 0, edited_at INT DEFAULT 0, deleted_at INT DEFAULT 0);
 INSERT INTO ws_messages (id, body) VALUES (61, 'Before'), (62, 'The question'), (63, 'First'), (64, 'Second'), (65, 'Third');

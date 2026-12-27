@@ -17,14 +17,20 @@ description: A text an assistant writes for visitors waits for a person's press 
 
 ## What of Claude, application agents and MCP agents?
 - In a talk or a channel the site cannot know what they read, so their texts of these kinds always wait on a site with rules.
-- In a flow's job they do not: the job's token opens only the kinds of `ws_assist_api_record_routes()`, none of them private, and each record read is in the job's log; an MCP agent's job reads nothing of the site. A test fails when a private kind is added there.
-- A job's agent sends the job's token with every call; only those calls belong to the job.
+- In a flow's job Claude's and an application agent's always wait too (`ws_content_rules_job_unseen()`): each holds a key of its own, whose calls without the job's token the job does not see. An MCP agent's job reads nothing of the site and does not wait.
+
+## How does a job know what it read?
+- The mark is the job's, not the process's: `config.read_private` of `ws_assist_jobs`, set by `ws_content_rules_job_read()` after a tool of the job answered (a private call, a file of a message, a search that found a note), so it holds over the steps, requests and calls of the job and with no request open. (A long log folds its lines.) A new way to run a job's tools calls that function with the answer.
+- A working note kept after such a read marks its job `config.note_private`; the next jobs of the box that are handed the notes are marked by it (`ws_assist_notes_private()`), as long as the entry stands.
+- A message of an open channel counts as any other: the call is judged by its tool.
+- No mark: the memory entries a box is given and `read_memory`, as in a window: a person chose or wrote them for the assistant to use.
 
 ## How does a flow's reader learn that a box may wait?
-- A warning on the canvas (`ws_content_rules_flow_warnings()` in `ws_flow_warnings()`): a box of Pinegrap AI or a model assistant that applies a kind visitors read and may read the Workspace. With the area Workspace off it reads none of it and never waits.
+- A warning on the canvas (`ws_content_rules_flow_warnings()` in `ws_flow_warnings()`): a box of Pinegrap AI or a model assistant that applies a kind visitors read and may read the Workspace (with the area Workspace off it never waits), and any such box of Claude or an application agent, with a sentence of its own.
+- The card of a change that a box would have applied says why it waits (`ws_content_rules_card_says()`).
 
 ## Where does it hold?
-- `ws_change_store_row()` marks the change (`rules_wait` in its `snapshot`, `ws_content_rules_stamp()`); emptying the rules later lifts nothing. `ws_change_apply()` refuses a marked one unless a person pressed, before it is taken; `ws_talk_leave_row_may()` leaves it out of a leave.
+- `ws_change_store_row()` marks the change (`rules_wait` in its `snapshot`, 1 for a private read, 2 for reads not seen, `ws_content_rules_stamp()`); emptying the rules later lifts nothing. `ws_change_apply()` refuses a marked one unless a person pressed, before it is taken; `ws_talk_leave_row_may()` leaves it out of a leave.
 - What was read is noted where a tool runs (`ws_ai_tool_run()`) and kept in the conversation's state, so a read in an earlier step counts.
 - It judges proposals; a direct API route is governed by its own scope.
 

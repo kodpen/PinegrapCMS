@@ -377,7 +377,7 @@ $request_row = function ($staff, $title_sample, $title_field, $title_name, $stat
     ), array('href' => '#', '_bindings' => array('href' => 'form_item_view')));
 };
 $appointment_row = function ($staff = false) use ($el, $icon, $request_row, $pet_line, $visit_when, $sample_service, $appointment_statuses) {
-    return $request_row($staff, $sample_service, 'service', lang('Service'), $appointment_statuses[0], array(
+    return $request_row($staff, $sample_service, 'service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $appointment_statuses[0], array(
         $el('span', 'd-inline-flex align-items-center gap-1', lang('Pet'), array_merge(array($icon('bi-heart')), $pet_line())),
         $el('span', 'd-inline-flex align-items-center gap-1', lang('When'), array_merge(array($icon('bi-calendar-event')), $visit_when())),
     ));
@@ -407,7 +407,7 @@ $bound = function ($sample, $field) use ($bind) {
 // their e-mails.
 $mail_appointment = function () use ($mail_box, $mail_line, $span, $bind, $pet_line, $visit_when, $sample_service, $sample_vet, $age_choices, $visit_choices) {
     return $mail_box(array(
-        $mail_line(lang('Service'), array($span($sample_service, '', lang('Service'), $bind('service')))),
+        $mail_line((lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), array($span($sample_service, '', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $bind('service')))),
         $mail_line(lang('Pet'), $pet_line()),
         $mail_line(lang('Age'), array($span($age_choices[1], '', lang('Age'), $bind('pet_age')))),
         $mail_line(lang('Vet'), array($span($sample_vet, '', lang('Vet'), $bind('vet')))),
@@ -646,7 +646,7 @@ $appointment_widgets = array(
             $radios('vt-ap-visit', 'visit', lang('New or registered'), $visit_choices, $visit_choices[0][0]),
             $form_step(2, lang('The visit')),
             $row(array(
-                $col(array($field('vt-ap-service', lang('Service'), $select('vt-ap-service', 'service', lang('Choose a service…'), $reason_choices, true, '', array('url_param' => 'service')))), '6'),
+                $col(array($field('vt-ap-service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), $select('vt-ap-service', 'service', lang('Choose a service…'), $reason_choices, true, '', array('url_param' => 'service')))), '6'),
                 $col(array($field('vt-ap-vet', lang('Vet'), $select('vt-ap-vet', 'vet', '', $vet_choices, false, $vet_choices[0], array('url_param' => 'vet')))), '6'),
                 $col(array($field('vt-ap-date', lang('Preferred date'), $input('vt-ap-date', 'date', 'preferred_date', 'off', true, $not_before_today))), '6'),
                 $col(array($field('vt-ap-time', lang('Time'), $select('vt-ap-time', 'time', lang('Choose a time…'), $time_choices, true))), '6'),

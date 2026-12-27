@@ -24,7 +24,7 @@ module: assistant_panel
 
 ## How do a plan's words stay in the talk?
 - A request that got a plan is marked `own_plans_read` in its work file, and so is every later request until New conversation, switch on or off, as it is told that answer (`ws_ai_own_plans_keep()`, `ws_ai_own_plans_since()`).
-- A marked request may not propose a change a channel's members get (`ws_ai_own_plans_channel_kinds()`: channel, channel_file, channel_note, memory, message_file, note_word), nor write a task note at once (`add_task_note` has no card): it is told to propose a `task_note`.
+- A marked request may not propose a change a channel's members get (`ws_ai_own_plans_channel_kinds()`: channel, channel_file, channel_note, memory, message_file, note_word), nor write at once where others read (`assistant-writes-at-once.md`).
 - "Remember" lets a channel request read the asker's talk (`assistant-talk-channel-consent.md`): there no answer from the line whose request first read a plan on is given, until New conversation, and no card (`assistant-own-memory-stays.md`).
 - A new kind of change that reaches a channel goes into `ws_ai_own_plans_channel_kinds()`.
 - Anything else (a task's text, say) is only told to the model, and goes through the card the person approves.
