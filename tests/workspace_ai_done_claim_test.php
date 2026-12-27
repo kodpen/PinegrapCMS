@@ -305,7 +305,7 @@ function test_workspace_ai_done_claim_a_refusal_says_nothing_was_seen()
 	pg_assert_contains('previous answer', ws_ai_refused_told());
 
 	$source = pg_test_function_source('ws_ai_finish_answer');
-	pg_assert_same(1, substr_count($source, '$refused = (string) $result[\'error\'] . ws_ai_refused_told();'), 'every refusal ends with it');
+	pg_assert_same(1, substr_count($source, '$refused = ws_contact_values_refusal($row, (string) $result[\'error\'], $state[\'proposals\'] ?? array()) . ws_ai_refused_told();'), 'every refusal ends with it');
 	pg_assert_same(1, substr_count($source, 'ws_ai_tool_message($call_id, null, $refused)'));
 	pg_assert_contains('\'That could not be written: \' . $refused', $source);
 	pg_assert_contains('ws_ai_claims_done($text, $state)', $source);

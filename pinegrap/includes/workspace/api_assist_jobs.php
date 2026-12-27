@@ -836,7 +836,10 @@ function ws_assist_api_changes_propose($params)
     $checked = ws_changes_input($sent, (int) $actor['id'], (int) $job['channel_id'], 0, true);
 
     if (!$checked['ok']) {
-        api_fail_validation($checked['error'], (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        // The job's answer is read where its card stands.
+        $place = array('id' => (int) $job['id'], 'requested_by' => (int) $actor['id'], 'channel_id' => (int) $job['channel_id'], 'assist_job_id' => (int) $job['id']);
+        api_fail_validation(ws_contact_values_refusal($place, $checked['error'], $sent), (strpos($checked['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     if (empty($checked['rows'])) {

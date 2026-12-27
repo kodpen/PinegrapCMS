@@ -5151,6 +5151,7 @@
     "The e-mail address of your account is changed.": "Hesabınızın e-posta adresi değişti.",
     "The e-mail address of your account was changed": "Hesabınızın e-posta adresi değiştirildi",
     "The e-mail address of {var:1} was changed, and the account keeps its other ways in: {var:2}.": "{var:1} hesabının e-posta adresi değişti; hesabın diğer giriş yolları duruyor: {var:2}.",
+    "The e-mail address on the invoice's current account cannot be used; correct it on the account first.": "Faturanın cari hesabındaki e-posta adresi kullanılamıyor; önce hesapta düzeltin.",
     "The e-mail address or its contacts changed since the customer was chosen. Choose the customer again, then save.": "Müşteri seçildikten sonra e-posta adresi veya bu adresin kişileri değişti. Müşteriyi yeniden seçin, sonra kaydedin.",
     "The e-mail address or user name of this row ({var:1}) is already in use, so the user was not imported.": "Bu satırın e-posta adresi ya da kullanıcı adı ({var:1}) zaten kullanılıyor, bu yüzden kullanıcı içe aktarılmadı.",
     "The e-mail address or user name of this row ({var:1}) is already used by an earlier row of the file, so the user was not imported.": "Bu satırın e-posta adresi veya kullanıcı adı ({var:1}) dosyanın önceki bir satırında kullanılıyor, bu yüzden kullanıcı içe aktarılmadı.",

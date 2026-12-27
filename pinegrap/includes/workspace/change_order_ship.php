@@ -109,8 +109,8 @@ function ws_order_ship_parcels_text($parcels)
 
 /**
  * An address of the order as a refusal names it, its id first so a model
- * can name it in address_id, or as the card shows it to a person: the name
- * and the city. Pure.
+ * can name it in address_id: with the name alone, as others may read the
+ * refusal. Or as the card shows it to a person: the name and the city. Pure.
  *
  * @param array $address ship_tos row: id, first_name, last_name, company, city
  * @param bool  $with_id
@@ -120,13 +120,14 @@ function ws_order_ship_address_label($address, $with_id = true)
 {
     $name = pg_person_name($address['first_name'] ?? '', $address['last_name'] ?? '', $address['country'] ?? '');
     $name = ($name !== '') ? $name : trim((string) ($address['company'] ?? ''));
-    $where = trim(implode(', ', array_filter(array($name, trim((string) ($address['city'] ?? ''))), 'strlen')));
 
     if (!$with_id) {
+        $where = trim(implode(', ', array_filter(array($name, trim((string) ($address['city'] ?? ''))), 'strlen')));
+
         return ($where !== '') ? $where : '#' . (int) ($address['id'] ?? 0);
     }
 
-    return (int) ($address['id'] ?? 0) . (($where !== '') ? ' (' . $where . ')' : '');
+    return (int) ($address['id'] ?? 0) . (($name !== '') ? ' (' . $name . ')' : '');
 }
 
 /**

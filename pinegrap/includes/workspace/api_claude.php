@@ -3307,7 +3307,8 @@ function ws_api_claude_answer($params)
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, $changes['error'], $params), (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);
@@ -3480,14 +3481,16 @@ function ws_api_claude_place_changes($row, $params, $task_id)
     $tasks = ws_changes_input(ws_ai_drafts_as_changes($drafts, (int) $row['requested_by']), (int) $row['requested_by'], 0, (int) $task_id);
 
     if (!$tasks['ok']) {
-        api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, preg_replace('/^changes\[/', 'tasks[', $tasks['error']), $params), 'tasks');
     }
 
     ws_api_claude_fields_named(ws_api_proposal_sent($params));
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, $changes['error'], $params), (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);
