@@ -15,6 +15,6 @@ module: site_search, site_search_tuning, file_open
 - Stricter than a found file: one behind a sign-in (guest, registration, membership) is no promoted row until the visitor may open it.
 - A promoted page is held back by its folder when the line is the page's bare name. A line naming something below a page (`urunler/kahve`), a language's page (`en/fiyat`) or a short link is drawn for everybody.
 
-Tests: `tests/folder_hidden_test.php`, `tests/site_search_tuning_test.php`.
+Tests: `tests/folder_hidden_test.php`.
 
 Related: docs/memory/designer/site-search-document-text.md, docs/memory/workspace/workspace-file-address-gate.md

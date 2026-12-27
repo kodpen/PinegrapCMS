@@ -519,3 +519,68 @@ function test_site_search_counts_what_is_left()
 {
 	pg_assert_contains('return pg_search_items_open($items);', pg_test_function_source('pg_search_fulltext_items'), 'both search pages read through one place, before they count');
 }
+
+/**
+ * Which promoted results of the site search one person is shown: files of a
+ * public folder (62), of a private one (63), of the private channel 2's (12)
+ * and of one asking for a registration (64), a page of 62 and one of 63.
+ *
+ * @param int    $person 9 is a user of the site
+ * @param string $after
+ * @return array|null the addresses shown
+ */
+function folder_hidden_test_promoted($person, $after = '')
+{
+	$source = '';
+
+	foreach (array('pg_search_promoted_row', 'pg_search_promoted_file', 'encode_url_path', 'pg_short_link_without_language') as $name) {
+		$source .= function_exists($name) ? pg_test_function_source($name) . "\n" : '';
+	}
+
+	$run = folder_hidden_test_run($person, '
+		foreach (array(array(62, 1, "public"), array(63, 1, "private"), array(64, 1, "registration")) as $row) { $folder(...$row); }
+		$run("DELETE FROM aclfolder WHERE aclfolder_user = 9");
+		$run("ALTER TABLE folder ADD COLUMN folder_archived TEXT DEFAULT \'0\'");
+		$run("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_title TEXT, page_meta_description TEXT, page_folder INTEGER, page_search TEXT)");
+		foreach (array(62, 63, 12, 64) as $id) { $run("INSERT INTO files (id, name, folder, attachment) VALUES (" . (900 + $id) . ", \'f$id.pdf\', $id, 0)"); }
+		foreach (array(62, 63) as $id) { $run("INSERT INTO page VALUES ($id, \'p$id\', \'P\', \'\', $id, \'1\')"); }
+		$run("INSERT INTO files (id, name, folder, attachment) VALUES (990, \'both\', 63, 0)");
+		$run("INSERT INTO page VALUES (90, \'both\', \'Both\', \'\', 62, \'1\')");
+		function pg_page_view_access($id, $folder, $always) { return check_view_access($folder, $always); }
+		' . $after . '
+		' . $source . '
+		$answers = array();
+		foreach (array("f62.pdf", "f63.pdf", "f12.pdf", "f64.pdf", "p62", "p63", "both", "shop/item", "gone.pdf",
+			"f62.pdf?v=2", "f63.pdf?v=2#page=3", "files/f62.pdf", "files/f63.pdf", "en/f63.pdf", "en/files/f63.pdf", "Files/en/f63.pdf") as $url) {
+			if (pg_search_promoted_row(array("url" => $url, "title" => "T")) !== null) { $answers[] = $url; }
+		}
+	');
+
+	return $run ? $run['answers'] : null;
+}
+
+function test_promoted_file_is_shown_to_who_may_open_it()
+{
+	$prefix = 'define("TRANSLATION_PREFIXES", "en=en"); function pg_short_link_language_prefixes() { return array("en" => "en"); } ';
+	$everybody = array('f62.pdf', 'p62', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'files/f62.pdf');
+	$nobody = folder_hidden_test_promoted(9, $prefix . '$run("DELETE FROM user WHERE user_id = 9"); function pg_load_user_row($id) { return null; }');
+
+	if ($nobody === null) {
+		return;
+	}
+
+	pg_assert_same($everybody, $nobody, 'nobody signed in: neither a closed file nor a closed page');
+
+	$out = '$run("INSERT INTO ws_profiles VALUES (9, 1)"); ';
+	pg_assert_same(array('f62.pdf', 'f64.pdf', 'p62', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'files/f62.pdf'),
+		folder_hidden_test_promoted(9, $prefix . $out), 'signed in, without a right on the private folder');
+
+	pg_assert_same(array('f62.pdf', 'f63.pdf', 'f64.pdf', 'p62', 'p63', 'both', 'shop/item', 'gone.pdf', 'f62.pdf?v=2', 'f63.pdf?v=2#page=3',
+		'files/f62.pdf', 'files/f63.pdf', 'en/f63.pdf', 'en/files/f63.pdf', 'Files/en/f63.pdf'),
+		folder_hidden_test_promoted(9, $prefix . $out . '$run("INSERT INTO aclfolder VALUES (9, 63, 1, \'0000-00-00\')");'), 'signed in, with a view right on it');
+
+	$staff = folder_hidden_test_promoted(1, $prefix);
+	pg_assert_true(in_array('f63.pdf', $staff, true), 'staff open every private folder');
+	pg_assert_true(!in_array('f12.pdf', $staff, true), 'but not a private channel\'s file');
+	pg_assert_true(in_array('f12.pdf', folder_hidden_test_promoted(6, $prefix), true), 'a member of the channel');
+}
