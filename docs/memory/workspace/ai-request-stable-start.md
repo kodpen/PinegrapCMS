@@ -11,11 +11,11 @@ description: The order of an assistant request's system text and first message s
 
 ## What order does the first message keep?
 - `ws_ai_briefing_order()` (pure, `includes/workspace/ai.php`) joins four sections of `ws_ai_briefing()`'s channel and talk branch:
-- standing: the discussion's message and its lines, "People in the workspace", Claude's channel memory;
+- standing: the discussion's message and its lines, "People in the workspace", in a channel the memory (its latest messages change anyway, so nothing cached is lost behind it);
 - told: the talk so far (`ws_talk_told_parts()`) or the channel's latest messages, both growing at their end;
-- changing: who is present now (`ws_ai_briefing_people_parts()`, statuses and local times) and `ws_ai_moment_line()`;
+- changing: in a talk the memory (#21733: after the turns, so a changed record costs itself and no turn the provider has cached), who is present now (`ws_ai_briefing_people_parts()`, statuses and local times) and `ws_ai_moment_line()`;
 - request: the message replied to, the request and what goes with it (voice line, files, item, approval, answered question). `ws_ai_start()` then adds "Answer in …".
-- The note and task branches put the moment line just before their request lines.
+- The Studio's first message opens with the memory, before the page. The note and task branches put the memory, then the moment line just before their request lines.
 
 ## And Claude's brief?
 - Its text is the head and the parts; the head keeps "Now:" only where no part told the moment (`$moment_told`), so it is said once. Claude's daily summary (`ws_claude_summary_brief_parts()`, `claude.php`) goes through `ws_ai_briefing_order()`: people and channel memory, the channel's lines, the moment, the instruction.

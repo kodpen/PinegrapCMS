@@ -87,6 +87,7 @@ function ws_ai_parity_tools()
         'read_report'              => 'reports.sales',
         'read_site'                => 'orders.list',
         'read_module'              => 'erp.invoices.list',
+        'read_memory'              => 'workspace.claude.requests.memory',
         'search_messages'          => 'workspace.search',
         'read_flow_runs'           => 'workspace.flow_runs.list',
         'list_waiting'             => 'workspace.my_day.get',
