@@ -2100,9 +2100,12 @@ function ws_ai_step($row)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
         if ($name === 'answer') {
+            // An answer held back below tells the model that nobody read it.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_done_claim.php');
+
             // A Console line waits for the person: its result comes first.
             if (function_exists('pg_design_ai_wait_of') && pg_design_ai_wait_of($state)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A line waits for the person\'s answer in the Studio. Call answer once its result has come.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A line waits for the person\'s answer in the Studio. Call answer once its result has come.' . ws_ai_refused_told());
                 continue;
             }
 
@@ -2111,7 +2114,7 @@ function ws_ai_step($row)
             $unread = (($steps < $most - 2) && function_exists('ws_ai_files_answer_note')) ? ws_ai_files_answer_note($row, $state) : '';
 
             if ($unread !== '') {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, $unread);
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, $unread . ws_ai_refused_told());
                 continue;
             }
 
@@ -2152,25 +2155,25 @@ function ws_ai_step($row)
                     $ran[] = array('tool' => $written['name'], 'result' => ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
-                $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.' . ws_ai_refused_told());
                 continue;
             }
 
             if ($held && ($steps < $most - 2)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error, a warning or a picture and faults to look at. Deal with that first, then call answer again.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'A tool above answered with an error, a warning or a picture and faults to look at. Deal with that first, then call answer again.' . ws_ai_refused_told());
                 continue;
             }
 
             // A scheduled action asked for in the same turn is drafted
             // first: the answer would come before its draft.
             if (!empty($state['scheduled_todo']) && ($steps < $most - 2)) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The scheduled action is drafted first. Call answer again once you are told how it came out.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The scheduled action is drafted first. Call answer again once you are told how it came out.' . ws_ai_refused_told());
                 continue;
             }
 
             // What a side read opened in the same turn finds comes first.
             if (!empty($state['aside'])) {
-                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The side read is not finished. Call answer again once its summary has come.');
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The side read is not finished. Call answer again once its summary has come.' . ws_ai_refused_told());
                 continue;
             }
 
@@ -2181,7 +2184,7 @@ function ws_ai_step($row)
                 $cards = ws_own_cards_note($state, $unseen);
 
                 if ($cards !== '') {
-                    $state['messages'][] = ws_ai_tool_message($call['id'], null, $cards);
+                    $state['messages'][] = ws_ai_tool_message($call['id'], null, $cards . ws_ai_refused_told());
                     continue;
                 }
             }
@@ -2801,12 +2804,12 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
     } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['voice_done']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && (empty($state['design']) || !empty($state['tools_loaded']))
-        && ws_ai_claims_done($text) && $room) {
+        && ws_ai_claims_done($text, $state) && $room) {
         // An answer that says a record was changed, with no change
         // proposed (a canvas or live page made or edited is done, not
         // proposed):
         // nothing was changed, and the words must not say so.
-        $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer without saying that anything was changed.');
+        $result = array('ok' => false, 'error' => 'You cannot change anything yourself, and nothing was changed. If the request asks for a change, find the record and propose it with propose_change, then answer that you propose it. Otherwise answer the request alone, without a word on whether anything was changed.');
         $state['done_nudged'] = 1;
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
@@ -2820,11 +2823,14 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         return 'done';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_done_claim.php');
+    $refused = (string) $result['error'] . ws_ai_refused_told();
+
     if ($call_id !== '') {
-        $state['messages'][] = ws_ai_tool_message($call_id, null, (string) $result['error']);
+        $state['messages'][] = ws_ai_tool_message($call_id, null, $refused);
     } else {
         $state['messages'][] = array('role' => 'assistant', 'content' => $content) + $echo;
-        $state['messages'][] = array('role' => 'user', 'content' => 'That could not be written: ' . $result['error'] . ' Call the answer tool.');
+        $state['messages'][] = array('role' => 'user', 'content' => 'That could not be written: ' . $refused . ' Call the answer tool.');
     }
 
     ws_ai_save($row, $state, $steps + 1);
@@ -2844,7 +2850,7 @@ function ws_ai_proposed_words($text, $state)
 {
     $proposed = !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['pages']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']);
 
-    if (!$proposed || !ws_ai_claims_done($text)) {
+    if (!$proposed || !ws_ai_claims_done($text, $state)) {
         return $text;
     }
 
@@ -2906,15 +2912,18 @@ function ws_ai_asks_for_task($state)
 }
 
 /**
- * Does an answer say that something was changed, created or deleted? Only
- * a proposal can do that, so an answer without one must not.
+ * Does an answer say that something was changed, created or deleted, though
+ * only a proposal can do that (ai_done_claim.php)?
  *
  * @param string $text
+ * @param array  $state
  * @return bool
  */
-function ws_ai_claims_done($text)
+function ws_ai_claims_done($text, $state)
 {
-    return (bool) preg_match('/\b(güncellendi|değiştirildi|yapıldı|ayarlandı|oluşturuldu|eklendi|silindi|kaldırıldı|dolduruldu|kaydedildi|tamamlandı|güncelledim|değiştirdim|yaptım|ayarladım|oluşturdum|ekledim|sildim|kaldırdım|doldurdum|kaydettim|tamamladım|çevirdim|dönüştürdüm|uyguladım|yeniledim|tasarladım|updated|converted|applied|redesigned|changed|has been set|was set|created|deleted|removed|filled|saved)\b/iu', (string) $text);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_done_claim.php');
+
+    return ws_ai_done_claimed($text, $state);
 }
 
 /**
