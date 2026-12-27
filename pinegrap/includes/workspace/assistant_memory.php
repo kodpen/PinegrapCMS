@@ -197,11 +197,15 @@ function ws_assistant_memory_decisions($viewer, $channel)
     $decisions = array();
     $where = "channel_id IN (" . implode(',', $ids) . ") AND kind = 'decision' AND deleted_at = 0";
 
-    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, channel_id, body, marked_at FROM ws_messages
+    $rows = ws_rows_as_read($viewer, (array) db_items("SELECT id, channel_id, body, marked_at FROM ws_messages
         WHERE " . $where . "
         ORDER BY marked_at DESC, id DESC
-        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS)) as $row) {
-        $decisions[] = array('body' => ws_plain_text($viewer, (string) $row['body']), 'marked_at' => (int) $row['marked_at'], 'channel' => $named($row['channel_id']));
+        LIMIT " . (int) WS_MEMORY_BRIEF_DECISIONS));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($viewer, $rows);
+
+    foreach ($rows as $row) {
+        $decisions[] = array('body' => ws_forward_told_beside(ws_plain_text($viewer, (string) $row['body']), $forwarded[(int) $row['id']] ?? array(), 600), 'marked_at' => (int) $row['marked_at'], 'channel' => $named($row['channel_id']));
     }
 
     $total = (count($decisions) < WS_MEMORY_BRIEF_DECISIONS) ? count($decisions) : (int) db_value("SELECT COUNT(*) FROM ws_messages WHERE " . $where);

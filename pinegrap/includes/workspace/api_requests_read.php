@@ -45,7 +45,7 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
     foreach ($rows as $row) {
         $place = $places[(int) $row['id']];
         $present = ws_api_claude_request_present($viewer, $row, $place, $read);
-        $out[] = $waited ? ws_agent_waited_present($viewer, $row, $present, $place['ok'], $read['refs'], $read['apps']) : $present;
+        $out[] = $waited ? ws_agent_waited_present($viewer, $row, $present, $place['ok'], $read['refs'], $read['apps'], $read['forwards']) : $present;
     }
 
     $store = $before;
@@ -68,7 +68,8 @@ function ws_api_requests_present($viewer, $rows, $places, $waited = false)
  *               (file id => transcript), apps (id => name), askers (user id
  *               => viewer of a task's asker, null for a disabled or missing
  *               one), task_refs (ws_api_requests_tasks_ahead()), refs and asked
- *               (ws_api_requests_refs()), polls (ws_poll_agent_requests())
+ *               (ws_api_requests_refs()), forwards (ws_api_message_forwards_map()),
+ *               polls (ws_poll_agent_requests())
  */
 function ws_api_requests_read($viewer, $rows, $places, $waited = false)
 {
@@ -139,6 +140,14 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         }
     }
 
+    // The copies the forwards among them carry; a closed place gives none.
+    $forwards_of = array_merge(array_keys($parents), $open_ids);
+
+    foreach ($rows as $row) {
+        $place = $places[(int) $row['id']];
+        $forwards_of[] = $place['ok'] ? (int) ($place['message']['id'] ?? 0) : 0;
+    }
+
     $read = array(
         'parents' => $parents,
         'groups'  => ws_api_requests_file_groups($messages),
@@ -147,6 +156,7 @@ function ws_api_requests_read($viewer, $rows, $places, $waited = false)
         'askers'  => ws_api_requests_askers($asker_ids),
         'refs'    => array(),
         'asked'   => array(),
+        'forwards_of' => $forwards_of,
         'polls'   => ws_poll_agent_requests(array_filter($rows, function ($row) use ($places) {
             return $places[(int) $row['id']]['ok'];
         })),
@@ -269,6 +279,12 @@ function ws_api_requests_refs($viewer, $texts, $read, $people = array())
     // everybody may read it; the brief names the place's own.
     if (ws_api_is_claude()) {
         $viewer = array('answers_in' => ws_api_claude_read_place(0, 0)) + $viewer;
+    }
+
+    // Read once for all the requests, by the same reader.
+    if (isset($read['forwards_of'])) {
+        $read['forwards'] = ws_api_message_forwards_map($viewer, $read['forwards_of']);
+        unset($read['forwards_of']);
     }
 
     if ($tokens) {

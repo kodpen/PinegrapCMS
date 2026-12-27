@@ -18,7 +18,7 @@ description: What a reply quotes of a message forwarded without words: the first
 
 ## Which other previews read a message's body alone?
 - Not changed by this fix, empty for a forward without words: the read receipts waiting (acks.php), the pinned message's line (pins.php), bell rows and banners (`ws_voice_excerpt()`), the direct messages list (api_direct.php), a message tag's plain words and popup line (message_refs.php), the home page's lines (home.php).
-- A discussion started from one is titled "Discussion" (`ws_thread_start()`), and message search (`ws_message_search()`) reads bodies alone, so forwarded words are not found.
+- A discussion started from one is titled "Discussion" (`ws_thread_start()`), and message search (`ws_message_search()`) reads bodies alone, so forwarded words are not found. An assistant reads them: `workspace-forward-assistants.md`.
 
 Tests: `tests/workspace_forward_quote_test.php`.
 
