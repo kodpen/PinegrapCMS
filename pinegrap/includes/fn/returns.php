@@ -6489,6 +6489,77 @@ function pg_return_refund_order_open($status)
 }
 
 /**
+ * What the Payment Refund card's button and its two questions say of a way to
+ * give the money back: through the payment service, given another way and only
+ * recorded here, or as store credit. Pure.
+ *
+ * @param string $method driver, credit, or anything else for manual
+ * @return array button, question, and again: the title of the question asked
+ *               when part of the money already pays another invoice
+ */
+function pg_return_refund_words($method)
+{
+    if ($method === 'driver') {
+        return array(
+            'button'   => lang('Refund the Money'),
+            'question' => lang('The refund will be made and the return marked as refunded.'),
+            'again'    => lang('Refund it all the same?'),
+        );
+    }
+
+    if ($method === 'credit') {
+        return array(
+            'button'   => lang('Refund as store credit'),
+            'question' => lang('The store credit will be given now and the return marked as refunded. The customer can spend it at once.'),
+            'again'    => lang('Refund as store credit all the same?'),
+        );
+    }
+
+    return array(
+        'button'   => lang('Record the refund'),
+        'question' => lang('This only records that you processed the refund; it does not move any money.'),
+        'again'    => lang('Record the refund all the same?'),
+    );
+}
+
+/**
+ * The Payment Refund card's button. With several ways it is drawn with words
+ * that are true of each, and its script puts the picked way's in their place;
+ * the panel's dialog reads them when the button is pressed. Pure.
+ *
+ * @param array  $methods the ways the card offers
+ * @param string $picked  the way drawn as chosen
+ * @return string HTML
+ */
+function pg_return_refund_button_html(array $methods, $picked)
+{
+    $words = array();
+
+    foreach ($methods as $method) {
+        $words[$method] = pg_return_refund_words($method);
+    }
+
+    $several = (count($words) > 1);
+
+    return '
+                        <button type="submit" name="action" value="refund" id="refund_button" class="pg-button pg-button-fill mt-5" data-confirm-content="' . h($words[$picked]['question']) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span>' . h($several ? lang('Payment Refund') : $words[$picked]['button']) . '</span></button>' . ($several ? '
+                        <script>
+                            (function () {
+                                var words = ' . json_encode($words, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
+                                var button = document.getElementById("refund_button");
+                                var say = function () {
+                                    var way = words[button.form.querySelector("[name=refund_method]:checked").value];
+                                    button.querySelector("span").textContent = way.button;
+                                    button.setAttribute("data-confirm-content", way.question);
+                                };
+
+                                button.form.addEventListener("change", say);
+                                say();
+                            })();
+                        </script>' : '');
+}
+
+/**
  * How a refund of a return splits between payment money and the gift card
  * part (what gift cards and store credit paid). A payment service ('driver')
  * gives back at most the payment money left; store credit and a recorded

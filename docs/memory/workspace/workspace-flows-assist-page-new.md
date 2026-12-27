@@ -15,9 +15,9 @@ description: New page area of the assistant box (AB26, #13993): kinds page_new a
 - At write a job's change must name its box's template (the change in hand, `ws_assist_up_in_hand()`), whichever tool proposed it.
 
 ## How is it published?
-- Box key `publish` "May publish" ("puts the draft on the site"), default off, a switch under the area rows above "Changes that cannot be undone".
+- Box key `publish` "May publish", default off, for the drafts the same job made (`ws_assist_pn_own_draft()`); another's, or one of a job that knows words from outside (`job-outside-words-mark.md`), is proposed.
 - Off: `propose_page` with `publish` true is refused; the drawer's "Publishing:" says a person publishes it. Gate line seven (`ws_assist_gate_answer()` facts `publishes`, `may_publish`): `page_publish` is propose at most while off.
-- On and asked: once the draft is made, its writer stores a second change `page_publish` {published: true} for the page under the same request and card, checked by `ws_changes_input()`; the gate applies it at once where the job may, else it waits for a person. Write: `pg_page_draft_move()` to the folder the draft returns to.
+- On and asked: once the draft is made, its writer stores a second change `page_publish` {published: true} for the page under the same request and card, checked by `ws_changes_input()`; the gate applies it at once where the job may, else it waits for a person.
 - With the area narrowed to a folder, a draft (in the Drafts folder) is outside it: its publishing waits for a person.
 
 ## Who applies, how is it undone?

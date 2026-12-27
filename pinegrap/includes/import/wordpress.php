@@ -801,7 +801,7 @@ function pg_import_wordpress_mapping()
         'picture'     => $field(lang('Featured image'), array('file upload')),
         'categories'  => $field(lang('Categories'), $terms),
         'tags'        => $field(lang('Tags'), $terms),
-        'authors'     => array('label' => lang('Authors'), 'type' => 'select', 'choices' => array('users' => lang('As disabled panel users'))),
+        'authors'     => array('label' => lang('Authors'), 'type' => 'select', 'choices' => array('users' => lang('As disabled panel users')), 'makes' => 'user', 'left_out' => lang('Authors are kept as names.')),
         'page_folder' => array('label' => lang('Folder for pages'), 'type' => 'folder'),
         'file_folder' => array('label' => lang('Folder for files'), 'type' => 'folder'),
     );

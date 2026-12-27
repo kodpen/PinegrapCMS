@@ -231,6 +231,8 @@ function ws_api_pages_create($params)
 
     // Claude's page answers the message of the request it works on.
     ws_api_claude_write_hold($channel, $parent_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    ws_api_asked_page_stop($parent_id);
 
     api_dry_run_stop('created', 'workspace_page', array(
         'channel_id' => (int) $channel['id'],

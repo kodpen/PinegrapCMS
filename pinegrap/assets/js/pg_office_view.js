@@ -170,7 +170,7 @@
     }
 
     function fill(text, value) {
-        return String(text || '').replace('{1}', value);
+        return String(text || '').replace('{1}', function () { return value; });
     }
 
     // A function's name put into a cell's text at the caret, a selection

@@ -25,9 +25,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // (pg_shipment_label_bulk_create()).
 define('WS_BULK_ORDERS_LABELS', 20);
 
-// The seconds after which a run stops between two rows, a carrier being slow.
-define('WS_BULK_ORDERS_SECONDS', 15);
-
 /**
  * The steps a card takes, in the order an order's rows are worked. Pure.
  *

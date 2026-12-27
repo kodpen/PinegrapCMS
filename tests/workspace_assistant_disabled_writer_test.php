@@ -38,6 +38,8 @@ function workspace_assistant_disabled_writer_test_run(array $disabled, $script, 
 	}
 
 	$setup = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 $GLOBALS['log'] = array();
 $channel = array('id' => 30, 'name' => 'general', 'kind' => 'public', 'archived_at' => 0);
 $talk = array('id' => 31, 'name' => 'talk', 'kind' => 'assistant', 'archived_at' => 0);
@@ -57,7 +59,7 @@ PHP;
 
 	$sources = implode("\n", pg_test_functions_followed(array_merge(array('ws_ai_viewer', 'ws_ai_owner', 'ws_assistant_writer'), $more), $setup . $script));
 
-	file_put_contents($file, '<?php' . "\n" . $setup . "\n"
+	file_put_contents($file, '<?php' . "\n" . '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n" . $setup . "\n"
 		. '$GLOBALS[\'disabled\'] = ' . var_export($disabled, true) . ";\n"
 		. 'eval(' . var_export($sources, true) . ");\n"
 		. $script . "\n");

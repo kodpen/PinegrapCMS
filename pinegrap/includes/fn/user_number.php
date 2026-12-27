@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The config_text row that keeps the highest account number ever given. */
 const PG_USER_NUMBER_ROW = 'user_number_highest';
 
@@ -97,7 +99,8 @@ function pg_user_number_found()
 
     while ($result && ($row = mysqli_fetch_row($result))) {
         if (pg_user_number_column($row[0], $row[1], $row[2])) {
-            $tables[$row[0]][] = "MAX(`" . $row[1] . "`)";
+            // The numbers from the Site keeper's on are nobody's account.
+            $tables[$row[0]][] = "MAX(IF(`" . $row[1] . "` >= " . PG_SITE_KEEPER_ID . ", 0, `" . $row[1] . "`))";
         }
     }
 
@@ -161,6 +164,11 @@ function pg_user_insert($columns, $values)
     }
 
     $number = pg_user_number_next($kept, db_value("SELECT MAX(user_id) FROM user"));
+
+    // The numbers from there on stand for the Site keeper and for nobody.
+    if ($number >= PG_SITE_KEEPER_ID) {
+        output_error(lang('No account can be made: the account numbers of this site have run out.'));
+    }
 
     if (pg_schema_has('config_text') && !pg_config_text_save(PG_USER_NUMBER_ROW, (string) $number)) {
         output_error(lang('Query failed.'));

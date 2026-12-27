@@ -475,6 +475,27 @@ function pg_import_tally($counts, $kind, $result, $seen = false)
 }
 
 /**
+ * The check's counts when the mapping row that makes a kind is left out: what
+ * would be new of it is skipped by the run (failed is the check's "Will be
+ * skipped"). The row is chosen after the check, so the screen asks this. Pure.
+ *
+ * @param array  $counts
+ * @param string $kind
+ * @return array
+ */
+function pg_import_counts_left_out($counts, $kind)
+{
+    $counts = (array) $counts;
+
+    if (isset($counts[$kind])) {
+        $counts[$kind]['failed'] = (int) ($counts[$kind]['failed'] ?? 0) + (int) ($counts[$kind]['made'] ?? 0);
+        $counts[$kind]['made'] = 0;
+    }
+
+    return $counts;
+}
+
+/**
  * The tally of a finished run in the groups the check before it names: made,
  * imported already, skipped for another reason, failed. Pure.
  *

@@ -251,7 +251,7 @@ $public_pages[] = array(
             )),
         )),
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Services'), array(
+        $el('section', 'py-5 bg-body-tertiary', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $fx($section_header(lang('What I do'), lang('Design, build and look after'), lang('All services'), '{{page:services}}'), $fade_in),
                 $rise($row($home_services, '4')),
@@ -298,11 +298,11 @@ $public_pages[] = array(
     'key'              => 'services',
     'name'             => lang('services'),
     'folder'           => 'public',
-    'title'            => lang('Services'),
+    'title'            => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')),
     'meta_description' => lang('Web design, website builds, online shops, brand identity and a monthly care plan, with three packages at a fixed price.'),
     'tree'             => $page(array(
-        $page_header(lang('Services'), lang('Design, build and care for websites and shops, and the brand around them. Every project starts with a fixed price.')),
-        $el('section', 'py-5', lang('Services'), array(
+        $page_header((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), lang('Design, build and care for websites and shops, and the brand around them. Every project starts with a fixed price.')),
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array($rise($row($service_cards, '4')))),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Packages'), array(

@@ -973,10 +973,11 @@ function ws_canvas_design3d_layers($doc)
  *
  * @param object $doc     decoded as objects; its layers are changed
  * @param array  $context pg_drawing_3d_call()'s
+ * @param int    $seconds how long the full sizes are waited for
  * @return array|null address => bytes, type, name; null when a draft's
  *                    pixels cannot be read
  */
-function ws_canvas_design3d_pixels($doc, array $context = array())
+function ws_canvas_design3d_pixels($doc, array $context = array(), $seconds = WS_CANVAS_DESIGN3D_WAIT)
 {
     $pixels = array();
 
@@ -989,7 +990,7 @@ function ws_canvas_design3d_pixels($doc, array $context = array())
         $pixels[$address] = array('bytes' => $bytes, 'type' => $type, 'name' => $name);
 
         return array('id' => 0, 'url' => $address);
-    }, WS_CANVAS_DESIGN3D_WAIT, $context);
+    }, $seconds, $context);
 
     foreach (ws_canvas_design3d_layers($doc) as $layer) {
         $address = (string) ($layer->src ?? '');

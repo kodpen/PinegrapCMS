@@ -14,17 +14,17 @@ description: How an assistant writes the three memories: remember, correct_memor
 - A channel's and a person's own memory: at once when the person asked in so many words, or said it themselves; else a card asks. So what a page, a file, a record or a customer says is never stored unasked, and an order in it stores nothing.
 - "Said it": all but a quarter of the words of the record, compared by four letters, and every number and address stand in the message. What the person only quotes does not count.
 - The general memory: at once only when a plain sentence names it and asks (no question, no "not"), and the person said the content; else the card.
-- Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read` of the work file), a place others read is written by a card alone: `ws_request_writes_shared_at_once()`.
+- Architect (2026-12-27): once the person's own plans or a record of their memory were read in the conversation (`own_plans_read`, `own_memory_read` of the work file), a place others read is written by a card alone (`assistant-writes-at-once.md`).
 - Removing asks for words of removing. The words are Turkish and English; in another language a card asks.
 - Not caught: a customer's words pasted without quotes read as the person's own.
 
 ## What does the talk show?
-- Done: the card's quiet line "Added to memory · yours · text", "Memory corrected", "Removed from memory", with Undo (`ws_memory_record_entry()`); in a channel and on a task the Workspace's card says the same. Waiting: Add / Correct it / Remove and No; a general one is never taken by "Apply all".
+- Done: the card's quiet line "Title · Added to memory · yours · text", "Memory corrected", "Removed from memory", with Undo (`ws_memory_record_entry()`); the title is a link (`assistant-my-memory.md`); in a channel and on a task the Workspace's card says the same. Waiting: Add / Correct it / Remove and No; a general one is never taken by "Apply all".
 - No decision line is posted, so no record's text stands in a channel's messages or decisions.
 - A card of this kind is told to no request whose answer others read, and a person's own to no application without `memory:read` (`ws_memory_record_sees()`): `read_card` and the told turns ask it.
 
 ## What does Undo bring back?
-- For 7 days, whoever pressed or nobody: `ws_agent_undo_always()`. A new record goes, a corrected one gets its words back, a removed one stands again under its own number with its dates and writer (the whole row is in the change's `snapshot`). Not where somebody changed it since.
+- For 7 days, whoever pressed or nobody: `ws_agent_undo_always()`. A new record goes, a corrected one gets its words back, a removed one stands again under its own number with its dates and writer (from the change's `snapshot`). Not where somebody changed it since.
 - A record that held a secret leaves none of its words on the card, so it has no Undo (`ws_memory_record_kept()`).
 - After the 7 days `ws_memory_sweep()` empties the change of its words: what a person had forgotten is not kept on in a card.
 

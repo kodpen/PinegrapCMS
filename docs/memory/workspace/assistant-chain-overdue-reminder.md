@@ -27,4 +27,4 @@ Files: `includes/workspace/change_erp_reminder.php`, the sender in `includes/erp
 ## What does it do to the automatic notices?
 - `erp/erp-overdue-second-notice.md`: it stands only for a notice that was due by its day.
 
-Related: assistant-chains-census-payments.md
+Related: assistant-chain-overdue-reminders-many.md, assistant-chains-census-payments.md

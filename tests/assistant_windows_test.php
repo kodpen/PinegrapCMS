@@ -38,6 +38,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
 
@@ -102,7 +103,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
+		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_assist_drawing_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
 		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools',
 		'ws_assistant_memory_tools'), array_keys($answers));
 	$code = '';
@@ -413,6 +414,8 @@ function test_assistant_windows_claude()
 			$source = pg_test_function_source($route['handler']);
 			// The gate the 3D drawings' handlers share.
 			$source .= (strpos($source, 'ws_api_claude_drawing_request(') !== false) ? pg_test_function_source('ws_api_claude_drawing_request') : '';
+			// The gate the talk's lines share with its files.
+			$source .= (strpos($source, 'ws_api_claude_talk_open(') !== false) ? pg_test_function_source('ws_api_claude_talk_open') : '';
 			$sources[$route['id']] = $source;
 			$handlers[$route['id']] = (strpos($source, 'ws_api_claude_talk_request(') !== false) || (strpos($source, "'not_talk'") !== false);
 		}

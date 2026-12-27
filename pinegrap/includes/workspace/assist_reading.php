@@ -180,6 +180,12 @@ function ws_assist_reading_groups()
                 'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
                 'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
         ),
+        // assist_drawing.php, given only where the site draws in 3D.
+        'drawing3d' => array(
+            'tools' => array('read_3d_guide', 'draw_3d'),
+            'about' => '3D for a design',
+            'words' => array('3d', '3-d', '3 d ', '3 boyut', '3-boyut', 'üç boyut', 'uc boyut', 'three-dimension', 'three dimension', 'dreidimension'),
+        ),
     );
 }
 

@@ -127,11 +127,12 @@ function test_workspace_assistant_talk_channel_only_its_askers_talk()
 	pg_assert_same('', ws_talk_request_assistant(array('task_id' => 8) + $row));
 	pg_assert_same('', ws_talk_request_assistant(array('message_id' => 0) + $row));
 
-	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk') as $function) {
+	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk_open') as $function) {
 		pg_assert_contains('list($channel, $refused) = ws_talk_channel_read($row)', pg_test_function_source($function), $function);
 	}
 
-	pg_assert_contains("'not_remembered'", pg_test_function_source('ws_api_claude_talk'), 'answered as not found');
+	pg_assert_contains("'not_remembered'", pg_test_function_source('ws_api_claude_talk_open'));
+	pg_assert_same(1, preg_match('/if \(\$refused !== \'\'\) \{\s+api_fail_not_found\(/', pg_test_function_source('ws_api_claude_talk')), 'answered as not found');
 }
 
 function test_workspace_assistant_talk_channel_what_is_told()

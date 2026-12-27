@@ -300,7 +300,7 @@ function test_assistant_own_memory_every_reader()
 	pg_assert_contains('return ws_talk_read_lines($asker, $channel, (array) $args, $away);', pg_test_function_source('ws_talk_read_tool_run'));
 	pg_assert_contains('ws_talk_read_lines($asker, $channel, $params, $away)', pg_test_function_source('ws_api_claude_talk'));
 
-	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk') as $function) {
+	foreach (array('ws_talk_read_tool_run', 'ws_api_claude_talk_open') as $function) {
 		pg_assert_same(1, preg_match('/ws_talk_channel_read\(\$row\);\s+\$away = true;/', pg_test_function_source($function)), $function);
 	}
 

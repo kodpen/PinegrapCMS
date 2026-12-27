@@ -1765,7 +1765,7 @@
     }
 
     function counted(text, n, title) {
-        return String(text || "").replace("{n}", n).replace("{title}", title || "");
+        return String(text || "").replace("{n}", n).replace("{title}", function () { return title || ""; });
     }
 
     function names(job, keys) {

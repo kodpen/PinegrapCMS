@@ -280,11 +280,16 @@ function test_workspace_assist_reading_pick()
 function test_workspace_assist_reading_first_step_small()
 {
 	$groups = ws_assist_reading_groups();
-	$load = ws_ai_load_tools_tool(array_map(function ($group) {
-		return $group['tools'];
-	}, $groups), $groups);
+	$size = function ($given) use ($groups) {
+		return strlen(json_encode(ws_ai_load_tools_tool(array_map(function ($group) {
+			return $group['tools'];
+		}, $given), $groups)));
+	};
 
-	pg_assert_true(strlen(json_encode($load)) < 800, strlen(json_encode($load)) . ' bytes');
+	// The 3D tools are named only where the site draws in 3D.
+	$flat = $size(array_diff_key($groups, array('drawing3d' => 1)));
+	pg_assert_true($flat < 800, $flat . ' bytes');
+	pg_assert_true($size($groups) < $flat + 60, $size($groups) . ' bytes with 3D');
 
 	foreach (ws_assist_ready_instructions() as $ready) {
 		pg_assert_same(array(), ws_ai_tool_groups_called($ready['text'], false, array(), $groups), $ready['key']);

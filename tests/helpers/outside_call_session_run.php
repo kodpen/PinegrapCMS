@@ -9,8 +9,9 @@
  * is asked, another request of the same browser takes the session if it can.
  * Prints the outcome as JSON after @@RESULT@@.
  *
- * Usage: php outside_call_session_run.php <case> [free|taken] [token]
- *   taken: a lock of the database is held by another request.
+ * Usage: php outside_call_session_run.php <case> [free|taken|gone] [token]
+ *   taken: a lock of the database is held by another request;
+ *   gone: the person signs out while the service is asked.
  *
  * Not a test file: tests/outside_call_session_test.php runs it as a process
  * of its own, because the page ends the process.
@@ -30,6 +31,14 @@ ini_set('display_errors', 'stderr');
 
 $run_account = array('id' => 3, 'name' => 'Shop', 'provider' => 'trendyol', 'status' => 'active', 'credentials' => array('api_key' => 'kept'));
 $run_done = array('ok' => true, 'success' => true, 'error' => '');
+$run_package = array('mp_account' => $run_account, 'mp_can' => true, 'mp_invoiced_offer' => true, 'mp_invoiced_number_problem' => '',
+	'mp_claim_waiting' => array('u1'), 'mp_provider_name' => 'Trendyol', 'mp_webhook_register_problem' => '',
+	'mp_sync_package_from_row' => array('remote_status' => 'Picking', 'lines' => array()), 'db_item' => array('id' => 5, 'remote_order_id' => 'R5'));
+// The last read of the returns and the questions, as the session keeps it.
+$run_last_read = array(3 => array(
+	'claims'        => array('read' => 1, 'claims' => array(array('claim_id' => 'c1', 'order_number' => 'R1')), 'more' => false),
+	'claim_reasons' => array('read' => 1, 'claim_reasons' => array(array('id' => '7', 'name' => 'Used')), 'more' => false),
+	'questions'     => array('read' => 1, 'questions' => array(array('id' => '71', 'waiting' => true, 'product' => 'P')), 'more' => false)));
 
 // page, posted fields, the function that asks the service with its answer,
 // and what the page's other functions answer (null when not named).
@@ -45,6 +54,24 @@ $run_cases = array(
 		'mp_call', $run_done, array('mp_account' => $run_account)),
 	'marketplace_invoice_link' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'invoice_link', 'map_id' => 5, 'invoice_url' => 'https://example.com/i.pdf'),
 		'mp_call', $run_done, array('mp_account' => $run_account, 'mp_can' => true, 'mp_invoice_sent_ready' => true, 'db_item' => array('id' => 5, 'remote_order_id' => 'R5', 'order_id' => 9))),
+	'mark_invoiced' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'mark_invoiced', 'map_id' => 5, 'invoice_number' => 'I-1'),
+		'mp_call', $run_done, $run_package),
+	'common_label' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'common_label', 'map_id' => 5, 'boxes' => 1),
+		'mp_label_create', $run_done + array('existing' => false, 'pending' => false), $run_package),
+	'webhook_register' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'webhook_register'),
+		'mp_call', $run_done + array('data' => array('webhook_id' => 'w1')), $run_package),
+	'webhook_remove' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'webhook_remove'),
+		'mp_call', $run_done, $run_package + array('mp_webhook_dropped' => array())),
+	'claims_read' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'claims_read'),
+		'mp_call', array('ok' => false, 'error' => 'closed'), $run_package),
+	'claim_approve' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'claim_approve', 'claim_id' => 'c1'),
+		'mp_call', $run_done, $run_package),
+	'claim_reject' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'claim_reject', 'claim_id' => 'c1', 'reason_id' => '7', 'unit_ids' => array('u1')),
+		'mp_call', $run_done, $run_package),
+	'questions_read' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'questions_read'),
+		'mp_call', $run_done + array('data' => array('questions' => array(array('id' => '72')))), $run_package),
+	'question_answer' => array('marketplace_settings.php', array('account_id' => 3, 'mp_action' => 'question_answer', 'question_id' => '71', 'answer' => 'Yes'),
+		'mp_call', $run_done, $run_package),
 	'search_console' => array('search_console.php', array('search_console_action' => 'sync'),
 		'pg_gsc_sync', array('ok' => true), array('pg_gsc_schema_ready' => true, 'pg_gsc_linked' => true)),
 	'label' => array('shipment_label.php', array('label_request' => 'create-4'),
@@ -92,7 +119,8 @@ $run_cases = array(
 );
 
 $run_case = (string) ($argv[1] ?? '');
-$run_lock_taken = (($argv[2] ?? '') === 'taken');
+$run_lock_mode = (string) ($argv[2] ?? 'free');
+$run_lock_taken = ($run_lock_mode === 'taken');
 $run_token = (string) ($argv[3] ?? 'form-token');
 list($run_page, $run_post, $run_call, $run_answer, $run_answers) = $run_cases[$run_case];
 $run_answers += array('validate_user' => array('id' => 7, 'role' => 1, 'username' => 'manager'));
@@ -164,6 +192,11 @@ function outside_call_session_answer($name, $arguments)
 		}
 
 		fclose($handle);
+
+		if ($GLOBALS['run_lock_mode'] === 'gone') {
+			unlink($GLOBALS['run_session_file']);
+		}
+
 		$_SESSION['software']['late'] = 'written';
 
 		return $GLOBALS['run_answer'];
@@ -237,14 +270,15 @@ $_SERVER['HTTP_HOST'] = 'example.test';
 ini_set('session.save_handler', 'files');
 ini_set('session.save_path', $run_directory);
 ini_set('session.serialize_handler', 'php');
-ini_set('session.use_strict_mode', '0');
+ini_set('session.use_strict_mode', ($run_lock_mode === 'gone') ? '1' : '0');
 ini_set('session.use_cookies', '0');
 ini_set('session.cache_limiter', '');
 session_id('outsidecall');
 
 $run_session_file = $run_directory . '/sess_outsidecall';
 file_put_contents($run_session_file, 'sessionusername|' . serialize('manager')
-	. 'software|' . serialize(array('token' => 'form-token', 'cart' => 'untouched')));
+	. 'sessionuserid|' . serialize('7')
+	. 'software|' . serialize(array('token' => 'form-token', 'cart' => 'untouched', 'marketplace_read' => $run_last_read)));
 
 ob_start();
 
@@ -257,8 +291,11 @@ register_shutdown_function(function () {
 		session_write_close();
 	}
 
-	// The stored session is read back as the next request would.
+	// Every session left on the disk, then the stored one read back as the
+	// next request would.
+	$left = count(glob($GLOBALS['run_directory'] . '/sess_*'));
 	$_SESSION = array();
+	session_id('outsidecall');
 	session_start();
 	$stored = $_SESSION;
 	session_write_close();
@@ -278,6 +315,7 @@ register_shutdown_function(function () {
 		'lock_free' => $GLOBALS['run_lock_free'],
 		'order'     => $GLOBALS['run_order'],
 		'session'   => $stored,
+		'left'      => $left,
 	));
 });
 

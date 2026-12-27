@@ -154,7 +154,8 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
-        // An order's own steps, a row each (bulk_orders.php).
+        // A row each: an order's own steps, an account's payment reminder
+        // (bulk_orders.php, bulk_reminders.php).
         'run'      => array(),
         // The same with the texts of its pictures (product_picture_texts.php).
         'picture_texts' => array('image_alts'),
@@ -474,7 +475,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     }
 
     // Tasks and plan items, new or changed (bulk_work.php).
-    if (ws_bulk_work_is(array('type' => $type))) {
+    if (ws_bulk_work_is(array('type' => $type, 'operation' => $bulk['operation'] ?? ''))) {
         return ws_bulk_work_input($asker, array('type' => $type, 'action' => (string) ($bulk['action'] ?? 'update')) + $bulk, $for_proposal);
     }
 
@@ -1367,7 +1368,7 @@ function ws_bulk_step($change_id)
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
-    $orders = ws_bulk_orders_is($spec);
+    $pressed = ws_bulk_pressed_is($spec);
     $since = microtime(true);
     $slice = array_slice($state['ids'], (int) $state['pos'], $step);
     $generated = array();
@@ -1423,14 +1424,17 @@ function ws_bulk_step($change_id)
     }
 
     // What a killed run left uncertain is looked up before its other rows.
-    if ($orders) {
+    if (ws_bulk_orders_is($spec)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
         ws_bulk_orders_settle($viewer, $spec, $state);
+    } elseif ($pressed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+        ws_bulk_reminders_settle($spec, $state);
     }
 
     foreach ($slice as $id) {
-        // A slow carrier: the others wait for the next run.
-        if ($orders && ((microtime(true) - $since) > WS_BULK_ORDERS_SECONDS)) {
+        // A slow carrier or mail server: the others wait for the next run.
+        if ($pressed && ((microtime(true) - $since) > WS_BULK_PRESSED_SECONDS)) {
             break;
         }
 
@@ -1807,7 +1811,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     $body .= ($moved !== '') ? ' ' . $moved : '';
 
     if (!empty($state['lines'])) {
-        $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_orders_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
+        $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_pressed_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
     }
 
     if (!empty($state['said']) && $named) {
@@ -2024,6 +2028,7 @@ function ws_bulk_guide($asker, $told = null, $alone = false)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
 
     $has = function ($kind) use ($kinds, $told) {
@@ -2032,6 +2037,7 @@ function ws_bulk_guide($asker, $told = null, $alone = false)
     $own = ($has('product') ? ws_bulk_pictures_guide() : '')
         . (($has('task') || $has('plan_item')) ? ws_bulk_work_guide() : '')
         . ($has('order') ? ws_bulk_orders_guide() : '')
+        . ($has('erp_account') ? ws_bulk_reminders_guide() : '')
         . ($has('mail_state') ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . ($has('product') ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually product_name (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
             . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '');

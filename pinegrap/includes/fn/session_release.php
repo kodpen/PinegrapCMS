@@ -14,6 +14,9 @@
  * the copy in memory once the session is closed; pg_session_settle() opens
  * the session again for a moment and writes back exactly the parts that
  * changed, leaving whatever another request wrote meanwhile in place.
+ * pg_session_reopen() opens it for the rest of the request instead. Both work
+ * after the first output too, and neither writes to a session whose person
+ * signed out meanwhile.
  *
  * Loaded by the requests that use it, not by functions.php.
  *
@@ -163,6 +166,10 @@ function pg_session_apply_paths($target, $source, $paths)
  * memory. What is written to $_SESSION after this stays in this request
  * unless pg_session_settle() writes it back.
  *
+ * The browser has the session's cookie already, so the request sends none
+ * from here on: PHP then opens the session again after the first output too,
+ * and a late answer never replaces the cookie of a newer sign-in.
+ *
  * @param array[] $leave parts (key paths) the stored session drops now while
  *                       this request still reads them: a hand-over read once
  * @return array|null the session as written, for pg_session_settle(); null
@@ -180,9 +187,58 @@ function pg_session_release($leave = array())
 
     session_write_close();
 
+    if (!headers_sent()) {
+        pg_ini_set('session.use_cookies', '0');
+        pg_ini_set('session.cache_limiter', '');
+    }
+
     $_SESSION = $memory;
 
     return $written;
+}
+
+/**
+ * Open the session again after pg_session_release() and keep it open, with
+ * $_SESSION holding what is stored now: pg_session_settle() first when this
+ * request changed anything meanwhile. A session that ended meanwhile, or
+ * holds another person now, is left alone: $_SESSION keeps the copy in
+ * memory, which is stored nowhere.
+ *
+ * @param array|null $written what pg_session_release() returned
+ * @return bool whether the session is open
+ */
+function pg_session_reopen($written)
+{
+    if (!is_array($written) || (session_status() !== PHP_SESSION_NONE)) {
+        return session_status() === PHP_SESSION_ACTIVE;
+    }
+
+    // Still sending a cookie (output began before the release, or the host
+    // keeps ini_set() from working): PHP refuses to start a session now.
+    if (headers_sent() && ini_get('session.use_cookies')) {
+        return false;
+    }
+
+    $memory = $_SESSION;
+
+    if (!@pg_session_install_open()) {
+        $_SESSION = $memory;
+
+        return false;
+    }
+
+    $person = $written['sessionuserid'] ?? null;
+
+    if (!empty($person) && ((string) ($_SESSION['sessionuserid'] ?? '') !== (string) $person)) {
+        // Signed out, the id is gone and PHP has just made an empty session
+        // no browser knows; another person's is closed as it was.
+        empty($_SESSION['sessionuserid']) ? session_destroy() : session_abort();
+        $_SESSION = $memory;
+
+        return false;
+    }
+
+    return true;
 }
 
 /**
@@ -204,13 +260,7 @@ function pg_session_settle($written, $skip = array())
     $memory = $_SESSION;
     $paths  = pg_session_changed_paths($written, $memory, $skip);
 
-    if (!$paths || headers_sent()) {
-        return 0;
-    }
-
-    if (!@pg_session_install_open()) {
-        $_SESSION = $memory;
-
+    if (!$paths || !pg_session_reopen($written)) {
         return 0;
     }
 

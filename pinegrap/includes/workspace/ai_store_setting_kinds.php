@@ -114,8 +114,9 @@ function ws_ai_setting_kinds()
                 'zone_ids'                   => $lines(lang('Allowed Zones'), '__zone_ids', 500, 10),
                 'excluded_transit_dates'     => $lines(lang('Excluded Dates'), '__excluded_transit_dates', 1000, 10),
             ),
-            // When it is offered and what a buyer is charged for it.
-            'tier3'    => array('available_from', 'available_until', 'realtime_service', 'realtime_rate', 'label_driver', 'label_service'),
+            // Whether and when it is offered, who may pick it (protected) and
+            // what a buyer is charged for it.
+            'tier3'    => array('enabled', 'protected', 'available_from', 'available_until', 'realtime_service', 'realtime_rate', 'label_driver', 'label_service'),
             'guide'    => 'How an order is shipped and what it costs. available_from and available_until are YYYY-MM-DD HH:MM, "" for always. offered_on: weekdays "mon" or "mon 14:00" (until that time). base_rates: tiers "from subtotal: rate" in minor units, the first from 0 ("0: 1500", "50000: 0"). first_item_excluded: primary_weight, secondary_weight, item. handling_on and transit_on: mon to sun. zone_ids: shipping zone ids, one a line; in no zone it ships nowhere',
         ),
         'shipping_zone' => array(
@@ -737,7 +738,7 @@ function ws_ai_setting_renamed($type, $id, $stored, $values)
  */
 function ws_ai_setting_rates_write($user_id)
 {
-    $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
+    $username = ws_account_username($user_id);
     $refresh = pg_store_currency_rates_run($user_id, $username);
 
     if (!empty($refresh['wanted']) && !$refresh['reached']) {

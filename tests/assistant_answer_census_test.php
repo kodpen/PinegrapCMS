@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -86,7 +87,8 @@ function assistant_answer_census_table()
  */
 function assistant_answer_census_change_shapes()
 {
-	$kinds = pg_test_ws_change_types();
+	// The agenda's kinds stand in a file of their own.
+	$kinds = pg_test_ws_change_types() + ws_ai_agenda_kinds(true);
 	$actions = array();
 
 	foreach ($kinds as $kind) {

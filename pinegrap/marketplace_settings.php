@@ -276,8 +276,10 @@ if ($_POST) {
 
 			// A registered webhook belongs to the seller and environment it was
 			// registered for, and keeps delivering their packages whatever the
-			// account is changed to. Nothing is saved until it is removed.
-			if (!empty($account['credentials']['webhook_id'])
+			// account is changed to. Nothing is saved until it is removed, nor
+			// while one is being registered (its lock is held).
+			if ((!empty($account['credentials']['webhook_id'])
+					|| ((int)db_value("SELECT IFNULL(IS_USED_LOCK('" . e(mp_webhook_lock_name($account_id)) . "'), 0)") > 0))
 				&& mp_webhook_owner_changed($account['provider'], $account['credentials'], $credentials)) {
 
 				$liveform->add_warning(h(lang('Remove the webhook before changing the environment or the seller ID: the webhook was registered for the current ones and would keep delivering their packages.')));
@@ -439,13 +441,29 @@ if ($_POST) {
 		// account whose credentials no longer work (a closed store, a revoked
 		// key) can never remove it, so the operator may tick the box to delete
 		// the account anyway and remove the webhook in the seller panel.
+		// A registration still running would write its webhook to an account
+		// that is gone, so it is waited out.
+		$lock = mp_webhook_lock_name($account_id);
+
+		if ((int)db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") !== 1) {
+
+			$liveform->add_warning(h(lang('The webhook of this account is being changed right now. Look again in a moment.')));
+
+			header('Location: ' . $screen_url . '?account=' . $account_id);
+
+			exit();
+
+		}
+
+		$account = mp_account($account_id) ?: $account;
+
 		$webhook_id = isset($account['credentials']['webhook_id']) ? (string)$account['credentials']['webhook_id'] : '';
 
 		$webhook_left = false;
 
 		if ($webhook_id !== '' && mp_can($account['provider'], 'remove_webhook')) {
 
-			$removed = mp_call($account['provider'], 'remove_webhook', array($account));
+			$removed = mp_settings_ask($account['provider'], 'remove_webhook', array($account));
 
 			if (!$removed['ok']) {
 
@@ -500,6 +518,8 @@ if ($_POST) {
 		)), $user['username']);
 
 		$liveform->add_notice(lang('Marketplace removed. The products themselves are untouched.'));
+
+		db("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
 		if ($webhook_left) {
 
@@ -739,6 +759,13 @@ if ($_POST) {
 
 		$invoice_number = isset($_POST['invoice_number']) ? trim((string)$_POST['invoice_number']) : '';
 
+		// One send a package at a time, under the lock its label is asked for
+		// with, as both accept the package first. The package is read inside:
+		// a second press finds it marked.
+		$lock = mp_label_lock_name($map_id);
+
+		$locked = ((int)db_value("SELECT GET_LOCK('" . e($lock) . "', 0)") === 1);
+
 		$map = $map_id ? db_item("SELECT * FROM marketplace_order_map
 			WHERE (id = '" . e($map_id) . "') AND (account_id = '" . e($account_id) . "')") : null;
 
@@ -748,6 +775,10 @@ if ($_POST) {
 				'string' => '{var:1} cannot do this.',
 				'vars'   => array(h(mp_provider_name($account['provider'])))
 			)));
+
+		} elseif (!$locked) {
+
+			$liveform->add_warning(lang('This is being sent to the marketplace right now. Look again in a moment.'));
 
 		} elseif (!$map || !mp_invoiced_offer($map, mp_order_stage($account, $map))) {
 
@@ -780,7 +811,7 @@ if ($_POST) {
 
 				}
 
-				$accepted = mp_call($account['provider'], 'approve_lines', array($account, $line_ids, $package));
+				$accepted = mp_settings_ask($account['provider'], 'approve_lines', array($account, $line_ids, $package));
 
 				if ($accepted['ok']) {
 
@@ -797,7 +828,7 @@ if ($_POST) {
 			}
 
 			$invoiced = ($problem === '')
-				? mp_call($account['provider'], 'mark_invoiced', array($account, $package, $invoice_number))
+				? mp_settings_ask($account['provider'], 'mark_invoiced', array($account, $package, $invoice_number))
 				: mp_error($problem);
 
 			if ($invoiced['ok']) {
@@ -827,6 +858,12 @@ if ($_POST) {
 
 		}
 
+		if ($locked) {
+
+			db("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+		}
+
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-orders');
 
 		exit();
@@ -841,6 +878,12 @@ if ($_POST) {
 	if ($action === 'common_label' && $account) {
 
 		$map_id = isset($_POST['map_id']) ? (int)$_POST['map_id'] : 0;
+
+		// The browser's other requests do not wait for the marketplace; the
+		// package's lock keeps a second press from asking again.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+		$mp_session = pg_session_release();
 
 		$made = mp_label_create($account, $map_id, mp_label_boxes(isset($_POST['boxes']) ? $_POST['boxes'] : ''), (int)$user['id']);
 
@@ -870,6 +913,8 @@ if ($_POST) {
 			$liveform->add_warning(h($made['error']));
 
 		}
+
+		pg_session_settle($mp_session);
 
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-orders');
 
@@ -920,16 +965,17 @@ if ($_POST) {
 
 		} else {
 
-			$credentials = (array)$account['credentials'];
-
 			// A new key for every registration, 32 random bytes written URL-safe,
 			// so a webhook from an earlier registration that is still alive over
 			// there presents a key the receiver no longer accepts.
 			$key = pg_short_link_new_token();
 
-			$result = mp_call($account['provider'], 'register_webhook', array($account, mp_webhook_url($account_id), $key));
+			$result = mp_settings_ask($account['provider'], 'register_webhook', array($account, mp_webhook_url($account_id), $key));
 
 			if ($result['ok']) {
+
+				// Read again: the account may have been saved meanwhile.
+				$credentials = (array)(mp_account($account_id) ?: $account)['credentials'];
 
 				$credentials['webhook_key'] = $key;
 				$credentials['webhook_id'] = (string)$result['data']['webhook_id'];
@@ -995,14 +1041,14 @@ if ($_POST) {
 
 		} else {
 
-			$result = mp_call($account['provider'], 'remove_webhook', array($account));
+			$result = mp_settings_ask($account['provider'], 'remove_webhook', array($account));
 
 			if ($result['ok']) {
 
 				// The key goes with the id; a later registration makes a new one.
 				// The old key is remembered, so a webhook still alive over there
 				// is refused as removed rather than counted as a wrong key.
-				$credentials = mp_webhook_dropped((array)$account['credentials']);
+				$credentials = mp_webhook_dropped((array)(mp_account($account_id) ?: $account)['credentials']);
 
 				db("UPDATE marketplace_accounts
 					SET credentials = '" . e(mp_credentials_encode($credentials)) . "', updated_timestamp = UNIX_TIMESTAMP()
@@ -1053,13 +1099,15 @@ if ($_POST) {
 
 		} else {
 
-			$read = mp_call($account['provider'], 'claims', array($account));
+			$started = time();
+
+			$read = mp_settings_ask($account['provider'], 'claims', array($account));
 
 			if ($read['ok']) {
 
 				$_SESSION['software']['marketplace_read'][$account_id]['claims'] = array(
 					'read'   => time(),
-					'claims' => $read['data']['claims'],
+					'claims' => mp_settings_read_marks_kept($read['data']['claims'], mp_settings_marketplace_read($account_id, 'claims')['claims'], 'claim_id', array('approved', 'rejected'), $started),
 					'more'   => !empty($read['data']['more'])
 				);
 
@@ -1076,7 +1124,7 @@ if ($_POST) {
 			// form, read with the returns so the form never asks for them.
 			if ($read['ok'] && mp_can($account['provider'], 'reject_claim') && mp_can($account['provider'], 'claim_issue_reasons')) {
 
-				$reasons = mp_call($account['provider'], 'claim_issue_reasons', array($account));
+				$reasons = mp_settings_ask($account['provider'], 'claim_issue_reasons', array($account));
 
 				if ($reasons['ok']) {
 
@@ -1116,15 +1164,11 @@ if ($_POST) {
 
 		$claim = null;
 
-		$claim_index = null;
-
-		foreach (mp_settings_marketplace_read($account_id, 'claims')['claims'] as $index => $row) {
+		foreach (mp_settings_marketplace_read($account_id, 'claims')['claims'] as $row) {
 
 			if (isset($row['claim_id']) && ($row['claim_id'] === $claim_id)) {
 
 				$claim = $row;
-
-				$claim_index = $index;
 
 				break;
 
@@ -1152,13 +1196,17 @@ if ($_POST) {
 				'vars'   => array(h((string)$claim['order_number']))
 			)));
 
+		} elseif (!mp_settings_answer_lock($account_id, $claim_id)) {
+
+			$liveform->add_warning(lang('This is being sent to the marketplace right now. Look again in a moment.'));
+
 		} else {
 
-			$sent = mp_call($account['provider'], 'approve_claim', array($account, $claim_id, $waiting));
+			$sent = mp_settings_ask($account['provider'], 'approve_claim', array($account, $claim_id, $waiting));
 
 			if ($sent['ok']) {
 
-				$_SESSION['software']['marketplace_read'][$account_id]['claims']['claims'][$claim_index]['approved'] = time();
+				mp_settings_read_mark($account_id, 'claims', 'claim_id', $claim_id, array('approved' => time()));
 
 				log_activity(lang(array(
 					'string' => 'The return of order {var:1} was approved on {var:2} ({var:3} units).',
@@ -1181,6 +1229,10 @@ if ($_POST) {
 
 		}
 
+		// The mark is stored with the session before the lock goes, so a
+		// second press meets the one or the other.
+		mp_settings_answer_lock($account_id, $claim_id, false);
+
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-claims');
 
 		exit();
@@ -1198,15 +1250,11 @@ if ($_POST) {
 
 		$claim = null;
 
-		$claim_index = null;
-
-		foreach (mp_settings_marketplace_read($account_id, 'claims')['claims'] as $index => $row) {
+		foreach (mp_settings_marketplace_read($account_id, 'claims')['claims'] as $row) {
 
 			if (isset($row['claim_id']) && ($row['claim_id'] === $claim_id)) {
 
 				$claim = $row;
-
-				$claim_index = $index;
 
 				break;
 
@@ -1268,14 +1316,18 @@ if ($_POST) {
 
 			$liveform->add_warning(h($files['error']));
 
+		} elseif (!mp_settings_answer_lock($account_id, $claim_id)) {
+
+			$liveform->add_warning(lang('This is being sent to the marketplace right now. Look again in a moment.'));
+
 		} else {
 
-			$sent = mp_call($account['provider'], 'reject_claim', array($account, $claim_id, $units,
+			$sent = mp_settings_ask($account['provider'], 'reject_claim', array($account, $claim_id, $units,
 				$reason_id, isset($_POST['description']) ? (string)$_POST['description'] : '', $files['files']));
 
 			if ($sent['ok']) {
 
-				$_SESSION['software']['marketplace_read'][$account_id]['claims']['claims'][$claim_index]['rejected'] = time();
+				mp_settings_read_mark($account_id, 'claims', 'claim_id', $claim_id, array('rejected' => time()));
 
 				log_activity(lang(array(
 					'string' => 'A rejection of the return of order {var:1} was sent to {var:2} ({var:3} units, reason: {var:4}).',
@@ -1298,6 +1350,10 @@ if ($_POST) {
 
 		}
 
+		// The mark is stored with the session before the lock goes, so a
+		// second press meets the one or the other.
+		mp_settings_answer_lock($account_id, $claim_id, false);
+
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-claims');
 
 		exit();
@@ -1317,13 +1373,15 @@ if ($_POST) {
 
 		} else {
 
-			$read = mp_call($account['provider'], 'questions', array($account));
+			$started = time();
+
+			$read = mp_settings_ask($account['provider'], 'questions', array($account));
 
 			if ($read['ok']) {
 
 				$_SESSION['software']['marketplace_read'][$account_id]['questions'] = array(
 					'read'      => time(),
-					'questions' => $read['data']['questions'],
+					'questions' => mp_settings_read_marks_kept($read['data']['questions'], mp_settings_marketplace_read($account_id, 'questions')['questions'], 'id', array('sent', 'answer'), $started),
 					'more'      => !empty($read['data']['more'])
 				);
 
@@ -1356,15 +1414,11 @@ if ($_POST) {
 
 		$question = null;
 
-		$question_index = null;
-
-		foreach (mp_settings_marketplace_read($account_id, 'questions')['questions'] as $index => $row) {
+		foreach (mp_settings_marketplace_read($account_id, 'questions')['questions'] as $row) {
 
 			if (isset($row['id']) && ((string)$row['id'] === $question_id)) {
 
 				$question = $row;
-
-				$question_index = $index;
 
 				break;
 
@@ -1387,15 +1441,17 @@ if ($_POST) {
 
 			$liveform->add_notice(lang('That question is not waiting for an answer.'));
 
+		} elseif (!mp_settings_answer_lock($account_id, $question_id)) {
+
+			$liveform->add_warning(lang('This is being sent to the marketplace right now. Look again in a moment.'));
+
 		} else {
 
-			$sent = mp_call($account['provider'], 'answer_question', array($account, $question_id, $answer));
+			$sent = mp_settings_ask($account['provider'], 'answer_question', array($account, $question_id, $answer));
 
 			if ($sent['ok']) {
 
-				$_SESSION['software']['marketplace_read'][$account_id]['questions']['questions'][$question_index]['sent'] = time();
-
-				$_SESSION['software']['marketplace_read'][$account_id]['questions']['questions'][$question_index]['answer'] = $answer;
+				mp_settings_read_mark($account_id, 'questions', 'id', $question_id, array('sent' => time(), 'answer' => $answer));
 
 				log_activity(lang(array(
 					'string' => 'A buyer question about {var:1} was answered on {var:2}.',
@@ -1418,6 +1474,10 @@ if ($_POST) {
 
 		}
 
+		// The mark is stored with the session before the lock goes, so a
+		// second press meets the one or the other.
+		mp_settings_answer_lock($account_id, $question_id, false);
+
 		header('Location: ' . $screen_url . '?account=' . $account_id . '#mp-questions');
 
 		exit();
@@ -1436,6 +1496,78 @@ if ($_POST) {
 			exit();
 
 	}
+
+}
+
+// Ask the marketplace while the browser's other requests go on: the session
+// is let go for the call and open again after it, holding what is stored
+// then, so the caller finds its row in the last read again. After a sign-out
+// meanwhile nothing this request leaves is stored.
+function mp_settings_ask($provider, $capability, $arguments) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+
+	$session = pg_session_release();
+
+	$result = mp_call($provider, $capability, $arguments);
+
+	pg_session_settle($session);
+
+	pg_session_reopen($session);
+
+	return $result;
+
+}
+
+// One answer to a return or a question at a time: taken without waiting while
+// the session is still held, let go with $take false.
+function mp_settings_answer_lock($account_id, $id, $take = true) {
+
+	$name = 'pg_mp_answer_' . md5((defined('DB_DATABASE') ? DB_DATABASE . '@' . DB_HOST : '') . '|' . (int)$account_id . '|' . $id);
+
+	return (int)db_value("SELECT " . ($take ? "GET_LOCK('" . e($name) . "', 0)" : "RELEASE_LOCK('" . e($name) . "')")) === 1;
+
+}
+
+// Note on a row of the last read what was sent about it.
+function mp_settings_read_mark($account_id, $kind, $key, $id, $marks) {
+
+	foreach (mp_settings_marketplace_read($account_id, $kind)[$kind] as $index => $row) {
+
+		if (isset($row[$key]) && ((string)$row[$key] === (string)$id)) {
+
+			$_SESSION['software']['marketplace_read'][(int)$account_id][$kind][$kind][$index] = $marks + $row;
+
+		}
+
+	}
+
+}
+
+// The rows of a new read with the marks set on the last one while it ran: the
+// marketplace may have been read before the answer reached it. The first of
+// $marks is the time or empty. Pure.
+function mp_settings_read_marks_kept($rows, $last, $key, $marks, $started) {
+
+	foreach ($last as $old) {
+
+		$sent = max(array_map(function ($mark) use ($old) {
+			return (isset($old[$mark]) && is_int($old[$mark])) ? $old[$mark] : 0;
+		}, $marks));
+
+		foreach ($rows as $index => $row) {
+
+			if (($sent >= $started) && isset($row[$key], $old[$key]) && ($row[$key] === $old[$key])) {
+
+				$rows[$index] = array_intersect_key($old, array_flip($marks)) + $row;
+
+			}
+
+		}
+
+	}
+
+	return $rows;
 
 }
 

@@ -298,7 +298,7 @@ $public_pages[] = array(
         $salon_hero(),
 
         // The categories.
-        $el('section', 'py-5 border-top', lang('Services'), array(
+        $el('section', 'py-5 border-top', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $fx($section_header(lang('What we do'), lang('Our services'), lang('All services and prices'), '{{page:services}}'), $fade_in),
                 $rise($row($category_cards, '4')),

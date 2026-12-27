@@ -104,6 +104,8 @@ function ws_ai_wf_kinds()
             'table'    => 'ws_messages',
             'actions'  => array('create'),
             'required' => array('channel_id'),
+            // The channel's members may open the file.
+            'tier3'    => array('channel_id'),
             'names'    => array('name'),
             'fields'   => array(
                 'channel_id' => array('int', $id, lang('Channel'), ''),

@@ -13,7 +13,7 @@ description: A job of the "Complete with an assistant" box on the external API a
 
 ## How does a call carry it?
 - REST: header `X-Pinegrap-Job`. MCP: the argument `job` on any tool (`pg_mcp_arguments()` takes it out like `dry_run` and sets the header); beside `tools_read`/`tools_write`'s name it is moved into the run tool's arguments (`pg_mcp_compact_target()`). It is in no tool's schema, so the tool list's size is unchanged; the hand-over tells the assistant to add it.
-- A call without it runs as before, except Claude's: the number of the job's request (`request=<id>`) passes the same gate (`ws_assist_api_gate()` from `ws_api_claude_job_stop()`), so a kind the box has switched off stays closed either way. An application agent's call without the token is not tied to its job.
+- A call without it runs as before, except Claude's: the number of the job's request (`request=<id>`) passes the same gate (`ws_assist_api_gate()` from `ws_api_claude_job_stop()`), so a kind the box has switched off stays closed either way. An application agent's call without the token is held the same way while its mark is on (`agent-asked-only.md`), and is not tied to its job while it is off.
 
 ## What does a call with it reach?
 - `api_job_scope()` (api/bootstrap.php) runs after validation, before the handler, in `api_run()` and `pg_mcp_route_run()`; it calls `ws_assist_api_scope()`. Without the Workspace module a token is refused (403).

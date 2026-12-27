@@ -2,8 +2,10 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * One request of tests/workspace_bulk_orders_test.php: a run of a card of
- * orders (includes/workspace/bulk.php, bulk_work.php, bulk_orders.php) over a
+ * One request of tests/workspace_bulk_orders_test.php and
+ * tests/workspace_bulk_reminders_test.php: a run of a card of orders, or of
+ * payment reminders where its rows are "remind" (includes/workspace/bulk.php,
+ * bulk_work.php, bulk_orders.php, bulk_reminders.php), over a
  * database file two processes share. The records' writes are kept in a table,
  * so the test counts what was really done, and "die" ends the process in the
  * middle of a row.
@@ -47,7 +49,10 @@ function lang($text)
 
 	return is_array($text) ? preg_replace('/\{suffix:\d\}/', '', $text['string']) : $text;
 }
-function ws_change_types() { return array('order' => array('label' => 'Order', 'right' => 'ecommerce', 'fields' => array())); }
+function erp_overdue_customers_mailed_at($ids) { return db_value("SELECT COUNT(*) FROM done WHERE did = '" . (int) $ids[0] . ":remind'") ? array($ids[0] => time()) : array(); }
+function ws_erp_reminder_words() { return array('remind' => array('E-mail a payment reminder')); }
+function ws_erp_money_out($minor, $currency) { return $minor . ' ' . $currency; }
+function ws_change_types() { return array('erp_account' => array('label' => 'ERP account', 'right' => 'erp', 'fields' => array()), 'order' => array('label' => 'Order', 'right' => 'ecommerce', 'fields' => array())); }
 function ws_change_viewer_for_id($id) { return array('id' => $id, 'role' => 3, 'ecommerce' => true); }
 function ws_change_allowed($viewer, $type, $id = 0) { return $id !== 66; }
 function ws_change_apply_record_check($viewer, $row)
@@ -101,18 +106,19 @@ if ($new) {
 }
 
 require_once(__DIR__ . '/stand_in_files.php');
-pg_test_stand_in_files(array('/includes/workspace/ai_kind_files.php', '/includes/workspace/change_twins.php'));
+pg_test_stand_in_files(array('/includes/workspace/ai_kind_files.php', '/includes/workspace/change_twins.php', '/includes/workspace/change_erp_reminder.php'));
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work.php');
 
 if ($new) {
-	$spec = array('type' => 'order', 'action' => 'update', 'scope' => 'work', 'operation' => 'run', 'field' => '', 'fields' => array(), 'rows' => array());
+	$type = (strpos($rows, 'remind') !== false) ? 'erp_account' : 'order';
+	$spec = array('type' => $type, 'action' => 'update', 'scope' => 'work', 'operation' => 'run', 'field' => '', 'fields' => array(), 'rows' => array());
 
 	foreach (json_decode($rows, true) as $at => $row) {
 		$spec['rows'][$at + 1] = array('id' => $row[0], 'number' => '10' . $row[0], 'action' => $row[1], 'fields' => array(), 'total' => 100);
 	}
 
-	db("INSERT INTO ws_ai_changes (id, record_type, action, fields, snapshot, status, decided_at) VALUES (1, 'order', 'bulk', '" . e(json_encode($spec)) . "', '{}', 'applying', " . time() . ")");
+	db("INSERT INTO ws_ai_changes (id, record_type, action, fields, snapshot, status, decided_at) VALUES (1, '" . $type . "', 'bulk', '" . e(json_encode($spec)) . "', '{}', 'applying', " . time() . ")");
 	ws_bulk_start(ws_change_viewer_for_id(1), db_item("SELECT * FROM ws_ai_changes WHERE id = 1"));
 }
 

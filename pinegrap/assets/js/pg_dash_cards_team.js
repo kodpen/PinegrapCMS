@@ -248,7 +248,7 @@
         body.appendChild(list((data.rows || []).map(function (entry) {
             var box = el("input", "check pg-dash-tick");
             box.type = "checkbox";
-            box.setAttribute("aria-label", data.labels.tick.replace("{var:1}", entry.text));
+            box.setAttribute("aria-label", data.labels.tick.replace("{var:1}", function () { return entry.text; }));
             var row = item(box, entry.text, entry.note, entry.tone, entry.url);
             box.addEventListener("change", function () {
                 tick(box, row, entry, data);
