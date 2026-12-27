@@ -226,7 +226,7 @@ function api_app_mail_send_dialog_html() {
 
 	return '
 <!-- Send e-mail without approval: the confirm -->
-<dialog class="dialog pg-dialog-centered pg-confirm" id="api_mail_send_dialog" aria-labelledby="api_mail_send_title" aria-describedby="api_mail_send_text" aria-modal="true" role="dialog">
+<dialog class="dialog pg-dialog-centered pg-confirm" id="api_mail_send_dialog" aria-labelledby="api_mail_send_title" data-pg-question aria-describedby="api_mail_send_text" aria-modal="true" role="dialog">
 	<div class="dialog-header align-items-start gap-3">
 		<span class="pg-icon-tile pg-tone-rose" aria-hidden="true"><i class="bi bi-envelope-exclamation"></i></span>
 		<h5 class="dialog-title" id="api_mail_send_title" data-text="' . h(lang(array('string' => 'Let {var:1} send e-mail by itself?', 'vars' => array('{1}')))) . '"></h5>
