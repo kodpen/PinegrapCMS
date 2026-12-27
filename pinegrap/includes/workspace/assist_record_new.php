@@ -1136,7 +1136,7 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
 
         foreach (($product || isset($data['pictures']['files'])) ? array() : (array) ($values['files'] ?? array()) as $name => $file) {
             if ((int) ($file['id'] ?? 0) > 0) {
-                $list .= '<tr class="ws-fn-row"><td>' . h((string) $name) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
+                $list .= '<tr class="ws-fn-row"><td>' . h((string) ($labels[$name] ?? $name)) . '</td><td>' . h((string) $file['name']) . '</td></tr>';
             }
         }
 
@@ -1213,11 +1213,12 @@ function ws_assist_rn_diff($data)
     $where = '';
 
     if ((string) $change['record_type'] === 'record_new') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
         $form = (int) (ws_assist_rn_change_values($change)['form'] ?? 0);
         $where = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . $form . "' LIMIT 1");
 
         foreach ((array) db_items("SELECT name, label FROM form_fields WHERE page_id = '" . $form . "'") as $field) {
-            $labels[(string) $field['name']] = ((string) $field['label'] !== '') ? (string) $field['label'] : (string) $field['name'];
+            $labels[(string) $field['name']] = ws_change_answer_label($field['label'], $field['name']);
         }
     } else {
         foreach ((array) (ws_change_types()['product_new']['fields'] ?? array()) as $name => $field) {
