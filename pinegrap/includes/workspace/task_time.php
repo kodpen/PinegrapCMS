@@ -253,7 +253,7 @@ function ws_task_time_last_seen($row, $day)
     return max(
         ($username === '') ? 0 : (int) db_value("SELECT MAX(log_timestamp) FROM log WHERE " . $between('log_timestamp') . " AND log_user = '" . e($username) . "'"),
         (int) db_value("SELECT MAX(created_at) FROM ws_messages WHERE sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at')),
-        (int) db_value("SELECT MAX(created_at) FROM ws_task_notes WHERE task_id = '" . (int) $row['task_id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "' AND " . $between('created_at'))
+        (int) db_value("SELECT MAX(created_at) FROM ws_task_notes WHERE task_id = '" . (int) $row['task_id'] . "' AND sender_kind = 'user' AND sender_id = '" . (int) $row['user_id'] . "'" . (ws_task_note_via_ready() ? ' AND via_client_id = 0' : '') . " AND " . $between('created_at'))
     );
 }
 

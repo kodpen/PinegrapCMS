@@ -368,6 +368,51 @@ function ws_ai_money_fields($type, $fields, $types = null)
 }
 
 /**
+ * The stored amounts of an order that read_record tells: those that make up
+ * its total, as the Site API's order carries them
+ * (api_order_money_fields()), the total and what was given back. Pure.
+ *
+ * @return string[] columns of orders
+ */
+function ws_ai_money_order_columns()
+{
+    return array('subtotal', 'discount', 'shipping', 'tax', 'surcharge', 'gift_card_discount', 'installment_charges', 'total', 'refunded_amount');
+}
+
+/**
+ * An order's amounts as View Order's Payment card shows them. A fee or a
+ * gift card the order does not have is left out; a discount, a shipping
+ * price or a tax of nothing is told as nothing, or it would be taken for one
+ * the order does not keep. Pure but for the money's text.
+ *
+ * @param array    $order    ws_ai_money_order_columns(), and prices_include_tax where the site has it
+ * @param string   $currency '' for the store's own
+ * @param callable $text     function ($minor, $currency): string
+ * @return array
+ */
+function ws_ai_money_order_amounts($order, $currency, $text = 'ws_ai_money_text')
+{
+    $amounts = array();
+
+    foreach (ws_ai_money_order_columns() as $name) {
+        $minor = (int) round((float) ($order[$name] ?? 0));
+
+        if (($minor !== 0) || !in_array($name, array('surcharge', 'gift_card_discount', 'installment_charges'), true)) {
+            $amounts[$name] = $minor;
+        }
+    }
+
+    $out = ws_ai_money_tell($amounts, 'orders', $currency, $text);
+
+    if (array_key_exists('prices_include_tax', $order)) {
+        $out['tax'] = pg_order_tax_words($order['prices_include_tax'], $amounts['tax'], $out['tax']);
+        $out['prices_include_tax'] = !empty($order['prices_include_tax']);
+    }
+
+    return $out;
+}
+
+/**
  * read_record's answer about a record a change may be proposed for
  * (ws_ai_record_present()).
  *
@@ -394,13 +439,12 @@ function ws_ai_money_record($type, $present)
 
     $present['fields'] = ws_ai_money_fields($type, $present['fields'], $types);
 
-    // What a refund is written from: the order's total and what went back.
     if (($type === 'order') && preg_match('/:(\d+)>$/D', (string) ($present['tag'] ?? ''), $tag)) {
-        $order = db_item("SELECT total, refunded_amount FROM orders WHERE id = '" . (int) $tag[1] . "'");
+        $order = db_item("SELECT " . implode(', ', ws_ai_money_order_columns()) . (pg_schema_has('orders', 'prices_include_tax') ? ', prices_include_tax' : '')
+            . " FROM orders WHERE id = '" . (int) $tag[1] . "'");
 
         if (is_array($order)) {
-            $present += ws_ai_money_tell(array('total' => (int) $order['total'], 'refunded_amount' => (int) round((float) $order['refunded_amount'])),
-                'orders', ws_ai_money_order_currency((int) $tag[1]));
+            $present += ws_ai_money_order_amounts($order, ws_ai_money_order_currency((int) $tag[1]));
         }
     }
 

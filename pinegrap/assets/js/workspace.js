@@ -12000,6 +12000,14 @@
             row.appendChild(face);
 
             meta.appendChild(el('b', '', note.sender ? note.sender.name : ''));
+            // Written through the person's OAuth connection, as a message says it.
+            if (note.via) {
+                var via = el('span', 'badge rounded-pill ws-via-badge', t('via_badge', note.via));
+
+                via.title = via.textContent;
+                meta.appendChild(via);
+            }
+
             meta.appendChild(el('span', '', note.time));
 
             if (note.edited) {
@@ -23793,6 +23801,41 @@
             return box;
         },
 
+        // The old and the new file of a record's upload field or a page's
+        // share picture, side by side with their names; a file that is no
+        // picture, or is gone, is its name.
+        changePictures: function (pictures) {
+            var box = el('div', 'ws-change-pictures');
+
+            [['from', 'ws-change-from'], ['to', 'ws-change-to']].forEach(function (side) {
+                var file = pictures[side[0]];
+
+                if (!file) {
+                    return;
+                }
+
+                if (box.firstChild) {
+                    box.appendChild(icon('bi-arrow-right', 'ws-change-arrow m-0'));
+                }
+
+                var figure = el('figure', 'ws-change-picture');
+
+                if (file.url) {
+                    var picture = el('img');
+
+                    picture.alt = '';
+                    picture.addEventListener('error', function () { picture.remove(); });
+                    picture.src = file.url;
+                    figure.appendChild(picture);
+                }
+
+                figure.appendChild(el('figcaption', side[1], file.name));
+                box.appendChild(figure);
+            });
+
+            return box;
+        },
+
         // A flow draft's card: at rest a picture of the flow
         // (ws_flow_draft_card_graph_read(), flowWindowDraw() without
         // per-box tools), so the channel stays light and its wheel scrolls
@@ -24295,6 +24338,8 @@
                             var chips = el('span', 'ws-change-to');
                             setHtml(chips, field.html);
                             value.appendChild(chips);
+                        } else if (field.pictures) {
+                            value.appendChild(self.changePictures(field.pictures));
                         } else if ((field.to === '') && (field.from !== '')) {
                             // What a deleted record held.
                             value.appendChild(el('span', 'ws-change-held', field.from));
@@ -40267,8 +40312,9 @@
             // to be written in when the note is opened.
             if (note.claude_state === 'answered' || note.claude_state === 'waiting') {
                 var claudeTag = el('span', 'ws-nb-item-claude ws-nb-item-claude-' + note.claude_state);
-                claudeTag.appendChild(icon('bi-stars'));
-                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : 'notes_claude_working')));
+                claudeTag.appendChild(icon(note.claude_waits ? 'bi-hourglass-split' : 'bi-stars'));
+                claudeTag.appendChild(document.createTextNode(' ' + t(note.claude_state === 'answered' ? 'notes_claude_answered' : (note.claude_waits ? 'notes_claude_held' : 'notes_claude_working'))));
+                claudeTag.title = note.claude_waits || '';
                 meta.appendChild(claudeTag);
             }
 
@@ -40991,9 +41037,12 @@
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                    var held = waiting.length ? (waiting[0].waits || '') : '';
+
+                    line.querySelector('.spinner-border').classList.toggle('d-none', held !== '');
+                    words.textContent = held || ((aiWaiting.length && aiWaiting.length === waiting.length)
                         ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
-                        : t('notes_claude_waiting');
+                        : t('notes_claude_waiting'));
                 }
             }
 
