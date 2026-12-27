@@ -45,7 +45,8 @@ define('WS_MEND_LOOK_BACK', 5);
 /**
  * The duty's figures: floor, the views a page needs in a week; least, how
  * often an element was counted; times, how many times its share of the
- * earlier weeks; pages, how many a run mends (three at the most); not, pages
+ * earlier weeks; always, the percent of the views that is much when it is so
+ * in every week; pages, how many a run mends (three at the most); not, pages
  * a person named that are never touched. Pure.
  *
  * @param mixed $stored
@@ -56,7 +57,7 @@ function ws_mend_settings($stored)
     $stored = is_array($stored) ? $stored : array();
     $settings = array();
 
-    foreach (array('floor' => array(100, 20, 100000), 'least' => array(5, 3, 1000), 'times' => array(3, 2, 20), 'pages' => array(1, 1, 3)) as $key => $bounds) {
+    foreach (array('floor' => array(100, 20, 100000), 'least' => array(5, 3, 1000), 'times' => array(3, 2, 20), 'always' => array(10, 2, 90), 'pages' => array(1, 1, 3)) as $key => $bounds) {
         $value = $stored[$key] ?? null;
         $settings[$key] = (is_numeric($value) && ((int) $value > 0)) ? max($bounds[1], min($bounds[2], (int) $value)) : $bounds[0];
     }
@@ -91,24 +92,28 @@ function ws_mend_week($today, $week)
  * The elements whose share of the page's views this week is far over the
  * middle of the page's own earlier weeks, on one width class of device, the
  * strongest first. A week under the floor of views is no week; fewer than
- * WS_MEND_HISTORY of them is no history, and nothing stands out. Pure.
+ * WS_MEND_HISTORY of them is no history, and nothing stands out.
+ *
+ * A fault as old as its page has the same share every week and never stands
+ * out. So in a week in which nothing does, the elements come whose share was
+ * high in each of the weeks. Pure.
  *
  * @param array $views    page id => device => week => views
  * @param array $rows     each page_id, device, week, kind, area, role, url,
  *                        label, hits, days
  * @param array $settings ws_mend_settings()
- * @return array rows of week 1 with views, share and before (0-1)
+ * @return array rows of week 1 with views, share, before (0-1) and why: more
+ *               or always
  */
 function ws_mend_stands_out(array $views, array $rows, array $settings)
 {
     $elements = array();
 
     foreach ($rows as $row) {
-        $key = implode("\n", array($row['page_id'], $row['device'], $row['kind'], $row['area'], $row['role'], $row['url'], $row['label']));
-        $elements[$key][(int) $row['week']] = $row;
+        $elements[ws_mend_key($row)][(int) $row['week']] = $row;
     }
 
-    $found = array();
+    $found = array('more' => array(), 'always' => array());
 
     foreach ($elements as $weeks) {
         if (!isset($weeks[1]) || ((int) $weeks[1]['hits'] < $settings['least']) || ((int) $weeks[1]['days'] < WS_MEND_DAYS)) {
@@ -139,18 +144,53 @@ function ws_mend_stands_out(array $views, array $rows, array $settings)
         $before = (count($earlier) % 2) ? $earlier[$middle] : ($earlier[$middle - 1] + $earlier[$middle]) / 2;
         $share = pg_page_clicks_share((int) $row['hits'], $page_views[1]);
 
-        if ($share < $settings['times'] * $before) {
+        if ($share >= $settings['times'] * $before) {
+            $why = 'more';
+        } elseif (min($share, $earlier[0]) * 100 >= $settings['always']) {
+            $why = 'always';
+        } else {
             continue;
         }
 
-        $found[] = array('hits' => (int) $row['hits'], 'views' => (int) $page_views[1], 'share' => $share, 'before' => round($before, 4)) + $row;
+        $found[$why][] = array('why' => $why, 'hits' => (int) $row['hits'], 'views' => (int) $page_views[1], 'share' => $share, 'before' => round($before, 4)) + $row;
     }
+
+    $found = $found['more'] ? $found['more'] : $found['always'];
 
     usort($found, function ($a, $b) {
         return array($b['share'], $b['hits'], $a['page_id'], $a['label']) <=> array($a['share'], $a['hits'], $b['page_id'], $b['label']);
     });
 
     return $found;
+}
+
+/**
+ * An element's name in the notebook. Pure.
+ *
+ * @param array $row
+ * @return string
+ */
+function ws_mend_key(array $row)
+{
+    return sha1(implode("\n", array($row['page_id'], $row['device'], $row['kind'], $row['area'], $row['role'], $row['url'], $row['label'])));
+}
+
+/**
+ * Without the elements that ended as "Not verified", as long as their share
+ * is no more than a third over what it was then: a wake would open the same
+ * pages for nothing. Pure.
+ *
+ * @param array $found ws_mend_stands_out()
+ * @param array $kept  ws_mend_key() => share
+ * @return array
+ */
+function ws_mend_not_seen_yet(array $found, array $kept)
+{
+    return array_values(array_filter($found, function ($row) use ($kept) {
+        $was = $kept[ws_mend_key($row)] ?? null;
+
+        return ($was === null) || ($row['share'] * 3 > $was * 4);
+    }));
 }
 
 /**

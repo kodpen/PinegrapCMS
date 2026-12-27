@@ -10,8 +10,10 @@ description: The duty "Mend the pages" (SK18b): which element stands out in a we
 ## When does an element stand out?
 - `ws_mend_read()`: the last whole week, ending yesterday, against the page's own four weeks before it, for each device class.
 - The page has 100 views that week, the element was counted 5 times on at least 3 different days, and its share is 3 times the middle of the earlier weeks. Two earlier weeks over the floor are the least history.
-- The site counts page views, not visitors: the plan's "distinct visits" is this floor of views.
-- The figures are settings (`page_mending`, `ws_mend_settings()`): floor, least, times, pages a run (1, at most 3), `not` (pages a person named).
+- Architect (2026-12-28): the floor is page views, for each device class; the counts keep nothing of a visitor. It keeps thin weeks out and is no proof against forged counts: what holds those is the cause that has to be seen before anything is changed, one page a run and the restore point.
+- Architect (2026-12-28): a fault as old as its page has the same share every week and never stands out. In a week in which nothing does, an element whose share was 10 % or more in every week is taken, the highest first, and the report names it "always so" (`why`: `always`).
+- One that ended as "Not verified" is kept with its share and not opened again while the share is no more than a third higher (`ws_mend_not_seen_yet()`).
+- The figures are settings (`page_mending`, `ws_mend_settings()`): floor, least, times, always, pages a run (1, at most 3), `not` (pages a person named).
 
 ## Which pages are never touched?
 - `ws_mend_never()`: a cart, checkout or receipt page, by its type or a widget it draws; a legal page, by a setting that points at it or by its name (`pg_site_legal_items()`, also where a name only may be one); the home page; a page a person named; one off the site.

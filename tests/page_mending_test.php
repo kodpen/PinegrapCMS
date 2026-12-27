@@ -42,10 +42,10 @@ function test_page_mending_settings_have_defaults_and_bounds()
 {
 	$plain = ws_mend_settings(null);
 
-	pg_assert_same(array('floor' => 100, 'least' => 5, 'times' => 3, 'pages' => 1, 'not' => array()), $plain);
-	pg_assert_same($plain, ws_mend_settings(array('floor' => 'many', 'least' => array(), 'times' => 0, 'pages' => -4, 'not' => 'all')), 'another shape is the default');
-	pg_assert_same(array('floor' => 250, 'least' => 8, 'times' => 5, 'pages' => 3, 'not' => array(4, 9)),
-		ws_mend_settings(array('floor' => '250', 'least' => 8, 'times' => 5, 'pages' => 12, 'not' => array('4', 9, 9, 'x', 0))), 'no more than three pages a run');
+	pg_assert_same(array('floor' => 100, 'least' => 5, 'times' => 3, 'always' => 10, 'pages' => 1, 'not' => array()), $plain);
+	pg_assert_same($plain, ws_mend_settings(array('floor' => 'many', 'least' => array(), 'times' => 0, 'always' => 'x', 'pages' => -4, 'not' => 'all')), 'another shape is the default');
+	pg_assert_same(array('floor' => 250, 'least' => 8, 'times' => 5, 'always' => 90, 'pages' => 3, 'not' => array(4, 9)),
+		ws_mend_settings(array('floor' => '250', 'least' => 8, 'times' => 5, 'always' => 400, 'pages' => 12, 'not' => array('4', 9, 9, 'x', 0))), 'no more than three pages a run');
 }
 
 function test_page_mending_an_element_stands_out_against_its_own_weeks()
@@ -94,6 +94,50 @@ function test_page_mending_the_strongest_comes_first_and_one_page_is_one()
 	pg_assert_same(array(7), array_keys(ws_mend_pages($found, 1)), 'a run takes one page');
 	pg_assert_same(2, count(ws_mend_pages($found, 1)[7]), 'with all that stands out on it');
 	pg_assert_same(array(7, 8), array_keys(ws_mend_pages($found, 3)));
+}
+
+// A fault as old as the page has the same share every week: it never stands
+// out, and is taken in a week in which nothing does.
+function test_page_mending_what_was_always_so_is_taken_when_nothing_stands_out()
+{
+	$old = array();
+
+	foreach (array(1, 2, 3, 4) as $week) {
+		$old[] = page_mending_test_week($week, 200, 30);
+	}
+
+	$found = page_mending_test_found($old);
+
+	pg_assert_same(array('always'), array_column($found, 'why'));
+	pg_assert_same(0.15, $found[0]['share']);
+
+	$peak = array();
+
+	foreach (array(1 => 20, 2 => 1, 3 => 1, 4 => 1) as $week => $hits) {
+		$peak[] = page_mending_test_week($week, 200, $hits, 5, array('page_id' => 8));
+	}
+
+	$found = page_mending_test_found(array_merge($old, $peak));
+	pg_assert_same(array(array(8, 'more')), array(array($found[0]['page_id'], $found[0]['why'])), 'what stands out goes first');
+	pg_assert_same(1, count($found));
+
+	$once = $old;
+	$once[2] = page_mending_test_week(3, 200, 12);
+	pg_assert_same(array(), page_mending_test_found($once), 'one week under the share: not always so');
+	pg_assert_same(array(), page_mending_test_found($old, array('always' => 20)), 'the share is a setting');
+	pg_assert_same(array(), page_mending_test_found(array($old[0], $old[1])), 'one earlier week is no "always"');
+}
+
+function test_page_mending_what_was_not_verified_is_not_opened_again()
+{
+	$row = page_mending_test_week(1, 200, 24) + array('share' => 0.12);
+	$kept = array(ws_mend_key($row) => 0.12);
+
+	pg_assert_same(array(), ws_mend_not_seen_yet(array($row), $kept), 'the share stands where it was');
+	pg_assert_same(array(), ws_mend_not_seen_yet(array(array('share' => 0.15) + $row), $kept), 'a little more');
+	pg_assert_same(1, count(ws_mend_not_seen_yet(array(array('share' => 0.2) + $row), $kept)), 'far more: looked at again');
+	pg_assert_same(1, count(ws_mend_not_seen_yet(array(array('label' => 'Another') + $row), $kept)));
+	pg_assert_true(ws_mend_key($row) !== ws_mend_key(array('device' => 'desktop') + $row), 'each device class by itself');
 }
 
 function test_page_mending_pages_it_never_touches()
