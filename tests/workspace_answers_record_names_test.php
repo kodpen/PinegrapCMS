@@ -213,7 +213,7 @@ function workspace_answers_record_names_test_run($open, $more = 0, $gone = false
 		'tables'  => array(
 			'products'       => array(array('id' => 7, 'name' => 'Sku7', 'short_description' => 'Bluebike', 'enabled' => 1, 'price' => 0, 'recycled' => 0, 'timestamp' => 0)),
 			'page'           => array(array('page_id' => 4, 'page_name' => 'Aboutpage', 'page_folder' => 3)),
-			'comments'       => array(array('id' => 9, 'page_id' => 4, 'message' => 'Nicewords')),
+			'comments'       => array(array('id' => 9, 'page_id' => 4, 'message' => 'Nicewords', 'published' => 1, 'item_type' => '', 'item_id' => 0)),
 			'config'         => array(array('ws_claude_enabled' => 1, 'ws_claude_app_id' => 7, 'ws_claude_routine_url' => '', 'ws_claude_token' => '', 'ws_claude_hold_until' => 0, 'ws_claude_error' => '')),
 			'ws_ai_drafts'   => array(array('status' => '')),
 			'ws_task_checks' => array(array('task_id' => 0)),

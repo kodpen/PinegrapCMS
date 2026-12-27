@@ -5528,7 +5528,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // What the press of a design change does, the pages of a bundle; what
         // goes with a board's column or field.
         $design = ws_ai_dk_card($row);
-        $board = ws_ai_bk_card($row);
+        $board = ws_ai_bk_card($row, $viewer);
 
         if ($sees) {
             $items = array_merge($items, $design['rows'], $board['rows'], ws_change_form_sender_rows($viewer, $row, $values));

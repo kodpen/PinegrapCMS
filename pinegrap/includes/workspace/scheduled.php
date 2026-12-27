@@ -883,9 +883,11 @@ function ws_scheduled_metric_show($key, $value)
  *
  * @param string $key
  * @param int    $param
+ * @param array|null $viewer who reads it, null for a text many read
+ * @param int        $home   the channel it is written in, whose readers read its name
  * @return string
  */
-function ws_scheduled_metric_label($key, $param = 0)
+function ws_scheduled_metric_label($key, $param = 0, $viewer = null, $home = 0)
 {
     $metric = ws_scheduled_metrics()[$key] ?? null;
 
@@ -896,7 +898,7 @@ function ws_scheduled_metric_label($key, $param = 0)
     if (($metric['scope'] === 'channel') && ((int) $param > 0)) {
         $channel = ws_channel((int) $param);
 
-        return $metric['label'] . ($channel ? ' (#' . $channel['name'] . ')' : '');
+        return $metric['label'] . ($channel ? ' (' . (((int) $param === (int) $home) ? '#' . $channel['name'] : ws_scheduled_channel_said($viewer, $channel)) . ')' : '');
     }
 
     if ($metric['scope'] === 'threshold') {
@@ -2634,6 +2636,20 @@ function ws_scheduled_days_text($days)
 }
 
 /**
+ * A channel in the words of a rule or an action (ws_channel_said()).
+ *
+ * @param array|null $viewer
+ * @param array|null $channel ws_channels row, null when it is gone
+ * @return string
+ */
+function ws_scheduled_channel_said($viewer, $channel)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+
+    return ws_channel_said($viewer, $channel);
+}
+
+/**
  * A rule in words.
  *
  * @param array $viewer
@@ -2710,7 +2726,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             $join_channel = ((int) ($rule['channel_id'] ?? 0) > 0) ? ws_channel((int) $rule['channel_id']) : null;
 
             return ((int) ($rule['channel_id'] ?? 0) > 0)
-                ? lang(array('string' => 'When somebody joins {var:1}', 'vars' => $join_channel ? '#' . $join_channel['name'] : lang('a channel that is gone')))
+                ? lang(array('string' => 'When somebody joins {var:1}', 'vars' => ws_scheduled_channel_said($viewer, $join_channel)))
                 : lang('When somebody joins a public channel');
 
         case 'event':
@@ -2785,7 +2801,7 @@ function ws_scheduled_rule_text($viewer, $rule)
 
             if ((int) ($rule['channel_id'] ?? 0) > 0) {
                 $event_channel = ws_channel((int) $rule['channel_id']);
-                $text = lang(array('string' => '{var:1}, in {var:2}', 'vars' => array($text, $event_channel ? '#' . $event_channel['name'] : lang('a channel that is gone'))));
+                $text = lang(array('string' => '{var:1}, in {var:2}', 'vars' => array($text, ws_scheduled_channel_said($viewer, $event_channel))));
             }
 
             return $text;
@@ -2805,7 +2821,7 @@ function ws_scheduled_rule_text($viewer, $rule)
             $value = ($metric && ($metric['kind'] === 'money')) ? ws_money_out((int) $rule['value']) : (($metric && ($metric['kind'] === 'minutes')) ? ws_minutes_label((int) $rule['value']) : (string) (int) $rule['value']);
 
             return lang(array('string' => 'If {var:1} {var:2} {var:3}', 'vars' => array(
-                ws_scheduled_metric_label($rule['metric'], (int) ($rule['param'] ?? 0)), $operators[$rule['op']] ?? $rule['op'], $value)));
+                ws_scheduled_metric_label($rule['metric'], (int) ($rule['param'] ?? 0), $viewer), $operators[$rule['op']] ?? $rule['op'], $value)));
 
         case 'record':
             $types = ws_scheduled_record_types();
@@ -2948,7 +2964,7 @@ function ws_scheduled_action_text($viewer, $action)
             }
 
             return lang(array('string' => 'Write in {var:1}: “{var:2}”', 'vars' => array(
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'), ws_plain_excerpt($viewer, (string) $action['body'], 140))));
+                ws_scheduled_channel_said($viewer, $channel), ws_plain_excerpt($viewer, (string) $action['body'], 140))));
 
         case 'task_digest':
             $channel = ((int) ($action['channel_id'] ?? 0) > 0) ? ws_channel((int) $action['channel_id']) : null;
@@ -2964,8 +2980,8 @@ function ws_scheduled_action_text($viewer, $action)
             }
 
             return (($action['mode'] ?? '') === 'channel')
-                ? lang(array('string' => 'E-mail the tasks of {var:1} ({var:2}) to {var:3}', 'vars' => array($channel ? '#' . $channel['name'] : lang('a channel that is gone'), $what, $who)))
-                : lang(array('string' => 'E-mail each person their tasks ({var:1}{var:2}) · {var:3}', 'vars' => array($what, $channel ? ', #' . $channel['name'] : '', $who)));
+                ? lang(array('string' => 'E-mail the tasks of {var:1} ({var:2}) to {var:3}', 'vars' => array(ws_scheduled_channel_said($viewer, $channel), $what, $who)))
+                : lang(array('string' => 'E-mail each person their tasks ({var:1}{var:2}) · {var:3}', 'vars' => array($what, $channel ? ', ' . ws_scheduled_channel_said($viewer, $channel) : '', $who)));
 
         case 'email':
             $to = implode(', ', (array) $action['to']);
@@ -3005,14 +3021,14 @@ function ws_scheduled_action_text($viewer, $action)
             $names = array();
 
             foreach ((array) $action['metrics'] as $item) {
-                $names[] = ws_scheduled_metric_label($item['key'], (int) ($item['param'] ?? 0));
+                $names[] = ws_scheduled_metric_label($item['key'], (int) ($item['param'] ?? 0), $viewer);
             }
 
             $where = array();
             $channel = ((int) $action['channel_id'] > 0) ? ws_channel((int) $action['channel_id']) : null;
 
             if ($channel) {
-                $where[] = '#' . $channel['name'];
+                $where[] = ws_scheduled_channel_said($viewer, $channel);
             }
 
             if (!empty($action['to'])) {
@@ -3027,13 +3043,13 @@ function ws_scheduled_action_text($viewer, $action)
             return lang(array('string' => 'Ask {var:1} to approve “{var:2}” in {var:3}', 'vars' => array(
                 implode(', ', array_filter(array_map('ws_person_name', (array) ($action['approvers'] ?? array())))),
                 (string) ($action['title'] ?? ''),
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'))));
+                ws_scheduled_channel_said($viewer, $channel))));
 
         case 'checkin':
             $channel = ((int) ($action['channel_id'] ?? 0) > 0) ? ws_channel((int) $action['channel_id']) : null;
 
             return lang(array('string' => 'Ask for a check-in in {var:1}: “{var:2}”', 'vars' => array(
-                $channel ? '#' . $channel['name'] : lang('a channel that is gone'),
+                ws_scheduled_channel_said($viewer, $channel),
                 (string) ($action['question'] ?? ''))));
 
         case 'trigger':
@@ -3162,6 +3178,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
 {
     $staff = ws_can_schedule($viewer);
     $states = ws_scheduled_states();
+    $history = ($full && $staff) ? (array) db_items("SELECT * FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 20") : array();
     $time = ws_scheduled_time_rule($row);
     $trigger_only = ws_scheduled_trigger_only($row);
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
@@ -3173,6 +3190,8 @@ function ws_scheduled_present($viewer, $row, $full = false)
         $last = db_item("SELECT status, detail, finished_at FROM ws_scheduled_runs
             WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 1");
     }
+
+    $said = $staff ? ws_scheduled_runs_said($viewer, $row, array_merge(array((array) $last), $history)) : array('');
 
     $out = array(
         'id'          => (int) $row['id'],
@@ -3191,7 +3210,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
             'status' => (string) $last['status'],
             'label'  => ws_scheduled_run_label($last['status']),
             'time'   => ws_scheduled_moment($last['finished_at']),
-            'text'   => $staff ? ws_scheduled_run_summary($last) : '',
+            'text'   => $said[0],
         ) : null,
         'staff'       => $staff,
     );
@@ -3239,7 +3258,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
         'follow'      => $follow,
         'then_text'   => '',
         'starters'    => $starters,
-        'channel'     => $channel ? array('id' => (int) $channel['id'], 'name' => (string) $channel['name']) : null,
+        'channel'     => $channel ? array('id' => (int) $channel['id'], 'name' => ltrim(ws_scheduled_channel_said($viewer, $channel), '#')) : null,
         'note'        => $note ? array('id' => (int) $note['id'], 'name' => ws_note_lock_name($viewer, $note)) : null,
         'message_id'  => (int) $row['message_id'],
         'creator'     => current(ws_people(array((int) $row['created_by']))) ?: null,
@@ -3264,12 +3283,12 @@ function ws_scheduled_present($viewer, $row, $full = false)
     if ($full) {
         $out['history'] = array();
 
-        foreach ((array) db_items("SELECT * FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND finished_at > 0 ORDER BY id DESC LIMIT 20") as $run) {
+        foreach (array_values($history) as $n => $run) {
             $out['history'][] = array(
                 'status'  => (string) $run['status'],
                 'label'   => ws_scheduled_run_label($run['status']),
                 'time'    => ws_scheduled_moment($run['finished_at'] ?: $run['started_at']),
-                'text'    => ws_scheduled_run_summary($run),
+                'text'    => $said[$n + 1],
                 'by_hand' => !empty($run['by_hand']),
                 'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? ws_scheduled_unquote(ws_scheduled_name($run['source_action_id'])) : '',
             );
@@ -3513,6 +3532,41 @@ function ws_scheduled_run_summary($run)
     }
 
     return implode(' · ', array_filter($parts));
+}
+
+/**
+ * What runs of an action did, each in a line as its reader reads it: a
+ * channel is named to those who may open it (ws_channel_names_read()).
+ *
+ * @param array   $viewer
+ * @param array   $row  the action, decoded
+ * @param array[] $runs status, detail (JSON)
+ * @return string[] in the order of the runs
+ */
+function ws_scheduled_runs_said($viewer, $row, $runs)
+{
+    $details = array();
+
+    foreach ($runs as $n => $run) {
+        $steps = json_decode((string) ($run['detail'] ?? ''), true);
+        $details[$n] = array_map('strval', array_column(is_array($steps) ? $steps : array(), 'text'));
+    }
+
+    $texts = array_merge(array(), ...array_values($details));
+
+    if (strpos(implode('', $texts), '#') === false) {
+        return array_map('ws_scheduled_run_summary', $runs);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    $ids = ws_channel_ids_in(array($row['rules'], $row['action'], $row['follow']));
+    $held = ws_channel_names_held($viewer, $texts, $ids);
+
+    return array_map(function ($texts) use ($held, $ids) {
+        return implode(' · ', array_filter(array_map(function ($text) use ($held, $ids) {
+            return (string) ws_channel_names_read($text, $held, $ids);
+        }, $texts)));
+    }, $details);
 }
 
 /**
@@ -5948,12 +6002,13 @@ function ws_scheduled_summary($viewer, $row, $action, $context)
             $param = 0;
         }
 
-        $label = ws_scheduled_metric_label($item['key'], $param);
+        // The summary's channel is named to its own readers; an e-mail has none.
+        $label = ws_scheduled_metric_label($item['key'], $param, null, (int) ($action['channel_id'] ?? 0));
         $value = $count['ok'] ? $count['text'] : '—';
         $counts[] = $count['ok'] ? (int) $count['value'] : null;
 
         $lines[] = '• ' . $label . ': **' . $value . '**';
-        $plain[] = '- ' . $label . ': ' . $value;
+        $plain[] = '- ' . ws_scheduled_metric_label($item['key'], $param) . ': ' . $value;
     }
 
     $now = time();

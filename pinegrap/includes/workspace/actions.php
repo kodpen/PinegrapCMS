@@ -1500,8 +1500,10 @@ function ws_handle_action($action, $request)
             }
 
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 
-            return ws_action_ok(array('try' => $result));
+            return ws_action_ok(array('try' => ws_flow_tried_as_read($viewer, array($result), ws_flow_graph_of($flow), null,
+                ws_flow_run((int) ($request['run_id'] ?? 0)))[0]));
 
         // The records the list of an assistant's job box would go through
         // (assist_list.php), with the settings the editor holds: how many and
@@ -1552,6 +1554,9 @@ function ws_handle_action($action, $request)
             }
 
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+            $result['steps'] = ws_flow_tried_as_read($viewer, $result['steps'], ws_flow_graph_of($flow), null,
+                ws_flow_trial_about(ws_flow_run((int) ($request['run_id'] ?? 0)), (int) ($request['contact_id'] ?? 0)));
 
             return ws_action_ok(array('trial' => $result));
 
