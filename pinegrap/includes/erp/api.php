@@ -567,6 +567,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpInvoice'),
             'summary' => 'List ERP invoices',
             'description' => 'Issued invoices, return invoices and purchase invoices with their lines and totals. Drafts are left out unless status=draft is asked for: a draft has no number yet and may still be thrown away. Cursor paged by the moment the record last changed, so updated_since plus the cursor is how an accounting integration keeps itself in step: a payment that closes an invoice changes it, and it shows up again.',
+            'details' => 'order_number (null unless the key also holds orders:read), parent_invoice_number, quote_number and purchase_order_number are the numbers people see; the ids are only for calls.',
             'params' => array_merge(array(
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The store order the invoice was written from.'),
@@ -900,6 +901,7 @@ function erp_api_routes()
             'returns' => array('list' => 'ErpReceipt'),
             'summary' => 'List receipts and payments',
             'description' => 'Money taken in from customers (direction collection) and paid out to suppliers (direction payment), each with the till it moved through and the invoices it was allocated to. A cancelled receipt stays in the list with cancelled true; the reversal that cancelled it is a till movement of its own and is not a receipt. held_deposit marks money that is to be given back: deposit_left is what is still held, unallocated is 0, and /allocate refuses it. Cursor paged by id, oldest first.',
+            'details' => 'gives_back_receipt_id is the deposit a payment gives back, gives_back_receipt_number the number people see.',
             'params' => array_merge(array(
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'cash_account_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The till or bank account, see /erp/cash-accounts.'),
@@ -2083,7 +2085,7 @@ function erp_api_routes()
             'returns' => 'ErpOrderProfit',
             'summary' => 'An order\'s costs and net profit',
             'description' => 'What the order screen\'s Profit card shows: revenue without tax less refunds, each cost kind (product, payment fee, marketplace deductions, shipping, other), net profit and margin (null without revenue), with the cost rows and their source. state: final, estimate or incomplete (no product cost known). Worked out by the general job after the order is finished: until then, and for an order that is no finished sale (cancelled, still open), computed is false and figures null; stale true means it is being redone. Minor units of the store currency.',
-            'details' => 'Cost sources: invoice, average cost, bundle, the payment service, the marketplace, the carrier label, a supplier feed\'s buy price (source supplier, for a line with no average cost), a typed rate, an estimate. estimate means a rate, an estimate or a supplier feed\'s buy price is in it. Margin is a percentage.',
+            'details' => 'order_number is the number people see, null unless the key also holds orders:read. Cost sources: invoice, average cost, bundle, the payment service, the marketplace, the carrier label, a supplier feed\'s buy price (source supplier, for a line with no average cost), a typed rate, an estimate. estimate means a rate, an estimate or a supplier feed\'s buy price is in it. Margin is a percentage.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

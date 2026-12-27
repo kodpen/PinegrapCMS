@@ -1419,7 +1419,7 @@ function api_customer_rhythm_stage_filter($stage) {
 }
 
 // One page of customer_rhythm rows, most expected value first, with the
-// number of the last order; names joined only when they are shown.
+// numbers of the last order and of the one that came back; names joined only when they are shown.
 // name_rule is '' when every name may be read, else the condition a row's
 // contact must meet for its name: it marks names, it never narrows the rows,
 // as the figures are order data. Never the customer key. Pure.
@@ -1428,9 +1428,9 @@ function api_customer_rhythm_stage_filter($stage) {
 // name_rule.
 function api_customer_rhythm_page_query($query) {
 
-	$select = 'customer_rhythm.id, customer_rhythm.contact_id, customer_rhythm.orders, customer_rhythm.first_order_at, customer_rhythm.last_order_at, customer_rhythm.last_order_id, customer_rhythm.interval_days, customer_rhythm.avg_order, customer_rhythm.stage, customer_rhythm.stage_before, customer_rhythm.stage_at, customer_rhythm.chance, customer_rhythm.expected_value, customer_rhythm.next_due_at, customer_rhythm.reminded_at, customer_rhythm.held_back, customer_rhythm.came_back_order_id, orders.order_number';
+	$select = 'customer_rhythm.id, customer_rhythm.contact_id, customer_rhythm.orders, customer_rhythm.first_order_at, customer_rhythm.last_order_at, customer_rhythm.last_order_id, customer_rhythm.interval_days, customer_rhythm.avg_order, customer_rhythm.stage, customer_rhythm.stage_before, customer_rhythm.stage_at, customer_rhythm.chance, customer_rhythm.expected_value, customer_rhythm.next_due_at, customer_rhythm.reminded_at, customer_rhythm.held_back, customer_rhythm.came_back_order_id, orders.order_number, came_back.order_number AS came_back_order_number';
 
-	$from = 'customer_rhythm LEFT JOIN orders ON orders.id = customer_rhythm.last_order_id';
+	$from = 'customer_rhythm LEFT JOIN orders ON orders.id = customer_rhythm.last_order_id LEFT JOIN orders AS came_back ON came_back.id = customer_rhythm.came_back_order_id';
 
 	if (!empty($query['names'])) {
 
@@ -1548,7 +1548,8 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now, $closed 
 		'next_due_at'           => api_time($row['next_due_at']),
 		'reminded_at'           => api_time($row['reminded_at']),
 		'held_back'             => ((int)$row['held_back'] === 1),
-		'came_back_order_id'    => ((int)$row['came_back_order_id'] > 0) ? (int)$row['came_back_order_id'] : null
+		'came_back_order_id'    => ((int)$row['came_back_order_id'] > 0) ? (int)$row['came_back_order_id'] : null,
+		'came_back_order_number' => ((int)($row['came_back_order_number'] ?? 0) > 0) ? (int)$row['came_back_order_number'] : null
 	);
 
 }
@@ -1641,7 +1642,8 @@ function api_customer_rhythm_customer_schema() {
 		'next_due_at'           => 'datetime?',
 		'reminded_at'           => 'datetime?',
 		'held_back'             => 'boolean',
-		'came_back_order_id'    => 'integer?'
+		'came_back_order_id'    => 'integer?',
+		'came_back_order_number' => 'integer?'
 	);
 
 }

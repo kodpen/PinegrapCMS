@@ -769,6 +769,7 @@ function api_form_submission_present($row, $values) {
 		// The order whose line made the record when it completed, not the one
 		// that pays the form's fee (order_number).
 		'made_by_order_id'      => $made_by['made_by_order_id'],
+		'made_by_order_number'  => $made_by['made_by_order_number'],
 		'made_by_order_item_id' => $made_by['made_by_order_item_id'],
 		// Its order cancelled or its ticket given back (pg_order_made_states()),
 		// set by the handler beside the row; null for one that stands and for
@@ -4074,6 +4075,7 @@ function api_form_submission_schema() {
 		'paid'              => 'boolean?',
 		'fee_ended'         => 'string?',
 		'made_by_order_id'      => 'integer?',
+		'made_by_order_number'  => 'string?',
 		'made_by_order_item_id' => 'integer?',
 		'ticket_state'          => 'string?',
 		'ticket_units_back'     => 'integer?',

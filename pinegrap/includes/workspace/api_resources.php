@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/api/record_numbers.php');
+
 /** The largest file GET /workspace/messages/{id}/file/content hands out as JSON. */
 define('WS_API_FILE_CONTENT_MAX', 1048576);
 
@@ -9422,6 +9424,7 @@ function ws_api_task_time_present($row)
         'note'       => (string) $row['note'],
         'billable'   => ((int) $row['billable'] === 1),
         'invoice_id' => ((int) $row['invoice_id'] > 0) ? (int) $row['invoice_id'] : null,
+        'invoice_number' => api_record_number($row['invoice_number'] ?? '', 'erp:read'),
         'running'    => $running,
         'started_at' => ((int) $row['started_at'] > 0) ? api_time($row['started_at']) : null,
         'created_at' => api_time($row['created_at']),
@@ -9440,6 +9443,7 @@ function ws_api_task_time_schema()
         'note'       => 'string',
         'billable'   => 'boolean',
         'invoice_id' => 'integer?',
+        'invoice_number' => 'string?',
         'running'    => 'boolean',
         'started_at' => 'datetime?',
         'created_at' => 'datetime',
@@ -9501,7 +9505,7 @@ function ws_api_task_time_list($params)
     list(, $task) = ws_api_task_time_task($params);
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' ORDER BY worked_on DESC, id DESC LIMIT 500") as $row) {
+    foreach (api_rows_numbered((array) db_items("SELECT * FROM ws_task_time WHERE task_id = '" . (int) $task['id'] . "' ORDER BY worked_on DESC, id DESC LIMIT 500"), array('invoice_id')) as $row) {
         $out[] = ws_api_task_time_present($row);
     }
 
@@ -9587,7 +9591,7 @@ function ws_api_time_list_for($viewer, $params)
     $page = ws_task_time_range($viewer, $range['from'], $range['to'], $after, $limit);
     $out = array();
 
-    foreach ($page['rows'] as $row) {
+    foreach (api_rows_numbered($page['rows'], array('invoice_id')) as $row) {
         $out[] = ws_api_task_time_range_present($row, $row['task']);
     }
 
