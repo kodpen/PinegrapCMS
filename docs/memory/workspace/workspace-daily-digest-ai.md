@@ -18,7 +18,7 @@ description: The daily digest Pinegrap AI writes (DD2, DG1): when ws_ai_tick() q
 - Everybody who reads the channel sees the lines, as the row's help line says.
 
 ## What is it told, with which tools?
-- The sheet and the rules of a line, through the reading tools only: `workspace-daily-digest-instruction.md`.
+- The memory its channel's place reads (`assistant-memory-digest.md`), then the sheet and the rules of a line, through the reading tools only: `workspace-daily-digest-instruction.md`.
 
 ## How is it posted?
 - `ws_ai_finish_answer()` skips the task and "claims done" nudges; `ws_ai_deliver()` hands it to `ws_digest_ai_deliver()`: `ws_digest_ai_text()` takes mentions out (every `<@…>` tag, @everyone, @herkes, a typed @name's @ made ＠) and keeps at most 5 non-empty lines; posted as the application's owner (or the asker, `ws_assistant_writer()`) under no message, with no mention and nothing proposed; Site Log "Pinegrap AI wrote the daily digest in #channel".

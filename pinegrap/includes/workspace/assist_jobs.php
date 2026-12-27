@@ -309,10 +309,11 @@ function ws_assist_memory_text($entries, $max)
  * own entry, the actor's neither: what the job writes others read.
  *
  * @param array $actor
- * @param array $memory ws_step_assist_normalize() memory
+ * @param array $memory  ws_step_assist_normalize() memory
+ * @param int   $only_of a channel whose own entries alone are taken, 0 for any
  * @return array[] id, title, text
  */
-function ws_assist_memory_entries($actor, $memory)
+function ws_assist_memory_entries($actor, $memory, $only_of = 0)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -345,7 +346,7 @@ function ws_assist_memory_entries($actor, $memory)
     $out = array();
 
     foreach ($rows as $row) {
-        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row)) {
+        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row) && (($only_of <= 0) || ((int) $row['channel_id'] === (int) $only_of))) {
             $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
         }
     }
@@ -405,7 +406,7 @@ function ws_assist_system_prompt($asker, $readable, $list = false)
  *
  * @param string $name        the actor's name
  * @param string $instruction filled with the run's values
- * @param array  $memory      ws_assist_memory_text()
+ * @param array  $memory      ws_assist_memory_given()
  * @param string $today       Y-m-d
  * @param string $language    the site's language name
  * @return string
@@ -415,11 +416,11 @@ function ws_assist_brief($name, $instruction, $memory, $today, $language)
     $parts = array('The instruction of ' . $name . ' for this job:', trim((string) $instruction), '');
 
     if ((string) $memory['text'] !== '') {
-        $parts[] = 'Memory entries chosen for this job, as background to the instruction:';
+        $parts[] = !empty($memory['rule']) ? (string) $memory['rule'] : 'Memory entries chosen for this job, as background to the instruction:';
         $parts[] = pg_ai_data_block('memory', (string) $memory['text']);
 
         if (!empty($memory['cut'])) {
-            $parts[] = 'Some chosen entries did not fit and were left out.';
+            $parts[] = 'Some entries did not fit and were left out.';
         }
 
         $parts[] = '';
@@ -1296,7 +1297,6 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $flow = ws_flow((int) $run['flow_id']);
     $config += array(
         'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
-        'memory_max'   => WS_ASSIST_MEMORY_MAX,
         'box_title'    => mb_substr(trim((string) ($node['label'] ?? '')), 0, 160),
         'flow_name'    => $flow ? mb_substr((string) $flow['name'], 0, 160) : '',
     );
@@ -1637,7 +1637,8 @@ function ws_assist_start($row, $asker)
 
     $config = json_decode((string) $job['config'], true);
     $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($asker, (array) ($config['memory'] ?? array())), $job, $asker), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $asker);
     $instruction = (string) ($config['instruction'] ?? '');
 
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
@@ -1981,6 +1982,17 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         case 'propose_page': return ws_assist_pn_tool_run($row, $state, $args);
 
         case 'load_tools': return null;
+
+        case 'read_memory':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+            $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
+            $read = ws_assistant_memory_run($actor, ws_assistant_memory_place($row, $actor), $args);
+
+            if (isset($read['id'])) {
+                ws_assist_log((int) $job['id'], 'memory_read', array('ids' => array((int) $read['id']), 'cut' => false));
+            }
+
+            return $read;
 
         case 'read_file': case 'view_image': case 'read_module': case 'read_report': case 'read_site': case 'find_post_homes': case 'read_posts':
         case 'read_flow': case 'read_flow_runs': case 'list_mail': case 'read_mail_conversation': case 'search_messages':

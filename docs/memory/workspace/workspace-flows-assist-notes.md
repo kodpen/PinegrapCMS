@@ -17,7 +17,7 @@ description: Working notes of the assistant job box: the report channel's entry,
 - Written through `ws_memory_check()` and `ws_memory_save()` with the flow's person's rights, as the assistant's application (`ws_assist_card_writer()`), else as that person. Log kind `note` {note}: "Working note written".
 
 ## How do jobs read it?
-- `ws_assist_notes_with()` adds the entry last to the memory entries in `ws_assist_start()` and both Claude hand-overs (assist_claude.php), while `notes` is on and the person may read it; it rides the memory's size cut. The record's "Memory read" names it "Working notes (N)" (`ws_assist_notes_read_title()`).
+- `ws_assist_notes_with()` adds the entry last to what `ws_assist_memory_given()` hands over, while `notes` is on and the person may read it; another box's notes are not handed over. The record's "Memory read" names it "Working notes (N)" (`ws_assist_notes_read_title()`).
 
 ## What is the dismissal offered as a rule?
 - At a job's end (`ws_assist_job_settle()`, after `ended`) with a proposal a person dismissed (`status` dismissed, `decided_by` > 0) and `notes` on, `ws_assist_notes_ask_later()` asks the assistant once, after the response has gone, for one rule in a sentence (`pg_ai_chat()`, a model assistant through `ws_model_running()`). Claude is not asked: it has no one-call route.
