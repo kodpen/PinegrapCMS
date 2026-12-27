@@ -2863,6 +2863,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
 
     if ($result['ok']) {
         if (!empty($state['browser_seen'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
             ws_design_browser_stored($row, $state);
         }
 

@@ -495,6 +495,7 @@ function ws_order_document_named($action, $read)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $left = (int) $row['grand_total'] - (($action === 'return_inv') ? erp_invoice_returned_total((int) $row['id']) : 0);
     $text = lang(array('string' => 'Invoice {var:1}, {var:2}.', 'vars' => array((string) $row['full_number'], ws_erp_money_out($left, (string) $row['currency']))));
 
@@ -559,6 +560,8 @@ function ws_order_documents_write($viewer, $action, $record, $values)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
         $done = ws_order_parasut_write($action, (int) $record['id']);
     } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
         $done = erp_order_flow_run((int) $record['id'], $read['run'], (int) $viewer['id']);
     }
 

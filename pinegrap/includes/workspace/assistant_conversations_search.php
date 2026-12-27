@@ -161,6 +161,8 @@ function ws_conversation_hits_by_key($chains, $lines)
  */
 function ws_conversation_marked($text, $query)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
     $text = ws_search_composed(ws_palette_snippet($text, $query, 140));
     $folded = ws_search_fold($text);
     $on = array();

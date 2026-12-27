@@ -5744,6 +5744,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             return (string) ($item['name'] ?? '');
         }, $fields)) : '';
 
+        // The document it made: its name and address, or its kind's word.
+        $made = null;
+
+        if (isset($documents[(int) $row['id']])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+            $made = ws_change_made_shown($documents[(int) $row['id']], $refs);
+        }
+
         $action_labels = array(
             'update' => '',
             'create' => lang('New record'),
@@ -5788,8 +5796,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'warning'      => $warning,
             'choices_html' => $choices_html,
             'chosen'       => $chosen,
-            // The document it made: its name and address, or its kind's word.
-            'made'         => isset($documents[(int) $row['id']]) ? ws_change_made_shown($documents[(int) $row['id']], $refs) : null,
+            'made'         => $made,
             // Nothing brings it back (change_way_back.php), whatever its tier.
             'lasting'      => $pending && ws_change_no_way_back($row, $types),
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,

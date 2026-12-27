@@ -315,6 +315,8 @@ function ws_design_browser_panel($user, $request_id, $wait_id, $outcome, $result
  */
 function ws_design_browser_faults($page_id, $b)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
+
     return array_map(function ($words) use ($page_id) {
         return array('kind' => 'browser', 'scene' => (int) $page_id, 'layer' => '', 'words' => $words);
     }, pg_design_ai_browser_problems(array('stopped' => false) + $b));
@@ -329,6 +331,7 @@ function ws_design_browser_faults($page_id, $b)
  */
 function ws_design_browser_data($b)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_browser.php');
     $errors = array_filter($b['rows'], function ($row) {
         return $row['level'] === 'error';
     });
@@ -418,6 +421,7 @@ function ws_design_browser_step($row, $state, $steps)
         // A thing of its own, so that a fault counts as mended only once the
         // browser has looked again.
         $look = ws_look_take($row, $state, 'browser:' . (int) $row['page_id'], 'page', count(ws_design_browser_ops($row, $state)), ws_design_browser_faults((int) $row['page_id'], $b), false);
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai_work.php');
         pg_design_ai_work_tool($row, 'check_design', array(), array('looked' => 1));
         ws_talk_work_tool($row, 'check_design', array(), array('looked' => 1));
     }
