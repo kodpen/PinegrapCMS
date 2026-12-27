@@ -213,6 +213,9 @@ function log_activity($text) {}
 function output_error($text) { throw new Exception($text); }
 function respond($answer) { throw new left_rights_answer($answer['status'] . (($answer['status'] === 'error') ? ': ' . $answer['message'] : '')); }
 function waf_config_row() { return array('recycle_folder_id' => 9, 'ws_folder_id' => 40, 'ws_notes_folder_id' => 41); }
+function pg_folder_hidden($id, $person = null) { return false; }
+function pg_folder_rooms() { return array(); }
+function pg_folders_hidden_ids($person = null) { return $GLOBALS['left_rights_hidden'] ?? array(); }
 function pg_recycle_bin_folder_ids() { return array(9, 74); }
 function pg_cloudflare_note_files() {}
 function pg_explorer_own_name($name, $id) { return $name; }
@@ -306,6 +309,15 @@ foreach ($people as $who => $person) {
 	pg_user_form_save_access(4, 3, array(), true, $person);
 	$out['form_author'][$who] = left_rights_now(4);
 }
+
+// The same save by an administrator the File Manager keeps folders 6 and 60 from.
+$GLOBALS['left_rights_hidden'] = array(6, 60);
+left_rights_start();
+$GLOBALS['left_rights']['7 60'] = array(2, '0000-00-00');
+$out['form_told']['hidden'] = pg_user_form_rights_left_out(7, 3, array('view_6' => '1'), $people['administrator']);
+pg_user_form_save_access(7, 3, array('view_6' => '1', 'view_70' => '1'), true, $people['administrator']);
+$out['form']['hidden'] = left_rights_now();
+$GLOBALS['left_rights_hidden'] = array();
 
 // An end date nobody gives by typing it, on an ordinary folder: the dialog and
 // the form, for a new right and for a row that has it already.

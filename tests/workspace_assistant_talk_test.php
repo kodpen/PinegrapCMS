@@ -232,7 +232,7 @@ function test_workspace_assistant_talk_files_open_to_its_person_only()
 	pg_assert_same('open', pg_ws_channel_file_verdict('assistant', 3, true, true, false), 'its person');
 	pg_assert_same('refuse', pg_ws_channel_file_verdict('assistant', 0, true, false, true), 'an administrator, inspection or not');
 	pg_assert_same('folder', pg_ws_channel_file_verdict('assistant', 3, true, false, false), 'a user is left to the folder, given to its person only');
-	pg_assert_contains("c.kind IN ('direct', 'assistant')", pg_test_function_source('pg_explorer_direct_folders_hidden'), 'the File Manager drops the folder for everybody else');
+	pg_assert_contains('pg_folders_hidden_ids()', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php'), 'the File Manager drops the folder for everybody else');
 	pg_assert_contains("lang('Assistant') . ' ' . (int) \$channel['id']", pg_test_function_source('ws_channel_folder_id'), 'its folder is named by its number');
 }
 

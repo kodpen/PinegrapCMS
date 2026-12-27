@@ -26,3 +26,6 @@ module: workspace_file_gate
 
 ## Where are the tests?
 - `tests/workspace_channel_file_gate_test.php`: both verdicts and that `pg_file_open()` asks them.
+
+## And the folder in the File Manager?
+- It is shown to whoever these verdicts let open its files: `docs/memory/core/folder-shown-to-who-opens-its-files.md`.

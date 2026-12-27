@@ -329,9 +329,10 @@ function pg_recycle_folder_rows()
 
 // Why a folder is neither binned nor deleted: the Workspace keeps its files
 // in it, or in a folder below it, which is then named (the topmost ones,
-// three at most). '' for any other folder. $rows are the folder rows keyed by
-// id, $kept_ids is pg_recycle_workspace_folder_ids(). Pure.
-function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids)
+// three at most, and none of $hidden_ids). '' for any other folder. $rows are
+// the folder rows keyed by id, $kept_ids is pg_recycle_workspace_folder_ids(),
+// $hidden_ids pg_folders_hidden_ids(). Pure.
+function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids, $hidden_ids = array())
 {
     $folder_id = (int) $folder_id;
     $kept = array_flip(array_map('intval', (array) $kept_ids));
@@ -349,6 +350,7 @@ function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids)
     }
 
     $names = array();
+    $unnamed = false;
 
     foreach (array_keys($kept) as $kept_id) {
         $current = $kept_id;
@@ -365,12 +367,19 @@ function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids)
         }
 
         if (isset($rows[$kept_id]) && ($current === $folder_id)) {
+            if (in_array($kept_id, $hidden_ids, true)) {
+                $unnamed = true;
+                continue;
+            }
+
             $names[] = pg_explorer_own_name($rows[$kept_id]['folder_name'], $kept_id);
         }
     }
 
     if (count($names) == 0) {
-        return '';
+        return !$unnamed ? '' : lang(array(
+            'string' => 'The folder {var:1} cannot be deleted: the Workspace keeps files in a folder inside it.',
+            'vars' => array($own_name)));
     }
 
     return lang(array(
@@ -379,12 +388,18 @@ function pg_recycle_workspace_folder_refusal($folder_id, $rows, $kept_ids)
 }
 
 // The same for a folder of this site, asked by everything that bins or
-// deletes a folder.
-function pg_recycle_workspace_refusal($folder_id)
+// deletes a folder. $person as in pg_folders_hidden_ids().
+function pg_recycle_workspace_refusal($folder_id, $person = null)
 {
     $kept_ids = pg_recycle_workspace_folder_ids();
 
-    return (count($kept_ids) > 0) ? pg_recycle_workspace_folder_refusal($folder_id, pg_recycle_folder_rows(), $kept_ids) : '';
+    if (count($kept_ids) == 0) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+    return pg_recycle_workspace_folder_refusal($folder_id, pg_recycle_folder_rows(), $kept_ids, pg_folders_hidden_ids($person));
 }
 
 // Where a folder taken out of the bin goes: the folder it came from, else

@@ -277,7 +277,9 @@ function pg_design_ai_attach_resolve($user, $input, $place = 'box')
 
         $name = db_value("SELECT folder_name FROM folder WHERE folder_id = '" . (int) $entry['id'] . "'");
 
-        if (($name === null) || ($name === false) || !pg_picker_folder_allowed($entry['id'], $bin_ids, $granted)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+        if (($name === null) || ($name === false) || pg_folder_hidden($entry['id'], $user) || !pg_picker_folder_allowed($entry['id'], $bin_ids, $granted)) {
             return $gone;
         }
 
