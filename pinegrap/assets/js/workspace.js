@@ -24911,7 +24911,8 @@
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
                 head.appendChild(el('b', 'ws-change-record', proposal.page_name || ('#' + proposal.page_id)));
-                head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')));
+                head.appendChild(el('span', 'ws-change-type', t('design_changes', proposal.ops_count) + (proposal.whole_page ? ' · ' + t('design_whole') : '')
+                    + (proposal.designs_told ? ' · ' + proposal.designs_told : '')));
                 card.appendChild(head);
 
                 if (proposal.summary) {
