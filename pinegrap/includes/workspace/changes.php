@@ -4213,6 +4213,18 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $fields = $sent['fields'];
         }
 
+        // The hours a room is closed, as what its days keep open
+        // (ai_booking_room_kinds.php).
+        if ($type === 'booking_room') {
+            $sent = ws_ai_br_sent($record, $fields, date('Y-m-d'));
+
+            if ($sent['error'] !== '') {
+                return $refuse($sent['error']);
+            }
+
+            $fields = $sent['fields'];
+        }
+
         $list = array();
         $snapshot = null;
         $waits = false;

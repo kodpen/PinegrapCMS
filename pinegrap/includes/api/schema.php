@@ -8160,7 +8160,7 @@ function api_schema() {
 			'handler' => 'api_booking_rooms_list',
 			'returns' => array('list' => 'BookingResource'),
 			'summary' => 'Rooms and devices of bookings',
-			'description' => 'The rooms and devices a booked service may need, switched off ones included, in the order the site picks them: of each need a booking takes the first free one. days_out_of_use holds the days it cannot be booked; with hours, it is in use for those alone. An empty list: the site has none.',
+			'description' => 'The rooms and devices a booked service may need, switched off ones included, in the order the site picks them: of each need a booking takes the first free one. days_out_of_use holds the days it cannot be booked: all day when open_hours is empty, else outside open_hours, the only hours of that day it can be booked in. An empty list: the site has none.',
 			'details' => 'The row Rooms and equipment of Site Settings, Bookings. customer_sees says whether messages to the customer name it. 503 service_unavailable until the database update that adds bookings has run.',
 			'params'  => array(
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -8231,7 +8231,8 @@ function api_schema() {
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false: no booking takes it.'),
 				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'Whether messages to the customer name it.'),
 				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the site picks the first free one. Last by default.'),
-				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'open_hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without open_hours it is out of use all day; with them (HH:MM), it can be booked only within them. Hours it is closed go in closed_hours. Days that are over are dropped.'),
+				array('name' => 'closed_hours',    'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Hours it cannot be booked, taken out of what its days keep open; the site works out the open_hours left, and days not named stay. hours are HH:MM, up to 24:00; without them the whole day is closed. With days_out_of_use, taken out of the list sent.')
 			)
 		),
 
@@ -8253,7 +8254,8 @@ function api_schema() {
 				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool'),
 				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'description' => 'Whether messages to the customer name it.'),
 				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the others make room.'),
-				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'open_hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without open_hours it is out of use all day; with them (HH:MM), it can be booked only within them. Hours it is closed go in closed_hours. Days that are over are dropped.'),
+				array('name' => 'closed_hours',    'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Hours it cannot be booked, taken out of what its days keep open; the site works out the open_hours left, and days not named stay. hours are HH:MM, up to 24:00; without them the whole day is closed. With days_out_of_use, taken out of the list sent.')
 			)
 		),
 
