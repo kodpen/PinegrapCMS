@@ -351,6 +351,7 @@ function test_workspace_ai_reads_open_carts_told()
 	pg_assert_same(true, $told['data'][1]['open_cart']);
 	pg_assert_false(isset($told['data'][2]['open_cart']), 'an order placed is none');
 	pg_assert_contains('no order number', $told['carts'], 'what open_cart means, once');
+	pg_assert_contains('<#order:id>', $told['carts'], 'named by its tag, which reads as View Order titles it');
 	pg_assert_same('carts', array_keys($told)[0], 'before the rows, where a cut does not reach it');
 
 	$one = ws_ai_reads_carts_told(array('id' => 1016, 'order_number' => null, 'status' => 'incomplete', 'items' => array()));

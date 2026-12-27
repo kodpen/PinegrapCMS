@@ -1,6 +1,6 @@
 ---
 name: workspace-ai-read-site-orders
-description: Pinegrap AI's read_site on orders reads as the Orders list opens (placed, newest first), names the newest order placed, a cancelled one too, and calls one without a number an open cart
+description: Pinegrap AI's read_site on orders reads as the Orders list opens (placed, newest first), names the newest order placed, a cancelled one too, and names one without a number as View Order does
 ---
 
 ## Which orders does a list read, and in which order? (bug #17369)
@@ -15,8 +15,10 @@ description: Pinegrap AI's read_site on orders reads as the Orders list opens (p
 - A cart without a line is neither counted nor listed (`empty_carts=exclude`, `commerce/cart-without-lines.md`), also when the model asks for status incomplete.
 
 ## What is an order without a number called?
-- An open cart. `order_number` is given when the order is placed; the model told the row's id in its place. `ws_ai_reads_carts_told()` marks such a row, in a list or read by its id, `open_cart` and says once that its id is no number.
-- An order's tag is `ws_order_ref_label()` (`refs.php`): "Order #1729", "Open cart" for an incomplete one without a number, "Order" for another. Before, it read "Order #" with nothing after.
+- As View Order titles it, "Incomplete #969" with the row's id (`pg_order_view_head_title()`), while it holds a line; "Open cart" for one without a line. The first words are the screen's, so seven carts in one answer are told apart and found on their pages; before, each read "Order #".
+- One function names it: `ws_order_ref_label()` (`refs.php`), for the tag, the search and the picker that show the tag's label, and through `ws_change_record_name()` for cards, quick edit, bulk and scheduled changes, which had no name for it. It needs `cart_kept` (`ws_order_ref_kept_sql()`). Any other order without a number is "Order".
+- The panel's search names it by the same title (`pg_panel_search_order_title()`); it read "#" alone.
+- `order_number` is given when the order is placed; the model told the id in its place. `ws_ai_reads_carts_told()` marks such a row `open_cart`, in a list or read by its id, and says once to name it by its tag and that its id is no order number.
 - Claude and apps are told the same in `orders.list`'s `status` parameter and the skills `orders` and `site-tour`: `status` "complete,exported,cancelled" with `sort` "placed_desc". The route itself is unchanged.
 
 ## How fast?

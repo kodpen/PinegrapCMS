@@ -1945,10 +1945,13 @@ function ws_order_ref_customer($row)
 }
 
 /**
- * What an order tag is called: "Order #1729"; "Open cart" for one nobody
- * has placed, which has no number (its id is not one). Pure but for lang().
+ * What an order is called: "Order #1729"; one nobody has placed has no
+ * number and is called as View Order titles it (pg_order_view_head_title()),
+ * so two of them are told apart, or "Open cart" while it holds no line. Pure
+ * but for lang().
  *
- * @param array $row orders row (order_number, status)
+ * @param array $row orders row (id, order_number, status), and cart_kept
+ *                   (ws_order_ref_kept_sql())
  * @return string
  */
 function ws_order_ref_label($row)
@@ -1959,7 +1962,24 @@ function ws_order_ref_label($row)
         return lang('Order') . ' #' . $number;
     }
 
-    return (($row['status'] ?? '') === 'incomplete') ? lang('Open cart') : lang('Order');
+    if (($row['status'] ?? '') !== 'incomplete') {
+        return lang('Order');
+    }
+
+    return !empty($row['cart_kept']) ? pg_order_view_head_title('', $row['id'] ?? 0) : lang('Open cart');
+}
+
+/**
+ * The column that says whether an order is one the Orders list shows: placed,
+ * or a cart that holds a line (pg_order_cart_lines_sql()).
+ *
+ * @return string SQL over `orders`
+ */
+function ws_order_ref_kept_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    return pg_order_cart_lines_sql() . ' AS cart_kept';
 }
 
 /**
@@ -2182,7 +2202,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country, " . ws_order_ref_kept_sql()
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
