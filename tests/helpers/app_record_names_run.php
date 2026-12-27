@@ -147,6 +147,12 @@ function pg_row_own_name($name)
 	return $name;
 }
 
+// The folder rules of the site, as every request has them.
+foreach (array('pg_folder_in_bin_chain', 'pg_folder_access_resolve') as $function) {
+	preg_match('/^function ' . $function . '\(.*?^}$/ms', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php'), $code);
+	eval($code[0]);
+}
+
 function pg_page_is_draft($folder_id)
 {
 	return false;
