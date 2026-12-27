@@ -471,6 +471,7 @@ function erp_order_refund_add_quantities($quantities, $more)
  */
 function erp_order_refund_line_prices($line, $cap = 200, $step = 1)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
     $prices = array();
     $remaining = (int) floor((float) $line['remaining_qty'] + 0.00001);
 

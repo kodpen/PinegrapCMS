@@ -1080,6 +1080,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             return $text;
 
         case 'number':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             // A number field stores a plain decimal: 1.250 is no thousand.
             return (($field['kind'] === 'number') && is_numeric($text)) ? $text : ws_wtable_import_cell($column, $text);
 
@@ -1089,6 +1091,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
 
                 return (abs($minor) >= 1e15) ? $text : (int) $minor;
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
             // An amount in another currency would change its worth.
             $money = ws_wtable_import_money($text);
@@ -1110,6 +1114,8 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             return empty($options['time']) ? substr($text, 0, 10) : $text;
 
         case 'checkbox':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             $tick = ws_wtable_import_checkbox($text);
 
             return ($tick !== null) ? $tick : (($field['type'] === 'check box') ? true : $text);
@@ -1118,12 +1124,16 @@ function ws_flow_form_answer_cell($column, $field, $text, $choices = array())
             $items = !empty($field['several']) ? ws_flow_form_answer_items($text, $choices)
                 : (($field['type'] === 'text area') ? array_values(array_filter(array_map('trim', explode("\n", $text)), 'strlen')) : array($text));
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
+
             foreach ((ws_wtable_list_of($column) === 'number') ? $items : array() as $place => $item) {
                 $items[$place] = ws_wtable_import_number($item) ?? $item;
             }
 
             return $items;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_import.php');
 
     return ws_wtable_import_cell($column, $text);
 }

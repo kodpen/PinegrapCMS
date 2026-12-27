@@ -1924,6 +1924,7 @@ function pg_payment_return_started($mode, $ecommerce, $posted, $find = null)
 
     // A payment started before the update to this release.
     if (($key === 'pay_with_iyzico') && empty($states[$key])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php');
         $states[$key] = pg_payment_pay_with_iyzico_earlier_state($ecommerce);
     }
 

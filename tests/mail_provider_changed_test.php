@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/imap_client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_add.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_fetch.php');
 
 // Old mail copied into the new account carries the day of the copy on the

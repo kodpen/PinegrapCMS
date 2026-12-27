@@ -1192,9 +1192,11 @@ function ws_mail_ingest($raw, $box, $options = array())
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
+
     // The box's incoming mail rules, for a conversation this mail opened:
     // the first that fits gives it to a person or closes it (mail_rules.php).
-    $ruled = ($opened && function_exists('ws_mail_rules_run'))
+    $ruled = $opened
         ? ws_mail_rules_run($box, $conversation_id, $channel, $message_id, $from_email, $subject, $now)
         : '';
 

@@ -259,6 +259,7 @@ function local_sale_line_price($line, $terms, $untaxed_rate = 0.0)
         return array('price' => pg_price_without_tax(pg_local_order_round($list), $untaxed_rate, pg_local_order_step()), 'agreed' => false);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $pick = erp_storefront_price($list, $terms, null);
 
     $price = pg_local_order_round($pick['price']);

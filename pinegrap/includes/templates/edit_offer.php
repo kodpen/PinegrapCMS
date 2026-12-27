@@ -16,6 +16,9 @@ if (!defined('PG_INIT_LOADED')) {
     http_response_code(403);
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 ?>
 <main id="content" class="container-fluid">
     <?=get_date_picker_format() . pg_fields_script()?>

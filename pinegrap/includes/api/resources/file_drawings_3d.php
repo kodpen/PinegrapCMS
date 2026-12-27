@@ -32,10 +32,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 function api_file_drawings_3d_load() {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing_3d.php');
 
 	// The status and code of each refusal.
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude_drawing3d_answers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
 }
 
@@ -362,6 +364,7 @@ function api_file_drawing_3d_order_of($params, $app, $context = array()) {
 
 		$asked = call_user_func($context['canvas'] ?? 'api_file_drawing_3d_canvas', (int)$params['message_id']);
 
+		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 		$base = ws_canvas_ai_drawing_from((string)$params['from'], array('canvas_asked' => $asked), $context);
 
 		if (is_string($base)) {
@@ -421,7 +424,7 @@ function api_file_drawing_3d_canvas($message_id) {
 
 	}
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 
 	$message = ws_api_canvas_message(ws_api_message_or_404(ws_api_viewer(), $message_id));
 
@@ -604,6 +607,7 @@ function api_file_drawing_3d_ground($id, $app, $context = array()) {
 // Answers doc (objects) and laid, or error and field.
 function api_file_drawing_3d_laid($doc, $id, $operations, $app, $file = null, $context = array()) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas_drawing3d.php');
 
 	$operations = array_values((array)$operations);
@@ -684,6 +688,8 @@ function api_file_drawing_3d_laid_told($doc, $operations) {
 // The look of an answer's draft, for the model a tool answers: its path, ''
 // for an answer without one.
 function api_file_drawing_3d_look($body) {
+
+	api_file_drawings_3d_load();
 
 	$id = ((string)($body['picture'] ?? '') !== '') ? ($body['id'] ?? '') : '';
 

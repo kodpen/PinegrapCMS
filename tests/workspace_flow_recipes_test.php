@@ -90,6 +90,7 @@ function test_workspace_flow_recipes_each_builds_on_each_start()
 function test_workspace_flow_recipes_schedule_parts()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_recipes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
 
 	// A Friday.
 	$make = new WsFlowRecipeParts(array('me' => 5, 'today' => '2026-12-25'));

@@ -531,6 +531,8 @@ function ws_calsync_move_fields($task, $when)
  */
 function ws_calsync_offered()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
     if (!function_exists('pg_connect_schema_ready') || !pg_connect_schema_ready()
         || !pg_connect_can_seal() || !ws_calendar_feed_ready()) {
         return array();
@@ -1055,6 +1057,8 @@ function ws_calsync_bodies($viewer, $provider, $since, $until, $timezone)
         $booked['ws-booking-' . (int) $booking['id']] = $booking;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
     $items = array_merge(
         ws_calsync_booking_feed_items(array_values($booked), ws_calendar_feed_panel_url('')),
         ws_calendar_feed_task_items($viewer, false, $since, $until),
@@ -1189,6 +1193,8 @@ function ws_calsync_plan_bodies($state, $viewer, $since, $until, $timezone)
 
     $since_ts = strtotime($since . ' 00:00:00');
     $until_ts = strtotime($until . ' 00:00:00 +1 day');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
     $items = ws_calsync_plan_items(
         // The plan rows, not their times: ws_calsync_plan_times() lays a
         // repeating plan out itself.
@@ -1816,6 +1822,8 @@ function ws_calsync_sync_now($user_id)
     $state['connection_id'] = (int) $account['id'];
 
     $today = date('Y-m-d');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_feed.php');
+
     $since = date('Y-m-d', strtotime($today . ' 12:00:00 -' . WS_CALENDAR_FEED_PAST_DAYS . ' days'));
     $until = date('Y-m-d', strtotime($today . ' 12:00:00 +' . WS_CALENDAR_FEED_AHEAD_DAYS . ' days'));
     $timezone = date_default_timezone_get();
