@@ -84,6 +84,7 @@ function ws_change_types()
 		'task' => array('names' => array('title'), 'actions' => array('update', 'create', 'delete'), 'required' => array('title'),
 			'fields' => array('title' => $text('title'), 'description' => array('long', 0, '', 'description'), 'assignees' => array('ids', 'user', '', '__assignees'), 'due_date' => array('date', 0, '', 'due_date'), 'priority' => array('enum', array(), '', 'priority')),
 			'create' => array('channel_id' => array('ids', 'channel', '', '__channel'))),
+		'erp_account' => array('names' => array('title'), 'actions' => array('update', 'create', 'remind'), 'required' => array('title'), 'fields' => array('title' => $text('title')), 'create' => array()),
 		'task_note' => array('names' => array('body'), 'actions' => array('create'), 'required' => array('text'), 'fields' => array(), 'create' => array('text' => $text('body'), 'task_id' => array('ids', 'task', '', ''))),
 	);
 }
@@ -116,7 +117,7 @@ function change_twins_load($file, $functions = array())
 change_twins_load('changes.php', array('ws_change_field'));
 change_twins_load('change_new.php', array('ws_change_new_laid', 'ws_change_new_refs'));
 change_twins_load('bulk.php', array('ws_bulk_create_fields'));
-change_twins_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_orders_is', 'ws_bulk_work_row_is', 'ws_bulk_work_open', 'ws_bulk_work_without'));
+change_twins_load('bulk_work.php', array('ws_bulk_work_types', 'ws_bulk_work_is', 'ws_bulk_orders_is', 'ws_bulk_reminders_is', 'ws_bulk_pressed_is', 'ws_bulk_work_row_is', 'ws_bulk_work_open', 'ws_bulk_work_without'));
 change_twins_load('change_twins.php');
 
 $GLOBALS['redrawn'] = array();
@@ -290,6 +291,22 @@ switch ($argv[1]) {
 		ws_change_twins_done(row($ids[0]));
 		$out['stands'] = stands($ids);
 		$out['open'] = array_keys(ws_change_twin_parts(row($ids[0])));
+		break;
+
+	// One account of a card of payment reminders proposed again, with another
+	// count of invoices; then sent.
+	case 'reminders':
+		$rows = array();
+
+		foreach (array(5, 6, 7) as $at => $id) {
+			$rows[$at + 1] = array('id' => $id, 'action' => 'remind', 'fields' => fields(array('reminder' => 2)));
+		}
+
+		$ids = array(card(1, 'erp_account', 'bulk', array('type' => 'erp_account', 'action' => 'update', 'operation' => 'run', 'rows' => $rows), array('snapshot' => '{"matched":3}')),
+			card(1, 'erp_account', 'update', fields(array('title' => 'A')), array('record_id' => 5)),
+			card(2, 'erp_account', 'remind', fields(array('reminder' => 3)), array('record_id' => 5)));
+		store(2);
+		$out = array('stands' => stands($ids), 'rows' => array_keys(json_decode(row($ids[0])['fields'], true)['rows']));
 		break;
 
 	// Fields of a record that is there.
