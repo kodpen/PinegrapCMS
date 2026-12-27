@@ -65,7 +65,7 @@ require_once($pg_dir . '/../tests/helpers/sqlite.php');
 $pdo = pg_test_sqlite();
 $dir = sys_get_temp_dir() . '/pg_channel_added_' . getmypid();
 register_shutdown_function(function () use ($dir) { array_map('unlink', (array) glob($dir . '/*')); @rmdir($dir); });
-$queries = 0; $log = array(); $reads = true; $may = true; $dry = false; $approval = false; $scopes = array('workspace:read'); $reach = array(5, 6); $touched = array(); $calls = array(); $short = 'It goes in.';
+$queries = 0; $log = array(); $reads = true; $may = true; $dry = false; $approval = false; $scopes = array('workspace:read'); $reach = array(5, 6); $touched = array(); $calls = array(); $short = 'It goes in.'; $during = '';
 class db { public static $con = null; }
 class Answer extends Exception { public $data; }
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -124,7 +124,7 @@ function ws_talk_assistant_on($assistant) { return true; }
 function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
 	$GLOBALS['reader'] = $asker;
-	return array_map(function ($row) { return $row + array('asked_on' => ''); }, db_items("SELECT id, body AS text, created_at, '' AS place FROM ws_messages WHERE deleted_at = 0 AND channel_id = " . (int) $channel['id'] . $where . " ORDER BY id " . $order . " LIMIT " . (int) $limit));
+	return array_map(function ($row) { return array('text' => str_replace('<@user:4>', 'Tag (tag@example.com)', $row['text'])) + $row + array('asked_on' => ''); }, db_items("SELECT id, body AS text, created_at, '' AS place FROM ws_messages WHERE deleted_at = 0 AND channel_id = " . (int) $channel['id'] . $where . " ORDER BY id " . $order . " LIMIT " . (int) $limit));
 }
 function ws_talk_leave_ended_by_line($row) { return 1; }
 function ws_file_group_rows($message) { return array(); }
@@ -141,7 +141,7 @@ function ws_agent_after_send($viewer, $channel, $id, $body, $followed = '', $onl
 function ws_ai_config() { return array('hold_until' => 0); }
 function ws_ai_model() { return 'small'; }
 function ws_ai_usage_request($set = false) { return 0; }
-function ws_ai_http($method, $path, $payload, $timeout) { $GLOBALS['calls'][] = $payload; return array('http' => 200, 'json' => array('choices' => array(array('message' => array('content' => $GLOBALS['short']))))); }
+function ws_ai_http($method, $path, $payload, $timeout) { $GLOBALS['calls'][] = $payload; if ($GLOBALS['during'] !== '') { db($GLOBALS['during']); } return array('http' => 200, 'json' => array('choices' => array(array('message' => array('content' => $GLOBALS['short']))))); }
 function ws_model_run_as($agent, $work) { return $work(); }
 function ws_ai_text_answer($text) { return $text; }
 function ws_ai_clean($text) { return $text; }
@@ -507,6 +507,46 @@ PHP
 	pg_assert_true($run['reader'], 'read as an answer others read');
 	pg_assert_contains('Others read this answer too', $run['system']);
 	pg_assert_contains('No list is kept here', $run['told']);
+}
+
+// The lines before it are known in a channel too. A contact value one of them
+// was typed with may be repeated; one its tag names, one of a line deleted
+// while the model wrote, or one the line does not hold may not.
+function test_workspace_channel_added_the_short_answer_knows_the_lines_before()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+$short = 'ayse@example.com, tag@example.com, veli@example.org.';
+$tag = say('Also ask <@user:4>'); $first = say('Write it to ayse@example.com'); $next = say('And the country');
+$out = array('said' => ws_channel_added_short($viewer, $next), 'told' => $calls[0]['messages'][1]['content']);
+status('answered'); ws_talk_added_settle(1);
+echo json_encode($out);
+PHP
+	);
+	$gone = workspace_channel_added_run(<<<'PHP'
+$short = 'ayse@example.com is noted.';
+$first = say('Write it to ayse@example.com'); $next = say('And the country');
+$during = "UPDATE ws_messages SET deleted_at = 5 WHERE id = $first";
+echo json_encode(array('said' => ws_channel_added_short($viewer, $next)));
+PHP
+	);
+	$elsewhere = workspace_channel_added_run(<<<'PHP'
+$first = say('Write it to ayse@example.com'); $next = say('And the country');
+$pdo->exec("UPDATE ws_messages SET body = '@claude write it to ayse@example.com' WHERE id = $first");
+ws_channel_added_short($viewer, $next);
+echo json_encode(array('told' => $calls[0]['messages'][1]['content']));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains("1. Also ask Tag (tag@example.com)\n2. Write it to ayse@example.com", $run['told']);
+	pg_assert_contains('ayse@example.com', $run['said'], 'typed in a line that stands there');
+	pg_assert_false(strpos($run['said'], 'tag@'), 'a tag typed no address');
+	pg_assert_false(strpos($run['said'], 'veli@'));
+	pg_assert_false(strpos($gone['said'], 'ayse@'), 'the line was deleted meanwhile');
+	pg_assert_false(strpos($elsewhere['told'], 'ayse@'), 'a line that asks another is not told');
 }
 
 // The site cannot ask the model of Claude or an application: the mark alone.
