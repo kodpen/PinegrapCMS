@@ -248,7 +248,7 @@ function test_assistant_card_way_back_questions_of_the_panel()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 
-	pg_assert_contains('askQuestion(data.confirm, words, data.yes)', $js);
+	pg_assert_contains('askQuestion([data.confirm].concat(chosenWords(choices)).join(" "), words, data.yes, data.confirm === data.warning)', $js);
 	pg_assert_contains('confirmText: yes || words.apply', $js);
 	pg_assert_contains('askApply(words, bulk, list)', $js);
 	pg_assert_contains('words.apply_gone_one', $js);

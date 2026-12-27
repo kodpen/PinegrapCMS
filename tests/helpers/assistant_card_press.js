@@ -140,6 +140,23 @@ async function run() {
     await settle();
     out.asked_shown = !t.button("Apply");
 
+    // Asked with the card's sentence and refused: nothing is sent, and the
+    // card waits as before. One with nothing to ask is sent at once.
+    var asked = [];
+    window.pgConfirm = function (ask) { asked.push([ask.title, ask.message, ask.variant].join("/")); return new Promise(function (done) { yes = done; }); };
+    t = talk([answer(2, [card(12, "pending", {confirm: "It cannot be undone.", warning: "It cannot be undone."}), card(13, "pending"), card(14, "pending", {confirm: "All 3?"})])]);
+    var both = t.holder.querySelectorAll("button").filter(function (b) { return b.textContent === "Apply"; });
+    both[0].click();
+    out.asks_sentence = asked.join("|");
+    yes(false);
+    both[2].click();
+    out.asks_bulk = asked[1];
+    yes(false);
+    await settle();
+    out.refused_sends_nothing = !t.last("assistant_talk_decide") && !both[0].disabled;
+    both[1].click();
+    out.plain_sent_at_once = (asked.length === 2) && !!t.last("assistant_talk_decide");
+
     // "Apply all", and the row under a single press.
     var two = answer(2, [card(12, "pending"), card(13, "pending")], {bulk: {apply: 2, dismiss: 2}});
     t = talk([OTHER, two]);
