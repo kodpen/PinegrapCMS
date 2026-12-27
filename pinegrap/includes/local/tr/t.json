@@ -13204,6 +13204,7 @@
     "This document has already gone to the provider; its copy of the buyer is not edited any more.": "Bu belge sağlayıcıya gitti; alıcı kopyası artık değiştirilmiyor.",
     "This document has no kept copy yet. Showing it creates the PDF and keeps it.": "Bu belgenin henüz saklı kopyası yok. Önizleme PDF'i oluşturur ve saklar.",
     "This document has no lines.": "Bu belgede satır yok.",
+    "This document is being handed to GİB right now by another request. Ask after its status in a moment.": "Bu belge şu anda başka bir istek tarafından GİB'e gönderiliyor. Biraz sonra durumunu sorun.",
     "This document is too large to change here.": "Bu belge burada değiştirilemeyecek kadar büyük.",
     "This document was changed after it was signed. What is shown below is the version as it stands now, not the version that was signed.": "Bu belge imzalandıktan sonra değiştirilmiş. Aşağıda görünen, belgenin bugünkü hâlidir; imzalanan hâli değildir.",
     "This document was issued before stock was kept from documents; it moved nothing.": "Bu belge, stok belgelerden tutulmaya başlamadan önce kesildi; stoğu değiştirmedi.",
