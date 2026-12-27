@@ -91,8 +91,10 @@ function ws_agent_app_setup_refusal_text($code)
  *
  * @param array $source agent_handle, agent_name, agent_role, agent_door_kind,
  *                      agent_door_url, agent_channels[] and agent_channels_sent
- *                      (the list was drawn, so an empty one unticks every row)
- * @return array handle, name, role, door_kind, door_url, channels (int[]), channels_sent (bool)
+ *                      (the list was drawn, so an empty one unticks every row),
+ *                      agent_asked and agent_asked_sent (the switch was drawn)
+ * @return array handle, name, role, door_kind, door_url, channels (int[]), channels_sent (bool),
+ *               asked (bool, null when its switch was not drawn)
  */
 function ws_agent_app_setup_posted($source)
 {
@@ -120,6 +122,7 @@ function ws_agent_app_setup_posted($source)
         'door_url'      => $text('agent_door_url'),
         'channels'      => array_values($channels),
         'channels_sent' => ($text('agent_channels_sent') !== ''),
+        'asked'         => ($text('agent_asked_sent') !== '') ? ($text('agent_asked') === '1') : null,
     );
 }
 
@@ -348,7 +351,7 @@ function ws_agent_app_setup_check($viewer, $app, $posted)
  * @param array $viewer
  * @param array $ok ws_agent_app_setup_check(), ok
  * @return array agent_id, agent_written (bool), added (int[]), removed (int[]),
- *               refused (array[]: channel_id, name, error)
+ *               refused (array[]: channel_id, name, error), asked_error
  */
 function ws_agent_app_setup_write($viewer, $ok)
 {
@@ -362,8 +365,17 @@ function ws_agent_app_setup_write($viewer, $ok)
         $written = true;
     }
 
-    $out = array('agent_id' => $agent_id, 'agent_written' => $written, 'added' => array(), 'removed' => array(), 'refused' => array());
+    $out = array('agent_id' => $agent_id, 'agent_written' => $written, 'added' => array(), 'removed' => array(), 'refused' => array(), 'asked_error' => '');
     $agent = ws_agent($agent_id);
+
+    if ($agent && isset($ok['posted']['asked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+        if ($ok['posted']['asked'] !== ws_agent_asked_only($agent_id)) {
+            $out['asked_error'] = ws_agent_asked_only_set($agent, $ok['posted']['asked']);
+            $out['agent_written'] = $written || ($out['asked_error'] === '');
+        }
+    }
 
     if (!$agent || !$ok['posted']['channels_sent']) {
         return $out;
@@ -419,6 +431,10 @@ function ws_agent_app_setup_messages($result, $handle)
 
     if ($result['added'] || $result['removed']) {
         $notices[] = lang(array('string' => 'Channels: {var:1} added, {var:2} taken out.', 'vars' => array(count($result['added']), count($result['removed']))));
+    }
+
+    if (($result['asked_error'] ?? '') !== '') {
+        $errors[] = h($result['asked_error']);
     }
 
     foreach ($result['refused'] as $refused) {

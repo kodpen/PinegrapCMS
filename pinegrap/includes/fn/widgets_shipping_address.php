@@ -640,6 +640,7 @@ function _pg_sa_arrival_dates()
 // (pg_checkout_account_name_read()); the default country when none. Also the arrival date chosen before, else the default one.
 function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
 {
+    pg_widget_load('account');
     $values = array();
     if ($lf->field_in_session('first_name')) {
         foreach (pg_sa_address_fields() as $f) $values[$f] = (string)$lf->get_field_value($f);
@@ -938,6 +939,7 @@ function _pg_sa_state_list_insert(&$node, $name)
 // cfg: next_page_id, address_type (bool), address_type_page_id.
 function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
+    pg_widget_load('account');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();

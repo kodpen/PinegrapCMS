@@ -98,7 +98,7 @@ if (USER_LOGGED_IN == FALSE) {
 }
 
 // if user does not have access to view page then the user does not have access to add or remove him/herself as a watcher, so log and output error
-if (check_view_access($folder_id) == false) {
+if (pg_page_view_access($page_id, $folder_id) == false) {
     log_activity(pg_log_lang(array('string' => 'access denied to add or remove watcher for page ({var:1}) because user does not have access to view page', 'vars' => $page_name)), $_SESSION['sessionusername']);
     output_error(lang('You do not have access to add or remove watchers because you do not have access to view the page. <a href="javascript:history.go(-1);">Go back</a>.'));
 }
@@ -175,7 +175,7 @@ if ($management == TRUE) {
     // If the visitor is logged in, then continue to check if user has access to manage watchers.
     if (USER_LOGGED_IN == TRUE) {
         // If the user has edit access to this page then user has access to manage watchers.
-        if (check_edit_access($folder_id) == true) {
+        if (pg_page_edit_access($page_id, $folder_id) == true) {
             $watcher_management_access = TRUE;
 
         // Otherwise, if this item is a submitted form, then check if user has access in a different way
@@ -449,6 +449,7 @@ if ($management == TRUE) {
                     forms.reference_code,
                     forms.form_editor_user_id,
                     forms.user_id AS submitter_user_id,
+                    forms.page_id AS custom_form_page_id,
                     page.page_folder AS custom_form_folder_id
                 FROM forms
                 LEFT JOIN page ON forms.page_id = page.page_id
@@ -494,7 +495,7 @@ if ($management == TRUE) {
                     // or is the submitter by direct user id connection,
                     // then the user has view access.
                     if (
-                        (check_edit_access($submitted_form['custom_form_folder_id']) == true)
+                        (pg_page_edit_access($submitted_form['custom_form_page_id'], $submitted_form['custom_form_folder_id']) == true)
                         || (USER_ID == $submitted_form['form_editor_user_id'])
                         || (USER_ID == $submitted_form['submitter_user_id'])
                     ) {

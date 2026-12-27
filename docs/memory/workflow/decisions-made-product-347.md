@@ -17,11 +17,11 @@ description: Decisions made, product part 347 (2026-12-25, architect): an import
 - A product's Performance card adds "also sold in bundles: N".
 
 ## How is a replacement sent for free? (architect, 2026-12-25)
-- As an order sent again (plan `order-exchanges`, EX4). Create Order gets no price field for it.
+- As an order sent again (`commerce/order-follow.md`). Create Order gets no price field for it.
 
 ## Where is staff pointed for prices that fall and rise on a date? (architect, 2026-12-25, #20279)
 - To an offer on a product group, which starts and ends by itself and shows the old price under the 30-day rule: the guide and the bulk price change dialog say so.
 - The dialog also says that, with the 30-day rule on, a price lowered by hand shows no old price.
 - A price with its own start and end, per product and in bulk, is a plan the architect owes; it is the owner's question (a table).
 
-Related: docs/memory/workflow/decisions-made-product-346.md, docs/memory/plans/order-exchanges.md
+Related: docs/memory/workflow/decisions-made-product-346.md, docs/memory/commerce/order-exchanges-scope.md

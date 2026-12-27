@@ -124,3 +124,69 @@ function test_workspace_flow_send_start_hunt_hours_name_the_day()
 	pg_assert_contains('ws_flow_hours_moment($until)', pg_test_function_source('ws_flow_hours_hold'));
 	pg_assert_false(strpos(pg_test_function_source('ws_flow_hours_hold'), 'ws_scheduled_moment(') !== false);
 }
+
+// A box says of its channel what its drawer's list says: "none" only while
+// none is chosen, its name, or that it is one the person does not read. Run
+// under Node with the script's own functions (skipped without Node).
+function test_workspace_flow_send_start_hunt_box_says_its_unread_channel()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'));
+	$script = "function t(key) { return [key].concat([].slice.call(arguments, 1)).join('|'); }\n"
+		. "var BOOT = { channels: [{ id: 4, name: 'stock' }, { id: 6, name: 'old', archived: true }] }, FL = {}, state = { run: null };\n"
+		. "function peopleText(ids) { return ids.join(','); } function mcpServer() { return { alias: 'crm' }; } function mcpToolAsks() { return true; }\n"
+		. "function agentOf() { return { handle: 'helper' }; }\n";
+
+	foreach (array('channelMeta', 'agentMeta', 'metaOf') as $name) {
+		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    }$/ms', $source, $match), $name);
+		$script .= $match[0] . "\n";
+	}
+
+	// Kind, its settings, and what it says with no channel; then what stands
+	// before and after the channel in its words.
+	$boxes = array(
+		array('join', array(), 'fl_join_any', '', ''),
+		array('mention', array(), 'fl_mention_pick', '', ''),
+		array('post', array(), 'fl_post_no_channel', '', ''),
+		array('checkin', array(), 'fl_post_no_channel', '', ''),
+		array('task_digest', array('mode' => 'channel'), 'fl_post_no_channel', '', ''),
+		array('report', array(), 'fl_report_nowhere', '', ''),
+		array('report', array('to' => 'a@b.test'), 'a@b.test', '', ''),
+		array('approval', array('approvers' => array(7)), 'fl_approval_no_channel', '', ' · 7'),
+		array('mcp', array('server_id' => 1, 'tool' => 'find'), '@crm · find · fl_approval_no_channel', '@crm · find · ', ''),
+		array('agent', array('agent_id' => 2), '@helper', '@helper · ', ''),
+	);
+	$nodes = array();
+	$expected = array();
+
+	foreach ($boxes as $box) {
+		foreach (array(0 => null, 4 => 'fl_post_meta|stock', 9 => 'fl_share_hidden', 6 => 'fl_share_hidden') as $channel => $said) {
+			$nodes[] = array('id' => 'a', 'kind' => $box[0], 'config' => $box[1] + array('channel_id' => $channel));
+			$expected[] = $box[0] . ' ' . $channel . ': ' . (($said === null) ? $box[2] : $box[3] . $said . $box[4]);
+		}
+	}
+
+	$nodes[] = array('id' => 'a', 'kind' => 'task_digest', 'config' => array('mode' => 'mine', 'channel_id' => 9));
+	$expected[] = 'task_digest 9: fl_digest_mine';
+	$nodes[] = array('id' => 'a', 'kind' => 'post', 'config' => array('channel_id' => -1));
+	$expected[] = 'post -1: fl_post_meta_joined';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgflowbox');
+	file_put_contents($file, $script . 'console.log(JSON.stringify(' . json_encode($nodes) . ".map(function (node) { return node.kind + ' ' + node.config.channel_id + ': ' + metaOf(node); })));");
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same($expected, json_decode(implode("\n", $out), true), implode("\n", $out));
+}

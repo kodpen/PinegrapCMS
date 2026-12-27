@@ -39,6 +39,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The kinds of box that start a flow through its anchor, and the rule of a
  * scheduled action each is.
@@ -432,7 +434,7 @@ function ws_flow_event_outputs()
     $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
     $actor = $value('actor_id', 'number', lang('The person who did it'));
-    $return = array($order, $value('return_id', 'number', lang('Return')), $value('reason', 'text', lang('Reason')),
+    $return = array($order, $value('return_id', 'number', lang('Return No.')), $value('reason', 'text', lang('Reason')),
         $value('exchange_order_number', 'text', lang('Exchange order')));
     $invoice = array($value('number', 'text', lang('Invoice number')), $value('direction', 'text', lang('Direction')), $value('doc_type', 'text', lang('Type')),
         $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')), $value('order_id', 'number', lang('Order')), $order,
@@ -484,12 +486,15 @@ function ws_flow_event_outputs()
     $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
         $value('start_at', 'text', lang('Start')), $start_text));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
-        $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
+        $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         $value('staff_name', 'text', lang('Staff member')));
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
+    // A reservation of an event's date (pg_event_ticket_line_event()).
+    $reservation = array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
+        $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end')), $start_text, $end_text);
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
@@ -559,8 +564,10 @@ function ws_flow_event_outputs()
         'prototype.approved'     => $prototype,
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
-        'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end')), $start_text, $end_text),
+        'calendar_event.reserved' => $reservation,
+        'calendar_event.reservation_moved' => array_merge($reservation, array($value('from_recurrence_number', 'number', lang('The repeat it was on')))),
+        'calendar_event.reservation_reduced' => array_merge($reservation, array($value('quantity_was', 'number', lang('The quantity before')))),
+        'calendar_day.closed'    => array($value('day', 'text', lang('Day'))),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,
@@ -612,7 +619,7 @@ function ws_flow_event_outputs()
         'workspace.mail.received'       => array($value('customer', 'text', lang('Customer')), $value('customer_email', 'text', lang('E-mail')), $value('subject', 'text', lang('Subject')),
             $value('conversation_id', 'number', lang('Conversation')), $channel, $value('message_id', 'number', lang('Message')),
             $value('transport', 'text', lang('How it came')), $value('customer_phone', 'text', lang('Phone number'))),
-        'workspace.flow.run.failed'     => array($value('flow_id', 'number', lang('Flow')), $value('flow_name', 'text', lang('The name of the flow')), $value('run_id', 'number', lang('Run')),
+        'workspace.flow.run.failed'     => array($value('flow_id', 'number', lang('Flow')), $value('flow_name', 'text', lang('The name of the flow')), $value('run_id', 'number', lang('Flow run')),
             $value('box', 'text', lang('The box that failed')), $value('sentence', 'text', lang('What went wrong')), $channel),
     );
 }
@@ -1460,6 +1467,18 @@ define('WS_FLOW_MISSED_QUIET', 86400);
 function ws_flow_start_missed($flow, $graph, $text)
 {
     $owner_id = (int) ($flow['owner_id'] ?? 0);
+
+    // Of the Site keeper's flow those who answer for it hear.
+    if (pg_user_id_is_keeper($owner_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        $told = 0;
+
+        foreach (ws_site_keeper_told() as $user_id) {
+            $told = max($told, ws_flow_start_missed(array('owner_id' => $user_id) + $flow, $graph, $text));
+        }
+
+        return $told;
+    }
 
     if (($owner_id <= 0) || (is_array($graph) && (ws_flow_tell_of($graph) === 'never')) || !ws_scheduled_chains_ready() || !ws_is_team_member($owner_id)) {
         return 0;

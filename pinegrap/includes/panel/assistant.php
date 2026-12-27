@@ -13,11 +13,14 @@
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
+ *   pg_panel_assistant_talk_short   the short answer under a line written while it works
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_conversations the person's conversations, a page of the list
  *   pg_panel_assistant_conversation one of them opened to read
  *   pg_panel_assistant_conversation_rename its name
  *   pg_panel_assistant_conversation_pin keeps it at the top, or no more
+ *   pg_panel_assistant_conversation_continue goes on with it, with the same assistant or another
+ *   pg_panel_assistant_conversation_delete deletes one, or all of them, for good
  *   pg_panel_assistant_conversation_note "Save as note"
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_permission_give  "Give the permission" on the card
@@ -106,7 +109,9 @@ function pg_panel_assistant_panel_state($request, $action)
     // Open or shut, the picker's choice and "Watch my screen" when sent.
     $kept = pg_assistant_panel_state_keep($request, (int) $user['id']);
     // Kept for the process that writes an answer too: it cannot read the session.
-    pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
+    if (isset($request['open'])) {
+        pg_assistant_panel_mark((int) $user['id'], !empty($request['open']));
+    }
 
     respond(array('status' => 'success', 'data' => $kept));
 }
@@ -202,6 +207,13 @@ function pg_panel_assistant_talk_stop($request, $action)
     respond(pg_assistant_talk_stop(pg_panel_assistant_gate(), $request));
 }
 
+function pg_panel_assistant_talk_short($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_short(pg_panel_assistant_gate(), $request));
+}
+
 function pg_panel_assistant_talk_decide($request, $action)
 {
     pg_panel_assistant_session();
@@ -227,7 +239,8 @@ function pg_panel_assistant_talk_answers($request, $action)
 {
     pg_panel_assistant_session();
     validate_token();
-    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(), $request));
+    // A yes to the question about the screen writes the session's switch.
+    respond(pg_assistant_talk_answers(pg_panel_assistant_gate(!empty($request['watch'])), $request));
 }
 
 function pg_panel_assistant_talk_leave($request, $action)
@@ -321,6 +334,27 @@ function pg_panel_assistant_conversation_pin($request, $action)
     $user = pg_panel_assistant_gate();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
     respond(ws_conversation_pin(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation_continue($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+    respond(ws_conversation_continue(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation_delete($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    ws_ai_cards_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversation_delete.php');
+    respond(ws_conversation_delete(ws_viewer($user), $request));
 }
 
 function pg_panel_assistant_conversation_note($request, $action)

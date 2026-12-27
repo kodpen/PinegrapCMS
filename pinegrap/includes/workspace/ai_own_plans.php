@@ -23,7 +23,8 @@
  *
  * What was read stays in the talk: from the request that read a plan until
  * New conversation, no request of the talk may propose something a channel's
- * members get (each is told the answers before it), and a channel request
+ * members get (each is told the answers before it), nor write at once where
+ * others read (ws_request_writes_shared_at_once()), and a channel request
  * reading the asker's talk ("Remember") gets no answer given after the line
  * that had a plan read (assistant_talk_kept.php; a record of the person's
  * memory is marked the same way). Files only: no table or column.
@@ -524,23 +525,64 @@ function ws_ai_own_plans_tool_run($row, $asker, $args, &$state = null)
  */
 function ws_ai_own_plans_channel_kinds()
 {
-    return array('channel', 'channel_file', 'channel_note', 'memory', 'message_file', 'note_word');
+    return array('channel', 'channel_file', 'channel_note', 'channel_message', 'memory', 'message_file', 'note_word');
 }
 
 /**
- * Why a call may not be made by a request marked own_plans_read: it would
- * carry words into a channel, or onto a task with no card to approve. ''
- * when it may. Pure.
+ * Whether a request may still write at once, with no card, into a place
+ * others read: not once something of the person's own (ws_ai_own_marks())
+ * was opened in its conversation, whose words it could carry there. Every
+ * such write asks this. Pure.
  *
- * @param array  $file the request's work file
- * @param string $name the tool
+ * @param array $file the request's work file (ws_talk_work_file())
+ * @return bool
+ */
+function ws_request_writes_shared_at_once($file)
+{
+    return !array_filter(array_intersect_key((array) $file, array_flip(ws_ai_own_marks())));
+}
+
+/**
+ * Of an answer's changes, those written at once under the job's leave: all,
+ * or what nobody else reads, a plan of the person's opened to nobody. Pure
+ * but for $plan.
+ *
+ * @param array    $file the request's work file
+ * @param array[]  $rows ws_ai_changes
+ * @param callable $plan plan id => the person's own plan, or null
+ * @return array[]
+ */
+function ws_ai_own_rows_at_once($file, $rows, $plan)
+{
+    return ws_request_writes_shared_at_once($file) ? $rows : array_values(array_filter((array) $rows, function ($row) use ($plan) {
+        return ((string) $row['record_type'] === 'own_plan')
+            && (((int) $row['record_id'] === 0) || ((string) ($plan((int) $row['record_id'])['visibility'] ?? '') === 'me'));
+    }));
+}
+
+/**
+ * Why a call may not be made by a request that opened something of the
+ * person's own: it would write at once where others read, or, after a plan,
+ * carry words into a channel. '' when it may. Pure.
+ *
+ * @param array  $file   the request's work file
+ * @param string $name   the tool
  * @param array  $args
+ * @param bool   $studio asked in the Page Design Studio, whose pictures lie
+ *                       in the design's public folder
  * @return string
  */
-function ws_ai_own_plans_kept_in($file, $name, $args)
+function ws_ai_own_plans_kept_in($file, $name, $args, $studio = false)
 {
-    if (!empty($file['own_plans_read']) && ($name === 'add_task_note')) {
-        return 'The person\'s own plans were read in this conversation, so a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.';
+    $instead = array(
+        'add_task_note' => 'a note is not written on a task at once: everybody who sees the task reads it. Propose it with propose_change, type task_note, for the person to apply.',
+        'draft_post'    => 'a post is not drafted at once: others who work on the site read its drafts. Give the text in your answer, for the person to save themselves.',
+    ) + ($studio ? array(
+        'draw_picture'  => 'no picture is saved in the design\'s folder at once: everybody can open it there. Nothing was drawn. Propose the page without it, or with an illustration, which is kept only when the person applies the page.',
+    ) : array());
+
+    if (isset($instead[$name]) && !ws_request_writes_shared_at_once($file)) {
+        return (empty($file['own_plans_read']) ? 'The person\'s own memory was opened in this conversation, so ' : 'The person\'s own plans were read in this conversation, so ') . $instead[$name];
     }
 
     if (empty($file['own_plans_read']) || !in_array($name, array('propose_change', 'propose_bulk_change'), true)
@@ -553,7 +595,8 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
 
 /**
  * The line of a talk's current conversation whose request read a plan
- * first, answered or not; 0 when none did.
+ * first, answered or not; 0 when none did. The parts it goes on from count,
+ * whichever assistant held them: their answers are told on.
  *
  * @param array    $talk  id
  * @param string[] $marks some of ws_ai_own_marks(): what counts as read
@@ -561,8 +604,26 @@ function ws_ai_own_plans_kept_in($file, $name, $args)
  */
 function ws_ai_own_plans_since($talk, $marks = array('own_plans_read'))
 {
-    return ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests
-        WHERE channel_id = '" . (int) $talk['id'] . "' AND message_id > '" . ws_channel_floor((int) $talk['id']) . "' ORDER BY message_id, id"), 'ws_talk_work_file', $marks);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    return ws_ai_own_plans_in(ws_talk_parts_all((int) $talk['id']), $marks);
+}
+
+/**
+ * The first line of these parts of a conversation whose request read a plan,
+ * 0 for none.
+ *
+ * @param array[]  $parts ws_talk_parts_all()
+ * @param string[] $marks as ws_ai_own_plans_since()
+ * @return int message id
+ */
+function ws_ai_own_plans_in($parts, $marks = array('own_plans_read'))
+{
+    $spans = array_map(function ($part) {
+        return "(channel_id = '" . (int) $part['talk'] . "' AND message_id >= '" . (int) $part['first'] . "' AND message_id <= '" . (int) $part['last'] . "')";
+    }, (array) $parts);
+
+    return $spans ? ws_ai_own_plans_first(db_items("SELECT id, message_id FROM ws_ai_requests WHERE " . implode(' OR ', $spans) . " ORDER BY message_id, id"), 'ws_talk_work_file', $marks) : 0;
 }
 
 /**

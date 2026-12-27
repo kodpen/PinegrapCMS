@@ -41,7 +41,7 @@ function ws_file_group_counted_sql() { return " AND (file_group = 0 OR file_grou
 $source = str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . "/includes/workspace/messages.php"));
 preg_match_all("/^define\(\x27(WS_MESSAGES_A_MINUTE|WS_MESSAGES_LOOK_BACK|WS_MESSAGE_UNATTENDED)\x27.*$/m", $source, $defines);
 $code = implode("\n", $defines[0]);
-foreach (array("ws_message_unattended_ready", "ws_messages_floor", "ws_messages_typed_lately", "ws_messages_of_flow_lately", "ws_flow_writing", "ws_message_unattended_tag", "ws_rate_limited") as $name) {
+foreach (array("ws_message_unattended_ready", "ws_messages_floor", "ws_messages_typed_lately", "ws_messages_of_flow_lately", "ws_flow_writing", "ws_message_pressed", "ws_message_unattended_tag", "ws_rate_limited") as $name) {
 	if (preg_match("/^function " . $name . "\(.*?^\}/ms", $source, $found)) { $code .= "\n" . $found[0]; }
 }
 eval($code);
@@ -166,6 +166,10 @@ $out["back in the first"] = ws_message_unattended_tag(array("unattended" => true
 ws_flow_writing($was);
 $out["after it"] = ws_message_unattended_tag(array("unattended" => true), 0);
 $out["a job started later"] = ws_message_unattended_tag(array("flow_id" => 14), 3);
+ws_message_pressed(true);
+$out["a pressed card"] = ws_message_unattended_tag(array(), 0);
+ws_message_pressed(false);
+$out["typed after it"] = ws_message_unattended_tag(array(), 0);
 $column = false;
 $out["before the update"] = ws_message_unattended_tag(array("unattended" => true), 0);
 ');
@@ -175,7 +179,7 @@ $out["before the update"] = ws_message_unattended_tag(array("unattended" => true
 	}
 
 	pg_assert_same(array('typed' => '', 'a clock' => 'unattended', 'an application' => '', 'a box' => 'unattended:12', 'a card of an assistant' => 'unattended:12',
-		'a flow it starts' => 'unattended:13', 'back in the first' => 'unattended:12', 'after it' => 'unattended', 'a job started later' => 'unattended:14', 'before the update' => ''), $run);
+		'a flow it starts' => 'unattended:13', 'back in the first' => 'unattended:12', 'after it' => 'unattended', 'a job started later' => 'unattended:14', 'a pressed card' => 'unattended', 'typed after it' => '', 'before the update' => ''), $run);
 
 	pg_assert_contains('ws_message_unattended_tag($options, $app_id)', pg_test_function_source('ws_message_send'));
 }

@@ -80,6 +80,7 @@ function workspace_request_steps_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 define('WS_AI_MAX_STEPS', 8);
 define('WS_AI_MAX_ATTEMPTS', 3);
 $pdo = new PDO('sqlite::memory:');
@@ -251,6 +252,8 @@ function ws_assistant_writer($owner, $asker, $channel) { return $owner ? $owner 
 function ws_talk_answer_send($writer, $channel, $row, $text, $options) { $GLOBALS['log'][] = 'line: ' . $text; return array('ok' => true, 'message_id' => 900); }
 function ws_ai_note_failed($row, $reason, $options) { if ($row['note_id'] > 0) { $GLOBALS['log'][] = 'note told'; } }
 function ws_assist_turns($row) { return 8; }
+// The job here is neither at its budget nor at its last turn.
+function ws_assist_turn_ends() { return false; }
 function ws_assist_request_failed($row, $reason) { $GLOBALS['log'][] = 'job told'; }
 function ws_ai_react($id, $emoji, $on) {}
 function ws_mcp_server($id) { return array('id' => $id, 'alias' => 'helper'); }
@@ -717,6 +720,7 @@ function ws_flow_member_box_refusal() { return ''; }
 function ws_flow_workspace_box_refusal() { return ''; }
 function ws_flow_pure_values() { return array(); }
 function ws_step_try_texts($kind, $action) { return array('action' => $action, 'texts' => array(), 'empty' => array()); }
+function ws_step_value_namer($nodes) { return null; }
 function ws_step_row_kinds() { return array(); }
 function ws_step_url_refusal() { return ''; }
 function ws_scheduled_action_text() { return 'Writes there.'; }
@@ -803,7 +807,7 @@ function test_workspace_request_steps_a_proposal_follows_its_note()
 	$own .= workspace_request_steps_functions('change_names.php', array('ws_change_sees', 'ws_change_asker_reads', 'ws_change_values_read', 'ws_change_deleted_kept', 'ws_change_reader_record', 'ws_change_reader_name',
 		'ws_change_right_narrowed', 'ws_change_channel_read', 'ws_change_place_gated', 'ws_change_record_gated', 'ws_change_asked_together', 'ws_change_kind_said', 'ws_change_reader_field'));
 	$own .= workspace_request_steps_functions('api_resources.php', array('ws_api_change_present', 'ws_api_change_record_present', 'ws_api_change_task_id'));
-	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_change_whole'));
+	$own .= workspace_request_steps_functions('ai_cards.php', array('ws_ai_card_read', 'ws_ai_card_told', 'ws_ai_card_change_whole'));
 	$own .= workspace_request_steps_functions('assistant_talk_told.php', array('ws_talk_card', 'ws_talk_cut'));
 	$own .= workspace_request_steps_functions('change_fields.php', array('ws_change_card_row_told'));
 	$own .= workspace_request_steps_functions('notes.php', array('ws_note_for'));
@@ -1050,6 +1054,9 @@ function workspace_request_steps_added_run($scenario)
 		$sources .= ($match[0] ?? '') . "\n";
 	}
 
+	$sources .= pg_test_function_source('pg_ai_data_block', 'includes/fn/ai_prompts.php') . "\n";
+	$sources .= pg_test_function_source('ws_ai_request_language', 'includes/workspace/ai.php') . "\nfunction ws_ai_language_name() { return 'Turkish'; }\n";
+
 	return workspace_request_steps_run($sources . <<<'PHP'
 $dir = sys_get_temp_dir() . '/pg_added_' . getmypid();
 register_shutdown_function(function () use ($dir) { array_map('unlink', (array) glob($dir . '/*')); @rmdir($dir); });
@@ -1070,6 +1077,7 @@ function ws_ai_files_to_read($message, $group) { return array(); }
 function ws_ai_seen_add(&$state, $text) { $state['seen'][] = $text; }
 function ws_ai_tw_seen(&$state, $text) {}
 function ws_talk_leave_ended_by_line($row) { $GLOBALS['leave'][] = (int) $row['id']; return true; }
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
 $pdo->exec("ALTER TABLE ws_messages ADD COLUMN sender_kind TEXT DEFAULT 'user'");
 $pdo->exec("ALTER TABLE ws_messages ADD COLUMN sender_id INT DEFAULT 1");
@@ -1170,4 +1178,38 @@ PHP
 	pg_assert_same(false, strpos($run['told'], 'Taken back'), 'nor a deleted one');
 	pg_assert_true(strpos($run['told'], 'Mine') !== false, 'the asker\'s own is');
 	pg_assert_same(array('63' => '', '64' => 'gone', '65' => 'taken'), $run['first'], 'and marked so');
+}
+
+// The answer follows the words written last: a line in another language
+// sets the running request's language anew, a picture without words leaves
+// it, and what the short answer said is told with its line.
+function test_workspace_request_steps_a_line_sets_the_language_anew()
+{
+	$run = workspace_request_steps_added_run(<<<'PHP'
+$model = array(array('read'), array('read'), array('read'), array('answer'));
+$language = function () { return json_decode(db_value("SELECT ai_state FROM ws_ai_requests WHERE id = 1"), true)['language'] ?? null; };
+step();
+line(63, 'Could you please also write the prices of the products in the table');
+ws_talk_added_change(1, function ($entries) { $entries[63] = array('id' => 63, 'short' => 5, 'said' => 'The prices go in.'); return $entries; });
+step();
+$english = $language();
+line(64, 'Lütfen fiyatları da tabloya ekleyin ve ürünlerin adını yazın'); hold(array(64));
+step();
+$turkish = $language();
+line(65, '[file: logo.png]'); hold(array(65));
+step();
+echo json_encode(array('english' => $english, 'turkish' => $turkish, 'picture' => $language(), 'told' => array(told(2), told(3))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('English', 'Turkish'), array($run['english'], $run['turkish']), 'the state keeps the language of the line');
+	pg_assert_true(in_array($run['picture'], array('Turkish', null), true), 'a picture leaves it');
+	pg_assert_contains('Answer in English.', $run['told'][0]);
+	pg_assert_contains('Answer in Turkish.', $run['told'][1]);
+	pg_assert_same(1, substr_count($run['told'][1], 'The prices go in.'), 'the short answer is told once');
+	pg_assert_false(strpos($run['told'][0], '<<<answered at once>>>') === false, 'as data');
 }

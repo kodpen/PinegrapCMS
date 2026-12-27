@@ -14,7 +14,7 @@ description: Write a blog post, news item or other collection entry on a Pinegra
 1. Find the blog: `forms_list`, then `forms_get` with `id` for the likely one. `is_collection` must be true; `record_url_pattern` is where a post is read; `framework` is the page design.
 2. Read its fields: `forms_fields` with `id`. Each answer is sent by the field's `name`; `role` marks the title, summary, category, cover, slug and status fields; `html_allowed` and `max_length` limit the rich text field.
 3. Read how a post page is drawn: `forms_record_view` with `id`. Start the body's headings below the page's own title.
-4. Write the post with the person: title, summary and body. Ask before inventing facts, prices or dates.
+4. Look first, where the tool is there: `pages_content` with `about` the subject. When the site has an article on it in this language, offer to renew that one, or tell the person that both would exist. Write the post with the person: title, summary and body. Ask before inventing facts, prices or dates.
 5. A picture only from a file the person gives or an address they name: `files_create` with `form_id` (and `field` for a cover), then use its `url` in the body or send {"name": …, "file_id": …}.
 6. Call `forms_submission_create` with `id`, `values` [{"name": …, "value": …}], `complete` false and `dry_run` true. Fix what it refuses.
 7. Show the person what the dry run answered and ask for a yes. Only then send the same call without `dry_run`, still with `complete` false and without `send_notifications`. Publishing is the person's step.

@@ -171,7 +171,7 @@ function design_frame_test_node($code)
 	$js = str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
 	$cut = '';
 
-	foreach (array('_sdFrameMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf', '_sdFrameBare', '_sdDesignFrame', '_sdFramePut', '_sdAiSiteAll') as $name) {
+	foreach (array('_sdFrameMain', '_sdDropInMain', '_sdEmptyTarget', '_sdFrameTree', '_sdFrameAround', '_sdRefId', '_sdTopParts', '_sdMostOf', '_sdFrameOf', '_sdFrameBare', '_sdDesignFrame', '_sdFramePut', '_sdAiSiteAll') as $name) {
 		$found = preg_match('/^    function ' . $name . '\([^\n]*\) \{(?:[^\n]*\}\n|\n.*?^    \}\n)/ms', $js, $m);
 		pg_assert_same(1, $found, $name . '() is in the designer');
 		$cut .= $found ? $m[0] : '';
@@ -187,6 +187,7 @@ function design_frame_test_node($code)
 
 	$tmp = tempnam(sys_get_temp_dir(), 'pgdf');
 	file_put_contents($tmp, "var tree = null, out = {}, next = 1;\n"
+		. "var _sharedCache = {}, _systemWidgetItems = [{ id: '88' }];\n"
 		. "function gid() { return 'new_' + (next++); }\n"
 		. "function cloneTree(t) { return JSON.parse(JSON.stringify(t)); }\n"
 		. "function _sdTreeObjects(t) { return t; }\n"
@@ -257,6 +258,52 @@ function test_design_frame_designer_empty_page()
 	pg_assert_same(array(null, null, null, null), array($out['filled'], $out['own'], $out['onlyRefs'], $out['onlyMain']), 'any other page has content');
 	pg_assert_same(array('new_1', 'new_2', 'new_3'), $out['ids'], 'each part gets an id no other tab has');
 	pg_assert_same(array(null, null), $out['none'], 'no frame, no tree');
+}
+
+// A system widget is a shared component too, but it is the page's content:
+// beside the empty main it ends the empty page (#22069).
+function test_design_frame_designer_widget_is_content()
+{
+	$out = design_frame_test_node(
+		"_sharedCache = { 1: { name: 'Header' }, 2: { name: 'Footer', system_region_config: '' }, 9: { name: 'w', system_region_config: '{}' } };\n"
+		. "out.widget = _sdEmptyTarget(page([ref(1), ref(9), main(), ref(2)]));\n"
+		. "out.alone = _sdEmptyTarget(page([ref(9), main()]));\n"
+		. "out.framed = _sdEmptyTarget(page([ref(1), main(), ref(2)]))._id;\n"
+		. "out.unread = _sdEmptyTarget(page([ref(1), main(), ref(5)]))._id;\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, null), array($out['widget'], $out['alone']), 'a page with a widget is not empty');
+	pg_assert_same('m', $out['framed'], 'the design\'s parts alone are');
+	pg_assert_same('m', $out['unread'], 'so is a part whose row was not read yet');
+}
+
+// What is dropped next to the empty main, 0 px high on the canvas, goes into
+// it; a drop away from it and a part of the frame stay where they were put.
+function test_design_frame_designer_drop_beside_the_empty_main()
+{
+	$out = design_frame_test_node(
+		"function el(tag) { return { _id: tag, type: 'semantic', props: { tag: tag }, children: [] }; }\n"
+		. "_sharedCache = { 3: { tree: el('footer') }, 4: { tree: page([el('section')]) }, 6: { tree: page([el('nav')]) }, 9: { system_region_config: '{}', tree: page([]) } };\n"
+		. "function drop(at, after, n, kids) { tree = page(kids || [ref(1), main(), ref(2)]); var m = _sdDropInMain(tree, at === null ? null : { sibling: tree.children[at], after: after }, n); return m ? m._id : null; }\n"
+		. "out.into = [drop(0, true, null), drop(2, false, null), drop(1, false, null), drop(1, true, el('section')), drop(null, false, el('section')), drop(0, true, ref(4)), drop(0, true, ref(9)), drop(0, true, ref(88))];\n"
+		. "out.away = [drop(0, false, null), drop(2, true, el('section'))];\n"
+		. "out.frame = [drop(0, true, el('nav')), drop(1, true, el('footer')), drop(1, true, ref(3)), drop(1, true, ref(6)), drop(1, true, ref(77)), drop(null, false, ref(3), [ref(1), main()])];\n"
+		. "out.filled = drop(0, true, null, [ref(1), main([text('t')]), ref(2)]);\n"
+		. "out.blank = drop(null, false, null, []);\n"
+		. "tree = page([ref(1), main(), ref(2)]); out.other = _sdDropInMain(el('div'), null, null);\n"
+		. "tree.children[1].props._locked = true; out.locked = _sdDropInMain(tree, null, null);\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array_fill(0, 8, 'm'), $out['into']);
+	pg_assert_same(array(null, null), $out['away'], 'above the header and under the footer stay');
+	pg_assert_same(array(null, null, null, null, null, null), $out['frame'], 'a header, a footer or a menu is not the page\'s content');
+	pg_assert_same(array(null, null, null, null), array($out['filled'], $out['blank'], $out['other'], $out['locked']));
 }
 
 // The Blocks list's own parts, and the sketch's header and footer.

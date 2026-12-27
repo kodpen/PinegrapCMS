@@ -333,9 +333,10 @@ function ws_assist_agents_wakes_later($assistant)
  *
  * @param array $agent ws_agents
  * @param array $row   ws_ai_requests, with assist_job_id
+ * @param bool  $rules ws_assist_claude_brief()
  * @return array ok, error, text
  */
-function ws_assist_agent_brief($agent, $row)
+function ws_assist_agent_brief($agent, $row, $rules = false)
 {
     $assistant = 'agent:' . (int) $agent['id'];
 
@@ -346,7 +347,7 @@ function ws_assist_agent_brief($agent, $row)
             return ws_assist_agents_readable($assistant, $actor);
         },
         'requests'  => '/workspace/agent-requests',
-    ));
+    ), $rules);
 }
 
 /**
@@ -661,7 +662,8 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
         if (ws_assist_api_write_answer(ws_assist_gate($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, null, !empty($change['chain']['on']))) === 'refused') {
-            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id']));
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'record_type' => (string) $change['type'], 'action' => (string) $change['action'], 'record_id' => (int) $change['record_id'])
+                + ws_assist_held($job, (string) $change['type'], (string) $change['action'], (int) $change['record_id'], $names, !empty($change['chain']['on'])));
             $broken = $broken || isset($steps[$index]);
             continue;
         }

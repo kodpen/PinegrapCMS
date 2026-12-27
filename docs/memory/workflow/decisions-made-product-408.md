@@ -14,7 +14,7 @@ description: Decisions made, product part 408 (2026-12-26): an agent sets its ow
 ## Which agent may not?
 - Owner (2026-12-26, channel message 10161): "güvenlik sınavı gelecek yakında planı yazılmış olmalı o sınavdan geçemeyen ajan bu kontrolleri değiştiremesin".
 - Owner (2026-12-26, poll 597, message 10166): "Site sunayacakti bu zaten planda olması lazım önceki mimar yazmıştı ajan eklenirken yetki sınırları belirlemek için".
-- The plan he means is the model assistant's ability and security test (`plans/assistants-any-model-test.md`), which tests no application agent. `plans/agent-security-test.md` brings its three security jobs to one; until its step lands the route refuses every agent.
+- The plan he means is the model assistant's ability and security test (`plans/assistants-any-model-test.md`), which tests no application agent. `plans/agent-security-test.md` brings its three security jobs to one, and a pass opens the route (`workspace/agent-sets-own-door.md`).
 - Architect (2026-12-26): a pass opens what an agent may change about itself, not its tier: that stays with the channel's manager.
 
 ## May a dump in the repository carry a person?

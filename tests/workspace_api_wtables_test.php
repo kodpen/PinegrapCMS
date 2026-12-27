@@ -227,7 +227,7 @@ function test_ws_api_wtables_create_takes_starter_and_card()
 		$params[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card'), array_keys($params));
+	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card', 'request', 'wider'), array_keys($params));
 	pg_assert_false(!empty($params['name']['required']), 'a starter gives the name');
 	pg_assert_same(array_keys(ws_wtable_starters()), $params['starter']['values'], 'the starters offered');
 	pg_assert_same('bool', $params['samples']['type']);
@@ -281,7 +281,7 @@ function test_ws_api_wtables_shares_are_the_persons_own()
 
 	pg_assert_contains('ws_claude_channel_allowed(', ws_api_wtables_test_source('ws_api_wtable_shares_seen'));
 	pg_assert_contains('ws_api_wtable_claude_channel_test($viewer)', ws_api_wtables_test_source('ws_api_wtable_reachable'));
-	pg_assert_contains('ws_claude_channel_allowed(', ws_api_wtables_test_source('ws_api_wtable_claude_channel_test'), 'Claude reads a channel\'s table where it may be asked');
+	pg_assert_contains('ws_api_asked_in_channel(', ws_api_wtables_test_source('ws_api_wtable_claude_channel_test'), 'Claude reads a channel\'s table where it may be asked');
 }
 
 // A row is handed out with its cells as an object, an empty one too, so a

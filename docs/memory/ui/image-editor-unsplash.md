@@ -18,7 +18,7 @@ module: image_editor
 
 ## How does a save read its pixels?
 - `picture()` (`pg_image_editor_layers.js`) loads an address `M.corsPicture()` accepts (only `https://images.unsplash.com/`) with `crossOrigin = 'anonymous'`; Unsplash's host answers CORS, so the save's canvas is not tainted. Other addresses load as before.
-- The server's draw of a translated picture leaves every picture layer to a browser already (`core/picture-text-auto-server.md`, poll 143), so an Unsplash layer adds nothing there.
+- The server's draw of a translated picture leaves a picture layer of another site to a browser (`core/picture-text-auto-server.md`), so an Unsplash layer adds nothing there.
 
 ## What could not be checked?
 - No browser run: the dialog over the canvas, the CORS load from images.unsplash.com and the save were not seen.

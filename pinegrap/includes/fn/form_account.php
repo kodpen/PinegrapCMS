@@ -296,7 +296,7 @@ function pg_form_account_page_shut($page_id, $form_page_id)
 
     return !USER_LOGGED_IN
         && (pg_form_account_in_kiosk($_SESSION) || pg_account_opening_form_page_quiet($form_page_id))
-        && !check_view_access((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"));
+        && !pg_page_view_access($page_id, (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"));
 }
 
 /**

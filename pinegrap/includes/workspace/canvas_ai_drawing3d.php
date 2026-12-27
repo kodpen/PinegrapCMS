@@ -141,12 +141,14 @@ function ws_canvas_ai_drawing_used_wait(array $context = array())
  *
  * @param string $words  the request
  * @param string $closed ws_canvas_ai_drawing_closed()
+ * @param bool   $rules  the site's content rules name one, the request does not
  * @return string[]
  */
-function ws_canvas_ai_drawing_closed_told($words, $closed)
+function ws_canvas_ai_drawing_closed_told($words, $closed, $rules = false)
 {
-    return (($closed === '') || !ws_canvas_ai_drawing_named($words)) ? array()
-        : array('No 3D drawing can be made here now: ' . $closed . '. You have no tool for one. Say so in one plain sentence, in the language of the request; never pass a flat drawing off as a 3D one.');
+    return (($closed === '') || (!$rules && !ws_canvas_ai_drawing_named($words))) ? array()
+        : array(($rules ? 'The site\'s content rules ask for 3D drawings. ' : '') . 'No 3D drawing can be made here now: ' . $closed . '. You have no tool for one. '
+            . ($rules ? 'If you make or propose a picture, say' : 'Say') . ' so in one plain sentence, in the language of the request, and offer a flat canvas drawing in its place; never pass a flat drawing off as a 3D one.');
 }
 
 // ── The tools ────────────────────────────────────────────────────────────────

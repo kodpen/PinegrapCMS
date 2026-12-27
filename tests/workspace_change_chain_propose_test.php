@@ -72,6 +72,7 @@ function test_workspace_change_chain_propose_a_jobs_permission_holds_for_every_s
 	$ran = pg_test_change_chain('
 function ws_assist_log($id, $kind, $more = array()) { $GLOBALS["log"][] = $kind; }
 function ws_assist_tr_propose_refusal($type, $writing) { return ($type === "words") ? "Written with write_translation." : ""; }
+function ws_assist_held() { return array(); }
 function ws_assist_gate($job, $type, $action, $id, $fields, $area, $made) { $GLOBALS["gate"][] = array($type, $id, $made); return ($type === "secret") ? "deny" : "propose"; }
 take("ai_standing", array("ws_ai_standing_id"));
 take("ai_chain", array("ws_ai_chain_steps", "ws_assist_chain_refusal"));
@@ -124,13 +125,18 @@ function pg_shipment_label_rows($id) { return array(); }
 function ws_order_ship_load() { }
 function ws_order_ship_refusal() { return ""; }
 function pg_order_ship_mark_read($id, $address) { return array("offered" => true); }
+function pg_returns_ready() { return true; }
+function pg_return_staff_open($id, $type, $today) { return array("deliveries" => array(array("breach" => "window", "lines" => array(array("id" => 11, "name" => "Mug", "returnable" => 2), array("id" => 12, "name" => "Cup", "returnable" => 0)))), "unpaid" => false, "empty" => ""); }
+function pg_return_staff_breach_text($breach) { return ($breach === "") ? "" : "Late."; }
+take("change_return_open", array("ws_return_open_now"));
+function ws_order_money_now($id) { return array(array("step" => "paid")); }
 take("change_chain_order", array("ws_change_order_now", "ws_change_order_now_added"));
 $who = array("id" => 1, "ecommerce" => true, "erp" => true);
 return array(
 	ws_change_order_now($who, 5, array("erp:read")),
 	ws_change_order_now($who, 5, array("orders:read")),
 	ws_change_order_now(array("erp" => false) + $who, 5, array("erp:read")),
-	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][1],
+	ws_change_order_now(array("reads" => true) + $who, 5, array("erp:read"))["documents"][2],
 	ws_change_order_now(array("ecommerce" => false) + $who, 5, array("erp:read")),
 	ws_change_order_now($who, 6, array("erp:read")),
 	ws_change_order_now_added(array("id" => 5), $who, "visit", 5, array()),
@@ -145,14 +151,17 @@ return array(
 	pg_assert_same(array('now' => 'complete', 'may_become' => array('cancelled')), $whole['status']);
 	pg_assert_same(array('possible' => true, 'addresses_left' => 1), $whole['ship']);
 	$label = array('step' => 'label', 'label' => 'Shipping Label', 'address_id' => 1, 'state' => 'ready', 'propose' => 'label');
+	$money = array('step' => 'paid');
 	pg_assert_same(array(
 		$label,
+		$money,
 		array('step' => 'invoice', 'label' => 'Invoice', 'state' => 'ready', 'can' => 'Create the invoice', 'propose' => 'invoice'),
 		array('step' => 'waybill', 'label' => 'Waybill', 'state' => 'later', 'why_not' => 'The invoice comes first.'),
 		array('step' => 'ewaybill', 'label' => 'e-Delivery Note', 'state' => 'unavailable', 'why_not' => 'The e-Delivery Note is sent on the order\'s own screen, not from here.'),
 	), $whole['documents']);
-	pg_assert_same(array($label), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label');
-	pg_assert_same(array($label), $ran['out'][2]['documents'], 'nor does a person without the ERP');
+	pg_assert_same(array('possible' => true, 'deliveries' => array(array('lines' => array(array('order_item_id' => 11, 'product' => 'Mug', 'returnable' => 2)), 'late' => 'Late.'))), $whole['return'], 'what can come back, by the numbers a return is proposed with');
+	pg_assert_same(array($label, $money), $ran['out'][1]['documents'], 'an application without erp:read reads no document but the label, and the shop\'s money');
+	pg_assert_same(array($label, $money), $ran['out'][2]['documents'], 'nor does a person without the ERP');
 	pg_assert_false(isset($ran['out'][3]['can']) || isset($ran['out'][3]['propose']), 'whoever only reads the ERP is offered nothing');
 	pg_assert_same(array(array(), array(), array('id' => 5), array('error' => 'no')), array_slice($ran['out'], 4));
 }

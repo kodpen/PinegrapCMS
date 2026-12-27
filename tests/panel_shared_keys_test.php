@@ -161,6 +161,60 @@ function test_panel_shared_keys_audit_names_have_their_own_keys()
 	pg_assert_same(lang('Records merged'), pg_audit_view_labels('action')['merge'], 'merge action');
 }
 
+// "Return" is the ERP's return invoice: a flow's values name the return's
+// number and the run by keys of their own, in every language of the panel.
+function test_panel_shared_keys_flow_values_name_their_own_record()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_anchors.php');
+
+	$labels = array();
+
+	foreach (ws_flow_event_outputs() as $event => $values) {
+		foreach ($values as $value) {
+			if (in_array($value['key'], array('return_id', 'run_id'), true)) {
+				pg_assert_same('number', $value['type'], $event . ' ' . $value['key']);
+				$labels[$value['key']][$value['label']] = true;
+			}
+		}
+	}
+
+	pg_assert_same(array(lang('Return No.')), array_keys($labels['return_id'] ?? array()), 'the number of a return');
+	pg_assert_same(array(lang('Flow run')), array_keys($labels['run_id'] ?? array()), 'the run of a flow');
+	pg_assert_same(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Flow run')), ws_flow_kinds()['start_flow']['outputs'][0] ?? null, 'the run another flow started');
+
+	pg_assert_same('İade No', pg_test_language_map()['Return No.'] ?? null, 'Return No.');
+	pg_assert_same('Akış çalıştırması', pg_test_language_map()['Flow run'] ?? null, 'Flow run');
+
+	foreach (array('tr', 'de', 'fr', 'es') as $code) {
+		$map = pg_test_language_map($code);
+
+		foreach (array('Return No.', 'Flow run', 'Return request', 'Return date') as $key) {
+			pg_assert_true(trim((string) ($map[$key] ?? '')) !== '', $code . ' has ' . $key);
+		}
+	}
+
+	pg_assert_same('Rückfahrtsdatum', pg_test_language_map('de')['Return date'] ?? null, 'the way back of a ferry, not goods given back');
+}
+
+// A shopper's return and the way back of a ferry booking are no invoice.
+function test_panel_shared_keys_return_is_the_invoice_only()
+{
+	$places = array(
+		'includes/workspace/flow_anchors.php' => 'Return No.',
+		'includes/api/resources/storefront_addresses_returns.php' => 'Return request',
+		'includes/design_templates/pinegrap-ferry/bookings.php' => 'Return date',
+	);
+
+	foreach ($places as $file => $key) {
+		$source = panel_shared_keys_source($file);
+
+		pg_assert_false(strpos($source, "lang('Return')"), $file . ' does not ask for the return invoice');
+		pg_assert_true(strpos($source, "lang('" . $key . "')") !== false, $file . ' asks for ' . $key);
+	}
+}
+
 // The UTM field reads "Mecra" under its own key; "Medium" stays "Orta", a
 // size and a font weight.
 function test_panel_shared_keys_utm_medium_has_its_own_key()
@@ -376,4 +430,69 @@ function test_panel_shared_keys_history_panel_has_one_word_for_a_snapshot()
 
 	$german = pg_test_language_map('de');
 	pg_assert_same('Lokale Snapshots', $german['Local snapshots'] ?? null, 'Local snapshots in German');
+}
+
+// The service a booking or a queue number is for is "Hizmet", as the screens
+// where services are kept say it; "Service" stays "Servis", a carrier's, a
+// mail or DNS service and a workshop's.
+function test_panel_shared_keys_booked_service_has_its_own_key()
+{
+	$expected = array(
+		'tr' => array('Hizmet', 'Hizmetler', 'Servis'),
+		'de' => array('Leistung', 'Leistungen', 'Dienst'),
+		'es' => array('Servicio', 'Servicios', 'Servicio'),
+		'fr' => array('Service', 'Services', 'Service'),
+	);
+
+	foreach ($expected as $code => $words) {
+		$map = pg_test_language_map($code);
+
+		pg_assert_same($words[0], $map['Service (booked)'] ?? null, $code . ': Service (booked)');
+		pg_assert_same($words[1], $map['Services (booked)'] ?? null, $code . ': Services (booked)');
+		pg_assert_same($words[2], $map['Service'] ?? null, $code . ': Service');
+	}
+
+	pg_assert_same('Bir hizmet seçin:', pg_test_language_map()['Choose a service:'] ?? null, 'Choose a service:');
+
+	foreach (array('cloudflare.php', 'privacy_centre.php', 'view_shipping_methods.php', 'includes/fn/mail_transport.php', 'includes/fn/commerce_list.php',
+		'includes/fn/shipping_method_list_edit.php', 'includes/forms/shipping_method_form.php') as $path) {
+		pg_assert_true(strpos(panel_shared_keys_source($path), "lang('Service')") !== false, $path . ' keeps the shared key');
+	}
+}
+
+// Every booking, queue and survey file, and the shared files that name a
+// booking's service, read the key with the sense and never the plain word.
+function test_panel_shared_keys_no_booking_file_reads_the_plain_service()
+{
+	$root = dirname(__DIR__) . '/pinegrap/';
+	$read = array();
+
+	foreach (array('Service', 'Services') as $word) {
+		$read[] = "(lang(array('string' => '" . $word . " (booked)', 'if_known' => true)) ?? lang('" . $word . "'))";
+	}
+
+	$files = array('includes/fn/privacy_kept_threads.php', 'includes/fn/widgets_account.php', 'includes/fn/widgets_lists_order.php', 'includes/forms/contact_group_form.php',
+		'includes/workspace/flow_anchors.php', 'includes/workspace/flow_record_get.php', 'includes/workspace/change_scopes.php', 'includes/workspace/ai_agenda_kinds.php',
+		'messages_survey_results.php', 'edit_feedback_survey.php');
+
+	foreach (array('*book*.php', '*queue*.php', 'includes/fn/*book*.php', 'includes/fn/*queue*.php', 'includes/api/resources/*book*.php', 'includes/api/resources/*queue*.php',
+		'includes/workspace/*book*.php', 'includes/workspace/*agenda*.php') as $pattern) {
+		foreach ((array) glob($root . $pattern) as $file) {
+			$files[] = substr($file, strlen($root));
+		}
+	}
+
+	pg_assert_true(in_array('edit_booking.php', $files, true) && in_array('edit_queue_place.php', $files, true), 'the screens are found');
+
+	foreach (array_unique($files) as $path) {
+		$rest = str_replace($read, '', panel_shared_keys_source($path));
+
+		pg_assert_same(0, preg_match('/\blang\(\s*[\'"]Services?[\'"]/', $rest), $path . ': no plain Service');
+	}
+
+	// The Page Design Studio's twin of the bookings lists and the starter.
+	$editor = panel_shared_keys_source('assets/js/style_designer.src.js');
+
+	pg_assert_same(4, substr_count($editor, "_sdT('Service (booked)', null, 'Service')"), 'the layers and values of a booking in the editor');
+	pg_assert_same(0, preg_match('/_sdT\(\'Services?\'\)/', $editor), 'no plain Service in the editor');
 }

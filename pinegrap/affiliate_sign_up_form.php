@@ -22,6 +22,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_link.php');
+pg_widget_load('affiliate_sign_up');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays

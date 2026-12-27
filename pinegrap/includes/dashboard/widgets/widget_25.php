@@ -147,13 +147,7 @@ function pg_dashboard_waiting_comments($user, $limit)
 
         if ($cm_folders) {
 
-            $cm_folder_ids = array();
-
-            foreach ($cm_folders as $cm_folder_id) {
-                $cm_folder_ids[] = "'" . e($cm_folder_id) . "'";
-            }
-
-            $cm_where .= " AND (page.page_folder IN (" . implode(',', $cm_folder_ids) . "))";
+            $cm_where .= ' AND ' . pg_page_judged_folder_sql($cm_folders);
 
         } else {
             $cm_no_access = true;

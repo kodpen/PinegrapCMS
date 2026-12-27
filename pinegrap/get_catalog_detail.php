@@ -22,11 +22,13 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choices_classic.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
 function get_catalog_detail($properties) {
-
     // Nothing of the shop is drawn while it is switched off.
     if (pg_shop_off()) {
         return '';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_catalog.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
@@ -223,7 +225,7 @@ function get_catalog_detail($properties) {
         if ($keywords) {
             if ($catalog_page['id']) {
                 $url_start = PATH . encode_url_path($catalog_page['name']) . '?' . $catalog_page['id'] . '_query=';
-                $url_end = '&previous_url_id=' . urlencode(generate_url_id());
+                $url_end = '&previous_url_id=' . urlencode(pg_catalog_back_id());
             }
 
             foreach ($keywords as $key => $value) {
@@ -470,7 +472,7 @@ function get_catalog_detail($properties) {
             // if there are available products, then prepare various data
             if ($available_products_exist == TRUE) {
                 $output_form_start =
-                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" method="post" style="margin: 0em">
+                    '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" method="post" style="margin: 0em"' . pg_form_values_mark('cart') . '>
                         ' . get_token_field();
                 $output_form_end = '</form>';
                 $output_hidden_page_id_field = $form->output_field(array('type'=>'hidden', 'name'=>'page_id', 'value'=>$page_id));
@@ -918,8 +920,7 @@ function get_catalog_detail($properties) {
             $output_back_button = '';
             
             // if there is a previous url set, then add back button.
-            // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-            if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
+            if (pg_catalog_back_url() !== '') {
                 $output_spacing = '';
                 
                 // if there is an add button, then output spacing
@@ -932,7 +933,7 @@ function get_catalog_detail($properties) {
                     $back_button_label = lang('Back');
                 }
                 
-                $output_back_button = $output_spacing . '<a href="' . h($_SESSION['software']['urls'][$_GET['previous_url_id']]) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a>';
+                $output_back_button = $output_spacing . '<a href="' . h(pg_catalog_back_url()) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a>';
             }
             
             $output_button_container_start = '';
@@ -978,14 +979,13 @@ function get_catalog_detail($properties) {
         $output_back_button = '';
         
         // if there is no form and there is a previous url set, then the back button will not be outputted in the form, so prepare to output back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if (($output_form == '') && (isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
+        if (($output_form == '') && pg_catalog_back_url() !== '') {
             // if back button label is blank, then set to "Back"
             if ($back_button_label == '') {
                 $back_button_label = lang('Back');
             }
             
-            $output_back_button = '<div style="margin-top: 1em"><a href="' . h($_SESSION['software']['urls'][$_GET['previous_url_id']]) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
+            $output_back_button = '<div style="margin-top: 1em"><a href="' . h(pg_catalog_back_url()) . '" class="software_button_secondary back_button">' . h($back_button_label) . '</a></div>';
         }
 
         // It is important that init product attributes be outputted after the details below
@@ -1049,7 +1049,7 @@ function get_catalog_detail($properties) {
             if ($available_products_exist) {
                 $form_attributes =
                     'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/catalog_detail.php" ' .
-                    'method="post"';
+                    'method="post"' . pg_form_values_mark('cart');
 
                 $system =
                     get_token_field() . '
@@ -1424,9 +1424,8 @@ function get_catalog_detail($properties) {
         $back_button_url = '';
 
         // if there is a previous url set, then add back button.
-        // An id sent as an array (?previous_url_id[]=x) is ignored: it is not a valid array key.
-        if ((isset($_GET['previous_url_id']) == true) && is_string($_GET['previous_url_id']) && (isset($_SESSION['software']['urls'][$_GET['previous_url_id']]) == true)) {
-            $back_button_url = $_SESSION['software']['urls'][$_GET['previous_url_id']];
+        if (pg_catalog_back_url() !== '') {
+            $back_button_url = pg_catalog_back_url();
 
             // If a back button label was not entered for the page, then set default label.
             if ($back_button_label == '') {
@@ -1456,7 +1455,7 @@ function get_catalog_detail($properties) {
                 'address' => true));
 
             $catalog_url = PATH . encode_url_path($catalog_page['name']) . '/';
-            $query_string = '?previous_url_id=' . urlencode(generate_url_id());
+            $query_string = '?previous_url_id=' . urlencode(pg_catalog_back_id());
 
             $current_found = false;
 
@@ -1532,7 +1531,7 @@ function get_catalog_detail($properties) {
 
                 $currency_attributes =
                     'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" ' .
-                    'method="post"';
+                    'method="post"' . pg_form_values_mark('cart');
 
                 $currency_options = array();
 

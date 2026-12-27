@@ -77,7 +77,7 @@ if ($liveform->check_form_errors() == false) {
     $edit_rights = false;
     
     // if the user is logged in and has edit rights to the page's folder, then remember that
-    if ((isset($_SESSION['sessionusername']) == true) && (check_edit_access($folder_id) == true)) {
+    if ((isset($_SESSION['sessionusername']) == true) && (pg_page_edit_access($page['page_id'], $folder_id) == true)) {
         $edit_rights = true;
     }
     

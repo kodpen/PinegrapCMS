@@ -75,11 +75,12 @@ function ws_ai_viewer($id) { return array('id' => $id, 'member' => true); }
 function ws_talk_asker_reads($asker, $channel) { return $GLOBALS['reads']; }
 function ws_talk_ask_plan($assistant, $skip = array()) { return $assistant; }
 function ws_talk_ask_refusal() { return $GLOBALS['refuse'] ? 'no' : ''; }
-function ws_talk_ai_spent() { return false; }
+function ws_talk_ai_spent() { return $GLOBALS['spent'] ?? false; }
 function ws_ai_ready() { return true; }
 function ws_talk_screen_view_keep($id, $user, $text) { $GLOBALS['log'][] = 'screen ' . $id . ' ' . $text; }
-function ws_ai_own_plans_since($channel) { return $GLOBALS['plan_read'] ?? 0; }
-function ws_ai_own_plans_mark_read($id) { $GLOBALS['log'][] = 'plans known ' . $id; }
+function ws_ai_own_marks() { return array('plan_read', 'memory_read'); }
+function ws_ai_own_plans_since($channel, $marks) { return $GLOBALS[$marks[0]] ?? 0; }
+function ws_ai_own_plans_mark_read($id, $mark) { $GLOBALS['log'][] = $mark . ' known ' . $id; }
 function ws_message_system($channel, $text) { $GLOBALS['log'][] = 'said ' . $text; }
 function ws_ai_after_send($viewer, $channel, $message_id, $body, $followed = false, $answer = false)
 {
@@ -134,13 +135,14 @@ PHP
 	pg_assert_same(array(), $run['log'], 'and nothing is refused');
 }
 
-// What must not join: another person's line, a schedule's, "Go on", and a
+// What must not join: another person's line, a schedule's, "Go on", a line to
+// another assistant than the talk's open request asks, and a
 // line of a page to a request about something else.
 function test_workspace_talk_added_what_does_not_join()
 {
 	$run = workspace_talk_added_run(<<<'PHP'
 $out = array('other' => ws_talk_added_join($viewer, $talk, 70, 'ai'), 'schedule' => ws_talk_added_join($viewer, $talk, 71, 'ai'),
-	'page' => ws_talk_added_join($viewer, $talk, 63, 'ai', 8), 'claude' => ws_talk_added_join($viewer, $talk, 63, 'claude'));
+	'page' => ws_talk_added_join($viewer, $talk, 63, 'ai', 8), 'another' => ws_talk_added_join($viewer, $talk, 63, 'claude'));
 ws_talk_added_apart(true); say(63); ws_talk_added_apart(false);
 echo json_encode($out + array('requests' => requests(), 'held' => held()));
 PHP
@@ -150,7 +152,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('other' => 0, 'schedule' => 0, 'page' => 0, 'claude' => 0, 'requests' => array(62, 63), 'held' => array()), $run, 'none is held');
+	pg_assert_same(array('other' => 0, 'schedule' => 0, 'page' => 0, 'another' => 0, 'requests' => array(62, 63), 'held' => array()), $run, 'none is held');
 }
 
 // The answer came before a step told the lines: the first is asked, the
@@ -332,11 +334,11 @@ PHP
 }
 
 // The queue is carried by any open session: a late line never reads the
-// "Read my plans" switch of that one, and the talk's own mark stays.
+// "Read my plans" switch of that one, and each of the talk's own marks stays.
 function test_workspace_talk_added_reads_no_switch_of_another_session()
 {
 	$run = workspace_talk_added_run(<<<'PHP'
-$_SESSION = array('pg_assistant_panel_plans' => 1); $plan_read = 60;
+$_SESSION = array('pg_assistant_panel_plans' => 1); $plan_read = 60; $memory_read = 61;
 say(63); status('answered'); ws_talk_added_settle(1);
 echo json_encode(array('log' => $log, 'file' => ws_talk_work_file(2)));
 PHP
@@ -346,7 +348,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('log' => array('plans known 2'), 'file' => array('lines' => array())), $run, 'the plans are not opened');
+	pg_assert_same(array('log' => array('plan_read known 2', 'memory_read known 2'), 'file' => array('lines' => array())), $run, 'the plans are not opened');
 }
 
 // "For this job" was given for the work as it was asked then: a line taken

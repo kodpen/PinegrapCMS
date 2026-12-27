@@ -17,8 +17,8 @@
  * here), Stop stands beside Send and the talk is read again every few
  * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
  * running work and carries its mark, "Waiting for the next step", then
- * "Taken into the work" (item.added); Claude takes none in, so in its talk
- * Send is Stop. "+" picks a file that goes with the next
+ * "Taken into the work" (item.added), and under the mark of the first few
+ * a short answer (item.short). "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -99,6 +99,12 @@
     var EVERY = 3000;
     var EVERY_LATE = 10000;
     var LATE = 60000;
+
+    // The line under the box: what becomes of a line written now. waits: why
+    // the question is held, "" while it is worked on. Pure.
+    function boxHint(joins, waits, words) {
+        return !joins ? words.hint : (waits ? words.hint_waiting : words.hint_working);
+    }
 
     function apiSend(request) {
         request.token = (typeof software_token !== "undefined") ? software_token : "";
@@ -199,6 +205,8 @@
     // The words and file a writing box held when its picker chose the other
     // assistant, by the holder's id, until that talk's box takes them.
     var drafts = {};
+    // The box whose talk a conversation was just gone on with in.
+    var writes = null;
 
     // "Think deeply" of the writing box, by assistant: off until pressed,
     // kept for that talk until pressed again, on every screen alike (the
@@ -321,9 +329,6 @@
             return running && !resting;
         }
 
-        // Whether a line sent while a request runs goes into its work; in
-        // Claude's talk Send is Stop meanwhile.
-        var takes = assistant.key !== "claude";
         // How many lines were sent: a reading that began before the last
         // one does not know what it asked.
         var asks = 0;
@@ -382,6 +387,8 @@
         var floor = Number(data.floor) || 0;
         var stale = false;
         var conversations = null;
+        // The conversation this one goes on from: {key, label}.
+        var continued = data.continued || null;
         // A command's answers: quiet lines after the line they followed,
         // kept until the next load.
         var notes = [];
@@ -553,6 +560,9 @@
                     send: function (request) {
                         return send($.extend({action: "assistant_talk_answers", assistant: assistant.key}, request));
                     },
+                    // A yes to the question about the screen, in the press.
+                    screen: opts.watchAsked,
+                    place: opts.place || "",
                     sent: function (data) {
                         asked = data.questions || asked;
                         lines = merge(lines, data.lines || []);
@@ -671,12 +681,34 @@
             return mark;
         }
 
-        // The marks as they stand now, for lines drawn before.
+        // The marks as they stand now, for lines drawn before, and the short
+        // answer under them; one due is asked for once by this window.
+        var shortAsked = {};
+
         function takeMarks(marks) {
             (marks || []).forEach(function (one) {
                 lines.forEach(function (item) {
                     if (item.id === one.id) {
                         item.added = one.mark || "";
+                        item.short = one.short || item.short || "";
+                    }
+                });
+                if (one.due && !shortAsked[one.id]) {
+                    shortAsked[one.id] = true;
+                    askShort(one.id);
+                }
+            });
+        }
+
+        function askShort(id) {
+            send({action: "assistant_talk_short", assistant: assistant.key, id: id}).done(function (answer) {
+                var text = (answer && answer.status === "success" && answer.data && answer.data.short) || "";
+
+                lines.forEach(function (item) {
+                    if (text && (item.id === id) && !item.short) {
+                        item.short = text;
+                        say.textContent = text;
+                        draw("stay");
                     }
                 });
             });
@@ -712,6 +744,12 @@
             wrap.appendChild(node);
             if (item.added && !inEdit) {
                 wrap.appendChild(addedMark(item.added));
+                if (item.short) {
+                    var brief = el("div", "pg-assistant-short");
+                    brief.appendChild(icon("bi-chat-left-text"));
+                    brief.appendChild(el("span", "", item.short));
+                    wrap.appendChild(brief);
+                }
             }
             if (item.reactions && item.reactions.length) {
                 wrap.appendChild(reactionRow(item));
@@ -1756,9 +1794,11 @@
                 more.type = "button";
                 more.addEventListener("click", showEarlier);
                 log.appendChild(more);
+            } else if (continued && conversations) {
+                log.appendChild(conversations.above(continued, talkBox));
             }
 
-            if (!lines.length && !busy() && !work.length && !failed) {
+            if (!lines.length && !continued && !busy() && !work.length && !failed) {
                 var empty = el("div", "pg-assistant-empty");
                 empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
                 if (!guiding) {
@@ -1992,6 +2032,14 @@
         }
         foot.hidden = false;
 
+        // "My memory": in the head's menu, or in the opened Context of a
+        // window without one (the canvas).
+        function myMemory(box) {
+            if (window.pgAssistantMemory && data.memory && box) {
+                pgAssistantMemory.attach({menu: box, memory: data.memory});
+            }
+        }
+
         if (window.pgAssistantContext && !closed) {
             context = pgAssistantContext.attach({
                 id: opts.id,
@@ -2003,6 +2051,7 @@
                 assistant: assistant.key,
                 commands: data.commands || [],
                 context: data.context || null,
+                more: myMemory,
                 run: command
             });
         }
@@ -2011,6 +2060,8 @@
         if (window.pgAssistantSetup && !closed) {
             setup = pgAssistantSetup.attach({id: opts.id, field: field, form: form});
         }
+
+        myMemory(holder.querySelector(".pg-assistant-more .menu"));
 
         // "Read my plans" in the head menu and its pill (Pinegrap AI's talk).
         if (window.pgAssistantPlans && data.plans) {
@@ -2040,8 +2091,34 @@
                 },
                 closed: function () {
                     draw(false);
+                },
+                gone: function (began) {
+                    began.forEach(function (key) {
+                        if (tabs) {
+                            tabs.postMessage({began: key});
+                        }
+                    });
+                    if (began.indexOf(assistant.key) !== -1) {
+                        reopen();
+                    }
+                },
+                went: function (key) {
+                    if (tabs) {
+                        tabs.postMessage({began: key});
+                    }
+                    if (key === assistant.key) {
+                        reopen();
+                        field.focus();
+                    } else {
+                        writes = opts.id || "";
+                        picked(key);
+                    }
                 }
             });
+            // The first drawing was made before the list was there.
+            if (continued) {
+                draw(false);
+            }
         }
 
         // What the server is told of the screen with a command or a
@@ -2086,6 +2163,11 @@
             if (((parsed.name === "history") || (parsed.name === "resume")) && conversations) {
                 clearSent(text);
                 conversations.open(null, "", (parsed.name === "resume") ? parsed.value : undefined);
+                return;
+            }
+            if ((parsed.name === "delete") && conversations) {
+                clearSent(text);
+                conversations.remove({key: "now", assistant: assistant.key});
                 return;
             }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {
@@ -2137,6 +2219,7 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
                 floor = Number(got.floor) || 0;
+                continued = got.continued || null;
                 caughtUp = since;
                 work = got.work || [];
                 editing = null;
@@ -2250,8 +2333,7 @@
         });
 
         function drawBox() {
-            var stop = busy() && !takes;
-            var joins = busy() && takes;
+            var joins = busy();
             if (halt.hidden === joins) {
                 // The focus stays in the box when its button goes.
                 if (!joins && (document.activeElement === halt)) {
@@ -2259,13 +2341,16 @@
                 }
                 halt.hidden = !joins;
                 hintMark.hidden = joins;
-                hintText.textContent = joins ? words.hint_working : words.hint;
+            }
+            hintText.textContent = boxHint(joins, held || waitsFor, words);
+            // A longer line under the box takes room from the talk.
+            if (atEnd) {
+                talkBox.scrollTop = talkBox.scrollHeight;
             }
             go.textContent = "";
-            go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
-            go.classList.toggle("is-stop", stop);
-            go.setAttribute("aria-label", stop ? words.stop : words.send);
-            go.title = stop ? words.stop : words.send;
+            go.appendChild(icon("bi-arrow-up"));
+            go.setAttribute("aria-label", words.send);
+            go.title = words.send;
         }
 
         // now: read at once (an edit box opened, closed or saved).
@@ -2745,10 +2830,6 @@
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (busy() && !takes) {
-                stopWork();
-                return;
-            }
             // The last line is still on its way.
             if (go.disabled) {
                 return;
@@ -2796,7 +2877,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!busy() || takes) {
+                } else {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }
@@ -2815,6 +2896,18 @@
                 drawFile("");
             }
             guiding = draft.guide || null;
+            // Gone on with here: the next line is the person's.
+            if (writes === (opts.id || "")) {
+                writes = null;
+                field.focus();
+                // The question's window may still be closing: nothing behind it
+                // takes the focus until it is gone.
+                window.setTimeout(function () {
+                    if (field.isConnected && (document.activeElement === document.body)) {
+                        field.focus();
+                    }
+                }, 500);
+            }
         }
 
         // Something is put into the box from outside: the list makes room.

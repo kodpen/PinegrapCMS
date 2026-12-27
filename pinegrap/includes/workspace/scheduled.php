@@ -6221,7 +6221,7 @@ function ws_scheduled_change_held($viewer, $channel_id, $action, $input = null)
             'action' => (string) $action['action'],
             'id'     => $id,
             'fields' => (array) $action['fields'],
-        )), (int) $viewer['id'], (int) $channel_id);
+        )), (int) $viewer['id'], (int) $channel_id, 0, false, false, array(), null, array(), true);
     }
 
     $record = empty($input['same']) ? null : ws_change_record($type, $id);
@@ -6295,7 +6295,7 @@ function ws_scheduled_change($viewer, $row, $action)
         'action' => (string) $action['action'],
         'id'     => (int) $action['id'],
         'fields' => (array) $action['fields'],
-    )), (int) $viewer['id'], (int) $row['channel_id']);
+    )), (int) $viewer['id'], (int) $row['channel_id'], 0, false, false, array(), null, array(), true);
 
     $held = $input['ok'] ? '' : ws_scheduled_change_held($viewer, (int) $row['channel_id'], $action, $input);
 
@@ -6538,6 +6538,7 @@ function ws_scheduled_js_strings()
         'sa_resume'         => lang('Resume'),
         'sa_cancel'         => lang('Cancel it'),
         'sa_cancel_confirm' => lang('Cancel this scheduled action? It will not run again.'),
+        'sa_cancel_no'      => lang('Do Not Cancel'),
         'sa_run_now'        => lang('Run now'),
         'sa_run_now_confirm' => lang('Run this scheduled action now? Its rules are checked first, as on its time.'),
         'sa_history'        => lang('History'),

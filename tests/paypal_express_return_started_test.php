@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 function test_paypal_express_return_of_a_started_payment_goes_on()
 {
 	$visit = array('order_id' => 7, 'paypal_express' => pg_payment_express_kept(null, 7, 'EC-1'));
@@ -94,7 +96,7 @@ function test_paypal_express_lines_due_today()
 
 function test_paypal_express_return_is_asked_about_where_it_comes_in()
 {
-	$submit = pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = pg_test_checkout_source('submit_order.php');
 	$total = strpos($submit, '$nonrecurring_transaction = FALSE;');
 	$asked = strpos($submit, 'pg_payment_return_gate($type_value, $_GET[\'mode\'], $nonrecurring_transaction == TRUE);');
 

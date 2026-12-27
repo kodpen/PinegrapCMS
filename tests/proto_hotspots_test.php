@@ -1442,7 +1442,7 @@ function test_proto_hotspots_view_failed_widgets_not_cached()
 
 	pg_assert_contains('var show = function (doc, keep) {', $make, 'show() is told whether to keep the document');
 	pg_assert_contains('if (keep !== false) P.cache[item.id] = { key: key, doc: doc };', $make, 'only a kept document goes into the cache');
-	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);", $make, 'a failed widget answer is not kept');
+	pg_assert_contains("show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw, null, input.page)) : '', html !== null);", $make, 'a failed widget answer is not kept');
 }
 
 // The core reads the view before it writes the layer's transform, so the
@@ -3649,4 +3649,115 @@ function test_proto_hotspots_view_export_site_map()
 	$end = strpos($source, 'function _sdProtoExportCsv(');
 	pg_assert_true($at !== false && $end !== false && strpos(substr($source, $at, $end - $at), 'innerHTML') === false, 'the printed sheet never uses innerHTML');
 	pg_assert_contains('.dialog.sd-proto-export {', $css, 'the dialog styled');
+}
+
+// A look, a palette or light/dark changed while the view is open: its
+// pictures are drawn again once, after the last change, and the old one
+// stays in its box until the new one has loaded. While the view is closed
+// nothing is read, timed or drawn.
+function test_proto_hotspots_open_view_pictures_follow_the_look()
+{
+	$code = '';
+	foreach (array('_sdProtoPicFollow', '_sdProtoPicNextDrop', '_sdProtoPicPump', '_sdProtoPicMake') as $name) {
+		$fn = proto_hotspots_test_designer_fn($name);
+		pg_assert_true($fn !== '', $name . ' is found');
+		$code .= $fn . "\n";
+	}
+	$out = proto_hotspots_test_node($code . <<<'JS'
+
+var SD_PROTO_PIC = { loading: 6 }, look = 'a', reads = 0, timers = [], settles = 0;
+var setTimeout = function (fn, ms) { timers.push({ fn: fn, ms: ms }); return timers.length; };
+var clearTimeout = function (n) { if (n) timers[n - 1] = null; };
+var run = function () { var due = timers.filter(function (t) { return t && t.ms === 250; }); timers = timers.map(function (t) { return t && t.ms === 250 ? null : t; }); due.forEach(function (t) { t.fn(); }); return due.length; };
+var document = { createElement: function () {
+    return { style: {}, on: {}, parentNode: null, setAttribute: function () {}, addEventListener: function (n, fn) { this.on[n] = fn; } };
+} };
+var made = [];
+function box() {
+    return { kids: [], get firstChild() { return this.kids[0] || null; },
+        insertBefore: function (f) { f.parentNode = this; this.kids.unshift(f); made.push(f); },
+        removeChild: function (f) { f.parentNode = null; this.kids.splice(this.kids.indexOf(f), 1); } };
+}
+var ids = ['p', 'q', 'far'];
+var _sdProto = { open: true, byId: {}, pics: { gen: 1, live: {}, near: { p: true, q: true, far: true }, wait: ids.slice(), boxes: {}, cache: {}, loading: 0, full: null, follow: 0 } };
+ids.forEach(function (id) { _sdProto.byId[id] = { id: id }; _sdProto.pics.boxes[id] = box(); });
+var P = _sdProto.pics;
+function _sdProtoMoving() { return false; }
+function _sdProtoPicMax() { return 48; }
+function _sdProtoPicInput(item) { reads++; return { raw: item.id, payload: null, ask: '', page: null, key: item.id + look }; }
+function _sdPreviewDocHtml(html, raw) { return raw + look; }
+function _sdProtoPicLoaded() {}
+function _sdProtoPicCap() {}
+function _sdProtoPicSettle() { settles++; }
+H.picDoc = function (doc) { return doc; };
+var load = function () { var was = made; made = []; was.forEach(function (f) { if (f.parentNode) f.on.load(); }); return was.length; };
+var shown = function () { return ids.map(function (id) { return P.boxes[id].kids.map(function (f) { return f.srcdoc; }).join('+'); }).join(' '); };
+
+out = {};
+_sdProtoPicPump();
+out.first = [load(), shown(), P.loading];
+
+P.near.far = false;
+look = 'b'; _sdProtoPicFollow();
+look = 'c'; _sdProtoPicFollow();
+look = 'd'; _sdProtoPicFollow();
+out.before = [made.length, shown()];
+out.timers = run();
+out.loading = shown();
+P.full = 'q';
+out.after = [load(), shown(), P.loading, settles];
+P.full = null;
+
+// Coming near, the page left out is drawn.
+P.near.far = true; P.wait.push('far'); _sdProtoPicPump();
+out.near = [load(), shown()];
+
+// Changed again while loading: the half-loaded ones go, one new each.
+look = 'e'; _sdProtoPicFollow(); run();
+look = 'f'; _sdProtoPicFollow(); run();
+out.twice = shown();
+load();
+out.twiceAfter = [shown(), P.loading];
+
+// Changed and put back while loading: the old one is right again.
+look = 'g'; _sdProtoPicFollow(); run();
+look = 'f'; _sdProtoPicFollow(); run();
+out.back = [shown(), P.loading, P.wait.length];
+made = [];
+
+// Nothing changed; the view closed.
+_sdProtoPicFollow(); run();
+out.same = made.length;
+_sdProto.open = false; look = 'h'; reads = 0; timers = [];
+_sdProtoPicFollow();
+out.closed = [timers.length, reads, made.length];
+JS
+	);
+	if ($out === null) {
+		return;
+	}
+	pg_assert_same(array(3, 'pa qa fara', 0), $out['first'], 'the view opened');
+	pg_assert_same(array(0, 'pa qa fara'), $out['before'], 'nothing is drawn while the changes come');
+	pg_assert_same(1, $out['timers'], 'three quick changes, one drawing');
+	pg_assert_same('pd+pa qd+qa fara', $out['loading'], 'the new one loads under the old one, a page far from the view waits');
+	pg_assert_same(array(2, 'pd qd fara', 0, 1), $out['after'], 'loaded, it takes the old one\'s place; the page opened whole is measured again');
+	pg_assert_same(array(1, 'pd qd fard'), $out['near'], 'a page coming near is drawn then');
+	pg_assert_same('pf+pd qf+qd farf+fard', $out['twice'], 'a second change drops the one still loading');
+	pg_assert_same(array('pf qf farf', 0), $out['twiceAfter'], 'one picture a box, no place of the queue kept');
+	pg_assert_same(array('pf qf farf', 0, 0), $out['back'], 'put back before it loaded, the old one stays');
+	pg_assert_same(0, $out['same'], 'the same look draws nothing');
+	pg_assert_same(array(0, 0, 0), $out['closed'], 'no timer, no key read and no picture while the view is closed');
+}
+
+// Every way to change the look tells the pictures.
+function test_proto_hotspots_look_changes_tell_the_pictures()
+{
+	foreach (array('_sdThemeApply', 'applyCanvasTheme') as $name) {
+		pg_assert_contains('_sdProtoPicFollow();', proto_hotspots_test_designer_fn($name), $name . '()');
+	}
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("document.addEventListener('pg-design-theme-change', _sdProtoPicFollow);", $source, 'Settings › Theme and a version put back');
+	pg_assert_contains("_sdThemeFileHint();\n            _sdProtoPicFollow();", str_replace("\r\n", "\n", $source), 'the theme file');
+	pg_assert_contains('clearTimeout(P.follow);', proto_hotspots_test_designer_fn('_sdProtoPicReset'), 'a new drawing of the map makes them anyway');
+	pg_assert_contains('_sdProtoPicNextDrop(pic);', proto_hotspots_test_designer_fn('_sdProtoPicCap'), 'a picture taken away takes the one loading in its place along');
 }

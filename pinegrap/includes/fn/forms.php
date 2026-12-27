@@ -352,9 +352,12 @@ function pg_select_page_options($page_id = '', $page_type = '')
 {
     global $user;
     $folders_that_user_has_access_to = array();
+    $judged = array();
     // if user is a basic user, then get folders that user has access to
     if (isset($user['role']) && $user['role'] == 3) {
         $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+        // A draft is offered to who may edit the folder it is published to.
+        $judged = pg_page_draft_judged_folders();
     }
     // A posted value can be anything; only a whole id is kept.
     $keep_id = is_scalar($page_id) ? (int) $page_id : 0;
@@ -363,7 +366,7 @@ function pg_select_page_options($page_id = '', $page_type = '')
     $options = array();
     foreach (pg_select_page_rows($page_type) as $page) {
         // if user has access to folder that page is in, then output option
-        if (check_folder_access_in_array($page['folder_id'], $folders_that_user_has_access_to) != true) {
+        if (check_folder_access_in_array($judged[(int) $page['id']] ?? $page['folder_id'], $folders_that_user_has_access_to) != true) {
             continue;
         }
         $kept = ((int) $page['id'] === $keep_id);
@@ -442,7 +445,7 @@ function select_custom_form($page_id = '', $user = '')
     $forms = pg_submitted_form_list_custom_forms(function ($row) use ($page_id, $user) {
         return !$user
             || ((string) $row['page_id'] === (string) $page_id)
-            || (check_edit_access($row['folder_id']) == true);
+            || (check_edit_access($row['judged_folder']) == true);
     });
 
     $output = '';
@@ -918,11 +921,11 @@ function get_product_group_options($product_group_id = 0, $parent_product_group_
                 } else {
                     $selected = '';
                 }
-                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h($child_product_group['name']) . $disabled . '</option>';
+                $output .= '<option value="' . $child_product_group['id'] . '"' . $selected . '>' . $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled . '</option>';
                 // Otherwise the format is array, so prepare output for that format.
             } else {
                 $output[] = array(
-                    'label' => $indentation . h($child_product_group['name']) . $disabled,
+                    'label' => $indentation . h(pg_tr_data_text($child_product_group['name'])) . $disabled,
                     'value' => $child_product_group['id']
                 );
             }
@@ -1445,7 +1448,8 @@ function get_forgot_password_screen()
     } else {
         // A site built in the visual page editor keeps this form on the page
         // that carries the forgot password widget. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('forgot password') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('forgot password');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -1476,7 +1480,8 @@ function get_login_screen()
         // that carries the login widget, so the control panel sends its
         // visitors there too, and after the sign-in they come back to the
         // screen they asked for. See pg_sw_screen_page_url().
-        $designed_url = function_exists('pg_sw_screen_page_url') ? pg_sw_screen_page_url('login') : '';
+        pg_widget_load('account');
+        $designed_url = pg_sw_screen_page_url('login');
         if ($designed_url !== '') {
             header('Location: ' . URL_SCHEME . HOSTNAME . $designed_url);
             exit();
@@ -5313,6 +5318,8 @@ function validate_order_item_for_arrival_date($order_item_id)
 }
 function get_update_currency_form()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     // On a site with markets the visitor changes their country instead: the
     // market holding it decides the currency.
     if (pg_markets_on()) {
@@ -5357,7 +5364,7 @@ function get_update_currency_form()
         // prepare option for currency
         $output_currency_options .= '<option value="' . $currency['id'] . '"' . $selected . '>' . h(pg_currency_label($currency['name'])) . ' (' . h($currency['code']) . ')</option>';
     }
-    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px">
+    return '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/update_currency.php" method="post" class="currency" style="text-align: right; margin-top: 15px; margin-bottom: 15px"' . pg_form_values_mark('cart') . '>
 
             ' . get_token_field() . '
 

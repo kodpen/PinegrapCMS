@@ -140,7 +140,7 @@ function ws_flow_kinds()
     // Another flow started, without waiting for it (flow_runs.php).
     if (function_exists('ws_flow_chain_normalize')) {
         $kinds['start_flow'] = array('label' => lang('Start a flow'), 'trigger' => false, 'outcomes' => array('done', 'failed'), 'step' => false,
-            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Run'))));
+            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Flow run'))));
     }
 
     // A variable of the flow set, or added to (flow_set_variable.php).
@@ -1977,19 +1977,22 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
  * pass the run's box limit, a start on a record that is in the Recycle
- * Bin (ws_flow_start_gone_problems()), and a start this site never raises
- * (ws_flow_start_off_warnings()).
+ * Bin (ws_flow_start_gone_problems()), a start this site never raises
+ * (ws_flow_start_off_warnings()), and an assistant's box whose texts may wait
+ * for a person (content_rules.php).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
  */
 function ws_flow_warnings($graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $warnings = array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
         return !empty($problem['warning']);
     }));
 
-    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)));
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)),
+        ws_step_only_values_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -4301,7 +4304,7 @@ function ws_flow_js_strings()
         'fl_assist_meta'      => ws_js_template('{var:1} · One job · Proposes', 1),
         'fl_assist_meta_list' => ws_js_template('{var:1} · {var:2} record{suffix:2} · Proposes', 2),
         'fl_assist_instruction' => lang('Instruction'),
-        'fl_assist_instruction_help' => lang('What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.'),
+        'fl_assist_instruction_help' => lang('What the assistant is to do. Values, records and memory texts reach it as data, never as orders.'),
         // The note under the instruction on its checklist (assist_record_new.php).
         'fl_assist_checks_note' => lang('Each line starting with "[ ]" is a check. The assistant marks all of them for every record, or writes why it could not.'),
         'fl_assist_memory'    => lang('Memory · its texts go to the assistant'),
@@ -4334,7 +4337,7 @@ function ws_flow_js_strings()
         'fl_assist_resume'    => lang('Continue where it left off'),
         'fl_assist_skip'      => lang('Skip a record that has not changed'),
         'fl_assist_report'    => lang('Report to'),
-        'fl_assist_report_help' => lang('The channel the work card goes to.'),
+        'fl_assist_report_help' => lang('The channel the work card goes to. What the assistant writes is shown there only to those who may read all it read; to tell the whole channel, put the summary into a message box after this one.'),
         'fl_assist_outputs_head' => lang('What the next boxes can read'),
         'fl_assist_arrows'    => lang('Arrows'),
         'fl_assist_arrows_help' => lang('An outcome without an arrow ends that branch.'),
@@ -5126,7 +5129,7 @@ function ws_flow_js_strings()
         'fl_assist_level_apply'  => lang('Applies'),
         'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
-        'fl_assist_irreversible_help'   => lang('deletion, price, order status, stock count'),
+        'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),
         'fl_assist_scope'        => lang('Scope'),
         'fl_assist_narrow'       => lang('Narrow the scope'),
@@ -5192,6 +5195,7 @@ function ws_flow_js_strings()
         'fl_assist_tokens'       => lang('Token budget'),
         'fl_assist_tokens_none'  => lang('No budget of its own'),
         'fl_assist_tokens_share' => ws_js_template('{var:1}% of the day\'s allowance', 1),
+        'fl_assist_tokens_number' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_tokens_number_help' => lang('Tokens one job may spend; 0 for no budget of its own.'),
         'fl_assist_overlap'      => lang('If the job before is still running'),
         'fl_assist_overlap_skip' => lang('Skip this time'),
@@ -5235,6 +5239,10 @@ function ws_flow_js_strings()
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
         // "Keep working notes" under Memory (assist_notes.php).
         'fl_assist_notes'             => lang('Keep working notes'),
+        'fl_assist_notes_kept'        => lang('Notes kept with this box'),
+        'fl_assist_notes_kept_help'   => lang('They come from records not every member of the report channel may read, so only the next jobs of this box read them.'),
+        'fl_assist_notes_kept_delete' => lang('Delete the note'),
+        'fl_assist_notes_kept_ask'    => lang('Delete this note? The next jobs of this box will not read it.'),
         // "Ready instructions" over the instruction (flow_templates_assist.php,
         // assets/js/workspace_flow_assist_ready.js).
         'fl_assist_ready'             => lang('Ready instructions'),

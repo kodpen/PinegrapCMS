@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+pg_widget_load('account');
 
 // A GET draws the built-in form. The reset link of a visitor the country
 // restriction keeps to the panel opens here (see forgot_password.php), and so

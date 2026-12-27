@@ -704,7 +704,7 @@ function ws_api_search($params)
                 continue;
             }
 
-            if ($claude && ($item['type'] === 'note')) {
+            if ((ws_api_asked_key() !== '') && ($item['type'] === 'note')) {
                 $note = ws_note_for($viewer, $item['id'], 'view');
 
                 if (!$note || !ws_api_note_reachable($viewer, $note)) {
@@ -716,7 +716,8 @@ function ws_api_search($params)
         }
     }
 
-    api_ok_list($out, count($out));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok_list(ws_contact_values_api_hits($viewer, $out), count($out));
 }
 
 /* ---------------------------------------------------------------------------

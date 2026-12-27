@@ -94,6 +94,7 @@ function pg_booking_link_code_valid($code, $member, $key)
  */
 function pg_booking_link_bookable($member)
 {
+    pg_widget_load('booking');
     return is_array($member)
         && !empty($member['enabled'])
         && !empty($member['user_id'])
@@ -189,6 +190,7 @@ function pg_booking_link_url($member)
  */
 function pg_booking_link_services($services, $member)
 {
+    pg_widget_load('booking');
     $own = pg_booking_service_ids(isset($member['service_ids']) ? $member['service_ids'] : '');
     $offered = array();
 
@@ -234,6 +236,7 @@ function pg_booking_link_service($services, $member, $service_id)
  */
 function pg_booking_link_times($service, $member, $day, $busy, $now, $policy)
 {
+    pg_widget_load('booking');
     $starts = array();
 
     foreach (pg_booking_day_times($service, array($member), $day, $busy, $now, $policy) as $time) {
@@ -254,6 +257,7 @@ function pg_booking_link_times($service, $member, $day, $busy, $now, $policy)
  */
 function pg_booking_link_busy($member, $from, $until, $now)
 {
+    pg_widget_load('booking');
     return pg_booking_busy_between(array($member), $from, $until, $now);
 }
 
@@ -492,6 +496,7 @@ function pg_booking_link_meeting_url_row($url)
  */
 function pg_booking_link_days($service, $member, $month, $busy, $now, $policy)
 {
+    pg_widget_load('booking');
     return pg_booking_month_days($service, array($member), $month, $busy, $now, $policy);
 }
 
@@ -572,6 +577,8 @@ function pg_booking_link_resent($done, $member)
  */
 function pg_booking_link_answer_text($answer)
 {
+    pg_widget_load('booking');
+
     if ($answer === 'ok') {
         return '';
     }
@@ -597,6 +604,7 @@ function pg_booking_link_answer_text($answer)
  */
 function pg_booking_link_details($post)
 {
+    pg_widget_load('booking');
     $post = is_array($post) ? $post : array();
     $input = array('consent' => !empty($post['consent']));
 

@@ -43,6 +43,7 @@ function workspace_tasks_read_together_run($scenario, $more = array())
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 $sqlite = class_exists('Pdo\Sqlite') ? 'Pdo\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

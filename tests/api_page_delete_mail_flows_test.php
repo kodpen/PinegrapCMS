@@ -57,6 +57,7 @@ $source = file_get_contents($pg_dir . '/includes/api/resources/pages.php');
 $at = strpos($source, 'function api_page_mail_flows(');
 $source = str_replace("require_once(\$directory . '/view_folder_and_files_f.php');", '', substr($source, $at, strpos($source, '// What api_page_present() returns, declared') - $at));
 if (!function_exists('api_page_name')) { function api_page_name($page) { return $page['page_name']; } }
+if (!function_exists('pg_page_judged_folder')) { function pg_page_judged_folder($page, $folder) { return (int) $folder; } }
 if (!function_exists('api_page_system_types')) { function api_page_system_types() { return array(); } }
 eval($source);
 api_pages_delete(

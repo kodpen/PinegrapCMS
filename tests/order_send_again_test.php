@@ -123,6 +123,8 @@ function test_order_send_again_needs_a_reason()
 function test_order_send_again_makes_one_order_at_no_price()
 {
 	$out = order_send_again_test_run();
+	pg_assert_same(array(array(), 'checked', 0, false, array(array('product_id' => 8, 'quantity' => 1)), array('lock', 'unlock')), array($out['checked']['errors'], $out['checked']['code'], $out['checked']['order_id'], $out['checked']['mailed'], $out['checked']['lines'], $out['checked']['did']), 'a check alone writes, mails and logs nothing');
+	pg_assert_same(array('', 'busy', 'refused', 'failed'), array($out['made']['code'], $out['busy']['code'], $out['marketplace']['code'], $out['not_written']['code']));
 	pg_assert_same(50, $out['made']['order_id']);
 	pg_assert_true($out['made']['mailed']);
 	pg_assert_same(array('write', 'resend_broken', array(array('item' => 7, 'product_id' => 8, 'product_name' => 'CUP', 'quantity' => 1, 'pieces' => null, 'price' => 0, 'tax_total' => 0, 'rate' => 20)), array()), $out['made']['did'][1]);

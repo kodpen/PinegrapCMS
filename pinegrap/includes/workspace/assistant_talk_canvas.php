@@ -781,13 +781,35 @@ function ws_talk_canvas_no_drawing($row, $words)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 
-    if (!ws_canvas_ai_drawing_named($words) || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
+    // The site's content rules may ask for one where the request does not.
+    $rules = !ws_canvas_ai_drawing_named($words) && ws_canvas_ai_drawing_by_rules($words);
+
+    if ((!$rules && !ws_canvas_ai_drawing_named($words)) || !in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
         return array();
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
-    return ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed());
+    return ws_canvas_ai_drawing_closed_told($words, ws_canvas_ai_drawing_closed(), $rules);
+}
+
+/**
+ * Whether the site's content rules name 3D drawings for what a request is
+ * about: a post, a cover or a picture. The text is read only for such words.
+ *
+ * @param string        $words the request's
+ * @param callable|null $read  the rules' text, for a test
+ * @return bool
+ */
+function ws_canvas_ai_drawing_by_rules($words, $read = null)
+{
+    if (preg_match('/blog|makale|yaz[ıi]|haber|kapa[kğ]|g[öo]rsel|res[i]?m|foto|\b(?:post|article|cover|picture|image|photo)/iu', (string) $words) !== 1) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+
+    return ws_canvas_ai_drawing_named($read ? $read() : pg_config_text('ws_content_rules'));
 }
 
 /**

@@ -60,13 +60,13 @@ function test_api_forms_manager_role_up_reaches_every_form()
 function test_api_forms_folder_filter_keeps_the_forms_in_the_folders_given()
 {
 	pg_assert_same(
-		"forms.page_id IN (SELECT page_id FROM page WHERE page_folder IN (4,12))",
+		"forms.page_id IN (SELECT page.page_id FROM page WHERE (page.page_folder IN (4, 12)))",
 		api_form_folder_filter(array('12', '4'), 'forms.page_id'),
 		'ids as the folder query returns them, in order'
 	);
 
 	pg_assert_same(
-		"form_fields.page_id IN (SELECT page_id FROM page WHERE page_folder IN (7))",
+		"form_fields.page_id IN (SELECT page.page_id FROM page WHERE (page.page_folder IN (7)))",
 		api_form_folder_filter(array(7, '7', 0, -3, 'x'), 'form_fields.page_id'),
 		'a repeated id once, nothing that is not a folder id'
 	);

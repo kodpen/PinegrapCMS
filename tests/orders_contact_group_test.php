@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 function test_orders_contact_group_is_found_by_its_stored_id()
 {
 	pg_assert_same(7, pg_audience_orders_group_choice(7, true, 0), 'renamed: no group is named Orders any more');
@@ -97,7 +99,7 @@ function test_orders_contact_group_is_found_by_either_name()
 function test_orders_contact_group_has_one_door()
 {
 	foreach (array('express_order.php', 'billing_information.php', 'submit_order.php') as $file) {
-		$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/' . $file);
+		$source = pg_test_checkout_source($file);
 		pg_assert_same(1, substr_count($source, 'pg_audience_door_join($contact_id, pg_audience_orders_group_id());'), $file);
 		pg_assert_false(strpos($source, 'contact_groups') !== false, $file . ' reads no contact group itself');
 	}

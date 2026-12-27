@@ -669,6 +669,17 @@ $page_cache_ttl = null;
 
 if (function_exists('pg_page_cache_ttl')) {
     $page_cache_ttl = pg_page_cache_ttl();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+    // Stored in config_text, so there is nothing to turn before that table is.
+    $speed_forms_field = pg_schema_has('config_text') ? '
+                                        <div class="col-12">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" value="1"' . (pg_page_cache_forms_chosen() ? ' checked="checked"' : '') . ' id="page_cache_forms" name="page_cache_forms" aria-describedby="page_cache_forms_help"/>
+                                                <label class="pg-text-2" for="page_cache_forms">' . lang('Keep Pages with a Form') . '</label>
+                                            </div>
+                                            <div class="form-text" id="page_cache_forms_help">' . lang('While the page cache is on, pages with a contact, newsletter or comment form or an Add to Cart button are kept too; the form gets its security token when a visitor starts to use it. Turn this off if a script of your own reads the token out of a form.') . '</div>
+                                        </div>' : '';
 
     $speed_cache_fields = '
                                         <div class="col-12">
@@ -676,7 +687,7 @@ if (function_exists('pg_page_cache_ttl')) {
                                                 <input type="checkbox" class="pg-switch" value="1"' . (($page_cache_ttl > 0) ? ' checked="checked"' : '') . ' id="page_cache" name="page_cache" aria-describedby="page_cache_help"/>
                                                 <label class="pg-text-2" for="page_cache">' . lang('Enable Page Cache') . '</label>
                                             </div>
-                                            <div class="form-text" id="page_cache_help">' . lang('A page that looks the same for every visitor who is not signed in is kept on this server and sent from there, and goes out with standard cache headers, so a CDN or reverse proxy in front of the site (Cloudflare, Varnish, nginx) may keep it too. Pages with a form, a cart or member content, private pages, pages that run PHP, pages for a visitor with a cart or a sign-in, and error pages are never kept. Off on a site whose mobile view is switched on. A visit answered from a kept page is counted by a small request the browser sends.') . ' ' . lang('A form in a part that several pages share, such as a newsletter form in the footer, counts as a form on each of those pages, so none of them is kept.') . '</div>
+                                            <div class="form-text" id="page_cache_help">' . lang('A page that looks the same for every visitor who is not signed in is kept on this server and sent from there, and goes out with standard cache headers, so a CDN or reverse proxy in front of the site (Cloudflare, Varnish, nginx) may keep it too. The cart, the checkout, sign-in and member pages, private pages, pages that run PHP, pages for a visitor with a cart or a sign-in, and error pages are never kept. Off on a site whose mobile view is switched on. A visit answered from a kept page is counted by a small request the browser sends.') . '</div>
                                         </div>
                                         <div class="pg-f-xs">
                                             <label for="page_cache_ttl" class="form-label">' . lang('Page Lifetime') . '</label>
@@ -685,7 +696,7 @@ if (function_exists('pg_page_cache_ttl')) {
                                                 <input type="text" name="page_cache_ttl" id="page_cache_ttl" maxlength="4" inputmode="numeric" class="form-ghost text-end" value="' . h(($page_cache_ttl > 0) ? $page_cache_ttl : PG_PAGE_CACHE_TTL_DEFAULT) . '" />
                                             </label>
                                             <div class="form-text">' . lang(array('string' => 'A change to a page reaches visitors within this time. {var:1} to {var:2}.', 'vars' => array(PG_PAGE_CACHE_TTL_MIN, PG_PAGE_CACHE_TTL_MAX))) . '</div>
-                                        </div>';
+                                        </div>' . $speed_forms_field;
 }
 
 $speed_prefetch_on = !empty($row['speculation_prefetch']);

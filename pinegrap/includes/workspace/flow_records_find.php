@@ -665,7 +665,7 @@ function ws_step_records_find_source($viewer, $kind, $page_id, $now)
             // (pg_folder_edit_access()).
             $from = 'forms AS f INNER JOIN page AS p ON p.page_id = f.page_id';
             $folders = ((int) $viewer['role'] < 3) ? null : array_map('intval', get_folders_that_user_has_access_to((int) $viewer['id']));
-            $reach = (($folders === null) ? '1 = 1' : ($folders ? 'p.page_folder IN (' . implode(',', $folders) . ')' : '0 = 1'))
+            $reach = (($folders === null) ? '1 = 1' : 'f.page_id IN (SELECT page.page_id FROM page WHERE ' . pg_page_judged_folder_sql($folders) . ')')
                 . (((int) $page_id > 0) ? " AND f.page_id = '" . (int) $page_id . "'" : '');
             break;
 

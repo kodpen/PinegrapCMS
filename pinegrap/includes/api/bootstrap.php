@@ -386,6 +386,14 @@ function api_run() {
 	// (includes/workspace/api_assist_jobs.php).
 	api_job_scope($route, $params);
 
+	// A write of Claude's needs the right of the person who asked as well
+	// (includes/workspace/api_claude.php).
+	if (function_exists('ws_api_claude_asker_stop')) {
+
+		ws_api_claude_asker_stop($route, $params);
+
+	}
+
 	call_user_func($route['handler'], $params);
 
 	// A handler answers through api_send() and never returns. Reaching this line

@@ -44,10 +44,10 @@ function test_workspace_change_erp_invoice_is_a_persons_press()
 	$types = pg_test_ws_change_types();
 	$kind = $types['erp_invoice'];
 
-	pg_assert_same(array('create', 'issue', 'edocument', 'email'), $kind['actions']);
+	pg_assert_same(array('create', 'issue', 'edocument', 'email', 'payment'), $kind['actions']);
 
-	foreach (array('issue', 'edocument', 'email') as $action) {
-		pg_assert_true(ws_change_document_is('erp_invoice', $action), $action . ' has no way back');
+	foreach (array('issue', 'edocument', 'email', 'payment') as $action) {
+		pg_assert_true(ws_change_document_is('erp_invoice', $action), $action . ' is a person\'s press');
 		pg_assert_same(3, ws_change_tier('erp_invoice', $action, array(), $types), $action . ' is tier 3');
 	}
 
@@ -209,11 +209,11 @@ function test_workspace_change_erp_invoice_tells_the_truth_about_undoing()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
 	$lasting = array();
 
-	foreach (array('create', 'issue', 'edocument', 'email') as $action) {
+	foreach (array('create', 'issue', 'edocument', 'email', 'payment') as $action) {
 		$lasting[$action] = ws_change_no_way_back(array('record_type' => 'erp_invoice', 'action' => $action, 'fields' => '[]'), pg_test_ws_change_types());
 	}
 
-	pg_assert_same(array('create' => false, 'issue' => true, 'edocument' => true, 'email' => true), $lasting);
+	pg_assert_same(array('create' => false, 'issue' => true, 'edocument' => true, 'email' => true, 'payment' => false), $lasting);
 }
 
 // A press runs in a request that has not opened the invoice's screen.
@@ -242,4 +242,22 @@ function test_workspace_change_erp_invoice_sentences_are_translated()
 		$text = stripslashes(trim($text, "'"));
 		pg_assert_true(isset($known[$text]), $text);
 	}
+}
+
+function test_workspace_change_erp_invoice_email_names_no_stored_address()
+{
+	$ran = workspace_change_erp_invoice_test_run('$GLOBALS["invoice"]["status"] = "issued"; $out = array();
+		foreach (array("buyer.example.test", "", "buyer@example.test") as $email) { $GLOBALS["account"]["email"] = $email; $out[] = ws_erp_invoice_read(4, "email")["why"]; }
+		return $out;');
+
+	pg_assert_contains('cannot be used', $ran['out'][0], 'one that is no address');
+	pg_assert_same(false, strpos($ran['out'][0], 'buyer'), 'the stored one is not repeated');
+	pg_assert_same('No address.', $ran['out'][1]);
+	pg_assert_same('', $ran['out'][2]);
+}
+
+function test_workspace_change_erp_invoice_email_recipient_is_a_contact_value()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+	pg_assert_true(ws_contact_value_told('erp_invoice', 'to', array('a@example.test, b@example.test')));
 }

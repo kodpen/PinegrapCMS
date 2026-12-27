@@ -3798,7 +3798,9 @@ function pg_design_ai_agents($all = false, $viewer = null)
         }
 
         if ($set_up || $all) {
-            $out[$agent] = array('agent' => $agent, 'label' => $label, 'set_up' => $set_up, 'ready' => ($problem === ''), 'problem' => $problem);
+            // sees_screen: it is shown the frame "Watch my screen" may send,
+            // as in pg_assistant_panel_assistants().
+            $out[$agent] = array('agent' => $agent, 'sees_screen' => ($agent === 'ai'), 'label' => $label, 'set_up' => $set_up, 'ready' => ($problem === ''), 'problem' => $problem);
 
             if ($permission && !empty($permission['lacking'])) {
                 $out[$agent] += array(
@@ -4233,12 +4235,17 @@ function pg_design_ai_ask($user, $args, $line = null)
         return $fail($line['error']);
     }
 
+    // What the Studio showed, while "Watch my screen" was on.
+    $screen = is_string($args['screen_view'] ?? null) ? $args['screen_view'] : '';
+
     // Closed meanwhile, the words ask on their own as below.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
-    $joined = $joins ? ws_talk_added_join(pg_design_ai_tab_viewer($user), $joins, (int) $line['message_id'], $agent, $page_id, array('node' => $node_id)) : 0;
+    $joined = $joins ? ws_talk_added_join(pg_design_ai_tab_viewer($user), $joins, (int) $line['message_id'], $agent, $page_id, array('node' => $node_id, 'screen_view' => $screen)) : 0;
 
     if ($joined > 0) {
+        ws_talk_screen_picture_keep((int) $line['message_id'], (int) $user['id'], $args['screen_picture'] ?? null);
+
         return array('ok' => true, 'error' => '', 'request' => pg_design_ai_request_present(pg_design_ai_request($joined), (int) $user['id']), 'added' => (int) $line['message_id']);
     }
 
@@ -4253,6 +4260,10 @@ function pg_design_ai_ask($user, $args, $line = null)
     if ($id <= 0) {
         return $fail(lang('Sorry, we could not accept your request.'));
     }
+
+    // Kept before the work starts: the brief reads them.
+    ws_talk_screen_view_keep((int) $line['message_id'], (int) $user['id'], $screen);
+    ws_talk_screen_picture_keep((int) $line['message_id'], (int) $user['id'], $args['screen_picture'] ?? null);
 
     if ($continues > 0) {
         pg_design_ai_work_take_up($id, $continues, $mode);
@@ -6055,7 +6066,7 @@ function pg_design_ai_ws_action($viewer, $action, $id)
  * The editor's AI calls. Answers the array api.php sends back as JSON. A
  * new call is listed in pg_design_ai_call_ids() with the ids it takes.
  *
- * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_status | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
+ * @param string $sub     ai_tab_open | ai_state | ai_give | ai_ask | ai_attach_folder | ai_attach_check | ai_screen | ai_status | ai_short | ai_apply | ai_apply_page | ai_preview | ai_preview_page | ai_dismiss |
  *                        ai_cancel | ai_compress | ai_earlier | ai_new_conversation | ai_set | ai_set_apply | ai_set_revert | ai_check_tree | ai_check_save | ai_look_check
  * @param array  $request the decoded request body
  * @param array  $user
@@ -6146,7 +6157,14 @@ function pg_design_ai_panel($sub, $request, $user)
             return $given['ok'] ? array('status' => 'success', 'agents' => array_values(pg_design_ai_agents(false, $user))) : $error($given['error']);
 
         case 'ai_ask':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+            $sent = array('screen_view' => $request['screen_view'] ?? '', 'screen_picture' => $request['screen_picture'] ?? null);
+            $screen = ws_talk_screen_view_of_request($sent, 'studio');
+            ws_ai_screen_keep((int) $user['id']);
             $asked = pg_design_ai_ask($user, array(
+                'screen_view'    => $screen,
+                'screen_picture' => ws_talk_screen_picture_of_request($sent, 'studio', $screen),
                 'page_id'   => (int) ($request['page_id'] ?? 0),
                 'component_id' => (int) ($request['component_id'] ?? 0),
                 'node_id'   => (string) ($request['node_id'] ?? ''),
@@ -6200,6 +6218,14 @@ function pg_design_ai_panel($sub, $request, $user)
 
             return $taken['ok'] ? array('status' => 'success') : $error($taken['error']);
 
+        // While "Watch my screen" is on and a request waits: whether the
+        // assistant asks for the screen now, and the text that answers it.
+        case 'ai_screen':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
+            return array('status' => 'success', 'look_wanted' => ws_ai_screen_sync((int) $user['id'], array('look' => $request['look'] ?? null, 'look_picture' => $request['look_picture'] ?? null)));
+
         case 'ai_status':
             $state = pg_design_ai_status($user, (int) ($request['request_id'] ?? 0), !empty($request['look']));
 
@@ -6212,6 +6238,10 @@ function pg_design_ai_panel($sub, $request, $user)
             // The allowance is read again once a request has ended.
             return $state['request']['waiting'] ? array('status' => 'success', 'request' => $state['request'], 'added' => $added)
                 : array('status' => 'success', 'request' => $state['request'], 'added' => $added, 'usage' => pg_design_ai_usage());
+
+        // The short answer to a line written while the assistant works.
+        case 'ai_short':
+            return array('status' => 'success', 'short' => pg_design_ai_tab_short($user, (string) ($request['agent'] ?? ''), (int) ($request['line'] ?? 0)));
 
         case 'ai_console_result':
             $answered = pg_design_ai_console_answer($user, (int) ($request['request_id'] ?? 0), (string) ($request['call_id'] ?? ''),
@@ -6862,13 +6892,31 @@ function pg_design_ai_start($row, $asker)
     // The kinds of change told once load_tools brings propose_change.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
     $kinds = ws_ai_change_kinds_start($row, $asker, (string) $row['note_text'], (string) $row['note_text'], '');
+    // The frame of the screen the line was sent with, on the first turn.
+    $screen = function_exists('ws_ai_images_screen') ? ws_ai_images_screen($asker, array('id' => (int) ($row['message_id'] ?? 0))) : array('file' => null, 'line' => '');
+
+    if ($screen['line'] !== '') {
+        $before[] = $screen['line'];
+    }
+
+    $images = $screen['file'] ? array('images' => array(array('at' => 1, 'files' => array($screen['file'])))) : array();
+
+    // The site's own rules for what visitors read (content_rules.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules = ws_content_rules_start((string) $row['note_text']);
+
+    foreach ($rules as $line) {
+        $before[] = $line;
+    }
+
+    $rules = $rules ? array('content_rules_at' => -1) : array();
 
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
     if (pg_design_ai_is_site_request($row)) {
         $language = function_exists('ws_ai_request_language') ? ws_ai_request_language((string) $row['note_text']) : 'English';
 
-        return array('ok' => true, 'error' => '', 'state' => array(
+        return array('ok' => true, 'error' => '', 'state' => $images + array(
             'messages'   => array(
                 array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
                 array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_site_brief($page, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
@@ -6881,7 +6929,7 @@ function pg_design_ai_start($row, $asker)
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
-        ));
+        ) + $rules);
     }
 
     // A call that ran out of time is tried again with less of the page.
@@ -6891,7 +6939,7 @@ function pg_design_ai_start($row, $asker)
     $view = pg_design_ai_view($tree, $node, array('max_html' => $max));
     $language = function_exists('ws_ai_request_language') ? ws_ai_request_language((string) $row['note_text']) : 'English';
 
-    return array('ok' => true, 'error' => '', 'state' => array(
+    return array('ok' => true, 'error' => '', 'state' => $images + array(
         'messages'  => array(
             array('role' => 'system', 'content' => pg_design_ai_system_prompt($row, $asker, $page)),
             array('role' => 'user', 'content' => implode("\n", array_merge($before, array(pg_design_ai_brief($view, $node, (string) $row['note_text'], $language, pg_design_ai_asked_line($row, $asked_by, $page) . $drawing))))),
@@ -6906,7 +6954,7 @@ function pg_design_ai_start($row, $asker)
         'pages_read' => array((int) $page['page_id'] => 1),
         // Its CSS stands there whole.
         'css_read'   => array((int) $page['page_id'] => $view['css_hash']),
-    ));
+    ) + $rules);
 }
 
 /**
@@ -8944,6 +8992,8 @@ function pg_design_ai_editor_config($user)
         'attachMax'   => PG_DESIGN_AI_ATTACH_MAX,
         // The words of the talk's own cards (pg_assistant_cards.js).
         'cardWords'   => pg_design_ai_tab_card_words(),
+        // "Watch my screen": the panel column's own button, menu and words.
+        'watch'       => array('html' => pg_assistant_panel_watch_button(), 'words' => pg_assistant_panel_watch_words()),
         // The recipes the start's link lists (designer_ai_recipe.php).
         'recipes'     => pg_design_ai_recipes(),
         'text'        => array(
@@ -9069,6 +9119,7 @@ function pg_design_ai_editor_config($user)
             'stop'           => lang('Stop'),
             // A line written while the assistant works (assistant_talk_added.php).
             'hint_working'   => lang('The assistant is working. What you write is taken into the work.'),
+            'hint_waiting'   => lang('Your question waits. What you write is taken into it.'),
             'added_waiting'  => lang('Waiting for the next step'),
             'added_taken'    => lang('Taken into the work'),
             'go_on'          => lang('Go on'),

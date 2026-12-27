@@ -65,7 +65,7 @@ function workspace_flow_assist_card_test_change($id, $status, $can = true, $by =
 
 function workspace_flow_assist_card_test_reader($fields = array())
 {
-	return $fields + array('sees' => array('page' => true, 'form' => true), 'may_stop' => true, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => '');
+	return $fields + array('told' => true, 'sees' => array('page' => true, 'form' => true), 'may_stop' => true, 'run_url' => '', 'actor' => 'Ayşe', 'stopped_by' => '');
 }
 
 // Changes and their entries keyed as ws_assist_card_data() takes them.
@@ -165,7 +165,7 @@ function test_workspace_flow_assist_card_working()
 	pg_assert_contains('What is done stays. The records left wait for the next run.', $html);
 	pg_assert_contains('aria-valuenow="55"', $html);
 
-	$card = ws_assist_card_data(workspace_flow_assist_card_test_job(), $items, $changes, $entries, workspace_flow_assist_card_test_reader(array('may_stop' => false)), 2000);
+	$card = ws_assist_card_data(workspace_flow_assist_card_test_job(), $items, $changes, $entries, workspace_flow_assist_card_test_reader(array('told' => true, 'may_stop' => false)), 2000);
 	pg_assert_false($card['foot']['stop'], 'Stop only for who may edit the flow or cancel its run');
 	pg_assert_false(strpos(ws_assist_card_html($card), 'data-ws-assist="stop"') !== false);
 
@@ -223,7 +223,7 @@ function test_workspace_flow_assist_card_reader_decides_none()
 	list($changes, $entries) = workspace_flow_assist_card_test_changes(array(workspace_flow_assist_card_test_change(1, 'pending', false), workspace_flow_assist_card_test_change(2, 'pending', false)));
 	$job = workspace_flow_assist_card_test_job(array('status' => 'waiting', 'decide_until' => 9000));
 	$card = ws_assist_card_data($job, workspace_flow_assist_card_test_items(array(array('proposed'), array('proposed'))), $changes, $entries,
-		workspace_flow_assist_card_test_reader(array('sees' => array('page' => false), 'may_stop' => false)), 2000);
+		workspace_flow_assist_card_test_reader(array('told' => true, 'sees' => array('page' => false), 'may_stop' => false)), 2000);
 	$html = ws_assist_card_html($card);
 
 	pg_assert_same(array('diff'), $card['rows'][0]['buttons']);

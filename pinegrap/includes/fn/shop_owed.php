@@ -148,7 +148,8 @@ function pg_shop_owed_menu_row($target, $link_class)
 /**
  * Whether an API route may be called under orders:write while the shop is
  * off: what is done with an order the shop already has. Creating an order
- * and the cart quotes sell, so they are not here. Pure.
+ * (an exchange order too) and the cart quotes sell, so they are not here.
+ * Goods sent again are owed. Pure.
  *
  * @param string $route_id a route's id (api_schema())
  * @return bool
@@ -156,8 +157,8 @@ function pg_shop_owed_menu_row($target, $link_class)
 function pg_shop_owed_writes($route_id)
 {
     return in_array((string) $route_id, array(
-        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
-        'orders.labels.create', 'orders.labels.cancel', 'orders.returns.create', 'returns.update', 'withdrawals.create', 'withdrawals.update', 'orders.proofs.send', 'orders.proofs.approve',
+        'orders.update', 'orders.answers.update', 'orders.ship', 'orders.reservations.move', 'orders.reservations.reduce', 'orders.payment.record', 'orders.payment.undo', 'orders.refund.record',
+        'orders.labels.create', 'orders.labels.cancel', 'orders.returns.create', 'orders.send_again', 'returns.update', 'withdrawals.create', 'withdrawals.update', 'orders.proofs.send', 'orders.proofs.approve',
     ), true);
 }
 

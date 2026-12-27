@@ -147,7 +147,17 @@ function ws_agent_test_run($agent, $now)
             continue;
         }
 
-        return ws_agent_test_finish($agent, $settled, $now) ? null : $settled;
+        if (ws_agent_test_finish($agent, $settled, $now)) {
+            return null;
+        }
+
+        // The next request was sent by the settling: only the call that wrote
+        // it knocks.
+        if (($settled !== $run) && ($settled['over'] === '')) {
+            ws_agent_test_knock($agent, $settled);
+        }
+
+        return $settled;
     }
 
     return null;

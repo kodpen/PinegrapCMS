@@ -23,7 +23,7 @@ module: bundle_part_forms
 - View Order, both prints, the receipts, the customer's order pages, the Pack screen, the order export, returns, the files of an order and the personal data export show a part's answers under its name. The API gives `part` (id and name) on an answer.
 - `pg_order_line_product_form_fields()` and `pg_check_in_with_names()` read a line's own answers and leave the parts' out. Correcting an answer (View Order, the API) works on the line's own form only.
 - A renewal, an exchange and "Send again" copy the column. Erasing a person goes by the order and takes all.
-- `pg_order_parts_unasked_html()` is the line on View Order: paid or not, unshipped, under 90 days, a required part form with no answer.
+- `pg_order_parts_unasked_html()` is the line on View Order: paid or not, unshipped, under 90 days, a required part form with no answer, and a line's own required fields that are empty (`pg_order_lines_unasked()`, [[product-form-asked-before-payment]]).
 
 ## What must a new page that asks them use?
 - `pg_bundle_order_part_forms()` and `pg_bundle_line_forms()` for draw and save, and the part last to `pg_pfu_cart_reset()` / `pg_pfu_reset_where()`, or the line's own answers go with it. A save that reads posted names asks `pg_bundle_posted_part_form()` and gives its `each` to `pg_pfu_unit_in_line()`.

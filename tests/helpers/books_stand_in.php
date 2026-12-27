@@ -6,7 +6,8 @@
  * what the accounting sync sends for orders without the ERP module, with the
  * money on each account and the tax on each side. Records are made, paid,
  * voided and deleted; a repeated key is answered with the first answer, made
- * or voided since; an answer can be lost on the way.
+ * or voided since, until the keys are forgotten; an answer can be lost on the
+ * way, and a reading can be refused. Xero's lists are filtered by one field.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,10 +24,14 @@ class books_stand_in
 	// id => type, total, tax, lines (rate or code => net), account, live
 	public $records = array();
 	public $calls = array();
+	public $lists = array();
 
 	// The answer to the nth next write of this kind is lost on the way.
 	public $lost = '';
 	public $lost_after = 0;
+
+	// The status the next reading is refused with, -1 for no answer.
+	public $read_refused = 0;
 
 	private $answers = array();
 	private $last_id = 100;
@@ -34,6 +39,12 @@ class books_stand_in
 	private function answer(array $data, $status = 200)
 	{
 		return array('ok' => $status < 300, 'status' => $status, 'data' => $data, 'body' => '', 'error' => ($status < 300) ? '' : 'refused', 'headers' => array());
+	}
+
+	/** The service keeps a key for minutes only. */
+	public function forget()
+	{
+		$this->answers = array();
 	}
 
 	/** The money on an account, as its records leave it. */
@@ -88,11 +99,36 @@ class books_stand_in
 
 	private function read(array $path, array $query)
 	{
-		if ($path[0] === 'CreditNotes') {
+		if ($this->read_refused !== 0) {
+			$status = max(0, $this->read_refused);
+			$this->read_refused = 0;
+
+			return array('ok' => false, 'error' => 'refused') + $this->answer(array('Message' => 'not now'), $status);
+		}
+
+		if (isset($path[1]) && (($path[0] === 'CreditNotes') || ($path[0] === 'Invoices'))) {
 			$payments = array_filter($this->records, function ($record) use ($path) { return $record['live'] && ($record['of'] === $path[1]); });
 
-			return $this->answer(array('CreditNotes' => array(array('Status' => $this->records[$path[1]]['live'] ? 'PAID' : 'VOIDED',
-				'Payments' => array_map(function ($id) { return array('PaymentID' => $id); }, array_keys($payments))))));
+			return $this->answer(array($path[0] => array(array('Status' => $this->records[$path[1]]['live'] ? 'PAID' : 'VOIDED',
+				'Payments' => array_map(function ($id, $record) { return array('PaymentID' => $id, 'Amount' => $record['total'] / 100, 'Reference' => $record['fields']['Reference'] ?? ''); },
+					array_keys($payments), $payments)))));
+		}
+
+		if (isset($query['where']) && (preg_match('/^(\w+)=="([^"]*)"$/', $query['where'], $asked) === 1)) {
+			$this->lists[] = $path[0] . ' ' . $asked[1];
+
+			$ids = array('Invoices' => 'InvoiceID', 'CreditNotes' => 'CreditNoteID', 'Contacts' => 'ContactID', 'Items' => 'ItemID');
+			$found = array();
+
+			foreach ($this->records as $id => $record) {
+				if ((($record['list'] ?? '') === $path[0]) && (($record['fields'][$asked[1]] ?? null) === $asked[2])
+					&& (empty($record['fields']['typed']) || (($query['createdByMyApp'] ?? '') !== 'true'))) {
+					$found[] = array($ids[$path[0]] => $id, $asked[1] => $asked[2], 'Name' => $record['fields']['Name'] ?? '',
+						'Status' => $record['live'] ? 'AUTHORISED' : 'VOIDED', 'Total' => $record['total'] / 100);
+				}
+			}
+
+			return $this->answer(array($path[0] => $found));
 		}
 
 		if ($path[0] === 'refundreceipt') {
@@ -101,6 +137,19 @@ class books_stand_in
 		}
 
 		return $this->answer(isset($query['query']) ? array('QueryResponse' => array()) : array($path[0] => array()));
+	}
+
+	/** An invoice somebody typed into the books by hand. */
+	public function typed(array $fields, $total, $by_hand = true)
+	{
+		return $this->keep(array('type' => 'typed', 'list' => 'Invoices', 'side' => 0, 'total' => $total, 'text' => '', 'fields' => $fields + array('typed' => $by_hand)));
+	}
+
+	/** A document voided or deleted in the books by hand: the last one made of this kind. */
+	public function undone($type)
+	{
+		$ids = array_keys(array_filter($this->records, function ($record) use ($type) { return $record['type'] === $type; }));
+		$this->records[end($ids)]['live'] = false;
 	}
 
 	private function keep(array $record)
@@ -129,22 +178,30 @@ class books_stand_in
 		$body = $body[$path[0]][0];
 
 		if (($path[0] === 'Contacts') || ($path[0] === 'Items')) {
-			return $this->answer(array($path[0] => array(array((($path[0] === 'Items') ? 'ItemID' : 'ContactID') => $this->keep(array('type' => 'other', 'side' => 0, 'total' => 0))))));
+			return $this->answer(array($path[0] => array(array((($path[0] === 'Items') ? 'ItemID' : 'ContactID') => $this->keep(array('type' => 'other', 'list' => $path[0], 'fields' => $body, 'side' => 0, 'total' => 0))))));
 		}
 
 		if ($path[0] === 'Payments') {
 			$of = $body['Invoice']['InvoiceID'] ?? $body['CreditNote']['CreditNoteID'];
 			$amount = (int) round($body['Amount'] * 100);
 
-			if (!$this->records[$of]['live'] || ($amount > $this->records[$of]['total'])) {
+			$paid = array_sum(array_map(function ($other) use ($of) { return ($other['live'] && ($other['of'] === $of)) ? $other['total'] : 0; }, $this->records));
+
+			if (!$this->records[$of]['live'] || ($amount > $this->records[$of]['total'] - $paid)) {
 				return $this->answer(array('Message' => 'cannot be paid'), 400);
 			}
 
-			return $this->answer(array('Payments' => array(array('PaymentID' => $this->keep(array('type' => 'Payment', 'of' => $of, 'account' => $body['Account']['AccountID'],
+			return $this->answer(array('Payments' => array(array('PaymentID' => $this->keep(array('type' => 'Payment', 'fields' => $body, 'of' => $of, 'account' => $body['Account']['AccountID'],
 				'side' => isset($body['Invoice']) ? 1 : -1, 'total' => $amount))))));
 		}
 
-		$record = array('type' => $path[0], 'total' => 0, 'tax' => 0, 'side' => ($path[0] === 'Invoices') ? 1 : -1, 'lines' => array());
+		foreach (isset($body['InvoiceNumber']) ? $this->records : array() as $other) {
+			if (($other['fields']['InvoiceNumber'] ?? '') === $body['InvoiceNumber']) {
+				return $this->answer(array('Message' => 'Invoice # must be unique.'), 400);
+			}
+		}
+
+		$record = array('type' => $path[0], 'list' => $path[0], 'fields' => $body, 'total' => 0, 'tax' => 0, 'side' => ($path[0] === 'Invoices') ? 1 : -1, 'lines' => array());
 
 		foreach ($body['LineItems'] as $line) {
 			$tax = (int) round($line['TaxAmount'] * 100);

@@ -96,7 +96,7 @@ function test_maintenance_entrance_screens_mail_bodies_keep_page()
 // that visitor may see the site's pages.
 function test_maintenance_entrance_screens_logout_redirect_asks_gate()
 {
-	pg_assert_contains("(function_exists('pg_sw_page_type_widget_url') && !pg_page_type_screen_kept_to_panel())",
+	pg_assert_contains("!pg_page_type_screen_kept_to_panel()",
 		(string) pg_test_read_source(PG_FUNCTIONS_DIR . '/logout.php'));
 }
 

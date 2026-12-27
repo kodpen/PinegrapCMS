@@ -24,6 +24,7 @@ description: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds
 ## What does FJ5 build?
 - The area `page_design` beside `page_text` and `page_new`. ask_page_design and the design tools write a proposal as AW3b builds it, stored under the work card; "Applies" applies it at once by the page's own right; a live page (make, read, edit) the same way.
 - A design is never changed on the published page before its proposal is applied.
+- Cut in three, FJ5a to FJ5c: `flow-job-same-abilities-page-design.md`.
 
 ## What does FJ6 build?
 - write_document (a made thing, a file in the folder), draft_post under `records`, propose_task and add_task_note under `workspace`, propose_scheduled_action as a proposal a person always decides, propose_bulk_change counted row by row against the box's change limit.
@@ -33,7 +34,7 @@ description: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds
 - The job's token reaches the same through the Site API and MCP, by the box's areas and at the moment of the call; Claude's brief lists what this job may make. The routes are named in `ws_assistant_claude_routes()`.
 
 ## What does FJ8 build?
-- The ready flows of `workspace/workspace-flows-assist-ready.md` that write a post or add a product get the area and one sentence in their instruction; Pinegrap AI's catalogue of the box names what a job can make.
+- The ready flows of `workspace/workspace-flows-assist-ready.md` that write a post get the area and one sentence in their instruction; Pinegrap AI's catalogue of the box names what a job can make.
 - Trial on a sandbox with the stand-ins: a daily flow that writes a post with a cover picture, and one that adds a product with two pictures and a 3D drawing.
 
 ## What is open?

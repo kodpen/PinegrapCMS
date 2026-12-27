@@ -1662,10 +1662,10 @@ function pg_label_settings_rows()
 
         // The service's switch heads its fields, drawn whatever it says.
         $html .= '
-                    <div class="col-12">
+                    <div class="col-12" id="' . h($enabled_id) . '_cell">
                         <input type="hidden" name="' . h(pg_label_input_name($key, 'present')) . '" value="1"/>
                         <div class="d-flex align-items-center gap-5">
-                            <input type="checkbox" class="pg-switch" value="1"' . ($settings['enabled'] ? ' checked="checked"' : '') . ' id="' . h($enabled_id) . '" name="' . h($enabled_id) . '"' . ($carriers ? ' aria-describedby="' . h($enabled_id) . '_help"' : '') . '/>
+                            <input type="checkbox" class="pg-switch" value="1"' . ($settings['enabled'] ? ' checked="checked"' : '') . ' id="' . h($enabled_id) . '" name="' . h($enabled_id) . '" data-pg-feedback-in="' . h($enabled_id) . '_cell"' . ($carriers ? ' aria-describedby="' . h($enabled_id) . '_help"' : '') . '/>
                             <label class="pg-group-label mb-0" for="' . h($enabled_id) . '">' . h($definition['label']) . '</label>
                         </div>' . ($carriers ? '
                         <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="' . h($enabled_id) . '_help">' . h(implode(', ', $carriers)) . '</p>' : '') . '

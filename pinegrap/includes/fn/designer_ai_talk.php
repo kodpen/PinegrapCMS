@@ -176,9 +176,9 @@ function pg_design_ai_tab_answer($row, $text)
 
 /**
  * The talk whose open request takes the words written in the tab, or null:
- * a request about the same page, of Pinegrap AI or a model assistant. Words
- * with an attachment, "Go on" and "Fix what is found" ask on their own, for
- * what they bring belongs to a request of its own.
+ * a request about the same page. Words for the whole site or with an
+ * attachment, "Go on" and "Fix what is found" ask on their own, for what
+ * they bring belongs to a request of its own.
  *
  * @param array  $user
  * @param string $agent
@@ -187,7 +187,7 @@ function pg_design_ai_tab_answer($row, $text)
  */
 function pg_design_ai_ask_joins($user, $agent, $args)
 {
-    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((int) ($args['page_id'] ?? 0) <= 0)) {
+    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((string) ($args['scope'] ?? '') === 'site') || ((int) ($args['page_id'] ?? 0) <= 0)) {
         return null;
     }
 
@@ -562,6 +562,7 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0)
 
             if ($mark !== '') {
                 $lines[$index]['added'] = $mark;
+                $lines[$index]['short'] = $held['entry']['said'];
             }
         }
     }
@@ -604,12 +605,31 @@ function pg_design_ai_tab_plans($viewer, $agent)
 }
 
 /**
+ * "My memory" of the tab (ws_my_memory_view()); null for nobody of the team.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function pg_design_ai_tab_memory($viewer)
+{
+    if (!is_array($viewer)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_my_memory.php');
+
+    return ws_my_memory_view($viewer);
+}
+
+/**
  * What the tab knows of the talk beside its lines: its assistant, the
  * page's place and its words, its last New conversation (floor), the Context
  * of the conversation (ws_talk_context(), without the talk's own tools) with
- * the assistant's window, and the switch "Read my plans".
+ * the assistant's window, the switch "Read my plans" and the link "My
+ * memory".
  *
- * @param array      $viewer
+ * @param array      $viewer  ws_viewer() of the signed-in person where there is a talk
  * @param array|null $talk
  * @param string     $agent
  * @param int        $page_id
@@ -620,6 +640,7 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
     $here = pg_design_ai_tab_place($page_id);
     if ($talk) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
     }
 
     $floor = $talk ? ws_channel_floor((int) $talk['id']) : 0;
@@ -630,9 +651,11 @@ function pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)
         'here'       => $here,
         'here_label' => (is_array($viewer) && function_exists('ws_talk_place_label')) ? ws_talk_place_label($here, $viewer) : '',
         'floor'      => $floor,
+        'continued'  => $talk ? ws_talk_continued_view($viewer, $talk) : null,
         'window'     => function_exists('ws_talk_window') ? ws_talk_window($agent) : 0,
         'context'    => $talk ? ws_talk_context($talk, $viewer, 0, false) : null,
         'plans'      => pg_design_ai_tab_plans($viewer, $agent),
+        'memory'     => pg_design_ai_tab_memory($viewer),
     );
 }
 
@@ -655,7 +678,7 @@ function pg_design_ai_tab_state($user, $agent, $page_id, $before = 0, $lines = t
     $talk = ($agent !== '') ? pg_design_ai_tab_talk($viewer, $agent) : null;
     $page = ($talk && $lines) ? pg_design_ai_tab_page($viewer, $talk, $page_id, $before) : array('lines' => array(), 'requests' => array(), 'more' => false);
 
-    return (((int) $before === 0) ? array('talk' => pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)) : array()) + $page;
+    return (((int) $before === 0) ? array('talk' => pg_design_ai_tab_head($talk ? ws_viewer($user) : $viewer, $talk, $agent, $page_id)) : array()) + $page;
 }
 
 /**
@@ -683,6 +706,35 @@ function pg_design_ai_tab_added($user, $agent)
 }
 
 /**
+ * The short answer to a line written while the assistant works
+ * (assistant_talk_short.php). The model may take a while: the person's
+ * other screens are not held up by the session.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @param int    $message_id the line
+ * @return string '' for the mark alone
+ */
+function pg_design_ai_tab_short($user, $agent, $message_id)
+{
+    $viewer = (((string) $agent !== '') && pg_design_ai_may_use($user)) ? pg_design_ai_tab_viewer($user) : null;
+    $talk = $viewer ? pg_design_ai_tab_talk($viewer, (string) $agent) : null;
+
+    if (!$talk) {
+        return '';
+    }
+
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_short.php');
+
+    return ws_talk_short($viewer, $talk, (int) $message_id);
+}
+
+/**
  * New conversation or Compress for the person's talk with the assistant
  * (ws_talk_new(), ws_talk_compress()).
  *
@@ -701,6 +753,9 @@ function pg_design_ai_tab_act($user, $agent, $act)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    // As the signed-in person: the parts a talk goes on from open to an
+    // assistant's viewer for an open request alone.
+    $viewer = ws_viewer($user);
     $done = ($act === 'new') ? ws_talk_new($viewer, $talk) : ws_talk_compress($viewer, $talk);
 
     return array('ok' => $done['ok'], 'error' => $done['error']);

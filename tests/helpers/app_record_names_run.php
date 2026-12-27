@@ -137,6 +137,11 @@ function ws_channel_is_mailbox($channel)
 	return false;
 }
 
+function pg_page_draft_judged_folders()
+{
+	return array();
+}
+
 function escape_like($text)
 {
 	return $text;
@@ -174,6 +179,7 @@ function ws_change_types()
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_paging.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
 
 function ws_people($ids)
 {
@@ -221,6 +227,13 @@ foreach ($ask['readers'] as $name => $scopes) {
 if (isset($ask['answers'])) {
 	require_once(__DIR__ . '/answers_record_names_run.php');
 	$out = answers_record_names_run($ask['answers']);
+}
+
+// What an assistant is told of forwarded messages, for
+// tests/workspace_forward_told_test.php.
+if (isset($ask['forwards'])) {
+	require_once(__DIR__ . '/forward_told_run.php');
+	$out = forward_told_run($ask['forwards']);
 }
 
 echo json_encode($out);

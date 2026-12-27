@@ -29,4 +29,4 @@ description: Decisions made, product part 401 (2026-12-26, architect): an exchan
 - The box writes the figure out as it was read when it is left, and for this one shape a line under it says how it was read and how to write the fraction. The shop's price boxes are unchanged: they refuse a third decimal.
 - An ERP line's `unit_price` through the API: sent alone and equal to the rounded stored price it keeps the exact one; any other value is a new price. The answer gives `unit_price_exact`.
 
-Related: docs/memory/plans/order-exchanges-rules.md, docs/memory/commerce/typed-price-one-reading.md, docs/memory/designer/custom-form-payment.md, docs/memory/workspace/agent-risk-tiers.md
+Related: docs/memory/commerce/order-exchanges-scope.md, docs/memory/commerce/typed-price-one-reading.md, docs/memory/designer/custom-form-payment.md, docs/memory/workspace/agent-risk-tiers.md

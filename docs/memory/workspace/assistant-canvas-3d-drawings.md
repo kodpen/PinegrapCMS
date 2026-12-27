@@ -4,7 +4,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 ---
 
 ## What can a person ask? (#20696)
-- In the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the title on the left". Pinegrap AI reads the guide, draws drafts, looks at them and lays the good one on the canvas; the full size follows by itself. "Undo" under the answer takes all of it back.
+- In the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the title on the left". It reads the guide, draws drafts, looks and lays the good one; the full size follows. "Undo" under the answer takes all of it back.
 - Photo > 3D > "Ask the assistant for a scene" opens the tab with "Draw a 3D scene on this canvas:" begun in an empty field (`drawing3dAskScene()`, `begin` of `pgAssistantTalk.mount()`).
 - Claude: `assistant-claude-3d-drawings.md`. A talk's design, a channel's canvas: `assistant-design-3d-drawings.md`.
 
@@ -21,10 +21,8 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 
 ## How does it get onto the canvas?
 - `{"op":"add","type":"drawing3d","drawing":"d1","cover":true}`, or x, y, w. The step carries the field `drawing3d`; the browser reads the pixels (`assistDrawing()`) before the answer's steps run and orders the full size after them (`assistDrawn()`).
-- `cover` goes under every layer but what already fills the board, never stretched: another shape hangs over the edge.
+- `cover` goes under every layer but what already fills the board, never stretched: another shape hangs over the edge. A drawing swapped for a new one is one undo step.
 - A text or picture with `on` { `drawing` or `layer`, `item`, `n` } is fitted on the thing. The server refuses a thing without a place in that drawing, and a text of its own that would stand mostly on a thing while a side is free, naming the free room.
-
-- A drawing swapped for a new one is one undo step.
 
 ## Where do the recipes of the canvas come from?
 - `M.assistOutline()` adds `drawings` (layer => scene, items, free, beside; 96 KB together). They are kept in the work file's `canvas_asked`, beside the board's `size`, never in `ai_state`. One past the room is told without its recipe.
@@ -34,7 +32,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 - `read_3d_guide` answers 20,000 characters (others 12,000), as text; an example that does not fit is left out, the guide never.
 
 ## What is told where 3D cannot be drawn?
-- No tool is offered. Only a request that names it ("3D", "üç boyut", "dreidimensional", "render") is told the reason: no licence key, switched off, not in the licence, a demonstration site, not asked yet, the day used up with its time.
+- No tool is offered. A request that names it ("3D", "üç boyut", "dreidimensional", "render"), or, for a post or a picture, whose site's content rules do, is told the reason: no licence key, switched off, not in the licence, a demonstration site, not asked yet, the day used up with its time.
 
 Tests: `tests/canvas_ai_drawing3d_test.php`.
 

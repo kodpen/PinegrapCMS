@@ -306,7 +306,7 @@ function test_ws_wtable_channel_api()
 		$create[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card'), array_keys($create));
+	pg_assert_same(array('name', 'description', 'channel_id', 'starter', 'samples', 'card', 'request', 'wider'), array_keys($create));
 	pg_assert_true(empty($create['channel_id']['required']), 'left out: the owner\'s own table');
 
 	$home = $routes['workspace.tables.home'];
@@ -326,7 +326,7 @@ function test_ws_wtable_channel_api()
 	// Claude makes or reads a channel's table only where it may be asked.
 	pg_assert_contains('ws_api_channel_or_404($viewer, (int) $data[\'channel_id\'])', ws_wtable_channel_test_code('ws_api_wtables_create'));
 	pg_assert_contains('ws_wtable_reach_through($viewer, $table,', ws_wtable_channel_test_code('ws_api_wtable_reachable'));
-	pg_assert_contains('ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel)', ws_wtable_channel_test_code('ws_api_wtable_claude_channel_test'));
+	pg_assert_contains('ws_can_read_channel($viewer, $channel) && ws_api_asked_in_channel($channel)', ws_wtable_channel_test_code('ws_api_wtable_claude_channel_test'));
 	pg_assert_contains('$allowed((int) $home[\'id\'])', ws_wtable_channel_test_code('ws_wtable_reach_through'), 'the table\'s channel through the same test');
 }
 

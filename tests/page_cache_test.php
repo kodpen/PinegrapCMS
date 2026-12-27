@@ -827,7 +827,7 @@ function test_page_cache_ws_change_dirties()
 	// A comment published, hidden or answered by an assistant, and a form's
 	// page taken back to the bin, stayed as before on the stored pages: the
 	// writers of the assistant modules were sorted nowhere.
-	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'event_location',
+	$dirty = array('page', 'file', 'product', 'product_group', 'variant_set', 'product_attribute', 'offer', 'form', 'calendar_event', 'calendar', 'calendar_day', 'event_location',
 		'comment', 'form_new', 'page_publish', 'page_text', 'translation', 'record_translation', 'setting', 'menu_item', 'short_link',
 		'page_restore', 'page_times', 'bundle_publish', 'ad', 'ad_region', 'auto_dialog', 'common_region');
 
@@ -851,7 +851,7 @@ function test_page_cache_ws_change_dirties()
 		'page_new', 'record_new', 'product_new', 'review_date', 'record_review_date', 'redirect', 'return', 'gift_card',
 		'table_row', 'flow_state', 'plan_item', 'memory', 'mail_reply', 'mail_state', 'folder',
 		'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'channel_file', 'message_file', 'commission', 'cart_quote',
-		'note_keep', 'note_copy', 'channel_note', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
+		'note_keep', 'note_copy', 'channel_note', 'channel_message', 'note_word', 'note_group', 'own_status', 'own_quiet_hours', 'own_plan',
 		'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer', 'message_mark', 'message_task', 'approval', 'memory_record',
 		'board_column', 'board_statuses', 'board_field', 'board_import',
 		'glossary_term', 'translation_update', 'group_members');
@@ -880,7 +880,7 @@ function test_page_cache_ws_change_dirties()
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/changes.php');
 
-	$write = substr($source, (int) strpos($source, 'function ws_change_write('), 4000);
+	$write = strstr(substr($source, (int) strpos($source, 'function ws_change_write(')), "\n}\n", true);
 	pg_assert_true(strpos($write, 'pg_page_cache_ws_change_dirties($type, $done)') !== false, 'ws_change_write() asks the rule');
 }
 

@@ -202,7 +202,8 @@ function pg_design_ai_model_entry($agent, $row, $app, $viewer = null)
         $problem = lang('Its application cannot change pages yet');
     }
 
-    $entry = array('agent' => (string) $agent, 'label' => ws_talk_assistant_name($agent), 'handle' => (string) $row['handle'],
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+    $entry = array('agent' => (string) $agent, 'sees_screen' => ws_model_test_passed((string) $agent, 'pictures'), 'label' => ws_talk_assistant_name($agent), 'handle' => (string) $row['handle'],
         'set_up' => true, 'ready' => ($problem === ''), 'problem' => $problem);
 
     return empty($lacking) ? $entry : $entry + array(

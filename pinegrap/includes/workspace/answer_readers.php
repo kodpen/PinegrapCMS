@@ -99,11 +99,22 @@ function ws_ai_answer_readers_rule($row, $asker)
         return array();
     }
 
-    $agent = (string) ($row['agent'] ?? 'ai');
-    $talk = ws_user_may_use_assistants((int) $asker['id']) && ws_talk_assistant_on($agent);
+    $says = ws_ai_answer_own_talk_says($row);
 
     return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
-        . ($talk ? ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "' . lang('I can tell you more in our own talk.') . '"' : ''));
+        . (($says !== '') ? ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "' . $says . '"' : ''));
+}
+
+/**
+ * The sentence that leads from an answer others read to the person's own
+ * talk with the assistant; '' while they cannot have one.
+ *
+ * @param array $row
+ * @return string
+ */
+function ws_ai_answer_own_talk_says($row)
+{
+    return (ws_user_may_use_assistants((int) ($row['requested_by'] ?? 0)) && ws_talk_assistant_on((string) ($row['agent'] ?? 'ai'))) ? lang('I can tell you more in our own talk.') : '';
 }
 
 /**
@@ -122,6 +133,12 @@ function ws_answer_tells_of($rights, $channel_id)
     }
 
     $channel = (array) ws_channel((int) $channel_id);
+
+    // An application's agent (api_agent_asked.php) has no switch of its own
+    // on a channel but its row there, asked when it is given the request.
+    if (!empty($rights['answers_in']['agent'])) {
+        return ws_answer_draws_on($rights['answers_in'], $channel);
+    }
 
     return !empty($rights['answers_in']['claude'])
         ? (ws_answer_draws_on($rights['answers_in'], $channel) && ws_claude_channel_allowed($channel))

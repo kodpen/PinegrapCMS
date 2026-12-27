@@ -38,6 +38,8 @@ class Form {
 	public function get_field_value($name) { return isset($this->values[$name]) ? $this->values[$name] : ''; }
 	public function field_in_session($name) { return isset($this->values[$name]); }
 }
+// The account widgets' file is stood in for by the functions cut from it above.
+function pg_widget_load($family) {}
 function db_q($sql, array $params = array()) {
 	if (strpos($sql, 'FROM user') !== false) { return new \ArrayObject(array(Shop::$account)); }
 	if (strpos($sql, 'FROM contacts') !== false) { return new \ArrayObject(Shop::$contact ? array(array('id' => 1)) : array()); }

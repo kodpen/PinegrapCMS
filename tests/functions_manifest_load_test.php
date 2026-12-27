@@ -42,7 +42,8 @@ function functions_manifest_load_test_out()
 		'drawing_3d', 'drawing_3d_layer', 'drawing_3d_things', 'problem_report',
 		'problem_report_send', 'push_broker',
 		// Loaded a family at a time by pg_widget_load() (includes/fn/widget_load.php).
-		'widgets_accessibility', 'widgets_ad_region', 'widgets_billing_information',
+		'widgets_accessibility', 'widgets_account', 'widgets_ad_region',
+		'widgets_affiliate_sign_up', 'widgets_billing_information', 'widgets_booking',
 		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_comments',
 		'widgets_comments_recent', 'widgets_data_view',
 		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_google_reviews',
@@ -121,6 +122,7 @@ function functions_manifest_load_test_known()
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_mail_conversations.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_notes.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_tables.php',
+		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_own_talks.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_public_addresses.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> privacy_waiting_imports.php',
 		'includes/fn/privacy.php pg_privacy_erase_tables() -> record_import_erase.php',
@@ -213,7 +215,7 @@ function test_a_module_taken_out_is_loaded_on_every_way_to_it()
 // Every way of naming, from a file functions.php loads and from one beside it.
 function test_every_way_of_naming_a_module_is_seen()
 {
-	$module = 'function pg_apart_door() {} define("PG_APART_LIMIT", 5); class PgApartReader {}';
+	$module = 'function pg_apart_door() {} function _pg_apart_inner() {} define("PG_APART_LIMIT", 5); class PgApartReader {}';
 	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php");';
 	$ways = array(
 		'a call' => array('pg_apart_door();', 'pg_apart_door'),
@@ -222,6 +224,8 @@ function test_every_way_of_naming_a_module_is_seen()
 		'a class\'s method' => array('PgApartReader::read();', 'pgapartreader'),
 		'call_user_func()' => array('call_user_func("pg_apart_door", 1);', 'pg_apart_door'),
 		'a table of handlers' => array('$hooks = array("save" => "pg_apart_door");', 'pg_apart_door'),
+		'a table of inner handlers' => array('$hooks = array("save" => "_pg_apart_inner");', '_pg_apart_inner'),
+		'an inner one in call_user_func()' => array('call_user_func("_pg_apart_inner", 1);', '_pg_apart_inner'),
 		'a guard' => array('if (function_exists("pg_apart_door") && !pg_apart_door()) { return; }', 'pg_apart_door'),
 		'a guard alone' => array('$may = !function_exists("pg_apart_door");', 'pg_apart_door'),
 		'a constant\'s guard' => array('$limit = defined("PG_APART_LIMIT") ? 1 : 0;', 'pg_apart_limit'),
@@ -250,7 +254,7 @@ function test_every_way_of_naming_a_module_is_seen()
 			pg_assert_same(array(), $product('', $code($load)), $name . 'loaded before it');
 
 			// A table may name the file beside the function.
-			if ($way === 'a table of handlers') {
+			if (strpos($way, 'a table of ') === 0) {
 				continue;
 			}
 

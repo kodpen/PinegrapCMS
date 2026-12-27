@@ -28,6 +28,10 @@ const NOW = 1898582400;
 function pg_event_ticket_sold_by(array $ids) { return array_intersect_key(array(1 => array('event_id' => 1, 'only' => true), 2 => array('event_id' => 1, 'only' => true), 9 => array('event_id' => 1, 'only' => false)), array_flip($ids)); }
 function lang($value)
 {
+	if (!empty($value['if_known'])) {
+		return null;
+	}
+
 	$text = is_array($value) ? $value['string'] : $value;
 
 	foreach (is_array($value) ? $value['vars'] : array() as $index => $var) {
@@ -37,12 +41,18 @@ function lang($value)
 	return $text;
 }
 function time() { return NOW; }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function pg_calendar_event_notice_time_format() { return 'H:i'; }
+function pg_calendar_event_notice_line($name) { return (string) $name; }
+function pg_sw_default_date_format($type) { return 'Y-m-d'; }
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
+function get_absolute_time(array $properties) { return date('Y-m-d', $properties['timestamp']); }
 function local_sale_order_id() { return 7; }
 function local_sale_product_label($row) { return $row['product_name']; }
 function local_sale_ok($message = '', $extra = array()) { return array('ok' => true, 'message' => $message); }
 function local_sale_fail($message, $extra = array()) { return array('ok' => false, 'message' => $message); }
 
-take('event_ticket_move_html', array('pg_event_ticket_move_date'));
+take('event_ticket_move_html', array('pg_event_ticket_move_date', 'pg_event_ticket_move_from', 'pg_event_ticket_move_dates_html'));
 take('counter_sale_event');
 
 function row($id, $product, $quantity, $event = 0, $date = 0)
@@ -105,6 +115,24 @@ $out['raised without a date'] = pg_counter_event_quantity_error(7, 1, 500);
 
 cart(array(row(1, 1, 1, 1, 3), row(2, 9, 10, 1, 4)));
 $out['refused'] = array_merge(set(1, '1-4'), array(rows()));
+
+// The window's own list, date => what it says of the places and whether it
+// can be picked, beside a family of four and adults on date 4.
+$window = function ($adults, $wanted) {
+	cart(array(row(1, 2, 1, 1, 4), row(2, 1, $adults, 1, 4), row(3, 1, $wanted)));
+	$html = pg_counter_event_window(3, '', '')['html'];
+	$said = array();
+
+	foreach (array('1-3', '1-4') as $date) {
+		preg_match('/<li class="pg-list-row pg-dc-row"><input[^>]*value="' . $date . '"([^>]*)>.*?<span class="pg-text-2[^>]*>([^<]*)</s', $html, $found);
+		$said[] = array($found[2] ?? '', strpos($found[1] ?? '', 'disabled') === false);
+	}
+
+	return array($said, set(3, '1-4'));
+};
+$out['window with room'] = $window(3, 1);
+$out['window without enough'] = $window(4, 3);
+$out['window of a full date'] = $window(6, 1);
 
 $lines = array(row(1, 1, 1, 1, 4), row(2, 2, 1, 1, 4), row(3, 1, 1, 2, 3), row(4, 1, 1));
 db::$locks = array();

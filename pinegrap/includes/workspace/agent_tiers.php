@@ -97,12 +97,12 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
     foreach ((array) $fields as $field) {
-        $spec = $kind['fields'][(string) $field] ?? null;
+        $spec = $kind['fields'][(string) $field] ?? ($kind['job'][(string) $field] ?? null);
 
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
@@ -119,7 +119,8 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         }
 
         // A field its kind marks as reaching past the record (a page's
-        // address: visitors' links; its folder: who may open it).
+        // address: visitors' links; its folder: who may open it; a file's
+        // folder; a product's tax; an offer's dates).
         if (in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)) {
             return WS_TIER_IRREVERSIBLE;
         }
@@ -218,9 +219,28 @@ function ws_change_deletes_upload($row)
 }
 
 /**
+ * Whether a waiting change makes a file of a canvas for a record's upload
+ * field (change_cover.php): it puts a picture of the Workspace on the site,
+ * so a person presses it every time. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_takes_canvas($row)
+{
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (is_array($item) && (($item['name'] ?? '') === 'files') && is_array($item['to'] ?? null) && array_filter(array_column($item['to'], 'canvas'))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The tier of one ws_ai_changes row, from its kind, action and the names of
- * the fields it writes; tier 3 where it deletes a file for good. Pure but for
- * the catalogue and that file.
+ * the fields it writes; tier 3 where it deletes a file for good or replaces a
+ * contact's e-mail address. Pure but for the catalogue and that file.
  *
  * @param array      $row   ws_ai_changes (record_type, action, fields as JSON)
  * @param array|null $types
@@ -235,7 +255,7 @@ function ws_change_row_tier($row, $types = null)
         $names[] = (string) ($item['name'] ?? '');
     }
 
-    return ws_change_deletes_upload($row) ? WS_TIER_IRREVERSIBLE
+    return (ws_change_deletes_upload($row) || ws_change_replaces($row, $types)) ? WS_TIER_IRREVERSIBLE
         : ws_change_tier((string) ($row['record_type'] ?? ''), (string) ($row['action'] ?? 'update'), $names, $types);
 }
 
@@ -245,7 +265,8 @@ function ws_change_row_tier($row, $types = null)
  * allows: a product put on sale or taken off, an offer switched on or off.
  * The catalogue names them (asks). Their tier says whether they go back:
  * these are asked and can be undone, where a tier 3 change cannot. Pure but
- * for the catalogue.
+ * for the catalogue. A field asked only when its value is yes stands under
+ * asks_yes instead (ws_change_asks_always()).
  *
  * @param string     $type
  * @param array|null $types ws_change_types()
@@ -268,9 +289,12 @@ function ws_change_asks_fields($type, $types = null)
  * @param string     $action
  * @param string[]   $fields the names of the fields it writes
  * @param array|null $types
+ * @param array|null $values field => value where they are known; a field of
+ *                           asks_yes (a contact's opt-in) asks unless its
+ *                           value is known to be no
  * @return bool
  */
-function ws_change_asks_always($type, $action, $fields, $types = null)
+function ws_change_asks_always($type, $action, $fields, $types = null, $values = null)
 {
     $types = ($types === null) ? ws_change_types() : $types;
 
@@ -278,8 +302,62 @@ function ws_change_asks_always($type, $action, $fields, $types = null)
         return true;
     }
 
-    return ((string) $action !== 'delete')
-        && (array_intersect(array_map('strval', (array) $fields), ws_change_asks_fields($type, $types)) !== array());
+    $asks = ws_change_asks_fields($type, $types);
+
+    foreach ((array) ($types[(string) $type]['asks_yes'] ?? array()) as $name) {
+        if (!is_array($values) || !array_key_exists($name, $values) || !empty($values[$name])) {
+            $asks[] = $name;
+        }
+    }
+
+    return ((string) $action !== 'delete') && (array_intersect(array_map('strval', (array) $fields), $asks) !== array());
+}
+
+/**
+ * The values a ws_ai_changes row writes, field => value, as far as they can
+ * be read: a bulk change's rows are left out. Pure.
+ *
+ * @param array $row
+ * @return array
+ */
+function ws_change_row_values($row)
+{
+    $fields = json_decode((string) ($row['fields'] ?? ''), true);
+
+    if ((string) ($row['action'] ?? '') === 'bulk') {
+        return isset($fields['field'], $fields['value']) ? array((string) $fields['field'] => $fields['value']) : array();
+    }
+
+    return array_column(array_filter((array) $fields, 'is_array'), 'to', 'name');
+}
+
+/**
+ * Whether a change writes over a value that is there in a field its kind
+ * marks (replaces): a contact's e-mail address. Filling an empty one, or a
+ * new record, does not; a value before that is not known counts as there.
+ * Pure but for the catalogue.
+ *
+ * @param array      $row   ws_ai_changes
+ * @param array|null $types
+ * @return bool
+ */
+function ws_change_replaces($row, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+    $marked = (array) ($types[(string) ($row['record_type'] ?? '')]['replaces'] ?? array());
+
+    if (!$marked || ((string) ($row['action'] ?? 'update') !== 'update')) {
+        return false;
+    }
+
+    foreach ((array) json_decode((string) ($row['fields'] ?? ''), true) as $item) {
+        if (in_array((string) ($item['name'] ?? ''), $marked, true)
+            && (!isset($item['from']) || ((trim((string) $item['from']) !== '') && (trim((string) $item['from']) !== trim((string) ($item['to'] ?? '')))))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -341,7 +419,11 @@ function ws_change_row_asks_always($row, $types = null)
         return in_array('run', (array) (ws_change_row_names($row) ?? array('run')), true) && ws_flow_asks((int) ($row['record_id'] ?? 0), $types);
     }
 
-    if (isset($types[$type]) && (ws_change_asks_fields($type, $types) === array())) {
+    if (ws_change_takes_canvas($row)) {
+        return true;
+    }
+
+    if (isset($types[$type]) && (ws_change_asks_fields($type, $types) === array()) && empty($types[$type]['asks_yes'])) {
         return false;
     }
 
@@ -352,7 +434,7 @@ function ws_change_row_asks_always($row, $types = null)
 
     $names = ws_change_row_names($row);
 
-    if (($names !== null) && !ws_change_asks_always($type, $action, $names, $types)) {
+    if (($names !== null) && !ws_change_asks_always($type, $action, $names, $types, ws_change_row_values($row))) {
         return false;
     }
 
@@ -550,7 +632,7 @@ function ws_agent_undo_reverse($row, $types = null)
     $out = array();
 
     foreach (is_array($fields) ? $fields : array() as $item) {
-        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? null;
+        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? ($kind['job'][(string) ($item['name'] ?? '')] ?? null);
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;
@@ -1132,7 +1214,7 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
         return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {

@@ -208,6 +208,13 @@ function ws_events_catalog()
         // Spots of a calendar event taken by a placed order.
         $catalog['calendar_event.reserved'] = array('label' => lang('A calendar event is reserved'), 'when' => lang('When an order reserves a calendar event'), 'record' => 'calendar_event', 'right' => 'calendars', 'filter' => '');
 
+        // That reservation moved to another date or made smaller, and a day
+        // closed (event_ticket_move.php, event_ticket_fewer.php,
+        // calendar_day_close.php).
+        $catalog['calendar_event.reservation_moved'] = array('label' => lang('A reservation is moved'), 'when' => lang('When a reservation is moved to another date'), 'record' => 'calendar_event', 'right' => 'calendars', 'filter' => '');
+        $catalog['calendar_event.reservation_reduced'] = array('label' => lang('A reservation is made smaller'), 'when' => lang('When an unpaid reservation is made smaller'), 'record' => 'calendar_event', 'right' => 'calendars', 'filter' => '');
+        $catalog['calendar_day.closed'] = array('label' => lang('A day is closed on the calendar'), 'when' => lang('When a day is closed on the calendar'), 'record' => '', 'right' => 'calendars', 'filter' => '');
+
         // A ticket checked in at the door, about its calendar event
         // (event_check_in.php); listed once the tickets table exists.
         if (function_exists('pg_event_tickets_ready') && pg_event_tickets_ready()) {
@@ -891,6 +898,8 @@ function ws_events_record_of($event, $payload)
             return array('page', (int) ($payload['page_id'] ?? 0));
 
         case 'calendar_event.reserved':
+        case 'calendar_event.reservation_moved':
+        case 'calendar_event.reservation_reduced':
             return array('calendar_event', (int) ($payload['id'] ?? 0));
 
         case 'ticket.checked_in':

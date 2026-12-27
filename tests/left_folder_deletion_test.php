@@ -106,6 +106,8 @@ function test_left_folder_deletion_is_one_transaction_with_the_record()
 		array('db("START TRANSACTION")', 'ws_note_folder_sync($note, true)', 'DELETE FROM ws_notes', 'db("COMMIT")'));
 	left_folder_deletion_test_order('includes/workspace/threads.php', 'ws_threads_purge',
 		array('ws_note_ids_shared_in($thread_id)', "'ws_note_shares'", 'db("START TRANSACTION")', 'ws_folder_left_behind($folder_id)', 'DELETE FROM ws_channels', 'db("COMMIT")', 'ws_note_folders_follow($shared)'));
+	left_folder_deletion_test_order('includes/workspace/assistant_conversation_delete.php', 'ws_conversation_delete_talk',
+		array('db("START TRANSACTION")', 'ws_folder_left_behind($folder_id)', 'DELETE FROM ws_channels', 'db("COMMIT")'));
 }
 
 // Every statement that deletes a channel's or a note's row: a new one asks
@@ -126,5 +128,5 @@ function test_left_folder_deletion_every_deletion_is_known()
 
 	ksort($found);
 
-	pg_assert_same(array('includes/workspace/assistant_talk.php' => 1, 'includes/workspace/direct.php' => 1, 'includes/workspace/notes.php' => 1, 'includes/workspace/threads.php' => 1), $found);
+	pg_assert_same(array('includes/workspace/assistant_conversation_delete.php' => 1, 'includes/workspace/assistant_talk.php' => 1, 'includes/workspace/direct.php' => 1, 'includes/workspace/notes.php' => 1, 'includes/workspace/threads.php' => 1), $found);
 }

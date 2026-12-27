@@ -5,8 +5,8 @@ module: page_cache_forms, auth
 ---
 
 ## How does a page with the CAPTCHA question come from the page cache?
-- `get_captcha_fields()` draws the question as ever and notes how it was printed (`pg_captcha_questions()`). In a marked site form the gate puts its place there instead (`pg_captcha_place_html()`): the same block, "The question appears when you start filling in the form." as the label, a read-only answer box, no key and no fake answer.
-- The gate's `captcha` reason goes only when no question issued for the page is left in it (`pg_captcha_questions_gone()`). One that `get_captcha_fields()` did not draw (`get_captcha_info()`, a classic layout) counts as left, so its page stays out.
+- `get_captcha_fields()` draws the question as ever and notes how it was printed (`pg_captcha_questions()`). In a marked site form the gate puts its place there instead (`pg_captcha_place_html()`): the same block, "The question appears when you start filling in the form." as the label, an answer box that is not required yet, no key and no fake answer.
+- The gate's `captcha` reason goes only when no question issued for the page is left in it (`pg_captcha_questions_gone()`). One that `get_captcha_fields()` did not draw counts as left, so its page stays out. A classic layout's: `page-cache-classic-pages.md`.
 - Turnstile and hCaptcha hold nothing of a visitor: their box stays in the copy. Staff are asked nothing, and their pages are never kept.
 - The server's check is unchanged (`validate_captcha_answer()`).
 

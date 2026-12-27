@@ -647,9 +647,11 @@ function pg_application_program_forms(array $user, $to_choose = false)
 {
     $forms = array();
     $not_binned = $to_choose ? pg_designer_not_binned_sql('page.page_folder') : '';
+    // A draft form is judged by the folder it is published to.
+    $judged = ((int) $user['role'] < 3) ? array() : pg_page_draft_judged_folders();
 
     foreach (_pg_application_rows("SELECT page.page_id, page.page_folder, custom_form_pages.form_name FROM custom_form_pages INNER JOIN page ON page.page_id = custom_form_pages.page_id WHERE 1 = 1" . $not_binned . " ORDER BY custom_form_pages.form_name") as $row) {
-        if (((int) $user['role'] < 3) || check_edit_access($row['page_folder'])) {
+        if (((int) $user['role'] < 3) || check_edit_access($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
             $forms[(int) $row['page_id']] = array('name' => (string) $row['form_name'], 'folder_id' => (int) $row['page_folder']);
         }
     }

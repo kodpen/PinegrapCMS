@@ -14,6 +14,7 @@
  *   up; its popover says which one filled it, holds the three and the
  *   conversation's own limit, closes on Escape and gives the focus back;
  * - the head's More menu: New conversation, Compress, Context;
+ *   where a window has no such menu, opts.more(box) adds to the opened row;
  * - the list of commands above the box while the line starts with "/"
  *   (a listbox the field points into with aria-activedescendant).
  *
@@ -32,7 +33,7 @@
 (function () {
     "use strict";
 
-    var KNOWN = ["compact", "clear", "history", "resume", "autocompact", "context", "usage"];
+    var KNOWN = ["compact", "clear", "history", "resume", "delete", "autocompact", "context", "usage"];
     var WARN = 80;
 
     // A line read as a command, as pg_assistant_panel_command() reads it:
@@ -442,6 +443,9 @@
             if (rowOpen) {
                 kindRows(kinds);
                 leaveRows(kinds);
+                if (!moreSlot && opts.more) {
+                    opts.more(kinds);
+                }
                 actions(kinds);
             }
 

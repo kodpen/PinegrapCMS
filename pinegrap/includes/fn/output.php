@@ -248,6 +248,8 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Drag fields to canvas' => lang('Drag fields to canvas'),
         'Reset to Default' => lang('Reset to Default'),
         'Cancel' => lang('Cancel'),
+        // The way out of a question before a cancellation (pgConfirm()).
+        'Do Not Cancel' => lang('Do Not Cancel'),
         'Save Template' => lang('Save Template'),
         'SKU' => lang('SKU'),
         'Product Name' => lang('Product Name'),
@@ -4689,6 +4691,11 @@ function output_menu($properties = false)
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_calendar_event_locations.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-geo-alt bi-me-2\'>' . lang('Event Locations') . '</a>';
             $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_calendar_event_location.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Calendar Event Location'))) . '</a>';
         }
+        // CALENDARS > Visitors by kind: while event tickets are on.
+        if (pg_event_tickets_on()) {
+            $menu_items[4]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
+            $menu_items[4]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/event_visitors.php\'' . $output_parent_target . ' class=\'' . $menu_link_class . 'bi-bar-chart bi-me-2\'>' . lang('Visitors by kind') . '</a>';
+        }
         // CALENDARS > Bookings: once a booking service exists, for those the
         // agenda opens to (includes/fn/booking_agenda.php).
         if (pg_menu_bookings_open($user)) {
@@ -5691,6 +5698,7 @@ function output_menu($properties = false)
         case 'view_queue_places.php':
         case 'edit_queue_place.php':
         case 'queue_desk.php':
+        case 'event_visitors.php':
             $active_menu = 4;
             break;
         case 'view_submitted_forms.php':
@@ -7589,7 +7597,8 @@ function get_toolbar_page_row($page_id)
  * Whether this user may be told what a page is, and offered what to do with it.
  *
  * The two gates the toolbar dropdown applied: a plain user needs edit rights
- * somewhere at all, and on this page's own folder. Memoized because both
+ * somewhere at all, and on the folder that decides about this page
+ * (pg_page_judged_folder()). Memoized because both
  * pg_page_facts() and pg_page_actions() ask, and the answer for a plain user
  * costs a walk of the whole folder tree.
  *
@@ -7661,7 +7670,7 @@ function pg_page_facts($page_id, $style_id, $user, $send_to = null)
     $facts = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $facts;
     }
 
@@ -7915,7 +7924,7 @@ function pg_page_actions($page_id, $style_id, $user, $send_to = null)
     $groups = array();
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $groups;
     }
 
@@ -8092,7 +8101,7 @@ function pg_page_preview_tools($page_id, $style_id, $user, $send_to = null)
     $none = array('html' => '', 'css' => '');
     $row = get_toolbar_page_row($page_id);
 
-    if (!is_array($row) || !pg_page_properties_visible($row['page_folder'], $user)) {
+    if (!is_array($row) || !pg_page_properties_visible(pg_page_judged_folder($page_id, $row['page_folder']), $user)) {
         return $none;
     }
 

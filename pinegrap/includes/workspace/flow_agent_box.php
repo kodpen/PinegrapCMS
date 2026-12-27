@@ -812,7 +812,9 @@ function ws_flow_graph_asks($graph, $types = null, $seen = array())
 
 /**
  * Whether a change step (a box's settings, a scheduled action) writes a
- * field asked every time. Pure but for the catalogue.
+ * field asked every time. A contact's opt-in (asks_yes) is asked of an
+ * assistant's change alone: here a person built the step. Pure but for the
+ * catalogue.
  *
  * @param array $config record, action, fields
  * @param array $types
@@ -820,8 +822,10 @@ function ws_flow_graph_asks($graph, $types = null, $seen = array())
  */
 function ws_flow_box_change_asks($config, $types)
 {
-    return ws_change_asks_always((string) ($config['record'] ?? ''), (($config['action'] ?? '') === 'delete') ? 'delete' : 'update',
-        array_keys(is_array($config['fields'] ?? null) ? $config['fields'] : array()), $types);
+    $type = (string) ($config['record'] ?? '');
+
+    return ws_change_asks_always($type, (($config['action'] ?? '') === 'delete') ? 'delete' : 'update',
+        array_diff(array_keys(is_array($config['fields'] ?? null) ? $config['fields'] : array()), (array) ($types[$type]['asks_yes'] ?? array())), $types);
 }
 
 /**

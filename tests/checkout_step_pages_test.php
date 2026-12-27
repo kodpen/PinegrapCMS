@@ -204,9 +204,9 @@ function test_checkout_step_pages_forms_have_one_refusal()
 function test_checkout_step_pages_comment_asks_before_the_page_speaks()
 {
 	$source = _checkout_pages_source('add_comment.php');
-	$ask = strpos($source, 'if (check_view_access($folder_id) == false) {');
+	$ask = strpos($source, 'if (pg_page_view_access($page_id, $folder_id) == false) {');
 
-	pg_assert_same(1, substr_count($source, 'check_view_access('));
+	pg_assert_same(1, substr_count($source, 'pg_page_view_access('));
 	pg_assert_true($ask !== false);
 	pg_assert_true($ask < strpos($source, "validate_required_field('message'"));
 	pg_assert_true($ask < strpos($source, 'output_error(h($comments_disallow_new_comment_message)'));

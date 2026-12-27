@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what Assistants and agents writes: Claude's and Pinegrap
- * AI's connections, the daily digest (ws_digest_*), the voice message
+ * AI's connections, the daily digest (ws_digest_*), the site's content rules
+ * (ws_content_rules), the voice message
  * transcripts and spoken answers
  * (ws_voice_*), the bulk delete switch and the assistant jobs of flows
  * (ws_assist_*, "Stop all" as ws_assist_stop_all), the largest context a
@@ -107,6 +108,22 @@ if ($ws_admin && (post_value('ws_use_card') !== null) && pg_schema_has('config_t
     $ws_cap = ($ws_cap['tokens'] === ws_talk_site_cap()) ? null : $ws_cap['tokens'];
 }
 
+// The site's content rules: checked before anything is written, written only
+// when they differ.
+$ws_rules = null;
+
+if ($ws_admin && isset($_POST['ws_content_rules']) && pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $ws_rules = ws_content_rules_check($_POST['ws_content_rules']);
+
+    if (!$ws_rules['ok']) {
+        $liveform->mark_error('ws_content_rules', h($ws_rules['error']));
+        return;
+    }
+
+    $ws_rules = ($ws_rules['text'] === ws_content_rules()) ? null : $ws_rules['text'];
+}
+
 // An agent's drawer asked for this save: its own fields, by its id, checked
 // before anything is written.
 $ws_agent_id = post_value('ws_agent_save');
@@ -184,6 +201,10 @@ if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {
     $liveform->add_warning(lang('The largest context could not be saved.'));
 }
 
+if (($ws_rules !== null) && !ws_content_rules_save($ws_rules)) {
+    $liveform->add_warning(lang('The content rules could not be saved.'));
+}
+
 if ($ws_digest !== null) {
     ws_digest_save($ws_digest);
     log_activity(lang('the daily digest of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
@@ -224,6 +245,16 @@ if ($ws_agent !== null) {
 
     if ($ws_saved_id > 0) {
         $liveform->add_notice(lang('The agent was saved.'));
+
+        // A schedule set here by somebody outside one of its private channels.
+        if (((int) $ws_agent['values']['wake_every'] > 0) && ((int) $ws_agent['values']['wake_every'] !== (int) ($ws_agent['current']['wake_every'] ?? 0))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+            $ws_wake_warning = ws_agent_asked_wake_warning($ws_viewer, $ws_saved_id);
+
+            if ($ws_wake_warning !== '') {
+                $liveform->add_warning($ws_wake_warning);
+            }
+        }
 
         // A new model assistant's own drawer opens after its save, with its
         // test: workspace_assistants.php reads this once.

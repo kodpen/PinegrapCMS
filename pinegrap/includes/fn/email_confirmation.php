@@ -789,6 +789,7 @@ function pg_sign_up_done(array $registered, $form, array $page)
     $return_to = (string) ($page['return_to'] ?? '');
     $widget_id = $page['widget_id'] ?? 0;
 
+    pg_widget_load('account');
     pg_account_email_send_welcome($registered['user_id'], 'registration', ($return_to !== '') ? (int) $widget_id : 0);
 
     if ($return_to === '') {

@@ -1441,7 +1441,7 @@ function erp_order_flow_card($order_id, $state = null)
         if ($label !== '') {
             $words[0] = $label;
         }
-        return '<button type="submit" form="' . $form_id . '" name="erp_step" value="' . h($action) . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . ' class="btn btn-sm ' . ($primary ? 'btn-solid theme-primary rounded-pill px-5' : 'btn-outline theme-secondary') . '"><i class="bi ' . $words[1] . ' me-1" aria-hidden="true"></i>' . h($words[0]) . '</button>';
+        return '<button type="submit" form="' . $form_id . '" name="erp_step" value="' . h($action) . '"' . (($confirm !== '') ? ' data-confirm-content="' . h($confirm) . '"' : '') . ((strtok($action, ':') === 'invoice_cancel') ? ' data-confirm-cancels' : '') . ' class="btn btn-sm ' . ($primary ? 'btn-solid theme-primary rounded-pill px-5' : 'btn-outline theme-secondary') . '"><i class="bi ' . $words[1] . ' me-1" aria-hidden="true"></i>' . h($words[0]) . '</button>';
     };
 
     // The read-only accountant sees where each document stands, never a

@@ -1571,9 +1571,10 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
  * @param array    $agent  the raw ws_agents row
  * @param array    $row    ws_ai_requests
  * @param string[] $scopes the scopes of the agent's key
+ * @param bool     $rules  the site's content rules are asked for (content_rules.php)
  * @return string
  */
-function ws_agent_brief($agent, $row, $scopes)
+function ws_agent_brief($agent, $row, $scopes, $rules = false)
 {
     $row = ws_agent_waited_row($row);
 
@@ -1685,13 +1686,17 @@ function ws_agent_brief($agent, $row, $scopes)
     $voice_lines = function_exists('ws_voice_message_brief_lines') ? ws_voice_message_brief_lines($asking) : array();
     $answered = ($asking && ((int) $asking['deleted_at'] === 0) && ((int) $asking['parent_id'] > 0)) ? ws_message($asking['parent_id']) : null;
     $answered_lines = ($answered && function_exists('ws_voice_message_brief_lines')) ? ws_voice_message_brief_lines($answered, (int) $answered['id']) : array();
+    // The copies a forward carries, beside the request and never in it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/forward_told.php');
+    $forwarded = ws_forwards_told($asker, !empty($waited) ? array_column($waited, 'message') : array($asking));
+    $forward_lines = ($asking && empty($waited)) ? ws_forward_told_lines($forwarded[(int) $asking['id']] ?? array(), 4000) : array();
 
     if (!empty($waited)) {
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited));
+        $lines = array_merge($lines, ws_agent_waited_brief_lines($waited, $forwarded));
         $request = implode("\n", array_column($waited, 'text'));
         $said = (string) (array_values($waited)[count($waited) - 1]['text'] ?? '');
-    } elseif ((trim($request) !== '') || !empty($voice_lines)) {
+    } elseif ((trim($request) !== '') || !empty($voice_lines) || $forward_lines) {
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
 
@@ -1699,7 +1704,7 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines, ws_voice_message_told($row, $channel, $request));
+        $lines = array_merge($lines, $voice_lines, $forward_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {
@@ -1748,6 +1753,9 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines = array_merge($lines, ws_ai_memory_parts($asker, $channel));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $lines = array_merge($lines, ws_content_rules_brief(($said !== '') ? $said : $request, $rules));
+
     $own = $channel ? ws_channel_agent_row((int) $channel['id'], (int) $agent['id']) : null;
 
     if (!$own || ((int) $own['loop_guard'] === 1)) {
@@ -1756,6 +1764,12 @@ function ws_agent_brief($agent, $row, $scopes)
 
     $mcp = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/mcp.php';
     $lines = array_merge($lines, ws_agent_brief_tool_lines($mcp, $scopes, (int) $row['id']));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
+    if (ws_agent_asked_only($agent['id'])) {
+        $lines = array_merge($lines, ws_agent_asked_brief_lines($row, $wake, $channel ? (string) $channel['name'] : ''));
+    }
 
     // Where the agent's instructions are and their version now
     // (agent_instructions.php, loaded with the API).

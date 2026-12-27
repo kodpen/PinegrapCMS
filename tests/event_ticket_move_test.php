@@ -54,6 +54,13 @@ function test_event_ticket_move_takes_and_gives_back_once()
 	pg_assert_same(array(array('moved', array(), 0), 10, 2), $run['twice'], 'pressed again nothing moves');
 }
 
+function test_event_ticket_move_only_tried_keeps_nothing()
+{
+	$tried = event_ticket_move_test_run()['tried'];
+
+	pg_assert_same(array('', 8, null, '1', 0, 'date'), array($tried[0], $tried[1], $tried[2], (string) $tried[3], $tried[4], $tried[5]));
+}
+
 function test_event_ticket_move_counts_places_not_pieces()
 {
 	$run = event_ticket_move_test_run();

@@ -26,6 +26,9 @@ $out = array();
 
 shop();
 line(1, 1, 2, 1, 3);
+$tried = pg_event_ticket_move_write(1, array(1, 3), array(2, 6), array('closed' => array()), strtotime('2030-03-01 08:00:00'), true);
+$out['tried'] = array($tried['refusal'], left(1, 3), left(2, 6), db_value('SELECT calendar_event_id FROM order_items'), array_sum(db::$locks),
+	pg_event_ticket_move_write(1, array(1, 3), array(4, 6), array('closed' => array()), strtotime('2030-03-01 08:00:00'), true)['refusal']);
 $out['moved'] = array(move(1, array(1, 3), array(2, 6)), left(1, 3), left(2, 6),
 	array_map('strval', array_values(db_item('SELECT calendar_event_id, recurrence_number, quantity, price, tax_total, places_taken FROM order_items'))),
 	db_values("SELECT calendar_event_id || '-' || recurrence_number || ' ' || code_hash || ' ' || state FROM event_tickets"));

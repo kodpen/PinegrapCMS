@@ -20,7 +20,7 @@ description: Direct messages on the Workspace's screens: the list's "Direct mess
 
 ## What does the talk show?
 - `drawCenter()` hands a channel with `direct` (`ws_channel_detail()['direct']` = `ws_direct_present()`: person with `last_seen`, `gone`, `read_only`, `commands`) to `drawDirect()`.
-- Head: way back on a phone, face and name (a press opens the person card; `ws_person_card` is classed `message`), "Online" or "Last seen: …" in the chat's words, search, the call buttons while it can be written in, "…" with Notifications only. No tags, people, tabs, share mark or info.
+- Head: way back on a phone (the arrow alone below 768 px, named by `aria-label`), face and name (a press opens the person card; `ws_person_card` is classed `message`), "Online" or "Last seen: …" in the chat's words, search, the call buttons while it can be written in, "…" with Notifications only. No tags, people, tabs, share mark or info.
 - Lines as a channel's. Bar (`directActions()`): the reaction and Reply; More: Copy text, Edit and Delete on one's own (`tests/workspace_message_bar_test.php`).
 - Composer: "Message {name}"; `@` offers nobody; `/` offers `ws_direct_commands()` only (search, notify, help, each a `message` action). `ws_command_offered()` and `ws_command_run()` refuse any other command and every application command in a direct message: "A direct message takes messages only."
 - Empty: "This is the start of your direct messages with {name}." Other person out of the team: "{name} is no longer in the team. The talk can still be read." in the composer's place.

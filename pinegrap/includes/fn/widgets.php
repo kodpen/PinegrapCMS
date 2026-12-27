@@ -2134,7 +2134,7 @@ function pg_sw_list_viewer_edits($custom_form_page_id)
 {
     if (defined('USER_ROLE') && USER_ROLE < 3) return true;
     $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . e($custom_form_page_id) . "'");
-    return function_exists('check_edit_access') && check_edit_access($folder_id) === true;
+    return function_exists('check_edit_access') && pg_page_edit_access($custom_form_page_id, $folder_id) === true;
 }
 
 // Render a system widget's form_list_view. Loop-area aware:
@@ -3158,7 +3158,7 @@ function pg_sw_submitted_form_visible($form, $access_control, $detail_page_id = 
     if ($user_id > 0 && ((int)$form['user_id'] === $user_id || (int)$form['form_editor_user_id'] === $user_id)) return true;
 
     $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$form['page_id'] . "' LIMIT 1");
-    if ($folder !== null && $folder !== '' && check_edit_access($folder)) return true;
+    if ($folder !== null && $folder !== '' && pg_page_edit_access($form['page_id'], $folder)) return true;
 
     $email = pg_proven_email_address($user_id, $viewer['email']);
     $submitter_email = ($email === '') ? '' : db_value(
@@ -4282,7 +4282,7 @@ function pg_sw_route_record_address($page_id, $segment)
         $detail_page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . $detail_page_id . "'" . pg_designer_not_binned_sql('page_folder') . " LIMIT 1");
         $detail_page_name = is_array($detail_page) ? (string)$detail_page['page_name'] : '';
         if ($detail_page_name === '') continue;
-        if (!pg_preview_as_view_access($detail_page['page_folder'], true)) continue;
+        if (!pg_preview_as_page_view_access($detail_page_id, $detail_page['page_folder'], true)) continue;
         // A live name first, then a name a record had before.
         $record = pg_sw_record_by_address($form_page_id, $segment);
         if (!$record && function_exists('pg_record_old_address_record')) {
@@ -4322,7 +4322,7 @@ function pg_sw_route_old_record_address($page_id, $cfg, $form_page_id, $segment)
     if (!pg_sw_form_widget_public($cfg)) return '';
     $page = db_item("SELECT page_name, page_folder FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1");
     $page_name = is_array($page) ? (string)$page['page_name'] : '';
-    if ($page_name === '' || !pg_preview_as_view_access($page['page_folder'], true)) return '';
+    if ($page_name === '' || !pg_preview_as_page_view_access($page_id, $page['page_folder'], true)) return '';
     if (!pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($cfg), $record['id'], $page_id, pg_sw_record_view_complete_only($cfg))) return '';
     return pg_sw_record_url($page_name, $record['reference_code'], $record['address_name'], true, defined('LANGUAGE_PATH') ? LANGUAGE_PATH : null);
 }
@@ -5184,6 +5184,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // the list lands in its section.
     $viewer    = pg_preview_as_viewer();
     $logged_in = $viewer['signed_in'];
+    pg_widget_load('account');
     $extras    = _pg_my_account_extras($logged_in, $cfg, $tree_decoded);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
@@ -5250,7 +5251,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         // showed a signed-out visitor an empty profile card and one blank
         // row of the submissions list: say why instead, with the way in.
         if (strpos(pg_sw_cond_tree_json($tree_decoded), 'not_logged_in') === false) {
-            $login_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url($login_page_id, 'login') : '';
+            $login_url = _pg_acct_page_url($login_page_id, 'login');
             return _pg_sw_render_message_only($tree_decoded, 'my_account',
                 h($not_logged_in_message)
                 . ($login_url !== '' ? ' <a href="' . h($login_url) . '" class="alert-link">' . h(lang('Log In')) . '</a>' : ''),
@@ -6337,9 +6338,9 @@ function pg_sw_auto_catalog_detail_page()
     static $picked = false;
     // A Preview widget's visitor is not the request's: picked again.
     if ($picked !== false && !pg_preview_as_viewer()['preview']) return $picked;
-    $can_view = function ($folder_id) {
-        if (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview']) return pg_preview_as_view_access($folder_id, true);
-        return in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
+    $can_view = function ($folder_id, $page_id) {
+        if (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview']) return pg_preview_as_page_view_access($page_id, $folder_id, true);
+        return !pg_page_is_draft($folder_id) && in_array(get_access_control_type($folder_id), array('public', 'guest', 'registration'), true);
     };
     $page = pg_sw_first_viewable_page(pg_sw_widget_pages('catalog_item_view'), $can_view);
     if ($page === null) {
@@ -8595,7 +8596,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
     if (function_exists('pg_tr_search_pages')) {
         foreach (pg_tr_search_pages($query) as $hit) {
             if ($subtree !== null && !in_array((int)$hit['folder_id'], $subtree, true)) continue;
-            if (!pg_preview_as_view_access($hit['folder_id'], true)) continue;
+            if (!pg_preview_as_page_view_access($hit['page_id'], $hit['folder_id'], true)) continue;
             $tr_pages[] = $page_row($hit['title'], $hit['name'], $hit['excerpt']);
         }
     }
@@ -8665,6 +8666,11 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
     }
 
     // ── Simple: featured, then pages ranked by matches ───────────────────
+    $by_page  = pg_page_view_checker(true);
+    $preview  = pg_preview_as_viewer()['preview'];
+    $allowed  = function ($page_id, $folder_id) use ($by_page, $preview) {
+        return $preview ? pg_preview_as_view_access($folder_id, true) : $by_page($page_id, $folder_id);
+    };
     $needle   = mb_strtolower($query);
     $like     = "'" . e(pg_list_like_pattern($query)) . "'";
     $promoted = get_page_id_list_for_sql(get_page_ids_promoted_on_keyword($query));
@@ -8678,7 +8684,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
          ORDER BY page.page_name ASC", 'id');
     $featured_ids = array();
     foreach ((array)$featured as $id => $item) {
-        if (!pg_preview_as_view_access($item['folder_id'], true)) continue;
+        if (!$allowed($id, $item['folder_id'])) continue;
         $featured_ids[] = (int)$id;
         $out['featured'][] = $page_row($item['title'], $item['name'], $item['description']);
     }
@@ -8687,11 +8693,6 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
     $scores  = array();   // page_id => number of matches
     $texts   = array();   // page_id => searchable text, for the excerpt
     $info    = array();   // page_id => page row
-    $allowed = function ($folder_id) {
-        static $seen = array();
-        if (!isset($seen[$folder_id])) $seen[$folder_id] = pg_preview_as_view_access($folder_id, true);
-        return $seen[$folder_id];
-    };
     $base_sql = "FROM page LEFT JOIN folder ON page.page_folder = folder.folder_id
                  LEFT JOIN style ON style.style_id = page.page_style
                  WHERE page.page_search = '1' AND folder.folder_archived = '0'
@@ -8711,7 +8712,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
            AND " . pg_page_region_read_sql('pregion.pregion_page'));
     $region_pages = array();
     foreach ((array)$region_rows as $r) {
-        if ($allowed($r['page_folder'])) $region_pages[(int)$r['page_id']] = array('style' => $r['page_style'], 'folder' => $r['page_folder']);
+        if ($allowed($r['page_id'], $r['page_folder'])) $region_pages[(int)$r['page_id']] = array('style' => $r['page_style'], 'folder' => $r['page_folder']);
     }
     $collections = pg_search_page_collections($region_pages);
     foreach ((array)$region_rows as $r) {
@@ -8749,7 +8750,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
              . (($shared_sql !== '') ? " OR " . $shared_sql : "") . ")");
     foreach ((array)$candidates as $r) {
         $pid = (int)$r['page_id'];
-        if (!$allowed($r['page_folder'])) continue;
+        if (!$allowed($pid, $r['page_folder'])) continue;
         $info[$pid] = $r;
         $hits = 0;
         if ((string)$r['page_tree'] !== '') {
@@ -8783,7 +8784,7 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
     $comment_scores = array();
     foreach ((array)$comment_rows as $r) {
         $pid = (int)$r['page_id'];
-        if (isset($scores[$pid]) || !$allowed($r['page_folder'])) continue;
+        if (isset($scores[$pid]) || !$allowed($pid, $r['page_folder'])) continue;
         $comment_scores[$pid] = (isset($comment_scores[$pid]) ? $comment_scores[$pid] : 0)
             + mb_substr_count(mb_strtolower((string)$r['name']), $needle)
             + mb_substr_count(mb_strtolower((string)$r['message']), $needle);
@@ -9945,7 +9946,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $render_not_found = function () use ($tree_decoded, $not_found_message) {
         pg_sw_item_missing(true);
         if (strpos(pg_sw_cond_tree_json($tree_decoded), '__not_found_message') === false) {
-            $acct_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url(0, 'my account') : '';
+            $acct_url = _pg_acct_page_url(0, 'my account');
             return _pg_sw_render_message_only($tree_decoded, 'order_view',
                 pg_sw_order_not_found_message_html($not_found_message, $acct_url), 'warning');
         }
@@ -11069,7 +11070,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // owner and the token) and back to My Account. None in an e-mail.
         '__reorder_url'             => !$shop_off && empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
             ? OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . (int)$order['id'] . get_token_query_string_field() : '',
-        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false && function_exists('_pg_acct_page_url')) ? h(_pg_acct_page_url(0, 'my account')) : '',
+        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false) ? h(_pg_acct_page_url(0, 'my account')) : '',
 
         // ── Legal documents ────────────────────────────────────────────
         // The copies kept with the order, the names the checkout's links
@@ -11434,7 +11435,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // field from the POST, so what is shown is what will be stored.
     $cf_staff = ($mode === 'edit' && $form_page_id > 0
                  && defined('USER_LOGGED_IN') && USER_LOGGED_IN
-                 && function_exists('check_edit_access') && check_edit_access($cf_folder));
+                 && function_exists('check_edit_access') && pg_page_edit_access($form_page_id, $cf_folder));
 
     // Resolve every control to the row custom_form.php will look for, and
     // re-fill what the visitor typed. The map is empty until the page has
@@ -12507,7 +12508,7 @@ function pg_sw_can_edit_submitted_forms($custom_form_page_id)
     $pid = (int)$custom_form_page_id;
     if (!isset($folder_ok[$pid])) {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . $pid . "' LIMIT 1");
-        $folder_ok[$pid] = function_exists('check_edit_access') && (check_edit_access($folder) === true);
+        $folder_ok[$pid] = function_exists('check_edit_access') && (pg_page_edit_access($pid, $folder) === true);
     }
     return $folder_ok[$pid];
 }

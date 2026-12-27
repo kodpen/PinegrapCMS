@@ -429,6 +429,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_task_note_via();       // 11.0.440
 	upgrade_2026_11_0_return_average_before();  // 11.0.441
 	upgrade_2026_11_0_booking_without_staff();  // 11.0.442
+	upgrade_2026_11_0_ws_site_keepers();        // 11.0.443
+	upgrade_2026_11_0_talks_of_gone_accounts();  // 11.0.444
 
 }
 
@@ -15975,5 +15977,54 @@ function upgrade_2026_11_0_booking_without_staff() {
 		. "ADD UNIQUE INDEX idx_staff_slot (staff_id, lane, slot_at)");
 
 	install_ran(lang(array('string' => '{var:1} changed', 'vars' => 'bookings idx_staff_slot')));
+
+}
+
+// 11.0.443 - The Site keeper's record (includes/workspace/site_keeper.php).
+// living is 1 on the keeper the site has and NULL on one that ended, so the
+// unique key lets one in and keeps every ended one. permission and report
+// are JSON, NULL until they are given; share is in percent.
+function upgrade_2026_11_0_ws_site_keepers() {
+
+	install_create_table('ws_site_keepers', "CREATE TABLE ws_site_keepers (
+		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		living      TINYINT UNSIGNED NULL DEFAULT 1,
+		state       VARCHAR(16) NOT NULL DEFAULT 'set_up',
+		assistant   VARCHAR(16) NOT NULL DEFAULT '',
+		permission  MEDIUMTEXT NULL,
+		share       TINYINT UNSIGNED NOT NULL DEFAULT 30,
+		report      TEXT NULL,
+		allowed_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		allowed_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by  INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at  INT UNSIGNED NOT NULL DEFAULT 0,
+		ended_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_living (living)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('The site can keep the record of its Site keeper.'));
+
+}
+
+// 11.0.444 - The conversations with the assistants whose person's account was
+// deleted before a deletion took them along: only counted, for the summary.
+// The Workspace's scheduled job deletes them, a few a run
+// (pg_privacy_own_talks_sweep(), includes/fn/privacy_own_talks.php).
+function upgrade_2026_11_0_talks_of_gone_accounts() {
+
+	if (!install_column_exists('ws_channels', 'assistant')) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_talks.php');
+
+	$count = (int) db_value("SELECT COUNT(*) FROM ws_channels WHERE " . pg_privacy_own_talks_gone_sql());
+
+	if ($count > 0) {
+		install_note(lang(array('string' => 'Workspace: the conversations with assistants of deleted accounts are deleted for good by the scheduled job. Conversation spaces found: {var:1}.', 'vars' => $count)));
+	}
 
 }

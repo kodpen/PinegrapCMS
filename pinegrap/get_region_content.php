@@ -43,7 +43,7 @@ switch ($_GET['region_type'] ?? '') {
         $folder_id = $row['folder_id'];
         
         // if the user does not have access to this page region, then output a notice to give the user
-        if (check_edit_access($folder_id) == false) {
+        if (pg_page_edit_access($page_id, $folder_id) == false) {
             log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
             output_error(lang('Access denied.'));
             
@@ -96,7 +96,7 @@ switch ($_GET['region_type'] ?? '') {
         $folder_id = $row['folder_id'];
         
         // if the user does not have access to the page, then output a notice to the user
-        if (check_edit_access($folder_id) == false) {
+        if (pg_page_edit_access($_GET['region_id'] ?? 0, $folder_id) == false) {
             log_activity(lang('access denied to edit system region header because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
             output_error(lang('Access denied.'));
             
@@ -123,7 +123,7 @@ switch ($_GET['region_type'] ?? '') {
         $folder_id = $row['folder_id'];
         
         // if the user does not have access to the page, then output a notice to the user
-        if (check_edit_access($folder_id) == false) {
+        if (pg_page_edit_access($_GET['region_id'] ?? 0, $folder_id) == false) {
             log_activity(lang('access denied to edit system region footer because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
             output_error(lang('Access denied.'));
             

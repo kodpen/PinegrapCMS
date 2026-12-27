@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** How long a thing being made keeps its place in the run's number. */
 define('WS_ASSIST_MADE_WAIT', 900);
 
@@ -144,6 +146,23 @@ function ws_assist_made_place($job)
     }
 
     return array('actor' => $actor, 'channel' => $channel, 'folder' => $folder_id);
+}
+
+/**
+ * Who a job works for, as the drawing and picture functions take a person.
+ *
+ * @param int $user_id
+ * @return array|null pg_load_user_row(), or the Site keeper's
+ */
+function ws_assist_actor_row($user_id)
+{
+    if (!pg_user_id_is_keeper($user_id)) {
+        return pg_load_user_row((int) $user_id);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+
+    return ws_site_keeper_user_row();
 }
 
 /* ---------------------------------------------------------------------------
@@ -369,12 +388,10 @@ function ws_assist_making_tools($job)
     };
     $picture = ws_talk_picture_tool($tool, 'job');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    $photos = ws_canvas_ai_photo_tool($tool);
+    $photos['function']['description'] .= ws_assist_picture_words();
 
-    if ($picture) {
-        $picture['function']['description'] .= ws_assist_picture_words();
-    }
-
-    return array_merge(array(ws_canvas_ai_photo_tool($tool)), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
+    return array_merge(array($photos), $picture ? array($picture) : array(), ws_canvas_ai_tools($tool));
 }
 
 /**
@@ -546,6 +563,9 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     $made = ($name === 'draw_canvas') ? ws_assist_making_design($job, $config, $actor, $args) : ws_assist_making_picture($job, $config, $actor, $args);
+    // What it shows, for whoever cannot see it where it is put.
+    $shows = array_filter(array_map('trim', array_filter(array($args['alt'] ?? '', $args['name'] ?? ''), 'is_string')), 'strlen');
+    $made += array('alt' => mb_substr((string) reset($shows), 0, 250));
     $kept = isset($made['error']) ? $made : ws_assist_making_keep($job, $token, $made);
 
     if (isset($kept['error'])) {
@@ -703,7 +723,7 @@ function ws_assist_making_picture($job, $config, $actor, $args)
         return array('error' => 'A picture cannot be drawn on this site.');
     }
 
-    $user = pg_load_user_row((int) $actor['id']);
+    $user = ws_assist_actor_row((int) $actor['id']);
     $files = ws_assist_making_files($job, $config, $actor);
     $base = null;
 
@@ -841,6 +861,7 @@ function ws_assist_making_keep($job, $token, $made)
         'name'   => (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'"),
         'width'  => (int) $made['width'],
         'height' => (int) $made['height'],
+        'alt'    => (string) ($made['alt'] ?? ''),
         'time'   => time(),
     ));
 

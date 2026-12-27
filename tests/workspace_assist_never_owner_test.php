@@ -81,6 +81,10 @@ function workspace_assist_never_owner_test_job()
 		function ws_assist_job_settings($job) { return \\ws_step_assist_normalize(json_decode($job["config"], true)); }
 		function ws_assist_site_settings() { return \\ws_assist_site_normalize(array("tier3" => true, "never" => S::$never)); }
 		function ws_assist_log() {}
+		function ws_assist_pn_own_draft() { return true; }
+		function ws_outside_words_read() { return false; }
+		function ws_outside_words_mark() {}
+		function ws_assist_pn_held_why() { return ""; }
 		function ws_assist_item() { return 1; }
 		function ws_message_touch() {}
 		function ws_assist_changes_cap($max) { return $max; }
@@ -89,6 +93,7 @@ function workspace_assist_never_owner_test_job()
 		function ws_ai_readable_types($actor) { return array_fill_keys(array_column(S::$kinds, "tag"), ""); }
 		function ws_assist_agents_kind() { return ""; }
 		function ws_assist_record_ref($actor, $type, $id) { return array("label" => "Record"); }
+		function ws_assist_told_keep() {}
 		function ws_change_allowed($actor, $type, $id) { return true; }
 		function ws_assist_scope_reaches() { return true; }
 		function ws_agent_undo_ready() { return true; }
@@ -186,9 +191,14 @@ function test_workspace_assist_never_owner_gate()
 	if (!function_exists('PgTestNeverOwner\\ws_assist_gate')) {
 		$own = '
 			class S { public static $never = array(); }
+			function ws_assist_pn_own_draft() { return true; }
+			function ws_outside_words_read() { return false; }
+			function ws_outside_words_mark() {}
+			function ws_assist_pn_held_why() { return ""; }
 			function ws_ai_viewer($id) { return array("id" => 1, "role" => 0); }
 			function ws_ai_readable_types($actor) { return array("page" => "Pages"); }
 			function ws_assist_record_ref($actor, $type, $id) { return array("label" => "Draft"); }
+			function ws_assist_told_keep() {}
 			function ws_change_allowed($actor, $type, $id) { return true; }
 			function ws_assist_scope_reaches() { return true; }
 			function ws_assist_job_settings($job) { return \\ws_step_assist_normalize(json_decode($job["config"], true)); }
@@ -214,6 +224,6 @@ function test_workspace_assist_never_owner_gate()
 	pg_assert_same('read', $gate(array('config' => json_encode($own)) + $job, 'page_publish', 'update', 7, array('published')), 'the box\'s own list too');
 
 	// The change stored after the draft meets the same gate.
-	pg_assert_contains('ws_assist_apply_at_once($job,', pg_test_function_source('ws_assist_pn_publish_after'));
+	pg_assert_contains("ws_assist_apply_at_once(array('made_page'", pg_test_function_source('ws_assist_pn_publish_after'));
 	pg_assert_contains('ws_assist_gate($job,', pg_test_function_source('ws_assist_apply_at_once'));
 }

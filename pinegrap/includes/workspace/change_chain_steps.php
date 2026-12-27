@@ -129,7 +129,20 @@ function ws_change_refusal_key($viewer, $type, $action, $record, $values)
     // An invoice still a draft, which its issue step ends.
     if (is_array($record) && ((string) $type === 'erp_invoice') && ((string) $action !== 'create')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
-        return ws_erp_invoice_read((string) $action, (int) $record['id'])['key'];
+        $read = ws_erp_invoice_read((string) $action, (int) $record['id']);
+
+        if (((string) $action === 'payment') && is_array($read['invoice'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+            return ws_erp_payment_check($read, $values)['key'];
+        }
+
+        return $read['key'];
+    }
+
+    if (is_array($record) && ((string) $type === 'erp_account') && ((string) $action === 'remind')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+        return ws_erp_reminder_read((int) $record['id'])['key'];
     }
 
     if (((string) $type !== 'order') || !is_array($record) || ((string) ($record['status'] ?? '') !== 'cancelled')) {
@@ -388,7 +401,12 @@ function ws_change_chain_later($asker, $type, $action, $fields, $kind, $named, $
         }
     }
 
-    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email'), true)) {
+    // An account made by an earlier step owes nothing yet.
+    if (($type === 'erp_account') && ($action === 'remind')) {
+        return $refuse(lang('An account added in the same chain owes nothing yet, so there is no reminder to send it.'));
+    }
+
+    if (!$fields && !in_array($action, array('ship', 'invoice', 'issue', 'edocument', 'accept', 'reject', 'reopen', 'email', 'label', 'return_inv'), true)) {
         return $refuse(lang('fields names at least one field and its new value.'));
     }
 
@@ -457,6 +475,8 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
     $moves = array();
     $abouts = array();
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+    $bookings = ws_booking_chain_cancelled($asker, $chain);
 
     foreach ($chain as $index => $item) {
         $position = $index + 1;
@@ -496,6 +516,19 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 return $refuse($at . $later['error']);
             }
 
+            // A payment is laid on the invoice as the earlier step will write it.
+            if (($type === 'erp_invoice') && ($action === 'payment')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+                $laid = ws_erp_payment_later($asker, $later['row'], $rows[$on - 1]);
+
+                if ($laid['error'] !== '') {
+                    return $refuse($at . $laid['error']);
+                }
+
+                $later['row'] = $laid['row'];
+                $item['fields'] = $laid['raw'];
+            }
+
             $row = $later['row'];
             $meta['on'] = $on;
             $meta['after'][] = $on;
@@ -516,6 +549,12 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
                 }
             }
 
+            $apart = $bookings ? ws_booking_chain_refusal($asker, $item, $bookings) : '';
+
+            if ($apart !== '') {
+                return $refuse($at . $apart);
+            }
+
             $checked = ws_changes_input(array($item), (int) $asker['id'], $channel_id, $task_id, $for_proposal, false, $named, array_keys($lifted[$type . ':' . (int) ($item['id'] ?? 0)] ?? array()),
                 $moves[$type . ':' . (int) ($item['id'] ?? 0)]['left'] ?? array());
 
@@ -524,6 +563,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
             }
 
             $row = $checked['rows'][0];
+            $row['fields'] = $bookings ? ws_booking_chain_fields($type, $row, $position, $bookings) : $row['fields'];
             $record = ($row['record_id'] > 0) ? ws_change_record($type, (int) $row['record_id']) : null;
 
             if (isset($row['waits'])) {
@@ -533,7 +573,7 @@ function ws_change_chain_input($chain, $asker, $channel_id, $task_id, $for_propo
         }
 
         $own = ($on > 0) ? 'step:' . $on : $type . ':' . (int) $row['record_id'];
-        $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position);
+        $follows = ws_change_chain_followed($moves, $types, $row, $record, $own, $position, (int) ($asker['id'] ?? 0));
 
         if ($follows['error'] !== '') {
             return $refuse($at . $follows['error']);

@@ -14,8 +14,7 @@ module: bundle_part_forms, bundle_piece_limit
 
 ## Where is an order without a required answer stopped?
 - The Checkout press of both carts, with "Part: Field" in the message (`pg_product_form_cart_missing()` gives the lines' own fields, then the parts').
-- `submit_order()` asks the parts once more, before anything is charged and never on a payment's return: a cart filled before its parts were asked, or a part put into the set since. The message links to the cart.
-- A line's own required field is checked by the step by step checkout at the Checkout press alone, not by `submit_order()`.
+- `submit_order()` asks the lines' own forms and the parts' once more, before anything is charged and never on a payment's return: [[product-form-asked-before-payment]].
 - Answers of a part taken out of the set go at the next save or submit (`pg_bundle_part_answers_gone_drop()`).
 
 ## How many sets may a line hold?

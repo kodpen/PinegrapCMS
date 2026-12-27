@@ -360,7 +360,7 @@ function pg_rec_new_form($user, $form, $io)
         return array('status' => 'missing', 'message' => lang('This collection could not be found.'));
     }
 
-    if (!pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || $io['folder_edit']((int) $row['folder_id']))) {
+    if (!pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || $io['folder_edit']((int) $row['folder_id'], (int) $row['page_id']))) {
         return array('status' => 'denied', 'message' => lang('Access denied.'));
     }
 
@@ -555,8 +555,8 @@ function pg_rec_new_io($user)
     return array(
         'form' => 'pg_rec_new_form_row',
         'fields' => 'pg_rec_new_fields',
-        'folder_edit' => function ($folder_id) {
-            return check_edit_access((int) $folder_id) === true;
+        'folder_edit' => function ($folder_id, $page_id) {
+            return pg_page_edit_access((int) $page_id, (int) $folder_id) === true;
         },
         'approval' => function () {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php');

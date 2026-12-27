@@ -87,7 +87,7 @@ foreach ($rows as $row) {
 
     if ($state === 'open') {
         $actions = '<button type="submit" name="link" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-primary border-2" data-confirm-content="' . h(lang('The link the customer already has stops working. Make a new link?')) . '" title="' . h(lang('New link')) . '" aria-label="' . h(lang('New link')) . '"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>'
-            . '<button type="submit" name="cancel" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-danger border-2" data-confirm-content="' . h(lang('The link of this cart quote stops working. This cannot be undone.')) . '" title="' . h(lang('Cancel the cart quote')) . '" aria-label="' . h(lang('Cancel the cart quote')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
+            . '<button type="submit" name="cancel" value="' . $id . '" class="btn-data-control m-1 btn btn-outline theme-danger border-2" data-confirm-cancels data-confirm-content="' . h(lang('The link of this cart quote stops working. This cannot be undone.')) . '" title="' . h(lang('Cancel the cart quote')) . '" aria-label="' . h(lang('Cancel the cart quote')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>';
     }
 
     $contact_label = h(($row['contact_name'] !== '') ? $row['contact_name'] : '#' . (int) $row['contact_id']);

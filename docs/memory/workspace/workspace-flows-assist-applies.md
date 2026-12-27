@@ -25,6 +25,6 @@ description: Level "Applies" of the assistant box: a job's change written at onc
 
 ## Where is it on the Permissions tab?
 - "Applies" is the fourth level of every row; the preset "Full access" reaches it, no more than the site's `ceiling`.
-- Under the rows the switch "Changes that cannot be undone" · "deletion, price, order status, stock count" with the rose pill "tier 3" (`drawTier3()`), key `tier3` in the box, default off.
+- Under the rows the switch "Changes that cannot be undone" · "deletion, money, stock, who may open something, where mail goes" with the rose pill "tier 3" (`drawTier3()`), key `tier3` in the box, default off.
 
 Related: docs/memory/workspace/workspace-flows-assist-areas.md, docs/memory/workspace/workspace-flows-assist-card.md, docs/memory/workspace/agent-risk-tiers.md

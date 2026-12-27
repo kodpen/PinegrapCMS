@@ -410,9 +410,9 @@ function pg_whatsapp_settings_html($app, $context)
     $token_placeholder = ($app['token'] !== '') ? $stored : '';
 
     $html = '
-				<div>
+				<div id="whatsapp_enabled_cell">
 					<div class="d-flex align-items-center gap-3">
-						<input type="checkbox" class="pg-switch" role="switch" name="whatsapp_enabled" value="1" id="whatsapp_enabled"' . ($enabled ? ' checked' : '') . '>
+						<input type="checkbox" class="pg-switch" role="switch" name="whatsapp_enabled" value="1" id="whatsapp_enabled" data-pg-feedback-in="whatsapp_enabled_cell"' . ($enabled ? ' checked' : '') . '>
 						<label class="pg-text-2" for="whatsapp_enabled">' . h(lang('Send WhatsApp messages')) . '</label>
 					</div>
 					<div class="pg-field-help">' . h(lang('Messages through the site\'s own WhatsApp Business account on Meta\'s Cloud API: templates WhatsApp approved, to one person at a time. E-mails go out as before. To remove the account from this site, switch WhatsApp off and empty the App ID.')) . '</div>

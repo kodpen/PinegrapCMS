@@ -1,17 +1,17 @@
 ---
 name: assistant-talk-overview
-description: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out
+description: Start of the assistant talk, a person's one private talk with it: decisions, which file holds each part, what was left out
 ---
 
 ## What is it?
 - A person has one private talk with each assistant (`talk-assistants-list.md`). The panel's docked column, the Studio's and the Artifact Canvas's tab, the Workspace's group and the dashboard's card show it.
-- In it the assistant reads and proposes with the asker's rights, applies a job's steps under a leave, knows the screen, changes the open canvas, and makes pictures, designs, videos and documents to open, download, save or send.
+- In it the assistant reads and proposes with the asker's rights, asks before a job, applies its steps under a leave, knows the screen, changes the open canvas, makes pictures, designs, videos.
 
 ## Which decisions bind it?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): one talk, private to its person; a docked column in the panel; no conversation for each page in the Studio; New conversation resets memory and deletes nothing; a channel asks once before it remembers.
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): leave for one job, what cannot be undone always asks; steps go straight onto the open canvas as undo steps; the right "May use assistants"; "Use by person" shows figures only; the server draws a piece where it can, else an open panel tab.
 - Owner (2026-12-14, `workflow/decisions-made-schema-67.md`; 2026-12-15, `-72.md`): kept in the Workspace's tables, a channel of kind `assistant`.
-- Architect (2026-12-14): the first assistants are Pinegrap AI and Claude; one assistant does the whole job itself.
+- Architect (2026-12-14): the first assistants are Pinegrap AI and Claude; one does the whole job itself.
 - The rules every change keeps: `assistant-talk-rules.md`.
 
 ## Which file holds what?
@@ -23,12 +23,12 @@ description: Start of the assistant talk: a person's one private talk with it ev
 - The Artifact Canvas's tab: `ui/image-editor-assistant.md`, its steps `ui/image-editor-assistant-steps.md`; the outline and `change_canvas`: `assistant-talk-canvas.md`.
 - Leave for a job: `assistant-job-leave.md`. What it makes: a picture `assistant-picture-card.md`, a video and a document `assistant-result-cards.md`, a design and Download `assistant-design-card.md`; drawn in the background: `assistant-background-pieces.md`. In a channel: `assistant-channel-made-cards.md`; on a task: `assistant-task-made-cards.md`; from a note: `assistant-note-made-cards.md`; a voice message: `workspace-voice-own-talk.md`. The Studio: `assistant-studio-records.md`.
 - On Design examples: `ui/look-design-examples-talk.md`.
-- Questions before a job: `assistant-job-questions.md`, `claude-job-questions.md`, the stack `assistant-question-stack.md`.
+- Questions before a job: `assistant-job-questions.md`, `claude-job-questions.md`; to see the screen `assistant-screen-question.md`; all on one stack above the field, one Send: `assistant-question-stack.md`.
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
 - An application agent, a talk of three, a video by Claude.
-- Link buttons in the Studio's tab; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
+- Link buttons in the Studio's tab; an API route that opens a person's own talk to their session; a sweep of `data/assistant_talk/`.
 
 ## How is a part added?
 - Server: a file `includes/workspace/assistant_talk_<part>.php`, a tool offered only in a talk, what it makes named in the request's work file and given to the answer by `ws_talk_extras()`.

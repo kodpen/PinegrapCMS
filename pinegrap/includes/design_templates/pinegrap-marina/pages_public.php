@@ -313,7 +313,7 @@ $public_pages[] = array(
             )),
         )),
 
-        $feature_section('mn-home-services', lang('Services'),
+        $feature_section('mn-home-services', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')),
             $section_header(lang('In the harbour'), lang('Harbour services'), lang('All Services'), '{{page:services}}'),
             array_slice($services, 0, 4), '3', lang('fuel, diesel, pump-out, boatyard, crane, travel lift, chandlery'), 'py-5 bg-body-tertiary'),
 
@@ -452,7 +452,7 @@ $public_pages[] = array(
     'meta_description' => lang('Fuel dock, pump-out, boatyard and travel lift, chandlery, sail loft and provisioning, all inside the marina.'),
     'tree'             => $page(array(
         $page_header(lang('Harbour Services'), lang('Fuel, repairs and supplies without leaving the harbour.')),
-        $feature_section('mn-services', lang('Services'), null, $services, '4',
+        $feature_section('mn-services', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), null, $services, '4',
             lang('fuel, diesel, petrol, pump-out, waste, boatyard, crane, travel lift, repairs, engineer, chandlery, sails, provisioning')),
         $story_band('mn-services-yard', lang('The boatyard'), lang('Lift-out, repairs and winter storage'),
             array($services[2]['text'], lang('Many berth holders lift out with us each autumn: the boat is washed, stored ashore and launched again in spring, ready to sail.')),

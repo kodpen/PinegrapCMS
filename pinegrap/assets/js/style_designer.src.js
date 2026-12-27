@@ -10230,6 +10230,7 @@ const StyleDesigner = (function () {
         }
 
         _sdDotsSoon();
+        _sdProtoPicFollow();
 
         // 2. Toolbar button — even when called from the Themes panel or the
         //    canvas, the toolbar button's UI must follow the mode (so the
@@ -10586,6 +10587,7 @@ const StyleDesigner = (function () {
                 themeLink.remove();
             }
             _sdThemeFileHint();
+            _sdProtoPicFollow();
             renderHtmlTree();
         };
         if (themeSel) {
@@ -25333,7 +25335,8 @@ const StyleDesigner = (function () {
             // system_widget drops are async (API call to create shared_component) — handle separately.
             if (dragData.type === 'system_widget') {
                 undoStack.pop(); // undo the saveState() above; _createSystemWidgetNode does its own
-                _createSystemWidgetNode(dragData.extra || {}, target, insertCtx);
+                var _wMain = _sdDropInMain(target, insertCtx, null);
+                _createSystemWidgetNode(dragData.extra || {}, _wMain || target, _wMain ? null : insertCtx);
                 return;
             }
             n = createFromPalette(dragData.type, dragData.extra || {});
@@ -25380,6 +25383,11 @@ const StyleDesigner = (function () {
         //    container; 2. a col dropped onto a col gets a row
         //    (_sdWrapForParent(), shared with the palette insert).
         n = _sdWrapForParent(target, n, dragData);
+
+        // On an empty page with the design's header and footer it goes
+        // between them, into the main, wrapped as at the page root.
+        var _emptyMain = dragData.source === 'palette' ? _sdDropInMain(target, insertCtx, _origDroppedNode) : null;
+        if (_emptyMain) { target = _emptyMain; insertCtx = null; }
 
         // 3. container → container: reject
         if (target.type === 'container' && (t === 'container')) {
@@ -58340,7 +58348,7 @@ const StyleDesigner = (function () {
             var item = function () {
                 return _sdPartEl('div', 'list-group-item', _sdT('Booking'), {}, [
                     _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', _sdT('Heading'), {}, [
-                        bound('span', 'fw-semibold', _sdT('Service'), '__booking_service'),
+                        bound('span', 'fw-semibold', _sdT('Service (booked)', null, 'Service'), '__booking_service'),
                         bound('span', 'badge text-bg-warning', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'warning')),
                         bound('span', 'badge text-bg-success', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'success')),
                         bound('span', 'badge text-bg-secondary', _sdT('Status'), '__booking_status_label', _sdPartWhen('__booking_tone', 'eq', 'secondary'))
@@ -59529,7 +59537,7 @@ const StyleDesigner = (function () {
 
     // Adds to the end of the main loop of `tree` each row block of `kind`
     // its row does not place (pg_sw_default_loop_tails()). Returns whether
-    // anything was added. `parts`: the page's part nodes of this widget
+    // anything changed. `parts`: the page's part nodes of this widget
     // (_sdPagePartsOf()); a block one of them places is placed, as the
     // server hands them to the widget before it gives the default parts.
     function _sdDefaultLoopTails(tree, kind, cfg, parts) {
@@ -59554,7 +59562,48 @@ const StyleDesigner = (function () {
             host.children = (host.children || []).concat(t[1](cfg || null));
             added = true;
         });
+        if (loop && _sdLoopBlocksInRows(loop, tails)) added = true;
         return added;
+    }
+
+    // Puts each row block of `tails` that stands beside the table rows of
+    // the main loop into a row of its own, one cell over all columns
+    // (pg_sw_loop_blocks_in_rows()). Returns whether anything changed.
+    function _sdLoopBlocksInRows(loop, tails) {
+        var isRow = function (n) { return !!n && n.type === 'semantic' && String((n.props || {}).tag || '').toLowerCase() === 'tr'; };
+        var drawsRow = function (n) { return isRow(n) || (!!n && n.type === 'loop_area' && (n.children || []).some(drawsRow)); };
+        var columns = 0;
+        (loop.children || []).filter(isRow).forEach(function (tr) {
+            var n = 0;
+            (tr.children || []).forEach(function (cell) {
+                var span = 1;
+                (((cell || {}).props || {})._attrs || []).forEach(function (a) {
+                    if (a && String(a.name).toLowerCase() === 'colspan') span = Math.max(1, parseInt(a.value, 10) || 1);
+                });
+                n += span;
+            });
+            columns = Math.max(columns, n, 1);
+        });
+        if (!columns) return false;
+        var tokens = [].concat.apply([], tails.map(function (t) { return t[0]; }));
+        var changed = false;
+        loop.children = loop.children.map(function (child) {
+            if (!child || (child.type !== 'semantic' && child.type !== 'loop_area') || drawsRow(child) || !_sdPartPlaced(child, tokens)) return child;
+            changed = true;
+            var when = {};
+            SD_COND_NAMES.forEach(function (name) {
+                ['_bindings', '_bindParams'].forEach(function (kept) {
+                    var from = (child.props || {})[kept];
+                    if (!from || from[name] === undefined) return;
+                    (when[kept] = when[kept] || {})[name] = from[name];
+                    delete from[name];
+                });
+            });
+            return _sdPartEl('tr', 'pg-hide-if-empty', _sdT('Row'), when, [
+                _sdPartEl('td', '', _sdT('Cell'), columns > 1 ? { _attrs: [{ name: 'colspan', value: String(columns) }] } : {}, [child])
+            ]);
+        });
+        return changed;
     }
 
     // The products bought together (pg_sw_part_catalog_cross_sell()): a box
@@ -79867,7 +79916,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__booking_id',           _sdT('Booking ID')],
-                ['__booking_service',      _sdT('Service')],
+                ['__booking_service',      _sdT('Service (booked)', null, 'Service')],
                 ['__booking_status',       _sdT('Status (raw text)')],
                 ['__booking_status_label', _sdT('Status')],
                 ['__booking_tone',         _sdT('Status colour (warning, success or secondary)')],
@@ -79883,7 +79932,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__booking_id',           _sdT('Booking ID')],
-                ['__booking_service',      _sdT('Service')],
+                ['__booking_service',      _sdT('Service (booked)', null, 'Service')],
                 ['__booking_status',       _sdT('Status (raw text)')],
                 ['__booking_status_label', _sdT('Status')],
                 ['__booking_tone',         _sdT('Status colour (warning, success or secondary)')],
@@ -86527,9 +86576,9 @@ const StyleDesigner = (function () {
                     createNode('semantic', { tag: 'section', cssClass: '', customName: _sdT('Booking'),
                         _attrs: [{ name: 'aria-label', value: _sdT('Booking') }], _bindings: { eo_visible_if: 'has_services' } }, [
                         bkStep('booking_step_service', _sdT('Service step'), _sdT('Choose a service'), [
-                            createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Services') }, [
+                            createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Services (booked)', null, 'Services') }, [
                                 createNode('loop_area', {}, [
-                                    createNode('semantic', { tag: 'button', cssClass: 'list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-3 text-start', customName: _sdT('Service'),
+                                    createNode('semantic', { tag: 'button', cssClass: 'list-group-item list-group-item-action d-flex justify-content-between align-items-start gap-3 text-start', customName: _sdT('Service (booked)', null, 'Service'),
                                         _attrs: [{ name: 'type', value: 'button' }], _bindings: { action: 'booking_service' } }, [
                                         createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Name and description') }, [
                                             createNode('semantic', { tag: 'span', cssClass: 'd-block fw-semibold', text: _sdT('Service name'), customName: _sdT('Service name'),
@@ -88994,6 +89043,10 @@ const StyleDesigner = (function () {
                     // A system widget is drawn by the server; the Preview
                     // puts its answer here (openPreview()).
                     h += '<!--pg-sw-preview:' + _prId + '-->';
+                } else if (_prCached && _prCached.system_region_config && !sink && _prCached.tree && _prCached.tree.type === 'root') {
+                    // Without the markers (the SEO check, Compare, the style
+                    // guide) a system widget stays out: its tree holds
+                    // sample texts, not what the page prints.
                 } else if (_prCached && _prCached.tree && !_sdSharedOpen[_prId]) {
                     // Nested components expand in place; a loop of them
                     // stops at the one already open.
@@ -89009,13 +89062,16 @@ const StyleDesigner = (function () {
                     finally { delete _sdSharedOpen[_prId]; if (sink) sink.scope = _prScope; _sdPicShared = _prPic; }
                 }
                 break; }
-            // The code view's picture of a system widget: the page prints
-            // the server's render here, the canvas draws the tree. A root
-            // wrapper is its children; a loop area is a comment pair around
-            // the row template. Only asked for with sink.full.
+            // A tree's root is its children without a wrapper, as on the
+            // page (_render_tree_node()): a shared component may start
+            // with one.
             case 'root':
-                if (sink && sink.full && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
+                if ((!sink || sink.full) && n.children) n.children.forEach(function (c) { h += _sdEmitNode(c, indent, base + h.length, sink); });
                 break;
+            // The code view's picture of a system widget: the page prints
+            // the server's render here, the canvas draws the tree. A loop
+            // area is a comment pair around the row template. Only asked
+            // for with sink.full.
             case 'loop_area':
             case 'recipient_loop_area':
                 if (sink && sink.full) {
@@ -89794,6 +89850,7 @@ const StyleDesigner = (function () {
     function _sdThemeApply(doc) {
         doc = doc || canvasDoc;
         _sdThemeDrawerSync();
+        _sdProtoPicFollow();
         if (!doc || !doc.head) return;
         // The look's key on <html>, as the site writes it.
         var worn = _sdThemeWornLook();
@@ -90679,9 +90736,10 @@ const StyleDesigner = (function () {
     // With it: the finished preview document. `raw` is a markup from an
     // earlier call without widgetHtml, so the page is not generated twice.
     // `other` draws another tree in place of the tab's (an assistant's
-    // proposal, _sdAiBridge().previewDoc()).
+    // proposal, _sdAiBridge().previewDoc()). `page` is the page whose asset
+    // rows are loaded, the one on the canvas when not given.
     /* @pg-site-output */
-    function _sdPreviewDocHtml(widgetHtml, raw, other) {
+    function _sdPreviewDocHtml(widgetHtml, raw, other, page) {
         var html;
         if (typeof raw === 'string') {
             html = raw;
@@ -90699,6 +90757,10 @@ const StyleDesigner = (function () {
         html = html.replace(/<!--pg-sw-preview:(\d+)-->/g, function (m, id) {
             return (widgetHtml && widgetHtml[id] != null) ? String(widgetHtml[id]) : '';
         });
+
+        // {path} and {software_directory} in the markup, before its
+        // addresses get the host below.
+        html = _sdSitePath(html);
 
         if (canvasDarkTheme) html = _sdPreviewDarkView(html);
         html = _sdSetLookAttr(html, _sdThemeWornLook());
@@ -90736,10 +90798,10 @@ const StyleDesigner = (function () {
         html = html.replace('<meta_tags></meta_tags>', function () { return _metaHtml.trim(); });
 
         // Inject custom CSS/JS assets (from assets panel) into preview: the
-        // rows the page on the canvas loads, as the renderer picks them.
+        // rows the page loads, as the renderer picks them.
         var _pvAssets = _readAssetsFromFields();
-        var _pvCssRows = _sdAssetsInPlay(_pvAssets.cssFiles);
-        var _pvJsRows  = _sdAssetsInPlay(_pvAssets.jsFiles);
+        var _pvCssRows = _sdAssetsInPlay(_pvAssets.cssFiles, page);
+        var _pvJsRows  = _sdAssetsInPlay(_pvAssets.jsFiles, page);
 
         // Replace <stylesheet> placeholder with the framework and Bootstrap
         // Icons, unless the assets panel's rows carry them - the renderer's
@@ -90870,6 +90932,10 @@ const StyleDesigner = (function () {
             _pvJsInject += _sdPreviewListenLabels(src, window.sdListenLabels) + '    <script src="' + esc(src) + '" defer><\/script>\n';
         });
         html = _sdInsertBeforeBodyEnd(html, _pvJsInject);
+
+        // And in what was added since (the stylesheet and script rows, the
+        // inline code, the meta tags), as the page fills them last.
+        html = _sdSitePath(html);
 
         // The preview's own harness and the names of the page, ahead of the
         // page's scripts.
@@ -91255,7 +91321,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [] } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, follow: 0, capSoon: false, prep: {}, ahead: {}, ask: [], look: {} } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive at any zoom
@@ -97270,7 +97336,7 @@ const StyleDesigner = (function () {
     // SD_PROTO_PIC.margin of the view; the sketch stands in while it loads
     // and when it cannot be drawn. A drawing of the map makes the pictures
     // again, a tab whose document is unchanged from its cache without a
-    // request.
+    // request; a change of the look or of light/dark, the pictures alone.
 
     // The picture's box: the sketch underneath (the loading state), the
     // fade and the foot over the picture's bottom.
@@ -97337,6 +97403,7 @@ const StyleDesigner = (function () {
         P.near = {};
         Object.keys(P.live).forEach(function (id) {
             var pic = P.live[id];
+            _sdProtoPicNextDrop(pic);
             if (pic.frame && pic.job.stage === 'frame') pic.job.finish();
             if (all && pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
         });
@@ -97347,6 +97414,44 @@ const StyleDesigner = (function () {
         if (all) P.full = null;
         clearTimeout(P.settle);
         clearTimeout(P.refill);
+        clearTimeout(P.follow);
+    }
+
+    // The look, a stylesheet or light/dark may have changed
+    // (_sdThemeApply(), applyCanvasTheme()): 250 ms after the last of
+    // several quick changes the open view's pictures whose key is no longer
+    // theirs join the queue, one far from the view when it comes near. Each
+    // stays in its box until the one replacing it (pic.next) has loaded.
+    // Nothing while the view is closed: opening it draws by the key.
+    function _sdProtoPicFollow() {
+        if (!_sdProto || !_sdProto.open) return;
+        var P = _sdProto.pics;
+        clearTimeout(P.follow);
+        P.follow = setTimeout(function () {
+            Object.keys(P.live).forEach(function (id) {
+                var pic = P.live[id];
+                var item = _sdProto.byId[id];
+                var input = (pic && item) ? _sdProtoPicInput(item, false) : null;
+                if (!input) return;
+                if (pic.next && pic.next.key !== input.key) _sdProtoPicNextDrop(pic);
+                pic.stale = !pic.next && pic.key !== input.key;
+                if (pic.stale && P.near[id] && P.wait.indexOf(id) < 0) P.wait.push(id);
+            });
+            _sdProtoPicPump();
+        }, 250);
+    }
+
+    // Set from elsewhere: Settings › Theme, a version put back.
+    document.addEventListener('pg-design-theme-change', _sdProtoPicFollow);
+
+    // Drops the picture still loading in `pic`'s place, its answer thrown
+    // away and its place in the queue freed.
+    function _sdProtoPicNextDrop(pic) {
+        var next = pic.next;
+        if (!next) return;
+        pic.next = null;
+        if (next.frame && next.frame.parentNode) next.frame.parentNode.removeChild(next.frame);
+        next.job.finish();
     }
 
     // Watches the drawn picture boxes: one coming within the margin of
@@ -97361,7 +97466,7 @@ const StyleDesigner = (function () {
             entries.forEach(function (e) {
                 var id = e.target.getAttribute('data-pic');
                 P.near[id] = e.isIntersecting;
-                if (e.isIntersecting && !P.live[id] && P.wait.indexOf(id) < 0) P.wait.push(id);
+                if (e.isIntersecting && (!P.live[id] || P.live[id].stale) && P.wait.indexOf(id) < 0) P.wait.push(id);
             });
             _sdProtoPicPump();
         }, { root: ui.viewport, rootMargin: SD_PROTO_PIC.margin + 'px' });
@@ -97428,13 +97533,15 @@ const StyleDesigner = (function () {
             var id = P.wait.shift();
             var box = P.boxes[id];
             var item = _sdProto.byId[id];
-            if (box && item && P.near[id] && !P.live[id]) _sdProtoPicMake(item, box);
+            if (box && item && P.near[id] && (!P.live[id] || P.live[id].stale)) _sdProtoPicMake(item, box);
         }
     }
 
     // One picture: its document (from the cache when the markup and the
     // widgets asked for are unchanged), the frame, then on load the
-    // markers read for the foot. On any failure the sketch stays.
+    // markers read for the foot. On any failure the sketch stays. In the
+    // place of a stale picture (_sdProtoPicFollow()) it loads under it and
+    // takes its place once loaded.
     function _sdProtoPicMake(item, box) {
         var P = _sdProto.pics;
         var H = window.PGProtoHotspots;
@@ -97445,7 +97552,8 @@ const StyleDesigner = (function () {
         var payload = input.payload;
         var key = input.key;
         var job = { stage: 'doc', done: false };
-        var pic = { box: box, frame: null, job: job, marks: [] };
+        var pic = { box: box, frame: null, job: job, marks: [], key: key, next: null, stale: false };
+        var old = P.live[item.id];
         var timer = 0;
         job.finish = function () {
             if (job.done) return;
@@ -97455,12 +97563,17 @@ const StyleDesigner = (function () {
             _sdProtoPicPump();
         };
         P.loading++;
-        P.live[item.id] = pic;
+        if (old) {
+            old.stale = false;
+            old.next = pic;
+        } else {
+            P.live[item.id] = pic;
+        }
 
         // `keep` false: drawn without its widgets after a failed request,
         // so not cached; made again, it asks again.
         var show = function (doc, keep) {
-            if (gen !== P.gen || !doc) { job.finish(); return; }
+            if (gen !== P.gen || !doc || job.done) { job.finish(); return; }
             if (keep !== false) P.cache[item.id] = { key: key, doc: doc };
             var f = document.createElement('iframe');
             Object.keys(H.PIC_FRAME).forEach(function (name) { f.setAttribute(name, H.PIC_FRAME[name]); });
@@ -97468,6 +97581,13 @@ const StyleDesigner = (function () {
             f.style.transform = 'scale(' + H.picSize().scale + ')';
             f.addEventListener('load', function () {
                 if (gen !== P.gen) { job.finish(); return; }
+                if (old) {
+                    P.live[item.id] = pic;
+                    if (old.frame && old.frame.parentNode) old.frame.parentNode.removeChild(old.frame);
+                    old.job.finish();
+                    // The page opened whole may be of another height now.
+                    if (P.full === item.id) _sdProtoPicSettle();
+                }
                 _sdProtoPicLoaded(item, pic);
                 job.finish();
                 _sdProtoPicCap();
@@ -97482,9 +97602,9 @@ const StyleDesigner = (function () {
 
         var hit = P.cache[item.id];
         if (hit && hit.key === key) { show(hit.doc); return; }
-        if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw))); return; }
+        if (!payload) { show(H.picDoc(_sdPreviewDocHtml({}, raw, null, input.page))); return; }
         _sdProtoPicWidgets(item.id, input).then(function (html) {
-            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw)) : '', html !== null);
+            show(gen === P.gen ? H.picDoc(_sdPreviewDocHtml(html || {}, raw, null, input.page)) : '', html !== null);
         });
     }
 
@@ -97509,9 +97629,37 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        // The theme file is in the document but not in the markup.
+        // The theme file and the look are in the document but not in the
+        // markup.
         var theme = _sdThemeInUse();
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
+        var page = tab || undefined;
+        return { raw: raw, payload: payload, ask: ask, page: page, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') + '\n' + _sdProtoPicLook(page) };
+    }
+
+    // A short name of the look `page` wears in its picture: the look's and
+    // the palette's stylesheets, the fonts and the stylesheet rows it loads.
+    // Scripts are left out, a picture runs none. The rows are read and
+    // hashed once for the pages that load the same ones and again only
+    // when one of the inputs changed.
+    function _sdProtoPicLook(page) {
+        var L = _sdProto.pics.look;
+        var value = function (id) { return (document.getElementById(id) || {}).value || ''; };
+        var now = [_sdThemeWornLook(), _sdThemeHeadHtml(''), value('sd-custom-css-field'), value('sd-custom-fonts-field')];
+        if (!L.from || now.some(function (v, i) { return v !== L.from[i]; })) {
+            var assets = _readAssetsFromFields();
+            L.from = now;
+            L.rows = assets.cssFiles;
+            L.fonts = assets.gfFonts.map(_sdGfHrefs);
+            // The framework's own links stand in when no row carries them.
+            L.stock = L.rows.some(function (f) { return f && f.enabled !== false && (f.meta === 'bootstrap-css' || f.meta === 'bootstrap-icons'); });
+            L.names = {};
+        }
+        var rows = _sdAssetsInPlay(L.rows, page);
+        var set = 'r' + rows.map(function (f) { return L.rows.indexOf(f); }).join(',');
+        if (!L.names[set]) {
+            L.names[set] = window.PGProtoHotspots.picHash(JSON.stringify([now[0], now[1], L.fonts, L.stock, rows.map(function (f) { return [f.meta, f.type, f.name, f.content]; })]));
+        }
+        return L.names[set];
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,
@@ -97547,7 +97695,7 @@ const StyleDesigner = (function () {
                 var input = _sdProtoPicInput(item, false);
                 var hit = input ? P.cache[item.id] : null;
                 if (input && !input.payload && !(hit && hit.key === input.key)) {
-                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw)) };
+                    P.cache[item.id] = { key: input.key, doc: H.picDoc(_sdPreviewDocHtml({}, input.raw, null, input.page)) };
                 }
             } while (order.length && deadline && deadline.timeRemaining() > 8);
             if (order.length) later(slice);
@@ -97594,7 +97742,7 @@ const StyleDesigner = (function () {
         if (!asks.length) return;
         P.wait.forEach(function (id) {
             var item = _sdProto.byId[id];
-            if (asks.length >= H.PIC_BATCH || !item || P.live[id] || !P.near[id]) return;
+            if (asks.length >= H.PIC_BATCH || !item || (P.live[id] && !P.live[id].stale) || !P.near[id]) return;
             var input = _sdProtoPicInput(item, true);
             var hit = input ? P.cache[id] : null;
             var ahead = P.ahead[id];
@@ -97802,6 +97950,7 @@ const StyleDesigner = (function () {
         order.slice(max).forEach(function (id) {
             if (id === P.full) return;
             var pic = P.live[id];
+            _sdProtoPicNextDrop(pic);
             if (pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
             pic.box.classList.remove('sd-proto-pic-on', 'sd-proto-pic-long');
             var footEl = pic.box.querySelector('.sd-proto-pic-foot');
@@ -115561,17 +115710,49 @@ const StyleDesigner = (function () {
     var _sdEmptyShown = false;
 
     // The main element of a page that holds nothing yet but its design's
-    // shared parts (the header, the footer) round it; null for any other.
+    // shared parts (the header, the footer) round it; null for any other. A
+    // system widget is placed the same way but is the page's content.
     function _sdFrameMain(t) {
         var kids = (t && t.type === 'root' && t.children) || [];
         var main = null;
         for (var i = 0; i < kids.length; i++) {
             var n = kids[i];
-            if (n && n.type === 'shared_ref') continue;
+            if (n && n.type === 'shared_ref') {
+                if ((_sharedCache[_sdRefId(n)] || {}).system_region_config) return null;
+                continue;
+            }
             if (main || !n || n.type !== 'semantic' || (n.props || {}).tag !== 'main' || (n.children || []).length) return null;
             main = n;
         }
         return kids.length > 1 ? main : null;
+    }
+
+    // The empty main a palette drop on the open page goes into, or null to
+    // leave it where it was dropped (`target`, `ctx` as in handleDrop()).
+    // An empty main has no height on the canvas, so nothing can be dropped
+    // on it: a drop next to it, or on the page itself, is meant for it. A
+    // part of the frame, `n` or the component it places starting with a
+    // header, footer, nav or main, stays beside it, as does a component not
+    // read yet. `n` null: a system widget, always content.
+    function _sdDropInMain(target, ctx, n) {
+        var main = (target && target === tree) ? _sdFrameMain(tree) : null;
+        if (!main || main.props._locked) return null;
+        if (ctx && ctx.sibling) {
+            var gap = tree.children.indexOf(ctx.sibling) + (ctx.after ? 1 : 0);
+            var at = tree.children.indexOf(main);
+            if (gap !== at && gap !== at + 1) return null;
+        }
+        if (n && n.type === 'shared_ref') {
+            var sid = _sdRefId(n), c = _sharedCache[sid];
+            // A widget of the System tab's list may not be read yet.
+            if ((c && c.system_region_config) || _systemWidgetItems.some(function (w) { return parseInt(w.id, 10) === sid; })) return main;
+            if (!c || !c.tree) return null;
+            n = c.tree;
+        }
+        var tops = !n ? [] : (n.type === 'root' ? (n.children || []) : [n]);
+        return tops.some(function (k) {
+            return k.type === 'semantic' && ['header', 'footer', 'nav', 'main'].indexOf((k.props || {}).tag) !== -1;
+        }) ? null : main;
     }
 
     // Where the first content of an empty page goes: the page itself, or the

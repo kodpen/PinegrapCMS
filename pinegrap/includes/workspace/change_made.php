@@ -88,7 +88,7 @@ function ws_change_made($row)
     }
 
     // A kind's name => the tag its record is named by.
-    $tags = array('invoice' => 'invoice', 'erp_invoice' => 'invoice', 'waybill' => 'waybill', 'erp_quote' => 'erp_quote');
+    $tags = array('invoice' => 'invoice', 'erp_invoice' => 'invoice', 'waybill' => 'waybill', 'erp_quote' => 'erp_quote', 'receipt' => 'receipt');
     $tag = is_array($made) ? ($tags[(string) ($made['type'] ?? '')] ?? '') : '';
 
     return (($tag !== '') && ((int) ($made['id'] ?? 0) > 0)) ? array('type' => $tag, 'id' => (int) $made['id']) : null;

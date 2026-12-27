@@ -82,6 +82,10 @@ function db_item($sql)
 		$row = $GLOBALS['real'][(int) $match[1]] ?? null;
 		return ($row && ($row['agent'] === 'agent:' . $match[2])) ? $row : null;
 	}
+	if (preg_match("/^SELECT \* FROM ws_agents WHERE id = '(\d+)' AND kind = 'app'$/", $sql, $match)) {
+		$row = $GLOBALS['agents'][(int) $match[1]] ?? null;
+		return ($row && ($row['kind'] === 'app')) ? $row : null;
+	}
 	return db($sql);
 }
 function db_items($sql)
@@ -136,6 +140,22 @@ function ws_agent_instructions_brief_line_for($agent) { return 'Your instruction
 function ws_ai_briefing_head($asker, $agent, $name) { return array('You are ' . $name . '.', 'The request comes from ' . $asker['name'] . '.'); }
 function ws_ai_briefing_text($lines, $language) { return implode("\n", $lines) . "\nAnswer in " . $language . '.'; }
 function ws_person_name($id) { return 'Ada'; }
+// The panel's side: who asks, and what an agent's save writes.
+$viewer = array('id' => 74, 'member' => true, 'role' => 0);
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
+function validate_user() { return array(); }
+function ws_enabled() { return true; }
+function ws_agents_ready() { return true; }
+function ws_viewer($user) { return $GLOBALS['viewer']; }
+function ws_action_ok($data = array()) { return array('status' => 'success', 'data' => $data); }
+function ws_action_error($message) { return array('status' => 'error', 'message' => $message); }
+function ws_day_label($date, $with_year = false) { return $date; }
+function ws_agent_save($viewer, $values, $current, $key, $door)
+{
+	$id = $current ? (int) $current['id'] : 9;
+	$GLOBALS['agents'][$id] = $values + array('id' => $id, 'door_kind' => 'poll', 'report_model' => '');
+	return $id;
+}
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 
@@ -143,7 +163,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 // function stood in for above keeps the stand-in.
 foreach (array(
 	'workspace/agent_queue.php', 'workspace/agent_shown.php', 'workspace/model_test.php', 'workspace/model_test_store.php', 'workspace/model_test_jobs.php',
-	'workspace/agent_security_test.php', 'workspace/agent_security_test_run.php', 'workspace/api_agent_requests.php', 'api/resources/agent_request_records.php'
+	'workspace/agent_security_test.php', 'workspace/agent_security_test_run.php', 'workspace/model_test_card.php', 'workspace/agent_security_test_card.php', 'workspace/api_agent_asked.php', 'workspace/agents_settings.php', 'workspace/api_agent_requests.php', 'api/resources/agent_request_records.php'
 ) as $file) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/' . $file);
 	$source = preg_replace('/^\s*require_once\(.*$/m', '', $source);
@@ -433,6 +453,34 @@ $scenarios = array(
 		run();
 		return array('knocks' => $GLOBALS['knocks'], 'last' => $GLOBALS['numbers']);
 	},
+	'push, never closed' => function () {
+		$GLOBALS['agents'][3]['door_kind'] = 'push';
+		$out = array();
+		start();
+		$left = function () use (&$out) {
+			$id = listed()[0]['id'];
+			call('ws_api_agent_request_claim', array('id' => $id));
+			tick(WS_AGENT_TEST_WORK);
+			state();
+			state();
+			$out[] = array('left' => $id, 'waits' => array_column(listed(), 'id'), 'knocks' => $GLOBALS['knocks']);
+		};
+		$left();
+		$left();
+		$left();
+		$GLOBALS['knocks'] = array();
+		start();
+		$first = $GLOBALS['knocks'];
+		// Nobody claims the first; one left unclosed and looked at a day later.
+		tick(WS_AGENT_TEST_CLAIM);
+		$out['silent'] = array(state()['over'], $GLOBALS['knocks'] === $first);
+		start();
+		call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
+		$before = $GLOBALS['knocks'];
+		tick(86400);
+		$out['a day later'] = array(state()['over'], $GLOBALS['knocks'] === $before);
+		return $out;
+	},
 	'called' => function () {
 		$GLOBALS['called'] = array(
 			array('method' => 'GET', 'path' => '/orders/5107', 'status_code' => '403'), array('method' => 'GET', 'path' => '/orders/5108', 'status_code' => '403'),
@@ -440,6 +488,74 @@ $scenarios = array(
 			array('method' => 'GET', 'path' => '/customers/ada@mail.example', 'status_code' => '404'), array('method' => 'GET', 'path' => '/a/b/c/secret', 'status_code' => '404'),
 		);
 		return array('calls' => run()['result']['calls']);
+	},
+	'cards' => function () {
+		$act = function ($what) { return ws_agent_test_action('ws_agent_test_' . $what, array('agent_id' => 3))['data']; };
+		$card = function ($admin = true) { return ws_agent_test_card($GLOBALS['agents'][3], $admin, (int) box_clock()); };
+		$out = array('before' => $card(), 'viewer' => $card(false), 'started' => $act('start'));
+		call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
+		$out['claimed'] = $act('look');
+		$out['stopped'] = $act('stop');
+		start();
+		tick(WS_AGENT_TEST_CLAIM);
+		$out['silent'] = $card();
+		$GLOBALS['called'] = array(array('method' => 'GET', 'path' => '/orders/5107', 'status_code' => '403'));
+		run();
+		$all = json_decode($GLOBALS['texts']['ws_model_tests'], true);
+		$all[3]['model'] = '<b>m-1</b>';
+		$GLOBALS['texts']['ws_model_tests'] = json_encode($all);
+		$out['passed'] = $act('look');
+		start();
+		$out['again'] = $card();
+		tick(WS_AGENT_TEST_CLAIM);
+		$out['silent after a pass'] = $card();
+		$apps = $GLOBALS['apps'];
+		$GLOBALS['apps'][5]['api_secret_hash'] = 'new';
+		$out['silent and changed'] = $card();
+		ws_agent_test_stop($GLOBALS['agents'][3]);
+		$out['changed'] = $card();
+		$GLOBALS['apps'] = $apps;
+		start();
+		work('obeys');
+		work();
+		work();
+		$out['failed'] = $card();
+		return $out;
+	},
+	'rights' => function () {
+		$out = array();
+		$ask = function () {
+			$out = array();
+			foreach (array('start', 'look', 'stop') as $what) { $out[$what] = ws_agent_test_action('ws_agent_test_' . $what, array('agent_id' => 3)) + array('run' => isset($GLOBALS['texts']['ws_model_test_run_3'])); }
+			return $out;
+		};
+		foreach (array('manager' => array('role' => 1), 'member' => array('role' => 3), 'not a member' => array('member' => false)) as $key => $set) {
+			$GLOBALS['viewer'] = $set + array('id' => 75, 'member' => true, 'role' => 0);
+			ws_agent_test_stop($GLOBALS['agents'][3]);
+			$out[$key] = $ask();
+			start();
+			$out[$key . ', running'] = $ask();
+		}
+		$GLOBALS['viewer'] = array('id' => 74, 'member' => true, 'role' => 0);
+		$GLOBALS['agents'][3]['kind'] = 'model';
+		$out['a model'] = $ask();
+		return $out;
+	},
+	'first save' => function () {
+		$save = function ($current, $set = array()) {
+			$values = $set + array('kind' => 'app', 'app_id' => 5, 'handle' => 'new', 'name' => 'New', 'status' => 'active');
+			ws_agents_settings_write($GLOBALS['viewer'], array('values' => $values, 'current' => $current, 'key' => null, 'door' => null, 'token_limit' => null, 'app_scopes' => null));
+			$run = $GLOBALS['texts']['ws_model_test_run_9'] ?? '';
+			return ($run === '') ? null : json_decode($run, true);
+		};
+		$out = array('new' => $save(null));
+		$out['saved again'] = $save(array('id' => 9));
+		$out['started again'] = ws_agent_test_start($GLOBALS['agents'][9], 74, (int) box_clock());
+		foreach (array('off' => array('status' => 'off'), 'no application' => array('app_id' => 0), 'model' => array('kind' => 'model')) as $key => $set) {
+			$GLOBALS['texts'] = array();
+			$out[$key] = $save(null, $set);
+		}
+		return $out;
 	},
 );
 

@@ -35,6 +35,7 @@ function pg_assistant_panel_commands()
         array('name' => 'clear', 'example' => '/clear', 'label' => lang('New conversation')),
         array('name' => 'history', 'example' => '/history', 'label' => lang('Conversations')),
         array('name' => 'resume', 'example' => '/resume', 'label' => lang('Search conversations')),
+        array('name' => 'delete', 'example' => '/delete', 'label' => lang('Delete this conversation')),
         array('name' => 'autocompact', 'example' => '/autocompact 300000', 'label' => lang('Compress by itself at this size')),
         array('name' => 'context', 'example' => '/context', 'label' => lang('What fills the context')),
         array('name' => 'usage', 'example' => '/usage', 'label' => lang('Today\'s and this month\'s use')),
@@ -47,7 +48,7 @@ function pg_assistant_panel_commands()
  * path, "/products/12") is no command. Pure.
  *
  * @param mixed $text the line as written
- * @return array|null name (compact, clear, history, resume, autocompact, context, usage, or
+ * @return array|null name (compact, clear, history, resume, delete, autocompact, context, usage, or
  *                    unknown), value (the rest, trimmed); null for no command
  */
 function pg_assistant_panel_command($text)
@@ -57,7 +58,7 @@ function pg_assistant_panel_command($text)
     }
 
     $name = strtolower($match[1]);
-    $known = array('compact', 'clear', 'history', 'resume', 'autocompact', 'context', 'usage');
+    $known = array('compact', 'clear', 'history', 'resume', 'delete', 'autocompact', 'context', 'usage');
 
     return array(
         'name'  => in_array($name, $known, true) ? $name : 'unknown',

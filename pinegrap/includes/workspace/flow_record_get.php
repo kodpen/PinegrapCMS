@@ -110,8 +110,8 @@ function ws_flow_record_get_fields()
             'email'      => array('text', 'email', lang('E-mail')),
             'phone'      => array('text', 'phone', lang('Phone')),
             'status'     => array('text', 'status', lang('Status')),
-            'service'    => array('text', '__service_name', lang('Service')),
-            'service_id' => array('number', 'service_id', lang('Service')),
+            'service'    => array('text', '__service_name', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
+            'service_id' => array('number', 'service_id', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
             'staff_id'   => array('number', 'staff_id', lang('Staff member')),
             'resources'  => array('text', 'resources', lang('Room or device')),
             'start'      => array('time', 'start_at', lang('Start')),
@@ -899,7 +899,7 @@ function ws_flow_form_answer_forms($viewer, $page_id = 0)
         " . (((int) $page_id > 0) ? "WHERE c.page_id = '" . (int) $page_id . "'" : '') . "
         ORDER BY c.form_name, p.page_name
         LIMIT 300") as $row) {
-        if (pg_folder_edit_access($row['page_folder'], $viewer['id'], $viewer['role'])) {
+        if (pg_page_person_edit_access($row['page_id'], $row['page_folder'], $viewer['id'], $viewer['role'])) {
             $row['own'] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
             $row['name'] = (trim((string) $row['form_name']) !== '') ? trim((string) $row['form_name']) : $row['own'];
             $times[$row['name']] = ($times[$row['name']] ?? 0) + 1;

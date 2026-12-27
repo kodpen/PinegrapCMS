@@ -217,6 +217,7 @@ function pg_booking_manage_ended($id, $token, $now)
  */
 function pg_booking_manage_engine($row)
 {
+    pg_widget_load('booking');
     list($services, $staff) = pg_booking_widget_data();
 
     foreach ($services as $service) {
@@ -250,6 +251,7 @@ function pg_booking_manage_engine($row)
  */
 function pg_booking_manage_busy($row, $staff, $from, $until, $now)
 {
+    pg_widget_load('booking');
     $busy = pg_booking_busy_between(array($staff), $from, $until, $now);
     $ranges = isset($busy[(int) $staff['id']]) ? array_values($busy[(int) $staff['id']]) : array();
 
@@ -288,6 +290,8 @@ function pg_booking_without_range($ranges, $start, $end)
  */
 function pg_booking_manage_days($row, $engine, $month, $now)
 {
+    pg_widget_load('booking');
+
     if (!pg_booking_month_valid($month)) {
         return array();
     }
@@ -320,6 +324,8 @@ function pg_booking_manage_days($row, $engine, $month, $now)
  */
 function pg_booking_manage_times($row, $engine, $day, $now)
 {
+    pg_widget_load('booking');
+
     if (!pg_booking_date_valid($day)) {
         return array();
     }

@@ -177,6 +177,7 @@ function pg_pasted_site_add(array $state, $ship_to, $add_name)
  */
 function pg_pasted_site_post($page_id, $next_page_id)
 {
+    pg_widget_load('account');
     $page_id = (int) $page_id;
     // The form names its widget, which may stand inside another component.
     $widget_id = is_string($_POST['pg_widget_id'] ?? null) ? (int) $_POST['pg_widget_id'] : 0;

@@ -1424,8 +1424,25 @@ function pg_files_public_sql()
     $tree = pg_folder_access_tree();
     $public = pg_folder_public_ids($tree['rows'], $tree['bin']);
 
-    return pg_files_public_sql_for(array_diff($public, pg_folders_left_ids($public)))
-        . pg_files_not_chat_sql('files.id');
+    $public = array_diff($public, pg_folders_left_ids($public));
+
+    return pg_files_public_sql_for($public) . pg_files_not_chat_sql('files.id')
+        . (pg_schema_has('file_translation', 'picture_file_id') ? pg_files_open_source_sql($public) : '');
+}
+
+/**
+ * The condition, starting with " AND ", that holds a picture's copy in a
+ * language of the site to its source: public only while that is, by
+ * pg_files_public_sql_for()'s rule. Pure.
+ *
+ * @param array $folder_ids
+ * @return string
+ */
+function pg_files_open_source_sql($folder_ids)
+{
+    return ' AND (files.id NOT IN (SELECT ft.picture_file_id FROM file_translation ft
+        LEFT JOIN files AS source ON source.id = ft.file_id
+        WHERE source.id IS NULL OR NOT (' . str_replace('files.', 'source.', pg_files_public_sql_for($folder_ids)) . ')))';
 }
 
 /**

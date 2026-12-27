@@ -1,0 +1,264 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: the short answer under a line written while a talk's assistant
+ * works (assistant_talk_added.php). One or two sentences at once, from a
+ * small call of the assistant's model that is given the question, the work
+ * list so far and the line, and no tool: it applies and proposes nothing.
+ *
+ * It is a request of the window of its own, outside the lock a step of the
+ * work holds (ws_ai_kick()), so neither waits for the other. A call that
+ * fails or takes too long leaves the line with its mark alone; it holds no
+ * queue and says no fault. Its tokens count on the request it belongs to.
+ *
+ * The answer stands with its line in the request's work file: short (the
+ * time the call was claimed) and said (the words). The claim is made once,
+ * under the file's lock, so two tabs ask the model once.
+ *
+ * Loaded by its callers alone (includes/fn/assistant_panel.php,
+ * includes/designer_ai.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+/** Seconds the short answer may take; after them the mark stands alone. */
+define('WS_TALK_SHORT_WAIT', 20);
+
+/** The most characters kept of it. */
+define('WS_TALK_SHORT_LENGTH', 320);
+
+/**
+ * The short answer to a line of the person's own talk, asked of the model
+ * the first time and read afterwards.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param array $channel    their talk
+ * @param int   $message_id the line
+ * @return string '' for the mark alone
+ */
+function ws_talk_short($viewer, $channel, $message_id)
+{
+    $message_id = (int) $message_id;
+
+    foreach (ws_talk_open_requests($viewer, $channel) as $request_id) {
+        $entry = ws_talk_added_of(ws_talk_work_file($request_id))[$message_id] ?? null;
+
+        if ($entry) {
+            return ($entry['said'] !== '') ? $entry['said'] : (ws_talk_short_claim($request_id, $message_id) ? ws_talk_short_ask($viewer, $channel, $request_id, $message_id) : '');
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Claims the one call a line has, under the work file's lock.
+ *
+ * @param int $request_id
+ * @param int $message_id
+ * @return bool this caller asks the model
+ */
+function ws_talk_short_claim($request_id, $message_id)
+{
+    $claimed = false;
+
+    ws_talk_added_change($request_id, function ($entries) use ($message_id, &$claimed) {
+        if (!in_array($message_id, ws_talk_added_short_due($entries), true)) {
+            return null;
+        }
+
+        $claimed = true;
+        $entries[$message_id]['short'] = time();
+
+        return $entries;
+    });
+
+    return $claimed;
+}
+
+/**
+ * Asks the model and keeps what it said, while the request is still open
+ * and holds the line.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param int   $request_id
+ * @param int   $message_id
+ * @return string
+ */
+function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
+{
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "'");
+    $agent = is_array($row) ? ws_talk_short_agent((string) $row['agent']) : false;
+
+    if ($agent === false) {
+        return '';
+    }
+
+    $texts = array();
+
+    foreach (ws_talk_lines($viewer, $channel, " AND id IN (" . (int) $row['message_id'] . ',' . (int) $message_id . ')', 'ASC', 2) as $line) {
+        $texts[(int) $line['id']] = trim(ws_talk_person_words($line['text'], (string) ($line['asked_on'] ?? '')));
+    }
+
+    $words = (string) ($texts[$message_id] ?? '');
+
+    // A picture or a file sent without a word: the work reads it.
+    if (!preg_match('/\p{L}{2}/u', $words) || preg_match('/^\[file: [^\]]*\]$/u', $words)) {
+        return '';
+    }
+
+    $name = ws_talk_assistant_name((string) $row['agent']);
+    $work = array_column(ws_talk_work_rows(ws_talk_work_read($request_id)), 'text');
+    $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true));
+
+    // The window may be closed meanwhile: the words are kept for the others.
+    pg_ignore_user_abort(true);
+
+    $said = ws_model_run_as($agent, function () use ($messages, $request_id) {
+        $before = ws_ai_usage_request();
+        ws_ai_usage_request($request_id);
+
+        try {
+            return ws_ai_http('POST', '/chat/completions', ws_talk_short_payload(ws_ai_model(), $messages), WS_TALK_SHORT_WAIT);
+        } finally {
+            ws_ai_usage_request($before);
+        }
+    });
+
+    $said = ws_talk_short_text($said, implode("\n", $texts));
+
+    return (($said !== '') && ws_talk_short_keep($request_id, $message_id, $said)) ? $said : '';
+}
+
+/**
+ * Whether the request's assistant can be asked just now. The day's allowance
+ * is Pinegrap AI's; a model assistant has its own key and token limit.
+ *
+ * @param string $agent ws_ai_requests.agent
+ * @return array|null|false the model assistant's row, null for Pinegrap AI, false for the mark alone
+ */
+function ws_talk_short_agent($agent)
+{
+    if ($agent === 'ai') {
+        return (ws_ai_ready() && ((int) (ws_ai_config()['hold_until'] ?? 0) <= time()) && !ws_talk_ai_spent()) ? null : false;
+    }
+
+    $row = (ws_model_agent_id_of($agent) > 0) ? ws_model_agent_row(ws_model_agent_id_of($agent)) : null;
+
+    return ($row && (ws_model_agent_blocked($row) === '') && (ws_agent_token_refusal($row) === '')) ? $row : false;
+}
+
+/**
+ * The words the small call is given. Pure.
+ *
+ * @param string   $name     the assistant's
+ * @param string   $question the request's own line
+ * @param string[] $work     the work list so far
+ * @param string   $line     the line written meanwhile
+ * @param string   $language ws_ai_request_language() of the line
+ * @return array[] messages
+ */
+function ws_talk_short_messages($name, $question, $work, $line, $language)
+{
+    $work = array_slice($work, -20);
+    // Unnamed, it would read as the language of what they asked first.
+    $language = str_replace('of the request', 'of that line', $language);
+
+    return array(
+        array('role' => 'system', 'content' => 'You are ' . $name . ', an assistant in a website\'s control panel. You are in the middle of a piece of work for one person, and they wrote you another line meanwhile. That work takes the line in by itself at its next step.'
+            . "\n" . 'Answer the line now in one or two short sentences: say what the work will do with it, or, when it is a plain question the blocks below answer, answer it. When you do not know, say that the work will look into it.'
+            . "\n" . 'You have no tools here and do nothing here. Say that something is done only when the work list says so; a change is only ever proposed for the person to apply. Ask nothing back. Plain text: no greeting, no list, no heading, no link.'
+            . "\n" . 'Rules:' . "\n" . implode("\n", pg_ai_prompt_rules('assistant'))),
+        array('role' => 'user', 'content' => 'What they asked first:' . "\n" . pg_ai_data_block('question', ws_talk_cut($question, 2000))
+            . "\n\n" . 'The work list so far:' . "\n" . pg_ai_data_block('work_list', $work ? '- ' . implode("\n- ", $work) : 'Nothing done yet.')
+            . "\n\n" . 'The line they wrote meanwhile:' . "\n" . pg_ai_data_block('request', ws_talk_cut($line, 2000))
+            . "\n\n" . 'Answer that line in ' . $language . ', in one or two short sentences.'),
+    );
+}
+
+/**
+ * The call itself: no tools, and room for a short think beside two
+ * sentences. Pure.
+ *
+ * @param string  $model
+ * @param array[] $messages
+ * @return array
+ */
+function ws_talk_short_payload($model, $messages)
+{
+    return array(
+        'model'            => $model,
+        'messages'         => $messages,
+        'temperature'      => 0.3,
+        'reasoning_effort' => 'low',
+        'max_tokens'       => 700,
+        'stream'           => false,
+    );
+}
+
+/**
+ * The words of the answer as they are drawn, one line of two sentences at
+ * most; '' for a call that failed or was cut in its middle, one that writes
+ * a tool's call, and one that says a change was made.
+ *
+ * @param array  $response ws_ai_http()
+ * @param string $request  what the person wrote
+ * @return string
+ */
+function ws_talk_short_text($response, $request)
+{
+    $choice = ((int) ($response['http'] ?? 0) === 200) ? ($response['json']['choices'][0] ?? array()) : array();
+    $content = (($choice['finish_reason'] ?? '') === 'length') ? '' : ($choice['message']['content'] ?? '');
+    $text = is_string($content) ? ws_ai_text_answer(ws_ai_clean($content)) : '';
+
+    if ((trim($text) === '') || ws_ai_mentions_tools($text) || ws_ai_claims_done($text, array('request' => $request))) {
+        return '';
+    }
+
+    $text = trim((string) preg_replace(array('/^\s*(?:#+|[-*•])\s+/mu', '/\*\*|`/', '/\s*<[#@][a-z_]+:\d+>/u', '/\s+/u'), array('', '', '', ' '), $text));
+    $sentences = preg_split('/(?<=[.!?…])\s+(?=\p{Lu}|\p{N})/u', $text) ?: array($text);
+
+    return ws_talk_cut(implode(' ', array_slice($sentences, 0, 2)), WS_TALK_SHORT_LENGTH, true);
+}
+
+/**
+ * Keeps the words with the line, unless the request closed or let the line
+ * go while the model wrote: it is a question of its own then.
+ *
+ * @param int    $request_id
+ * @param int    $message_id
+ * @param string $said
+ * @return bool
+ */
+function ws_talk_short_keep($request_id, $message_id, $said)
+{
+    if (!in_array((string) db_value("SELECT status FROM ws_ai_requests WHERE id = '" . (int) $request_id . "'"), array('queued', 'sent', 'running'), true)) {
+        return false;
+    }
+
+    $kept = false;
+
+    ws_talk_added_change($request_id, function ($entries) use ($message_id, $said, &$kept) {
+        if (!isset($entries[$message_id]) || $entries[$message_id]['late'] || $entries[$message_id]['gone']) {
+            return null;
+        }
+
+        $kept = true;
+        $entries[$message_id]['said'] = $said;
+
+        return $entries;
+    });
+
+    return $kept;
+}

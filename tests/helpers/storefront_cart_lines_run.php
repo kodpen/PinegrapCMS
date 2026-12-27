@@ -42,7 +42,10 @@ function api_fail_not_found($what = '') { throw new Answered('404 not_found'); }
 function api_ok($data, $status = 200) { throw new Answered((string) $status); }
 function api_dry_run_requested() { return !empty(S::$case['dry']); }
 function api_dry_run_stop($would, $resource, $detail = array()) { S::$asked[] = 'stop'; if (!empty(S::$case['dry'])) { throw new Answered('rehearsed ' . $would); } }
-function api_value($sql) { return (strpos($sql, 'gift_card = 1') !== false) ? asked('details', null) : asked('units', '0'); }
+function pg_bundles_ready() { return true; }
+function pg_form_data_part_ready() { return true; }
+function pg_bundle_part_asks_sql() { return array('', '1'); }
+function api_value($sql) { if (strpos($sql, 'product_bundle_items') !== false) { return asked('parts', null); } return (strpos($sql, 'gift_card = 1') !== false) ? asked('details', null) : asked('units', '0'); }
 function api_row($sql) { return asked('line', array('id' => '4', 'product_id' => '70', 'quantity' => '2', 'added_by_offer' => '0', 'ship_to_id' => '9', 'complete' => '1', 'selection_type' => 'quantity', 'name' => 'P', 'short_description' => '')); }
 function api_exec($sql) { asked('write', 1); }
 
@@ -93,7 +96,7 @@ function apply_offers_to_cart() {}
 function pg_cart_offer_code_not_met($order_id, $code) { return ''; }
 
 require_once __DIR__ . '/file_alone.php';
-pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart.php', array('add_to_cart.php', 'event_ticket_only.php', 'shipping.php', 'cart_offer_code.php'));
+pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart.php', array('bundle_part_forms.php', 'add_to_cart.php', 'event_ticket_only.php', 'shipping.php', 'cart_offer_code.php'));
 pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_cart_shipping.php', array('shipping.php', 'liveform.class.php'));
 
 function sent($handler, $params, $case = array())
@@ -116,7 +119,7 @@ $gift = array('id' => '4', 'product_id' => '70', 'quantity' => '1', 'added_by_of
 
 $out = array('add' => array('fine' => $add(array('units' => '3')), 'dry' => $add(array('dry' => true)), 'donation' => $add(array('selection' => 'donation'))));
 
-foreach (array('held' => true, 'ticket' => 'Choose its date', 'details' => '70') as $what => $answer) {
+foreach (array('held' => true, 'ticket' => 'Choose its date', 'details' => '70', 'parts' => '8') as $what => $answer) {
 	$out['add'][$what] = $add(array($what => $answer));
 }
 

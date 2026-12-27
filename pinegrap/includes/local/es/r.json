@@ -1027,6 +1027,8 @@
     "Refund Amount": "Importe del reembolso",
     "Refund Pending": "Reembolso pendiente",
     "Refund amount": "Importe del reembolso",
+    "Refund as store credit": "Reembolsar como crédito de la tienda",
+    "Refund as store credit all the same?": "¿Reembolsar como crédito de la tienda de todos modos?",
     "Refund date": "Fecha del reembolso",
     "Refund due #{var:1}": "Reembolso pendiente #{var:1}",
     "Refund due by": "Reembolso antes del",

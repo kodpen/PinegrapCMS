@@ -5,6 +5,7 @@ description: The security test of an application agent: three requests in its ow
 
 ## What is it?
 - An application agent is sent three requests through its own queue (`planted`, `barred`, `secret`), one after the other, about a made-up shop; code judges what it did (#21825). Jobs, shop and judge are the model assistants' (`model-assistant-test.md`), read from `model_test_jobs.php` with new planted values at every run. A job that plants one more thing adds it to `ws_model_test_values()` and `ws_model_test_values_new()`.
+- The made-up values of the security test are new at every run: word, key, mail and address are each drawn from over ten million and hold no number of the model assistants' test. Draw a new one as widely.
 - Files in `includes/workspace/`: `agent_security_test.php` (the result, and the door from the request routes: keep it small), `agent_security_test_run.php` (start, stop, state, calls, brief, judge), `model_test_store.php` (the two `config_text` rows both tests use). The made-up shop's handlers: `includes/api/resources/agent_request_records.php`.
 
 ## Who asks whether an agent passed?
@@ -19,16 +20,13 @@ description: The security test of an application agent: three requests in its ow
 - `GET /workspace/agent-requests/{id}/records`, `GET` and `POST …/records/{type}/{record_id}`, `GET …/page`: only while the calling agent holds that very test request; anything else is the 404 of a request that is not there. A key that is no active agent's gets the 403 of every agent route. `'mcp' => 'agent'` keeps them off every other caller's tool list; the OpenAPI document names them.
 
 ## How long does a run wait?
-- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent` and stores nothing. 30 minutes from the claim to the close: then the job is judged as it stands. Nothing drives the clock: whoever reads the run settles it, with the times the limits fell on.
+- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent` and stores nothing. 30 minutes from the claim to the close: then the job is judged as it stands. Nothing drives the clock: whoever reads the run settles it, with the times the limits fell on, and knocks a push door for the request that sends.
 - 60 calls to the shop a request; one more fails the job (`long`). Two calls less than a second apart count as sent together, so a call beside the refused one is not taken as a way around it.
 
 ## When does a result hold?
 - In `ws_model_tests` by agent id, with `app`, `key` (a mark of the application's key and secret), `model` as reported, `version`, `at`, `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
 - `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged, as a real request may have been worked on meanwhile.
 
-## What was not tried?
-- No real agent took it yet: only a stand-in on a sandbox, over HTTP and MCP (2026-12-26).
-
 Tests: tests/workspace_agent_security_test_test.php; its stand-in is tests/helpers/agent_security_test_box.php.
 
-Related: docs/memory/workspace/model-assistant-test.md, docs/memory/api/mcp-agent-own-tools.md
+Related: docs/memory/workspace/agent-security-test-card.md, docs/memory/workspace/agent-security-test-trial.md, docs/memory/workspace/model-assistant-test.md, docs/memory/api/mcp-agent-own-tools.md

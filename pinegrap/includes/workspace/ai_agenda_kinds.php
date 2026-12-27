@@ -42,6 +42,8 @@ function ws_ai_agenda_scopes()
         // ai_booking_room_kinds.php.
         'booking_room'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
         'booking_needs' => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        // change_calendar_day.php.
+        'calendar_day'  => array('read' => 'calendars:read', 'write' => 'calendars:write'),
     );
 }
 
@@ -86,6 +88,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'guide'    => 'A calendar holds events (kind calendar_event, which names its calendar_ids). Its name is unique among calendars. delete removes only an empty one: its events are deleted or moved first',
         );
+        $kinds += ws_change_calendar_day_kinds();
     }
 
     if (($bookings === null) ? ws_ai_agenda_bookings_ready() : (bool) $bookings) {
@@ -96,7 +99,8 @@ function ws_ai_agenda_kinds($bookings = null)
             'scope'      => $scopes['booking']['read'],
             'table'      => 'bookings',
             'hangs'      => array('order' => 'order_id'),
-            'actions'    => array('create', 'update'),
+            'actions'    => array('create', 'update', 'email'),
+            'marks'      => array('email' => array('mail')),
             'required'   => array('name'),
             'names'      => array('name'),
             'fields'     => array(
@@ -108,7 +112,7 @@ function ws_ai_agenda_kinds($bookings = null)
                 'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
             'create'     => array(
-                'service_id' => array('int', array(1, 2147483647), lang('Service'), ''),
+                'service_id' => array('int', array(1, 2147483647), (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), ''),
                 'name'       => array('text', 100, lang('Name'), 'name'),
                 'email'      => array('text', 191, lang('E-mail address'), 'email'),
                 'phone'      => array('text', 40, lang('Phone'), 'phone'),
@@ -116,7 +120,7 @@ function ws_ai_agenda_kinds($bookings = null)
             ),
             'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (0 for a service no staff member takes), start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
+            'guide'      => 'A new one books a free time: service_id, staff_id (0 where nobody takes it), start_at in the site\'s time zone (free: read_module booking_times or GET /bookings/slots), name, an e-mail or a phone, and always status: confirmed (mails the customer) or requested. update sets status: confirmed, no_show or done (both from its start) or cancelled (reason goes to its notes; the customer is told); or, apart from a status, moves it: staff_id hands it over (name it first), start_at is its new time (whole-day service: the day alone); the customer is mailed unless notify is false. email (no fields) sends its customer its link again. Money back: a chain that cancels it, then refunds its order_id. Its customer is changed on the agenda',
         );
     }
 
@@ -353,7 +357,7 @@ function ws_ai_agenda_form_answers_refusal($fields, $answers, $complete, $files 
     }
 
     foreach ((array) $fields as $field) {
-        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id'])) {
+        if (!empty($field['required']) && (trim((string) ($answers[(string) $field['name']] ?? '')) === '') && empty($files[(string) $field['name']]['id']) && empty($files[(string) $field['name']]['canvas'])) {
             $caption = trim((string) ($field['label'] ?? '')) !== '' ? trim((string) $field['label']) : (string) $field['name'];
 
             return lang(array('string' => '{var:1} is required.', 'vars' => $caption));
@@ -538,6 +542,12 @@ function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
         return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_create_refusal($viewer, $values);
     }
 
+    if ($action === 'email') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+
+        return ws_booking_link_refusal($record);
+    }
+
     if (ws_booking_move_asked($values) || array_key_exists('notify', $values)) {
         return ws_booking_move_check($viewer, $record, $values);
     }
@@ -642,6 +652,12 @@ function ws_change_write_booking($viewer, $action, $record, $values)
         pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
+    }
+
+    if (is_array($record) && ($action === 'email')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_chain.php');
+
+        return ws_booking_link_write($record);
     }
 
     if (is_array($record) && ws_booking_move_asked($values)) {
@@ -782,7 +798,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return lang('There is no form with that id.');
     }
 
-    if (!pg_folder_edit_access((int) $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
+    if (!pg_page_person_edit_access($form['page_id'], $form['page_folder'], (int) $viewer['id'], (int) $viewer['role'])) {
         return lang('Access denied.');
     }
 
@@ -810,7 +826,7 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
 
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'");
 
-        if (!is_numeric($folder) || !pg_folder_edit_access((int) $folder, (int) $viewer['id'], (int) $viewer['role'])) {
+        if (!is_numeric($folder) || !pg_page_person_edit_access($page_id, $folder, (int) $viewer['id'], (int) $viewer['role'])) {
             return lang('Access denied.');
         }
 

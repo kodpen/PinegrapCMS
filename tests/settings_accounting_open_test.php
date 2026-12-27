@@ -40,7 +40,7 @@ function test_settings_accounting_switch_is_a_pg_switch_with_its_line()
 {
 	$html = pg_accounting_settings_switch('erp_stock_documents', true, 'Invoices change stock', 'Off, only the costs are kept & nothing moves.');
 
-	pg_assert_contains('<input type="checkbox" class="pg-switch" value="1" checked="checked" id="erp_stock_documents" name="erp_stock_documents" aria-describedby="erp_stock_documents_help"/>', $html, 'a checked pg-switch posting 1');
+	pg_assert_contains('<input type="checkbox" class="pg-switch" value="1" checked="checked" id="erp_stock_documents" name="erp_stock_documents" data-pg-feedback-in="erp_stock_documents_cell" aria-describedby="erp_stock_documents_help"/>', $html, 'a checked pg-switch posting 1');
 	pg_assert_contains('<label class="pg-text-2" for="erp_stock_documents">Invoices change stock</label>', $html, 'its label');
 	pg_assert_contains('<p class="pg-field-help pg-text-meta fg-secondary mb-0" id="erp_stock_documents_help">Off, only the costs are kept &amp; nothing moves.</p>', $html, 'one line of help, escaped');
 

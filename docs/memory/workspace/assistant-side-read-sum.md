@@ -9,6 +9,7 @@ description: A total over the rows of a list Pinegrap AI read ("the last 50 orde
 - It adds stored hundredths by the currency's code. The written amounts would not do: USD and AUD can share a sign.
 
 ## Which rows does a sum cover?
+- The same sum of the same rows, read again in a second pass for other fields, is told once.
 - Exactly the rows looked at: handed out and answered by `note_found`. Rows still on the table, passed over by `skip` or behind the end are not in it. The sum says over how many rows it goes, and for a part that it does not cover the whole list.
 - A field with a price finer than a hundredth has no sum, and that is said.
 

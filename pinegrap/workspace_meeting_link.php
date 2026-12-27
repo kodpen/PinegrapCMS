@@ -138,6 +138,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
    Reads
    --------------------------------------------------------------------------- */
 
+pg_widget_load('booking');
 list($all_services) = pg_booking_widget_data();
 $services = pg_booking_link_screen_services($all_services, $member);
 

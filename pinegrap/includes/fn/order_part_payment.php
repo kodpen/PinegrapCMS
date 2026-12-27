@@ -359,6 +359,41 @@ function pg_order_part_payment_question(array $order, $part, $cod_on = null)
 }
 
 /**
+ * The question asked before the payment an order waits for is recorded, by
+ * View Order's Payment Received and by a proposed change. Plain text.
+ *
+ * @param array $order orders row; part_payment (pg_order_part_payment_of())
+ *                     is read when it is not there
+ * @return string
+ */
+function pg_order_payment_question(array $order)
+{
+    if (pg_order_gift_card_short_waits($order)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+        return pg_order_short_text($order, 'question');
+    }
+
+    if (pg_order_payment_pending($order)) {
+        return (pg_order_payment_pending_service($order) === 'stripe') ? lang('Record that Stripe completed the payment for this order?') : lang('Record that PayPal completed the payment for this order?');
+    }
+
+    $question = pg_order_part_payment_question($order, array_key_exists('part_payment', $order) ? $order['part_payment'] : pg_order_part_payment_of($order));
+
+    if ($question !== '') {
+        return $question;
+    }
+
+    if (pg_order_card_uncharged($order)) {
+        return lang('Record that the card of this order has been charged?');
+    }
+
+    return !empty($order['erp_on_account'])
+        ? lang('Record that this order, put on the customer\'s account, has been paid? A receipt recorded for its invoice does this by itself, and the order is sent without it.')
+        : lang('Record that the bank transfer for this order has arrived?');
+}
+
+/**
  * The notice of a partly paid order at the top of My Account's order page.
  * Drawn by the page and not by its layout, so that a custom layout saved
  * earlier carries it (pg_order_page_state_html()). Nothing once the store

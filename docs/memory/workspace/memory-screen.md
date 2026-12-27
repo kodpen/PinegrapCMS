@@ -7,7 +7,8 @@ description: The Memory screen: its tabs General, This channel and Mine, who has
 - General, This channel and Mine, one part (`PGWsMemory.mount(pane, channel|null, start)`, #21732). The Workspace list's More › Memory opens it as a drawer on General (`showMemory()`, `workspace.php?view=home&panel=memory`); a channel's Memory tab and Open the memory in Channel settings open it on This channel.
 - More › Memory is listed for whoever reads the general memory (`ws_memory_general_reach($viewer, false)`, flag `memory` of `ws_nav_groups()`). Who reads and writes each: `channel-memory-kinds.md`; the screen has no rule of its own.
 - `ws_memory_panel_tabs()` says with every answer which tabs the person has. A channel a guest reads shows This channel alone, without a strip (`ws_memory_guests_read()`); without "May use assistants" General is missing.
-- `.ws-memory-lead` is a tab's first line (who reads it, what never goes in); its right end is free for a control of the whole tab, such as the switch "Use my memory".
+- `.ws-memory-lead` is a tab's first line (who reads it, what never goes in); its right end is for a control of the whole tab: on Mine the switch "Use my memory" (`assistant-my-memory.md`).
+- An open one follows what an assistant writes, and its address names a tab, a channel or a record (`assistant-my-memory.md`).
 
 ## Where is the server side?
 - `includes/workspace/channel_memory_panel.php`, required by the cases `ws_memory_list` and `ws_memory_save` of actions.php alone. `general=1` the general memory, `mine=1` the viewer's own (no person's id is read from the request), else `channel_id`.

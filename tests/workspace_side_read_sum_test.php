@@ -176,3 +176,20 @@ function test_the_sums_stay_out_of_the_rows()
 	pg_assert_contains('totals.total', $told['the_site_adds_up']);
 	pg_assert_true(!isset($told['added_up_by_the_site']), 'none of these is counted yet');
 }
+
+function test_a_second_pass_over_the_rows_tells_a_sum_once()
+{
+	$rows = array(side_read_sum_order(1, 5000), side_read_sum_order(2, 100));
+	$read = side_read_sum_site($rows);
+	$aside = array('messages' => array());
+
+	foreach (array(array('total'), array('total', 'subtotal')) as $fields) {
+		$told = ws_side_read_list_open($read, $aside, array(), 'read_site', array('kind' => 'orders', 'fields' => $fields), time() + 60);
+		pg_assert_true(isset($told['rows']), 'a field not read yet opens the list again');
+		ws_side_read_noted($read, $aside, array('found' => array()), 5, time() + 60);
+	}
+
+	$request = ws_side_read_told('Done.', '', array(), false, $aside);
+	pg_assert_same(1, substr_count($request, 'totals.total ' . ws_ai_money_text(5100, '')), 'two of them would look like two amounts');
+	pg_assert_same(1, substr_count($request, 'totals.subtotal ' . ws_ai_money_text(5100, '')));
+}

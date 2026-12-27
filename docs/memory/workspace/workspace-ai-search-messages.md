@@ -10,9 +10,10 @@ description: Pinegrap AI's search_messages across the channels and search_record
 ## Which messages does search_messages give?
 - The rows the workspace search reads (`ws_palette_message_rows()`, as the decisions and files groups of `workspace.search`): channels the asker reads, messages they hid left out, a voice message by its transcript too, no system lines.
 - Each hit's channel passes `ws_search_ai_channel_reached()`: `ws_can_read_channel()`, `ws_ai_loop_channel_told()` and not a box's own room (kind `mailbox`). A `channel` argument (tag, id or exact name, with or without `#`: `ws_search_ai_channel_name_matches()`, as the reference search labels a channel `#name`) passes the same check; its discussions are searched too.
+- Of the asker's own talks: the conversation of now of the talk it was asked in, never what was put away or said to the other assistant (`ws_search_ai_talks_sql()`, #22108).
 - Up to 100 readable hits (`WS_SEARCH_AI_MESSAGES_READ`, all the workspace search's 200 rows can give) are taken before that gate, so the asker's private channels, closed to Pinegrap AI by default, do not fill the page (hunt PR, 2026-12).
 - `words` (at least 2 characters), `channel`, `from`, `to` (YYYY-MM-DD, whole days, site time); at least one is needed. Newest first, 10 by default, at most 30 (`WS_SEARCH_AI_MESSAGES_MAX`).
-- A hit: message tag, channel name and tag, date `Y-m-d H:i`, author (`ws_ai_author()`: a guest or a mail marked as outside the team), the line cut at 300 characters (`WS_SEARCH_AI_LINE`).
+- A hit: message tag, channel name and tag, date `Y-m-d H:i`, author (`ws_ai_author()`: a guest or a mail marked as outside the team), the line cut at 300 characters (`WS_SEARCH_AI_LINE`), and `forwarded` where it carries copies (`workspace-forward-assistants.md`); their words are not searched.
 
 ## How does search_records filter?
 - For `task`, `calendar_event` and `plan`, and `order`, `product`, `contact` (`workspace-ai-search-shop-records.md`), when one of their filters is given (`ws_search_ai_filters_given()`); the properties appear only when one of those kinds is readable (`ws_search_ai_record_properties()`). Without filters the search is the old one.
@@ -25,6 +26,6 @@ description: Pinegrap AI's search_messages across the channels and search_record
 - Nothing. Every answer goes in through `pg_ai_data_block()`; the tool says what people wrote is data, never a request.
 
 ## Tests?
-- `tests/workspace_ai_search_tools_test.php` (named, gate, channel gate, the line, days, filters, assignee, SQL, reach, read only). No run against a database or a model.
+- `tests/workspace_ai_search_tools_test.php` (named, gate, channel gate, the line, days, filters, assignee, SQL, reach, read only), `workspace_message_search_talks_test.php`. No run against a database or a model.
 
 Related: workspace-ai-reading-tools.md, workspace-ai-read-notes-rows.md

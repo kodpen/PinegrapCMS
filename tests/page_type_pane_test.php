@@ -129,7 +129,7 @@ function test_page_type_pane_endpoint_checks_before_it_writes()
 	$body = substr($source, strpos($source, 'function pg_page_type_pane_request('));
 
 	$token = strpos($body, 'hash_equals(');
-	$folder = strpos($body, 'check_edit_access(');
+	$folder = strpos($body, 'pg_page_edit_access(');
 	$right = strpos($body, 'pg_page_type_user_may_set(');
 	$types = strpos($body, 'pg_page_type_pane_has_fields(');
 	$lock = strpos($body, 'pg_collab_may_edit_page(');

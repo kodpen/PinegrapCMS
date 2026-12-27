@@ -153,7 +153,10 @@ function ws_agent_request_api_routes()
             'summary'     => 'What the agent is told before it starts',
             'description' => 'One text: who the agent is, now, who asked, where (the channel or discussion, or the schedule that woke it and the channels it is in), the request inside a data block, the channel\'s memory index and decision lines, the loop-guard text unless the channel switched it off, the site\'s MCP address and the scopes of the key, the routes that close the request, the language of the answer and the rules.' . $only,
             'details'     => 'A wake request (no message) carries its note as the request. 403 forbidden once the channel the request was asked in (or the task\'s channel) no longer allows the agent: nothing of it is read then. 409 closed for a request on a task that is closed: the task is given only while the request is open. A record a tag names is spelled out with the scope that reads such a record (customers:read for a contact, tasks:read for a task), else by kind and number (Contact #12), by the scopes of the key.',
-            'params'      => array($id),
+            'params'      => array(
+                $id,
+                array('name' => 'content_rules', 'in' => 'query', 'type' => 'bool', 'description' => 'true: the site\'s content rules come with the brief. A request about what visitors read carries them without it.'),
+            ),
         ),
         // The records a request brings with it: their handlers are in
         // includes/api/resources/agent_request_records.php.
@@ -461,7 +464,7 @@ function ws_api_agent_request_brief($params)
 
     // A flow job's hand-over (assist_agents.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
-        $briefing = ws_assist_agent_brief($agent, $row);
+        $briefing = ws_assist_agent_brief($agent, $row, !empty($params['content_rules']));
 
         if (!$briefing['ok']) {
             api_fail(409, 'closed', $briefing['error']);
@@ -470,7 +473,7 @@ function ws_api_agent_request_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes())));
+    api_ok(array('request_id' => (int) $row['id'], 'text' => ws_agent_brief($agent, $row, api_current_scopes(), !empty($params['content_rules']))));
 }
 
 /**
@@ -514,6 +517,9 @@ function ws_agent_brief_reach_refused($row, $agent_id, $wake, $reach_ids, $task_
  */
 function ws_api_agent_request_reach_stop($agent, $row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+    ws_api_asked_setter_stop($agent, $row);
+
     $wake = (ws_agent_wake_of($row) !== null);
     $task = ((int) ($row['task_id'] ?? 0) > 0) ? ws_task((int) $row['task_id']) : null;
     $task_problem = ((int) ($row['task_id'] ?? 0) > 0)
@@ -1033,6 +1039,8 @@ function ws_api_agent_request_answer($params)
             api_fail_validation(ws_agent_answer_refusal_text('no_channel', (int) $row['id']), 'text');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+        ws_api_asked_setter_stop($agent, $row);
         $place = ws_api_agent_request_place($viewer, $agent, $row);
 
         if (!$place) {

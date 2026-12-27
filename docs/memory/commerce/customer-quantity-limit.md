@@ -23,7 +23,7 @@ module: customer_quantity_limit
 
 ## Which doors ask?
 - Cart: the end of `check_quantity()` calls `pg_customer_quantity_hold_cart()`: it lowers a line, or takes it off when nothing is left or less than the product's minimum.
-- Checkout: `submit_order.php` calls `pg_customer_quantity_check_order($order_id)` after the offers' check, never on a payment's return. `over` and `busy` are errors (red), not notices.
+- Checkout: `pg_order_uses_check()` (`includes/fn/order_checks.php`), called by `submit_order.php`, asks `pg_customer_quantity_check_order($order_id)` after the offers' check, never on a payment's return. `over` and `busy` are errors (red), not notices.
 - `POST /orders`: `pg_customer_quantity_check()` over the rows with `pg_customer_quantity_contact($contact_id)`: 422 `customer_quantity_limit`. A walk-in sale is held to the maximum alone. The counter sale in the panel does not ask.
 - A new route that places an order (a storefront route) calls `pg_customer_quantity_check_order()` once the billing address is written, before the payment, and refuses with the same code.
 

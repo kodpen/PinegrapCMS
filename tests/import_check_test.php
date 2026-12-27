@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the check of a content import (pg_import_dry_run(),
+ * includes/fn/importers.php): what it counts of the comments, records and
+ * files of an export is what the run then does, reason by reason.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+    exit;
+}
+
+// The helper's answers, run once; null when PHP cannot be started again.
+function pg_test_import_check()
+{
+    static $answers = null;
+
+    if (($answers === null) && function_exists('exec') && extension_loaded('pdo_sqlite')) {
+        $lines = array();
+        exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/import_check_run.php') . ' 2>&1', $lines);
+        $answers = json_decode(implode("\n", $lines), true);
+        pg_assert_true(is_array($answers) && !isset($answers['error']), 'the run answers: ' . mb_substr(implode(' ', $lines), 0, 400));
+    }
+
+    return is_array($answers) ? $answers : null;
+}
+
+function test_import_check_counts_what_the_run_does()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    foreach (array('no_item_page', 'reasons', 'page', 'earlier', 'earlier_alone', 'earlier_no_item_page', 'earlier_deleted', 'file_earlier') as $case) {
+        pg_assert_same($a[$case]['run'], $a[$case]['check'], $case . ': written, imported before, left out');
+    }
+
+    foreach (array('no_item_page', 'reasons', 'earlier_alone', 'earlier_no_item_page', 'file_earlier') as $case) {
+        pg_assert_same($a[$case]['run_reasons'], $a[$case]['check_reasons'], $case . ': the same reasons in the same order');
+    }
+}
+
+// Each reason, a comment that stands before its post among them.
+function test_import_check_names_each_reason()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('comment' => array(1, 0, 7), 'record' => array(1, 0, 2), 'page' => array(0, 0, 1), 'file' => array(0, 0, 1)), $a['reasons']['check'], 'one comment of eight is written');
+    pg_assert_same(array(
+        'The post of this comment was not imported.',
+        'The comment is empty.',
+        'The post is private on the old site, so it is not imported.',
+        'The post of this comment was not imported.',
+        'The post is protected by a password on the old site, so it is not imported.',
+        'The post of this comment was not imported.',
+        'The post of this comment was not imported.',
+        'Only comments on posts and pages are imported.',
+        'The site has no design to place the page in.',
+        'The post of this comment was not imported.',
+        'The address is not a web address.',
+    ), $a['reasons']['check_reasons'], 'reasons');
+    pg_assert_same(array('comment' => 0, 'record' => 0, 'page' => 0, 'file' => 1), $a['reasons']['failed'], 'the run still counts an address that is none as failed');
+}
+
+function test_import_check_knows_the_posts_of_an_earlier_import()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(array(2, 1, 0), $a['earlier']['check']['comment'], 'a new comment on an earlier record and on an earlier page');
+    pg_assert_same(array(1, 0, 1), $a['earlier_alone']['check']['comment'], 'the post is not in the file');
+    pg_assert_same(array(0, 0, 1), $a['earlier_deleted']['check']['comment'], 'the record was deleted since');
+}
+
+// The form is chosen after the check, so what hangs on that choice is the
+// run's to say, and it says it as before.
+function test_import_check_leaves_the_chosen_form_to_the_run()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    pg_assert_same(array('record' => array(1, 0, 1), 'comment' => array(1, 0, 0)), $a['form_gone']['check'], 'no form is chosen yet');
+    pg_assert_same(array('record' => array(0, 0, 2), 'comment' => array(0, 0, 1)), $a['form_gone']['run'], 'the form is gone');
+    pg_assert_same(array('record' => 2, 'comment' => 0), $a['form_gone']['failed'], 'the posts count as failed, not skipped');
+    pg_assert_same(array(1, 0, 0), $a['form_chosen_later']['check']['comment'], 'another form has a page for its records');
+    pg_assert_same(array(0, 0, 1), $a['form_chosen_later']['run']['comment'], 'the chosen one has none');
+}
+
+// An import whose row holds no mapping, as an old one or a file kind that
+// asks for no form.
+function test_import_record_refusal_without_a_mapping()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+
+    pg_assert_same('failed', pg_import_precheck_record(array('data' => array()), array('id' => 1))['result'], 'the run without a form');
+    pg_assert_same('', pg_import_precheck_record(array('data' => array()), array('id' => 1, 'check' => array('posts' => array())))['reason'], 'the check without a form');
+}
