@@ -12,6 +12,8 @@ description: The area "Page design" of a flow's assistant job: which page tools 
 - What reaches past its page: the design's own details and variables (`design_details`, `move_to_variables`), and new pages, folders, forms and site parts (`add_*`). A test names them, so a new page tool is given to a job or listed there.
 - A page's address asks for "Changes that cannot be undone". `place_photo` needs "Pictures and designs", as its photo comes from `find_photos`.
 
+- A new page tool has three lists: `ws_assist_design_tool_kinds()`, `ws_outside_words_inside()` (words of the team) and `ws_assist_told_reads()` (who is told the job's words: the page's id).
+
 ## Who presses the proposal?
 - Whoever may change the page: a designer who writes in the report channel; where the box names people, one of them (`ws_assist_design_may()`). Not only the person the flow runs for, and never an application.
 - Who may open the page but not change it sees the proposal without a button, with "It waits for somebody who may change the page."; who may not open the page sees no proposal, and "A record" on the card.
