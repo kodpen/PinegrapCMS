@@ -4912,6 +4912,7 @@
     "The description of this file has no room for the author and the licence of the photo. Shorten it first.": "Bu dosyanın açıklamasında fotoğrafın sahibi ve lisansı için yer yok. Önce açıklamayı kısaltın.",
     "The description of {var:1} is longer than the 30,000 characters Trendyol takes.": "{var:1} ürününün açıklaması Trendyol'un kabul ettiği 30.000 karakterden uzun.",
     "The description takes plain text: no < or > characters.": "Açıklama düz metin alır: < veya > karakteri kullanılamaz.",
+    "The description was changed after you wrote this. Saving puts your words in its place.": "Siz bunu yazdıktan sonra açıklama değişti. Kaydederseniz yerine sizin yazdığınız geçer.",
     "The design": "Tasarım",
     "The design \"{name}\" and its {n} page(s) will be moved to the Recycle Bin.": "\"{name}\" tasarımı ve {n} sayfası Geri Dönüşüm Kutusuna taşınacak.",
     "The design \"{name}\" will be deleted.": "\"{name}\" tasarımı silinecek.",
