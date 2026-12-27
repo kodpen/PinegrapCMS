@@ -235,6 +235,46 @@
         return node;
     }
 
+    var keptChoices = {};
+
+    // What a person set beside "Apply" (ws_change_choices_html()) is set
+    // again when its card is drawn again: the server's HTML is always off.
+    // Kept by the change's id and the choice's key until the page is left,
+    // and the same on every card of that change. A tick a step needs is an
+    // answer to its sentence, so beside other words it is asked again.
+    // Called on the holder, right after the HTML is put into it.
+    function keepChoices(holder) {
+        Array.prototype.forEach.call(holder.querySelectorAll("[data-ws-choice]"), function (box) {
+            var name = box.getAttribute("aria-describedby");
+            if (keptChoices[name]) {
+                setChoice(box, keptChoices[name]);
+            }
+            box.addEventListener("change", function () {
+                keptChoices[name] = box.checked ? choiceWords(box) : "";
+                Array.prototype.forEach.call(document.querySelectorAll("[data-ws-choice]"), function (other) {
+                    if ((other !== box) && (other.getAttribute("aria-describedby") === name)) {
+                        setChoice(other, keptChoices[name]);
+                    }
+                });
+            });
+        });
+    }
+
+    function setChoice(box, words) {
+        box.checked = !!words && (!box.required || (words === choiceWords(box)));
+        // The sentence beside it is worded by the box's own handler.
+        if (box.onchange) {
+            box.onchange();
+        }
+    }
+
+    function choiceWords(box) {
+        var said = box.closest(".ws-change-choice").firstElementChild;
+        return said.getAttribute("data-off") + "\n" + said.getAttribute("data-on");
+    }
+
+    // End of the kept choices.
+
     // A change's fields before and after, or every row of a card that holds
     // a list (data.table: a variant set, a bulk change, a new record's lines).
     function compare(data, words) {
@@ -494,6 +534,7 @@
         if (data.choices_html && pending) {
             choices = el("div");
             choices.innerHTML = data.choices_html;
+            keepChoices(choices);
             notes.push(choices);
         }
         (data.chosen || []).forEach(function (line) {
@@ -1992,5 +2033,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, told: told, cardsOf: cardsOf, watch: watch};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, told: told, cardsOf: cardsOf, choices: keepChoices, watch: watch};
 })();
