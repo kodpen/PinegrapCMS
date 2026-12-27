@@ -7,7 +7,7 @@ description: A made picture (m1) or a chosen free photo (p1) in the proposal of 
 - `images` of `propose_change` (one field, several fields, a chain's step) and of `propose_record` takes the id of a picture or design the job made (`m1`) or a free photo as `{source, id}`, for a product, a new product and a product group. Code: `includes/workspace/assist_picture.php`, tests `tests/workspace_assist_picture_test.php`.
 - The list replaces the old one: the file names it keeps are sent with it, 30 at most, the main picture first.
 - The gate asks the field's own area as for any other value, never "Pictures and designs". The proposal keeps the short id alone.
-- Not yet: a file's picture, a new page's pictures, a record's upload field, a page's share picture. First two worked out: commit 64b477304 (#21583).
+- The other fields (a file's picture, a record's upload field, a page's share picture, a new page's pictures): `workspace-flows-assist-picture-fields.md`.
 
 ## How is a photo kept until it is approved?
 - It is read once from its source for its title, credit and small copy, not fetched, and noted in the job's config (`photos`: `p1`); the proposal keeps `p1`. The same photo keeps its id; six photos an answer. Unsplash and a photo that needs its credit beside it are refused: a record has no place for one.

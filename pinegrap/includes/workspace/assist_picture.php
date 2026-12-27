@@ -5,7 +5,10 @@
  * Workspace - a picture in a proposal of a "Complete with an assistant" flow
  * box: what the job made (m1, assist_making.php) or a free photo it chose
  * (p1, kept in the job's config under photos), put among the pictures of a
- * product or a product group.
+ * product or a product group, in an upload field of a record, as a page's
+ * share picture (change_picture.php), in a new page's picture places
+ * (assist_page_new.php) or in the place of the picture a file holds
+ * (assist_picture_file.php).
  *
  * The proposal keeps the job's own short id alone. It is looked up in that
  * one job and nowhere else, and never read as a file name or an address. As
@@ -35,6 +38,70 @@ define('WS_ASSIST_PICTURE_ID', '/"[mp][1-9][0-9]{0,3}"/');
 
 /** How long one press goes on fetching photos, in seconds. */
 define('WS_ASSIST_PICTURE_SECONDS', 60);
+
+/**
+ * How a field takes pictures: many (a product's, the main one first), files
+ * (a record's, by upload field), page (a page's share picture), places (a new
+ * page's, by their place on the template), one (the picture a file holds),
+ * '' for a field that takes none. Pure.
+ *
+ * @param array|null $field ws_change_field()
+ * @return string
+ */
+function ws_assist_picture_shape($field)
+{
+    $shapes = array('images' => 'many', 'record_files' => 'files', 'page_picture' => 'page', 'page_pictures' => 'places', 'file_picture' => 'one');
+
+    return $shapes[(string) ($field[0] ?? '')] ?? '';
+}
+
+/**
+ * The picture ids of a stored value, by its keys. Pure.
+ *
+ * @param mixed  $value
+ * @param string $shape
+ * @return array key => id
+ */
+function ws_assist_picture_ids($value, $shape)
+{
+    if ($shape === 'files') {
+        $value = array_map(function ($file) {
+            return is_array($file) ? ($file['id'] ?? null) : null;
+        }, (array) $value);
+    } elseif ($shape === 'page') {
+        $value = array('file' => is_array($value) ? ($value['file'] ?? null) : null);
+    }
+
+    return array_filter((array) $value, 'ws_assist_picture_is');
+}
+
+/**
+ * What an assistant gave a picture field, as its parts by key: an id, a
+ * file's name or number, or a photo's {source, id}. Pure.
+ *
+ * @param mixed  $value a text (JSON among them), a number, a list or an object
+ * @param string $shape
+ * @return array|null null for a value of another kind
+ */
+function ws_assist_picture_parts($value, $shape)
+{
+    if (is_string($value)) {
+        $text = trim($value);
+        $read = (($text !== '') && in_array($text[0], array('[', '{'), true)) ? json_decode($text, true) : null;
+        $value = is_array($read) ? $read : (($shape === 'many') ? preg_split('/\s*[\r\n,]\s*/', $text, -1, PREG_SPLIT_NO_EMPTY) : $text);
+    }
+
+    // One photo, given without a list round it.
+    $photo = is_array($value) && isset($value['source']);
+
+    if (in_array($shape, array('places', 'files'), true)) {
+        return (is_array($value) && !$photo && $value && !isset($value[0])) ? $value : null;
+    }
+
+    $parts = ($photo || !is_array($value)) ? array($value) : array_values($value);
+
+    return (($shape !== 'many') && (count($parts) !== 1)) ? null : $parts;
+}
 
 /**
  * Whether a value is written as one of a job's picture ids. Pure.
@@ -117,7 +184,8 @@ function ws_assist_picture_within($job_id, $check)
 /** What the photo tool of a job says of putting a picture on a record. */
 function ws_assist_picture_words()
 {
-    return ' To put a picture on a product or a product group, propose field images: a JSON list, the main picture first, with the id of one made in this job ("m1"), a photo as {"source": "openverse", "id": "its id from find_photos"} and the file names it keeps. '
+    return ' To put a picture on a record, propose it as the value of its picture field: the id of one made in this job ("m1") or a photo as {"source": "openverse", "id": "its id from find_photos"}. '
+        . 'images of a product or a product group: a JSON list, the main picture first, with the file names it keeps; files of a record: upload field name => picture; share_image of a page; picture of a file (type file): the file keeps its name and address and holds that picture; pictures of propose_page. '
         . 'Nothing is fetched or public until the change is applied. Never write an id into any other field.';
 }
 
@@ -146,9 +214,10 @@ function ws_assist_picture_fields($row, &$state, $job, $type, $fields)
 
     foreach ((array) $fields as $name => $value) {
         $field = ws_change_field($kind, (string) $name);
+        $shape = ws_assist_picture_shape($field);
         $alone = is_string($value) ? trim($value) : '';
 
-        if (($field[0] ?? '') !== 'images') {
+        if ($shape === '') {
             // An id written into a text would be put there as the letters it is.
             if ($field && ws_assist_picture_is($alone) && isset(ws_assist_picture_list((int) $job['id'])[$alone])) {
                 return array('error' => $name . ' takes no picture, so ' . $alone . ' was not put there. Nothing was proposed.');
@@ -157,15 +226,21 @@ function ws_assist_picture_fields($row, &$state, $job, $type, $fields)
             continue;
         }
 
-        if (is_string($value)) {
-            $read = (($alone !== '') && in_array($alone[0], array('[', '{'), true)) ? json_decode($alone, true) : null;
-            $value = is_array($read) ? $read : preg_split('/\s*[\r\n,]\s*/', $alone, -1, PREG_SPLIT_NO_EMPTY);
+        $value = ws_assist_picture_parts($value, $shape);
+
+        if ($value === null) {
+            // Of a field another change sets too, its own check says it.
+            if (in_array($shape, array('files', 'page'), true)) {
+                continue;
+            }
+
+            return array('error' => $name . ': ' . (($shape === 'places') ? 'give an object of picture place => picture, with the keys propose_page gave.' : 'give one picture.') . ' Nothing was proposed.');
         }
 
-        $value = is_array($value) ? (isset($value['source']) ? array($value) : array_values($value)) : array($value);
+        $most = ($shape === 'many') ? (int) $field[1][0] : (($shape === 'places') ? (int) $field[1] : count($value));
 
-        if (count($value) > (int) $field[1][0]) {
-            return array('error' => $name . ': at most ' . (int) $field[1][0] . ' pictures, and this gives ' . count($value) . '. Leave some out. Nothing was proposed.');
+        if (count($value) > $most) {
+            return array('error' => $name . ': at most ' . $most . ' pictures, and this gives ' . count($value) . '. Leave some out. Nothing was proposed.');
         }
 
         // What it made and the person the flow runs for may open now.
@@ -190,19 +265,24 @@ function ws_assist_picture_fields($row, &$state, $job, $type, $fields)
                 continue;
             }
 
+            // A file's number or nothing at all, as change_picture.php takes it.
+            if (in_array($shape, array('files', 'page'), true) && (!is_string($part) || is_numeric($part) || (trim($part) === ''))) {
+                continue;
+            }
+
             $part = is_scalar($part) ? trim((string) $part) : '';
             // A made file by the name or the address the job was told.
             $own = ($part !== '') ? array_search(rawurldecode(basename((string) parse_url($part, PHP_URL_PATH))), $made, true) : false;
 
             // The same words for an id of another job and for one of none.
-            if (($part === '') || (ws_assist_picture_is($part) && !isset($made[$part]) && !in_array($part, $photos, true))) {
+            if (($part === '') || (ws_assist_picture_is($part) && !isset($made[$part]) && !in_array($part, $photos, true)) || (($own === false) && in_array($shape, array('one', 'places'), true) && !ws_assist_picture_is($part))) {
                 return array('error' => ws_assist_picture_missing());
             }
 
             $value[$at] = ($own !== false) ? (string) $own : $part;
         }
 
-        $fields[$name] = array_values(array_unique($value));
+        $fields[$name] = ($shape === 'many') ? array_values(array_unique($value)) : (in_array($shape, array('one', 'page'), true) ? reset($value) : $value);
     }
 
     return array('fields' => $fields);
@@ -345,19 +425,49 @@ function ws_assist_picture_args($row, &$state, $job, $args)
     return $args;
 }
 
+/**
+ * A value of a file's picture or of a new page's pictures in the shape the
+ * change keeps: the id of one of the job's pictures (for a page, by place).
+ * null for anything else, so that no change but a job's holds one.
+ *
+ * @param array $field
+ * @param mixed $value
+ * @return mixed
+ */
+function ws_assist_picture_value($field, $value)
+{
+    $known = ws_assist_picture_known();
+
+    if ($field[0] === 'file_picture') {
+        return (ws_assist_picture_is($value) && in_array($value, $known, true)) ? $value : null;
+    }
+
+    if (!is_array($value) || !$value || (count($value) > (int) $field[1])) {
+        return null;
+    }
+
+    foreach ($value as $place => $id) {
+        if (!is_string($place) || !ws_assist_picture_is($id) || !in_array($id, $known, true)) {
+            return null;
+        }
+    }
+
+    return $value;
+}
+
 /* ---------------------------------------------------------------------------
    Putting them as the change is applied
    --------------------------------------------------------------------------- */
 
 /**
- * The pictures of a job's change put into a public folder, before the
- * change is written: every id among its pictures becomes a file's name. The
- * file put is noted in the job's list, so another proposal with the same
- * picture uses it again.
+ * The pictures of a job's change made into files, before the change is
+ * written: every id of its picture fields becomes a file of a public folder,
+ * or the bytes a file will hold. The file put is noted in the job's list, so
+ * another proposal with the same picture uses it again.
  *
  * @param array $viewer the person the change is applied for
  * @param array $change ws_ai_changes row
- * @param array $laid   ws_change_apply_record_check(): fields, values
+ * @param array $laid   ws_change_apply_record_check(): record, fields, values
  * @return array|null null for a change that names none; error (why it is not
  *                    put); or fields, values, said (one line naming them)
  */
@@ -369,15 +479,27 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
     $user = null;
     $until = time() + WS_ASSIST_PICTURE_SECONDS;
     $said = array();
+    $again = false;
 
     foreach ($fields as $at => $item) {
         $name = (string) ($item['name'] ?? '');
-        $ids = ((ws_change_field($kind, $name)[0] ?? '') === 'images') ? array_filter((array) ($values[$name] ?? array()), 'ws_assist_picture_is') : array();
+        $field = ws_change_field($kind, $name);
+        $shape = ws_assist_picture_shape($field);
         $put = array();
 
-        foreach ($ids as $id) {
+        foreach (array_unique(($shape !== '') ? ws_assist_picture_ids($values[$name] ?? null, $shape) : array()) as $id) {
             $user = $user ?? pg_load_user_row((int) $viewer['id']);
-            $one = is_array($user) ? ws_assist_picture_put((int) $change['assist_job_id'], $id, $user, $until) : array('error' => lang('The person the flow runs for is gone.'));
+
+            if (!is_array($user)) {
+                return array('error' => lang('The person the flow runs for is gone.'));
+            }
+
+            if ($shape === 'one') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_file.php');
+                $one = ws_assist_picture_bytes_of((int) $change['assist_job_id'], $id, $user, (int) $change['record_id']);
+            } else {
+                $one = ws_assist_picture_put((int) $change['assist_job_id'], $id, $user, $until, $shape);
+            }
 
             if (isset($one['error'])) {
                 return $one;
@@ -388,17 +510,66 @@ function ws_assist_pictures_lay($viewer, $change, $laid)
         }
 
         if ($put) {
-            $values[$name] = array_values(array_unique(array_map(function ($value) use ($put) {
-                return $put[$value]['name'] ?? $value;
-            }, (array) $values[$name])));
+            $values[$name] = ws_assist_picture_laid($field, $values[$name], $put, $shape);
             $fields[$at]['to'] = $values[$name];
             // What the card says of each beside its picture.
-            $fields[$at]['put'] = array_values($put);
+            $fields[$at]['put'] = array_map(function ($one) {
+                return array_intersect_key($one, array('id' => 0, 'name' => 0, 'alt' => 0, 'credit' => 0));
+            }, array_values($put));
+            $again = $again || in_array($shape, array('files', 'page'), true);
         }
+
+        // A photo in a file's place: its credit stands in the description,
+        // and the Undo takes it back with the picture.
+        if ($put && ($shape === 'one') && ((string) reset($put)['credit'] !== '')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_file.php');
+            $credited = ws_assist_picture_credited($fields, $values, $laid['record'] ?? array(), (string) reset($put)['credit']);
+
+            if (isset($credited['error'])) {
+                return $credited;
+            }
+
+            list($fields, $values) = $credited;
+        }
+    }
+
+    // A file put on a record or a page is asked of as any file is.
+    $refused = $again ? ws_change_check($viewer, (string) $change['record_type'], (string) $change['action'], $laid['record'] ?? null, $values) : '';
+
+    if ($refused !== '') {
+        return array('error' => $refused);
     }
 
     return !$said ? null : array('fields' => $fields, 'values' => $values,
         'said' => lang(array('string' => '{var:1} picture{suffix:1} put: {var:2}', 'vars' => array(count($said), implode(', ', $said)), 'suffix' => array((count($said) === 1) ? '' : 's', ''))));
+}
+
+/**
+ * A field's value with its ids as the files put for them.
+ *
+ * @param array  $field
+ * @param mixed  $value
+ * @param array  $put   id => name, file_id, url, alt, width, height, or sum
+ * @param string $shape
+ * @return mixed
+ */
+function ws_assist_picture_laid($field, $value, $put, $shape)
+{
+    if ($shape === 'one') {
+        return (string) $put[$value]['sum'];
+    }
+
+    if ($shape === 'page') {
+        return ws_cp_value($field, $put[$value['file']]['file_id']);
+    }
+
+    foreach (ws_assist_picture_ids($value, $shape) as $key => $id) {
+        $file = $put[$id];
+        $value[$key] = ($shape === 'many') ? $file['name'] : (($shape === 'files') ? array('id' => $file['file_id'], 'name' => $file['name'], 'new' => 1)
+            : array_intersect_key($file, array('url' => 0, 'alt' => 0, 'width' => 0, 'height' => 0)));
+    }
+
+    return ($shape === 'many') ? array_values(array_unique($value)) : $value;
 }
 
 /**
@@ -422,15 +593,16 @@ function ws_assist_pictures_wait($change, $error)
 
 /**
  * One picture of the job as a public file, in the folder a talk's picture
- * goes to.
+ * goes to for a product, else in "Photos".
  *
  * @param int    $job_id
  * @param string $id    m1 or p1
  * @param array  $user  pg_load_user_row() of who the flow runs for
  * @param int    $until when no further photo is fetched
- * @return array error, or id, name, alt, credit
+ * @param string $shape ws_assist_picture_shape()
+ * @return array error, or id, name, alt, credit, file_id, url, width, height
  */
-function ws_assist_picture_put($job_id, $id, $user, $until)
+function ws_assist_picture_put($job_id, $id, $user, $until, $shape = 'many')
 {
     $one = ws_assist_picture_list($job_id)[$id] ?? null;
     $photo = ($id[0] === 'p');
@@ -440,10 +612,17 @@ function ws_assist_picture_put($job_id, $id, $user, $until)
         return $source;
     }
 
-    $folder = ws_talk_picture_folder($user);
+    if ($shape === 'many') {
+        $folder = ws_talk_picture_folder($user);
+    } else {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+        $folder = pg_design_ai_attach_top_folder(lang('Photos'), $user);
+    }
 
     if (!$folder['ok']) {
-        return array('error' => $folder['error']);
+        $closed = lang(array('string' => 'You may not add files to the folder “{var:1}”, so the picture was not added.', 'vars' => (string) ($folder['name'] ?? '')));
+
+        return array('error' => ((string) $folder['error'] !== '') ? $folder['error'] : (((int) $folder['folder'] > 0) ? $closed : lang('The folder for the pictures could not be made.')));
     }
 
     $seen = $one['put'] ?? null;
@@ -460,7 +639,15 @@ function ws_assist_picture_put($job_id, $id, $user, $until)
         ws_change_log(lang(array('string' => 'file ({var:1}) was added with a picture of a flow\'s assistant', 'vars' => array($name))));
     }
 
-    return ($name !== '') ? array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one)) : array('error' => lang('The picture could not be added.'));
+    if ($name === '') {
+        return array('error' => lang('The picture could not be added.'));
+    }
+
+    $file_id = (int) db_value("SELECT id FROM files WHERE name = '" . e($name) . "'");
+    $size = ($shape === 'places') ? @getimagesize(pg_file_local_copy($file_id)) : false;
+
+    return array('id' => $id, 'name' => $name, 'alt' => (string) ($one['alt'] ?? ''), 'credit' => ws_assist_picture_credit($one),
+        'file_id' => $file_id, 'url' => PATH . encode_url_path($name), 'width' => (int) ($size[0] ?? 0), 'height' => (int) ($size[1] ?? 0));
 }
 
 /**
@@ -481,18 +668,15 @@ function ws_assist_picture_credit($one)
 }
 
 /**
- * A chosen photo fetched through the photo sources' own guards and kept as a
- * file of $folder, its title and credit as the file's description. Read
- * again from its source first: one that is gone, or whose author or licence
- * is no longer what was approved, is not fetched.
+ * A chosen photo read again from its source, as it is at this moment: one
+ * that is gone, or whose author or licence is no longer what was approved,
+ * is not fetched.
  *
  * @param array $one
- * @param int   $folder
- * @param array $user
- * @param int   $until
- * @return array error, or id
+ * @param int   $until when no further photo is fetched
+ * @return array error, or record
  */
-function ws_assist_picture_fetched($one, $folder, $user, $until)
+function ws_assist_picture_photo($one, $until)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
 
@@ -514,6 +698,28 @@ function ws_assist_picture_fetched($one, $folder, $user, $until)
         return array('error' => lang('The author or the licence of this photo changed at its source; ask for another one.'));
     }
 
+    return array('record' => $found['record']);
+}
+
+/**
+ * A chosen photo fetched through the photo sources' own guards and kept as a
+ * file of $folder, its title and credit as the file's description.
+ *
+ * @param array $one
+ * @param int   $folder
+ * @param array $user
+ * @param int   $until
+ * @return array error, or id
+ */
+function ws_assist_picture_fetched($one, $folder, $user, $until)
+{
+    $found = ws_assist_picture_photo($one, $until);
+
+    if (isset($found['error'])) {
+        return $found;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_photos.php');
     $file = ws_canvas_ai_photo_as($user, function () use ($found, $folder, $user) {
         return pg_site_photos_file($found['record'], (int) $folder, $user);
@@ -696,8 +902,17 @@ function ws_assist_picture_worded($viewer, $rows)
         foreach ($fields as $n => $item) {
             if (is_array($item['to'] ?? null)) {
                 $fields[$n]['to'] = array_map(function ($value) use ($titles) {
-                    return ws_assist_picture_is($value) ? ($titles[$value] ?? lang('A picture')) : $value;
+                    // An upload field's file keeps its id beside the name.
+                    $id = is_array($value) ? ($value['id'] ?? null) : $value;
+                    $title = ws_assist_picture_is($id) ? ($titles[$id] ?? lang('A picture')) : '';
+
+                    return ($title === '') ? $value : (is_array($value) ? array('name' => $title) + $value : $title);
                 }, $item['to']);
+
+                // A page's share picture.
+                if (ws_assist_picture_is($item['to']['file'] ?? null)) {
+                    $fields[$n]['to'] = array('file' => $item['to']['file'], 'name' => $fields[$n]['to']['file']) + $item['to'];
+                }
             }
         }
 

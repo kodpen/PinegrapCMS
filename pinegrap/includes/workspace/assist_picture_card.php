@@ -32,7 +32,7 @@ define('WS_ASSIST_PICTURE_SHOWN', 3);
  * the jobs for all of them.
  *
  * @param array   $viewer
- * @param array[] $changes ws_ai_changes: id, assist_job_id, record_type, action, fields
+ * @param array[] $changes ws_ai_changes: id, assist_job_id, record_type, record_id, action, fields
  * @return array change id => field => from, to (lists of ws_assist_picture_shown())
  */
 function ws_assist_picture_sides($viewer, $changes)
@@ -59,8 +59,10 @@ function ws_assist_picture_sides($viewer, $changes)
         foreach ((array) json_decode((string) $change['fields'], true) as $item) {
             $field = ws_change_field($types[(string) $change['record_type']] ?? array(), (string) ($item['name'] ?? ''));
 
-            if ((($field[0] ?? '') === 'images') && (!empty($item['put']) || array_filter((array) ($item['to'] ?? array()), 'ws_assist_picture_is'))) {
-                $plan[(int) $change['id']][(string) $item['name']] = ws_assist_picture_plan($item, $jobs[(int) $change['assist_job_id']]);
+            $shape = ws_assist_picture_shape($field);
+
+            if (($shape !== '') && (!empty($item['put']) || ws_assist_picture_ids($item['to'] ?? null, $shape))) {
+                $plan[(int) $change['id']][(string) $item['name']] = ws_assist_picture_plan($item, $jobs[(int) $change['assist_job_id']], $shape, (int) ($change['record_id'] ?? 0));
             }
         }
     }
@@ -103,24 +105,41 @@ function ws_assist_picture_sides($viewer, $changes)
 /**
  * The two sides of one field before any file is read. Pure but for lang().
  *
- * @param array $item name, from, to, put
- * @param array $list ws_assist_picture_list() of its job
+ * @param array  $item      name, from, to, put
+ * @param array  $list      ws_assist_picture_list() of its job
+ * @param string $shape     ws_assist_picture_shape()
+ * @param int    $record_id the file whose picture it is
  * @return array from, to (lists of id, file_id, file, alt, credit, thumb, title, new)
  */
-function ws_assist_picture_plan($item, $list)
+function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
 {
     $none = array('id' => '', 'file_id' => 0, 'file' => '', 'alt' => '', 'credit' => '', 'thumb' => '', 'title' => '', 'new' => false);
     $sides = array('from' => array(), 'to' => array());
     $put = array_column((array) ($item['put'] ?? array()), null, 'name');
 
-    foreach ((array) ($item['from'] ?? array()) as $name) {
-        $sides['from'][] = array('file' => (string) $name) + $none;
+    $to = (array) ($item['to'] ?? array());
+
+    if ($shape === 'many') {
+        $from = (array) ($item['from'] ?? array());
+    } elseif ($shape === 'files') {
+        $to = array_map(function ($file) {
+            return ws_assist_picture_is($file['id'] ?? null) ? $file['id'] : (string) ($file['name'] ?? '');
+        }, $to);
+        $from = array_column((array) ($item['from'] ?? array()), 'name');
+    } else {
+        // Once applied, the file holds the new picture: the old one is a version.
+        $from = (($shape === 'one') && !$put) ? array($record_id) : (($shape === 'page') ? array_map('ws_cp_address_file_name', (array) ($item['from']['tags'] ?? array())) : array());
+        $to = $put ? array_keys($put) : ws_assist_picture_ids($item['to'] ?? null, $shape);
     }
 
-    foreach ((array) ($item['to'] ?? array()) as $value) {
+    foreach (array_unique(array_filter($from)) as $name) {
+        $sides['from'][] = (is_int($name) ? array('file_id' => $name) : array('file' => (string) $name)) + $none;
+    }
+
+    foreach (array_filter($to) as $value) {
         if (!ws_assist_picture_is($value)) {
             $had = $put[(string) $value] ?? array();
-            $sides['to'][] = array('file' => (string) $value, 'new' => (bool) $had) + array_intersect_key($had, array('id' => 0, 'alt' => 0, 'credit' => 0)) + $none;
+            $sides['to'][] = (($shape === 'one') ? array('file_id' => $record_id) : array('file' => (string) $value)) + array('new' => (bool) $had) + array_intersect_key($had, array('id' => 0, 'alt' => 0, 'credit' => 0)) + $none;
             continue;
         }
 
