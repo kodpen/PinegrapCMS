@@ -447,6 +447,7 @@
         // busy: the id of the run a look is on its way for; note: why the
         // run shown is not being read ({ lost, text }), null while it is.
         poll: { timer: 0, delay: POLL_FIRST, busy: 0, note: null },
+        flagPoll: { timer: 0, delay: POLL_FIRST, run: 0, busy: 0, lost: 0 },
         tickAt: 0,
         share: null,        // the Share dialog open: { flow, data (ws_flow_shares), busy }
         // A patch of Pinegrap AI opened onto the flow (ws_flow_ai_marks()):
@@ -1424,6 +1425,7 @@
         state.startToken = null;
         state.opening = {};
         state.poll = { timer: 0, delay: POLL_FIRST, busy: 0, note: null };
+        state.flagPoll = { timer: 0, delay: POLL_FIRST, run: 0, busy: 0, lost: 0 };
         state.share = null;
         state.marks = null;
         state.sketch = null;
@@ -1446,6 +1448,7 @@
         var saved;
 
         stopPoll();
+        window.clearTimeout(state.flagPoll.timer);
         window.clearTimeout(state.settleTimer);
         window.clearTimeout(state.arriving);
         window.clearTimeout(state.saveTimer);
@@ -18973,8 +18976,10 @@
             ui.flag = null;
         }
 
-        var run = (state.flow && !state.run) ? lastRunOf(state.flow.id) : null;
+        var run = flagRun();
         var node = run ? lastBox() : null;
+
+        scheduleFlagLook();
 
         if (!node) {
             return;
@@ -18988,6 +18993,85 @@
         ui.flag.classList.add('wsf-flag-canvas');
         placeFlag();
         ui.boxes.appendChild(ui.flag);
+    }
+
+    // The run the canvas flag shows: the flow's last one while no run is
+    // shown on the canvas, null for none.
+    function flagRun() {
+        return (state.flow && !state.run) ? lastRunOf(state.flow.id) : null;
+    }
+
+    // The next look at the run of the canvas flag, spaced as the looks at a
+    // run shown are (schedulePoll()); a flag drawn again leaves the look on
+    // its way where it is. None once the run ended, once the server refused
+    // it, while a run is shown on the canvas or while the tab is hidden.
+    function scheduleFlagLook(delay) {
+        var look = state.flagPoll;
+        var run = flagRun();
+        var wanted = (runOpen(run) && (look.lost !== run.id) && (document.visibilityState !== 'hidden')) ? run.id : 0;
+
+        if (wanted && (delay === undefined) && look.timer && (look.run === wanted)) {
+            return;
+        }
+
+        window.clearTimeout(look.timer);
+        look.timer = 0;
+
+        if (look.run !== wanted) {
+            look.run = wanted;
+            look.delay = POLL_FIRST;
+        }
+
+        if (wanted) {
+            look.timer = window.setTimeout(function () {
+                look.timer = 0;
+                lookAtFlagRun(wanted);
+            }, (delay === undefined) ? look.delay : delay);
+        }
+    }
+
+    // Reads a run for its flag. A run still open is drawn again for the time
+    // it has taken, unless its result is unfolded.
+    function lookAtFlagRun(id) {
+        var look = state.flagPoll;
+
+        if (look.busy === id) {
+            return Promise.resolve();
+        }
+
+        look.busy = id;
+
+        return K.api('ws_flow_run_get', { run_id: id }).then(function (data) {
+            var before = JSON.stringify(flagRun());
+
+            look.busy = 0;
+            noteLastRun(data.run);
+
+            var same = JSON.stringify(flagRun()) === before;
+
+            look.delay = same ? Math.min(POLL_MAX, Math.round(look.delay * POLL_GROW)) : POLL_FIRST;
+
+            if (same && runOpen(flagRun()) && ui.flag && !ui.flag.querySelector('[aria-expanded="true"]')) {
+                keepFocus(drawFlag);
+            }
+
+            if (data.due) {
+                tick(false);
+            }
+        }, function (error) {
+            look.busy = 0;
+
+            // Refused by the server (pollFailed()): not asked for again.
+            if (error && (error.code !== undefined)) {
+                look.lost = id;
+            } else {
+                look.delay = Math.min(POLL_FAIL_MAX, look.delay * 2);
+            }
+        }).then(function () {
+            if (state.flagPoll === look) {
+                scheduleFlagLook();
+            }
+        });
     }
 
     function placeFlag() {
@@ -19036,6 +19120,9 @@
         }).catch(function (error) {
             control.disabled = false;
             K.fail(error);
+
+            // Refused: the run may have ended meanwhile.
+            return lookAtFlagRun(run.id);
         });
     }
 
@@ -22388,9 +22475,12 @@
             if (document.visibilityState === 'hidden') {
                 saveOnLeave(false);
                 stopPoll();
+                scheduleFlagLook();
             } else if (runOpen(state.run)) {
                 state.poll.delay = POLL_FIRST;
                 schedulePoll(0);
+            } else {
+                scheduleFlagLook(0);
             }
         });
 

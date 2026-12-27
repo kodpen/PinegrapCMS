@@ -155,3 +155,32 @@ function test_workspace_flow_trigger_values_wired()
 
 	pg_assert_true(substr_count($source, '[WS_STEP_TRIGGER] = ws_step_trigger_values_for(') >= 2, 'ws_step_run() and ws_flow_box_try()');
 }
+
+// The reason and the way of a refund are codes: a condition offers them by
+// name, a text says them as the return's screen does, and a flow that
+// compares the code goes on as it did.
+function test_workspace_flow_trigger_return_codes_have_words()
+{
+	$reasons = pg_return_reasons();
+
+	foreach (array('order.return.approved', 'order.return.received', 'order.return.refunded') as $event) {
+		$outputs = array_column(ws_flow_event_outputs()[$event], null, 'key');
+		$values = ws_step_trigger_values(array('trigger' => 'event', 'event' => $event, 'event_payload' => array('id' => 3, 'reason' => 'changed_mind', 'refund_method' => 'manual')), true);
+
+		pg_assert_same($reasons, $outputs['reason']['values'] ?? null, $event);
+		pg_assert_same(array('changed_mind', $reasons['changed_mind']), array($values['reason'], $values['reason_text'] ?? null), $event);
+	}
+
+	$methods = pg_return_refund_methods();
+
+	pg_assert_same($methods, $outputs['refund_method']['values']);
+	pg_assert_same(array('manual', $methods['manual']), array($values['refund_method'], $values['refund_method_text']));
+	pg_assert_same(array('', '', 'a_code_of_later'), array(ws_flow_trigger_worded('return_reason', ''), ws_flow_trigger_worded('refund_method', null), ws_flow_trigger_worded('return_reason', 'a_code_of_later')));
+
+	$graph = array('nodes' => array(ws_flow_trig_test_node('start', 'event', array('event' => 'order.return.approved'))));
+	$rule = array('ref' => '{{trigger.reason}}', 'op' => 'eq', 'value' => 'changed_mind');
+	$held = ws_flow_condition_value_holds($rule, array(WS_STEP_TRIGGER => array('reason' => 'changed_mind')), $graph, null);
+
+	pg_assert_true($held['holds'], 'the code is compared');
+	pg_assert_contains($reasons['changed_mind'], $held['text'], 'and said by its name');
+}

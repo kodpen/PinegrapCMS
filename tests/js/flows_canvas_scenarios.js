@@ -1836,6 +1836,61 @@ module.exports = [
         }
     },
 
+    {
+        name: 'the flag of an open run follows it: read again on a timer, not in a hidden tab, not once it ended',
+        run: async (h) => {
+            const reads = () => h.store.callsOf('ws_flow_run_get').length;
+            const run = h.store.runs.get(41);
+            const hide = (state) => h.page((value) => {
+                Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value });
+                document.dispatchEvent(new Event('visibilitychange'));
+            }, state);
+
+            run.status = 'running';
+            await h.open('?flow=8');
+            await h.eventually('the flag of the open run', () => !!document.querySelector('.wsf-flag-canvas.wsf-flag-running'), 3000);
+            h.same('no run is shown', h.store.callsOf('ws_flow_runs_list').length, 0);
+            await h.until('read again on a timer', () => reads() >= 1, 5000);
+
+            await hide('hidden');
+
+            const kept = reads();
+
+            await h.sleep(4000);
+            h.ok('not read in a hidden tab', reads() <= kept + 1, String(reads() - kept));
+            run.status = 'done';
+            run.finished_at = '2026-10-29T10:00:00Z';
+            await hide('visible');
+            await h.eventually('shown again, it looks at once', () => !!document.querySelector('.wsf-flag-canvas.wsf-flag-done'), 1500);
+
+            const last = reads();
+
+            await h.sleep(4000);
+            h.same('not read again once it ended', reads(), last);
+        }
+    },
+
+    {
+        name: 'Stop on the flag of a run that ended meanwhile is refused, and the flag then says how it ended',
+        run: async (h) => {
+            const run = h.store.runs.get(41);
+
+            run.status = 'running';
+            run.can_cancel = true;
+            await h.open('?flow=8');
+            await h.eventually('Stop on the flag', () => !!document.querySelector('.wsf-flag-canvas button.pg-button-ghost'), 3000);
+            await h.click({ css: '.wsf-flag-canvas button.pg-button-ghost' });
+            run.status = 'done';
+            run.finished_at = '2026-10-29T10:00:00Z';
+            await h.click({ text: h.t('fl_run_cancel'), css: '.modal button, dialog button' });
+            await h.until('the refused cancel', () => h.store.callsOf('ws_flow_run_cancel').length === 1, 3000);
+            const refused = h.store.callsOf('ws_flow_run_cancel')[0].at;
+
+            await h.eventually('the flag as it ended', () => !!document.querySelector('.wsf-flag-canvas.wsf-flag-done'), 1500);
+            h.same('read once for it', h.store.callsOf('ws_flow_run_get').filter((call) => call.at >= refused).length, 1);
+        }
+    },
+
     // ── The editor in a layer over another screen ──────────────────────
 
     {
