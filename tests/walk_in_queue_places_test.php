@@ -251,10 +251,10 @@ function test_waiting_desk_left_by_a_person_who_is_gone()
 function test_queue_add_place_says_what_a_service_is()
 {
 	$drawer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_queue_places.php');
-	$hint = 'What people take a number for, such as the cash desk or returns. A place needs at least one to give numbers; you can add more later. Its numbers start with A: A-001, A-002.';
+	$hint = 'What people take a number for, such as payments or returns. A place needs at least one to give numbers; you can add more later. Its numbers start with A: A-001, A-002.';
 
 	pg_assert_contains('aria-describedby="queue_add_service_help"><div class="pg-field-help" id="queue_add_service_help">\' . h(lang(\'' . $hint . '\'))', $drawer);
-	pg_assert_contains('placeholder="\' . h(lang(\'For example: Cash desk\'))', $drawer);
+	pg_assert_contains('placeholder="\' . h(lang(\'For example: Payments\'))', $drawer);
 	pg_assert_contains('placeholder="\' . h(lang(\'For example: City centre shop\'))', $drawer);
 
 	$refused = 'Give the place a name and at least one service: what people take a number for.';
