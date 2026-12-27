@@ -181,6 +181,24 @@ function test_page_cache_forms_script_a_failed_call()
 		'after' => array('cart', 'submit', 'T'), 'noFetch' => $empty), $r);
 }
 
+// A list that sends its form itself (onchange="this.form.submit()") fires no
+// submit event: the call waits for the values too, and goes as it was made.
+function test_page_cache_forms_script_holds_a_form_a_script_sends()
+{
+	$r = page_cache_forms_script_run("
+		cart.submit(); r.held = [sent.length, calls.length]; cart.submit(); press(cart, part(cart)); r.once = [sent.length, calls.length];
+		last().answer(200, { token: 'T' }); pass(0); r.sent = sent.slice();
+		cart.submit(); r.fresh = sent[1];
+		docOn.visibilitychange(); cart.submit(); last().answer(403, null); pass(0); r.failed = sent[2];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('held' => array(0, 1), 'once' => array(0, 1), 'sent' => array(array('cart', 'bare', 'T')),
+		'fresh' => array('cart', 'bare', 'T'), 'failed' => array('cart', 'bare', '')), $r);
+}
+
 // Ten minutes, Back from the browser's history, a tab shown again.
 function test_page_cache_forms_script_values_grow_old()
 {
@@ -273,16 +291,19 @@ function test_page_cache_forms_script_back_brings_the_drawing()
 function test_page_cache_forms_script_a_refused_site_form_is_not_held()
 {
 	$r = page_cache_forms_script_run("
-		var site = form('site', 'form:12', '/pinegrap/custom_form.php'), free = part(site); all.push(site);
 		site.valid = false; press(site, part(site)); r.checked = [sent.length, calls.length];
 		free.free = true; press(site, free); r.free = [sent.length, calls.length];
-		cart.valid = false; press(cart, part(cart)); r.cart = sent.length;");
+		cart.valid = false; press(cart, part(cart)); r.cart = sent.length;
+		winOn.pageshow({ persisted: true });
+		// form.submit() asks no check, as in any browser, and waits its time.
+		site.submit(); last().answer(200, given('T', 1)); pass(2999); r.scriptWaits = sent.length; pass(1); r.script = sent[1];",
+		"var site = form('site', 'form:12', '/pinegrap/custom_form.php'), free = part(site); all.push(site);");
 
 	if ($r === null) {
 		return;
 	}
 
-	pg_assert_same(array('checked' => array(1, 0), 'free' => array(1, 1), 'cart' => 1), $r);
+	pg_assert_same(array('checked' => array(1, 0), 'free' => array(1, 1), 'cart' => 1, 'scriptWaits' => 1, 'script' => array('site', 'bare', 'T')), $r);
 }
 
 // The token goes to no form but a kept page's own that posts to this site.

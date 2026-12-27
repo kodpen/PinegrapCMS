@@ -21,6 +21,11 @@ include('init.php');
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
 
+// Sent from a kept page before the form had its token: nothing is added, a
+// small page asks for the button once more.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_press_again.php');
+pg_cart_press_again();
+
 validate_token_field();
 require_cookies();
 initialize_order();

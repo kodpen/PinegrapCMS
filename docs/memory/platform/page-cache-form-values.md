@@ -12,7 +12,7 @@ module: page_cache_forms
 ## Which setting?
 - The `config_text` row `page_cache_forms`, 1 for on; no row is off. No screen writes it yet. Turn it with `pg_page_cache_forms_save()`, which raises the generation; a row written by SQL leaves the old copies until their lifetime ends.
 - Off (or the page cache off): no mark is printed, no page changes, and `form_values.php` answers 404.
-- The kinds: `cart` (the token alone), posting to `catalog_detail.php`; `form:<page id>`, the site form: `page-cache-site-forms.md`.
+- The kinds: `cart` (the token alone), its forms: `page-cache-cart-forms.md`; `form:<page id>`, the site form: `page-cache-site-forms.md`.
 - A signed-in person's page gets no mark: it is never kept.
 
 ## What does the script do?

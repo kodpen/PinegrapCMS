@@ -28,6 +28,7 @@ module: page_cache_forms
 - The second press within 3 seconds is refused as too fast, as on any drawn form: a script that posts twice must not pass the check.
 
 ## How many pages does it add? (measured 2026-12-26, CAPTCHA off)
-- Of 2,197 pages: 1,155 with the setting off, 1,656 on. 109 more need the cart form too, 3 are calendars, 2 have a form with a fee (Courses, Cafe) and are always drawn. The trial had counted those two, so the cart form and the site form together give 2,101, not 2,103.
+- Of 2,197 pages: 1,155 with the setting off, 1,656 with the site form, 2,101 with the cart form as well. The plan's trial said 2,103: it counted two pages whose form has a fee (Courses, Cafe), which are always drawn. 3 more site forms stand on calendars.
+- The sitemap loses events that are over: measured on the next day the same sites gave 2,098 of 2,194.
 
 Tests: `tests/page_cache_forms_test.php`, `tests/page_cache_forms_script_test.php`. Related: docs/memory/platform/page-cache-form-values.md, docs/memory/designer/custom-form-sent-once.md
