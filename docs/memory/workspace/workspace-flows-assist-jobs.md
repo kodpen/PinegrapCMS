@@ -8,7 +8,7 @@ description: Jobs of the flow box "Complete with an assistant": start, gate, bri
 
 ## How does a job start?
 - `ws_step_run()` (steps.php) calls `ws_assist_job_start()`. It refuses without the tables or with an assistant not allowed in the report channel; a job of the same box still open: `workspace-flows-assist-queue.md`.
-- It writes the job (`config`: settings as filled, limits included, + `token_budget`, `memory_max`, `box_title`, `flow_name`); `ws_assist_job_begin()` posts the work card (`message_id`), one `ws_ai_requests` row (`assist_job_id`, asked by the run's actor in the report channel, `message_id` 0), puts the step waiting on `assist:<job id>`.
+- It writes the job (`config`: settings as filled, limits included, + `token_budget`, `box_title`, `flow_name`); `ws_assist_job_begin()` posts the work card (`message_id`), one `ws_ai_requests` row (`assist_job_id`, asked by the run's actor in the report channel, `message_id` 0), puts the step waiting on `assist:<job id>`.
 
 ## What does the gate answer?
 - `ws_assist_gate($job, $type, $action, $id)`: the actor's rights, the "Do not touch" lists, the box's areas and narrowing (`ws_assist_job_settings()`) and the site's `ceiling`, by `ws_assist_gate_answer()` (`workspace-flows-assist-areas.md`). `apply`: `workspace-flows-assist-applies.md`. A refusal answers the model, logs `refused`.

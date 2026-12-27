@@ -1361,7 +1361,7 @@ function ws_api_claude_brief_schema()
 function ws_api_claude_memory($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.memory');
-    $asked = ws_api_claude_talk_request($viewer, $params['id'], lang('The memory is not read for this request.'), array('talk', 'studio', 'channel', 'task', 'note'));
+    $asked = ws_api_claude_talk_request($viewer, $params['id'], lang('The memory is not read for this request.'), array('talk', 'studio', 'channel', 'task', 'note', 'job'));
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $entry = (int) ($params['entry'] ?? 0);
@@ -2168,7 +2168,7 @@ function ws_api_claude_note_guard($row, $asker)
  * @param array  $viewer ws_api_claude_guard()
  * @param int    $id
  * @param string $refusal what a request outside a talk is told
- * @param string[] $windows the windows served (ws_ai_made_window(), studio and note)
+ * @param string[] $windows the windows served (ws_ai_made_window(), studio, note and job)
  * @return array row, asker, channel (null for a task and a note)
  */
 function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('talk'))
@@ -2193,7 +2193,8 @@ function ws_api_claude_talk_request($viewer, $id, $refusal, $windows = array('ta
 
     $note = ((int) ($row['note_id'] ?? 0) > 0);
     $page = ((int) ($row['page_id'] ?? 0) > 0);
-    $served = in_array($page ? 'studio' : ($note ? 'note' : (ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel))), $windows, true);
+    $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+    $served = in_array($job ? 'job' : ($page ? 'studio' : ($note ? 'note' : (ws_channel_is_assistant_talk($channel) ? 'talk' : ws_ai_made_window($row, $channel)))), $windows, true);
 
     if (!$asker || !$served) {
         api_fail(409, 'not_talk', $refusal);

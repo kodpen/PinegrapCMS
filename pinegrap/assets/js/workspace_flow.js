@@ -15290,8 +15290,8 @@
     }
 
     // Memory: the segmented choice, then the entries chosen as chips with
-    // the add row under them (as the leave rules have), the tag, or a line
-    // on the general memory.
+    // the add row under them (as the leave rules have) or the tag, and a line
+    // on which memory the job reads.
     function assistMemoryField(box, node) {
         var config = node.config;
         var memory = config.memory = config.memory || { kind: 'none', ids: [], tag: '' };
@@ -15326,8 +15326,9 @@
         });
         part.appendChild(seg);
 
-        if (memory.kind === 'general') {
-            part.appendChild(el('div', 'pg-field-help mt-1', t('fl_assist_mem_general_help')));
+        // Which memory the job reads (ws_assist_memory_given()).
+        if (memory.kind !== 'none') {
+            part.appendChild(el('div', 'pg-field-help mt-1', t((memory.kind === 'general') ? 'fl_assist_mem_general_help' : 'fl_assist_mem_named_help')));
         }
 
         if (memory.kind === 'tag') {

@@ -5794,7 +5794,6 @@
     "The general job tries again in a week; Split into months now tries now.": "Der allgemeine Job versucht es in einer Woche erneut; „Jetzt in Monate aufteilen“ versucht es jetzt.",
     "The general job turns these profiles into flows over its next runs; the report shows here when it is done. Flows made so far: {var:1}.": "Der allgemeine Job wandelt diese Profile in seinen nächsten Läufen in Abläufe um; der Bericht erscheint hier, wenn er fertig ist. Bisher erstellte Abläufe: {var:1}.",
     "The general memory is kept by whoever may post in an agent channel.": "Das allgemeine Gedächtnis wird von denen gepflegt, die in einem Agentenkanal posten dürfen.",
-    "The general memory's entries go to the assistant whole.": "Die Einträge des allgemeinen Gedächtnisses gehen vollständig an den Assistenten.",
     "The generic CSV files load back through the import screens. The Paraşüt files are that program's own import templates, filled from their fourth row.": "Die allgemeinen CSV-Dateien lassen sich über die Importansichten wieder laden. Die Paraşüt-Dateien sind die eigenen Importvorlagen dieses Programms, ab ihrer vierten Zeile gefüllt.",
     "The gift card changed in the meantime. Reload the list and try again.": "Die Geschenkkarte hat sich inzwischen geändert. Laden Sie die Liste neu und versuchen Sie es erneut.",
     "The gift card could not be saved.": "Die Geschenkkarte konnte nicht gespeichert werden.",
