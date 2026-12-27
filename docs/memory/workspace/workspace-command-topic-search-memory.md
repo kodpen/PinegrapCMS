@@ -16,12 +16,12 @@ description: /topic (/konu), /search (/ara) and /memory (/bellek) in a Workspace
 - Live line (the composer's usual ask, not the command's): "Will search #general for: “…”", or "Will open the search on #general". `where` any.
 
 ## What does /memory (/bellek) do?
-- `/bellek Faturalar ayın 5'ine kadar`: an entry checked by `ws_memory_check()` and written by `ws_memory_save($channel_id, $values, 'user', $viewer_id)`, as the Memory tab's New entry writes one, with its refusals (database not updated, cannot post, title, text, tags, expiry).
+- `/bellek Faturalar ayın 5'ine kadar`: an entry checked by `ws_memory_check()` and written by `ws_memory_save($channel_id, $values, 'user', $viewer_id)`, as the Memory screen's New record writes one, with its refusals (database not updated, cannot post, title, text, tags, expiry).
 - `ws_command_memory_entry()` (pure): the first line is the title, the lines after it the text. A first line over `WS_MEMORY_TITLE_MAX` (150) is cut with "…" and the whole typed text kept as the text; the live line warns of the cut.
 - Typed as a reply: `ws_command_answered_message()` (else "That message could not be found.") and `ws_command_message_link()` under the text. The answer (`ws_command_memory_html()`): "Saved in the channel's memory", the title, "With the link of the message you answered.".
-- No text: answer `memory_form` with `fill` (title empty, text the link if a reply). The composer empties the box, sets `memoryFill` and draws the Memory tab; `PGWsMemory.mount(pane, channel, fill)` opens New entry filled (`form(null, fill)`). API class `ws_api_command_kind_memory()`: preview without a text.
-- Gate `ws_command_gate_memory()`: the memory table is there and the writer may post (`ws_can_post_channel()`), as New entry is offered. `where` channel.
-- Live line: "Will remember: “title”"; no text: "Will open New entry of the channel's memory".
+- No text: answer `memory_form` with `fill` (title empty, text the link if a reply). The composer empties the box, sets `memoryFill` and draws the Memory tab; `PGWsMemory.mount(pane, channel, fill)` opens New record filled. API class `ws_api_command_kind_memory()`: preview without a text.
+- Gate `ws_command_gate_memory()`: the memory table is there and the writer may post (`ws_can_post_channel()`), as New record is offered. `where` channel.
+- Live line: "Will remember: “title”"; no text: "Will open New record of the channel's memory".
 
 ## Where are they offered?
 - Group The channel (`ws_command_registry_channel()`), orders 975, 980, 985, after /leave and before /help.

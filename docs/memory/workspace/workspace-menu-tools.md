@@ -5,7 +5,7 @@ description: The tools dock of the Workspace list (#3817, #6281, dock #11101): p
 
 ## Which places are cells, which wait behind More?
 - `ws_nav_groups()`: `tools` = My Tasks, My Notes, Data (Tables), Flows, Work Calendar, My calendar, Planning Board, Decision Timeline, each under its gate, in that order (no E-mails cell: Communication › Incoming e-mail has its own count).
-- `more` = Scheduled actions or messages, My MCP connections, Calendar subscription, My meeting link, General memory (#10440), Archived channels, Private channels (staff). `ws_nav_group_titles()` names Tools and More (`tests/workspace_nav_tools_test.php`).
+- `more` = Scheduled actions or messages, My MCP connections, Calendar subscription, My meeting link, Memory (`memory-screen.md`), Archived channels, Private channels (staff). `ws_nav_group_titles()` names Tools and More (`tests/workspace_nav_tools_test.php`).
 - A cell shows `short` (Tasks, Notes, Flows, Calendar, Board, Decisions; the first two since #11101) or else the label; the full label is its title and `data-pg-menu-label`.
 
 ## How is the dock drawn? (#11101, boards L1, L2 of `workspace-interface-drawing/list.html`)

@@ -285,11 +285,11 @@ function test_workspace_assistant_talk_told_a_reply_tells_the_answered_line_whol
 	pg_assert_same('', ws_talk_reply_told(null), 'no reply, nothing told');
 }
 
-function test_workspace_assistant_talk_told_a_reply_reads_its_line_however_old()
+function test_workspace_assistant_talk_told_a_reply_reads_its_line_of_this_conversation()
 {
 	$line = pg_test_function_source('ws_talk_reply_line');
 	pg_assert_contains("channel_id = '\" . (int) \$channel['id'] . \"'", $line, 'only a line of the same talk');
-	pg_assert_false(strpos($line, 'ws_channel_floor') !== false, 'a line before a New conversation is told too');
+	pg_assert_contains("id > '\" . ws_channel_floor((int) \$channel['id'])", $line, 'a line before the last New conversation is told to nobody');
 	pg_assert_contains('ws_ai_text(', $line);
 
 	$parts = pg_test_function_source('ws_talk_told_parts');
