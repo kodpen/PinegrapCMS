@@ -153,7 +153,7 @@ function test_view_ads_filter_and_alignment()
 	$cells = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/region_list.php');
 
 	pg_assert_false(strpos($source, 'Content that viewed') !== false, 'the region filter is named Ad Region');
-	pg_assert_contains("\$types[\$row['ad_region_display_type']] ?? ''", $cells, 'an ad without a region shows no display type');
+	pg_assert_contains("\$types[(string) \$row['ad_region_display_type']] ?? ''", $cells, 'an ad without a region shows no display type');
 	pg_assert_contains("\$dynamic = (\$row['ad_region_display_type'] === 'dynamic');", $cells, 'label and sort order show for a dynamic region only');
 }
 

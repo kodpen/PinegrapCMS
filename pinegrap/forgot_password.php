@@ -94,6 +94,7 @@ pg_password_reset_guard($email);
 // pg_account_email_setting()), found before the account lookup: the search
 // and the page render cost time, and both answers below pay for them alike.
 // A visitor kept to the panel gets the built-in e-mail, so nothing is found.
+pg_widget_load('account');
 $pg_reset_email = $pg_kept_to_panel ? null : pg_account_email_setting('forgot_password', 'reset', $pg_widget_id);
 
 // If there is an error, forward user back to previous screen.

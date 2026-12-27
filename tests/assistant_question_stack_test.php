@@ -32,7 +32,7 @@ function assistant_question_stack_test_js($function, $calls)
 {
 	$code = '';
 
-	foreach (array('answered', 'nextOpen', 'answersOf', 'stackRoom') as $name) {
+	foreach (array('answered', 'nextOpen', 'answersOf', 'screenYes', 'ticked', 'stackRoom') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\([^)]*\) \{.*?^    \}$/ms', assistant_question_stack_test_source(), $found), $name);
 		$code .= $found[0] . "\n";
 	}
@@ -54,6 +54,27 @@ function assistant_question_stack_test_js($function, $calls)
 	return json_decode(implode("\n", $out), true);
 }
 
+// A question without an "Other" of the person's own (the one about the
+// screen) is ticked and sent as any other: its click is not the answer.
+function test_question_stack_ticks_a_question_without_other_words()
+{
+	$given = array('can_answer' => true, 'direct' => true, 'send' => false, 'shape' => 'rows');
+	$read = assistant_question_stack_test_js('ticked', array(array($given), array(array('can_answer' => false, 'direct' => false, 'send' => false))));
+
+	if ($read !== false) {
+		pg_assert_same(array(false, true, 'rows'), array($read[0]['direct'], $read[0]['send'], $read[0]['shape']));
+		pg_assert_same(array(false, false), array($read[1]['direct'], $read[1]['send']));
+	}
+
+	pg_assert_same(1, preg_match('/view\.pollLayout = function \(poll, picture\) \{\s+return ticked\(parts\.methods\.pollLayout\.call\(view, poll, picture\)\);/', assistant_question_stack_test_source()));
+}
+
+// One question has no next one: its button says Send from the start.
+function test_question_stack_names_the_button_of_a_single_question()
+{
+	pg_assert_same(1, preg_match('/send\.textContent = t\(\(ready \|\| \(all\.length === 1\)\) \? "send" : "qs_next"\);/', assistant_question_stack_test_source()));
+}
+
 function test_question_stack_brings_the_next_unanswered_question()
 {
 	$one = array('ticks' => array(4), 'words' => '');
@@ -69,6 +90,20 @@ function test_question_stack_brings_the_next_unanswered_question()
 
 	if ($result !== false) {
 		pg_assert_same(array(2, 3, 1, 2, 0), $result, 'after the front one, round to the first, itself while open, 0 when none is left');
+	}
+}
+
+// Only the ticks of the question about the screen are its yes.
+function test_question_stack_knows_the_yes_to_the_screen()
+{
+	$screen = array('watch' => 4, 'picture' => 5);
+	$answer = function ($id) {
+		return array(array('poll_id' => 1, 'option_ids' => $id ? array($id) : array(), 'other_text' => ''));
+	};
+	$result = assistant_question_stack_test_js('screenYes', array(array($answer(4), $screen), array($answer(5), $screen), array($answer(6), $screen), array(array(), $screen), array($answer(4), null)));
+
+	if ($result !== false) {
+		pg_assert_same(array('watch', 'picture', '', '', ''), $result);
 	}
 }
 

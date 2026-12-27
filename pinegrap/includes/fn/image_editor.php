@@ -7641,6 +7641,17 @@ function pg_image_editor_content_places()
 }
 
 /**
+ * Whether the signed-in user may edit the page a picture stands on.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_image_editor_page_access($page_id)
+{
+    return pg_page_edit_access((int) $page_id, (int) db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $page_id . "'"));
+}
+
+/**
  * Whether a user of the user role (3) may change the content of an object;
  * the other roles may. The rules the page editor applies to each kind.
  *
@@ -7657,11 +7668,11 @@ function pg_image_editor_content_allowed($type, $id, $user)
             return in_array((int) db_value("SELECT ad_region_id FROM ads WHERE id = '" . e($id) . "'"), array_map('intval', get_items_user_can_edit('ad_regions', $user['id'])), true);
 
         case 'pregion':
-            return check_edit_access((int) db_value("SELECT page.page_folder FROM pregion LEFT JOIN page ON pregion.pregion_page = page.page_id WHERE pregion.pregion_id = '" . e($id) . "'"));
+            return pg_image_editor_page_access((int) db_value("SELECT pregion_page FROM pregion WHERE pregion_id = '" . e($id) . "'"));
 
         case 'system_region_header':
         case 'system_region_footer':
-            return check_edit_access((int) db_value("SELECT page_folder FROM page WHERE page_id = '" . e($id) . "'"));
+            return pg_image_editor_page_access($id);
 
         case 'cregion':
             return in_array((int) $id, array_map('intval', get_items_user_can_edit('common_regions', $user['id'])), true);
@@ -7674,7 +7685,7 @@ function pg_image_editor_content_allowed($type, $id, $user)
             return (bool) $user['manage_ecommerce'];
 
         case 'form_field':
-            return check_edit_access((int) db_value("SELECT page.page_folder FROM form_fields LEFT JOIN page ON form_fields.page_id = page.page_id WHERE form_fields.id = '" . e($id) . "'"));
+            return pg_image_editor_page_access((int) db_value("SELECT page_id FROM form_fields WHERE id = '" . e($id) . "'"));
     }
 
     return false;

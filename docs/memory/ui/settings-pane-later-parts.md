@@ -4,7 +4,7 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 ---
 
 ## Why was the Assistants and agents pane slow?
-- Owner (2026-12-21), a running site opened at `#settings/workspace_assistants`: the page 20.7 s to its first byte, the pane's request 16.9 s (6.2 and 8.8 s alone), its answer 318 kB. That site's Performance Log: `settings_pane.php` average 2.3 s, longest 25.8 s, 489 queries on average, 1,477 at most.
+- Owner (2026-12-21), a running site opened at `#settings/workspace_assistants`: the pane's request 16.9 s (6.2 and 8.8 s alone), 318 kB. Its Performance Log: 489 queries on average, 1,477 at most.
 - The first request drew all nine rows and every drawer though one row is open. Each agent drawer's Requests block read every waiting and failed request's channel and agent again, a row at a time, so the cost grew with the open requests. The model agent form asked each of seven providers' keys once per drawer.
 - The session part (SW1) is `platform/settings-pane-session-release.md`; the cron starts (SW3) `platform/cron-jobs-start-together.md`.
 
@@ -18,7 +18,7 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 - Each agent drawer keeps its id, head, Now facts, start texts and form; its Requests section draws `pg_settings_later_html()` (three skeleton lines, `aria-busy`) until the drawer first opens.
 - `pg_settings_later_script()` (printed with the Agents card, bound once) watches `class`/`open` changes: a `.pg-sm-drawer.is-open`, `dialog[open]` or `.pg-set-fold-item.is-open` holding a `[data-pg-set-later]` box reads its address and puts the answer's `html` in place. A failed read: "This part could not be loaded." and "Try again".
 - `settings_pane.php?pane=…&part=…` (GET, `&page=1` from the page path for its form id): past the pane's gate, lets go of the session, `pg_settings_pane_part()` (`includes/settings/later.php`) calls the pane's reader from `pg_settings_later_readers()`; an unknown part answers 404.
-- Agents: part `agent-requests-<id>` → `ws_settings_agents_later_part()` (`agents_settings.php`), which reads that agent's figures alone.
+- Agents: part `agent-requests-<id>` → `ws_settings_agents_later_part()` (`agents_settings.php`), which reads that agent's figures alone. Part `agent-test-<id>`: an application agent's Security test (`workspace/agent-security-test-card.md`). A part in place sends the document the event `pg-set-later`.
 - `ws_agents_settings_connected()` reads each provider's key once a request.
 - Style: `.pg-set-later` in `backend.src.css`, before Mailboxes' rules.
 
@@ -28,6 +28,6 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 
 ## What is left, with its figure?
 - 75 queries: the request's base 13; Voice 15 (one `config_text` read a setting); the Claude card 7; Add an agent 7; Pinegrap AI 5; Flows 4; each model agent's `token_limit` 1; the openai key 4 more outside the form; `ws_agents`, `config`, the request counts and `api_apps` read twice.
-- The guides (0 queries, 15 kB together), the Claude and Pinegrap AI request drawers (0 queries beyond the card) and the MCP server drawers (0 queries, 14 kB each) stay drawn: fetching them later costs a request and saves nothing measurable.
+- The guides (0 queries, 15 kB), the Claude and Pinegrap AI request drawers (0 queries beyond the card) and the MCP server drawers (0 queries, 14 kB each) stay drawn: a later read saves nothing.
 
 Related: docs/memory/ui/settings-pane-cost.md, docs/memory/ui/settings-fold-rows.md, docs/memory/workspace/agent-activity.md, docs/memory/platform/database-answers-slowly.md

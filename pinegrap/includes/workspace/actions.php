@@ -2864,6 +2864,9 @@ function ws_handle_action($action, $request)
                 // /flow's (ws_flows_here()).
                 'flows_here' => !empty($flows_here),
                 'flows'      => $flows_here,
+                // For whoever may edit agents: the push doors agents ask for
+                // here (agent_door_ask.php).
+                'door_asks'  => ws_agent_door_asks_here($viewer, $channel),
                 'messages'   => ws_message_payloads($viewer, $rows),
                 'has_more'   => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
                 // Messages are left between the last one read and the newest.
@@ -3007,6 +3010,15 @@ function ws_handle_action($action, $request)
 
                         if ($stack !== null) {
                             $out['question_stack'] = $stack;
+                        }
+                    }
+
+                    // The cards of the agents' push doors, by the same mark.
+                    if (isset($request['door_asks']) && ((int) ($request['era_id'] ?? 0) <= 0)) {
+                        $asks = ws_agent_door_asks_here($viewer, $channel, (string) $request['door_asks']);
+
+                        if ($asks !== null) {
+                            $out['door_asks'] = $asks;
                         }
                     }
 
@@ -5597,7 +5609,7 @@ function ws_handle_action($action, $request)
         // when the step was refused.
         case 'ws_ai_chain_step':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
-            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
+            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array(), is_bool($request['files'] ?? null) ? $request['files'] : null);
             $step = array_column((array) ($result['chain']['steps'] ?? array()), 'change_id', 'position')[(int) ($request['position'] ?? 0)] ?? 0;
             $said = ws_change_chain_said($result['chain']) + array('warnings' => $result['warnings'], 'changed' => ws_action_changed(array((int) $step)));
 

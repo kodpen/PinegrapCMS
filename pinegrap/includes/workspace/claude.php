@@ -2192,10 +2192,11 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read. Send request={id}, this request's id, with every GET under
-      /workspace but those under /workspace/claude, as the site then gives what
-      the readers of your answer may read: without it only public channels are
-      read. Others may read your answer: something may have been left out, so
+      key may read. Send request={id}, this request's id, in the address of
+      every call under /workspace, reads and writes, but those under
+      /workspace/claude: the call then reaches what the readers of your answer
+      may read, and without it only public channels. A write counts only while
+      you have the request claimed and not yet answered. Others may read your answer: something may have been left out, so
       never guess at it, and when you did not find what was asked for say that
       the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
@@ -2309,7 +2310,10 @@ Work through the queue:
           order, 1 the customer's earlier orders too), maximum_quantity_days (count
           earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), zone_ids (the whole list of
+          file names, the main picture first), image_alts (an object of a
+          picture's file name => its alt text, what it shows in at most 255
+          characters, only the ones to change; "" takes it off; look at the
+          picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
           without it ships to every zone), options (the whole list of
           {attribute_id, option_id}, one per attribute, or a row for each
@@ -2390,7 +2394,7 @@ Work through the queue:
           provider), waybill (a paper delivery note; address_id where it ships
           to several), unbill (cancels the invoice of a cancelled order),
           return_inv (returns what is left of a cancelled or fully refunded
-          one's). No e-Delivery Note is sent: propose the paper one. label
+          one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
           the service may charge for it.
@@ -2414,7 +2418,7 @@ Work through the queue:
           (customer|supplier|both) and is_person, and needs title or
           contact_id, whose card fills what is left out. A contact has one
           account.
-        erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
+        erp_quote (create, invoice, accept, reject, reopen, email): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
@@ -2430,7 +2434,18 @@ Work through the queue:
           and lines; numbered when applied. invoice takes the id of an open,
           expired or accepted quote and no fields: applied, it becomes an
           invoice draft dated today at the prices quoted; an invoiced, rejected
-          or cancelled quote is refused.
+          or cancelled quote is refused. accept, reject and reopen take an id
+          and no fields, move it as its screen does and e-mail nobody. email
+          sends its PDF to the customer; subject and message are optional.
+          Give no address: the person who applies it sees and sets it.
+        erp_invoice (create, issue, edocument, email): a sales invoice. create
+          writes a draft with the fields of erp_quote, due_date in place of
+          valid_until. issue (no fields) gives the draft its number; edocument
+          (no fields) sends it to the e-document provider; email mails it to the
+          account's own address, with subject and message only when asked for.
+          None of the three can be taken back, and a person applies each. All of
+          them for a new invoice are one chain: create, then the others with id
+          step:1. An order's invoice is the order's action invoice.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of
@@ -2657,6 +2672,7 @@ function ws_claude_js_strings()
         'claude_draft_opened'   => lang('The task was opened.'),
         'claude_changes'        => lang('Changes Claude proposes'),
         'proposal_changes'      => ws_js_template('Changes {var:1} proposes', 1),
+        'proposal_drafts'       => ws_js_template('Tasks {var:1} proposes', 1),
         // The OAuth client a person's message was written through.
         'via_badge'             => ws_js_template('via {var:1}', 1),
         'change_apply'          => lang('Apply'),
@@ -3274,8 +3290,9 @@ function ws_claude_row_html($v)
     $cells = '
                         <div class="ws-claude-cell">
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
-                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help') . '
+                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
+                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
                             }, $form !== null) . '

@@ -66,8 +66,8 @@ function test_workspace_webhook_start_events_outputs_are_payload_keys()
 	};
 
 	pg_assert_same(array('item_id', 'rating', 'status'), $keys('product.review.created'));
-	pg_assert_same(array('order_number', 'return_id', 'reason'), $keys('order.return.approved'));
-	pg_assert_same(array('order_number', 'return_id', 'reason', 'refund_method'), $keys('order.return.refunded'));
+	pg_assert_same(array('order_number', 'return_id', 'reason', 'exchange_order_number'), $keys('order.return.approved'));
+	pg_assert_same(array('order_number', 'return_id', 'reason', 'exchange_order_number', 'refund_method'), $keys('order.return.refunded'));
 	pg_assert_same(array('order_number', 'withdrawal_id', 'refund_due_by'), $keys('order.withdrawal.received'));
 	pg_assert_same(array('status', 'contact_id', 'order_number'), $keys('cart_quote.ordered'));
 	pg_assert_same(array('order_number', 'provider', 'remote_order_id'), $keys('marketplace.order.imported'));

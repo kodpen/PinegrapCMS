@@ -39,6 +39,8 @@ class Form {
 	public function mark_error($name, $message) { $this->errors[$name] = $message; }
 	public function check_form_errors() { return !empty($this->errors); }
 }
+// The account widgets' file is stood in for by the function cut from it above.
+function pg_widget_load($family) {}
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_log_lang($text) { return vsprintf(preg_replace('/\{var:\d\}/', '%s', $text['string']), $text['vars']); }
 function e($value) { return $value; }
@@ -54,6 +56,7 @@ function mysqli_num_rows($result) { return count($result); }
 function mysqli_insert_id($con) { return 77; }
 function pg_liveform_salutation_values($form, $names) {}
 function pg_address_liveform_lengths($form) {}
+function pg_address_required_error($slot, $country) { return (($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'))[$slot] . ' is required.'; }
 
 function pg_return_create($order, $ship_to, $quantities, $reason, $note, $options) { Shop::$log[] = array('create', $order, $ship_to, $quantities, $reason, $note, $options); return Shop::$created; }
 function pg_return_send_request_mail($id) { Shop::$log[] = array('mail', $id); }

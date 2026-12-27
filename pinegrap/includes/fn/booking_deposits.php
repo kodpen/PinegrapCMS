@@ -361,6 +361,7 @@ function pg_booking_deposit_event($from, $to)
  */
 function pg_booking_deposit_time_free($row, $now)
 {
+    pg_widget_load('booking');
     $policy = pg_booking_widget_policy();
     $policy['lead_minutes'] = 0;
 

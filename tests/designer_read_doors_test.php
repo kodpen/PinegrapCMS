@@ -94,6 +94,21 @@ function test_designer_read_doors_one_answer()
 	}
 }
 
+// Page 1 is in a public folder: this person sees its tab and may not edit it.
+function test_designer_read_doors_lock_is_the_editors()
+{
+	$got = designer_read_doors_test_answers();
+
+	foreach (array('administrator', 'designer', 'manager', 'both', 'one') as $who) {
+		pg_assert_same(array('claimed' => array(1), 'released' => array()), $got[$who]['locks'][1], $who . ' takes the lock');
+	}
+
+	pg_assert_same(array('claimed' => array(2), 'released' => array()), $got['both']['locks'][2], 'the other folder too');
+	pg_assert_same(array('claimed' => array(), 'released' => array(2)), $got['one']['locks'][2], 'not of a page kept from them');
+	pg_assert_same(array('claimed' => array(), 'released' => array(1)), $got['neither']['locks'][1], 'nor of one whose tab they see; one they still hold is given up');
+	pg_assert_same(array(true, ''), $got['neither']['presence'][1], 'the open canvas stays as it is; its save is refused');
+}
+
 function test_designer_read_doors_people_notes_and_places()
 {
 	$got = designer_read_doors_test_answers();

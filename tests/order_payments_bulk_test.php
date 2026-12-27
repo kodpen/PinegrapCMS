@@ -107,7 +107,7 @@ foreach (range(1, 7) as $id) {
 foreach (array(1, 2, 3, 6) as $id) {
 	$db['invoices'][$id] = array('id' => $id, 'account_id' => 10 + $id, 'full_number' => 'A' . $id, 'currency' => $db['orders'][$id]['charged_currency'], 'open' => 100 * $id);
 }
-$depth = 0; $kept = null; $audit = array(); $refuse = array(); $throw = 0;
+$depth = 0; $kept = null; $audit = array(); $refuse = array(); $throw = 0; $smaller = 0;
 function lang($text) { return is_array($text) ? strtr($text['string'], array('{var:1}' => $text['vars'][0], '{var:2}' => $text['vars'][1] ?? '')) : $text; }
 function db_item($sql) { preg_match("/FROM orders WHERE id = '(\d+)'/", $sql, $m); return $GLOBALS['db']['orders'][(int) $m[1]] ?? null; }
 function pg_order_log_number(array $order) { return (string) ($order['order_number'] ?? $order['id']); }
@@ -122,8 +122,10 @@ function pg_order_record_payment_plan(array $order) { return ($order['gift_card_
 function pg_order_paid_mail_notice(array $order, $part, $sender = null) { return ($order['id'] === 4) ? 'none' : (($part === 'payment') ? 'email' : 'still_awaiting'); }
 function pg_audit_fetch($table, $id) { return array('id' => $id); }
 function pg_audit_record($action, $table, $id, $before) { $GLOBALS['audit'][] = $id; }
-function pg_order_record_payment($id, $user_id) {
+function pg_order_record_payment($id, $user_id, $only = '', $total = null) {
 	global $db;
+	if ($GLOBALS['smaller'] === $id) { $db['orders'][$id]['total'] = 50; }
+	if (($total !== null) && ($total !== $db['orders'][$id]['total'])) { return false; }
 	if ($GLOBALS['throw'] === $id) { throw new RuntimeException('test'); }
 	$db['pressed'][] = $id . ':' . $user_id;
 	$GLOBALS['held'][] = pg_order_auto_receipt_held();
@@ -186,6 +188,15 @@ function test_order_payments_bulk_without_a_till_only_marks()
 			array(),
 			array('paid' => array('1001', '1004')),
 		), 'the order screen\'s function records each once; a second run records nothing');
+}
+
+function test_order_payments_bulk_leaves_out_an_order_made_smaller_meanwhile()
+{
+	order_payments_bulk_test_check('
+		$smaller = 4;
+		$r = pg_order_payments_record(array(1 => 100, 4 => 400), array("user_id" => 9, "till" => null));
+		$out = array($paid(), $r["left"], $db["pressed"]);',
+		array(array(1), array('changed' => array('1004')), array('1:9')), 'its total changed after it was read, before its payment was written');
 }
 
 function test_order_payments_bulk_with_a_till_receipts_each_open_invoice()

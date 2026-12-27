@@ -669,9 +669,11 @@ function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder
  * @param int|null   $folder  one folder to list; null for every folder
  * @param string     $forms   pg_form_page_sql() for a forms kind
  * @param int[]      $widget_pages pg_picker_widget_page_ids(), listed beside the kind's types
+ * @param string     $rights  pg_page_judged_folder_sql() of $folders, in the place of the
+ *                            folder the page sits in; '' for that folder
  * @return string
  */
-function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array())
+function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms = '', $widget_pages = array(), $rights = '')
 {
     $where = array("(page.page_name != '')");
 
@@ -700,7 +702,7 @@ function pg_picker_pages_where($kind, $bin_ids, $folders, $folder = null, $forms
 
     if ($folders !== null) {
         $folders = pg_picker_ids($folders);
-        $where[] = '(page.page_folder IN (' . ($folders ? implode(', ', $folders) : '-1') . '))';
+        $where[] = ($rights !== '') ? $rights : '(page.page_folder IN (' . ($folders ? implode(', ', $folders) : '-1') . '))';
     }
 
     if ($folder !== null) {
@@ -1419,7 +1421,12 @@ function pg_picker_select($kind, $where)
 function pg_picker_where_for($kind, $user, $folder = null)
 {
     if ($kind['source'] === 'pages') {
-        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), pg_picker_granted_folders($user, $kind), $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind));
+        $granted = pg_picker_granted_folders($user, $kind);
+        // Who may edit a draft is asked of the folder it is published to; who
+        // may view one, of the folder it sits in.
+        $rights = (($granted !== null) && (($kind['access'] ?? 'edit') !== 'view')) ? pg_page_judged_folder_sql($granted) : '';
+
+        return pg_picker_pages_where($kind, pg_picker_closed_folder_ids($kind), $granted, $folder, !empty($kind['forms']) ? pg_form_page_sql('page') : '', pg_picker_widget_page_ids($kind), $rights);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
@@ -1697,11 +1704,13 @@ function pg_picker_resolve_answer($request, $user)
         }
     }
 
+    $judged = (($kind['source'] === 'pages') && ($granted !== null) && (($kind['access'] ?? 'edit') !== 'view')) ? pg_page_draft_judged_folders() : array();
+
     foreach ($request['values'] as $value) {
         $row = $found[($kind['source'] === 'pages') ? $value : pg_picker_value_key($value, $kind['value'])] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
-        $visible = ($row !== null) && pg_picker_value_visible($folder, $binned, $row['original_parent_id'] ?? null, $granted, $closed);
+        $visible = ($row !== null) && pg_picker_value_visible($judged[($kind['source'] === 'pages') ? (int) $value : 0] ?? $folder, $binned, $row['original_parent_id'] ?? null, $granted, $closed);
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 

@@ -289,13 +289,15 @@ function test_coworking_assembly_signature_pages_on_blocks()
 	pg_assert_same(array('home', 'plans', 'amenities'), $seen, 'the three pages are in the template');
 }
 
-// One staff member takes the sample services, so a service that lasts the
-// day would close the rooms: a day is sold as a product, the day pass.
-function test_coworking_assembly_no_sample_service_lasts_a_day()
+// The rooms and the desks take the bookings, not a staff member: a desk for
+// the day closes no room.
+function test_coworking_assembly_bookings_take_a_room_or_a_desk()
 {
 	$tpl = include(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-coworking.php');
-	$minutes = array();
-	foreach ($tpl['booking']['services'] as $service) $minutes[] = $service['minutes'];
-	pg_assert_same(array(60, 60), $minutes, 'the two rooms, by the hour');
+	$booking = pg_design_template_booking($tpl);
+	pg_assert_same(array(60, 60, 480), array_column($booking['services'], 'minutes'), 'the two rooms by the hour, a desk for the day');
+	pg_assert_same(array(array('boardroom'), array('huddle'), array('desk')), array_column($booking['services'], 'needs'), 'each its own room, or any desk');
+	pg_assert_same(array(1, 1, 40), array_column($booking['resources'], 'count'), 'a desk for every seat of the open floor');
+	pg_assert_same(array(), $booking['hours'], 'no staff member');
 	pg_assert_contains('CW-DAYPASS', json_encode($tpl['catalog']), 'the day pass is a product');
 }

@@ -87,7 +87,7 @@ if (($custom_field_2_label != '') && ($custom_field_2_required == 1)) {
 $liveform->validate_required_field('billing_first_name', lang('First Name is required.'));
 $liveform->validate_required_field('billing_last_name', lang('Last Name is required.'));
 $liveform->validate_required_field('billing_address_1', lang('Address 1 is required.'));
-$liveform->validate_required_field('billing_city', lang('City is required.'));
+$liveform->validate_required_field('billing_city', pg_address_required_error('city', $liveform->get('billing_country')));
 $liveform->validate_required_field('billing_country', lang('Country is required.'));
 
 // If a country has been selected and then determine if state and zip code are required.
@@ -100,7 +100,7 @@ if ($liveform->get('billing_country')) {
         WHERE countries.code = '" . e($liveform->get('billing_country')) . "'
         LIMIT 1")
     ) {
-        $liveform->validate_required_field('billing_state', lang('State/Province is required.'));
+        $liveform->validate_required_field('billing_state', pg_address_required_error('state', $liveform->get('billing_country')));
     }
 
     // If this country requires a zip code, then require it.

@@ -19,6 +19,17 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
+// Sent from a kept page before the form had its token: the page is drawn
+// afresh with what was typed.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+
+$again = pg_page_cache_event_again($_POST);
+
+if ($again !== '') {
+    header('Location: ' . $again);
+    exit();
+}
+
 validate_token_field();
 
 require_cookies();

@@ -247,6 +247,7 @@ function pg_subscription_address_account_rows(array $rows, $send_to, $book_url, 
  */
 function pg_subscription_address_options($row, $to, $first, $user_id)
 {
+    pg_widget_load('account');
     $id = (int) $row['id'];
     $changes = array();
     // The amount follows the tax of the place: read once for each.

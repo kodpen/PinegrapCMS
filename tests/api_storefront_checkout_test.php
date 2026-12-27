@@ -26,7 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/storefront_checkout_pay.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping.php');
 
 function _storefront_checkout_run()
@@ -135,19 +135,34 @@ function test_storefront_checkout_lists_what_is_missing()
 	pg_assert_same(array(), $fields($order, array(array('arrival_date_id' => null, 'arrival_date' => null) + $recipient)), 'a shop that offers none asks for none');
 }
 
+function test_storefront_checkout_names_the_empty_forms_of_its_products()
+{
+	$order = array_fill_keys(pg_order_billing_columns(), 'x');
+	$empty = function ($line, $piece, $label) { return array('name' => 'order_item_' . $line . '_quantity_number_' . $piece . '_form_field_7', 'label' => $label); };
+	$missing = api_storefront_checkout_missing($order, array('state' => false, 'zip_code' => false), array(), array(), true, '2027-01-01',
+		array($empty(12, 1, 'Text'), $empty(12, 2, 'Text'), $empty(12, 1, 'Cup: Name & date'), $empty(13, 1, 'Text')));
+
+	pg_assert_same(array(array('form', 12), array('form', 12), array('form', 13)), array_map(function ($row) { return array($row['field'], $row['line_id']); }, $missing), 'once a line and field');
+	pg_assert_contains('Cup: Name & date', $missing[1]['message'], 'plain text');
+
+	foreach (array_merge($missing, api_storefront_checkout_missing(array(), array('state' => true, 'zip_code' => true), array(), array(), false, '2027-01-01')) as $row) {
+		pg_assert_same(array_keys(api_storefront_checkout_schema()['missing'][0]), array_keys($row));
+	}
+}
+
 function test_storefront_checkout_routes_say_what_they_take()
 {
 	$routes = _storefront_checkout_routes();
 	$sent = array_merge(array_column($routes['create']['params'], 'name'), array('shipping_method_id', 'arrival_date_id', 'lines'));
 
-	pg_assert_same(array('create', 'get', 'update'), array_keys($routes));
+	pg_assert_same(array('create', 'get', 'update', 'documents'), array_keys($routes));
 
 	foreach ($routes as $key => $route) {
 		pg_assert_same(array(true, false, 'storefront:checkout'), array($route['cart_token'], $route['mcp'], $route['scope']), $key);
 		pg_assert_same($route['method'] === 'POST', !empty($route['dry_run']), $key . ' rehearses a change');
 		pg_assert_true(function_exists($route['handler']), $route['handler']);
-		pg_assert_same('storefront_checkout', api_route_file($route['id']));
-		pg_assert_same(array(), array_values(array_intersect(array('user_id', 'customer_id', 'contact_id', 'order_id', 'cart_id', 'total', 'tax_exempt'), array_column($route['params'], 'name'))), $key . ' names no person, cart or amount');
+		pg_assert_same(($key === 'documents') ? 'storefront_checkout_pay' : 'storefront_checkout', api_route_file($route['id']));
+		pg_assert_same(array(), array_values(array_intersect(array('user_id', 'customer_id', 'contact_id', 'order_id', 'cart_id', 'total', 'vat_id', 'card_number'), array_column($route['params'], 'name'))), $key . ' names no person, cart or amount');
 	}
 
 	foreach (api_storefront_checkout_missing(array(), array('state' => true, 'zip_code' => true), array(), array(), true, '2027-01-01') as $row) {
@@ -155,12 +170,12 @@ function test_storefront_checkout_routes_say_what_they_take()
 	}
 }
 
-function test_storefront_checkout_names_its_totals_the_carts()
+function test_storefront_checkout_tells_the_cart_from_the_charge()
 {
 	$schema = api_storefront_checkout_schema();
 
-	pg_assert_true(isset($schema['cart_totals']['total']));
-	pg_assert_false(isset($schema['totals']), 'no field says it is the sum that is charged');
+	pg_assert_true(isset($schema['cart_totals']['total']), 'the name a client reads already');
+	pg_assert_same('StorefrontCheckoutTotals?', $schema['totals'], 'null while something is missing');
 	pg_assert_contains('not what will be charged', _storefront_checkout_routes()['get']['description']);
 }
 
@@ -185,4 +200,26 @@ function test_storefront_checkout_tells_a_guest_nothing_of_an_account()
 
 	pg_assert_same(array('taken', true, array('', '', '')), $run['guest_of_known_email'], 'an address of an account brings none of its data');
 	pg_assert_false(preg_match('/address_book|contacts\s+SET|INTO contacts|consent_log|opt_in|email_campaign/i', $source) === 1, 'no address book, contact, consent or mail');
+}
+
+function test_storefront_checkout_tax_number_is_checked_before_it_is_written()
+{
+	$run = _storefront_checkout_run();
+
+	pg_assert_same(array('422 tax_number', false, array('', '', '', '0')), $run['tax_form']);
+	pg_assert_same(array('1234567890', 'Moda', '', '0'), $run['tax_kept'][2]);
+	pg_assert_same(array('1234567891', '', '', '0'), $run['tax_new_number'][2], 'the office was the other number\'s');
+	pg_assert_same(array('422 tax_number', false, array('', '', '', '0')), $run['vat_unknown']);
+	pg_assert_same(array(array('rehearsed updated', false, array('', '', '', '0')), 0), $run['vat_rehearsed'], 'a rehearsal asks no service');
+}
+
+function test_storefront_checkout_reverse_charge_stands_on_its_number()
+{
+	$run = _storefront_checkout_run();
+
+	pg_assert_same(array('FRGOOD', '', 'FRGOOD', '1'), $run['vat_known'][2]);
+	pg_assert_same(array('422 tax_number', false, array('FRGOOD', '', 'FRGOOD', '1')), $run['vat_then_unknown'], 'a refused number changes nothing');
+	pg_assert_same(array(array('taken', true, array('FRGOOD', '', 'FRGOOD', '1')), 0), $run['vat_not_asked_again'], 'another field asks no service');
+	pg_assert_same(array('FRGOOD', '', '', '0'), $run['vat_moved'][2], 'another country has its tax');
+	pg_assert_same(array('FRGOOD', '', '', '1'), $run['exempt_said'][2], 'the buyer\'s word, as the shop takes it');
 }

@@ -5,13 +5,13 @@ module: assistant_panel
 ---
 
 ## What is it?
-- PP11 of `plans/pinegrap-ai-claude-parity.md`, after "Watch my screen" as text (`assistant-screen-view.md`): an assistant reads the person's screen again while it works, as it is now.
+- After "Watch my screen" as text (`assistant-screen-view.md`): an assistant reads the person's screen again while it works, as it is now.
 - Pinegrap AI: the tool `look_at_screen` (`includes/workspace/ai_screen.php`), no arguments. Claude: `GET /workspace/claude/requests/{id}/screen` (`workspace.claude.requests.screen`, `api_claude.php`, workspace:read, no MCP; outside a talk: `assistant-screen-mcp.md`). One function behind both: `ws_ai_screen_look()`. Claude's needs the request claimed (409 `not_claimed`).
 - Both are named in the talk's brief while the switch is on (`ws_ai_screen_told()`, after the `screen_view` block).
 
 ## When is it offered?
 - Only on a request of the asker's own talk (not a note, task, flow job or MCP server request) while the asker's switch is on (`ws_ai_screen_offered()`). Not in any tool group: given from the first step.
-- Off or with the column shut it answers "The screen cannot be seen" with the reason (`ws_ai_screen_refusal()`: off, shut, late). Nothing here ever turns the switch on; the "off" text tells the model not to ask for it.
+- Off or with the column shut it answers "The screen cannot be seen" with the reason (`ws_ai_screen_refusal()`: off, shut, late). Nothing here turns the switch on: only the person's own press does, on the eye or on the question of `assistant-screen-question.md`; the "off" text names that question where it is offered and says never to ask in words.
 
 ## How does the running process know the switch?
 - The switch lives in the session (`$_SESSION['pg_assistant_panel_watch']`), which the process running a request cannot read. So it is also stamped in `data/temp/assistant_watch_<user id>`, beside the column's open stamp.
@@ -32,4 +32,4 @@ module: assistant_panel
 ## Tests?
 - `tests/assistant_screen_look_test.php`.
 
-Related: assistant-screen-view.md, assistant-screen-fill.md, assistant-screen-fill-claude.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, plans/pinegrap-ai-claude-parity-steps-3.md
+Related: assistant-screen-view.md, assistant-screen-fill.md, assistant-screen-fill-claude.md, assistant-screen-picture.md, assistant-screen-block.md, assistant-screen-question.md, ui/assistant-panel.md, plans/pinegrap-ai-claude-parity-steps-3.md

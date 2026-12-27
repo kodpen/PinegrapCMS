@@ -202,6 +202,7 @@ function api_storefront_customer_sign_up($params) {
 
 	}
 
+	pg_widget_load('account');
 	pg_account_email_send_welcome($registered['user_id'], 'registration', 0);
 	api_storefront_staff_notice($registered['user_id']);
 
@@ -384,6 +385,7 @@ function api_storefront_customer_password_reset($params) {
 
 	}
 
+	pg_widget_load('account');
 	pg_password_reset_request($email, '', $set_password_url, pg_account_email_setting('forgot_password', 'reset', 0));
 
 	api_ok(array('accepted' => true), 202);

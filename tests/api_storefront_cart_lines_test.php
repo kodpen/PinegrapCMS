@@ -33,7 +33,7 @@ function test_storefront_cart_line_is_refused_as_on_the_website()
 {
 	$got = _storefront_cart_lines_run();
 
-	foreach (array('held' => '409 sales_held', 'gone' => '404 not_found', 'closed' => '404 not_found', 'ticket' => '422 unsupported_cart', 'details' => '422 unsupported_cart', 'amount' => '422 unsupported_cart',
+	foreach (array('held' => '409 sales_held', 'gone' => '404 not_found', 'closed' => '404 not_found', 'ticket' => '422 unsupported_cart', 'details' => '422 unsupported_cart', 'parts' => '422 unsupported_cart', 'amount' => '422 unsupported_cart',
 		'unavailable' => '409 out_of_stock 3', 'short' => '409 out_of_stock 3', 'forms' => '409 quantity_refused', 'preorder' => '409 quantity_refused') as $case => $answer) {
 		pg_assert_same($answer, $got['add'][$case][0], $case);
 		pg_assert_same(array(), array_values(array_intersect(array('stop', 'write'), $got['add'][$case][1])), $case . ': nothing is written, and a rehearsal is told');

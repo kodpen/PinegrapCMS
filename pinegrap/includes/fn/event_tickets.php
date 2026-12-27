@@ -686,6 +686,18 @@ function pg_event_tickets_order_cancelled($order_id, $query = null)
 }
 
 /**
+ * The condition that a ticket's unit is still on its order line. A line made
+ * smaller (event_ticket_fewer.php) leaves the void tickets of the units it
+ * lost, which no restore and no return may give back.
+ *
+ * @return string SQL over event_tickets
+ */
+function pg_event_ticket_unit_stands_sql()
+{
+    return '(event_tickets.unit <= COALESCE((SELECT order_items.quantity FROM order_items WHERE order_items.id = event_tickets.order_item_id), event_tickets.unit))';
+}
+
+/**
  * A restored order's void tickets come back: used when they had been
  * checked in before the cancel, valid otherwise, by one conditional UPDATE;
  * then the units refunded returns took are voided again.
@@ -703,7 +715,7 @@ function pg_event_tickets_order_restored($order_id, $query = null)
     $changed = call_user_func(($query === null) ? 'pg_event_tickets_query' : $query,
         "UPDATE event_tickets
         SET state = IF(used_at > 0, 'used', 'valid'), voided_at = 0
-        WHERE (order_id = ?) AND (state = 'void')",
+        WHERE (order_id = ?) AND (state = 'void') AND " . pg_event_ticket_unit_stands_sql(),
         array((int) $order_id));
 
     // A unit a refunded return took back stays void: the cancel voided it
@@ -969,7 +981,7 @@ function pg_event_tickets_line_read($order_id, $order_item_id)
 {
     return (array) db_items(
         "SELECT id, unit, state, used_at FROM event_tickets
-        WHERE (order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $order_item_id . "')
+        WHERE (order_id = '" . (int) $order_id . "') AND (order_item_id = '" . (int) $order_item_id . "') AND " . pg_event_ticket_unit_stands_sql() . "
         ORDER BY unit ASC");
 }
 

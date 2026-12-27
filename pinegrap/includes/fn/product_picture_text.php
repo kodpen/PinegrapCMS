@@ -55,6 +55,18 @@ function pg_product_image_alts($product_ids)
 }
 
 /**
+ * The condition of a product with a picture that has no alt text. Pure.
+ *
+ * @param bool $ready pg_product_pictures_ready(): before that no picture has one
+ * @return string SQL condition on products
+ */
+function pg_product_pictures_no_text_where($ready)
+{
+    return "(products.image_name != ''" . ($ready ? " AND products.image_alt = ''" : '') . ")
+        OR products.id IN (SELECT product FROM products_images_xref WHERE file_name != ''" . ($ready ? " AND alt = ''" : '') . ')';
+}
+
+/**
  * The texts of some products as one list by picture. A picture two products
  * share has the text of each, the first product's first. Pure.
  *

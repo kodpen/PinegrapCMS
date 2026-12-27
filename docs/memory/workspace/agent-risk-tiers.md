@@ -4,7 +4,7 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 ---
 
 ## What are the tiers?
-- 1 reading and messages, 2 a reversible record change, 3 an irreversible one. `ws_change_tier()` reads the catalogue (`ws_change_types()`): a deletion, an order's documents, `money` fields, every change of `ws_change_tier3_types()` (erp_account, erp_quote, user), an unknown kind, action or field (also `create`-only and `members` fields) are 3; the rest of a known kind is 2.
+- 1 reading and messages, 2 a reversible record change, 3 an irreversible one. `ws_change_tier()` reads the catalogue (`ws_change_types()`): a deletion, an order's documents, `money` fields, every change of `ws_change_tier3_types()` (ERP kinds, user, setting), an unknown kind, action or field (also `create`-only and `members` fields) are 3; the rest of a known kind is 2.
 - `ws_change_tier3_fields()` adds: an order's `status` / `cancellation_reason`, a stock `quantity`, a product's `track_stock` / `backorder`, a contact's `member_id` / `expiration_date` (Owner (2026-12-19): these four, `agent-tiers-hunt.md`), and a submission's `complete`: a change that writes to people is asked of a person (`workspace-change-form-complete.md`).
 - A kind's own `tier3` list (a file's folder, a product's tax, an offer's dates, …): `change-tier-fields.md`.
 - An assistant job's tier and a flow's change box read the same map: `workspace-flows-assist-applies.md`.

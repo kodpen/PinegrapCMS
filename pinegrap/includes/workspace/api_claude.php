@@ -237,10 +237,11 @@ function ws_claude_api_routes()
             'returns'     => 'WorkspaceClaudeQuestions',
             'summary'     => 'Ask the person before a job, in their talk with Claude',
             'description' => 'Only when their answer changes what you would do and can be read neither from the site nor from the talk; never for a permission or whether to go on. Once a job, all questions in one call, on the request you have claimed and before anything is made. It ends the request: do not answer it. The answers come together in the brief of a new request.',
-            'details'     => 'For the key of the application chosen for Claude only, on a request asked in a person\'s own talk with Claude; Pinegrap AI\'s ask_person asks by the same rules. The questions stand above the talk\'s message box, where the person answers them, changes an answer and sends all with one Send, or goes on without answering; nothing reaches Claude before that. Then one new request of the same job waits in the queue on the same message, and text of GET /workspace/claude/requests/{id}/brief carries every question with its answer, or that it was passed over. 422 on questions says which one is not whole. 409 not_claimed before the request is claimed; 409 closed once it is answered or stopped; 409 editing or edited when the message that asked is being, or was, edited; 409 not_talk and not_offered for a request of a channel, a note, a task, the Page Design Studio or a flow; 409 begun when the request has already made or proposed something; 409 already_asked for a second round of a job; 409 waiting while questions of an earlier job wait in the talk.',
+            'details'     => 'For the key of the application chosen for Claude only, on a request asked in a person\'s own talk with Claude; Pinegrap AI\'s ask_person asks by the same rules. The questions stand above the talk\'s message box, where the person answers them, changes an answer and sends all with one Send, or goes on without answering; nothing reaches Claude before that. Then one new request of the same job waits in the queue on the same message, and text of GET /workspace/claude/requests/{id}/brief carries every question with its answer, or that it was passed over. 422 on questions says which one is not whole. 409 not_claimed before the request is claimed; 409 closed once it is answered or stopped; 409 editing or edited when the message that asked is being, or was, edited; 409 not_talk and not_offered for a request of a channel, a note, a task, the Page Design Studio or a flow; 409 begun when the request has already made or proposed something; 409 already_asked for a second round of a job; 409 waiting while questions of an earlier job wait in the talk. With screen true it asks whether you may see the panel screen, once in a conversation and before questions of your own, which may still follow in the next request: 409 not_offered where there is no screen to see or it is watched already, 409 already_asked once the conversation was asked.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'questions', 'in' => 'body', 'type' => 'list', 'of' => array('question' => 'string', 'choices' => array(array('label' => 'string', 'description' => 'string', 'recommended' => 'boolean')), 'multiple' => 'boolean', 'picture' => 'integer'), 'max_items' => 4, 'required' => true, 'description' => '1 to 4 objects of {question (at most 300 characters), choices: 2 to 4 of {label, description: what it means, recommended: at most one}, multiple: several answers may be chosen, picture: the message id of an image in this talk to show with it}, in the person\'s language. "Other" is added for you.'),
+                array('name' => 'questions', 'in' => 'body', 'type' => 'list', 'of' => array('question' => 'string', 'choices' => array(array('label' => 'string', 'description' => 'string', 'recommended' => 'boolean')), 'multiple' => 'boolean', 'picture' => 'integer'), 'max_items' => 4, 'required' => false, 'description' => 'Required unless screen is true. 1 to 4 objects of {question (at most 300 characters), choices: 2 to 4 of {label, description: what it means, recommended: at most one}, multiple: several answers may be chosen, picture: the message id of an image in this talk to show with it}, in the person\'s language. "Other" is added for you.'),
+                array('name' => 'screen', 'in' => 'body', 'type' => 'bool', 'required' => false, 'description' => 'true: ask whether you may see the panel screen the person is on. The question and its choices are the site\'s; send no questions with it. Once in a conversation; your own questions may follow later.'),
             ),
         ),
 
@@ -330,10 +331,10 @@ function ws_claude_api_routes()
             'dry_run' => true,
             'returns'     => 'WorkspaceClaudeRequest',
             'summary'     => 'Give a request up',
-            'description' => 'Closes the request as not done, writes the reason under it for the person who asked and takes the eye back.',
+            'description' => 'Closes the request as not done, writes the reason under it for the person who asked and takes the eye back. The reason is read whole, as an answer is: say what stopped you and what the person can do instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 250, 'required' => true),
+                array('name' => 'reason', 'in' => 'body', 'type' => 'string', 'max_length' => 3900, 'required' => true),
             ),
         ),
 
@@ -667,44 +668,113 @@ function ws_api_is_claude()
 }
 
 /**
- * The owner of Claude's application as the reader of one general read: with
- * the place its answer is written in, named by the read's request. A person
- * signed in through the application, a write and the routes of a request
- * itself are not touched.
+ * The owner of Claude's application as the reader of one general call, a
+ * read or a write: with the place its answer is written in, named by the
+ * call's request, so that it reaches what the readers of that answer may
+ * read. A person signed in through the application and the routes of a
+ * request itself are not touched.
  *
  * @param array $viewer ws_api_viewer()
  * @return array
  */
 function ws_api_claude_reader($viewer)
 {
-    if ((api_request_method() !== 'GET') || !ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
+    $path = (string) (api_current_route()['path'] ?? '');
+
+    if (!ws_api_is_claude() || (strpos($path, '/workspace/claude/') === 0)) {
         return $viewer;
     }
 
-    return array('answers_in' => ws_api_claude_read_place((int) (api_request_input()['request'] ?? 0), (int) $viewer['id'])) + $viewer;
+    $named = ws_api_claude_request_named();
+    $place = ($named > 0) ? ws_api_claude_read_place($named, (int) $viewer['id'], api_request_method() !== 'GET') : ws_api_claude_unnamed_place();
+
+    if ($place === null) {
+        return $viewer;
+    }
+
+    // With a guest among the readers the place alone: not the team's channel
+    // groups and planning board either.
+    if ($place['outsider'] && preg_match('#^/workspace/(channel-groups|plan-items|plan|channels/\{id\}/group)(/|$)#', $path)) {
+        api_fail(403, 'forbidden', lang('A guest reads along where this request was asked, so only what stands in that place is reached.'));
+    }
+
+    return array('answers_in' => $place) + $viewer;
+}
+
+/**
+ * What a general call of Claude's key reaches when it names no request: the
+ * public channels alone. The one place this rule stands in; null leaves
+ * such a call the whole reach of the application's owner.
+ *
+ * @return array|null as ws_ai_answer_place(), with request and claude
+ */
+function ws_api_claude_unnamed_place()
+{
+    return array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
+}
+
+/**
+ * The request a general call of Claude's names, 0 for none.
+ *
+ * @return int
+ */
+function ws_api_claude_request_named()
+{
+    return (int) (api_request_input()['request'] ?? 0);
+}
+
+/**
+ * What a "not found" says to Claude's own key when the call named no
+ * request (api_fail()): the same whether the thing is there or not, so it
+ * tells nothing of it. '' for everybody else.
+ *
+ * @return string
+ */
+function ws_api_claude_request_missing()
+{
+    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude() && (ws_api_claude_unnamed_place() !== null)
+        && in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) ? ws_api_claude_request_text() : '';
+}
+
+/**
+ * The one sentence for a call that names no request, or one that Claude does
+ * not work on.
+ *
+ * @return string
+ */
+function ws_api_claude_request_text()
+{
+    return lang('Not found: without the number of a request you have claimed and not yet answered only public channels are reached, so send that number as request and try again.');
+}
+
+/**
+ * Stops what Claude makes among the asker's own things - a note group, a
+ * personal saved reply - where others read its answer (403).
+ *
+ * @param array $viewer ws_api_viewer()
+ */
+function ws_api_own_things_stop($viewer)
+{
+    if (ws_viewer_answers_others($viewer)) {
+        api_fail(403, 'forbidden', lang('A person\'s own things are reached only from their own talk with the assistant.'));
+    }
 }
 
 /**
  * The place a general read of Claude's is made for (ws_ai_answer_place()):
- * that of the request it names, one of Claude's own that is open; with none
- * named, no place, so the public channels alone. A request that is not
+ * that of the request it names, one of Claude's own that is open. A request that is not
  * Claude's, is closed, is held by its asker's own session or whose place is
  * gone answers alike, as one that is not there. The owner reads for their
  * own talk alone; another person's gives what everybody reads.
  *
  * @param int $request_id
- * @param int $owner_id
+ * @param int  $owner_id
+ * @param bool $claimed a write: the request must be claimed, not only waiting
  * @return array with claude: the assistant whose channel gate a task passes
  */
-function ws_api_claude_read_place($request_id, $owner_id)
+function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
-
-    $none = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
-
-    if ($request_id <= 0) {
-        return $none;
-    }
 
     if (isset($places[$request_id])) {
         return $places[$request_id];
@@ -713,17 +783,17 @@ function ws_api_claude_read_place($request_id, $owner_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only());
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN (" . ($claimed ? "'running'" : "'queued', 'sent', 'running'") . ')' . ws_claude_only());
 
     if (!is_array($row) || !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0) || !ws_request_place($row)['ok']) {
-        api_fail_not_found(lang('Request'));
+        api_fail(404, 'not_found', ws_api_claude_request_text());
     }
 
     $place = ws_ai_answer_place($row);
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        $place = $none;
+        return $places[$request_id] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true);
     }
 
     return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;
@@ -732,7 +802,7 @@ function ws_api_claude_read_place($request_id, $owner_id)
 /**
  * The messages of the requests the routine is working on in a channel: a
  * claimed request asked by a message there, not one an asker's own session
- * holds.
+ * holds. A call that names its request has that one alone.
  *
  * @param int $channel_id
  * @return int[]
@@ -744,6 +814,9 @@ function ws_claude_running_message_ids($channel_id)
     }
 
     $own = (function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? ' AND claimed_device_id = 0' : '';
+
+    $named = ws_api_claude_request_named();
+    $own .= ($named > 0) ? " AND id = '" . $named . "'" : '';
 
     return array_map('intval', (array) db_values("SELECT message_id FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel_id . "' AND status = 'running' AND message_id > 0" . $own));
@@ -826,6 +899,7 @@ function ws_api_request_files($message, $group = null)
  */
 function ws_api_claude_request_present($viewer, $row, $place = null, $read = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $place = $place ? $place : ws_request_place($row);
 
@@ -954,7 +1028,7 @@ function ws_api_claude_request_present($viewer, $row, $place = null, $read = nul
         'reply_message_id' => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
         // Closed without text (no_answer): answered with no reply.
         'no_answer'        => function_exists('ws_agent_request_no_answer') && ws_agent_request_no_answer($row),
-        'error'            => (string) $row['error'],
+        'error'            => ws_fail_said($row),
         'created_at'       => api_time($row['created_at']),
         'claimed_at'       => ((int) $row['claimed_at'] > 0) ? api_time($row['claimed_at']) : null,
         // An agent's last progress note while it holds the request
@@ -3183,7 +3257,8 @@ function ws_api_claude_fail($params)
         });
     }
 
-    $reason = trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $params['reason']), 0, 250));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reason = ws_fail_links_said($row, (string) $params['reason']);
 
     // A flow job shows its failure on its work card, not in the channel.
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
@@ -3207,7 +3282,7 @@ function ws_api_claude_fail($params)
 
     // Closed before the reason is written: a second fail, or one racing an
     // answer, a person's Cancel, the day's expiry or a clear, writes no line.
-    db("UPDATE ws_ai_requests SET status = 'failed', error = '" . e($reason) . "', reply_message_id = 0,
+    db("UPDATE ws_ai_requests SET status = 'failed', " . ws_fail_columns($reason) . ", reply_message_id = 0,
             answered_at = '" . time() . "'
         WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
 

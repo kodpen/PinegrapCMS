@@ -646,6 +646,30 @@ function test_assistant_panel_log_gives_the_room_between_its_parts()
 	pg_assert_contains(".pg-assistant-answer > :first-child {\n  margin-top: 0;", $css);
 }
 
+// The line under the box: idle, at work, and while the day's allowance holds
+// the question, when nothing works. The Studio's tab says the same.
+function test_assistant_panel_box_says_that_the_question_waits()
+{
+	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
+	$studio = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+	pg_assert_same('Your question waits. What you write is taken into it.', pg_assistant_panel_words()['hint_waiting'] ?? '');
+	pg_assert_contains("'hint_waiting'   => lang('Your question waits. What you write is taken into it.')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/designer_ai.php'));
+	pg_assert_contains("el.hint.textContent = t((runs && runs.waits) ? 'hint_waiting' : 'hint_working');", $studio);
+
+	// Outside the branch that runs only when Stop comes or goes: a question
+	// that begins to run keeps Stop and changes its words.
+	pg_assert_same(1, preg_match('/hintMark\.hidden = joins;\s+\}\s+hintText\.textContent = boxHint\(joins, held \|\| waitsFor, words\);/', $talk));
+	pg_assert_same(1, preg_match('/^    function boxHint\(.*?^    \}$/ms', $talk, $found));
+
+	$out = array();
+	$status = 1;
+	@exec('node -e ' . escapeshellarg($found[0] . ' var w = {hint: "idle", hint_working: "works", hint_waiting: "waits"}; console.log([boxHint(false, "", w), boxHint(true, "", w), boxHint(true, "Waiting: until 00:00", w), boxHint(false, "Waiting: until 00:00", w)].join());') . ' 2>&1', $out, $status);
+
+	if ($status !== 127) {
+		pg_assert_same('idle,works,waits,idle', implode('', $out));
+	}
+}
+
 function test_assistant_panel_box_stays_open_while_it_works()
 {
 	$words = pg_assistant_panel_words();

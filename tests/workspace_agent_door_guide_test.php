@@ -174,7 +174,8 @@ function test_workspace_agent_door_guide_present()
 	$agent = workspace_agent_door_guide_test_agent('push', 'https://hooks.example/private/door-path.php?t=abc');
 	$present = ws_agent_door_guide_present($agent, workspace_agent_door_guide_test_base());
 
-	pg_assert_same(array_keys(ws_api_agent_door_schema()), array_keys($present), 'the schema fields');
+	// How a request for a routine's door stands is the handler's to add.
+	pg_assert_same(array_diff(array_keys(ws_api_agent_door_schema()), array('asked')), array_keys($present), 'the schema fields');
 	pg_assert_same('webhook', $present['door'], 'the door');
 	pg_assert_same('hooks.example', $present['address_host'], 'the host');
 	pg_assert_same(1765000000, $present['last_knock'], 'the last knock');

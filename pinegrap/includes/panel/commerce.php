@@ -748,30 +748,12 @@ function pg_panel_eo_tax_totals($request, $action)
     $posted = pg_express_order_live_tax_fields($request, array_column($ship_tos, 'id'), $shipping);
     pg_express_order_tax_pass($order_id, $ship_tos, $posted['fields'], $posted['same_as_shipping']);
 
-    // The lines as the page's render reads them for its totals.
-    $items = db_items(
-        "SELECT oi.id AS item_id, oi.price, oi.quantity, oi.tax_total,
-                " . (pg_schema_has('order_items', 'tax_rate') ? "oi.tax_rate AS line_tax_rate, " : "") . "
-                p.shippable, p.gift_card, p.recurring, p.start AS recurring_start_days,
-                p.selection_type, oi.recurring_start_date
-         FROM order_items oi
-         INNER JOIN products p ON p.id = oi.product_id
-         WHERE oi.order_id = '" . $order_id . "'" . pg_order_item_active_sql('oi') . "
-         ORDER BY oi.id ASC"
-    );
-    if (!is_array($items)) $items = array();
-
-    $needs_shipping = false;
-    if ($shipping) {
-        foreach ($items as $item) {
-            if ((int) $item['shippable'] === 1) { $needs_shipping = true; break; }
-        }
-    }
+    $items = pg_express_order_total_items($order_id);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
 
     respond(pg_express_order_live_tax_answer(
-        pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
+        pg_express_order_items_totals($order_id, $items)
     ) + array(
         'card_saved' => pg_subscription_checkout_card_text($order_id, 'widget'),
         'renewals'   => array_filter(array_column($items, 'recurring')) ? pg_renewal_notice_html(pg_renewal_order_lines($order_id)) : '',

@@ -623,7 +623,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'error', 'message' => lang('Sorry, the page could not be found.')));
             }
 
-            if (check_edit_access($page['page_folder']) == false) {
+            if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                 log_activity(lang('access denied because user does not have access to modify folder'), $_SESSION['sessionusername']);
                 respond(array('status' => 'error', 'message' => lang('Access denied')));
             }
@@ -946,7 +946,7 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
-                if (check_edit_access($page['page_folder']) == false) {
+                if (pg_page_edit_access($page['page_id'], $page['page_folder']) == false) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => pg_explorer_own_name($page['page_name'], $item_id)));
                     break;
                 }

@@ -913,6 +913,25 @@ function erp_quote_mail_defaults($quote)
 }
 
 /**
+ * Why the quote cannot be e-mailed now, whoever it would go to, or ''.
+ *
+ * @param array $quote
+ * @return string
+ */
+function erp_quote_mail_refusal($quote)
+{
+    if (in_array(erp_quote_state($quote), array('cancelled', 'rejected'), true)) {
+        return lang('A rejected or cancelled quote is not sent. Open it again first.');
+    }
+
+    if (!function_exists('erp_mail_ready') || !erp_mail_ready()) {
+        return lang('Sending documents by e-mail comes with the software update; run the update to use it.');
+    }
+
+    return (function_exists('erp_reconciliation_sender') && (erp_reconciliation_sender() !== '')) ? '' : lang('The store has no e-mail address to send from. Set one under Settings.');
+}
+
+/**
  * E-mail the quote, with its PDF, and record it with the quote.
  *
  * @param int    $quote_id
@@ -939,12 +958,10 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
         return $fail(lang('The quote could not be found.'));
     }
 
-    if (in_array(erp_quote_state($quote), array('cancelled', 'rejected'), true)) {
-        return $fail(lang('A rejected or cancelled quote is not sent. Open it again first.'));
-    }
+    $refusal = erp_quote_mail_refusal($quote);
 
-    if (!function_exists('erp_mail_ready') || !erp_mail_ready()) {
-        return $fail(lang('Sending documents by e-mail comes with the software update; run the update to use it.'));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     $addresses = erp_mail_addresses($to);
@@ -956,11 +973,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
     $defaults = erp_quote_mail_defaults($quote);
     $subject = (trim((string) $subject) !== '') ? mb_substr(trim((string) $subject), 0, 255) : $defaults['subject'];
     $message = (trim((string) $message) !== '') ? mb_substr(trim((string) $message), 0, 5000) : $defaults['message'];
-    $sender = function_exists('erp_reconciliation_sender') ? erp_reconciliation_sender() : '';
-
-    if ($sender === '') {
-        return $fail(lang('The store has no e-mail address to send from. Set one under Settings.'));
-    }
+    $sender = erp_reconciliation_sender();
 
     $mail_id = erp_mail_record('quote', (int) $quote['id'], 'manual', implode(', ', $addresses['addresses']), $subject, $message, $user_id);
 

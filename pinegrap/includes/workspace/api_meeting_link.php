@@ -173,6 +173,7 @@ function ws_api_meeting_link_targets($member)
  */
 function ws_api_meeting_link_answer($user_id, $member)
 {
+    pg_widget_load('booking');
     list($all_services) = pg_booking_widget_data();
 
     $bookable = pg_booking_link_screen_bookable($member, $all_services);
@@ -235,6 +236,7 @@ function ws_api_meeting_link_meeting_url_set($params)
 
 function ws_api_meeting_link_short_set($params)
 {
+    pg_widget_load('booking');
     ws_api_meeting_link_write_gate();
 
     $found = ws_api_meeting_link_member();

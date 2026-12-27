@@ -471,6 +471,27 @@ function ws_question_stack_rows($viewer, $channel, $limit)
 }
 
 /**
+ * The cards over the message box on which an agent asks for a push door
+ * (agent_door_ask.php), for a reader who may edit agents; null for everybody
+ * else, for whom that file is not even loaded.
+ *
+ * @param array       $viewer
+ * @param array       $channel
+ * @param string|null $known the stamp the screen holds
+ * @return array|null
+ */
+function ws_agent_door_asks_here($viewer, $channel, $known = null)
+{
+    if (((int) ($viewer['role'] ?? 3) !== 0) || ((int) ($viewer['guest_id'] ?? 0) !== 0) || ws_channel_is_thread($channel)) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+
+    return ws_agent_door_asks($viewer, $channel, $known, time());
+}
+
+/**
  * The stack of a channel for this reader. null when it is still the one the
  * screen holds ($known), so a look that brings nothing costs its reading
  * alone.

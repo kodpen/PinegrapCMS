@@ -269,7 +269,7 @@ function ws_record_kinds()
             'prefixes'   => array('fat', 'fatura', 'invoice', 'f'),
             'right'      => 'erp',
             'scope'      => 'erp:read',
-            'change'     => '',
+            'change'     => 'erp_invoice',
             'audit'      => '',
             'quick_edit' => false,
             'customer'   => false,
@@ -752,7 +752,8 @@ function ws_record_search_scope($kind, $reader)
 
     switch ($kind) {
         case 'page':
-            return $folder('page.page_folder') . pg_designer_not_binned_sql('page.page_folder');
+            // A draft is found by who may edit the folder it is published to.
+            return (($role >= 3) ? ' AND ' . pg_page_judged_folder_sql($reader['folder_ids'] ?? get_folders_that_user_has_access_to((int) $reader['id'])) : '') . pg_designer_not_binned_sql('page.page_folder');
 
         case 'file':
             // Design files for designers and up only, never a document the
@@ -2347,9 +2348,10 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['page'])) {
         $waiting = ws_refs_pages_waiting($viewer, $in('page'));
+        $judged = ((int) $viewer['role'] >= 3) ? pg_page_draft_judged_folders() : array();
 
         foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE page_id IN (" . $in('page') . ")") as $row) {
-            if ($folder_open($row['page_folder'])) {
+            if ($folder_open($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
                 $put('page', $row['page_id'], pg_row_own_name($row['page_name'], $row['page_id']), OUTPUT_PATH . encode_url_path($row['page_name']), '',
                     ws_refs_page_status($viewer, $row, $waiting), true, 'bi-window');
             } else {
@@ -2702,7 +2704,8 @@ function ws_refs_resolve($viewer, $tokens)
 
             // Seen by whoever it is about, and by whoever sees the board of
             // one of the people in it.
-            $open = $viewer['member'] && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
+            // Not in an answer a guest reads along (ws_ai_asker()).
+            $open = $viewer['member'] && empty($viewer['answers_in']['outsider']) && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {

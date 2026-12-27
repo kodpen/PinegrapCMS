@@ -71,7 +71,7 @@ if (!$live && (!$is_post || ($action === '') || ($action === 'create'))) {
 
 $page_row = $live ? $live : db_item("SELECT page_id, page_name, page_folder FROM page WHERE page_id = '" . (int) $page_id . "' LIMIT 1");
 
-if (is_array($page_row) && (check_edit_access($page_row['page_folder']) == false)) {
+if (is_array($page_row) && (pg_page_edit_access($page_row['page_id'], $page_row['page_folder']) == false)) {
     log_activity(lang('access denied because user does not have access to modify folder'));
     output_error(lang('Access denied.'));
 }

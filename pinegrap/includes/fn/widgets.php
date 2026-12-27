@@ -5184,6 +5184,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
     // the list lands in its section.
     $viewer    = pg_preview_as_viewer();
     $logged_in = $viewer['signed_in'];
+    pg_widget_load('account');
     $extras    = _pg_my_account_extras($logged_in, $cfg, $tree_decoded);
     _pg_member_drop_empty_links($tree_decoded, $extras['links']);
     if ($extras['requests_note'] !== '') pg_support_request_account_unlink($tree_decoded, $extras['requests_note'], $extras['requests_confirm']);
@@ -5250,7 +5251,7 @@ function _render_system_widget_my_account($tree_json, $widget_id, $cfg = array()
         // showed a signed-out visitor an empty profile card and one blank
         // row of the submissions list: say why instead, with the way in.
         if (strpos(pg_sw_cond_tree_json($tree_decoded), 'not_logged_in') === false) {
-            $login_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url($login_page_id, 'login') : '';
+            $login_url = _pg_acct_page_url($login_page_id, 'login');
             return _pg_sw_render_message_only($tree_decoded, 'my_account',
                 h($not_logged_in_message)
                 . ($login_url !== '' ? ' <a href="' . h($login_url) . '" class="alert-link">' . h(lang('Log In')) . '</a>' : ''),
@@ -7864,15 +7865,20 @@ function pg_sw_page_address_kept($method, $address)
 
 // Keeps the address of the calendar the visitor looks at, where the event
 // page's "Back to Calendar" leads (the calendar widget and the classic
-// calendar view page). The page is drawn at every visit: a copy from the page
-// cache would not write the address.
-function pg_sw_keep_calendar_address()
+// calendar view page). A copy from the page cache does not write the address,
+// so the page is drawn at every visit unless $kept says that its event page
+// reads it from the browser (pg_page_cache_calendar_kept()). Returns the
+// script that keeps it there.
+function pg_sw_keep_calendar_address($kept = false)
 {
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+    if (!$kept && function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
     $address = (string)get_request_uri();
     if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
         $_SESSION['software']['last_calendar_view_url'] = $address;
+        return pg_calendar_back_script();
     }
+    return '';
 }
 
 // The visitor's query parameters. On a pretty address (/widget-takvim) the
@@ -9940,7 +9946,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $render_not_found = function () use ($tree_decoded, $not_found_message) {
         pg_sw_item_missing(true);
         if (strpos(pg_sw_cond_tree_json($tree_decoded), '__not_found_message') === false) {
-            $acct_url = function_exists('_pg_acct_page_url') ? _pg_acct_page_url(0, 'my account') : '';
+            $acct_url = _pg_acct_page_url(0, 'my account');
             return _pg_sw_render_message_only($tree_decoded, 'order_view',
                 pg_sw_order_not_found_message_html($not_found_message, $acct_url), 'warning');
         }
@@ -11064,7 +11070,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // owner and the token) and back to My Account. None in an e-mail.
         '__reorder_url'             => !$shop_off && empty($sw_ctx['email']) && defined('OUTPUT_PATH') && strpos($_ov_tree_json, '__reorder_url') !== false
             ? OUTPUT_PATH . SOFTWARE_DIRECTORY . '/order_history_reorder.php?id=' . (int)$order['id'] . get_token_query_string_field() : '',
-        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false && function_exists('_pg_acct_page_url')) ? h(_pg_acct_page_url(0, 'my account')) : '',
+        '__my_account_url'          => (empty($sw_ctx['email']) && strpos($_ov_tree_json, '__my_account_url') !== false) ? h(_pg_acct_page_url(0, 'my account')) : '',
 
         // ── Legal documents ────────────────────────────────────────────
         // The copies kept with the order, the names the checkout's links
@@ -11978,7 +11984,9 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     _pg_inject_messages_node($tree, 'calendar_view');
 
     // The event page's "back" link returns here.
-    pg_sw_keep_calendar_address();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
+    $kept = pg_page_cache_calendar_kept($cfg);
+    $back_script = pg_sw_keep_calendar_address($kept);
 
     $calendars = _pg_sw_calendars($cfg);
     $calendar_names = array();
@@ -12127,6 +12135,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
         $day_details = pg_sw_calendar_occurrence_details($events);
     }
+    if ($kept && ($view === 'upcoming' || $day_details)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+        pg_page_cache_calendar_ends($day_details ?: pg_sw_calendar_occurrence_details($events));
+    }
     if ($needs_detail && !$daily) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
         pg_event_ticket_kinds_prime(array_column($events, 'id'));
@@ -12255,10 +12267,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         '__week_key'      => '0',
     ));
     if ($static_html === '') {
-        return pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, $static_values));
+        return pg_sw_sweep_tokens(_pg_sw_fill_tokens($loop_template, $static_values)) . $back_script;
     }
     $static_html = pg_sw_sweep_tokens(_pg_sw_fill_tokens($static_html, $static_values));
-    return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
+    return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html) . $back_script;
 }
 
 // Why an event's reservations are closed, for the widget: the sale of the date
@@ -12304,8 +12316,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     _pg_inject_messages_node($tree, 'reserve_calendar_event');
-    // The way back is this visit's, and a visit without one gets no link.
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar_back');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_event.php');
 
     $event_id   = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int)$_GET['id'] : 0;
     $recurrence = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int)$_GET['recurrence_number']) : 0;
@@ -12321,6 +12332,11 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         $shown = _pg_sw_calendar_event_allowed($cfg, $event_id, $event_calendars)
             && pg_calendar_event_occurrence_takes_place($event, $recurrence);
     }
+
+    // The way back is this visit's, and a visit without one gets no link. An
+    // event at its own address goes into the page cache without it.
+    $back_kept = $shown && pg_page_cache_event_shown($event, $recurrence) && pg_event_back_mark($tree);
+    if (!$back_kept) pg_page_cache_personal('calendar_back');
 
     $values = array(
         '__event_title' => '', '__event_date_range' => '', '__event_start_date' => '', '__event_start_time' => '',
@@ -12413,12 +12429,16 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         'has_notes'               => trim(strip_tags($values['__event_notes'])) !== '',
         'can_reserve'             => $reserve_form !== '',
         'has_reservation_message' => $values['__reservation_message'] !== '',
-        'has_back_url'            => $values['__back_url'] !== '',
+        'has_back_url'            => $back_kept || ($values['__back_url'] !== ''),
     ));
 
     $html = trim(_render_tree_node($tree, 0, 0));
     $values = pg_sw_escape_token_values($values, array('__event_description', '__event_notes', '__reservation_message'));
     $html = str_replace('<!--pg-loop-slot-->', '', pg_sw_sweep_tokens(_pg_sw_fill_tokens($html, $values, $times)));
+    if ($back_kept && strpos($html, 'data-pg-calendar-back="') !== false) {
+        if ($values['__back_url'] === '') $html = pg_event_back_taken($html) ?? $html;
+        $html .= pg_event_back_script();
+    }
     // The pencil on the event, for whoever may edit it.
     if ($shown && pg_sw_edit_chips_on()) {
         $html = _pg_sw_calendar_event_edit_chip($html, $event_id, $recurrence, $event_calendars);

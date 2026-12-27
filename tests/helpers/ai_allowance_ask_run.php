@@ -44,7 +44,7 @@ db::$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 db::$pdo->exec("CREATE TABLE config (ws_ai_enabled INT, ws_ai_app_id INT, subscription_key TEXT, ws_ai_license_state TEXT, ws_ai_license_checked INT,
 		ws_ai_license_expires INT, ws_ai_model TEXT, ws_ai_error TEXT, ws_ai_hold_until INT, hostname TEXT);
 	INSERT INTO config VALUES (1, 1, 'INVENTED-LICENCE-KEY-0001', 'valid', 0, 0, 'invented-model', '', 0, 'example.test');
-	CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, message_id INT, agent TEXT, status TEXT, ai_state TEXT, error TEXT DEFAULT '')");
+	CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, message_id INT, agent TEXT, status TEXT, ai_state TEXT, error TEXT DEFAULT '', held_until INT DEFAULT 0)");
 
 function db($sql) { return db::$pdo->query($sql); }
 function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
@@ -78,7 +78,11 @@ function waf_table_has_column($table, $column) { return true; }
 function ws_claude_schema_ready() { return true; }
 function ws_claude_config() { return array('hold_until' => 0, 'error' => ''); }
 function ws_claude_request_is_claudes($value) { return in_array((string) $value, array('', 'claude'), true); }
-function ws_claude_request_state_own($viewer, $row) { return ws_ai_request_state($viewer, $row); }
+function ws_claude_request_state_own($viewer, $row)
+{
+	return ($row['agent'] === 'ai') ? ws_ai_request_state($viewer, $row) : array('label' => '@' . $row['agent'] . ' ' . $row['status']);
+}
+function pg_schema_has($table, $column = "") { return true; }
 function ws_message_touch($id) { allowance_stand::$touched[] = (int) $id; }
 function ws_time_label($time) { return date('d.m.Y H:i', $time); }
 function pg_short_time_text($time, $kind = '') { return date('H:i', $time); }
@@ -201,6 +205,28 @@ switch ($argv[1] ?? '') {
 		pg_config_text_save('ws_ai_allowance_hold', str_replace((string) time(), '1', pg_config_text('ws_ai_allowance_hold')));
 		$out['ran'] = allowance_look();
 		$out['line'] = ws_request_waits_line(array('id' => 1), db_item("SELECT * FROM ws_ai_requests WHERE id = 7"));
+		break;
+
+	case 'turn':
+		$line = function ($id) {
+			return ws_request_waits_line(array('id' => 1), db_item("SELECT * FROM ws_ai_requests WHERE id = " . $id));
+		};
+		db("CREATE TABLE ws_agents (id INT, kind TEXT, status TEXT, provider TEXT, door_url TEXT, key_plain TEXT, app_id INT, door_failures INT, door_last_knock INT)");
+		db("INSERT INTO ws_agents VALUES (3, 'model', 'active', 'openai', '', 'invented-key', 1, 0, 0)");
+		db("CREATE TABLE api_apps (id INT, status TEXT)");
+		db("INSERT INTO api_apps VALUES (1, 'active')");
+		$ask();
+		$out['alone'] = $line(7);
+		db("INSERT INTO ws_ai_requests (id, message_id, agent, status) VALUES (6, 60, 'ai', 'running'), (8, 80, 'model:3', 'queued')");
+		$out['behind'] = $line(7);
+		$out['runs'] = $line(6);
+		$out['other_agent'] = $line(8);
+		db("UPDATE ws_agents SET door_failures = 1, door_last_knock = " . time());
+		$out['model_held'] = $line(8);
+		db("UPDATE ws_ai_requests SET status = 'running' WHERE id = 8");
+		$out['model_held_running'] = $line(8);
+		db("UPDATE ws_ai_requests SET status = 'cancelled' WHERE id = 8");
+		$out['model_stopped'] = $line(8);
 		break;
 
 	case 'talk':

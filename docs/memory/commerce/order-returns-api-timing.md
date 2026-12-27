@@ -13,7 +13,7 @@ description: Returns over the API and the customer's timing rules (owner 2026-10
 - Side effect: a late request recorded without the option and sent again with it within 60 s answers 200 with that return; its `withdrawal.requested_in_time` is false, so the app still sees it was late.
 
 ## How does an OrderReturn say whether it came in time?
-- `withdrawal` (`OrderReturnWithdrawal?`): `delivered_on`, `delivered_estimated`, `deadline`, `requested_in_time`; null when no date is known for the delivery or it is gone. A staff-like integration sees a late request too.
+- `withdrawal` (`OrderReturnWithdrawal?`): `delivered_on`, `delivered_estimated`, `deadline`, `requested_in_time`; null when no date is known for the delivery or it is gone. A staff-like integration sees a late request too. Opened from a statement of withdrawal: [[withdrawal-return-money-day]].
 - One reading for both: `pg_return_timing($window, $requested_day)` (pure). `view_return.php` calls it; its HTML stayed byte-identical apart from the header clock (sandbox: estimated in time, estimated late, no date, known in time, known late).
 - The window is the delivery as known today (`pg_return_delivery_state()`), the day the request's own: a delivery date learned later moves the deadline and can change the answer, as on the panel.
 - No query per row: `api_order_return_windows($rows)` reads each delivery once; GET and both POST answers pass its map to the presenter, which runs no query (a delivery missing from the map answers null).

@@ -40,7 +40,7 @@ function test_a_widget_family_comes_alone()
 {
 	$families = array_diff_key(widget_load_test_families(), array('template' => true));
 
-	pg_assert_same(20, count($families), 'the families apart');
+	pg_assert_same(23, count($families), 'the families apart');
 
 	list($exit, $output) = pg_load_run('
 $files = function () { return array_map("basename", get_included_files()); };
@@ -118,11 +118,11 @@ function test_a_drawn_checkout_widget_brings_the_steps_it_asks()
 		'cart_link' => array('cart_link'),
 		'shopping_cart' => array('cart', 'express_order'),
 		'express_order' => array('cart', 'express_order'),
-		'order_form' => array('cart', 'order_form'),
+		'order_form' => array('account', 'cart', 'order_form'),
 		'order_preview' => array('cart', 'express_order', 'order_preview'),
-		'shipping_address_and_arrival' => array('shipping_address'),
-		'shipping_method' => array('cart', 'shipping_address', 'shipping_method'),
-		'billing_information' => array('billing_information', 'express_order', 'shipping_address'),
+		'shipping_address_and_arrival' => array('account', 'shipping_address'),
+		'shipping_method' => array('account', 'cart', 'shipping_address', 'shipping_method'),
+		'billing_information' => array('account', 'billing_information', 'express_order', 'shipping_address'),
 	);
 
 	foreach ($kinds as $kind => $families) {
@@ -136,6 +136,42 @@ function test_a_drawn_checkout_widget_brings_the_steps_it_asks()
 	}
 
 	// All of them on one page, a page's usual way to have several.
+	$answer = widget_load_test_draw(array_keys($kinds));
+
+	foreach (array_keys($kinds) as $kind) {
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' beside the others');
+	}
+}
+
+// The account, affiliate and booking widgets, each in a process where it is
+// the first of its family.
+function test_a_drawn_account_widget_brings_its_family()
+{
+	$alone = array('login_region', 'logout', 'change_password', 'set_password', 'email_preferences', 'account_security',
+		'account_invoices', 'account_email', 'my_account');
+	$kinds = array_fill_keys($alone, array('account')) + array(
+		'account_profile' => array('account', 'billing_information', 'shipping_address'),
+		'address_book' => array('account', 'shipping_address'),
+		'affiliate_sign_up_form' => array('account', 'affiliate_sign_up', 'shipping_address'),
+		'booking' => array('booking'),
+		// These ask the small questions of widget_helpers.php alone.
+		'login_form' => array(),
+		'registration' => array(),
+		'membership' => array(),
+		'forgot_password' => array(),
+		'wishlist' => array(),
+	);
+
+	foreach ($kinds as $kind => $families) {
+		$answer = widget_load_test_draw(array($kind));
+		$files = $answer['kinds'][$kind]['files'];
+		sort($files);
+
+		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
+		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+
 	$answer = widget_load_test_draw(array_keys($kinds));
 
 	foreach (array_keys($kinds) as $kind) {

@@ -58,6 +58,8 @@ function ws_ai_reads_catalogue()
     return array(
         // ── Store ──
         'products'              => $kind('store', 'products.list', 'products.get', 'products:read', 'search', '', '', 'products'),
+        'products_picture_no_text' => $kind('store', 'products.list', 'products.get', 'products:read', 'search', '', '', 'the products with a picture that has no alternative text, total says how many: image_details tells which pictures, alt empty')
+            + array('view' => array('without_alt' => 'true', 'include_count' => 'true')),
         'product_groups'        => $kind('store', 'product_groups.list', 'product_groups.get', 'products:read', 'search', '', 'parent_id', 'product groups (of_id: the parent group)'),
         'product_attributes'    => $kind('store', 'product_attributes.list', 'product_attributes.get', 'products:read', 'q', '', '', 'product attributes and their options'),
         'inventory'             => $kind('store', 'inventory.list', '', 'products:read', 'location', '', 'product_id', 'stock by location (of_id: a product; search: a location code)'),

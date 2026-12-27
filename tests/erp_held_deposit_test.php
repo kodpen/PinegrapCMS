@@ -129,7 +129,7 @@ foreach (array('held_deposit', 'money', 'fx', 'fx_positions', 'remainder', 'cash
 function erp_store_credit_catch_up($order, $invoice, $by = 0) { return true; }
 function erp_store_credit_withdraw_difference($ledger, $by, $left) { return true; }
 
-function day($ago) { return date('Y-m-d', strtotime(TODAY . ' -' . $ago . ' days')); }
+function day($ago) { return date('Y-m-d', strtotime(TODAY . sprintf(' %+d days', -$ago))); }
 function invoice($id, $account, $issued, $total, $currency = 'GBP', $direction = 'sales')
 {
 	erp_query("INSERT INTO erp_invoices (id, account_id, direction, full_number, currency, exchange_rate, issue_date, due_date, grand_total, grand_total_base) VALUES ($id, $account, '$direction', 'INV-$id', '$currency', 1, '" . day($issued) . "', '" . day($issued - 10) . "', $total, $total)");

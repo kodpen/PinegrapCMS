@@ -51,7 +51,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-attribute-*`: 11 files; start at `product-attribute-overview.md`.
 - `product-bundles-*`: 11 files; start at `product-bundles.md`.
 - `product-feed-*`: 7 files; start at `product-feeds.md`.
-- `product-form-*`: 8 files.
+- `product-form-*`: 9 files.
 - `product-group-*`: 8 files.
 - `product-picture-*`: 7 files.
 - `product-price-*`: 7 files.

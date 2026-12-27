@@ -267,7 +267,9 @@ function ws_ai_card_change_whole($change, $asker = null)
         $rows[] = ws_change_card_row_told($type, $field, is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
-    return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? ''), (string) ($change['reason'] ?? ''), $rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_money_left.php');
+
+    return ws_ai_card_view('c' . $id, 'change', $title, (string) ($change['status'] ?? '') . ws_order_money_state_told($change), (string) ($change['reason'] ?? ''), $rows);
 }
 
 /**

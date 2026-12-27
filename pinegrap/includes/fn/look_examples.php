@@ -728,6 +728,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_timeline_pattern();
     $patterns[] = pg_look_examples_channel_bar_pattern();
     $patterns[] = pg_look_examples_question_stack_pattern();
+    $patterns[] = pg_look_examples_door_card_pattern();
     $patterns[] = pg_look_examples_ws_list_row_pattern($p);
     $patterns[] = pg_look_examples_people_picker_pattern($p);
     $patterns[] = pg_look_examples_reach_pattern($p);
@@ -826,7 +827,8 @@ function pg_look_examples_chain_card()
     );
 
     return array('sample' => lang('A sample: nothing is sent.')) + ws_change_chain_talk_card(array('id' => 1, 'state' => 'waiting', 'total' => 3, 'applied' => 0, 'next' => 1, 'asker' => '', 'proposer' => '',
-        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
+        'head' => array('html' => '', 'text' => lang('Order') . ' 1042', 'meta' => 'Ada · 1.250,00'), 'steps' => $steps, 'money' => array(),
+        'files' => array('label' => lang('Put the PDFs in this channel'), 'text' => lang('Every member of the channel will be able to open them.'), 'chosen' => false), 'can_apply' => true, 'can_try' => false, 'can_leave' => true, 'decision_id' => 0, 'decided' => ''));
 }
 
 /**
@@ -1725,6 +1727,39 @@ function pg_look_examples_channel_bar_pattern()
             . '<button type="button" class="pg-button pg-button-sm pg-button-fill">' . $icon('bi-stars') . '<span class="ws-news-wide">' . h(lang('Sum up what I missed')) . '</span><span class="ws-news-narrow">' . h(lang('Summarize')) . '</span></button>'
             . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '">' . $icon('bi-x-lg') . '</button></div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . ' ' . h(lang('News is a pill that floats at the top of the conversation and moves no message.')) . '</p></div>',
+    );
+}
+
+/**
+ * An asking card with the one field a card may have (pgAssistantAsk's field):
+ * an agent asks for a push door, its address refused the token.
+ *
+ * @return array
+ */
+function pg_look_examples_door_card_pattern()
+{
+    // Drawn once a pane: its ids stay apart.
+    static $drawn = 0;
+    $id = 'pg_look_door_' . (++$drawn);
+    $row = function ($label, $value) {
+        return '<div class="pg-assistant-card-row"><span class="pg-assistant-card-label">' . h($label) . ': </span>' . $value . '</div>';
+    };
+
+    return array(
+        'id'      => 'pattern-door-card',
+        'title'   => lang('Card with a field'),
+        'classes' => array('.pg-assistant-card-field', '.ws-door-asks', '.ws-door-host'),
+        'html'    => '<div class="ws-door-asks"><div class="pg-card-inner pg-assistant-card"><div class="pg-assistant-card-title"><i class="bi bi-door-open" aria-hidden="true"></i><span>'
+            . h(lang(array('string' => '{var:1} asks for a push door', 'vars' => lang('Shipping agent')))) . '</span></div>'
+            . '<p class="pg-assistant-card-does">' . h(lang('It will be woken at this address. The token is your Claude routine\'s own: the agent never sees it.')) . '</p>'
+            . $row(lang('Address'), '<strong class="ws-door-host">agent.example.com</strong><span class="ws-door-path">/fire</span>')
+            . $row(lang('Reason'), '<span>' . h(lang('A parcel that waits for the morning leaves a day late.')) . '</span>')
+            . '<div class="pg-assistant-card-field"><label class="pg-field-label" for="' . $id . '">' . h(lang('Token')) . '</label>'
+            . '<input type="password" class="pg-input" id="' . $id . '" autocomplete="new-password" aria-invalid="true" aria-describedby="' . $id . '_error ' . $id . '_help">'
+            . '<div class="pg-field-help" id="' . $id . '_help">' . h(lang('Saving wakes the routine once to try the address.')) . '</div>'
+            . '<div class="pg-field-help pg-field-error" id="' . $id . '_error">' . h(lang('Enter the routine\'s token.')) . '</div></div>'
+            . '<div class="pg-assistant-card-foot"><button type="button" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-ghost pg-assistant-card-dismiss">' . h(lang('Dismiss')) . '</button></div></div></div>',
     );
 }
 

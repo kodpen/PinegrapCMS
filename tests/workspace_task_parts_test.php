@@ -76,7 +76,7 @@ function test_ws_api_task_files_create_route()
 	pg_assert_true(($route['mcp'] ?? true) !== false, 'Claude gets it as a tool');
 	pg_assert_same(201, $route['status']);
 	pg_assert_same('WorkspaceTask', $route['returns']);
-	pg_assert_same(array('id', 'name', 'content_base64', 'file_id', 'cover'), array_column($route['params'], 'name'));
+	pg_assert_same(array('id', 'name', 'content_base64', 'file_id', 'cover', 'request'), array_column($route['params'], 'name'));
 }
 
 // The handler checks before the dry run stops it, and writes through the

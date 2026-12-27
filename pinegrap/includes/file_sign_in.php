@@ -31,7 +31,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widget_load.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_preview_render.php');
 
 if (!function_exists('e')) {

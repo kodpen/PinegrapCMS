@@ -9,6 +9,7 @@ description: The workspace-change-* files as a whole: which file answers which q
 ## Which file answers what?
 - What an application sends, the checks, the hourly limit, who applies: `workspace-change-proposals.md`.
 - How its proposal is shown and which agent the API gives: `workspace-change-proposal-display.md`.
+- Which name heads the cards and stands in the decision, a model assistant's too: `workspace-proposer-name.md`.
 - Which person reads the values on a card: `workspace-change-readers.md`.
 - With which scope an application is given a name: `workspace-change-scopes.md`.
 - How a card, a decision and an undo call their record: `workspace-change-names.md`; what a channel is told of each field: `workspace-channel-told-changes.md`.

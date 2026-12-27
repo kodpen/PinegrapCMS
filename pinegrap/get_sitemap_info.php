@@ -101,7 +101,7 @@ function get_sitemap_info(&$records = null) {
     // is always listed.
     $unlisted_page_ids = array();
 
-    if (function_exists('pg_sw_widget_pages') && function_exists('pg_sw_page_type_widgets')) {
+    if (function_exists('pg_sw_widget_pages')) {
         foreach (pg_sitemap_unlisted_widget_types(pg_sw_page_type_widgets()) as $widget_type) {
             foreach (pg_sw_widget_pages($widget_type) as $row) {
                 $unlisted_page_ids[(int) $row['page_id']] = true;

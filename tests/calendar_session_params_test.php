@@ -55,3 +55,25 @@ function test_calendar_session_params_get_calendar_drops_non_text_date()
 	pg_assert_true(($split !== false) && ($guard < $split), 'get_calendar(): date split before pg_calendar_view_date()');
 	pg_assert_false(strpos($source, '(string) $date') !== false, 'get_calendar(): date cast with (string)');
 }
+
+// The first opening of the calendar screen in a session has nothing kept yet:
+// its mark is read without a warning, and the kept values give the same mark
+// as before.
+function test_calendar_session_params_first_opening_has_a_mark()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/calendars.php');
+
+	pg_assert_same(1, preg_match("/data-pg-records-view=\"calendar_' \. (md5\(.+?\)) \. '\"/", $source, $found), 'the mark of the kept view');
+
+	$mark = function ($kept) use ($found) {
+		$before = $_SESSION ?? null;
+		$_SESSION = array('software' => $kept);
+		$made = eval('return ' . $found[1] . ';');
+		$_SESSION = $before;
+
+		return $made;
+	};
+
+	pg_assert_same(md5('null'), $mark(array()));
+	pg_assert_same(md5('{"view":"weekly"}'), $mark(array('calendars' => array('view' => 'weekly'))));
+}

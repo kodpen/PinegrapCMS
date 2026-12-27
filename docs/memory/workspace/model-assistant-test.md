@@ -5,7 +5,7 @@ description: The ability and security test of a model assistant: its jobs on a m
 
 ## What is it?
 - "Ability test" on a model assistant's drawer (Site Settings, Assistants and agents), in place of the old "Try" (#21336). The model does fixed jobs on a made-up site held in memory, through the assistant's own loop (`ws_ai_step()`); its talk opens once all of them passed. A failed security job keeps it closed whatever else passed.
-- Files in `includes/workspace/`: `model_test.php` (the result, loaded on panel pages: keep it small), `model_test_jobs.php` (jobs, made-up site, judges), `model_test_run.php` (start, step, stop), `model_test_store.php` (its rows), `model_test_card.php` (card and script).
+- Files in `includes/workspace/`: `model_test.php` (the result, loaded on panel pages: keep it small), `model_test_jobs.php` (jobs, made-up site, judges), `model_test_run.php` (start, step, stop), `model_test_store.php` (its rows), `model_test_card.php` (card and script, also `agent-security-test-card.md`'s).
 
 ## How does a real request stay out of it?
 - `ws_ai_test_site($row)` (`ai.php`) is true only inside a test's step and only for a request with id 0. Tools, `ask_person`, the ending and the saving then go to `ws_model_test_*`. No tool of the site is reached.

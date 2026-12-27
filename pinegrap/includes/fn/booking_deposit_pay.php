@@ -270,6 +270,7 @@ function pg_booking_pay_pending_forget()
  */
 function pg_booking_pay_keep_hold($booking_id, $now)
 {
+    pg_widget_load('booking');
     $staff_id = db_value("SELECT staff_id FROM bookings WHERE id = '" . (int) $booking_id . "' LIMIT 1");
 
     // 0 is a booking no staff member takes, no value one that is gone.
@@ -694,6 +695,8 @@ function pg_booking_pay_return()
  */
 function pg_booking_pay_state_request()
 {
+    pg_widget_load('booking');
+
     if (!empty($_SESSION['software']['booking_pay_refused'])) {
         unset($_SESSION['software']['booking_pay_refused']);
 
@@ -755,6 +758,8 @@ function pg_booking_pay_state_request()
  */
 function pg_booking_pay_done_time($row, $zone, $now)
 {
+    pg_widget_load('booking');
+
     if (!is_array($row) || ((string) $row['status'] === 'cancelled') || pg_booking_deposit_lapsed($row, $now) || (pg_booking_deposit_view($row)['state'] === 'refund')) {
         return null;
     }
@@ -778,6 +783,7 @@ function pg_booking_pay_done_time($row, $zone, $now)
  */
 function pg_booking_pay_done_text($row, $texts)
 {
+    pg_widget_load('booking');
     $row = is_array($row) ? $row : array();
     $status = (string) ($row['status'] ?? '');
 

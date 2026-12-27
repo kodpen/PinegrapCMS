@@ -659,7 +659,7 @@ function pg_llms_txt_pages($limit = 50, $by_views = true)
     // page type, as get_sitemap_info() leaves them out.
     $widget_ids = array();
 
-    if (function_exists('pg_sw_widget_pages') && function_exists('pg_sw_page_type_widgets')) {
+    if (function_exists('pg_sw_widget_pages')) {
         foreach (pg_sitemap_unlisted_widget_types(pg_sw_page_type_widgets(), pg_llms_txt_page_types()) as $widget_type) {
             foreach (pg_sw_widget_pages($widget_type) as $row) {
                 $widget_ids[(int) $row['page_id']] = true;

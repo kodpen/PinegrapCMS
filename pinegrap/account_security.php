@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+pg_widget_load('account');
 
 // Must be signed in.
 if (pg_session_signed_in() == false) {

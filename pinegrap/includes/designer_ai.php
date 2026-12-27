@@ -4348,6 +4348,9 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
     // One that failed keeps what it had made by then under its reason.
     $records = in_array($status, array('answered', 'failed'), true) ? pg_design_ai_tab_records($row, $viewer_id, $line) : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+    $reader = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
+
     return array_merge(array(
         'id'           => (int) $row['id'],
         // Its line in the talk (0 for a request asked before the tab
@@ -4364,10 +4367,11 @@ function pg_design_ai_request_present($row, $viewer_id = 0, $line = null)
         'page_id'      => (int) $row['page_id'],
         'scope'        => pg_design_ai_is_site_request($row) ? 'site' : 'page',
         'node_id'      => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
-        'answer'       => pg_design_ai_tab_words(pg_design_ai_tab_viewer(array('id' => (int) $viewer_id)), (string) ($row['note_reply'] ?? '')),
+        // One that failed has no answer: note_reply holds its reason whole.
+        'answer'       => (ws_fail_said($row) === (string) $row['error']) ? pg_design_ai_tab_words($reader, (string) ($row['note_reply'] ?? '')) : '',
         // The cards of what it proposes beside the page, null for none.
         'records'      => $records,
-        'error'        => (string) $row['error'],
+        'error'        => pg_design_ai_tab_words($reader, ws_fail_said($row)),
         'requested_by' => (int) $row['requested_by'],
         'by'           => function_exists('ws_person_name') ? ws_person_name($row['requested_by']) : '',
         'created_at'   => (int) $row['created_at'],
@@ -9065,6 +9069,7 @@ function pg_design_ai_editor_config($user)
             'stop'           => lang('Stop'),
             // A line written while the assistant works (assistant_talk_added.php).
             'hint_working'   => lang('The assistant is working. What you write is taken into the work.'),
+            'hint_waiting'   => lang('Your question waits. What you write is taken into it.'),
             'added_waiting'  => lang('Waiting for the next step'),
             'added_taken'    => lang('Taken into the work'),
             'go_on'          => lang('Go on'),

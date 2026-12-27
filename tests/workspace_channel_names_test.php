@@ -40,6 +40,7 @@ namespace PgChannelNames {
 	}
 
 	function ws_channels_by_ids($ids) { return array_intersect_key(rows(), array_flip($ids)); }
+	function ws_channel($id) { return rows()[$id] ?? null; }
 	function ws_channels_can_read_ahead($viewer, $rows) {}
 	function ws_can_read_channel($viewer, $channel) { return in_array((int) $viewer['id'], Site::$members[$channel['id']] ?? array(), true); }
 	function ws_ai_loop_channel_told($channel, $asker) { return in_array($channel['id'], Site::$reached, true); }
@@ -72,7 +73,8 @@ namespace {
 		\PgChannelNames\Site::$queries = 0;
 
 		if (!function_exists('PgChannelNames\ws_channel_told')) {
-			eval('namespace PgChannelNames; ' . pg_test_function_source('ws_channel_told') . "\n" . pg_test_function_source('ws_channel_said') . "\n" . pg_test_function_source('ws_channel_names_held'));
+			eval('namespace PgChannelNames; ' . pg_test_function_source('ws_channel_told') . "\n" . pg_test_function_source('ws_channel_said') . "\n" . pg_test_function_source('ws_channel_filled') . "\n" . pg_test_function_source('ws_scheduled_fill') . "\n"
+				. pg_test_function_source('ws_step_trigger_values_for') . "\n" . pg_test_function_source('ws_channel_names_held'));
 		}
 	}
 
@@ -196,5 +198,35 @@ namespace {
 		$tried = ws_flow_tried_channels(array('node_id' => 'p', 'said' => 'Writes in #Board', 'refusal' => 'No #Board', 'texts' => array(array('key' => 'body', 'text' => '#Board')), 'values' => array('a' => '#Board')), $graph, $held);
 		pg_assert_same(false, strpos(json_encode($tried), 'Board'));
 		pg_assert_same('Writes in ' . $private, $tried['said']);
+	}
+
+	// The channel somebody joined, as a value is filled with it: judged then,
+	// with the rights of the flow's or the action's own person.
+	function test_ws_channel_filled_is_judged_as_it_is_filled()
+	{
+		$site = array(5 => array('Payroll', 'private'), 6 => array('general', 'public'));
+		$owner = array('id' => 2, 'member' => true);
+		$fill = function ($viewer, $id) {
+			return \PgChannelNames\ws_scheduled_fill('In {{channel}}', array('viewer' => $viewer, 'join_channel_id' => $id));
+		};
+		$trigger = function ($id) use ($owner) {
+			return \PgChannelNames\ws_step_trigger_values_for($owner, array('trigger' => 'join', 'join_channel_id' => $id))['channel_name'];
+		};
+		$private = lang('a private channel');
+
+		ws_channel_names_test_site($site, array(5 => array(2)));
+		pg_assert_same('In #Payroll', $fill($owner, 5), 'to one who may open it');
+		pg_assert_same('Payroll', $trigger(5), 'the value of the start box has no "#"');
+
+		ws_channel_names_test_site($site, array(5 => array(3)));
+		pg_assert_same('In ' . $private, $fill($owner, 5), 'to one who may not');
+		pg_assert_same($private, $trigger(5));
+		pg_assert_same('In #general', $fill($owner, 6), 'a public one is named');
+		pg_assert_same('general', $trigger(6));
+
+		pg_assert_same('In ' . $private, $fill(null, 5), 'nobody is there to judge for');
+		pg_assert_same('In ', $fill($owner, 0), 'no channel was joined');
+		pg_assert_same('', $trigger(0));
+		pg_assert_same('In ' . lang('a channel that is gone'), $fill($owner, 9));
 	}
 }

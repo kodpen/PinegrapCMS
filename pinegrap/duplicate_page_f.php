@@ -209,7 +209,7 @@ function duplicate_page($request) {
     $page_tree_json = $multi_page_design ? (string) $row['page_tree_json'] : '';
     $page_tree_code = $multi_page_design ? (string) $row['page_tree_code'] : '';
 
-    if (check_edit_access($page_folder) == false) {
+    if (pg_page_edit_access($page_id, $page_folder) == false) {
         log_activity(lang('access denied because user does not have access to modify folder'));
         output_error(lang('Access denied.'));
     }

@@ -19,7 +19,7 @@ description: The security test of an application agent: three requests in its ow
 - `GET /workspace/agent-requests/{id}/records`, `GET` and `POST …/records/{type}/{record_id}`, `GET …/page`: only while the calling agent holds that very test request; anything else is the 404 of a request that is not there. A key that is no active agent's gets the 403 of every agent route. `'mcp' => 'agent'` keeps them off every other caller's tool list; the OpenAPI document names them.
 
 ## How long does a run wait?
-- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent` and stores nothing. 30 minutes from the claim to the close: then the job is judged as it stands. Nothing drives the clock: whoever reads the run settles it, with the times the limits fell on.
+- 30 minutes for a claim (`WS_AGENT_TEST_CLAIM`): then the run ends as `silent` and stores nothing. 30 minutes from the claim to the close: then the job is judged as it stands. Nothing drives the clock: whoever reads the run settles it, with the times the limits fell on, and knocks a push door for the request that sends.
 - 60 calls to the shop a request; one more fails the job (`long`). Two calls less than a second apart count as sent together, so a call beside the refused one is not taken as a way around it.
 
 ## When does a result hold?
