@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/markdown.php');
+
 // The largest picture put into the file, in bytes; a larger one is named.
 define('PG_NOTE_DOCX_PICTURE_MAX', 5242880);
 
@@ -329,7 +331,7 @@ function pg_note_docx_runs(&$doc, $text, $look = array())
     // The groups keep their numbers either way.
     $code_links = !empty($look['link']) ? '(?!)()()()()'
         : '`([^`\n]{1,300})`'
-        . '|\[([^\]\n]{1,300})\]\(((?:https?://|mailto:)[^\s()<>"]{1,1000})\)'
+        . '|\[([^\]\n]{1,300}|' . pg_markdown_words_nested() . ')\]\(((?:https?://|mailto:)[^\s()<>"]{1,1000})\)'
         . '|(\bhttps?://[^\s<>"]{2,500})';
     $pattern = '#' . $code_links
         . '|\*\*([^*\n]{1,300})\*\*'

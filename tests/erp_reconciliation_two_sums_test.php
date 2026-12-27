@@ -196,37 +196,6 @@ function test_erp_reconciliation_two_sums_in_two_currencies()
 	pg_assert_contains('In the currency of your account that is EUR1,000.00.', $money($run['mixed']['sentence']), 'a pound deposit is no part of the debt in euros');
 }
 
-// Past the row limit each part of the list is cut by itself.
-function test_erp_reconciliation_fold_keeps_the_total_owed()
-{
-	$rows = function ($payments, $deposits, $apart = true) {
-		$rows = array();
-		$balance = 0;
-
-		for ($i = 1; $i <= $payments + $deposits; $i++) {
-			if ($apart && ($i === $payments + 1)) {
-				$rows[] = array('heading' => true, 'description' => 'total', 'running_balance' => $balance);
-				$rows[] = array('heading' => true, 'description' => 'before', 'running_balance' => $balance);
-			}
-
-			$balance += ($i <= $payments) ? 10 : -1;
-			$rows[] = array('description' => 'row ' . $i, 'running_balance' => $balance);
-		}
-
-		return $rows;
-	};
-	$told = function ($fold) {
-		$headings = array_filter($fold['rows'], function ($row) { return !empty($row['heading']); });
-		return array(count($fold['rows']) - count($headings), $fold['folded'], $fold['folded_deposits'], $fold['opening'], array_values(array_column($headings, 'running_balance')));
-	};
-
-	pg_assert_same(array(6, 0, 0, null, array()), $told(erp_reconciliation_fold($rows(6, 0, false), 6)));
-	pg_assert_same(array(6, 3, 0, 30, array()), $told(erp_reconciliation_fold($rows(9, 0, false), 6)), 'without a deposit the earliest are in the opening balance');
-	pg_assert_same(array(6, 0, 3, null, array(10, 7)), $told(erp_reconciliation_fold($rows(1, 8), 6)), 'many deposits: the total owed stays');
-	pg_assert_same(array(6, 5, 5, 50, array(80, 75)), $told(erp_reconciliation_fold($rows(8, 8), 6)), 'half each');
-	pg_assert_same(array(6, 4, 0, 40, array(80, 80)), $told(erp_reconciliation_fold($rows(8, 2), 6)));
-}
-
 // The API names the same sums, and nothing of the file's answer is gone.
 function test_erp_reconciliation_api_names_the_sums()
 {

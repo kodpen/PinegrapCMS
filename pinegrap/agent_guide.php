@@ -62,7 +62,7 @@ $agent_guide_route_ids = array();
 
 foreach (api_schema() as $agent_guide_route) {
 	if (isset($agent_guide_route['id'], $agent_guide_route['scope'])
-		&& api_has_scope($agent_guide_owner_scopes, (string)$agent_guide_route['scope'])
+		&& api_has_scope($agent_guide_owner_scopes, api_route_scope($agent_guide_route, $agent_guide_owner_scopes))
 	) {
 		$agent_guide_route_ids[] = (string)$agent_guide_route['id'];
 	}

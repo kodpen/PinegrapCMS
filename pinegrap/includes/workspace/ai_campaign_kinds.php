@@ -682,7 +682,7 @@ function ws_ai_campaign_rows($viewer, $kind, $try, $id, $max)
         : (($try !== '') ? "t.name LIKE '%" . $like . "%'" : '1 = 1'));
 
     if ($kind === 'event_location') {
-        return (array) db_items("SELECT t.id, t.name, (SELECT COUNT(*) FROM calendar_events_calendar_event_locations_xref x WHERE x.calendar_event_location_id = t.id) AS events
+        return (array) db_items("SELECT t.id, t.name, (SELECT COUNT(*) FROM calendar_events_calendar_event_locations_xref x WHERE x.calendar_event_location_id = t.id) AS events" . ws_ai_changed_sql('calendar_event_locations', 't') . "
             FROM calendar_event_locations t WHERE " . $where . " ORDER BY t.id DESC LIMIT " . (int) $max);
     }
 
@@ -691,7 +691,7 @@ function ws_ai_campaign_rows($viewer, $kind, $try, $id, $max)
     }
 
     $rows = (array) db_items("SELECT t.id, t.name, t.description, t.email_subscription, t.email_subscription_type AS subscription_type,
-            (SELECT COUNT(DISTINCT x.contact_id) FROM contacts_contact_groups_xref x INNER JOIN contacts c ON c.id = x.contact_id WHERE x.contact_group_id = t.id) AS members
+            (SELECT COUNT(DISTINCT x.contact_id) FROM contacts_contact_groups_xref x INNER JOIN contacts c ON c.id = x.contact_id WHERE x.contact_group_id = t.id) AS members" . ws_ai_changed_sql('contact_groups', 't') . "
         FROM contact_groups t WHERE " . $where . " ORDER BY t.id DESC LIMIT " . (int) $max);
 
     foreach ($rows as $i => $row) {
