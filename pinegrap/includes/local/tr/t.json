@@ -13625,6 +13625,7 @@
     "This job token is not valid for this application.": "Bu iş anahtarı bu uygulama için geçerli değil.",
     "This join request could not be found, or it is not yours to see.": "Bu katılım talebi bulunamadı ya da onu görme yetkiniz yok.",
     "This key code was deleted after an earlier row of the file had added it, so it was not added again.": "Bu anahtar kodu, dosyanın önceki bir satırıyla eklendikten sonra silindi; bu yüzden yeniden eklenmedi.",
+    "This key then works for Claude's requests alone. Use another application for your own scripts.": "Bu anahtar o zaman yalnızca Claude'a gelen istekler için çalışır. Kendi betikleriniz için başka bir uygulama kullanın.",
     "This kind of box cannot run yet.": "Bu tür bir kutu henüz çalıştırılamıyor.",
     "This kind of box cannot start a flow.": "Bu tür bir kutu akış başlatamaz.",
     "This kind of box is not open to your own flows.": "Bu kutu türü kendi akışlarınızda kullanılamaz.",

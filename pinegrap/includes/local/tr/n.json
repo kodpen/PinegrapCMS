@@ -3819,6 +3819,7 @@
     "Not found (404)": "Bulunamadı (404)",
     "Not found.": "Bulunamadı.",
     "Not found:": "Bulunamayanlar:",
+    "Not found: without the number of a request you have claimed and not yet answered only public channels are reached, so send that number as request and try again.": "Bulunamadı: üstlendiğiniz ve henüz yanıtlamadığınız bir isteğin numarası olmadan yalnızca herkese açık kanallara ulaşılır; o numarayı request ile gönderip yeniden deneyin.",
     "Not found?": "Bulamadınız mı?",
     "Not given": "Belirtilmemiş",
     "Not given by itself, give it to the buyer: {var:1}": "Kendiliğinden verilmedi, müşteriye siz verin: {var:1}",

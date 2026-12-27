@@ -667,44 +667,113 @@ function ws_api_is_claude()
 }
 
 /**
- * The owner of Claude's application as the reader of one general read: with
- * the place its answer is written in, named by the read's request. A person
- * signed in through the application, a write and the routes of a request
- * itself are not touched.
+ * The owner of Claude's application as the reader of one general call, a
+ * read or a write: with the place its answer is written in, named by the
+ * call's request, so that it reaches what the readers of that answer may
+ * read. A person signed in through the application and the routes of a
+ * request itself are not touched.
  *
  * @param array $viewer ws_api_viewer()
  * @return array
  */
 function ws_api_claude_reader($viewer)
 {
-    if ((api_request_method() !== 'GET') || !ws_api_is_claude() || (strpos((string) (api_current_route()['path'] ?? ''), '/workspace/claude/') === 0)) {
+    $path = (string) (api_current_route()['path'] ?? '');
+
+    if (!ws_api_is_claude() || (strpos($path, '/workspace/claude/') === 0)) {
         return $viewer;
     }
 
-    return array('answers_in' => ws_api_claude_read_place((int) (api_request_input()['request'] ?? 0), (int) $viewer['id'])) + $viewer;
+    $named = ws_api_claude_request_named();
+    $place = ($named > 0) ? ws_api_claude_read_place($named, (int) $viewer['id'], api_request_method() !== 'GET') : ws_api_claude_unnamed_place();
+
+    if ($place === null) {
+        return $viewer;
+    }
+
+    // With a guest among the readers the place alone: not the team's channel
+    // groups and planning board either.
+    if ($place['outsider'] && preg_match('#^/workspace/(channel-groups|plan-items|plan|channels/\{id\}/group)(/|$)#', $path)) {
+        api_fail(403, 'forbidden', lang('A guest reads along where this request was asked, so only what stands in that place is reached.'));
+    }
+
+    return array('answers_in' => $place) + $viewer;
+}
+
+/**
+ * What a general call of Claude's key reaches when it names no request: the
+ * public channels alone. The one place this rule stands in; null leaves
+ * such a call the whole reach of the application's owner.
+ *
+ * @return array|null as ws_ai_answer_place(), with request and claude
+ */
+function ws_api_claude_unnamed_place()
+{
+    return array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
+}
+
+/**
+ * The request a general call of Claude's names, 0 for none.
+ *
+ * @return int
+ */
+function ws_api_claude_request_named()
+{
+    return (int) (api_request_input()['request'] ?? 0);
+}
+
+/**
+ * What a "not found" says to Claude's own key when the call named no
+ * request (api_fail()): the same whether the thing is there or not, so it
+ * tells nothing of it. '' for everybody else.
+ *
+ * @return string
+ */
+function ws_api_claude_request_missing()
+{
+    return ((ws_api_claude_request_named() <= 0) && ws_api_is_claude() && (ws_api_claude_unnamed_place() !== null)
+        && in_array('request', array_column((array) (api_current_route()['params'] ?? array()), 'name'), true)) ? ws_api_claude_request_text() : '';
+}
+
+/**
+ * The one sentence for a call that names no request, or one that Claude does
+ * not work on.
+ *
+ * @return string
+ */
+function ws_api_claude_request_text()
+{
+    return lang('Not found: without the number of a request you have claimed and not yet answered only public channels are reached, so send that number as request and try again.');
+}
+
+/**
+ * Stops what Claude makes among the asker's own things - a note group, a
+ * personal saved reply - where others read its answer (403).
+ *
+ * @param array $viewer ws_api_viewer()
+ */
+function ws_api_own_things_stop($viewer)
+{
+    if (ws_viewer_answers_others($viewer)) {
+        api_fail(403, 'forbidden', lang('A person\'s own things are reached only from their own talk with the assistant.'));
+    }
 }
 
 /**
  * The place a general read of Claude's is made for (ws_ai_answer_place()):
- * that of the request it names, one of Claude's own that is open; with none
- * named, no place, so the public channels alone. A request that is not
+ * that of the request it names, one of Claude's own that is open. A request that is not
  * Claude's, is closed, is held by its asker's own session or whose place is
  * gone answers alike, as one that is not there. The owner reads for their
  * own talk alone; another person's gives what everybody reads.
  *
  * @param int $request_id
- * @param int $owner_id
+ * @param int  $owner_id
+ * @param bool $claimed a write: the request must be claimed, not only waiting
  * @return array with claude: the assistant whose channel gate a task passes
  */
-function ws_api_claude_read_place($request_id, $owner_id)
+function ws_api_claude_read_place($request_id, $owner_id, $claimed = false)
 {
     static $places = array();
-
-    $none = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => 0, 'claude' => true);
-
-    if ($request_id <= 0) {
-        return $none;
-    }
 
     if (isset($places[$request_id])) {
         return $places[$request_id];
@@ -713,17 +782,17 @@ function ws_api_claude_read_place($request_id, $owner_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
-    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only());
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "' AND status IN (" . ($claimed ? "'running'" : "'queued', 'sent', 'running'") . ')' . ws_claude_only());
 
     if (!is_array($row) || !ws_claude_caller_may(ws_claude_request_holders(array($row), time())[(int) $row['id']], $row, 0, 0) || !ws_request_place($row)['ok']) {
-        api_fail_not_found(lang('Request'));
+        api_fail(404, 'not_found', ws_api_claude_request_text());
     }
 
     $place = ws_ai_answer_place($row);
 
     // Alone with somebody else than the owner whose rights the key reads by.
     if ($place['alone'] && ((int) $row['requested_by'] !== (int) $owner_id)) {
-        $place = $none;
+        return $places[$request_id] = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => 0, 'request' => (int) $row['id'], 'claude' => true);
     }
 
     return $places[$request_id] = array('request' => (int) $row['id'], 'claude' => true) + $place;
@@ -732,7 +801,7 @@ function ws_api_claude_read_place($request_id, $owner_id)
 /**
  * The messages of the requests the routine is working on in a channel: a
  * claimed request asked by a message there, not one an asker's own session
- * holds.
+ * holds. A call that names its request has that one alone.
  *
  * @param int $channel_id
  * @return int[]
@@ -744,6 +813,9 @@ function ws_claude_running_message_ids($channel_id)
     }
 
     $own = (function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? ' AND claimed_device_id = 0' : '';
+
+    $named = ws_api_claude_request_named();
+    $own .= ($named > 0) ? " AND id = '" . $named . "'" : '';
 
     return array_map('intval', (array) db_values("SELECT message_id FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel_id . "' AND status = 'running' AND message_id > 0" . $own));

@@ -643,7 +643,8 @@ function ws_api_scheduled_message_mine_or_404($viewer, $id)
     // The API has no direct messages and no mailbox rooms (as
     // ws_api_channel_or_404() answers): one scheduled there is neither
     // shown, changed nor posted through it.
-    if (ws_api_scheduled_message_channel_hidden($channel)) {
+    // Nor one in a channel the readers of an answer may not all read.
+    if (ws_api_scheduled_message_channel_hidden($channel) || (ws_viewer_answers_others($viewer) && !ws_can_read_channel($viewer, $channel))) {
         api_fail_not_found(lang('Scheduled message'));
     }
 

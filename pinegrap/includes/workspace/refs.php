@@ -2702,7 +2702,8 @@ function ws_refs_resolve($viewer, $tokens)
 
             // Seen by whoever it is about, and by whoever sees the board of
             // one of the people in it.
-            $open = $viewer['member'] && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
+            // Not in an answer a guest reads along (ws_ai_asker()).
+            $open = $viewer['member'] && empty($viewer['answers_in']['outsider']) && (($scope === true) || ws_event_applies($row, $viewer['id'], $departments)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {

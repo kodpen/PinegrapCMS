@@ -2192,10 +2192,11 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read. Send request={id}, this request's id, with every GET under
-      /workspace but those under /workspace/claude, as the site then gives what
-      the readers of your answer may read: without it only public channels are
-      read. Others may read your answer: something may have been left out, so
+      key may read. Send request={id}, this request's id, in the address of
+      every call under /workspace, reads and writes, but those under
+      /workspace/claude: the call then reaches what the readers of your answer
+      may read, and without it only public channels. A write counts only while
+      you have the request claimed and not yet answered. Others may read your answer: something may have been left out, so
       never guess at it, and when you did not find what was asked for say that
       the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
@@ -3289,8 +3290,9 @@ function ws_claude_row_html($v)
     $cells = '
                         <div class="ws-claude-cell">
                             <label class="pg-field-label" for="ws_claude_app_id">' . h(lang('Application')) . '</label>
-                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help') . '
+                            ' . $select($field_name('app_id'), 'ws_claude_app_id', $options, 'ws_claude_app_id-help ws_claude_app_id-alone') . '
                             <div class="pg-field-help" id="ws_claude_app_id-help">' . h(lang('The record that holds who connects to the site and with which permissions.')) . ' <a class="ws-claude-how-link" href="api_settings.php">' . h(lang('Application Access')) . '</a></div>
+                            <div class="pg-field-help" id="ws_claude_app_id-alone">' . h(lang('This key then works for Claude\'s requests alone. Use another application for your own scripts.')) . '</div>
                             ' . ws_assistant_design_line($v['design'] ?? null, 'claude', function ($question) use ($button) {
                                 return $button('claude_design_give', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Give the permission')), $question);
                             }, $form !== null) . '

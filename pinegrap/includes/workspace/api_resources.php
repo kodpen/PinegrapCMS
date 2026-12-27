@@ -2179,7 +2179,7 @@ function ws_api_poll_schema()
     );
 }
 
-function ws_api_channel_or_404($viewer, $id)
+function ws_api_channel_or_404($viewer, $id, $what = '')
 {
     $channel = ws_channel((int) $id);
 
@@ -2191,17 +2191,28 @@ function ws_api_channel_or_404($viewer, $id)
     // the same way, only in a route that opened the talk's reads.
     if (!$channel || ws_channel_is_mailbox($channel) || (ws_channel_is_direct($channel) && !ws_direct_api_reach()) || (ws_channel_is_assistant_talk($channel) && !ws_talk_api_reach())
         || !ws_can_read_channel($viewer, $channel)) {
-        api_fail_not_found(lang('Channel'));
+        api_fail_not_found($what ?: lang('Channel'));
     }
 
     // The application Claude works through reads only where Claude may be
     // asked: a private channel's words leave the site only when its people
     // allowed it.
+    ws_api_claude_channel_stop($channel);
+
+    return $channel;
+}
+
+/**
+ * Stops the application Claude works through at a channel Claude may not be
+ * asked in (403).
+ *
+ * @param array $channel
+ */
+function ws_api_claude_channel_stop($channel)
+{
     if (ws_api_is_claude() && !ws_claude_channel_allowed($channel)) {
         api_fail(403, 'forbidden', lang('Claude may not be asked in this channel.'));
     }
-
-    return $channel;
 }
 
 function ws_api_messages_list($params)
@@ -2428,7 +2439,7 @@ function ws_api_messages_forward($params)
             api_fail(403, 'forbidden', $checked['error']);
         }
 
-        api_fail_validation($checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
+        api_fail_validation((($checked['field'] === 'text') ? '' : ws_api_claude_request_missing()) ?: $checked['error'], ($checked['field'] === 'text') ? 'text' : 'message_ids');
     }
 
     // The channel the messages come from is read under the same rules as
@@ -3039,6 +3050,8 @@ function ws_api_messages_react($params)
     if (!$message || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, ws_channel($message['channel_id']))) {
         api_fail_not_found(lang('Message'));
     }
+
+    ws_api_claude_channel_stop(ws_channel($message['channel_id']));
 
     $on = !array_key_exists('on', $params) || !empty($params['on']);
     $app_id = ws_api_writer_app_id();
@@ -5784,7 +5797,7 @@ function ws_api_approval_or_404($viewer, $id)
     }
 
     // The channel it is in decides who reads it, as for its messages.
-    ws_api_channel_or_404($viewer, $approval['channel_id']);
+    ws_api_channel_or_404($viewer, $approval['channel_id'], lang('Approval request'));
 
     $message = ws_message($approval['message_id']);
 
