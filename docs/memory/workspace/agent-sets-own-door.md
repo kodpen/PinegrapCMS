@@ -13,7 +13,7 @@ description: POST /workspace/agent-door: an agent sets its own door with its own
 
 ## What is checked before anything is saved?
 - `ws_agent_door_set_check()`: `ws_agent_door_problem()`, no user name or password in the address, a token of 64 lower-case hex characters, sent anew every time: the stored one never goes to an address its giver did not name.
-- A routine's fire address is refused (422 `address`), with or without a token: its token belongs to a person's Claude account and only a person enters it, so no trial could be answered.
+- A routine's fire address takes no token: a card asks an administrator for it (`agent-door-ask-card.md`).
 - `api_http_check_url()`: https and public. Then the trial knock: signed as every knock, event `workspace.agent_door_check`, no `request_id`. A 2xx saves the door, sets its failures to 0 and the last knock to now; anything else saves nothing: 422 `door_not_answered` with `http_status` (0 for no answer) and the door's sentence, never the receiver's words.
 - 409 `changed_meanwhile`: a person changed the door while the trial ran. A rehearsal sends, counts and saves nothing.
 - 10 changes an hour for one application, trials included, then 429 (`WS_AGENT_DOOR_SETS_PER_HOUR`, a `waf_rate` counter). It is counted before the address is looked up.

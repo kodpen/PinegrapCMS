@@ -8,7 +8,9 @@
  * process of its own, because the test runner has the real functions.
  * Usage: php agent_door_set_run.php < json: params, tests (the stored
  * results of the security test, JSON; missing: none), app (fields over the
- * application's key and secret), guide (reads the guide instead), answer (pg_curl_run()'s fields),
+ * application's key and secret), guide (reads the guide instead), ask (the
+ * row of a request for a routine's door), press (a button of its card; raced:
+ * the row moved meanwhile, unread: the channel is closed to them, person), answer (pg_curl_run()'s fields),
  * agent (fields over the default row), dry_run, hits (changes made this
  * hour), knock (a request id: knocks the agent's door instead), moved (the row read again after the trial, null for a gone agent)
  *
@@ -177,17 +179,97 @@ function pg_curl_run($method, $url, $options)
 // The security test's stored row and the application it was made for.
 function pg_config_text($name)
 {
-	return ($name === 'ws_model_tests') ? (string) ($GLOBALS['pg_ds_input']['tests'] ?? '') : '';
+	return ($name === 'ws_model_tests') ? (string) ($GLOBALS['pg_ds_input']['tests'] ?? '') : (string) ($GLOBALS['pg_ds_input']['ask'] ?? '');
+}
+
+function &pg_config_texts_kept()
+{
+	static $kept = array();
+
+	return $kept;
+}
+
+// The one row of a request for a door (agent_door_ask.php).
+function pg_config_text_claim($name, $expected, $value)
+{
+	if (($name !== 'ws_agent_door_ask_7') || ((string) ($GLOBALS['pg_ds_input']['ask'] ?? '') !== (string) $expected) || !empty($GLOBALS['pg_ds_input']['raced'])) {
+		return false;
+	}
+
+	$GLOBALS['pg_ds_input']['ask'] = $value;
+	$GLOBALS['pg_ds_out']['row'] = $value;
+
+	return true;
+}
+
+function pg_short_time_text($time)
+{
+	return 'at ' . (int) $time;
+}
+
+function api_time($unix)
+{
+	return gmdate('c', (int) $unix);
+}
+
+function validate_user()
+{
+	return (array) ($GLOBALS['pg_ds_input']['person'] ?? array()) + array('id' => 74, 'role' => 0, 'member' => true, 'guest_id' => 0);
+}
+
+function ws_viewer($user)
+{
+	return $user;
+}
+
+function ws_enabled()
+{
+	return true;
+}
+
+function pg_schema_has($table, $column = '')
+{
+	return true;
+}
+
+function ws_can_read_channel($viewer, $channel)
+{
+	return empty($GLOBALS['pg_ds_input']['unread']);
+}
+
+function ws_person_name($id)
+{
+	return 'Zehra';
+}
+
+function log_activity($what, $user = '')
+{
+	$GLOBALS['pg_ds_out']['log'][] = $what;
+}
+
+function ws_action_ok($data = array())
+{
+	return array('status' => 'success', 'data' => $data);
+}
+
+function ws_action_error($message, $field = '')
+{
+	return array('status' => 'error', 'message' => $message);
 }
 
 function db_item($sql)
 {
 	$GLOBALS['pg_ds_out']['asked'][] = $sql;
 
+	if (strpos($sql, 'SELECT * FROM ws_agents') === 0) {
+		return $GLOBALS['pg_ds_agent'];
+	}
+
 	return ((array) ($GLOBALS['pg_ds_input']['app'] ?? array())) + array('api_key' => 'key', 'api_secret_hash' => 'hash');
 }
 
 define('WS_MODEL_HOLD_MAX', 3600);
+define('WS_CLAUDE_BETA', 'beta');
 
 require(PG_FUNCTIONS_DIR . '/includes/workspace/agents.php');
 require(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
@@ -195,6 +277,12 @@ require(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_door.php');
 
 if (isset($pg_ds_input['knock'])) {
 	pg_ds_end(200, ws_agent_knock($pg_ds_agent, $pg_ds_input['knock']));
+}
+
+// A press on the card (ws_agent_door_ask_action()).
+if (isset($pg_ds_input['press'])) {
+	require(PG_FUNCTIONS_DIR . '/includes/workspace/agent_door_ask.php');
+	pg_ds_end(200, ws_agent_door_ask_action($pg_ds_input['press'], $pg_ds_input['params']));
 }
 
 if (!empty($pg_ds_input['guide'])) {

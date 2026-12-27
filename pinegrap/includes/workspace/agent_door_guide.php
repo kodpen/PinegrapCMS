@@ -221,7 +221,7 @@ function ws_agent_door_guide_set_text($base, $may_set)
         'printf \'{"door":"push","address":"https://<your address>","token":"%s"}\' "$(cat /path/to/agent-door/secret)" | curl -sS -u "$PINEGRAP_KEY:$PINEGRAP_SECRET" -H "Content-Type: application/json" --data-binary @- "' . $base . '/workspace/agent-door"',
         'The site sends the trial knock to the address and saves the door only when it is answered with a 2xx. 422 door_not_answered says what came back, and nothing was changed. The address must be public. At most ' . WS_AGENT_DOOR_SETS_PER_HOUR . ' changes an hour, trials included. Then tell the person that it is done, never the secret, and read your instructions again: they follow the door.',
         'Back to the poll door, which clears the address and the secret: {"door":"poll"}.',
-        'A routine\'s fire address is refused here: its token belongs to the person\'s Claude account, so the person enters both in the agent\'s form ("Push address", "Push token").',
+        'A routine\'s fire address: its token belongs to the person\'s Claude account, so you never send it. {"door":"push","address":"https://api.anthropic.com/v1/claude_code/routines/<id>/fire","reason":"<one sentence>","channel_id":<a channel you work in>} puts a card into that channel, where an administrator enters the token. Until then your door stays as it is; "asked" of GET /workspace/agent-door says waiting, saved or dismissed. Dismissed, you may ask again after an hour; the agent\'s form ("Push address", "Push token") stays the other way.',
     ));
 }
 

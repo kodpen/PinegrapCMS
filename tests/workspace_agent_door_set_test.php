@@ -180,7 +180,7 @@ function test_workspace_agent_door_set_saves_an_answered_push()
 {
 	$answer = workspace_agent_door_set_test_call(array('tests' => workspace_agent_door_set_test_stored(), 'params' => workspace_agent_door_set_test_push(), 'answer' => array('status' => 200, 'body' => 'fine')));
 
-	pg_assert_same(array('door' => 'webhook', 'address_host' => '93.184.215.14', 'failures' => 0, 'error' => ''), array_diff_key($answer['body'], array('last_knock' => 0)));
+	pg_assert_same(array('door' => 'webhook', 'address_host' => '93.184.215.14', 'failures' => 0, 'error' => ''), array_diff_key($answer['body'], array('last_knock' => 0, 'asked' => 0)));
 	pg_assert_same(array_keys(ws_api_agent_door_set_schema()), array_keys($answer['body']), 'what the route says it returns');
 	pg_assert_same(1, count($answer['sql']), 'one statement');
 
