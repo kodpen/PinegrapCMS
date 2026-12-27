@@ -5,7 +5,7 @@ module: booking_messages
 ---
 
 ## Which place does a booking name?
-- `pg_booking_place($row)` (`includes/fn/booking_messages.php`): the "Place" of its service (`service_place` of `pg_booking_message_row()`), else the organization address (`pg_booking_organization_place()`). A service with spaces only counts as empty.
+- `pg_booking_place($row)` (`includes/fn/booking_messages.php`): the "Place" of its service (`service_place` of `pg_booking_message_row()`), else the organization address (`pg_booking_organization_place()`; `''` with nothing but a country typed there). A service with spaces only counts as empty.
 - `pg_booking_message_context()` asks it, so `^^booking_place^^` in the mails, "Place" on `booking_manage.php` and `LOCATION` in the .ics follow without a change of their own.
 
 ## Where is it typed?
@@ -22,7 +22,7 @@ module: booking_messages
 - As before: its meeting address stands beside the place in the texts, and is the `LOCATION` only where there is no place ([[booking-manage-meeting-address]]).
 
 ## Who else gives it?
-- `GET /bookings/services` and the answer of `POST /bookings/services/{id}/needs`: `place`, `''` for none. No page a visitor books on shows it.
+- `GET /bookings/services`, the answer of `POST /bookings/services/{id}/needs` and what an assistant reads of the services: `place`, `''` for none. No page a visitor books on shows it.
 
 ## What did it fix?
 - #19134: a business with branches sent the customer of a second branch to the head office, in the mail, on the manage page and in the phone's calendar.

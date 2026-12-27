@@ -537,10 +537,12 @@ function pg_booking_settings_service_blank($row)
  * gives deposit and deposit_product_id (pg_booking_deposit_clean()); a row
  * without them leaves the stored deposit as it is. In the same way a row whose
  * "No staff member takes this service" was drawn (alone_seen) gives own_hours:
- * the weekly hours as JSON text, '' while staff members take the service.
+ * the weekly hours as JSON text, '' while staff members take the service. A
+ * row that carries the Place box gives place.
  *
  * @param array $row name, description, length, before, after, price, enabled,
- *                   order, and deposit, deposit_product, alone when drawn
+ *                   order, and place, deposit, deposit_product, alone when
+ *                   drawn
  * @return array values => columns, error => box key, 'hours' for no hours at
  *               all, or ''
  */
@@ -574,6 +576,10 @@ function pg_booking_settings_service_clean($row)
         $error = 'length';
     } elseif ($price === null) {
         $error = 'price';
+    }
+
+    if (array_key_exists('place', $row)) {
+        $values['place'] = $text('place', 255);
     }
 
     if (array_key_exists('deposit', $row)) {
@@ -674,7 +680,7 @@ function pg_booking_settings_error_drawer($list, $row, $error)
     $known = ($row === 'new') || (preg_match('/^[1-9]\d*$/', $row) === 1);
 
     if ($list === 'booking_service') {
-        $boxes = array('name', 'length', 'before', 'after', 'price', 'deposit', 'deposit_product', 'description', 'enabled', 'alone');
+        $boxes = array('name', 'length', 'before', 'after', 'price', 'deposit', 'deposit_product', 'description', 'place', 'enabled', 'alone');
 
         return ($known && (in_array($error, $boxes, true) || (preg_match('/^h[1-7][a-z]\d*$/', $error) === 1))) ? pg_booking_settings_service_drawer($row) : '';
     }
@@ -1478,16 +1484,26 @@ function pg_booking_settings_save_services($rows, $new, $now)
         return true;
     };
 
+    // The place column arrives with 11.0.449.
+    $place_ready = pg_booking_place_ready();
+    $place = function ($id, $values) use ($place_ready) {
+        if ($place_ready && ((int) $id > 0) && array_key_exists('place', $values)) {
+            return (bool) db_q("UPDATE booking_services SET place = ? WHERE id = ?", array($values['place'], (int) $id));
+        }
+
+        return true;
+    };
+
     foreach ($rows as $id => $values) {
         $written = db_q("UPDATE booking_services SET name = ?, description = ?, length_minutes = ?, buffer_before = ?, buffer_after = ?, price = ?, enabled = ?, sort_order = ?, updated_at = ? WHERE id = ?",
             array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $id))
-            && $deposit($id, $values) && $own_hours($id, $values) && $written;
+            && $deposit($id, $values) && $own_hours($id, $values) && $place($id, $values) && $written;
     }
 
     foreach ($new as $values) {
         $written = db_q("INSERT INTO booking_services (name, description, length_minutes, buffer_before, buffer_after, price, capacity, enabled, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)",
             array($values['name'], $values['description'], $values['length_minutes'], $values['buffer_before'], $values['buffer_after'], $values['price'], $values['enabled'], $values['sort_order'], (int) $now, (int) $now))
-            && (($id = (int) mysqli_insert_id(db::$con)) > 0) && $deposit($id, $values) && $own_hours($id, $values) && $written;
+            && (($id = (int) mysqli_insert_id(db::$con)) > 0) && $deposit($id, $values) && $own_hours($id, $values) && $place($id, $values) && $written;
     }
 
     return $written;

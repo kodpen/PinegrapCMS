@@ -434,6 +434,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_report_card_numbers();    // 11.0.445
 	upgrade_2026_11_0_ws_claude_key_before();   // 11.0.446
 	upgrade_2026_11_0_ws_profile_past();        // 11.0.447
+	upgrade_2026_11_0_booking_service_place();  // 11.0.449
 
 }
 
@@ -5403,7 +5404,8 @@ function upgrade_2026_11_0_bookings() {
 	// deposit: the amount asked in advance in minor units, 0 none;
 	// deposit_product_id: the product its order line names. own_hours: NULL
 	// while staff members take the service; otherwise nobody does and these are
-	// its weekly hours, in the shape of booking_staff.hours.
+	// its weekly hours, in the shape of booking_staff.hours. place: where its
+	// bookings take place, '' for the organization's address.
 	install_create_table('booking_services', "CREATE TABLE booking_services (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		name               VARCHAR(100) NOT NULL DEFAULT '',
@@ -5420,6 +5422,7 @@ function upgrade_2026_11_0_bookings() {
 		deposit            INT UNSIGNED NOT NULL DEFAULT 0,
 		deposit_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		own_hours          TEXT NULL,
+		place              VARCHAR(255) NOT NULL DEFAULT '',
 		PRIMARY KEY (id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -16149,5 +16152,26 @@ function upgrade_2026_11_0_ws_profile_past() {
 	}
 
 	install_note(lang('Workspace: an assistant can look in a person\'s earlier conversations when that person asks about something said before. Each person can turn it off in the Assistant column\'s menu.'));
+
+}
+
+// 11.0.449 - booking_services.place: where a service's bookings take place,
+// for a business with more than one address (pg_booking_place(),
+// includes/fn/booking_messages.php). Empty names the organization's address,
+// as every booking did before. The table's own step (11.0.157) creates it so;
+// this one is for a database that ran the earlier shape.
+function upgrade_2026_11_0_booking_service_place() {
+
+	if (!install_table_exists('booking_services')) {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'booking_services')));
+
+		return;
+
+	}
+
+	install_add_column('booking_services', 'place', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_note(lang('Bookings: a service can be given its own place in Settings, Bookings. Its bookings name it in the e-mails, on the booking page and in the calendar file; a service without one names the organization address, as before.'));
 
 }

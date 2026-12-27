@@ -8334,7 +8334,7 @@ function api_schema() {
 			'handler' => 'api_booking_services_list',
 			'returns' => array('list' => 'BookingService'),
 			'summary' => 'Bookable services and what they need',
-			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time.',
+			'description' => 'The services of the staff agenda, switched off ones included, each with its needs of rooms and devices: every need takes one of its resource_ids for each booking. A service without needs has an empty list. can_be_met false: no resource of the need is switched on, so the service has no free time. place is where its bookings take place, empty when they name the organization address.',
 			'details' => 'The Needs of a service in Site Settings, Bookings. names holds the names of resource_ids in the site\'s order.',
 			'params'  => array(
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
