@@ -455,7 +455,8 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
 
     if ($kind === 'answer') {
         $item = ws_assist_request_item($row);
-        $fields = ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = ws_contact_values_read($row, 'read_record', ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']));
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');

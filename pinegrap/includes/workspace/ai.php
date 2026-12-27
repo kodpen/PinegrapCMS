@@ -4410,11 +4410,10 @@ function ws_ai_propose_change($row, &$state, $args)
 
     // What the card writes, for the words of the answer. A new record that
     // still misses a field is told by what it was given.
+    $others = ws_change_told_to_others($row);
     $card = $checked['ok']
-        ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id)
-        : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']));
-
-    $card = ws_change_card_told_there($row, $card);
+        ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id, $others)
+        : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']), 0, $others);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
@@ -4555,7 +4554,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample']) + array(
+    ) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row)) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,

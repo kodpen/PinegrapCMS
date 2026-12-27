@@ -331,11 +331,12 @@ function ws_ai_request_tools($row)
  */
 function ws_ai_permission_tool_run($row, &$state, $name, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $asker = (ws_ai_permission_origin($row) !== '') ? ws_ai_viewer((int) $row['requested_by']) : null;
     $app = $asker ? ws_ai_app() : null;
 
     if (!$app) {
-        return ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+        return ws_ai_permission_stop($row, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)));
     }
 
     if ($name === 'propose_flow') {
@@ -358,7 +359,7 @@ function ws_ai_permission_tool_run($row, &$state, $name, $args)
         }
     }
 
-    $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $args));
+    $result = ws_ai_permission_stop($row, ws_contact_values_read($row, $name, ws_ai_tool_run($row, $state, $name, $args)));
 
     return ($name === 'search_records') ? ws_ai_permission_search_note($result, (array) $args, ws_ai_permission_waiting($reach['records'], (array) $app['scopes'])) : $result;
 }

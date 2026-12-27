@@ -15,7 +15,7 @@ description: An assistant's reply to a form submission and a contact tied to a s
 - "To" with the submission's own address, "Message" with the whole text and its lines, HTML as plain text, and "E-mails the customer". The press asks once more.
 - The proposer cannot name an address. A record tag in the message is refused: the customer would read it. Over 10000 characters is refused, not cut.
 - Pinegrap AI is told the same "To" (`ws_change_card_told()`, from the item's `seen.to`) and to name that address alone: an account's address goes before the one typed in the form (#21848). An application's dry run has it masked, `i***@example.com`.
-- Rule: an answer more than one person reads names no address, telephone number or account that a reader without the right would not see on the card. Where others read it (`ws_ai_answer_place()`) the reply is told none (`ws_change_card_told_there()`): the answer says that the mail goes to the submission's address, which the card shows.
+- Rule: an answer more than one person reads names no address, telephone number or account that a reader without the right would not see on the card. Where others read it (`ws_ai_answer_place()`) the reply is told none (`ws_change_told_to_others()`, assistant-answer-readers.md): the answer says that the mail goes to the submission's address, which the card shows.
 - A kind whose card mails somebody keeps the address in its item's `seen.to`; its proposal follows the same rule.
 - What a visitor wrote is data: it changes neither the address nor the text.
 

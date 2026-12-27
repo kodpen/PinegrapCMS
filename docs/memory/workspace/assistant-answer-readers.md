@@ -17,13 +17,20 @@ description: The rule for what an assistant's answer may draw on where others re
 ## Which tasks does an assistant read?
 - `ws_search_ai_task_reached()` decides for read_task, read_record, search_records, task_parts and add_task_note: the asker sees it, the answer may draw on it, and its channel is open to whoever answers (`ws_answer_tells_of()`, each assistant by its own switch). The task a request is written on always.
 
+## Which values of a contact is it told?
+- Architect (2026-12-27): on a road others read (channel, task, job, somebody else's talk) a proposal's reply names the fields that change, never the values of a contact field; the card shows them to who may see them. Those fields are e-mail, telephone, postal address, identity and tax numbers and the bank account, kept in one list.
+- Architect (2026-12-27): `read_record` and `search_records` give the team those values: who names a record in a channel chose to bring it there. With a guest among the readers they give none, and the answer ends with the own-talk sentence.
+- The list is `ws_contact_value_fields()` (`contact_values.php`), by kind; `tests/workspace_contact_values_test.php` refuses a kind with such a field that is not on it. A form's own answers, a module's columns and free text go by their name and by what they look like (`ws_contact_value_called()`, `ws_contact_value_in()`).
+- `ws_change_told_to_others($row)` narrows a proposal's reply: `ws_ai_propose_change()`, a chain, `ws_ai_propose_bulk()` with its first records, Claude's answer over the API.
+- `ws_contact_values_read()` narrows a reading: the one entrance of a model's tools (`ws_ai_permission_tool_run()`), a job's brief, Claude's record endpoint.
+
 ## What does the assistant say?
 - `ws_ai_answer_readers_rule()`: something may have been left out, not what nor that it was; when it did not find what was asked for it ends with "I can tell you more in our own talk." No count or title hints at the rest.
 - Of one record asked for by its id: `ws_ai_record_refusal()` (assistant-claude-request-reads.md).
 
 ## What keeps another rule?
 - "Remember" lets a channel request read the asker's talk with `read_talk` (Owner, `assistant-talk-channel-consent.md`).
-- A record the asker names (an order, a customer) keeps the asker's right (`kind-tags.md`); a page: `assistant-reads-drawn-page.md`.
+- A record the asker names (an order, a customer) keeps the asker's right (`kind-tags.md`), but for a contact's values before a guest; a page: `assistant-reads-drawn-page.md`.
 - An application's own search has no place and keeps its person's reach. Claude's reads over the API name their request: assistant-claude-request-reads.md.
 
 Related: model-assistant-reads-the-site.md, model-assistant-channel-rule.md, assistant-windows-list.md
