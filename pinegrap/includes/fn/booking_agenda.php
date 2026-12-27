@@ -469,7 +469,8 @@ function pg_booking_agenda_source_label($source)
  * stay out of the trail (only the notes' length shows a change), so a
  * person's erasure need not reach the trail for a booking.
  *
- * @param array $row a bookings row
+ * @param array $row a bookings row; with resources, the names of the rooms
+ *                   and devices it took (pg_booking_agenda_row()), those too
  * @return array
  */
 function pg_booking_agenda_audit_fields($row)
@@ -488,7 +489,7 @@ function pg_booking_agenda_audit_fields($row)
         'status'       => (string) $row['status'],
         'source'       => (string) $row['source'],
         'notes_length' => function_exists('mb_strlen') ? mb_strlen($notes, 'UTF-8') : strlen($notes),
-    );
+    ) + (((string) ($row['resources'] ?? '') !== '') ? array('resources' => (string) $row['resources']) : array());
 }
 
 /**
@@ -775,9 +776,11 @@ function pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way)
  *                           for those no staff member takes
  * @param string[] $statuses
  * @param bool     $under_way
+ * @param int|null $resource_id the room or device they took, 0 for any; the
+ *                              rows then have took_resources (null: not read)
  * @return array
  */
-function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way = false)
+function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way = false, $resource_id = null)
 {
     $statuses = array_values(array_intersect((array) $statuses, pg_booking_statuses()));
 
@@ -786,11 +789,17 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way =
     }
 
     $where = pg_booking_agenda_rows_where($start, $end, $staff_id, $under_way);
+
+    if ($resource_id !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+        $where['sql'] .= ((int) $resource_id > 0) ? ' AND ' . pg_booking_took_one_sql($resource_id) : '';
+    }
+
     $result = db_q(
         "SELECT bookings.id, bookings.service_id, bookings.staff_id, bookings.name, bookings.email, bookings.phone,
             bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until, bookings.source,"
             . (pg_booking_deposit_ready() ? ' bookings.order_id, bookings.paid_at,' : '') . "
-            booking_services.name AS service_name
+            booking_services.name AS service_name" . (($resource_id !== null) ? pg_booking_row_took_sql() : '') . "
         FROM bookings
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         WHERE " . $where['sql'] . "
@@ -1237,9 +1246,12 @@ function pg_booking_agenda_status_sets($from, $to)
  * @param string $status   the status it moves to (or keeps)
  * @param array  $customer pg_booking_customer()'s answer
  * @param int    $now
+ * @param array  $rooms    another room or device chosen for a need, need group
+ *                         => id; written with the rest or not at all, and only
+ *                         while the booking is as it was read
  * @return bool false when the query failed or the row was changed meanwhile
  */
-function pg_booking_agenda_status_write($booking, $status, $customer, $now)
+function pg_booking_agenda_status_write($booking, $status, $customer, $now, $rooms = array())
 {
     $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
     $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
@@ -1266,7 +1278,12 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
         return (($answer === 'ok') && (mysqli_affected_rows(db::$con) !== 1)) ? 'changed' : $answer;
     };
 
-    if (((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at'])) {
+    if ($rooms) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
+        $answer = pg_booking_resource_own_write($booking['id'], $now, false, function ($lane = '') use ($write, $booking) {
+            return $write(' AND updated_at = ' . (int) $booking['updated_at'], $lane);
+        }, $rooms);
+    } elseif (((string) $status === 'confirmed') && ((string) $booking['status'] === 'requested') && !isset($booking['slot_at'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
         $answer = pg_booking_row_write($booking['id'], $write, function ($write) use ($booking, $now) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');

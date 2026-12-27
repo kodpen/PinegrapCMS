@@ -371,7 +371,7 @@ function test_booking_agenda_edit_loads_any_non_zero_id()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
 
-	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = db_item("SELECT * FROM bookings', $source, 'a negative id is looked up too');
+	pg_assert_contains('if ($booking_id !== 0) {' . "\n" . '    $booking = pg_booking_agenda_with_rooms(db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings', $source, 'a negative id is looked up too');
 	pg_assert_false(strpos($source, '$booking_id > 0') !== false, 'no branch reads only the ids above zero');
 }
 
@@ -764,6 +764,6 @@ function test_booking_agenda_rows_under_way_sql()
 	pg_assert_same(array(1000000 - 172800, 1086400, 1000000, 1000000), $running['params'], 'bounded below, so the index on start_at serves it');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_bookings.php');
-	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, true)'), 'the day and week views');
-	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses)'), 'the month\'s list names a booking once');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, true, $bookings_resource_id)'), 'the day and week views');
+	pg_assert_same(1, substr_count($screen, '$bookings_staff_id, $bookings_statuses, false, $bookings_resource_id)'), 'the month\'s list names a booking once');
 }

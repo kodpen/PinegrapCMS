@@ -5,7 +5,7 @@ module: booking_agenda
 ---
 
 ## What do the screens show?
-- `view_bookings.php`: `?view=day|week|list` (week by default), `?date=` (else today), `?staff=<booking_staff id>` (-1: no staff member), `?status[]=` chips. `pg_booking_agenda_period()` (pure): wall-clock days of the site zone, real start/end (a week over a clock change: 7 days ± 1 h), ‹ › dates: a day, the week from `pg_list_period_week_first_day()`, or the date's month for the list.
+- `view_bookings.php`: `?view=day|week|list` (week by default), `?date=` (else today), `?staff=<booking_staff id>` (-1: no staff member), `?resource=<id>` ([[booking-agenda-rooms]]), `?status[]=` chips. `pg_booking_agenda_period()` (pure): wall-clock days of the site zone, real start/end (a week over a clock change: 7 days ± 1 h), ‹ › dates: a day, the week from `pg_list_period_week_first_day()`, or the date's month for the list.
 - Day and week draw a card per day, bookings from `pg_booking_agenda_rows()` laid out by `pg_booking_agenda_by_day()` on every day they touch (`booking-past-midnight.md`). The list view: the month's rows printed on the list table driver (`view_bookings`, browser mode). `.pg-bookings-week` columns may shrink (backend.src.css).
 - Default chips: requested, confirmed, no-show, done; cancelled and held only when chosen (`pg_booking_agenda_status_filter()`).
 - Menu: Calendars › Bookings, once a `booking_services` row exists and the viewer's scope is not false. Role 3 without calendar access: the Calendars row links to Bookings.
@@ -25,7 +25,7 @@ module: booking_agenda
 - Other changes are one UPDATE `WHERE id AND status = <status read>` (`pg_booking_agenda_status_write()`, shared with the API); false: "changed meanwhile". A cancel writes `slot_at = NULL` in the same UPDATE and appends "Cancelled: <reason>" to the notes (`pg_booking_cancel_notes()`): there is no reason column.
 
 ## What goes into the audit trail?
-- `pg_audit()` type `booking`, actions create / update / cancel, label `#id`, fields from `pg_booking_agenda_audit_fields()`: service, staff, start, end, status, source and `notes_length`. Name, e-mail, phone and notes stay out (erasure). `audit_view.php` links the type to `edit_booking.php?id=`.
+- `pg_audit()` type `booking`, actions create / update / cancel, label `#id`, fields from `pg_booking_agenda_audit_fields()`: service, staff, start, end, status, source, `notes_length` and, where there are any, `resources`. Name, e-mail, phone and notes stay out (erasure). `audit_view.php` links the type to `edit_booking.php?id=`.
 
 ## How does the panel search find a booking?
 - `includes/panel/search.php`: type `booking`, by name, service, e-mail, phone or number, the viewer's scope applied, holds left out (`workspace/workspace-record-kind-search.md`), sub line = time and e-mail.

@@ -1,19 +1,19 @@
 ---
 name: booking-agenda-rooms
 description: Rooms and devices on the staff's booking screens: the agenda's cards, the filter "Room or device", what is marked, New booking's line on what it takes, the selects of Edit Booking, what a move says
-module: booking_agenda
+module: booking_agenda_rooms
 ---
 
 ## Where does the agenda name a room or device?
-- A line of its own under the customer and the service on a card (day and week), a column "Room or device" in the list view, only on a site with a room or device. A long name is cut with the whole text in its `title`; the booking itself shows it whole.
+- A line of its own under the customer and the service on a card (day and week), a column "Room or device" in the list view (on a phone under the service, whose card shows the first columns only), only on a site with a room or device. A long name is cut with the whole text in its `title`; the booking itself shows it whole.
 - `pg_booking_agenda_rows()` with `$resource_id` set (0: every one) reads `took_resources` with the rows and `pg_booking_agenda_rows_rooms()` the names in one query for all of them. Without it (dashboard, a site with no room) the query is the one of before, to the letter.
 
 ## What does the filter "Room or device" hold?
-- `?resource=<id>`, kept by the arrows, the chips and the views (`pg_booking_agenda_rooms()`). A switched-off one is listed, marked "(switched off)", while a booking of the shown days and chips has it or it is the one chosen.
+- `?resource=<id>`, kept by the arrows, the chips and the views (`pg_booking_agenda_rooms()`). A switched-off one is listed, marked "(switched off)", while a booking of the shown days and status chips has it or it is the one chosen.
 - A viewer who sees only their own bookings gets the ones their own bookings took; another id in the address is no filter, so it tells nothing of a colleague's booking. With none there is no select.
 
 ## Which bookings are marked?
-- A requested, confirmed or held one that has not ended and has a room or device switched off or out of use at that time (`pg_booking_agenda_room_faults()`): "Room 1 is switched off", "Room 1 is out of use then". A finished one needs nobody to act and is not marked.
+- A requested, confirmed or held one that has not ended and has a room or device switched off or out of use at that time (`pg_booking_agenda_room_faults()`): "Room 1 is switched off", "Room 1 is out of use at this time". A finished one needs nobody to act and is not marked.
 
 ## What does New booking say?
 - The free times are the engine's (`pg_booking_agenda_service_on()` reads the needs once for the times and for the names). What will be taken: one line under Time when it is the same at every start, else after each time in the select.
@@ -30,6 +30,9 @@ module: booking_agenda
 
 ## What goes into the audit trail?
 - The field `resources`: the names before and after, only where there are any.
+
+## What does it cost?
+- A site without a room: the agenda asks one query more (the empty list), Edit Booking and New booking none, and the HTML is the one of before to the byte. With rooms the agenda asks 48 queries for 8 bookings and for 48 (45 before) (confirmed 1, 2026-12-27).
 
 ## Who does not name the room?
 - The staff's bell line and the staff member's own calendar (Workspace, Google, Outlook) name the service and the customer only.

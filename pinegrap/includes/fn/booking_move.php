@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
 
 /**
  * Whether a booking may still be moved (pure): requested or confirmed, not
@@ -315,6 +316,7 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
     $answer = pg_booking_move_refusal($booking, $service, $targets, $choice, $starts, $now);
 
     if ($answer === '') {
+        $booking = pg_booking_agenda_with_rooms($booking);
         $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
     }
 
@@ -324,7 +326,7 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
 
     $id = (int) $booking['id'];
 
-    pg_booking_agenda_audit('update', $id, $booking, (array) db_item("SELECT * FROM bookings WHERE id = '" . $id . "'"));
+    pg_booking_agenda_audit('update', $id, $booking, pg_booking_agenda_with_rooms((array) db_item("SELECT *" . pg_booking_row_took_sql() . " FROM bookings WHERE id = '" . $id . "'")));
     log_activity(pg_log_lang(array('string' => 'booking #{var:1} was moved', 'vars' => array($id))), (string) $by);
     pg_booking_changed($id, 'rescheduled', (bool) $tell, $booking);
 
@@ -357,7 +359,8 @@ function pg_booking_move_url($id, $choice = array())
  *                    booking now), present, scoped, targets, target (null for none), day,
  *                    starts (null while no member is chosen), minutes (the service's length),
  *                    start (the time picked before), tell, token (the form
- *                    token's field)
+ *                    token's field), rooms (the names of what the booking has
+ *                    taken), takes (pg_booking_agenda_takes())
  * @return string
  */
 function pg_booking_move_step_html($view)
@@ -372,7 +375,8 @@ function pg_booking_move_step_html($view)
                     <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-calendar-check"></span></span>
                     <div class="flex-grow-1 min-w-0">
                         <strong class="pg-list-row-title d-block text-wrap text-break">' . h(implode(' · ', array_filter(array($view['service'], $view['customer']), 'strlen'))) . '</strong>
-                        <div class="pg-text-meta text-break">' . h(lang(array('string' => 'Now: {var:1}, {var:2}', 'vars' => array($view['time'], $view['staff'])))) . '</div>
+                        <div class="pg-text-meta text-break">' . h(lang(array('string' => 'Now: {var:1}, {var:2}', 'vars' => array($view['time'], $view['staff'])))) . '</div>' . ((($view['rooms'] ?? '') !== '') ? '
+                        <div class="pg-text-meta text-break">' . h(lang('Room or device') . ': ' . $view['rooms']) . '</div>' : '') . '
                     </div>
                 </div>
             </div>';
@@ -434,7 +438,7 @@ function pg_booking_move_step_html($view)
     } else {
         $items = '';
 
-        foreach (pg_booking_agenda_slot_labels($view['starts'], $view['minutes']) as $start => $label) {
+        foreach (pg_booking_agenda_takes_labels(pg_booking_agenda_slot_labels($view['starts'], $view['minutes']), $view['takes'] ?? array(), $view['rooms'] ?? '') as $start => $label) {
             $items .= '<label class="pg-seg-item"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
                 . h($label) . '</label>';
         }
