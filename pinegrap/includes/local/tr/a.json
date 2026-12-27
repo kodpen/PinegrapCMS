@@ -8345,6 +8345,7 @@
     "An order is invoiced once it is complete.": "Sipariş tamamlandığında faturalanır.",
     "An order is packed": "Bir sipariş paketlenir",
     "An order is packed short": "Bir sipariş eksik paketlendi",
+    "An order is put on a customer's account on the website only.": "Bir sipariş müşterinin hesabına yalnızca web sitesinde yazılır.",
     "An order is shipped": "Sipariş kargoya verildi",
     "An order is still not paid": "Bir sipariş hâlâ ödenmedi",
     "An order is using a gift card of these lines right now. Nothing was refunded. Try again in a moment.": "Bu satırlardaki bir hediye kartı şu anda bir siparişte kullanılıyor. Hiçbir şey iade edilmedi. Birazdan yeniden deneyin.",

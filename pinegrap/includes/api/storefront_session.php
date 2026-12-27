@@ -524,7 +524,7 @@ function api_storefront_key_shopper() {
 
 	require_once(dirname(__FILE__) . '/storefront_cart.php');
 
-	$order = api_storefront_cart_of_token();
+	$order = api_storefront_cart_of_token(!empty($route['orders_cart']));
 
 	if ($order !== null) {
 
