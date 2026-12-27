@@ -198,7 +198,7 @@ function test_workspace_agent_door_guide_route()
 {
 	$routes = ws_agent_door_api_routes();
 
-	pg_assert_same(1, count($routes), 'one route');
+	pg_assert_same(2, count($routes), 'the guide and setting the door');
 	pg_assert_same('workspace.agent_door.get', $routes[0]['id'], 'id');
 	pg_assert_same('GET', $routes[0]['method'], 'method');
 	pg_assert_same('/workspace/agent-door', $routes[0]['path'], 'path');

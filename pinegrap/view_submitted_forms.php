@@ -151,7 +151,7 @@ foreach ($_REQUEST as $key => $value) {
     }
 
     // The Summary tab and its cards are states of the address, not filters.
-    if (($key === 'view') || ($key === 'summary') || ($key === 'list_tab')) {
+    if (($key === 'view') || ($key === 'summary') || ($key === 'count') || ($key === 'list_tab')) {
         continue;
     }
 
@@ -234,7 +234,7 @@ if (($_GET['summary'] ?? '') === 'cards') {
 
     echo ($summary_filter['left_out'] ? '<p class="pg-text-meta mb-2">' . h(lang('Records of cancelled orders and given back tickets are not counted.')) . '</p>' : '')
         . pg_form_summary_cards_html(
-        pg_form_summary($user, $summary_page_ids, array('filter' => $summary_filter)),
+        pg_form_summary($user, $summary_page_ids, array('filter' => $summary_filter, 'sums' => pg_form_summary_sums($_GET['count'] ?? ''))),
         pg_list_period_heading($summary_state),
         'view_submitted_forms.php',
         pg_form_summary_incomplete_only($summary_state)
@@ -244,7 +244,14 @@ if (($_GET['summary'] ?? '') === 'cards') {
 
 // What every link of the toolbar carries on the Summary tab, so a filter
 // or a period changed there keeps it open.
-$summary_query = ($summary_view ? '&view=summary' : '') . '&list_tab=' . urlencode($list_tab);
+$summary_count = '';
+
+if ($summary_view) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_summary.php');
+    $summary_count = pg_form_summary_sums_text(pg_form_summary_sums($_GET['count'] ?? ''));
+}
+
+$summary_query = ($summary_view ? '&view=summary' : '') . (($summary_count !== '') ? '&count=' . $summary_count : '') . '&list_tab=' . urlencode($list_tab);
 
 // find the oldest date type timestamp (this will be used later in a couple of places)
 $query = "SELECT MIN($date_type_column) FROM forms";
@@ -796,7 +803,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . pg_advanced_filters_head('view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . h($summary_query), $output_advanced_filters_label, 0) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_submitted_forms.php" method="get">
                     ' . pg_list_tab_field($list_tab) . '
-                    ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
+                    ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' . (($summary_count !== '') ? '<input type="hidden" name="count" value="' . h($summary_count) . '">' : '') : '') . '
                     <div class="advanced-filter-scroll"><div class="row">
                         <div class="col-12"><h5 class="fg-success fw-bold mt-7 mb-3">' . lang('General') . '</h5></div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
@@ -1089,7 +1096,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                         '<form id="advanced_filters_form" action="view_submitted_forms.php" method="get" class="search_form disable_shortcut">
                             <input type="hidden" name="filter" value="' . h($filter) . '">
                             ' . pg_list_tab_field($list_tab) . '
-                            ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' : '') . '
+                            ' . ($summary_view ? '<input type="hidden" name="view" value="summary">' . (($summary_count !== '') ? '<input type="hidden" name="count" value="' . h($summary_count) . '">' : '') : '') . '
                             <div class="input-group input-group-sm w-auto">
                                 ' . $output_custom_form_selection . '
                             </div>
@@ -1107,13 +1114,13 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                         'week'  => array($decrease_week, $current_week, $increase_week),
                         'month' => array($decrease_month, $current_month, $increase_month),
                         'year'  => array($decrease_year, $current_year, $increase_year),
-                    ), $output_date_range_time, '', ($summary_view ? array('view' => 'summary') : array()) + array('list_tab' => $list_tab)),
+                    ), $output_date_range_time, '', ($summary_view ? array('view' => 'summary') : array()) + (($summary_count !== '') ? array('count' => $summary_count) : array()) + array('list_tab' => $list_tab)),
                 ), array('class' => 'navigation')) . '
                 ' . $output_advanced_filters . '
                 ' . (($output_link_filters !== '') ? '<div class="d-flex flex-wrap gap-2 mb-4">' . $output_link_filters . '</div>' : '') . '
                 ' . ($summary_page_ids ? pg_submitted_form_list_view_tabs($summary_view, $list_tab) : '') . '
                 ' . ($summary_view ? '
-                <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards&amp;list_tab=' . h(urlencode($list_tab)) . '" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
+                <section class="pg-form-summary" data-pg-form-summary="view_submitted_forms.php?summary=cards&amp;list_tab=' . h(urlencode($list_tab)) . (($summary_count !== '') ? '&amp;count=' . h($summary_count) : '') . '" data-pg-summary-counts="' . h($summary_count) . '" aria-busy="true" aria-label="' . h(lang('Summary')) . '">
                     <p class="pg-text-meta"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>' . h(lang('Loading...')) . '</p>
                 </section>
                 <script>
@@ -1128,9 +1135,32 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
                         fetch(box.getAttribute(\'data-pg-form-summary\'), { credentials: \'same-origin\', headers: { \'X-Requested-With\': \'XMLHttpRequest\' } })
                             .then(function (response) { if (!response.ok) { throw new Error(String(response.status)); } return response.text(); })
-                            .then(function (html) { box.innerHTML = html; })
+                            .then(function (html) {
+                                box.innerHTML = html;
+                                // Back on the card whose count was just picked.
+                                var picked = /^#pg_form_summary_count_[0-9]+$/.test(window.location.hash) ? document.getElementById(window.location.hash.slice(1)) : null;
+                                if (picked) { picked.scrollIntoView({ block: \'center\' }); picked.focus({ preventScroll: true }); }
+                            })
                             .catch(function () { box.innerHTML = \'<p class="pg-text-meta fg-danger">' . h(lang('The summary could not be loaded. Please reload the page.')) . '</p>\'; })
                             .then(function () { box.removeAttribute(\'aria-busy\'); });
+
+                        // What a choice is counted by is a state of the address: the
+                        // toolbar\'s links carry it on.
+                        box.addEventListener(\'change\', function (event) {
+                            var select = event.target.closest(\'[data-pg-summary-count]\');
+                            if (!select) { return; }
+                            var choice = select.getAttribute(\'data-pg-summary-count\');
+                            var counts = box.getAttribute(\'data-pg-summary-counts\').split(\',\').filter(function (pair) {
+                                return pair !== \'\' && pair.split(\'-\')[0] !== choice;
+                            });
+                            if (select.value !== \'\') { counts.push(choice + \'-\' + select.value); }
+                            var address = new URL(\'view_submitted_forms.php?view=summary\', window.location.href);
+                            var tab = new URLSearchParams(window.location.search).get(\'list_tab\') || ' . json_encode((string) $list_tab, JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                            if (tab) { address.searchParams.set(\'list_tab\', tab); }
+                            if (counts.length) { address.searchParams.set(\'count\', counts.join(\',\')); }
+                            address.hash = select.id;
+                            window.location.assign(address.href);
+                        });
                     }());
                 </script>' : '
                 <form name="form" action="delete_submitted_forms.php" method="post" class="disable_shortcut">

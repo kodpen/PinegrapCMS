@@ -1369,6 +1369,12 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
         if (pg_schema_has('order_returns', 'status') && function_exists('pg_return_open_statuses')) {
             $facts['open_return'] = (int) db_value("SELECT COUNT(*) FROM order_returns WHERE " . _pg_privacy_export_in('order_id', $scope['order_ids']) . " AND " . _pg_privacy_export_in('status', pg_return_open_statuses()));
         }
+
+        // A statement of withdrawal nobody answered yet holds its order too.
+        if (pg_schema_has('order_withdrawals', 'status')) {
+            $facts['open_return'] = (int) ($facts['open_return'] ?? 0)
+                + (int) db_value("SELECT COUNT(*) FROM order_withdrawals WHERE (status = 'received') AND " . _pg_privacy_export_in('order_id', $scope['order_ids']));
+        }
     }
 
     $cards = _pg_privacy_export_any(array(

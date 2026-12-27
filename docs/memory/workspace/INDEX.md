@@ -98,6 +98,7 @@
 - agent-role.md: An agent's role from a fixed list (ws_agents.role, step 11.0.195, #9302): the list in code, an unknown key as no role, form, Agents card, member list, API; report columns for AP2 [decision: decisions-made-workspace-22.md]
 - agent-route-words.md: The words an application agent reads on its own routes: the brief's tool line, the answer route's 403, no-channel 422 and unheard-answer 422 and its description, a paused agent's 403 (CA6, #9768)
 - agent-sessions.md: The asker's own Claude session over OAuth: @Claude waits 2 min for the asker's online connection, then the routine; claimed_device_id; via_client_id in the depth brake
+- agent-sets-own-door.md: POST /workspace/agent-door: an agent sets its own door with its own key after an answered trial knock; closed until the security test; every knock goes only to a public address [decision: here]
 - agent-shown.md: How a registry agent shows (A4b2): the line under its waking message ("saw it · no answer needed", #8919), its tag and @ picker entry, kept off tasks, its own edits, two applications' lines kept apart [decision: decisions-made-workspace-19.md, decisions-made-workspace-21.md]
 - agent-start-text.md: The start text of an application agent: the short bootstrap it holds, the token first, both ways to wait, the screens that copy it, the Agents card's box and its Copy field
 - agent-state-marks.md: An agent's state dot and role badge in a channel message and in the @ menu (PF4, PF5): the one .ws-agent-dot colour and shape map, the violet role pill, the 90% usage mark beside its name [decision: here]
@@ -150,6 +151,7 @@
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
 - assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-answer-inner.md: What is taken out of an assistant's answer before it is read (AT5): a card's id (c33), a bare record id, a half sentence taken back, a UTC time; what stays; where the filter runs
+- assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725) [decision: here]
 - assistant-asking-cards.md: The one builder of every card on which an assistant asks for a yes (pgAssistantAsk.card): the order of its parts, the button words and ranks, the decided line with its arrow, how a new card kind joins
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
@@ -161,6 +163,7 @@
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
 - assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; how a step is drawn on the older cards, and the result line
+- assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
 - assistant-chains-census-bookings.md: Census of assistant chains, bookings and site events: confirm, move, cancel, the mail, the calendar, the deposit's refund; the functions, their refusals and what the kinds lack
 - assistant-chains-census-content.md: Census of assistant chains, a post or a page: draft, picture, translation, publish time, short link; what the kinds do, what they lack, and why a new record cannot be named in most fields
@@ -187,6 +190,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
 - assistant-job-questions.md: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+- assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
@@ -639,6 +643,7 @@
 - mail-unheld-told.md: A customer's e-mail, SMS or WhatsApp message in a conversation nobody holds tells the people of the box: inbox kind mail_unheld, who, how often a device wakes, what tells nobody, when the line is read [decision: here]
 - mail-workspace-off.md: Incoming e-mail with the Workspace off (MA10c): the gate ws_mail_on(), who asks it (tab, actions, jobs, frame, API, bell), a new box kept in the mailbox itself, the test [decision: decisions-made-workspace-22.md]
 - meeting-start-to-end-hunt.md: Bug hunt of a meeting from its invitation to what follows it (2026-12-23, #18933): moved and late notices, the drawers' last day, /meeting's people, the note's action items; read clean, left
+- memory-screen.md: The Memory screen: its tabs General, This channel and Mine, who has which, reading without writing, who wrote a row last, the mark New, two people correcting one record, its speed
 - message-delete-trace-guest.md: The Workspace guest page draws "This message was deleted." as the panel does (#14702): which deleted rows it reads, the bare line, what it never carries [decision: here]
 - message-delete-trace.md: A message deleted for everyone leaves "This message was deleted." only when somebody else wrote after it (DT1): who counts, ws_delete_trace_from, trace, the dialog [decision: decisions-made-workspace-66.md]
 - message-edit-delete-pin-hunt.md: Bug hunt of a Workspace message's edit, delete and the channel's pinned message (pins.php, messages.php, the panel actions, the API): the six faults fixed in PR #15344 and what read clean
@@ -656,7 +661,7 @@
 - model-assistant-canvases.md: A model assistant on the open Artifact Canvas, in the Studio, on the dashboard's Assistant card and on the card that starts a flow: what it is given there, what it is refused
 - model-assistant-channel-rule.md: Where a model assistant is asked (its own ws_channel_agents row; a channel closed to Pinegrap AI on purpose keeps it out too) and how the shared loop's failure sentences name it (PR #8413) [decision: decisions-made-workspace-9.md]
 - model-assistant-pictures.md: Pictures and PDFs sent to a model assistant: the form each provider takes, when a picture is shown, what is said in place of one not taken, what the providers' pages say
-- model-assistant-reads-the-site.md: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site, and why another channel's words stay narrower (#21631)
+- model-assistant-reads-the-site.md: The two channel questions of the reading tools (ws_ai_loop_channel_allowed(), ws_ai_loop_channel_told()): where a model assistant reads the site and what it tells of another channel (#21631)
 - model-assistant-site-log.md: The Site Log line of a model assistant's answer: "@handle answered a request in #channel (its name)" through ws_ai_log_answered() and ws_ai_log_line(); Pinegrap AI's own lines unchanged (#8454)
 - model-assistant-test.md: The ability and security test of a model assistant: its jobs on a made-up site, how code judges them, how a run is kept and guarded, where the result is stored, how a job is added
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
@@ -776,7 +781,7 @@
 - share-links-item-menu.md: Share links on the screen (SL3): the item's mark, Share by link… / Stop sharing in its menu, the dialog that shows the address once, the conversation's system line
 - share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check [decision: here]
 - share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown [decision: here]
-- share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes [decision: decisions-made-product-318.md, decisions-made-workspace-49.md, decisions-made-workspace-62.md]
+- share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes [decision: decisions-made-product-318.md, decisions-made-product-408.md, decisions-made-workspace-49.md, decisions-made-workspace-62.md]
 - shift-hand-over-decisions.md: Shift hand-over in the Workspace: who is told a task was taken over (bell only), a plan from 22:00 to 06:00 ends the next day, what the overview counts of a cleared channel [decision: here]
 - shift-hand-over-hunt.md: Bug hunt of a team that works in shifts and hands its day over in the Workspace (2026-12-24): midnight, quiet hours, what stays open for the next shift; what was fixed, what read clean, what was left
 - side-stripe-hunt.md: Screen hunt of the Workspace without the coloured left bar (2026-12-11): high task badge colour, status button word on a phone, notes unread dot, pinned line read aloud
@@ -1007,6 +1012,7 @@
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
 - workspace-change-field-labels.md: Which words name a field of a proposed change: the edit screen's label, one list for card, decision, assistant and its proposal's answer; a product's refused short_description
 - workspace-change-form-complete.md: An assistant's or application's change (kind form) that completes a submitted form: a person applies it, the screen's own function, an empty required field, what its card names, no Undo
+- workspace-change-form-reply.md: An assistant's reply to a form submission and a contact tied to a stored one (form kind, actions reply and contact): checks, card, chain, two contacts on one address, a failed mail
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary [decision: decisions-made-product-366.md, decisions-made-product-375.md]
@@ -1015,6 +1021,7 @@
 - workspace-change-proposals.md: Record changes an application proposes as cards (proposals.php, api_proposals.php): routes, agents oauth:/app:, checks, role-3 contacts, the hourly limit and its lock, who applies, what is written
 - workspace-change-public-side.md: What a reader who may not open a record is told of a change on it when every visitor reads the record: a product on sale (name, price), an event on a public calendar [decision: here]
 - workspace-change-readers.md: Who reads a change card's values, also of a bulk change and of a job's rows: the kind's right and the gate of its record, by the function the decision asks; a kind with neither is closed
+- workspace-change-record-title.md: A proposed change's card names a submission by its title and its form, its answers by their labels, an attribute by its title and a stored word by its screen's: ws_change_card_name()
 - workspace-change-scopes.md: With which scope an application (key or connection) is given the name of a record in a proposed change: ws_change_named_kinds(), own kind hidden, others by kind and number, decision and undo
 - workspace-change-text-limits.md: Workspace change catalogue text limits must fit their columns (non-strict cuts in silence): the six once over, the channel summary kept, longer values, line breaks in one-line drawer fields, the test
 - workspace-channel-bar.md: The channel bar: tabs left, chips right (Shared outside, catch-up, pin, Waiting for you), one panel behind them; which chips, the phone's three, where each old row's action is [decision: here]
@@ -1462,8 +1469,8 @@
 - workspace-mcp-servers-hunt.md: Bug hunt of Workspace MCP servers (mcp.php, 2026-12-05): card beside an agent server, conversation after a person's read, credential kept for another host; what read clean
 - workspace-mcp-settings-dialog.md: The MCP servers card in Site Settings (Assistants and agents) and on Workspace Settings: drawers, ws_mcp field and button names, the relay, the sign-in handed over as pg_settings_go()
 - workspace-meeting-link-screen.md: The Workspace screen My meeting link (PR #10147): who sees it, link with Copy and QR, one short address, the meeting address, services with a deposit one marked
-- workspace-memory-form-drawer.md: The Memory tab's New entry / Edit form as a form drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start [decision: here]
-- workspace-memory-tab.md: The Memory tab (GM3a, MS3): the general and the channel's part as rows under folding project headings, the search box, a row's columns, Move, the form drawer, ws_memory_list's answer [decision: decisions-made-workspace-39.md]
+- workspace-memory-form-drawer.md: The Memory screen's record drawer beside the list (MF1): head, fields, foot, refusals, the ask before closing, the saved row lit, /memory, mount()'s start [decision: here]
+- workspace-memory-tab.md: The rows of the Memory screen (GM3a, MS3): folding project headings, the search box, a row's columns, Move, ws_memory_list's answer [decision: decisions-made-workspace-39.md]
 - workspace-mention-picker.md: The @ and # lists of Workspace writing boxes (drawPicker()): which boxes use them, where a list opens (pickerPlace() at the caret, fitPicker() over the composer)
 - workspace-menu-branch.md: Workspace list: followed discussions as a branch under their channel, its fold "Hide discussions" / "Show discussions", "{n} more discussions", Unread, keys, touch; no "My discussions" [decision: decisions-made-workspace-80.md]
 - workspace-menu-chats.md: The Workspace list's "Chats" (people, assistants, AI Chat), its fold key and shut sum, the Unread count, "Site visitors" only with a talk, the empty group's line, Channels "+" [decision: decisions-made-workspace-80.md]

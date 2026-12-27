@@ -47,7 +47,8 @@ define('PG_PRIVACY_IMPORT_WAIT_KEEP', 604800);
  *        'exact' the text has to be the name and nothing else.
  * skip:  the ids the erasure replaces by itself, or that are about them.
  * also:  the person's addresses and user names, looked for in the texts and,
- *        whole, in the column user names. A row the erasure cleans is read
+ *        whole, in the column user names; numbers, where given, however
+ *        they are written. A row the erasure cleans is read
  *        for them as it will stand.
  * piece: the rows one read brings, where a row is a whole file.
  * goes:  the column of the row's time and how long it is kept by itself; a
@@ -55,6 +56,8 @@ define('PG_PRIVACY_IMPORT_WAIT_KEEP', 604800);
  * said:  what is said of that day instead of the common sentence.
  * by:    what the software does with them and what is left to do by hand.
  * ref:   the id the link opens; none for a list that opens no record.
+ * people: the ref is a person: they are named, counted by themselves, and
+ *        nothing is said of the records.
  * url:   its screen, the id at the end. area: who may open it.
  *
  * @param array $scope  see pg_privacy_erase_scope(), pg_privacy_copied_scope()
@@ -204,6 +207,16 @@ function pg_privacy_names_left_also(array $also, array $texts)
     ), 'strlen');
     $where = array();
 
+    if (!empty($also['numbers'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+        $number = pg_privacy_number_text_pattern($also['numbers']);
+        $patterns = array_merge($patterns, array_filter(array($number['pattern']), 'strlen'));
+
+        foreach (($number['sql'] !== '') ? $texts : array() as $column) {
+            $where[] = $column . " REGEXP '" . e($number['sql']) . "'";
+        }
+    }
+
     foreach (array_merge($also['emails'], $users) as $value) {
         foreach ($texts as $column) {
             $where[] = $column . " LIKE '%" . e($value) . "%'";
@@ -309,6 +322,7 @@ function pg_privacy_names_left(array $scope)
 
         if ($found['rows'] > 0) {
             $found['ids'] = array_values(array_filter($found['ids']));
+            $found['rows'] = empty($spec['people']) ? $found['rows'] : count($found['ids']);
             $left[$kind] = $found;
         }
     }
@@ -348,13 +362,18 @@ function pg_privacy_name_stands(array $texts, $pattern, $exact = false)
 
 /**
  * The list for the erasure's line in the audit trail: the kinds, how many
- * and which records. Numbers only, never the name. Pure.
+ * and which records. Numbers only, never the name; of people's own memory
+ * only how many people. Pure.
  *
  * @param array $left  pg_privacy_names_left()
  * @return array
  */
 function pg_privacy_names_left_entry(array $left)
 {
+    if (isset($left['ws_own_memory'])) {
+        $left['ws_own_memory']['ids'] = array();
+    }
+
     return array_map(function ($found) {
         return array('rows' => (int) $found['rows']) + (isset($found['goes']) ? array('goes' => date('Y-m-d', $found['goes'])) : array()) + ($found['ids'] ? array('ids' => implode(',', array_slice($found['ids'], 0, PG_PRIVACY_NAMES_LEFT_LINKS))) : array());
     }, $left);
@@ -393,6 +412,8 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
 
         if (!pg_privacy_names_left_opens($spec['area'], $role)) {
             $links[] = h(lang('You cannot open these records.'));
+        } elseif (!empty($spec['people'])) {
+            $links[] = h(implode(', ', pg_privacy_own_memory_people($found['ids'])) . '.');
         } elseif (!isset($spec['ref'])) {
             $links[] = '<a href="' . h($spec['url']) . '">' . h(lang('Open the list')) . '</a>';
         } else {
@@ -426,6 +447,10 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
         $said[] = $done
             ? lang('The erasure is not finished until you have looked at these records: the name is still in them, or may be. Another person of the same name may be meant.')
             : lang('These records are not changed by the erasure. Look at them yourself afterwards; another person of the same name may be meant.');
+    }
+
+    if (!$done && ($rows . implode('', $notes) !== '') && pg_schema_has('ws_channel_memory', 'user_id')) {
+        $said[] = pg_privacy_own_memory_ahead_line();
     }
 
     if ($scope['names'] && (pg_privacy_names_pattern($scope['names']) === '')) {

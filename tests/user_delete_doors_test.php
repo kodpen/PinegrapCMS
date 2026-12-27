@@ -40,9 +40,13 @@ function test_a_deleted_account_takes_its_own_workspace_rows()
 {
 	$queries = pg_user_doors_close_queries('7 OR 1=1');
 
-	foreach (array('ws_profiles', 'ws_inbox', 'ws_mail_reads', 'ws_mail_reminders', 'ws_message_hides', 'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_department_members', 'ws_holiday_feeds', 'ws_time_rates') as $table) {
+	foreach (array('ws_profiles', 'ws_inbox', 'ws_mail_reads', 'ws_mail_reminders', 'ws_message_hides', 'ws_assistant_memory_choices', 'ws_canvas_consents', 'ws_channel_memory', 'ws_department_members', 'ws_holiday_feeds', 'ws_time_rates') as $table) {
 		pg_assert_same("DELETE FROM " . $table . " WHERE user_id = '7'", $queries[$table] ?? '', $table);
 	}
+
+	// A channel's record has no user_id; a site whose memory has no such
+	// column yet runs no query.
+	pg_assert_contains("array('ws_holiday_feeds', 'ws_channel_memory'), true) || pg_schema_has(\$table, 'user_id')", pg_test_function_source('pg_user_doors_close'));
 
 	foreach (array('ws_flow_shares', 'ws_wtable_shares') as $table) {
 		pg_assert_same("DELETE FROM " . $table . " WHERE target_type = 'user' AND target_id = '7'", $queries[$table] ?? '', $table . ': never a channel with the same number');

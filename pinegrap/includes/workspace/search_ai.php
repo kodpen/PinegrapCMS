@@ -1201,8 +1201,10 @@ function ws_search_ai_task_rows($ids)
 }
 
 /**
- * Whether a task is given to the model: the person who asked sees it and,
- * in a channel, whoever answers may tell of it (ws_ai_loop_channel_told()).
+ * Whether a task is given to the model, by its number, a search or a
+ * record's tag alike: the person who asked sees it, the answer may draw on
+ * it (ws_can_see_task()) and, in a channel, whoever answers may tell of it
+ * (ws_ai_loop_channel_told()). The task a request is written on always is.
  *
  * @param array $asker
  * @param array $task
@@ -1214,13 +1216,11 @@ function ws_search_ai_task_reached($asker, $task)
         return false;
     }
 
-    if ((int) ($task['channel_id'] ?? 0) <= 0) {
+    if (((int) ($task['channel_id'] ?? 0) <= 0) || ((int) $task['id'] === (int) ($asker['answers_in']['task'] ?? 0))) {
         return true;
     }
 
-    $channel = ws_channel((int) $task['channel_id']);
-
-    return $channel && ws_ai_loop_channel_told($channel);
+    return ws_ai_loop_channel_told(ws_channel((int) $task['channel_id']), $asker);
 }
 
 /**
@@ -1287,13 +1287,12 @@ function ws_search_ai_channel_id_of($value)
  *
  * @param array      $asker
  * @param array|null $channel
- * @param int        $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return bool
  */
-function ws_search_ai_channel_reached($asker, $channel, $asked_in = 0)
+function ws_search_ai_channel_reached($asker, $channel)
 {
     return is_array($channel) && $channel && !ws_channel_is_mailbox($channel)
-        && ws_ai_loop_channel_told($channel, $asked_in)
+        && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
 }
 

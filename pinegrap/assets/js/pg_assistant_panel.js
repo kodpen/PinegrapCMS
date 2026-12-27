@@ -690,6 +690,9 @@
             var field = column.querySelector("#pg_assistant_field");
 
             tagWanted = null;
+            if (ref && talk) {
+                talk.begin("");
+            }
             if (ref && field && window.PGWsRefDrag && window.PGWsRefDrag.intoTalk) {
                 window.PGWsRefDrag.intoTalk(field, ref);
             }

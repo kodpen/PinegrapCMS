@@ -12,7 +12,7 @@ description: An assistant reads back a card it made in a talk (PP15): the card h
 
 ## What does a read give?
 - `ws_ai_card_read()`: handle, kind (change, flow, document, picture, video, design), title, state, text, rows, file (id, name, url; id 0 when none or gone).
-- A proposal: every value whole (`WS_AI_CARD_ROW_MAX`, room for the longest value a change takes), its reason as text. A draft flow: its boxes as `ws_flow_draft_outline()` gives them, with problems. A document: its whole text (≤ 20,000). A file: as it is now, "gone" when deleted.
+- A proposal: every value whole beside its field's label (`WS_AI_CARD_ROW_MAX`, room for the longest value a change takes), its reason as text. A draft flow: its boxes as `ws_flow_draft_outline()` gives them, with problems. A document: its whole text (≤ 20,000). A file: as it is now, "gone" when deleted.
 
 ## Who may read which card?
 - Only for an open request, as its asker, in the talk `ws_talk_read_refused()` finds (or the asker's talk from a channel where they chose Remember, `ws_talk_channel_read()`), with `ws_talk_asker_reads()`: the same gate as read_talk.
