@@ -667,7 +667,8 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['line'] = lang(array('string' => 'Applied · approved by {var:1}', 'vars' => $by));
         }
 
-        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array()));
+        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array(),
+            !empty($entry['found']['owed']) ? array((string) $entry['found']['line']) : array()));
 
         // A person's own yes that goes back (ws_agent_undo_asked()).
         if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {

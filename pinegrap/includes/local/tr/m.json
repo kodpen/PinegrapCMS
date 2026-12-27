@@ -1703,6 +1703,7 @@
     "Money stays local": "Para yerelde kalır",
     "Money taken for an order pays that order's invoice; it is not held as a deposit.": "Bir sipariş için alınan para o siparişin faturasını öder; depozito olarak tutulmaz.",
     "Money the account holds that no invoice has taken (a sentence)": "Hesapta duran ve hiçbir faturaya tahsis edilmemiş para (cümle)",
+    "Money to give back by hand: {var:1} orders": "Elle iade edilecek para: {var:1} sipariş",
     "Money was already taken from the gift card {var:1}, so it cannot be refunded. Leave it out of the refund.": "{var:1} numaralı hediye kartından harcama yapılmış, bu yüzden bedeli iade edilemez. Bu kartı iadenin dışında bırakın.",
     "Money was already taken from the gift card {var:1}, so these lines cannot be sent again. A refund of them that went out can be recorded.": "{var:1} hediye kartından para harcandı; bu yüzden bu satırların iadesi yeniden gönderilemez. Paranın gittiği görülen iadesi kaydedilebilir.",
     "Money you pay for the customer and pass on without earning on it, such as a court fee or a customs duty.": "Müşteri için ödeyip üzerine kazanç koymadan yansıttığınız para, örneğin mahkeme harcı veya gümrük vergisi.",

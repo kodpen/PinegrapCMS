@@ -24691,6 +24691,13 @@
             });
             card.appendChild(list);
 
+            // The orders whose money is still to be given back.
+            (found.links || []).forEach(function (one) {
+                var link = el('a', 'me-2', one.text);
+                link.href = one.url;
+                card.appendChild(link);
+            });
+
             if (!found.fix) {
                 return;
             }

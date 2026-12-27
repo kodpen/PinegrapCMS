@@ -3297,6 +3297,7 @@
     "{var:1} to check out how to use it.": "Nasıl kullanılacağını kontrol etmek için {var:1}.",
     "{var:1} to create new api.": "Yeni API oluşturmak için {var:1}.",
     "{var:1} to fix": "{var:1} eksik",
+    "{var:1} to give back by hand": "Elle iade edilecek: {var:1}",
     "{var:1} to pay back": "Geri ödenecek: {var:1}",
     "{var:1} to take back": "İndirilecek {var:1}",
     "{var:1} to {var:2}": "{var:1} – {var:2}",

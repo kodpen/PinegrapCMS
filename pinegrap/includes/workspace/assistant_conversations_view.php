@@ -228,7 +228,7 @@ function ws_conversation_card($card)
 
     return array(
         'title' => implode(': ', array_filter(array(implode(' · ', array_filter(array((string) ($card['action'] ?? ''), (string) ($card['kind'] ?? '')), 'strlen')), $name), 'strlen')),
-        'state' => ((string) ($card['status'] ?? '') === 'pending') ? lang('Not applied') : (string) ($card['line'] ?? ''),
+        'state' => ((string) ($card['status'] ?? '') === 'pending') ? lang('Not applied') : (string) ($card['line'] ?? '') . (!empty($card['found']['owed']) ? ' · ' . $card['found']['line'] : ''),
         'rows'  => array_values(array_filter($rows, 'strlen')),
     );
 }
