@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-cut
-description: An assistant job cut by its token budget or its turns says so everywhere, one that applied its changes says that, and lists of Comments and Addresses not found run (#22003, #22004, #22005)
+description: An assistant job cut by its token budget or its turns says so, one that applied its changes says that, and lists of Comments and Addresses not found run and open (#22003-#22005, #22358)
 ---
 
 ## When is a job cut?
@@ -20,6 +20,11 @@ description: An assistant job cut by its token budget or its turns says so every
 - A comment and a logged address have no tag, so no list of tags names them. `ws_step_assist_untagged()` lets the box be published when the application holds the kind's own scope (`comments:read`, else `workspace:read`).
 - Their turn gets the fields from the list's source, not from the reading tools: `ws_assist_item_present()`, only for whoever may change the record (`ws_change_allowed()`).
 - Symptom: the box was refused with "its application has no permission for these records" whatever the application held, and past that each record failed as gone.
+
+## May the assistant open the comment it was handed?
+- Yes: `read_record` of a kind with no tag (`comment`, `redirect`) answers as the turn's brief does, through `ws_assist_item_present()`: `tag`, `name` (its list's title: the comment's words, the address) and `fields`. The gate before it is unchanged, and whoever may not change the record is told there is no such record.
+- A yes/no field is written `true` or `false` in the brief (`ws_assist_fields_text()`), the values `propose_change` takes. The skip hash is taken of the same text: another wording there makes each box look at its records once more.
+- Symptom (#22358): "There is no such record" for the very comment in hand, and `published:` with nothing after it, read as an empty date. 4 of 6 turns ended without a proposal, and the next run skipped the comment as not changed.
 
 ## Tests
 - `tests/workspace_flow_assist_cut_test.php`, `tests/workspace_assist_limits_test.php`.
