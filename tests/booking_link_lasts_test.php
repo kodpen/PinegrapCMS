@@ -28,7 +28,7 @@ function booking_link_lasts_test_run($steps)
 	}
 
 	foreach (array('pg_booking_manage_origin', 'pg_booking_manage_stored', 'pg_booking_manage_token', 'pg_booking_manage_token_valid', 'pg_booking_manage_token_ended',
-		'pg_booking_manage_give', 'pg_booking_customer_replaced', 'pg_booking_customer', 'pg_booking_insert_answer', 'pg_booking_move_lock_order',
+		'pg_booking_manage_give', 'pg_booking_staff_lock', 'pg_booking_staff_unlock', 'pg_booking_customer_replaced', 'pg_booking_customer', 'pg_booking_insert_answer', 'pg_booking_move_lock_order',
 		'pg_booking_names_differ', 'pg_booking_manage_url', 'pg_booking_end_at', 'pg_booking_agenda_status_sets', 'pg_phone_search_national', 'pg_phone_search_digits', 'pg_sms_number_separators', 'pg_sms_utf8_char', 'pg_email_one_spelling') as $name) {
 		$source .= pg_test_function_source($name) . "\n";
 	}

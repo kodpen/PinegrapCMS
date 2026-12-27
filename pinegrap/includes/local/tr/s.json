@@ -2491,6 +2491,7 @@
     "Send selected": "Seçilenleri gönder",
     "Send service, or the booking whose free times are asked for.": "service alanını ya da boş saatlerini istediğiniz randevuyu (booking) gönderin.",
     "Send sign-up link": "Kayıt bağlantısı gönder",
+    "Send start too: staff_id alone does not take a booking from a staff member to none or back.": "start alanını da gönderin: yalnız staff_id, bir randevuyu personelden personelsize veya geri taşımaz.",
     "Send start, one of the free times of GET /bookings/slots with the booking.": "start alanında GET /bookings/slots adresinin booking ile verdiği boş saatlerden birini gönderin.",
     "Send start, staff_id or both: the time or the staff member the booking moves to.": "start, staff_id veya ikisini birden gönderin: randevunun taşınacağı saat ya da personel.",
     "Send stock": "Stok gönder",

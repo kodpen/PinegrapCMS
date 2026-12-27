@@ -165,12 +165,11 @@ function test_booking_deposit_mark_paid_lock()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_deposits.php');
 	$body = substr($source, strpos($source, 'function pg_booking_deposit_mark_paid('));
-	$lock = strpos($body, 'GET_LOCK');
+	$lock = strpos($body, 'pg_booking_staff_lock($staff_id)');
 	$check = strpos($body, 'pg_booking_deposit_time_free(');
 	$write = strpos($body, 'db_q($query');
-	$release = strpos($body, 'RELEASE_LOCK');
+	$release = strpos($body, 'pg_booking_staff_unlock($staff_id)');
 
-	pg_assert_contains('$lock = pg_booking_lock_name($staff_id);', $body);
 	pg_assert_true(($lock !== false) && ($lock < $check) && ($check < $write) && ($write < $release), 'check and write inside the lock');
 	pg_assert_contains('$free = $locked && ', $body, 'without the lock the time is not booked again');
 	pg_assert_contains('pg_booking_created($id, $status);', $body, 'a lost booking reaches staff as a new request');

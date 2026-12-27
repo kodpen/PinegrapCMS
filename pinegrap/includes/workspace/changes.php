@@ -5136,6 +5136,26 @@ function ws_change_ids_tokens($field, $ids)
 }
 
 /**
+ * A map of changes with each chain's card on its first step, for a channel
+ * and a task.
+ *
+ * @param array $viewer ws_viewer()
+ * @param array $map    ws_changes_map()
+ * @return array
+ */
+function ws_changes_map_chains($viewer, $map)
+{
+    foreach ($map as $key => $changes) {
+        if (array_filter(array_column($changes, 'chain'))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
+            $map[$key] = ws_change_chain_entries_cards($viewer, $changes);
+        }
+    }
+
+    return $map;
+}
+
+/**
  * The changes proposed under a set of messages, as the card draws them for
  * this reader. The values are shown only to somebody who may see records of
  * that kind; the others learn that a change is waiting and for whom.
@@ -5546,7 +5566,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         // What the press of a design change does, the pages of a bundle; what
         // goes with a board's column or field.
         $design = ws_ai_dk_card($row);
-        $board = ws_ai_bk_card($row);
+        $board = ws_ai_bk_card($row, $viewer);
 
         if ($sees) {
             $items = array_merge($items, $design['rows'], $board['rows'], ws_change_form_sender_rows($viewer, $row, $values));

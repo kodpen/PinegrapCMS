@@ -10,7 +10,7 @@ description: Bookings API (BK8): list, get, free slots, staff-made create, statu
 - The writes take `dry_run`. Services and staff hours are changed in the panel; rooms, devices and a service's needs: `api-booking-resources.md`.
 
 ## Which code do they share with the agenda?
-- Slots: `pg_booking_agenda_free_slots()` per enabled staff member who gives the service (staff rules: no lead time or horizon), so `POST /bookings` accepts exactly the starts the slots route offers; anything else is 409 `slot_taken`, as is `pg_booking_confirm()`'s `'taken'` (unique key hit at the same moment).
+- Slots: `pg_booking_agenda_free_slots()` per enabled staff member who gives the service, or under `staff_id` 0 for one nobody takes (staff rules: no lead time or horizon), so `POST /bookings` accepts exactly the starts the slots route offers; anything else is 409 `slot_taken`, as is `pg_booking_confirm()`'s `'taken'` (unique key hit).
 - Create: `pg_booking_agenda_check()` (422 naming the field), then `pg_booking_confirm()` without an id, source `api`; it announces `booking.created` (+ `booking.confirmed`).
 - Status and cancel: `pg_booking_agenda_moves_now()` decides (409 `booking_state`); a live hold confirmed goes through `pg_booking_confirm()` with its id, every other move through `pg_booking_agenda_status_write()` (the agenda's UPDATE, moved out of `edit_booking.php`, WHERE names the status read; 0 rows is 409 `booking_state` "changed meanwhile", a failed query 500 `server_error`: `api_booking_write_failure()`).
 - A hold with no name, or no e-mail address or phone yet, is not confirmed: 409 `booking_state`, also on a dry run (`api_booking_confirm_blocked()`, the agenda's `pg_booking_agenda_change_errors()`). Before, it became a confirmed booking of nobody.

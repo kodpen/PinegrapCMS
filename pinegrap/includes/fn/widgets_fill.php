@@ -361,3 +361,24 @@ function pg_sw_fill_token_map($html, $map, $typed = array())
     }
     return pg_sw_fill_typed($html, $values, $typed);
 }
+
+/**
+ * A box bound to a section, holding the section alone: what stood in it was
+ * the designer's sample. An empty section takes its box along
+ * (pg-hide-if-empty), so no empty card or margin is left. Pure.
+ *
+ * @param array  $node
+ * @param string $token pg_cart_section_token()
+ * @return void
+ */
+function pg_cart_fill_section_box(&$node, $token)
+{
+    // A section is a box, a form or a table, which none of these may hold.
+    if (preg_match('/^(p|h[1-6]|span|a|button|label|ul|ol|dl|table)$/i', (string)($node['props']['tag'] ?? ''))) {
+        $node['props']['tag'] = 'div';
+    }
+    unset($node['props']['text'], $node['props']['_sentence'], $node['props']['_bindings']['text']);
+    $node['props']['cssClass'] = trim((string)($node['props']['cssClass'] ?? '') . ' pg-hide-if-empty');
+    $node['children'] = array(array('type' => 'content',
+        'props' => array('contentType' => 'custom_html', 'html' => '^^' . $token . '^^'), 'children' => array()));
+}

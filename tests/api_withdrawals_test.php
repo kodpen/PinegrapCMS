@@ -112,7 +112,7 @@ function test_api_withdrawals_moves()
 	pg_assert_same(array(array(409, 'withdrawal_changed'), array(409, 'withdrawal_changed')), $run['answered already']);
 	pg_assert_same(array('refused', 'Worn', true), array($run['turned down'][1]['status'], $run['turned down'][1]['staff_note'], $run['turned down'][1]['done']['buyer_mailed']));
 	pg_assert_true(in_array('event: order.withdrawal.refused', $run['turned down told'], true));
-	pg_assert_same(array('route' => 'orders.update', 'method' => 'POST', 'path' => '/orders/5', 'order_id' => 5, 'status' => 'cancelled'), $run['cancel']['cancel_order']);
+	pg_assert_same(array('route' => 'orders.update', 'method' => 'POST', 'path' => '/orders/5', 'order_id' => 5, 'order_number' => '1005', 'status' => 'cancelled'), $run['cancel']['cancel_order']);
 	pg_assert_same(array(409, 'nothing_to_return'), $run['nothing to return']);
 	pg_assert_same(array(422, 'ship_to_id'), $run['which'], 'two deliveries: the caller names one');
 

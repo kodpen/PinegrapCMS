@@ -47,9 +47,10 @@ define('PG_CUSTOMER_VALUE_TOP', 20);
 
 /**
  * Whether an order counts: complete or exported, never cancelled, and not
- * refunded in full. A free order counts. Pure.
+ * refunded in full. A free order counts. An exchange refunded in full does
+ * too: the money of the order before it went back with it.
  *
- * @param array $order  status, total, refunded_amount, cancelled_at
+ * @param array $order  status, total, refunded_amount, cancelled_at, follows_kind, return_paid
  * @return bool
  */
 function pg_customer_value_order_counts($order)
@@ -66,27 +67,34 @@ function pg_customer_value_order_counts($order)
 
     $refunded = isset($order['refunded_amount']) ? (int) $order['refunded_amount'] : 0;
 
-    return !(($refunded > 0) && ($refunded >= (int) $order['total']));
+    if (($refunded <= 0) || ($refunded < (int) $order['total'])) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
+    return pg_order_return_paid($order) > 0;
 }
 
 /**
- * What an order is worth: its total less what was refunded, in minor units,
- * never below zero. Pure.
+ * What an order is worth: its total less what was refunded, never below
+ * zero, and less what a return paid of it, which the order before it counts
+ * (pg_order_revenue()): an exchange that was refunded is below zero.
  *
- * @param array $order
- * @return int
+ * @param array $order  total, refunded_amount, follows_kind, return_paid
+ * @return int minor units
  */
 function pg_customer_value_order_amount($order)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
     $refunded = isset($order['refunded_amount']) ? (int) $order['refunded_amount'] : 0;
 
-    return max(0, (int) $order['total'] - $refunded);
+    return pg_order_revenue($order) - min($refunded, (int) $order['total']);
 }
 
 /**
  * pg_customer_value_order_amount() in SQL, for what a customer spent: the
- * order's total less what was refunded, never below zero, in the order's own
- * units (wrap it in pg_order_base_sql() for a sum). Pure.
+ * order's own units (wrap it in pg_order_base_sql() for a sum).
  *
  * @param string $table         the orders table's name or alias
  * @param bool   $has_refunded  orders.refunded_amount exists
@@ -96,11 +104,14 @@ function pg_customer_value_order_amount_sql($table, $has_refunded)
 {
     $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $revenue = pg_order_revenue_sql($table);
+
     if (!$has_refunded) {
-        return $table . '.total';
+        return $revenue;
     }
 
-    return 'GREATEST(0, CAST(' . $table . '.total AS SIGNED) - CAST(COALESCE(' . $table . '.refunded_amount, 0) AS SIGNED))';
+    return '(CAST(' . $revenue . ' AS SIGNED) - ' . pg_customer_value_order_refunded_sql($table, true) . ')';
 }
 
 /**
@@ -752,7 +763,7 @@ function pg_customer_value_summary()
  */
 function pg_customer_value_page_query($until, $date, $id, $limit, $present)
 {
-    $optional = array('follows_kind' => "''", 'refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
+    $optional = array('follows_kind' => "''", 'return_paid' => '0', 'refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
     $columns = array('id', 'order_date', 'order_number', 'billing_email_address', 'contact_id', 'total', 'currency_code', 'status');
 
     foreach ($optional as $column => $default) {
@@ -880,7 +891,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $present = array();
 
-    foreach (array('follows_kind', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'return_paid', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $present[] = $column;
         }

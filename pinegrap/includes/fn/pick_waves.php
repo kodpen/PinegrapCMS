@@ -121,8 +121,9 @@ function pg_pick_location_of($stored)
  * packed: it is paid, it has nothing to pay, it is cash on delivery and
  * paid at the door, or it stands on the customer's ERP account
  * (pg_order_payment_waits_sql()), and its gift cards left no part unpaid
- * (orders.gift_card_short). The waves, Pack and the units Pack counts as
- * held all read it. Each argument is read from the site when null.
+ * (orders.gift_card_short). The waves and Pack read it, and a stock count
+ * tells by it which units wait for their payment. Each argument is read from
+ * the site when null.
  *
  * @param bool|null $cod_on           pg_cod_event_on()
  * @param bool|null $on_account_known orders.erp_on_account exists

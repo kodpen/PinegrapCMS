@@ -41,8 +41,7 @@ namespace PgScheduledLine {
 		return array_intersect($ids, Site::$open[$type] ?? array());
 	}
 
-	function ws_task($id) { return array('id' => $id); }
-	function ws_can_see_task($viewer, $task) { return in_array($task['id'], Site::$open['task'] ?? array(), true); }
+	function ws_flow_tasks_seen($viewer, $ids) { return array_intersect($ids, Site::$open['task'] ?? array()); }
 
 	function ws_refs_resolve($viewer, $tokens)
 	{

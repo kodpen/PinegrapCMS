@@ -436,7 +436,9 @@ function ws_calendar_feed_task_items($viewer, $details, $since, $until)
         ORDER BY t.id DESC
         LIMIT " . WS_CALENDAR_FEED_LIMIT);
 
-    $channels = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+    $channels = ws_channels_by_ids(array_column($rows, 'channel_id'));
+    ws_channels_can_read_ahead($viewer, $channels);
     $items = array();
 
     foreach ($rows as $row) {
@@ -454,17 +456,15 @@ function ws_calendar_feed_task_items($viewer, $details, $since, $until)
         $done = ((string) $row['status'] === 'done');
         $channel_id = (int) $row['channel_id'];
 
-        if (($channel_id > 0) && !array_key_exists($channel_id, $channels)) {
-            $channels[$channel_id] = ws_channel($channel_id);
-        }
-
         $lines = array(
             ws_task_number($row['id']) . ' · ' . ws_task_status_label((string) $row['status'])
                 . ' · ' . lang(array('string' => 'Priority: {var:1}', 'vars' => (ws_task_priorities()[(string) $row['priority']] ?? (string) $row['priority']))),
         );
 
         if (($channel_id > 0) && !empty($channels[$channel_id])) {
-            $lines[] = lang(array('string' => 'Channel: #{var:1}', 'vars' => (string) $channels[$channel_id]['name']));
+            $lines[] = ws_channel_told($viewer, $channels[$channel_id])
+                ? lang(array('string' => 'Channel: #{var:1}', 'vars' => (string) $channels[$channel_id]['name']))
+                : lang('Private channel');
         }
 
         if ($details && (trim((string) $row['description']) !== '')) {

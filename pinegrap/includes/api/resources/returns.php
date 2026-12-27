@@ -323,7 +323,7 @@ function api_returns_list($params) {
 
 	$payments = api_order_return_payments($rows);
 
-	$rows = api_order_returns_with_parts($rows);
+	$rows = api_rows_numbered(api_order_returns_with_parts($rows));
 
 	$out = array();
 
@@ -391,7 +391,7 @@ function api_return_with_suggestion($row) {
 // GET /returns/{id}
 function api_returns_get($params) {
 
-	$row = api_return_with_suggestion(api_return_load_or_fail($params['id']));
+	$row = api_rows_numbered(array(api_return_with_suggestion(api_return_load_or_fail($params['id']))))[0];
 
 	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
@@ -949,7 +949,7 @@ function api_returns_update($params) {
 
 	}
 
-	$after = api_return_with_suggestion($after);
+	$after = api_rows_numbered(array(api_return_with_suggestion($after)))[0];
 
 	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
 

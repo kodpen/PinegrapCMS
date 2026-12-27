@@ -1675,7 +1675,9 @@ function ws_assist_start($row, $asker)
         $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
-            return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'state' => null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return array('ok' => false, 'error' => ws_ai_job_record_refusal($asker, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)), 'state' => null);
         }
 
         if (!ws_assist_site_outside_allows(ws_assist_site_settings(), (string) $job['assistant'], ws_assist_area_of((string) $item['record_type'], 'read'))) {

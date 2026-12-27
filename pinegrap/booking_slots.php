@@ -42,7 +42,8 @@
  * ?mode=<return mode>; both end on the widget's page.
  *
  * Staff 0 is "anyone": the days of every staff member who takes the
- * service, and each time with the freest of them. A session holds one slot
+ * service, and each time with the freest of them. A service no staff member
+ * takes has staff 0 in every answer. A session holds one slot
  * at a time; a new hold or a release gives the previous one back. A request
  * refused before it is read is {"error": <code>, "message": <sentence>}
  * with its status: method 405, request 400, rate 429.

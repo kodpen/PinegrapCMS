@@ -42,6 +42,9 @@ function get_order_preview($properties) {
 }
 
 function get_order_preview_content($properties) {
+    pg_widget_load('cart');
+    pg_widget_load('express_order');
+    pg_widget_load('order_preview');
     
     $page_id = $properties['page_id'];
     $device_type = $properties['device_type'];

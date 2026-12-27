@@ -225,7 +225,7 @@ function test_workspace_ai_allowance_left_no_fixed_date_patterns()
 // Claude's half: the same figures by GET /workspace/ai-allowance.
 function test_workspace_ai_allowance_left_route()
 {
-	$routes = array_column(ws_ai_allowance_api_routes(), null, 'id');
+	$routes = array_column(ws_api_routes_for_request(ws_ai_allowance_api_routes()), null, 'id');
 	$route = $routes['workspace.ai_allowance.get'];
 	$now = mktime(22, 0, 0, 12, 22, 2026);
 

@@ -106,6 +106,9 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/channel_gone.php::ws_channels_user_deleted'    => array('id'),
 		'includes/workspace/channel_gone.php::ws_channels_user_left_team'  => array('hidden'),
 		'includes/workspace/channel_gone.php::ws_channels_owner_gone_pass' => array('hidden', 'hidden'),
+		// Every channel a kept sentence names, to take a name its reader may
+		// not open out of it; no row is shown.
+		'includes/workspace/channel_names.php::ws_channel_names_held'      => array('by:the names a kept sentence already holds, taken out where ws_can_read_channel() refuses'),
 		'includes/workspace/channels.php::ws_channel_name_taken'           => array('hidden'),
 		'includes/workspace/channels.php::ws_channel_place'                => array('hidden'),
 		'includes/workspace/channels.php::ws_channels_for'                 => array('hidden'),

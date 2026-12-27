@@ -98,11 +98,12 @@ function erp_recurring_date_ok($date)
  *
  * @param string $kind  invoice_recurrence | expense_recurrence | late_fee
  * @param int    $id
+ * @param int    $wait  Seconds to wait for a request that holds it
  * @return bool  false when another request holds it past the wait
  */
-function erp_start_lock($kind, $id)
+function erp_start_lock($kind, $id, $wait = 10)
 {
-    $locked = db_value("SELECT GET_LOCK(CONCAT('pg_erp_', '" . escape((string) $kind) . "', '.', MD5(CONCAT(DATABASE(), '.', '" . (int) $id . "'))), 10)");
+    $locked = db_value("SELECT GET_LOCK(CONCAT('pg_erp_', '" . escape((string) $kind) . "', '.', MD5(CONCAT(DATABASE(), '.', '" . (int) $id . "'))), " . max(0, (int) $wait) . ")");
 
     return ($locked === null) || ((int) $locked === 1);
 }

@@ -193,7 +193,7 @@ function pg_booking_link_services($services, $member)
     $offered = array();
 
     foreach ((array) $services as $service) {
-        if (is_array($service) && in_array((int) $service['id'], $own, true) && (pg_booking_deposit_due($service) === null)) {
+        if (is_array($service) && !pg_booking_unstaffed($service) && in_array((int) $service['id'], $own, true) && (pg_booking_deposit_due($service) === null)) {
             $offered[] = $service;
         }
     }

@@ -5114,7 +5114,7 @@
     "Counted among the members of the channel: seen means the conversation was open on their screen as far as this message.": "Kanal üyeleri arasında sayılır: gördü, konuşmanın bu mesaja kadar ekranında açık olduğu anlamına gelir.",
     "Counted amount": "Sayılan tutar",
     "Counted at a short pick": "Eksik toplamada sayıldı",
-    "Counted at a short pick: {var:1} on the shelf, {var:2} held by orders waiting to be sent": "Eksik toplamada sayıldı: rafta {var:1}, gönderilmeyi bekleyen siparişlerde {var:2}",
+    "Counted at a short pick: {var:1} on the shelf, {var:2} held by orders not yet sent": "Eksik toplamada sayıldı: rafta {var:1}, henüz gönderilmemiş siparişlerde {var:2}",
     "Counted at the stock location {var:1}.": "Sayılan stok yeri: {var:1}.",
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Okutma anındaki stok saklanmadan önce sayıldı: uygulamak sayılan rakamı yazar.",
     "Counted by": "Neye göre",

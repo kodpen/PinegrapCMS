@@ -12,7 +12,7 @@ module: order_list, pick_waves, pack
 
 ## Where is the condition?
 - `pg_order_payment_waits_sql($cod_on, $on_account_known)` (`includes/fn/order_list.php`, pure): `paid_at` is 0, the total is above 0 and the order is neither COD nor on the ERP account (`pg_order_on_account_sql()`). Read by `pg_order_list_quick_sql('to_ship')`, which the lane reads, and `pg_pick_payment_ready_sql()`; never write a `paid_at` test of your own beside picking, packing or To ship.
-- `pg_pick_payment_ready_sql()` (`includes/fn/pick_waves.php`) adds the gift-card short and is read by `pg_pick_waiting_addresses()` (waves, Pack, the Packing card) and `pg_pack_held_rows()` (a short pick's held units).
+- `pg_pick_payment_ready_sql()` (`includes/fn/pick_waves.php`) adds the gift-card short and is read by `pg_pick_waiting_addresses()` (waves, Pack, the Packing card). A short pick's held units do not ask it: an unpaid order holds its units too (`pick-pack-short-count.md`).
 
 ## An order with nothing to pay (total 0)?
 - Its `paid_at` stays 0, but it waits for nothing: it is in the lane, the waves, Pack and To ship, event on or off, and its ship-by day counts from the order date. Before, no wave and no pack ever took it.

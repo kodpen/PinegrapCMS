@@ -66,7 +66,7 @@ function pg_order_return_paid_row(array $order)
  */
 function pg_order_return_paid(array $order)
 {
-    $row = pg_order_return_paid_row($order);
+    $row = (array_key_exists('return_paid', $order) && array_key_exists('follows_kind', $order)) ? $order : pg_order_return_paid_row($order);
 
     return ((string) $row['follows_kind'] === 'exchange') ? max(0, (int) $row['return_paid']) : 0;
 }
@@ -107,6 +107,53 @@ function pg_order_money_asked_sql($table = 'orders', $ready = null)
     return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
         THEN GREATEST(0, CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED))
         ELSE " . $table . ".total END)";
+}
+
+/**
+ * What an order brought in, the amount every sum of revenue counts: its
+ * total, less what a return paid of it, which the first order counted
+ * already. What a buyer still owes of it counts, as an order to be paid by
+ * transfer does. Refunds are not in it: a reader takes them off apart.
+ *
+ * A new sum of an order's total goes through these three
+ * (tests/order_revenue_test.php refuses one that does not).
+ *
+ * @param array $order orders row with total, return_paid and follows_kind;
+ *                     the last two are read by its id when it lacks them
+ * @return int minor units of the order's currency
+ */
+function pg_order_revenue(array $order)
+{
+    return (int) round((float) ($order['total'] ?? 0)) - pg_order_return_paid($order);
+}
+
+/**
+ * pg_order_revenue() as SQL over an orders row, in the order's currency.
+ *
+ * @param string    $table the table's name or alias in the query
+ * @param bool|null $ready pg_order_return_paid_ready(), null to ask it
+ * @return string
+ */
+function pg_order_revenue_sql($table = 'orders', $ready = null)
+{
+    if (!(($ready === null) ? pg_order_return_paid_ready() : $ready)) {
+        return $table . '.total';
+    }
+
+    return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
+        THEN CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED)
+        ELSE " . $table . ".total END)";
+}
+
+/**
+ * pg_order_revenue_sql() in base minor units, for a sum over orders.
+ *
+ * @param string $table the table's name or alias in the query
+ * @return string
+ */
+function pg_order_revenue_base_sql($table = 'orders')
+{
+    return pg_order_base_sql(pg_order_revenue_sql($table), $table);
 }
 
 /**
