@@ -354,7 +354,8 @@ function ws_keeper_cut_often($actor, $now)
  */
 function ws_keeper_report_guesses($keeper)
 {
-    $plan = ws_keeper_plan($keeper['permission']['allowed'] ?? null);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+    $plan = ws_keeper_permission($keeper)['allowed'];
 
     return array_column(($plan !== null) ? (array) ($plan['duties'] ?? array()) : array(), 'tokens_run', 'key');
 }

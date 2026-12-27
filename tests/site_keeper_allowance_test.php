@@ -116,7 +116,8 @@ require $pg_dir . '/includes/fn/ai_quota.php';
 require $pg_dir . '/includes/workspace/site_keeper_allowance.php';
 eval(implode("\n", array(pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_verdict'), pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tokens_spent'),
 	str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_turn_ends')),
-	pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'), pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run'),
+	pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_apply_at_once'), str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');", '', pg_test_function_text('includes/workspace/assist_jobs.php', 'ws_assist_tool_run')),
+	pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_job_is'), pg_test_function_text('includes/workspace/site_keeper_gate.php', 'ws_keeper_call_refused'),
 	pg_test_function_text('includes/workspace/assist_card.php', 'ws_assist_card_stop_reason'))));
 function quota($limit, $used, $resets) { pg_ai_quota_kept(array('enabled' => true, 'limit' => $limit, 'used' => $used, 'resets_at' => $resets, 'checked' => $GLOBALS['noon'])); }
 function graph($tokens = 0) { return array('nodes' => array(array('kind' => 'schedule', 'config' => array()), array('kind' => 'assist', 'config' => array('tokens' => array('kind' => 'number', 'value' => $tokens))))); }

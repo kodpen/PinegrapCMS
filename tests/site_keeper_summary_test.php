@@ -140,7 +140,7 @@ function test_site_keeper_summary_names_a_duty_over_its_figure()
 	$out = site_keeper_summary_test_run('
 		$did = array("runs" => 2, "changes" => 0, "waits" => 0, "refused" => 0, "tokens" => 3000, "reasons" => array(), "flow_id" => 1);
 		foreach (array(array("a" => 1499), array("a" => 1500), array()) as $guesses) { $out[] = array_slice(ws_keeper_summary_parts(array("a" => $did), array("a" => "Watch"), array("used" => 0, "expected" => 0), $guesses)[0]["lines"], 1); }
-		$out[] = ws_keeper_report_guesses(array("permission" => array("allowed" => array("duties" => array(array("key" => "a", "tokens_run" => 1499))))));');
+		$out[] = ws_keeper_report_guesses(array("permission" => array("v" => 1, "allowed" => array("v" => 1, "duties" => array(array("key" => "a", "tokens_run" => 1499))))));');
 
 	if ($out !== null) {
 		pg_assert_same(array(array('A run spends 1.500 tokens on average, more than the 1.499 it was planned with'), array(), array(), array('a' => 1499)), $out);
