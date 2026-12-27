@@ -325,7 +325,7 @@ function ws_change_currency_own($type, $action, $name, $field, $record, $fields,
  */
 function ws_change_currency_column($cells, $columns)
 {
-    $column = $columns[key((array) $cells)] ?? array();
+    $column = $columns[(string) key((array) $cells)] ?? array();
 
     return ((string) ($column['type'] ?? '') === 'money') ? pg_order_currency_code($column['options']['currency'] ?? '') : '';
 }

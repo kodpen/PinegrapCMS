@@ -1959,7 +1959,11 @@ function ws_api_claude_brief($params)
         api_fail(409, 'closed', $briefing['error']);
     }
 
-    api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
+    // Which currency an amount of a change is in, where the shop has several.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $currency = (!empty($asker['ecommerce']) || !empty($asker['erp'])) ? ws_change_currency_guide() : '';
+
+    api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text'] . (($currency !== '') ? "\n- " . $currency . ' currency stands beside fields, in bulk inside it.' : '')));
 }
 
 // What ws_api_claude_brief() returns.
