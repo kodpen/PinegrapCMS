@@ -554,6 +554,21 @@ function test_workspace_answers_record_names_answered_row()
 	pg_assert_same(false, strpos($card, 'Nothing to do'));
 }
 
+// The words of a job's card name a tagged record as its reader may read it.
+function test_workspace_answers_record_names_card_words()
+{
+	$run = workspace_answers_record_names_test_run(false);
+	$words = $run['person']['card_words'];
+
+	pg_assert_contains('Aboutpage', $words['line']);
+	pg_assert_contains('Aboutpage', $words['rows'][0]['line']);
+	pg_assert_contains('Aboutpage', $words['questions'][0]['text']);
+
+	$words = json_encode($run['other']['card_words']);
+	pg_assert_same(false, strpos($words, 'Aboutpage'), $words);
+	pg_assert_same(false, strpos($words, 'page:4'), 'nor its tag: ' . $words);
+}
+
 // Without the key's scope for the record, or without the person's access to
 // it, an application is told its kind and number and nothing more.
 function test_workspace_answers_record_names_words_of_a_job()

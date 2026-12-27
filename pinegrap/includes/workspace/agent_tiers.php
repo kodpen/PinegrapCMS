@@ -1230,6 +1230,9 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
     if (((int) ($change['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_log')) {
         ws_assist_log((int) $change['assist_job_id'], 'undone', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'],
             'record_id' => (int) $change['record_id'], 'by' => (int) $viewer['id']));
+        // The job's sentence no longer says that it is applied.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+        ws_assist_words_renew((int) $change['assist_job_id']);
     }
 
     return array('ok' => true, 'error' => '', 'decision_id' => $decision_id);

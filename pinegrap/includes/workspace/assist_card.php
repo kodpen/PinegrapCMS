@@ -99,6 +99,10 @@ function ws_assist_card_pill($state, $outcome, $counts, $made = false)
         return array('label' => lang('Made'), 'tone' => 'teal');
     }
 
+    if (($outcome === 'changed') && ((int) $counts['applied'] === 0) && ((int) ($counts['undone'] ?? 0) > 0)) {
+        return array('label' => lang('Undone'), 'tone' => 'gray');
+    }
+
     if ($outcome === 'changed') {
         return array('label' => lang(array('string' => '{var:1} change{suffix:1} applied', 'vars' => (int) $counts['applied'], 'suffix' => ws_assist_card_plural((int) $counts['applied']))), 'tone' => 'teal');
     }
@@ -546,8 +550,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         return $card;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
     if ($state === 'empty') {
-        $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $summary = ($list || empty($reader['told']) || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_words_short($job);
         $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
@@ -563,7 +569,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     } elseif (!$list && (empty($reader['told']) || !ws_assist_records_open($reader, $items))) {
         $card['line'] = ((string) ($job['summary'] ?? '') !== '') ? lang('It read records you may not open, so what it wrote is not shown.') : '';
     } elseif (!$list) {
-        $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $card['line'] = ws_assist_words_short($job);
     }
 
     // One that was cut after it changed something says so too.
@@ -1016,6 +1022,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     $now = time();
     $out = array();
+    $cards = array();
     $made = array();
 
     // The files every card's job made, by the reader's right on each
@@ -1112,14 +1119,22 @@ function ws_assist_cards_map($viewer, $ids, $changes)
             $card['base'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
         }
 
+        $cards[$message_id] = $card;
         $out[$message_id] = array(
             'job_id'  => (int) $job['id'],
             'state'   => $card['state'],
             'flow'    => (string) ($config['flow_name'] ?? ''),
             'open'    => in_array($card['state'], array('working', 'waiting'), true),
-            'html'    => ws_assist_card_html($card),
+            'html'    => '',
             'changes' => (object) $entries,
         );
+    }
+
+    // A tagged record is named as the reader may read it (assist_words.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_words.php');
+
+    foreach (ws_assist_words_named($viewer, $cards) as $message_id => $card) {
+        $out[$message_id]['html'] = ws_assist_card_html($card);
     }
 
     return $out;
