@@ -8776,6 +8776,7 @@
     "The picture is damaged or was cut off.": "Resim bozuk ya da yarım gelmiş.",
     "The picture is empty.": "Görsel boş.",
     "The picture is more than twice the size it is drawn at": "Resim, gösterildiği boyutun iki katından büyük",
+    "The picture is not drawn yet. Open it in the Artifact Canvas, then apply this again.": "Resim henüz çizilmedi. Yapıt Tuvali'nde açın, sonra bunu yeniden uygulayın.",
     "The picture is re-encoded and the file takes the .webp name. Only pictures are touched.": "Görsel yeniden kodlanır ve dosya .webp adını alır. Yalnızca görsellere dokunulur.",
     "The picture is saved, but its layers are not: a picture on the canvas could not be kept as a file. Delete it and add it again, then save again.": "Resim kaydedildi ama katmanları kaydedilmedi: tuvaldeki bir resim dosya olarak saklanamadı. O resmi silip yeniden ekleyin, sonra yeniden kaydedin.",
     "The picture is saved, but its layers are not: an SVG on the canvas holds a picture. Take the picture out of the SVG and add it as a layer of its own, then save again.": "Resim kaydedildi ama katmanları kaydedilmedi: tuvaldeki bir SVG'nin içinde resim var. Resmi SVG'den çıkarıp ayrı bir katman olarak ekleyin, sonra yeniden kaydedin.",

@@ -296,6 +296,7 @@ function ws_talk_picture_draw($asker, $row, $args)
         'height'  => $bh,
         'pending' => $pending,
         'note'    => 'Shown under your answer.' . (($window === 'channel') ? ws_ai_made_told($channel) : '') . ' For a record, give ' . $file . ' in its pictures (images).'
+            . ($layers ? ' For a post\'s cover: draft_post with ' . $file_id . ' in its picture field, or for a post or draft that is there propose_change type form, field files, value {"<its picture field>": ' . $file_id . '}.' : '')
             . ($layers ? '' : ' Its layers could not be kept: it opens as one flat picture. Tell the person so.'),
     );
 }
