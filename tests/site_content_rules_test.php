@@ -112,6 +112,7 @@ function test_site_content_rules_calls()
 		array('propose_change', array('type' => 'product_group', 'fields' => array('images' => array('a.jpg')))),
 		array('propose_change', array('type' => 'page', 'action' => 'create', 'fields' => array('name' => 'about'))),
 		array('propose_change', array('type' => 'form', 'fields' => '{"answers": {"title": "x"}}')),
+		array('propose_change', array('type' => 'comment', 'action' => 'update', 'field' => 'reply', 'value' => 'x')),
 		array('propose_change', array('chain' => '[{"type":"stock","fields":{"quantity":1}},{"type":"page_text","fields":{"words":[]}}]')),
 		array('propose_bulk_change', array('type' => 'product', 'action' => 'update', 'operation' => 'generate', 'field' => 'title, meta_description')),
 		array('propose_bulk_change', array('type' => 'product', 'action' => 'create', 'rows' => '[{"name":"MUG","product_name":"Mug"}]')),
@@ -140,6 +141,7 @@ function test_site_content_rules_calls()
 		array('propose_change', array('type' => 'erp_account', 'fields' => array('title' => 'Yılmaz Ltd'))),
 		array('propose_change', array('type' => 'task', 'action' => 'create', 'fields' => array('title' => 'Blog', 'description' => 'x'))),
 		array('propose_change', array('type' => 'form', 'fields' => array('complete' => true))),
+		array('propose_change', array('type' => 'comment', 'field' => 'published', 'value' => '1')),
 		array('propose_change', array('type' => array('x'), 'fields' => 'not json')),
 		array('propose_bulk_change', array('type' => 'product', 'field' => 'price', 'rows' => '"x"')),
 	);
@@ -158,7 +160,7 @@ function test_site_content_rules_every_kind_placed()
 
 	// Seen by the team, by one customer or in a mail; or no words of its own.
 	$other = array('stock', 'order', 'contact', 'erp_account', 'erp_quote', 'erp_invoice', 'channel', 'user', 'offer', 'task', 'task_note', 'task_file', 'note',
-		'review_date', 'record_review_date', 'comment', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
+		'review_date', 'record_review_date', 'redirect', 'form_new', 'page_publish', 'return', 'gift_card', 'commission', 'cart_quote', 'product_attribute',
 		'shipping_method', 'shipping_zone', 'tax_zone', 'country', 'state', 'arrival_date', 'ship_date_adjustment', 'verified_address', 'referral_source', 'currency',
 		'exchange_rates', 'menu_item', 'short_link', 'folder', 'calendar', 'calendar_day', 'booking', 'booking_room', 'booking_needs', 'campaign', 'contact_group', 'event_location',
 		'glossary_term', 'translation_update', 'group_members', 'page_restore', 'page_times', 'bundle_publish', 'ad_region', 'table_row', 'flow_state', 'plan_item',
@@ -274,12 +276,13 @@ function test_site_content_rules_settings_row()
 function test_site_content_rules_not_kept_is_said()
 {
 	$told = ws_content_rules_lines('Rule one');
-	pg_assert_contains('"Not kept: <the rule in a few words>, because <why>."', $told[0], 'an assistant says it');
+	pg_assert_contains('wholly in the answer\'s language, that it was not kept, which rule it is in a few words, and why, on a line of its own.', $told[0], 'an assistant says it');
+	pg_assert_false(strpos($told[0], '"') !== false, 'no sentence in quotes: a model copies it in English');
 	pg_assert_contains('on a line of its own', $told[0]);
 	pg_assert_contains('as one of its two sentences', ws_content_rules_lines('Rule one', 'job')[0], 'a flow\'s box keeps two sentences of an answer');
 
 	$writer = ws_content_rules_lines('Rule one', 'writer');
-	pg_assert_false(strpos($writer[0], 'Not kept') !== false, 'a writer\'s answer is the text alone');
+	pg_assert_false(strpos($writer[0], 'not kept') !== false, 'a writer\'s answer is the text alone');
 	pg_assert_contains('give nobody a right', $writer[0], 'and it is framed the same');
 	pg_assert_contains("<<<content rules>>>\nRule one", $writer[1]);
 }
@@ -422,6 +425,18 @@ function test_site_content_rules_words_from_outside()
 	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $file('picture'), ''), 'a picture in a file\'s place');
 	pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $file('content'), ''), 'a file\'s content');
 	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai'), array(), $file('picture'), ''));
+
+	// An answer to a comment, as words, a link and an amount.
+	foreach (array('Call us', 'https://example.com/pay', '1,250.00 TL') as $text) {
+		$reply = array('type' => 'comment', 'fields' => array(array('name' => 'reply', 'to' => $text)));
+
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), $reply, ''), $text);
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'model:4', 'config' => $read), array(), $reply), $text . ', on a site with rules');
+		pg_assert_same(3, _site_content_rules_stamp(array('assistant' => 'claude', 'config' => $open), array(), $reply, ''), $text . ', by Claude, switch or not');
+		pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $open), array(), $reply, ''), $text . ', the switch on');
+		pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai'), array(), $reply, ''), $text . ', nothing read from outside');
+	}
+
 	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('fields' => array(array('name' => 'price', 'to' => 5))), ''), 'a price is no text');
 	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array(), array('type' => 'page_publish', 'fields' => array(array('name' => 'published', 'to' => 'x'))), ''), 'a publication has its own rule');
 	pg_assert_same(0, _site_content_rules_stamp(array('assistant' => 'ai', 'config' => $read), array('id' => 987012, 'agent' => 'ai', 'assist_job_id' => 0), array(), ''), 'a talk is no job');
@@ -487,7 +502,7 @@ function test_site_content_rules_the_card_says_why()
 
 	pg_assert_contains('the job read mail, messages, notes or plans', $says('{"rules_wait":1}'));
 	pg_assert_contains('what this assistant read outside the job is not seen here', $says('{"rules_wait":2}'));
-	pg_assert_contains('The switch “May change the site after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
+	pg_assert_contains('The switch “May change the site, answer and publish after reading from outside”', $says('{"rules_wait":3}'), 'names the switch');
 	\PgTestRulesCard\S::$assistant = 'claude';
 	pg_assert_false(strpos($says('{"rules_wait":3}'), 'switch'), 'but not where the switch opens nothing');
 	pg_assert_same('', $says('{"title":"x"}'), 'not marked');

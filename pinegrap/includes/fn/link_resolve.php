@@ -44,6 +44,37 @@ function pg_link_resolve_env()
 }
 
 /**
+ * A host as two are compared: without letter case, a port, "www." and a
+ * closing dot. Pure.
+ *
+ * @param string $host
+ * @return string
+ */
+function pg_link_host_plain($host)
+{
+    return rtrim((string) preg_replace('~^www\.|:\d+$~', '', strtolower(trim((string) $host))), '.');
+}
+
+/**
+ * The hosts this site is known to answer at: its Hostname setting and the
+ * host the request named, each as pg_link_host_plain() gives it.
+ *
+ * @return string[]
+ */
+function pg_link_own_hosts()
+{
+    $hosts = array();
+
+    foreach (array('HOSTNAME_SETTING', 'HOSTNAME') as $constant) {
+        if (defined($constant) && ((string) constant($constant) !== '')) {
+            $hosts[] = pg_link_host_plain(constant($constant));
+        }
+    }
+
+    return array_values(array_unique($hosts));
+}
+
+/**
  * An address the owner typed in a settings field as "a path on this site",
  * for a site installed in a subfolder of its domain: a path from the root
  * ("/privacy") gets the site's folder in front ("/shop/privacy"), one that

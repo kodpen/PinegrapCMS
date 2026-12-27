@@ -111,7 +111,7 @@ return array($answer(array("chain" => $misread)), $answer(array("changes" => arr
 
 	// The answer in a channel asks before it reads its changes.
 	require_once(__DIR__ . '/helpers/source_reader.php');
-	pg_assert_contains('ws_api_claude_fields_named(ws_api_proposal_sent($params));', pg_test_function_source('ws_api_claude_answer'));
+	pg_assert_contains('ws_api_claude_fields_named(ws_api_proposal_sent($params), $row);', pg_test_function_source('ws_api_claude_answer'));
 }
 
 function test_workspace_change_chain_field_names_a_connection_and_an_application()

@@ -548,6 +548,9 @@
 - page-cache-form-question.md: The built-in CAPTCHA question on a page the page cache keeps: the copy has its place, the question comes at the first touch, when a new one is given, no layout shift, without scripts
 - page-cache-form-values-address.md: form_values.php, which hands a kept page's forms their token: whom it answers, which host names count, what it refuses, its limit of 240 a minute an address (PR #21718)
 - page-cache-form-values.md: How the page cache keeps a page with a marked form: setting page_cache_forms, mark data-pg-values, the script that fetches the token at the first touch, pg_kept, the way without scripts (PR #21718) [decision: here]
+- page-cache-forms-marked.md: Page cache: every place that marks its form so the page can be kept, with its step, and the forms that stay unmarked (checkout, sign-in, account, a fee, staff) with the reason
+- page-cache-forms-visitor.md: Page cache: what on a public page is one visitor's and what becomes of it (kept, fetched, drawn each time), tried on the 2,197 starter addresses; what makes a kept shop page old
+- page-cache-forms.md: Pages with a form in the page cache, start here: why, what was decided, how a kept page gets its token and CAPTCHA, which file holds what, FC1 to FC11 with PRs, what was not taken [decision: here]
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL
@@ -568,7 +571,9 @@
 - passkey-two-step-hunt.md: Bug hunt of passkeys and two-step sign-in end to end (2026-12-17): reset link and owed setup, device notifications after passkey and rule sign-outs fixed; what read clean, what was left
 - performance-monitor-cost.md: Performance monitor cost rules (perf_monitor_shutdown()): hourly perf_stats buckets, slow requests only in perf_log, no percentile, sanity gate, flush-gated sweep, row cap, sampling. [decision: decisions-made-schema-79.md]
 - photo-location-on-upload.md: A photo's location data is removed when it is uploaded - what goes, what stays, which formats, and the function a door calls
+- photo-route-contract.md: The Kodpen API's photos route: the two calls as a site sends them, the fields of a photo, and every answer a site must handle
 - photo-route-copied-photos.md: Free photos of any source the site may copy (Openverse, Pixabay): the id with its source, how a photo is read again, the hosts, the credit line by names, a photo that needs its credit shown
+- photo-route-overview.md: Free photo searches through the Kodpen API's photos route, start here: why, what every part keeps, which file holds what, PH1 to PH4 with PRs, the rules of 2026-12-23, what is not in it [decision: decisions-made-product-285.md]
 - photo-route.md: The server's free photo searches go through the Kodpen API (photo_route.php): what a call sends, its own installation id, what each answer does, when Openverse is asked itself [decision: here]
 - photographer-delivers-hunt.md: Bug hunt of one story (2026-12-23, #19056): a photographer delivers a shoot to a client, from the upload to the Recycle Bin; what was fixed, what held, what was left
 - php86-audit.md: The PHP 8.6 runtime audit (2026-12-02): the 8.6.0 build, lint and tests, bundled libraries, install, upgrade, panel and checkout pass, the faults and their fixes; CI on 8.6 since #13052

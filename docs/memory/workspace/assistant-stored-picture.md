@@ -5,7 +5,7 @@ description: An assistant gives a stored post (kinds form, record_new) or a stor
 
 ## How does an assistant give a stored post or page a picture?
 - `includes/workspace/change_picture.php` (`ws_cp_*`), loaded by the kinds that write it; `changes.php` holds only the catalogue's lines.
-- A post: `files`, an object of upload field name => file id, in the kinds `form` and `record_new`; in `form` also `canvas:<message id>` (`post-cover-from-canvas.md`). Written by `pg_submitted_form_set_upload()`, as the Edit Submitted Form screen and the Site API do. "" takes the file off; a required field cannot be emptied, only an undo may.
+- A post: `files`, an object of upload field name => file id, in the kinds `form` and `record_new`; in `form` also `canvas:<message id>` (`post-cover-from-canvas.md`) and a picture drawn in a talk (`post-cover-every-road.md`). Written by `pg_submitted_form_set_upload()`, as the Edit Submitted Form screen and the Site API do. "" takes the file off; a required field cannot be emptied, only an undo may.
 - A page: `share_image`, a picture file's id, for the page's own `og:image` in `page.page_meta_tags`; the address is `pg_og_image_from_file_row()`'s. "" takes it off, and the design's picture or the share card is used again.
 - A picture inside a page's content is changed in the Page Design Studio; the kind's guide says so.
 

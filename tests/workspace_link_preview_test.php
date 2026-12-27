@@ -118,6 +118,137 @@ function test_workspace_link_preview_own_page()
 	pg_assert_same(null, ws_link_preview_own_page('https://example.com/a/b', 'example.com', '/'), 'deeper than a page');
 }
 
+function test_workspace_link_preview_own_place()
+{
+	$maps = array(
+		'pages' => array(
+			'about' => array('id' => 2, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 1),
+			'shop' => array('id' => 3, 'type' => 'catalog', 'layout_type' => 'custom', 'folder' => 1),
+			'members' => array('id' => 4, 'type' => 'standard', 'layout_type' => 'system', 'folder' => 2),
+			'blog' => array('id' => 5, 'type' => 'form list view', 'layout_type' => 'custom', 'folder' => 1),
+		),
+		'files' => array('price.pdf' => 10, 'old.html' => 11),
+		'short_links' => array('go/promo' => true, 'promo' => true),
+		'products' => array('red-shirt' => 20),
+		'product_groups' => array('shirts' => 30),
+		'home_page_id' => 1,
+		'form_names' => array('first-post' => true),
+	);
+	$public = function ($folder) {
+		return $folder === 1;
+	};
+
+	foreach (array(
+		array('', '', 'page', 'the home page'),
+		array('about', 'about', 'page', 'a page'),
+		array('About', 'About', 'page', 'a page in other letters'),
+		array('nothing', 'nothing', 'none', 'a name nothing answers'),
+		array('promo', 'promo', 'none', 'a short link of one part'),
+		array(null, 'go/promo', 'read', 'a short link of two parts'),
+		array(null, 'about', 'read', 'a page in a language directory'),
+		array(null, 'pages/about', 'read', 'an old address of a page'),
+		array(null, 'shop/red-shirt', 'read', 'a product'),
+		array(null, 'shop/shirts', 'read', 'a product group'),
+		array(null, 'shop/blue-shirt', 'none', 'no such product'),
+		array(null, 'blog/first-post', 'read', 'a record'),
+		array(null, 'members/ayse', 'none', 'below a page that asks for a sign-in'),
+		array(null, 'price.pdf', 'none', 'a file'),
+		array(null, 'old.html', 'none', 'a file that is a web page'),
+		array(null, 'files/price.pdf', 'none', 'an old address of a file'),
+		array(null, 'x/y.php', 'none', 'nothing'),
+	) as $case) {
+		pg_assert_same($case[2], ws_link_preview_own_place($case[0], $case[1], $maps, $public), $case[3]);
+	}
+}
+
+// link_preview.php in a process of its own, as the test runner defines no
+// host: what each address gives, with the name lookups counted, then the rows
+// kept from before as they are drawn and as the job closes a waiting one.
+function test_workspace_link_preview_own_places_by_host()
+{
+	$script = '<?php
+define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');
+define("HOSTNAME_SETTING", "www.example.com");
+define("HOSTNAME", "second.example.net:8443");
+define("PATH", "/");
+define("SOFTWARE_DIRECTORY", "panel");
+$reads = 0;
+function pg_tr_prefix_map() { return array("tr" => "tr"); }
+function get_access_control_type($folder) { return "public"; }
+function e($text) { return addslashes($text); }
+function db_value($sql) { return 1; }
+function pg_demo() { return false; }
+function pg_config_text($name) { return ""; }
+function pg_schema_has($table) { return true; }
+function db($sql) { $GLOBALS["written"][] = $sql; }
+function db_items($sql) {
+	if (strpos($sql, "FROM ws_link_previews")) { return $GLOBALS["rows"]; }
+	$GLOBALS["reads"]++;
+	return (strpos($sql, "FROM page ") && strpos($sql, "\'about\'")) ? array(array("page_id" => 2, "page_name" => "about", "page_type" => "standard", "layout_type" => "system", "page_folder" => 1)) : array();
+}
+require PG_FUNCTIONS_DIR . "/includes/fn/link_resolve.php";
+require PG_FUNCTIONS_DIR . "/includes/workspace/link_preview.php";
+$urls = json_decode(stream_get_contents(STDIN), true);
+$quiet = ws_link_preview_own_places(array_slice($urls, 0, 9));
+$before = $reads;
+$places = $quiet + ws_link_preview_own_places(array_slice($urls, 9));
+$wanted = array();
+foreach ($urls as $url) { $wanted[$url] = ws_link_preview_wanted($url); }
+$rows = array();
+foreach ($urls as $id => $url) { $rows[] = array("message_id" => $id + 1, "url" => $url, "title" => "T", "description" => "", "site_name" => "", "state" => "shown"); }
+$drawn = array_column(ws_link_preview_card_rows_map(range(1, count($urls))), "url");
+$rows = array(array("message_id" => 5, "url" => $urls[0]));
+$written = array();
+$done = ws_link_preview_run();
+echo json_encode(array("before" => $before, "places" => $places, "wanted" => $wanted, "drawn" => $drawn, "done" => $done, "written" => $written));
+';
+	$expected = array(
+		// Told with no name lookup.
+		'https://www.example.com/panel/edit_submitted_form.php?id=814' => 'none',
+		'http://example.com/panel/welcome.php' => 'none',
+		'https://EXAMPLE.com:8080/panel/' => 'none',
+		'https://example.com/panel' => 'none',
+		'https://second.example.net/panel/workspace.php' => 'none',
+		'https://www.second.example.net:8443/panel/workspace.php#x' => 'none',
+		'https://example.com' => 'page',
+		'https://example.org/panel/welcome.php' => null,
+		'https://notexample.com/panel/welcome.php' => null,
+		// Looked up by name.
+		'https://example.com/about?x=1' => 'page',
+		'http://second.example.net:8443/about' => 'page',
+		'https://example.com/tr/about' => 'read',
+		'https://example.com/price.pdf' => 'none',
+		'https://example.com/nothing' => 'none',
+		'https://example.com/Panel/welcome.php' => 'none',
+	);
+
+	$file = tempnam(sys_get_temp_dir(), 'pglp');
+	file_put_contents($file, $script);
+	$process = proc_open(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file), array(array('pipe', 'r'), array('pipe', 'w'), array('pipe', 'w')), $pipes);
+	fwrite($pipes[0], json_encode(array_keys($expected)));
+	fclose($pipes[0]);
+	$out = stream_get_contents($pipes[1]);
+	$errors = stream_get_contents($pipes[2]);
+	proc_close($process);
+	unlink($file);
+
+	$answer = json_decode($out, true);
+	pg_assert_true(is_array($answer), 'the script answers: ' . $out . $errors);
+	pg_assert_same(0, $answer['before'], 'a panel address or another site asks for no name');
+
+	foreach ($expected as $url => $place) {
+		pg_assert_same($place, $answer['places'][$url] ?? null, 'the place of ' . $url);
+		pg_assert_same($place !== 'none', $answer['wanted'][$url], 'whether a row is written for ' . $url);
+		pg_assert_same($place !== 'none', in_array($url, $answer['drawn'], true) && ($url !== 'https://example.com/nothing'), 'whether a kept card is drawn for ' . $url);
+	}
+
+	// A waiting row of a panel address: closed, not claimed, not counted.
+	pg_assert_same(0, $answer['done'], 'nothing was read');
+	pg_assert_same(2, count($answer['written']), 'the old rows and this one are closed, no row is claimed');
+	pg_assert_true((strpos($answer['written'][1], "SET state = 'none'") !== false) && (strpos($answer['written'][1], "message_id = '5'") !== false), 'the row is closed');
+	pg_assert_same(false, strpos(explode('WHERE', $answer['written'][1])[0], 'read_at'), 'no read time');
+}
+
 function test_workspace_link_preview_card_html()
 {
 	$row = array('url' => 'https://example.com/a?b=1&c=2', 'title' => 'A <b>title</b>', 'description' => 'Say "hi" & go', 'site_name' => 'Ex<ample>', 'state' => 'shown');

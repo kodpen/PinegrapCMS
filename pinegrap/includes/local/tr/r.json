@@ -2349,6 +2349,7 @@
     "Return Time": "Dönüş Zamanı",
     "Return URL (add this to the Services ID)": "Dönüş adresi (Services ID'ye ekleyin)",
     "Return Visit": "Dönüş Ziyareti",
+    "Return addresses after a payment": "Ödemeden sonra dönüş adresleri",
     "Return an Invoice": "İade Faturası Kes",
     "Return and proforma documents cannot be sent yet: the İşbaşı code for them is not in the public documentation.": "İade ve proforma belgeleri henüz gönderilemiyor: İşbaşı'nın bunlar için kodu açık belgelerde yok.",
     "Return approved": "İade onaylandı",

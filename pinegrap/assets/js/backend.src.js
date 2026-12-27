@@ -206,6 +206,25 @@ window.pgTokenFetch = function (body) {
     });
 })();
 
+// "Logout" takes what the task drawer kept of unsent notes along
+// (PREFIX in workspace_task_drafts.js): pressed on any panel screen, also
+// where the Workspace's own script is not loaded.
+document.addEventListener('click', function (event) {
+    var link = (event.target && event.target.closest) ? event.target.closest('a[href*="/logout.php"]') : null;
+
+    if (!link) {
+        return;
+    }
+
+    try {
+        Object.keys(window.sessionStorage).forEach(function (key) {
+            if (key.indexOf('pgws.draft.') === 0) {
+                window.sessionStorage.removeItem(key);
+            }
+        });
+    } catch (e) {}
+}, true);
+
 // The licence key field: four groups of four of 0-9 and A-Z without I, L, O
 // and U, typed in any case and shown in upper case; the dashes are added by
 // the mask and dropped again when Site Settings saves the key.
