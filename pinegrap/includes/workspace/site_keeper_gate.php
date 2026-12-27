@@ -251,6 +251,26 @@ function ws_keeper_reading_not($tool, $kind = '')
 }
 
 /**
+ * Why a call of a keeper's job is refused before its tool runs. Every check
+ * of a call as a whole stands here, one after the other; what a record or a
+ * change may be is asked of ws_assist_gate().
+ *
+ * @param array  $job
+ * @param array  $state the run's state, kept with the run
+ * @param string $name  the tool
+ * @param array  $args
+ * @return string what the assistant is told, '' where the call goes on
+ */
+function ws_keeper_call_refused($job, &$state, $name, $args)
+{
+    if (ws_keeper_reading_not($name)) {
+        return 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.';
+    }
+
+    return '';
+}
+
+/**
  * The tools of a keeper's job, less those it is not given. Pure.
  *
  * @param array[] $tools

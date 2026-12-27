@@ -1981,8 +1981,10 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
-    if (ws_keeper_job_is($job) && ws_keeper_reading_not($name)) {
-        return array('error' => 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.');
+    $keeper_refusal = ws_keeper_job_is($job) ? ws_keeper_call_refused($job, $state, $name, $args) : '';
+
+    if ($keeper_refusal !== '') {
+        return array('error' => $keeper_refusal);
     }
 
     // What it is about to read may be words from outside (outside_words.php).

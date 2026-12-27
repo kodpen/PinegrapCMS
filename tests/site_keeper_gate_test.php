@@ -244,7 +244,11 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	pg_assert_false(ws_keeper_reading_not('read_module', 'calendars'));
 
 	// Refused when it is called all the same, before anything is read.
-	pg_assert_true(strpos($source, 'ws_keeper_reading_not($name)') < strpos($source, 'switch ($name)'), 'and refused when it is called');
+	pg_assert_contains('ws_keeper_call_refused($job, $state, $name, $args)', $source);
+	pg_assert_true(strpos($source, 'ws_keeper_call_refused($job, $state, $name, $args)') < strpos($source, 'switch ($name)'), 'and refused when it is called');
+	$state = array();
+	pg_assert_contains('no tool named ask_question', ws_keeper_call_refused(array(), $state, 'ask_question', array()));
+	pg_assert_same('', ws_keeper_call_refused(array(), $state, 'propose_change', array()), 'one it is given goes on');
 	pg_assert_contains('ws_keeper_reading_not($name, $kind)', pg_test_function_source('ws_assist_reading_run'));
 	pg_assert_contains('ws_keeper_reading_not($tool, $kind)', pg_test_function_source('ws_assist_reading_kinds'));
 	pg_assert_contains('ws_keeper_servers(', pg_test_function_source('ws_assist_outside_run'));
