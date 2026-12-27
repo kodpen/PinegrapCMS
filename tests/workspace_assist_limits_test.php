@@ -87,7 +87,8 @@ function test_workspace_assist_limits_tokens()
 	pg_assert_same(30000, ws_step_assist_tokens_budget($share, 'ai', $quota), 'a share of Pinegrap AI\'s day');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'ai', array('enabled' => false, 'limit' => 100000)), 'no allowance, no share');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'ai', null));
-	pg_assert_same(0, ws_step_assist_tokens_budget($number, 'ai', $quota), 'Pinegrap AI is held by a share');
+	pg_assert_same(5000, ws_step_assist_tokens_budget($number, 'ai', $quota), 'a number holds Pinegrap AI too');
+	pg_assert_same(0, ws_step_assist_tokens_budget(array('kind' => 'none', 'value' => 0), 'ai', $quota), 'a box without a budget has none');
 	pg_assert_same(5000, ws_step_assist_tokens_budget($number, 'model:4', null), 'a number for another assistant');
 	pg_assert_same(0, ws_step_assist_tokens_budget($share, 'model:4', $quota));
 	pg_assert_same(0, ws_step_assist_tokens_budget(array('kind' => 'none', 'value' => 0), 'model:4', null));

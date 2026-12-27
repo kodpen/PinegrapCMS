@@ -1935,6 +1935,12 @@ function ws_ai_step($row)
         return ws_side_read_step($row, $state, $steps, $model);
     }
 
+    // A flow's job at its token budget ends here with what it has; one at its
+    // last turn says so in its record (assist_jobs.php).
+    if (((int) ($row['assist_job_id'] ?? 0) > 0) && ws_assist_turn_ends($row, $state, $steps, $most)) {
+        return 'done';
+    }
+
     // The last turn is an answer in words, with no tool to call.
     if ($steps >= $most - 1) {
         return ws_ai_final($row, $state, $model);
@@ -2744,7 +2750,8 @@ function ws_ai_quota_close($row, $reason)
     if ($text !== '') {
         $agreed = ws_ai_new_agreed($row, $state, $text);
         $state['proposals'] = $agreed['proposals'];
-        $done = ws_ai_deliver($row, ws_ai_proposed_words($agreed['text'], $state), $agreed['proposals']);
+        $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
+        $done = ws_ai_deliver($row, $job ? $agreed['text'] : ws_ai_proposed_words($agreed['text'], $state), $agreed['proposals']);
 
         if ($done['ok']) {
             return;
@@ -2819,7 +2826,7 @@ function ws_ai_final($row, $state, $model)
     $text = ws_ai_strip_text_calls(ws_ai_text_answer(ws_ai_clean((string) ($response['json']['choices'][0]['message']['content'] ?? ''))));
 
     if (($text === '') && !empty($state['proposals']) && (!empty($state['proposals']['pages']) || !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']))) {
-        $text = ws_ai_proposed_line($state);
+        $text = ((int) ($row['assist_job_id'] ?? 0) > 0) ? lang('The changes are on the work card.') : ws_ai_proposed_line($state);
     }
 
     if ($text === '') {
@@ -2888,7 +2895,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     }
 
     if (($text === '') && (!empty($state['proposals']['pages']) || !empty($state['proposals']['changes']) || !empty($state['proposals']['tasks']) || !empty($state['proposals']['mcp_calls']) || !empty($state['proposals']['scheduled']) || !empty($state['proposals']['flows']))) {
-        $text = ws_ai_proposed_line($state);
+        $text = ((int) ($row['assist_job_id'] ?? 0) > 0) ? lang('The changes are on the work card.') : ws_ai_proposed_line($state);
     }
 
     // The request's own number of turns, two of them kept back.
@@ -2952,7 +2959,10 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
     } else {
-        $agreed = ws_ai_new_agreed($row, $state, ws_ai_proposed_words($text, array_merge((array) $state, array('proposals' => $settled['proposals']))), $said, $settled);
+        // A job may apply its changes itself: its words are put right once
+        // that is known (ws_assist_answer_words()).
+        $words = ((int) ($row['assist_job_id'] ?? 0) > 0) ? $text : ws_ai_proposed_words($text, array_merge((array) $state, array('proposals' => $settled['proposals'])));
+        $agreed = ws_ai_new_agreed($row, $state, $words, $said, $settled);
         $result = ws_ai_deliver($row, $agreed['text'], $agreed['proposals']);
     }
 

@@ -93,7 +93,7 @@ function test_workspace_flow_assist_undo_gate_wiring()
 function test_workspace_flow_assist_undo_apply_and_refusal()
 {
 	$answered = workspace_flow_assist_undo_test_source('ws_assist_answered');
-	pg_assert_contains('ws_assist_apply_at_once($job, $actor, $change, $item);', $answered);
+	pg_assert_contains('ws_assist_apply_at_once($job, $actor, $change, $item)', $answered);
 	pg_assert_true(strpos($answered, "'proposed'") < strpos($answered, 'ws_assist_apply_at_once('), 'logged as proposed, then applied');
 
 	$apply = workspace_flow_assist_undo_test_source('ws_assist_apply_at_once');

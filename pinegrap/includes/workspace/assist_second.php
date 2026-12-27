@@ -610,7 +610,7 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
 
         if (((int) $change['record_id'] > 0) && !isset($seen[$key])) {
             $seen[$key] = true;
-            $fields = ws_ai_record_present($actor, $type, (int) $change['record_id']);
+            $fields = ws_assist_item_present($actor, $type, (int) $change['record_id']);
 
             if (empty($fields['error'])) {
                 $fields = $others ? ws_contact_values_out($fields) : $fields;

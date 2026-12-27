@@ -9077,6 +9077,8 @@
     "Applied without asking: {var:1} allowed it for good for the whole site on {var:2}.": "Sorulmadan uygulandı: {var:1} bütün site için kalıcı izin verdi ({var:2}).",
     "Applied without asking: {var:1} allowed it for good for their own work on {var:2}.": "Sorulmadan uygulandı: {var:1} kendi işleri için kalıcı izin verdi ({var:2}).",
     "Applied without asking: {var:1} allowed it for good in this channel on {var:2}.": "Sorulmadan uygulandı: {var:1} bu kanal için kalıcı izin verdi ({var:2}).",
+    "Applied {var:1} change{suffix:1}.": "{var:1} değişiklik uygulandı.",
+    "Applied {var:1} of {var:2} changes; the rest is on the work card.": "{var:2} değişikliğin {var:1} tanesi uygulandı; kalanı iş kartında.",
     "Applied · approved by {var:1}": "Uygulandı · {var:1} onayladı",
     "Applied · {var:1}": "Uygulandı · {var:1}",
     "Applied: the stock of the products below was set to what was counted, keeping what was sold or received after each product was counted. The stock column is what the store had before.": "Uygulandı: aşağıdaki ürünlerin stoğu sayılana getirildi, her ürün sayıldıktan sonra satılan ya da alınan korundu. Stok sütunu mağazada önceden olandır.",
