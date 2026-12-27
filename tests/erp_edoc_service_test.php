@@ -65,24 +65,47 @@ function test_erp_edoc_invoice_send_stalled()
 
 // The doors that refuse a 'sending' row let a stalled one through: the send
 // gate (screen, order card, bulk send) and the order card's waiting step,
-// whose status question a row without an id can never answer. The invoice
-// screen and the order card say the stopped send may have reached the
-// provider.
+// whose status question a row without an id can never answer. What is asked
+// before it goes again: test_erp_edoc_unclear_is_asked_on_every_screen().
 function test_erp_edoc_stalled_send_is_offered_again()
 {
 	$service = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 	$from = strpos($service, 'function erp_edoc_invoice_can_send(');
 	$gate = substr($service, $from, strpos($service, "\n}\n", $from) - $from);
-	$note = "The last send stopped before {var:1} answered, so a draft of the document may already be there.";
 
 	pg_assert_true(strpos($gate, "array('queued', 'sending', 'sent', 'accepted'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the send gate');
 
 	$flow = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
 	pg_assert_true(strpos($flow, "elseif (in_array(\$status, array('queued', 'sending', 'sent'), true) && !erp_edoc_invoice_send_stalled(\$invoice)) {") !== false, 'the order card waits only for a send in flight');
-	pg_assert_true(strpos($flow, "if (erp_edoc_invoice_send_stalled(\$invoice)) {\n                \$step['facts'][] = array('text' => lang(array('string' => '" . $note) !== false, 'the order card says why');
+}
 
-	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
-	pg_assert_true(strpos($screen, "(erp_edoc_invoice_send_stalled(\$invoice)\n                            ? '<div class=\"col-12 my-3\"><div class=\"form-text\">' . h(lang(array('string' => '" . $note) !== false, 'the invoice screen says why');
+// The mark of a hand-over that got no answer: read as a question, never shown.
+function test_erp_edoc_hand_over_mark()
+{
+	pg_assert_same(array(true, 'The hand-over to GİB ended without an answer.'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => '[?]')), erp_edoc_invoice_last_message(array('edoc_error' => '[?]'))), 'the process died');
+	pg_assert_same(array(true, 'timed out'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => '[?] timed out')), erp_edoc_invoice_last_message(array('edoc_error' => '[?] timed out'))), 'no answer');
+	pg_assert_same(array(false, 'refused [?]'), array(erp_edoc_invoice_hand_over_unclear(array('edoc_error' => 'refused [?]')), erp_edoc_invoice_last_message(array('edoc_error' => 'refused [?]'))), 'an answer');
+	pg_assert_same(array(false, ''), array(erp_edoc_invoice_hand_over_unclear(array()), erp_edoc_invoice_last_message(array())));
+
+	pg_assert_false(erp_edoc_invoice_unclear_confirmed(41));
+	erp_edoc_invoice_unclear_confirm(41);
+	pg_assert_same(array(true, false), array(erp_edoc_invoice_unclear_confirmed(41), erp_edoc_invoice_unclear_confirmed(42)), 'a yes is for its own invoice');
+}
+
+// The list and the order's card name the reason instead of offering the step;
+// the invoice screen alone asks and sends the yes. None prints the column raw.
+function test_erp_edoc_unclear_is_asked_on_every_screen()
+{
+	foreach (array('erp_invoices.php', 'includes/erp/order_flow.php', 'edit_erp_invoice.php', 'includes/erp/api_edocument.php') as $file) {
+		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('erp_edoc_invoice_send_unclear($invoice)', $source, $file);
+		pg_assert_contains('erp_edoc_invoice_hand_over_unclear($invoice)', $source, $file);
+		pg_assert_same(in_array($file, array('edit_erp_invoice.php', 'includes/erp/api_edocument.php'), true), strpos($source, 'erp_edoc_invoice_unclear_confirm(') !== false, $file . ': who may confirm');
+	}
+
+	foreach (array('edit_erp_invoice.php', 'includes/erp/api_edocument.php', 'includes/erp/drawer.php') as $file) {
+		pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), "['edoc_error']"), $file);
+	}
 }
 
 // A number whose check digits do not add up is refused before the provider is

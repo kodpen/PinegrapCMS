@@ -368,7 +368,7 @@ function erp_drawer_invoice($invoice_id)
         $output_edoc = erp_drawer_section(lang('e-Document'), '<div class="mb-3"><span class="badge theme-' . h($label[1]) . '">' . h($label[0]) . '</span></div>' . erp_drawer_facts(array(
             lang('GİB Number') => h((string) ($invoice['gib_number'] ?? '')),
             lang('ETTN') => h((string) ($invoice['gib_uuid'] ?? '')),
-            lang('Last Message') => h((string) ($invoice['edoc_error'] ?? '')),
+            lang('Last Message') => h(erp_edoc_invoice_last_message($invoice)),
         )));
     }
 

@@ -16,8 +16,8 @@ module: shipment_labels
 
 ## What is said when the provider or carrier gives no clear answer?
 - The driver marks its answer `unclear` (no answer, a 5xx, a success that names no record), the service hands the mark on, the route answers `edocument_unclear` or `label_unclear`. It never says the work was done.
-- The next send is refused with `edocument_unclear` until a person has looked: `confirm_unclear` true. It is known by a stalled `sending` row (`erp_edoc_invoice_send_stalled()`) or by the driver's `send_lost`.
-- Limits: İşbaşı's `erp_edoc_isbasi_send_lost()` reads the last create in `erp_edoc_log`, kept 30 days, and only the active provider is asked. The invoice screen itself does not ask for a confirmation after a lost send.
+- The next send is refused with `edocument_unclear` until a person has looked: `confirm_unclear` true. With `hand_over` the same holds for a hand-over, a process that died in it included. The rule is the screens' own: `erp-edoc-unclear-answer.md`.
+- Limits: İşbaşı's `erp_edoc_isbasi_send_lost()` reads the last create in `erp_edoc_log`, kept 30 days, and only the active provider is asked.
 
 ## Where is the code, and what does a call load?
 - `includes/erp/api_edocument.php` and `includes/api/resources/order_label_cancel.php`, each read only by its own routes. A module's route names its file in its row, `'file' => 'erp/api_edocument.php'` (under `includes/`), and `api_route_load()` requires it; a core route has its line in `api_route_files()` (`api-route-files-load.md`).
