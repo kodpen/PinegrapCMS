@@ -2760,6 +2760,7 @@
     "A part of the prices is converted. Press the button again to go on.": "Fiyatların bir kısmı çevrildi. Devam etmek için düğmeye yeniden basın.",
     "A part of this deposit was given back by movement #{var:1}. Cancel that one first.": "Bu depozitonun bir kısmı #{var:1} numaralı hareketle geri verildi. Önce onu iptal edin.",
     "A part of this deposit was given back, so it stays marked.": "Bu depozitonun bir kısmı geri verildi, bu yüzden işaretli kalır.",
+    "A part of this screen is not being watched.": "Bu ekranın bir bölümü izlenmiyor.",
     "A part only shows values: a form, a control, a button or another element that sends something stays inside its widget.": "Parça yalnızca değer gösterir: form, form denetimi, düğme veya bir şey gönderen başka bir öğe kendi bileşeninin içinde kalır.",
     "A part only shows values: an element bound to an action or a server-built section stays inside its widget.": "Parça yalnızca değer gösterir: bir eyleme veya sunucunun oluşturduğu bir bölüme bağlı öğe kendi bileşeninin içinde kalır.",
     "A part placed outside its widget can only hold one of the widget's lists, not the widget's own record loop. Remove that element, then save again.": "Widget dışına konan bir parça yalnızca widget'ın listelerinden birini taşıyabilir, widget'ın kendi kayıt döngüsünü değil. O öğeyi kaldırıp yeniden kaydedin.",

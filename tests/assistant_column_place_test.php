@@ -82,6 +82,8 @@ function windowCloses() {
 JS
 		. assistant_column_place_source('pg_assistant_talk.js')
 		. "\nvar pgAssistantTalk = window.pgAssistantTalk;\n"
+		. assistant_column_place_source('pg_assistant_watch_switch.js')
+		. "\nvar pgAssistantWatch = {picture: {on: function () { return false; }, can: function () { return false; }, stop: function () {}}};\nvar pgAssistantWatchSwitch = window.pgAssistantWatchSwitch;\n"
 		. assistant_column_place_source('pg_assistant_panel.js')
 		. "\nasked('assistant_talk_open')[0].answer(talkData(12));\n"
 		. $script
