@@ -291,6 +291,16 @@ function ws_agents_settings_write($viewer, $checked)
 
     $saved_id = (int) ws_agent_save($viewer, $checked['values'], $checked['current'], $checked['key'], $checked['door']);
 
+    if (($saved_id > 0) && ((int) ($checked['values']['wake_every'] ?? 0) !== (int) ($checked['current']['wake_every'] ?? 0))) {
+        ws_agent_wake_origin_save($saved_id, (int) $viewer['id']);
+    }
+
+    // An application's agent added from now on works only on what it is asked.
+    if (!$checked['current'] && ($saved_id > 0) && ((string) $checked['values']['kind'] === 'app')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+        ws_agent_asked_only_set(array('id' => $saved_id, 'handle' => $checked['values']['handle']), true);
+    }
+
     if ($checked['token_limit'] && ($saved_id > 0)) {
         ws_agent_token_limit_save($saved_id, $checked['token_limit']['value']);
     }
@@ -348,6 +358,8 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
             pg_config_text_save('ws_model_test_run_' . (int) $current['id'], '');
             pg_config_text_save('ws_model_test_spent_' . (int) $current['id'], '');
             pg_config_text_save('ws_agent_door_ask_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_asked_only_' . (int) $current['id'], '');
+            pg_config_text_save('ws_agent_wake_origin_' . (int) $current['id'], '');
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
         }

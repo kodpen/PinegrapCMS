@@ -266,6 +266,7 @@ function ws_api_claude_request_asker($message, $names) { return array('app_id' =
 function ws_api_reader($viewer) { return $viewer; }
 function ws_task_number($id) { return 'T' . $id; }
 function ws_change_viewer_from_row($row) { return ws_viewer_of($row['user_id']); }
+function ws_api_asked_key() { return ''; }
 function pg_user_is_disabled($row) { return (int) $row['off'] > 0; }
 function ws_task_delegation_context($asker, $row) { $task = ws_task($row['task_id']); return ($task && ws_can_see_task($asker, $task)) ? array('task' => $task, 'delegated' => true, 'earlier' => array()) : null; }
 function ws_task_run_may_read($is_agent, $problem, $in_channel, $allowed) { return true; }

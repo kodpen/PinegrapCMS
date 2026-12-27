@@ -902,7 +902,7 @@ function ws_api_channel_customer_followup($params)
  */
 function ws_api_block_reachable($viewer, $block_id)
 {
-    if (!ws_api_is_claude()) {
+    if (ws_api_asked_key() === '') {
         return true;
     }
 
@@ -916,7 +916,7 @@ function ws_api_block_reachable($viewer, $block_id)
         $message = ws_message((int) $row['source_id']);
         $channel = $message ? ws_channel((int) $message['channel_id']) : null;
 
-        return $channel && ws_claude_channel_allowed($channel);
+        return $channel && ws_can_read_channel($viewer, $channel) && ws_api_asked_in_channel($channel);
     }
 
     $note = function_exists('ws_note') ? ws_note((int) $row['source_id']) : null;
@@ -9096,9 +9096,10 @@ function ws_api_note_or_404($viewer, $note_id)
 
 /**
  * Whether the current application reaches a note the owner may read: always,
- * except for the application Claude works through and a note that reached
- * the owner only through a channel Claude may not be asked in, a channel's
- * note of such a channel too (ws_note_assistant_reached()).
+ * except for the key of an agent held to its requests (ws_api_asked_key())
+ * and a note that reached the owner only through a channel that agent may
+ * not be asked in, a channel's note of such a channel too
+ * (ws_note_assistant_reached()).
  *
  * @param array $viewer
  * @param array $note with access (ws_note_for())
@@ -9106,14 +9107,14 @@ function ws_api_note_or_404($viewer, $note_id)
  */
 function ws_api_note_reachable($viewer, $note)
 {
-    if (!ws_api_is_claude()) {
+    if (ws_api_asked_key() === '') {
         return true;
     }
 
     return ws_note_assistant_reached($viewer, $note, function ($channel_id) use ($viewer) {
         $channel = ws_channel($channel_id);
 
-        return $channel && ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel);
+        return $channel && ws_can_read_channel($viewer, $channel) && ws_api_asked_in_channel($channel);
     });
 }
 

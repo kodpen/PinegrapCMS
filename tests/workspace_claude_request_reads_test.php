@@ -38,7 +38,8 @@ function workspace_claude_request_reads_viewer($call)
 			. 'function api_current_route() { return array("path" => $GLOBALS["wcrr"]["path"]); }'
 			. 'function api_request_input() { return $GLOBALS["wcrr"]["input"]; }'
 			. 'function ws_api_is_claude() { return $GLOBALS["wcrr"]["claude"]; }'
-			. 'function ws_claude_only() { return " AND agent = \'claude\'"; }'
+			. 'function ws_api_asked_key() { return $GLOBALS["wcrr"]["claude"] ? "claude" : ""; }'
+			. 'function ws_ai_agent_where($agent) { return " AND agent = \'" . $agent . "\'"; }'
 			. 'function ws_claude_request_holders($rows, $now) { return array((int) $rows[0]["id"] => $rows[0]["holder"]); }'
 			. 'function ws_claude_caller_may($holder, $row, $owner, $device) { return $holder === "routine"; }'
 			. 'function ws_request_place($row) { return array("ok" => $row["open"]); }'
@@ -48,7 +49,7 @@ function workspace_claude_request_reads_viewer($call)
 			. 'function db_item($sql) { preg_match("/id = \'(\d+)\'/", $sql, $id); $row = $GLOBALS["wcrr"]["requests"][(int) $id[1]] ?? null;'
 			. ' return ($row && ($row["agent"] === "claude") && in_array($row["status"], array("queued", "sent", "running"), true) && (strpos($sql, "agent = \'claude\'") !== false) && (strpos($sql, "\'" . $row["status"] . "\'") !== false)) ? $row : false; }';
 
-		foreach (array('ws_api_claude_reader', 'ws_api_claude_unnamed_place', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_read_place') as $function) {
+		foreach (array('ws_api_asked_own_route', 'ws_api_claude_reader', 'ws_api_claude_unnamed_place', 'ws_api_claude_request_named', 'ws_api_claude_request_text', 'ws_api_claude_read_place') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
 
@@ -281,6 +282,7 @@ function workspace_claude_request_reads_writes()
 		. 'function api_request_input() { return array("request" => $GLOBALS["wcrr_named"]); }'
 		. 'function api_current_route() { return array("params" => $GLOBALS["wcrr_params"]); }'
 		. 'function ws_api_is_claude() { return $GLOBALS["wcrr_claude"]; }'
+		. 'function ws_api_asked_key() { return ($GLOBALS["wcrr_claude"] ?? true) ? "claude" : ""; }'
 		. 'function ws_claude_schema_ready() { return true; }'
 		. 'function ws_claude_channel_allowed($channel) { return $channel["id"] !== 6; }'
 		. 'function ws_viewer_answers_others($rights) { return \ws_viewer_answers_others($rights); }'

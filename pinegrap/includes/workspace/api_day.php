@@ -704,7 +704,7 @@ function ws_api_search($params)
                 continue;
             }
 
-            if ($claude && ($item['type'] === 'note')) {
+            if ((ws_api_asked_key() !== '') && ($item['type'] === 'note')) {
                 $note = ws_note_for($viewer, $item['id'], 'view');
 
                 if (!$note || !ws_api_note_reachable($viewer, $note)) {
