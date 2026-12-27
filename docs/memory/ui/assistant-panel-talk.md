@@ -14,12 +14,11 @@ module: assistant_panel
 - `assistant_talk_attach` ("+"): a file as the form part `file` with the line's words, through `ws_attach` with the place built as for `ws_send`: the Workspace's limits and refusals. A file over its limit is refused in the box first.
 - `_send`'s place is `dashboard` when the dashboard's card sends (`pg_assistant_panel_place()`).
 - Reads only through `includes/workspace/assistant_talk_view.php`: `ws_talk_find()` (behind `ws_can_read_channel()`, makes nothing), `ws_talk_page()`, `ws_talk_since()`, `ws_talk_open_requests()`, `ws_talk_stop()`.
-- Polled only while a request of the talk runs (3 s, 10 s once late), with `ws_ai_kick` for Pinegrap AI; a send to Claude calls `ws_claude_kick`. A shut column asks nothing.
+- Polled only while a request of the talk runs (3 s, 10 s once late), with `ws_ai_kick` for Pinegrap AI; a send to Claude calls `ws_claude_kick`. A shut column asks nothing. Lines of another window: `assistant-column-place-kept.md`.
 
 ## Focus and keys?
 - Opening puts the focus in the field; closing gives it back to the button (the account menu's button on a phone). Escape shuts it only below 1200 px. The talk is `role="log"` (not live); a new answer is said once in a polite live region.
 - Over a modal window (Site Settings, any panel `dialog.dialog`), see `assistant-panel-over-window.md`: Escape closes the window, not the column; closing the column gives the focus back inside the window.
-
 
 ## Who learns of an answer while the column is shut?
 - The process that writes an answer cannot read the session, so the open state is also a stamp a person, `data/temp/assistant_open_<user id>` (no table or column): `assistant_panel_state` writes or removes it, and `_open`, `_send` from the column (not the dashboard card's), `_attach` and `_sync` refresh it. Not refreshed for 60 s (`PG_ASSISTANT_PANEL_OPEN_TTL`) counts as shut.

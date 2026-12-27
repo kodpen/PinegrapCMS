@@ -1,0 +1,302 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the place of the panel's Assistant column and for the lines
+ * another window of the page wrote into its talk (#21819, #21821): the
+ * column goes into a window and back with every scrolled box and the
+ * field's caret where they stood; catchUp() reads once what came after the
+ * last line and goes on only while a request runs. The scripts run under
+ * Node on a small document (tests/helpers/small_dom.js).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+function assistant_column_place_source($file)
+{
+	return (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+}
+
+/**
+ * Runs the talk's and the column's scripts with a column of twelve lines in
+ * the page, then $script, which puts its findings into `out`.
+ *
+ * @param string $script
+ * @return array|null null without node
+ */
+function assistant_column_place_run($script)
+{
+	@exec('node --version 2>&1', $version, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(__DIR__ . '/helpers/small_dom.js') . <<<'JS'
+
+window.pgAssistantCards = {
+    steps: function () { return null; }, picker: function () { return new Node_('button'); }, told: function () {},
+    cardsOf: function (list) { return [].concat.apply([], list.map(function (one) { return one.cards || []; })); },
+    under: function () { return new Node_('span'); }, marks: function () {}
+};
+var pgAssistantCards = window.pgAssistantCards;
+var $ = {extend: Object.assign, ajax: function (options) { return request(JSON.parse(options.data)); }};
+function line(id, mine) { return {id: id, mine: !!mine, html: 'Line ' + id, day: 'd', day_label: 'Today'}; }
+function talkData(count) {
+    var lines = [];
+    for (var i = 1; i <= count; i++) { lines.push(line(i, i % 2)); }
+    return {assistants: [{key: 'claude', name: 'Claude'}], assistant: 'claude', lines: lines, running: false, words: {}};
+}
+var toggle = element('button', '', [], {'data-pg-assistant-toggle': ''});
+var column = element('aside', 'pg-assistant', [
+    element('button', 'pg-assistant-back'), element('button', 'pg-assistant-close'), element('div', 'pg-assistant-context'),
+    element('div', 'pg-assistant-about'), element('div', 'pg-assistant-talk'), element('div', 'pg-assistant-foot')
+], {id: 'assistant_panel'});
+var home = element('div', 'software-container', [column]);
+var dialog = element('dialog', 'dialog');
+[toggle, home, dialog].forEach(function (one) { document.body.appendChild(one); });
+var talk = column.querySelector('.pg-assistant-talk');
+var out = {};
+function asked(action) { return requests.filter(function (one) { return one.fields.action === action; }); }
+function syncs() { return asked('assistant_talk_sync'); }
+function drawn() { return talk.querySelectorAll('.pg-assistant-line').map(function (one) { return Number(one.getAttribute('data-line')); }); }
+function windowOpens() { dialog.setAttribute('open', ''); document.dispatchEvent({type: 'shown.bs.dialog', target: dialog}); }
+function windowCloses() {
+    dialog.classList.add('hiding');
+    document.dispatchEvent({type: 'hide.bs.dialog', target: dialog});
+    runTimers();
+    dialog.removeAttribute('open');
+    dialog.classList.remove('hiding');
+    document.dispatchEvent({type: 'close', target: dialog});
+}
+
+JS
+		. assistant_column_place_source('pg_assistant_talk.js')
+		. "\nvar pgAssistantTalk = window.pgAssistantTalk;\n"
+		. assistant_column_place_source('pg_assistant_panel.js')
+		. "\nasked('assistant_talk_open')[0].answer(talkData(12));\n"
+		. $script
+		. "\nconsole.log(JSON.stringify(out));\n";
+
+	$file = tempnam(sys_get_temp_dir(), 'pgcolumn');
+	file_put_contents($file, $source);
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $status);
+	unlink($file);
+
+	$got = json_decode((string) end($lines), true);
+	pg_assert_true(is_array($got), 'the scripts run: ' . implode("\n", array_slice($lines, 0, 12)));
+
+	return (array) $got;
+}
+
+function test_assistant_column_stays_at_its_end_through_a_window()
+{
+	$got = assistant_column_place_run(<<<'JS'
+out.before = talk.scrollTop;
+windowOpens();
+out.hosted = column.parentNode === dialog;
+out.open = talk.scrollTop;
+window.pgAssistantPanel.catchUp('claude');
+syncs()[0].answer({lines: [line(13)], running: false});
+out.longer = talk.scrollTop;
+windowCloses();
+out.home = column.parentNode === home;
+out.closed = talk.scrollTop;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(1000, $got['before'], 'the talk opens at its last line');
+	pg_assert_true($got['hosted'] && $got['home'], 'the column goes into the window and back');
+	pg_assert_same(1000, $got['open'], 'at its end with the window open');
+	pg_assert_same(1100, $got['longer'], 'a line that arrives meanwhile is in sight');
+	pg_assert_same(1100, $got['closed'], 'and at its end once the window has closed');
+}
+
+function test_assistant_column_keeps_every_scrolled_box_and_the_caret()
+{
+	$got = assistant_column_place_run(<<<'JS'
+var field = column.querySelector('.pg-assistant-field');
+var code = new Node_('pre');
+talk.querySelectorAll('.pg-assistant-line')[3].appendChild(code);
+code.tall = 9;
+field.tall = 9;
+field.value = 'words of the person';
+function places() { return [talk.scrollTop, code.scrollTop, code.scrollLeft, field.scrollTop, field.selectionStart, field.selectionEnd]; }
+talk.scrollTop = 300;
+code.scrollTop = 40;
+code.scrollLeft = 70;
+field.scrollTop = 33;
+field.setSelectionRange(4, 8);
+document.activeElement = document.body;
+out.before = places();
+windowOpens();
+out.open = places();
+out.focus = column.contains(document.activeElement);
+// The page is still inert as the column comes back: the focus the window
+// gives back puts the caret before the first letter.
+dialog.classList.add('hiding');
+document.dispatchEvent({type: 'hide.bs.dialog', target: dialog});
+runTimers();
+field.setSelectionRange(0, 0);
+dialog.removeAttribute('open');
+dialog.classList.remove('hiding');
+document.dispatchEvent({type: 'close', target: dialog});
+out.closed = places();
+column.querySelector('.pg-assistant-close').click();
+windowOpens();
+windowCloses();
+window.pgAssistantPanel.open();
+out.shut = places();
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(array(300, 40, 70, 33, 4, 8), $got['before'], 'the person scrolled the talk, a code block and the field');
+	pg_assert_same($got['before'], $got['open'], 'all of it stands there in the window');
+	pg_assert_false($got['focus'], 'the focus is not taken from the window');
+	pg_assert_same($got['before'], $got['closed'], 'and back on the page, the caret too');
+	pg_assert_same($got['before'], $got['shut'], 'shut while a window came and went, it opens where it was');
+}
+
+function test_assistant_column_reads_once_what_another_window_wrote()
+{
+	$got = assistant_column_place_run(<<<'JS'
+talk.scrollTop = 300;
+runTimers();
+out.quiet = syncs().length;
+window.pgAssistantPanel.catchUp('ai');
+out.other = syncs().length;
+window.pgAssistantPanel.catchUp('claude');
+out.after = syncs()[0].fields.after_id;
+syncs()[0].answer({lines: [line(13, true), line(14)], running: true});
+out.lines = drawn();
+out.place = talk.scrollTop;
+runTimers();
+out.goes_on = syncs().length;
+syncs()[1].answer({lines: [line(14), line(15)], running: false});
+out.last = drawn();
+out.stays = talk.scrollTop;
+// The answer's own look at the cards before it, then nothing more.
+syncs().slice(2).forEach(function (one) { one.answer({lines: [], running: false}); });
+var count = syncs().length;
+runTimers();
+runTimers();
+out.ends = syncs().length === count;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(0, $got['quiet'], 'nothing is asked while nothing runs');
+	pg_assert_same(0, $got['other'], 'nor for another assistant\'s talk');
+	pg_assert_same(12, $got['after'], 'what came after the last line drawn');
+	pg_assert_same(range(1, 14), $got['lines'], 'the lines are there, each once');
+	pg_assert_same(300, $got['place'], 'the talk stays where the person scrolled it');
+	pg_assert_same(2, $got['goes_on'], 'read on while the answer says a request runs');
+	pg_assert_same(range(1, 15), $got['last'], 'the answer that came after, none twice');
+	pg_assert_same(300, $got['stays'], 'also as the answer comes in');
+	pg_assert_true($got['ends'], 'and then nothing is asked any more');
+}
+
+function test_assistant_column_loses_no_line_of_another_window()
+{
+	$got = assistant_column_place_run(<<<'JS'
+// Shut: nothing is asked until it is opened.
+column.querySelector('.pg-assistant-close').click();
+window.pgAssistantPanel.catchUp('claude');
+runTimers();
+out.shut = syncs().length;
+window.pgAssistantPanel.open();
+out.opened = syncs().length;
+syncs()[0].answer({lines: [line(13)], running: false});
+out.there = drawn().slice(-1)[0];
+// A second window closes while the first reading is under way.
+window.pgAssistantPanel.catchUp('claude');
+window.pgAssistantPanel.catchUp('claude');
+var from = syncs().length;
+syncs()[from - 1].answer({lines: [], running: false});
+out.again = syncs().length - from;
+syncs()[from].answer({lines: [line(14)], running: false});
+out.late = drawn().slice(-1)[0];
+// A reading that failed is made good with the next look.
+window.pgAssistantPanel.catchUp('claude');
+syncs()[syncs().length - 1].breaks();
+from = syncs().length;
+document.dispatchEvent({type: 'visibilitychange'});
+out.retried = syncs().length - from;
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(0, $got['shut'], 'a shut column asks nothing');
+	pg_assert_same(1, $got['opened'], 'opened, it reads once');
+	pg_assert_same(13, $got['there'], 'and has the line');
+	pg_assert_same(1, $got['again'], 'a reading under way is followed by another');
+	pg_assert_same(14, $got['late'], 'so the later line is there');
+	pg_assert_same(1, $got['retried'], 'a reading that failed is made again');
+}
+
+function test_assistant_window_that_closes_tells_the_column()
+{
+	$got = assistant_column_place_run(<<<'JS'
+var other = element('div', '', [element('div', 'pg-assistant-context'), element('div', 'pg-assistant-about'), element('div', 'pg-assistant-talk'), element('div', 'pg-assistant-foot')]);
+document.body.appendChild(other);
+var handle = window.pgAssistantTalk.mount(other, talkData(12), {id: 'other', here: 'canvas'});
+var field = other.querySelector('.pg-assistant-field');
+field.value = 'Sent as the window closes';
+other.querySelector('form').dispatchEvent({type: 'submit'});
+handle.leave();
+out.told = syncs().length;
+syncs()[0].answer({lines: [], running: false});
+asked('assistant_talk_send')[0].answer({message_id: 13});
+out.once_sent = syncs().length;
+syncs()[1].answer({lines: [line(13, true)], running: true});
+out.line = drawn().slice(-1)[0];
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(1, $got['told'], 'the column reads as the window closes');
+	pg_assert_same(2, $got['once_sent'], 'and again once a line on its way was taken');
+	pg_assert_same(13, $got['line'], 'so that line is there too');
+}
+
+function test_assistant_column_is_told_by_every_other_writer()
+{
+	$canvas = assistant_column_place_source('pg_image_editor_assistant.js');
+
+	pg_assert_same(2, substr_count($canvas, 'self.assistTalk.leave();') + substr_count($canvas, 'this.assistTalk.leave();'), 'the canvas closed, and its picker on another assistant');
+	pg_assert_contains('if (this.finished && this.assistTalk) {', $canvas, 'a canvas the browser closed and that is shown again goes on reading');
+	pg_assert_false(strpos($canvas, 'assistTalk.pause()') !== false, 'it never stops without telling');
+	pg_assert_contains('window.pgAssistantPanel.catchUp(request.agent);', assistant_column_place_source('workspace.js'), 'a note\'s answer, whose cards stand in the talk');
+	pg_assert_contains('panel.open(from, fresh, assistant);', assistant_column_place_source('pg_dash_cards_assistant.js'), 'the dashboard\'s card reads the talk again');
+}

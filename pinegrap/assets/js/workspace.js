@@ -40770,6 +40770,12 @@
                                 toast(request.error, 'warning');
                             }
 
+                            // What it proposed or made stands in the asker's
+                            // talk, which the Assistant column may show.
+                            if (window.pgAssistantPanel) {
+                                window.pgAssistantPanel.catchUp(request.agent);
+                            }
+
                             return data;
                         });
                     });

@@ -37,6 +37,9 @@
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it, and on key's talk.
+ * catchUp(assistant) is for whatever else on the page wrote into the same
+ * talk (the canvas's Assistant tab as it closes, a Workspace note's answer):
+ * the column reads once what came after its last line; shut, when opened.
  * shown() is the assistant whose talk it shows, "" while it is shut; the
  * document hears each change as pg-assistant-shown ({assistant, read}).
  *
@@ -65,7 +68,8 @@
  * it the same way, told by place(); Escape there shuts a column that lies
  * over the layer. body.pg-assistant-over (workspace.js) says that a docked
  * column would leave the Workspace's centre too narrow, so it lies over the
- * page at that width too.
+ * page at that width too. The talk, and every box of the column that was
+ * scrolled, stands after a move where it stood before (remember()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -189,6 +193,13 @@
         var drawn = "";
         // The readings asked for: only the last one's answer is drawn.
         var readings = 0;
+        // Another window wrote into the talk while it was being read.
+        var written = false;
+        // Where the scrolled boxes of the column stood (remember()).
+        var places = [];
+        // Moved while a window was still closing: a field put in where the
+        // page is inert loses its caret with the focus the window gives back.
+        var caretWaits = false;
         // Where a line sent from here says it was asked, "" for the panel's
         // screen.
         var askedIn = column.getAttribute("data-pg-assistant-place") || "";
@@ -625,6 +636,36 @@
             return document.querySelector(".ws-flow-layer:not(.hiding)");
         }
 
+        // A box put in elsewhere, or not drawn, loses its scroll place, and
+        // a field its caret; the focus stays where it is. The
+        // talk is always among them: at its end it stays there, however
+        // long it has become. A column not drawn has no places to read, so
+        // those of before stay.
+        function remember() {
+            if (!column.getClientRects().length) {
+                return;
+            }
+            places = Array.prototype.filter.call(column.querySelectorAll("*"), function (node) {
+                return (node === talkBox) || node.scrollTop || node.scrollLeft || ((node.tagName === "TEXTAREA") && node.value);
+            }).map(function (node) {
+                return {node: node, top: node.scrollTop, left: node.scrollLeft, end: (node === talkBox) && ((node.scrollHeight - node.scrollTop - node.clientHeight) < 4), caret: (node.tagName === "TEXTAREA") ? [node.selectionStart, node.selectionEnd] : null};
+            });
+        }
+
+        function restore(fieldsAlone) {
+            places.forEach(function (one) {
+                if (fieldsAlone && !one.caret) {
+                    return;
+                }
+                // Before the scroll place: it may bring its line into sight.
+                if (one.caret) {
+                    one.node.setSelectionRange(one.caret[0], one.caret[1]);
+                }
+                one.node.scrollTop = one.end ? one.node.scrollHeight : one.top;
+                one.node.scrollLeft = one.left;
+            });
+        }
+
         function place() {
             var wanted = hostWanted();
             var now = host();
@@ -632,6 +673,7 @@
             if (wanted === now) {
                 return;
             }
+            remember();
             shield(true);
             if (now) {
                 now.classList.remove("pg-assistant-host");
@@ -642,6 +684,8 @@
             } else {
                 home.insertBefore(column, (homeNext && homeNext.parentNode === home) ? homeNext : null);
             }
+            restore();
+            caretWaits = !!document.querySelector("dialog.hiding[open]");
             shield();
         }
 
@@ -663,6 +707,10 @@
         document.addEventListener("close", function (event) {
             if (event.target && event.target.tagName === "DIALOG") {
                 place();
+                if (caretWaits) {
+                    restore(true);
+                    caretWaits = false;
+                }
             }
         }, true);
         document.addEventListener("focusin", function (event) {
@@ -872,6 +920,10 @@
                 if (talk && tagWanted) {
                     putTag();
                 }
+                if (talk && written) {
+                    talk.catchUp();
+                }
+                written = false;
             }).fail(function () {
                 if (reading === readings) {
                     failed("");
@@ -887,6 +939,7 @@
             opener = from || toggle;
             column.hidden = false;
             document.body.classList.add("pg-assistant-open");
+            restore();
             if (toggle) {
                 toggle.setAttribute("aria-pressed", "true");
             }
@@ -918,6 +971,7 @@
         }
 
         function shut() {
+            remember();
             column.hidden = true;
             document.body.classList.remove("pg-assistant-open");
             if (toggle) {
@@ -1056,6 +1110,15 @@
                 shut();
 
                 return true;
+            },
+            // key: the assistant whose talk was written into. Shut, the talk
+            // keeps that it is behind and reads when it is opened.
+            catchUp: function (key) {
+                if (state === "loading") {
+                    written = true;
+                } else if ((state === "drawn") && talk && (!key || (key === drawn))) {
+                    talk.catchUp();
+                }
             },
             shown: shownKey,
             // A layer over the page opened or is about to close.
