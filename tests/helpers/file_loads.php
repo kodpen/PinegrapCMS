@@ -57,9 +57,32 @@ function file_loads_read($path, $declared = null)
 
 	$tokens = array();
 
+	$named = false;
+	$beside = false;
+
 	foreach (token_get_all((string) file_get_contents($path)) as $token) {
+		// PHP 8 gives a name with a backslash as one token; before it the parts
+		// are put together, so a place has the same number on both.
+		if ((PHP_VERSION_ID < 80000) && is_array($token) && (($token[0] === T_NS_SEPARATOR) || (($token[0] === T_STRING) && $named && (substr(end($tokens)[1], -1) === '\\')))) {
+			if ($named || (($token[0] === T_NS_SEPARATOR) && $beside && ($tokens[count($tokens) - 1][0] === T_STRING))) {
+				$last = count($tokens) - 1;
+				$tokens[$last] = array(T_NS_SEPARATOR, $tokens[$last][1] . $token[1], $tokens[$last][2]);
+			} else {
+				$tokens[] = $token;
+			}
+
+			$named = true;
+
+			continue;
+		}
+
+		$named = false;
+		$beside = is_array($token) && ($token[0] === T_STRING);
+
 		if (!is_array($token) || (($token[0] !== T_WHITESPACE) && ($token[0] !== T_COMMENT) && ($token[0] !== T_DOC_COMMENT))) {
-			$tokens[] = $token;
+			// PHP 8.1 gives an ampersand a kind of its own; before it, it is
+			// given one here, so a file reads the same on every version.
+			$tokens[] = ($token === '&') ? array(0, '&', 0) : $token;
 		}
 	}
 
@@ -192,7 +215,9 @@ function file_loads_read($path, $declared = null)
 		}
 
 		if (($token[0] === T_FUNCTION) && ($own === '')) {
-			$name = ($tokens[$at + 1] === '&') ? $tokens[$at + 2] : $tokens[$at + 1];
+			// Functions that give a reference are read under one name, "&":
+			// what only such a function loads or names is not judged by itself.
+			$name = $tokens[$at + 1];
 
 			// A method is loaded with its class. "Declare it unless it is
 			// there" declares it too.
