@@ -653,7 +653,7 @@ function ws_talk_change_does($change)
     // One record is spoken of as one.
     if ($reach === 1) {
         return !empty($bulk['work']) ? lang('Does this to the record.')
-            : (!empty($bulk['delete']) ? lang('Deletes this record.') : (!empty($bulk['create']) ? lang('Adds this new record.') : lang('Writes the new values to this record.')));
+            : (!empty($bulk['delete']) ? ((($bulk['bin'] ?? '') !== '') ? lang('Moves this record to the Recycle Bin.') : lang('Deletes this record for good.')) : (!empty($bulk['create']) ? lang('Adds this new record.') : lang('Writes the new values to this record.')));
     }
 
     // One act on many records (bulk_work.php): its rows say which.
@@ -663,7 +663,8 @@ function ws_talk_change_does($change)
 
     if ($bulk) {
         return lang(array(
-            'string' => !empty($bulk['delete']) ? 'Deletes these {var:1} records at once.' : (!empty($bulk['create']) ? 'Makes these {var:1} new records at once.' : 'Changes these {var:1} records at once.'),
+            'string' => !empty($bulk['delete']) ? ((($bulk['bin'] ?? '') !== '') ? 'Moves these {var:1} records to the Recycle Bin.' : 'Deletes these {var:1} records for good.')
+                : (!empty($bulk['create']) ? 'Makes these {var:1} new records at once.' : 'Changes these {var:1} records at once.'),
             'vars'   => $reach,
         ));
     }
@@ -860,12 +861,20 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
+        // What the decided line says before the name, where a name alone does
+        // not tell what was done, and the document it made (change_made.php).
+        'did'         => in_array($action, array('update', 'create', 'bulk', 'run', 'draft'), true) ? '' : (string) ($change['action_label'] ?? ''),
+        'made'        => (($status === 'applied') && is_array($change['made'] ?? null)) ? $change['made'] : null,
         'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
         'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
         'take_out'    => ($pictures || $work) && !empty($bulk['take_out']),
         'each'        => $work && !empty($bulk['each']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
+        // Nothing brings it back, and it takes a record away: "Apply all"
+        // counts those (ws_talk_bulk()).
+        'lasting'     => ($status === 'pending') && !empty($change['lasting']),
+        'gone'        => ($status === 'pending') && ($action === 'delete') && !empty($change['lasting']),
         'warning'     => (string) ($change['warning'] ?? ''),
         // What the person sets as they press Apply, drawn by the server, and
         // on the applied card what was chosen (change_choices.php).
@@ -1474,8 +1483,9 @@ function ws_talk_cards_refused($cards, $refused)
 
 /**
  * The leave line of each change card: "This cannot be undone, so it is
- * asked." on a card still waiting that the leave left to the person, empty
- * on every other change card. A design proposal's card (a string id) is
+ * asked." on a card still waiting that the leave left to the person, "This
+ * is asked of you each time." where it has a way back, empty on every other
+ * change card. A design proposal's card (a string id) is
  * left as it is. The talk's first draw and every answer a decision sends
  * back go through here. Pure but for lang().
  *
@@ -1493,7 +1503,8 @@ function ws_talk_cards_asks($cards, $asks)
             continue;
         }
 
-        $cards[$index]['asks'] = (in_array($card['id'], $asks, true) && ((string) ($card['status'] ?? '') === 'pending')) ? lang('This cannot be undone, so it is asked.') : '';
+        $cards[$index]['asks'] = (in_array($card['id'], $asks, true) && ((string) ($card['status'] ?? '') === 'pending'))
+            ? (!empty($card['lasting']) ? lang('This cannot be undone, so it is asked.') : lang('This is asked of you each time.')) : '';
     }
 
     return $cards;
@@ -1576,13 +1587,15 @@ function ws_talk_answer_post_cards($message_id)
  *
  * @param array[] $cards ws_talk_change_card() of one answer
  * @return array|null apply (cards Apply all applies), dismiss (cards Dismiss
- *                    all dismisses); null for no row
+ *                    all dismisses), gone (of those applied, the deletions
+ *                    for good; only where there is one); null for no row
  */
 function ws_talk_bulk($cards)
 {
     $waiting = 0;
     $apply = 0;
     $dismiss = 0;
+    $gone = 0;
 
     foreach ((array) $cards as $card) {
         if (!ws_talk_bulk_takes($card) || (empty($card['can_apply']) && empty($card['can_dismiss']))) {
@@ -1592,9 +1605,10 @@ function ws_talk_bulk($cards)
         $waiting++;
         $apply += empty($card['can_apply']) ? 0 : 1;
         $dismiss += empty($card['can_dismiss']) ? 0 : 1;
+        $gone += (empty($card['can_apply']) || empty($card['gone'])) ? 0 : 1;
     }
 
-    return ($waiting >= 2) ? array('apply' => $apply, 'dismiss' => $dismiss) : null;
+    return ($waiting >= 2) ? array('apply' => $apply, 'dismiss' => $dismiss) + (($gone > 0) ? array('gone' => $gone) : array()) : null;
 }
 
 /**

@@ -740,7 +740,7 @@ function pg_explorer_restore_notes($name, $reason, $new_name = '')
     if ($reason === 'gone') {
         $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is gone.', 'vars' => array($name)));
     } elseif ($reason === 'binned') {
-        $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is in the recycle bin.', 'vars' => array($name)));
+        $notes[] = lang(array('string' => '{var:1} went to the root folder because its folder is in the Recycle Bin.', 'vars' => array($name)));
     }
 
     return $notes;
@@ -754,7 +754,7 @@ function pg_explorer_restore_style_note($page_name, $style_name)
         return array();
     }
 
-    return array(lang(array('string' => 'The page {var:1} came back without its style {var:2}, which stays in the recycle bin until a designer restores it.', 'vars' => array($page_name, $style_name))));
+    return array(lang(array('string' => 'The page {var:1} came back without its style {var:2}, which stays in the Recycle Bin until a designer restores it.', 'vars' => array($page_name, $style_name))));
 }
 
 // The restore's answer: the count, or the refusals when there are any, with
@@ -1025,7 +1025,7 @@ function pg_explorer_handle_recycle_restore($type, $request, $user)
                 'url' => $restore_short_link['url']), null, (int) ($restore_short_link['redirect_code'] ?? 0));
 
             if ($restore_short_link_check['problem'] !== null) {
-                $errors[] = lang(array('string' => 'The short link {var:1} stays in the recycle bin: {var:2}', 'vars' => array($restore_short_link['name'], $restore_short_link_check['problem']['message'])));
+                $errors[] = lang(array('string' => 'The short link {var:1} stays in the Recycle Bin: {var:2}', 'vars' => array($restore_short_link['name'], $restore_short_link_check['problem']['message'])));
                 continue;
             }
 

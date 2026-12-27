@@ -3203,7 +3203,7 @@ function pg_designer_delete_design($style_id, $user, $collab_key = '')
     $bin_ready = pg_recycle_ready();
     if (!$bin_ready) {
         if ((int)db_value("SELECT COUNT(page_id) FROM page WHERE page_style = '$style_id'") > 0) {
-            $out['error'] = lang('The recycle bin is not available. Delete the page from the pages list instead.');
+            $out['error'] = lang('The Recycle Bin is not available. Delete the page from the pages list instead.');
             return $out;
         }
     } else {

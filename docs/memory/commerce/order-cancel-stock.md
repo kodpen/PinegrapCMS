@@ -14,8 +14,8 @@ module: order_cancel_stock, stock_sales, order_view
 ## Who calls it with what?
 - `mp_order_cancel()` (a marketplace's own cancel): both true, always; source `marketplace`.
 - The order screen's cancel box: its switches (below); one not drawn, the default.
-- Default: `cancel_order.php` (customer and row), the list's bulk cancel, the Workspace, `job.php`'s unpaid bank transfer cancel, the order screen's full-refund cancel.
-- API and MCP: `POST /orders/{id}` with `status: cancelled` takes `put_stock_back` (units not sent) and `put_sent_stock_back` (the sent ones).
+- Default: `cancel_order.php` (customer and row), the list's bulk cancel, `job.php`'s unpaid bank transfer cancel, the order screen's full-refund cancel.
+- The Workspace: `restock`, `restock_sent`, set as the box. API and MCP: `POST /orders/{id}` with `status: cancelled` takes `put_stock_back` (units not sent) and `put_sent_stock_back` (the sent ones).
 
 ## What does the order screen's cancel box show?
 - `pg_order_cancel_stock_switches($offer, $local)` (`includes/fn/order_view.php`, pure): up to two rows. "Put the stock back", on, with the units that have not left; "Put the sent units back", off, with their number. A row with no units is not drawn, so an order sent in full has the second alone.

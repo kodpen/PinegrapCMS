@@ -123,11 +123,16 @@ function ws_change_chain_already($row)
         return null;
     }
 
+    if (($type === 'return') && ws_change_chain_return_stands($record, array_column($fields, 'to', 'name'))) {
+        return $same;
+    }
+
     foreach ($fields as $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
-        // Why an order was cancelled is asked for beside its status alone.
-        if (($type === 'order') && ($item['name'] === 'cancellation_reason')) {
+        // Why an order was cancelled, and what became of its stock, is asked
+        // for beside its status alone.
+        if (($type === 'order') && in_array($item['name'], array('cancellation_reason', 'restock', 'restock_sent'), true)) {
             continue;
         }
 
@@ -335,10 +340,11 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         unset($meta['raw']);
         $row = (array) db_item("SELECT record_type, action, record_id FROM ws_ai_changes WHERE id = '" . (int) $step['id'] . "'");
 
-        if (!empty($done['done']['made'])) {
-            $meta['made'] = $done['done']['made'];
-        } elseif (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
-            $meta['made'] = array('type' => 'invoice', 'id' => (int) $done['done']['invoice_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+        $made = ws_change_made_by((string) $step['record_type'], (string) $step['action'], (array) ($done['done'] ?? array()));
+
+        if ($made) {
+            $meta['made'] = $made;
         } elseif (ws_change_chain_makes((string) $step['record_type'], (string) $step['action']) !== '') {
             $meta['made'] = array('type' => (string) $step['record_type'], 'id' => (int) ($row['record_id'] ?? 0));
         }

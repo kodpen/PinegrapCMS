@@ -1250,6 +1250,11 @@ function ws_memory_save($channel_id, $values, $kind, $id, $current = null, $via 
     }
 
     if ($current) {
+        if (($user_id > 0) && ((string) $current['title'] !== (string) $values['title'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+            ws_talk_kept_before(array($current));
+        }
+
         db("UPDATE ws_channel_memory SET " . $set . " WHERE id = '" . (int) $current['id'] . "'");
         ws_memory_note_of($current, (string) $values['title'], 'changed', $kind, $id);
 
@@ -1313,6 +1318,11 @@ function ws_memory_delete($viewer, $row, $writer = null)
 {
     if (!ws_memory_can_write($viewer, ws_memory_place($row))) {
         return array('ok' => false, 'error' => ws_memory_write_refusal(ws_memory_kind($row)), 'forbidden' => true);
+    }
+
+    if ((int) ($row['user_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+        ws_talk_kept_before(array($row));
     }
 
     db("DELETE FROM ws_channel_memory WHERE id = '" . (int) $row['id'] . "'");
@@ -1642,6 +1652,13 @@ function ws_memory_sweep($limit = 500)
         LIMIT " . max(1, (int) $limit)));
 
     if ($ids) {
+        $own = ws_memory_person_ready() ? (array) db_items("SELECT user_id, title FROM ws_channel_memory WHERE id IN (" . implode(',', $ids) . ") AND user_id > 0") : array();
+
+        if ($own) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+            ws_talk_kept_before($own);
+        }
+
         db("DELETE FROM ws_channel_memory WHERE id IN (" . implode(',', $ids) . ")");
     }
 

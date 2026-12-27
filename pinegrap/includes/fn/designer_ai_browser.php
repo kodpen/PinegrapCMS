@@ -325,11 +325,22 @@ function pg_design_ai_browser_save($user, $id, $result_json)
         return array('ok' => false, 'error' => lang('This proposal cannot be checked in the browser.'), 'proposal' => null);
     }
 
+    pg_design_ai_browser_write($row, $b);
+
+    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($id)));
+}
+
+/**
+ * Writes a result on an open proposal's row (steps.browser).
+ *
+ * @param array $row design_proposals
+ * @param array $b   pg_design_ai_browser_clean()
+ */
+function pg_design_ai_browser_write($row, $b)
+{
     $steps = json_decode((string) $row['steps'], true);
     $steps = is_array($steps) ? $steps : array();
     $steps['browser'] = $b;
 
     db("UPDATE design_proposals SET steps = '" . e(json_encode($steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $row['id'] . "' AND status = 'pending'");
-
-    return array('ok' => true, 'error' => '', 'proposal' => pg_design_ai_proposal_present(pg_design_ai_proposal($id)));
 }

@@ -69,7 +69,7 @@ require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 // here: the External API answers the same. The list no longer shows it, so
 // this is an old tab or a typed address.
 if (pg_short_link_recycle_ready() && ((int) db_value("SELECT recycled FROM short_links WHERE id = '" . $id . "'") === 1)) {
-    output_error(lang('This short link is in the recycle bin. Restore it in the file manager before changing it.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 409);
+    output_error(lang('This short link is in the Recycle Bin. Restore it in the file manager before changing it.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 409);
 }
 
 // A link with a token for its address has no name for this screen to edit:

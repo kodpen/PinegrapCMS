@@ -37,7 +37,7 @@ function test_talk_cards_asks_after_apply_all()
 	$line = 'This cannot be undone, so it is asked.';
 	// After "Apply all": card 7 was left to the person and still waits,
 	// cards 5 and 6 were applied.
-	$after = ws_talk_cards_asks(array(pg_test_asks_card(5, 'applied'), pg_test_asks_card(6, 'applied'), pg_test_asks_card(7, 'pending')), array(7));
+	$after = ws_talk_cards_asks(array(pg_test_asks_card(5, 'applied'), pg_test_asks_card(6, 'applied'), array('lasting' => true) + pg_test_asks_card(7, 'pending')), array(7));
 
 	pg_assert_same($line, $after[2]['asks'], 'a card left to the person keeps its line after Apply all');
 	pg_assert_same('', $after[0]['asks'], 'an applied card has none');
@@ -48,7 +48,7 @@ function test_talk_cards_asks_after_single_decision()
 {
 	$line = 'This cannot be undone, so it is asked.';
 	// Card 5 dismissed by itself; card 7 still waits under the leave.
-	$after = ws_talk_cards_asks(array(pg_test_asks_card(5, 'dismissed'), pg_test_asks_card(7, 'pending')), array(7));
+	$after = ws_talk_cards_asks(array(pg_test_asks_card(5, 'dismissed'), array('lasting' => true) + pg_test_asks_card(7, 'pending')), array(7));
 
 	pg_assert_same($line, $after[1]['asks'], 'a waiting card keeps its line after a decision on another card');
 	pg_assert_same('', $after[0]['asks'], 'the decided card has none');

@@ -1775,7 +1775,7 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
             $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_asker($row), $type, $id)), $job, $type, $id);
 
-            if ($type === 'order') {
+            if (in_array($type, array('order', 'erp_quote'), true)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
                 $present = ws_change_order_now_added($present, ws_ai_viewer((int) $job['actor_id']), $type, $id, (array) (ws_ai_app()['scopes'] ?? array()));
             }

@@ -52,6 +52,7 @@ function pg_design_ai_call_ids()
         'ai_picture_take'     => array('file_id' => 'picture'),
         'ai_status'           => array('request_id' => 'words'),
         'ai_console_result'   => array('request_id' => 'own'),
+        'ai_look_check'       => array('request_id' => 'own'),
         'ai_cancel'           => array('request_id' => 'own'),
         'ai_compress'         => array('request_id' => 'own_or_none'),
         'ai_earlier'          => array(),

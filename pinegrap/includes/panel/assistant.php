@@ -17,6 +17,7 @@
  *   pg_panel_assistant_conversations the person's conversations, a page of the list
  *   pg_panel_assistant_conversation one of them opened to read
  *   pg_panel_assistant_conversation_rename its name
+ *   pg_panel_assistant_conversation_pin keeps it at the top, or no more
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_permission_give  "Give the permission" on the card
  *                                   "Permission needed", confirmed
@@ -311,6 +312,15 @@ function pg_panel_assistant_conversation_rename($request, $action)
     $user = pg_panel_assistant_gate();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
     respond(ws_conversation_rename(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation_pin($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversation_pin(ws_viewer($user), $request));
 }
 
 /**

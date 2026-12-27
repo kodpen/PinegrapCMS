@@ -5,9 +5,10 @@
  * Workspace: a person's conversations with their assistants as the list
  * "Conversations" draws them (assets/js/pg_assistant_conversations.js): the
  * rows with their headings and words, a past conversation opened to read,
- * and its name. The api.php actions assistant_conversations,
- * assistant_conversation and assistant_conversation_rename answer with them
- * (includes/panel/assistant.php).
+ * its name and its pin. The api.php actions assistant_conversations,
+ * assistant_conversation, assistant_conversation_rename and
+ * assistant_conversation_pin answer with them (includes/panel/assistant.php);
+ * the search is assistant_conversations_search.php.
  *
  * Whose a conversation is and which lines it holds is asked of
  * assistant_conversations.php alone; nothing here takes a talk or a line id
@@ -30,6 +31,12 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php
 
 /** Rows of a proposal's card shown in a past conversation. */
 define('WS_CONVERSATION_CARD_ROWS', 6);
+
+/** What the search field takes, in characters. */
+define('WS_CONVERSATION_QUERY', 200);
+
+/** Lines shown after the one a search opens a conversation at. */
+define('WS_CONVERSATION_AFTER_HIT', 15);
 
 /**
  * The heading a conversation stands under: "Today", "Yesterday", "Last 7
@@ -87,7 +94,8 @@ function ws_conversation_day($at, $now)
  * @param array[] $avatars assistant => its picture's address
  * @param int     $now
  * @return array key, now, title, named (a name was written by hand or kept),
- *               assistant (its name), avatar, meta, heading ('' for one of now)
+ *               pinned, assistant (its name), avatar, meta, heading ('' for
+ *               one of now), hit (id, pieces) where a search found a line
  */
 function ws_conversation_shown($row, $avatars, $now)
 {
@@ -98,6 +106,7 @@ function ws_conversation_shown($row, $avatars, $now)
         'now'       => (bool) $row['now'],
         'title'     => ((string) $row['title'] !== '') ? (string) $row['title'] : lang('Conversation'),
         'named'     => (string) $row['title'] !== '',
+        'pinned'    => (int) $row['pinned_at'] > 0,
         'assistant' => (string) $row['assistant_name'],
         'avatar'    => (string) ($avatars[(string) $row['assistant']] ?? ws_agent_avatar_url(array())),
         'meta'      => implode(' · ', array_filter(array(
@@ -105,18 +114,19 @@ function ws_conversation_shown($row, $avatars, $now)
             ($lines === 1) ? lang('1 line') : lang(array('string' => '{var:1} lines', 'vars' => (string) $lines)),
             ws_conversation_day((int) $row['at'], $now),
         ), 'strlen')),
-        'heading'   => $row['now'] ? '' : ws_conversation_heading((int) $row['at'], $now),
-    );
+        // What a search found stands by its day, pinned or not.
+        'heading'   => $row['now'] ? '' : (((int) $row['pinned_at'] > 0) && !array_key_exists('hit', $row) ? lang('Pinned') : ws_conversation_heading((int) $row['at'], $now)),
+    ) + (!empty($row['hit']) ? array('hit' => $row['hit']) : array());
 }
 
 /**
- * assistant_conversations: a page of the list, the conversations of now
- * first with the first page, that of the talk the screen shows before the
- * others.
+ * assistant_conversations: a page of the list, or of those that hold the
+ * words of query, the conversations of now first with the first page, that
+ * of the talk the screen shows before the others.
  *
  * @param array $viewer  ws_viewer()
  * @param array $request before (the page before's next), assistant (whose
- *                       talk the screen shows)
+ *                       talk the screen shows), query (the search field)
  * @return array a respond() answer: rows (ws_conversation_shown(), with own
  *               for the talk shown), next, words (the first page)
  */
@@ -124,7 +134,15 @@ function ws_conversations_answer($viewer, $request)
 {
     $before = is_string($request['before'] ?? null) ? $request['before'] : '';
     $shown = is_string($request['assistant'] ?? null) ? $request['assistant'] : '';
-    $list = ws_conversations($viewer, $before);
+    $query = is_string($request['query'] ?? null) ? trim(mb_substr($request['query'], 0, WS_CONVERSATION_QUERY)) : '';
+
+    if ($query !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_search.php');
+        $list = ws_conversations_found($viewer, $query, $before);
+    } else {
+        $list = ws_conversations($viewer, $before);
+    }
+
     $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
     $now = time();
     $own = array();
@@ -258,6 +276,19 @@ function ws_conversation_line($line, $seen)
 }
 
 /**
+ * The condition that a row of ws_messages is a line of these parts.
+ *
+ * @param array[] $parts ws_conversation_parts(), not empty
+ * @return string in brackets
+ */
+function ws_conversation_spans_sql($parts)
+{
+    return '(' . implode(' OR ', array_map(function ($part) {
+        return "(channel_id = '" . (int) $part['talk'] . "' AND id >= '" . (int) $part['first'] . "' AND id <= '" . (int) $part['last'] . "')";
+    }, $parts)) . ')';
+}
+
+/**
  * A page of a conversation's lines over its parts: the newest, or those
  * before a line. The ids of its parts rise with them, as each part was
  * written after the one it continues.
@@ -273,12 +304,10 @@ function ws_conversation_page($viewer, $parts, $before_id = 0)
         return array('lines' => array(), 'earlier' => false);
     }
 
-    $spans = implode(' OR ', array_map(function ($part) {
-        return "(channel_id = '" . (int) $part['talk'] . "' AND id >= '" . (int) $part['first'] . "' AND id <= '" . (int) $part['last'] . "')";
-    }, $parts));
+    $spans = ws_conversation_spans_sql($parts);
 
     $page = ws_talk_read_back(function ($before) use ($spans) {
-        return array_reverse((array) db_items("SELECT * FROM ws_messages WHERE (" . $spans . ")"
+        return array_reverse((array) db_items("SELECT * FROM ws_messages WHERE " . $spans
             . (($before > 0) ? " AND id < '" . (int) $before . "'" : '') . " ORDER BY id DESC LIMIT " . (WS_TALK_LINES + 1)));
     }, function ($rows) use ($viewer) {
         $by = array();
@@ -314,11 +343,15 @@ function ws_conversation_page($viewer, $parts, $before_id = 0)
 }
 
 /**
- * assistant_conversation: one conversation opened to read.
+ * assistant_conversation: one conversation opened to read: at its newest
+ * line, at a found one (at_id) with a few after it, or a page further from
+ * there either way.
  *
  * @param array $viewer  ws_viewer()
- * @param array $request key, before_id (Show earlier)
- * @return array a respond() answer: conversation (ws_conversation_shown()), lines, earlier
+ * @param array $request key, before_id (Show earlier), at_id, after_id (Show later)
+ * @return array a respond() answer: conversation (ws_conversation_shown()),
+ *               lines, earlier, later (the after_id of the page after, 0
+ *               where the newest line is among these)
  */
 function ws_conversation_answer($viewer, $request)
 {
@@ -329,10 +362,27 @@ function ws_conversation_answer($viewer, $request)
         return ws_conversation_missing();
     }
 
+    $at = max(0, (int) ($request['at_id'] ?? 0));
+    $after = max(0, (int) ($request['after_id'] ?? 0));
+    $before = max(0, (int) ($request['before_id'] ?? 0));
+    $later = 0;
+
+    // The first line past the page, which is then read back from there.
+    if ($at || $after) {
+        $before = (int) db_value("SELECT id FROM ws_messages WHERE " . ws_conversation_spans_sql($row['parts']) . " AND id > '" . ($at ?: $after) . "'
+            ORDER BY id LIMIT 1 OFFSET " . ($at ? WS_CONVERSATION_AFTER_HIT : WS_TALK_LINES));
+        $later = max(0, $before - 1);
+    }
+
+    $page = ws_conversation_page($viewer, $row['parts'], $before);
+
+    if ($after) {
+        $page['lines'] = array_values(array_filter($page['lines'], function ($line) use ($after) { return (int) $line['id'] > $after; }));
+    }
+
     $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
-    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, $avatars, time()))
-        + ws_conversation_page($viewer, $row['parts'], max(0, (int) ($request['before_id'] ?? 0))));
+    return array('status' => 'success', 'data' => array('conversation' => ws_conversation_shown($row, $avatars, time())) + $page + array('later' => $later));
 }
 
 /**
@@ -360,6 +410,37 @@ function ws_conversation_name_clean($title)
  */
 function ws_conversation_rename($viewer, $request)
 {
+    return ws_conversation_write($viewer, $request, "title = '" . e(ws_conversation_name_clean($request['title'] ?? '')) . "'");
+}
+
+/**
+ * assistant_conversation_pin: keeps a conversation at the top of the list,
+ * or lets it go back to its day. Pressed twice it stays as it was asked.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $request key, pinned
+ * @return array a respond() answer: conversation (ws_conversation_shown())
+ */
+function ws_conversation_pin($viewer, $request)
+{
+    if (!ws_conversations_linked()) {
+        return array('status' => 'error', 'message' => lang('The workspace is not installed yet: the database has to be updated first.'));
+    }
+
+    return ws_conversation_write($viewer, $request, 'pinned_at = ' . (!empty($request['pinned']) ? time() : 0));
+}
+
+/**
+ * Writes on the newest kept part of a conversation, which carries its name
+ * and its pin. That of now is no kept row yet, so it has neither.
+ *
+ * @param array  $viewer
+ * @param array  $request key
+ * @param string $set     SQL, built from escaped values
+ * @return array a respond() answer: conversation (ws_conversation_shown())
+ */
+function ws_conversation_write($viewer, $request, $set)
+{
     $key = is_string($request['key'] ?? null) ? $request['key'] : '';
     $parts = ws_conversation_parts($viewer, $key);
     $newest = $parts ? $parts[count($parts) - 1] : null;
@@ -368,8 +449,7 @@ function ws_conversation_rename($viewer, $request)
         return ws_conversation_missing();
     }
 
-    db("UPDATE ws_channel_eras SET title = '" . e(ws_conversation_name_clean($request['title'] ?? '')) . "'
-        WHERE id = '" . (int) $newest['era'] . "' AND channel_id = '" . (int) $newest['talk'] . "'");
+    db("UPDATE ws_channel_eras SET " . $set . " WHERE id = '" . (int) $newest['era'] . "' AND channel_id = '" . (int) $newest['talk'] . "'");
 
     $avatars = array_map(function ($one) { return (string) ($one['avatar'] ?? ''); }, ws_assistants());
 
@@ -377,8 +457,8 @@ function ws_conversation_rename($viewer, $request)
 }
 
 /**
- * The words of the list and of a conversation read, for the script. Pure but
- * for lang().
+ * The words of the list and of a conversation read, for the script; '' for
+ * an entry the site's database is not ready for.
  *
  * @return array
  */
@@ -390,8 +470,16 @@ function ws_conversations_words()
         'now'       => lang('Now'),
         'empty'     => lang('No earlier conversations yet. New conversation starts a clean one and keeps the one before here.'),
         'earlier'   => lang('Show earlier'),
+        'later'     => lang('Show later'),
+        'search'    => lang('Search conversations'),
+        'nothing'   => lang('No conversation holds these words.'),
+        'found_one' => lang('1 conversation found'),
+        'found'     => lang('{n} conversations found'),
         'more'      => lang('More actions'),
         'rename'    => lang('Rename'),
+        'pin'       => ws_conversations_linked() ? lang('Pin') : '',
+        'unpin'     => lang('Unpin'),
+        'pinned'    => lang('Pinned'),
         'name'      => lang('Name of the conversation'),
         'back_now'  => lang('Back to now'),
         'edited'    => lang('edited'),

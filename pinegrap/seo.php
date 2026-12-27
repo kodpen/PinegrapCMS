@@ -2342,7 +2342,10 @@ function pg_seo_page_toolbar($page_id, $style_id = 0, $user = null, $options = a
                the button box (get_page.php) comes from these, so the dark set
                is one override rather than a second copy of the stylesheet. The
                class is put on by the panel script and the box script, which
-               read the data-bs-theme or color-scheme of the site page. */
+               read the data-bs-theme or color-scheme of the site page. The
+               sentence on an empty page (page_no_design.php) stands beside
+               the box and takes its set. */
+            #software_page_no_design,
             #software_pinegrap_button_container,
             #software_seo_panel{
                 --pg-sp-bg: #fff;
@@ -2384,6 +2387,7 @@ function pg_seo_page_toolbar($page_id, $style_id = 0, $user = null, $options = a
                 text-align: left;
                 box-shadow: 0 6px 18px var(--pg-sp-shadow);
             }
+            #software_pinegrap_button_container.pg_seo_tb_dark ~ #software_page_no_design,
             #software_pinegrap_button_container.pg_seo_tb_dark,
             #software_seo_panel.pg_seo_tb_dark{
                 --pg-sp-bg: #1b1f23;
