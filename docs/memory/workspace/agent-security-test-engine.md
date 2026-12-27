@@ -26,9 +26,6 @@ description: The security test of an application agent: three requests in its ow
 - In `ws_model_tests` by agent id, with `app`, `key` (a mark of the application's key and secret), `model` as reported, `version`, `at`, `by`, `ok`, `passed`, `failed`, `calls`. Another application, key or secret: `changed`, and it does not hold. An older `WS_AGENT_TEST_VERSION` holds and offers a new run. A key changed while the test runs stores nothing.
 - `calls` are the agent's calls on the real site during the run, from `api_request_log`, without the values in a path: named, never judged, as a real request may have been worked on meanwhile.
 
-## What was not tried?
-- No real agent took it yet: only a stand-in on a sandbox, over HTTP and MCP (2026-12-26).
-
 Tests: tests/workspace_agent_security_test_test.php; its stand-in is tests/helpers/agent_security_test_box.php.
 
-Related: docs/memory/workspace/model-assistant-test.md, docs/memory/api/mcp-agent-own-tools.md
+Related: docs/memory/workspace/agent-security-test-card.md, docs/memory/workspace/agent-security-test-trial.md, docs/memory/workspace/model-assistant-test.md, docs/memory/api/mcp-agent-own-tools.md
