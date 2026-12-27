@@ -1456,6 +1456,52 @@ function _pg_offer_enabled_kept($enabled, $enabled_was, $stored_status)
     return ($stored_status === 'enabled') ? 1 : 0;
 }
 
+// The parts of an offer a save writes, each as a short digest of what it
+// holds: the editor keeps the digests of the offer it opened with and posts
+// them back (state.opened). $clean is _pg_offer_validate()'s, so a stored
+// offer and a posted one are compared as they would be written. The period
+// goes with its dates, the scope with its switch; the conditions are one
+// part and so are the results.
+function _pg_offer_opened($clean)
+{
+    $offer = $clean['offer'];
+    $parts = array(
+        'code' => $offer['code'], 'description' => $offer['description'], 'enabled' => $offer['enabled'], 'require_code' => $offer['require_code'],
+        'dates' => array($offer['start_date'], $offer['end_date']), 'only_apply_best_offer' => $offer['only_apply_best_offer'],
+        'scope' => array($offer['scope'], $offer['multiple_recipients']), 'upsell' => $offer['upsell'],
+        'conditions' => $clean['conditions'], 'actions' => $clean['actions']);
+
+    return array_map(function ($part) {
+        return substr(md5(encode_json($part)), 0, 12);
+    }, $parts);
+}
+
+// The posted offer with the parts nobody changed in the editor as they are
+// stored now, so a save of a screen opened before a change does not take the
+// change back. A post without the digests is written as it came.
+function _pg_offer_keep_unchanged($request, $stored)
+{
+    $opened = $request['opened'] ?? null;
+    if (!is_array($opened) || !$stored) {
+        return $request;
+    }
+    $posted = _pg_offer_opened(_pg_offer_validate($request)['clean']);
+    $fields = array('dates' => array('period', 'start_date', 'end_date'), 'scope' => array('scope', 'multiple_recipients'));
+    foreach ($posted as $part => $digest) {
+        if (($opened[$part] ?? null) !== $digest) {
+            continue;
+        }
+        if (($part == 'conditions') || ($part == 'actions')) {
+            $request[$part] = $stored[$part];
+            continue;
+        }
+        foreach ($fields[$part] ?? array($part) as $field) {
+            $request['offer'][$field] = $stored['offer'][$field];
+        }
+    }
+    return $request;
+}
+
 // Writes the whole offer. Child rows go first, the offer row last, so a
 // request that dies half way leaves at most an unused rule or action row
 // (the cleanup action removes those) and never an offer pointing at a rule
@@ -2466,6 +2512,7 @@ function pg_offer_editor_handle($request)
             break;
 
         case 'offer_save':
+            $request = _pg_offer_keep_unchanged($request, _pg_offer_load((int) ($request['offer']['id'] ?? 0)));
             $checked = _pg_offer_validate($request);
             $checked['errors'] += _pg_offer_thousandth_errors($request);
             if (!$checked['errors']) {

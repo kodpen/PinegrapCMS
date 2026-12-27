@@ -138,13 +138,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // cards it never issues or pieces nobody is asked about.
             $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
         } else {
-            db("UPDATE order_items SET quantity = '$q' WHERE id = '$iid' AND order_id = '$oid'");
-            // The files of the units the line no longer holds go with them.
-            if ($q < (int)$line['quantity']) {
-                pg_pfu_drop_units_above($iid, $q);
-                // So do the gift card recipients of those units.
-                pg_order_item_gift_cards_trim($iid, $q);
-            }
+            pg_cart_line_quantity_write($oid, $iid, $q, $line['quantity']);
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
             if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {

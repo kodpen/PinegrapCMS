@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/function_text.php');
 
 // Runs $script over the sources of the functions the writer is chosen with.
 // Account 4 owns the applications, 9 asked; $disabled are the disabled ids.
@@ -54,11 +55,7 @@ function ws_ai_log($what) { $GLOBALS['log'][] = $what; }
 function who($writer) { return $writer ? (int) $writer['id'] : 0; }
 PHP;
 
-	$sources = '';
-
-	foreach (array_merge(array('ws_ai_viewer', 'ws_ai_owner', 'ws_assistant_writer'), $more) as $function) {
-		$sources .= pg_test_function_source($function) . "\n";
-	}
+	$sources = implode("\n", pg_test_functions_followed(array_merge(array('ws_ai_viewer', 'ws_ai_owner', 'ws_assistant_writer'), $more), $setup . $script));
 
 	file_put_contents($file, '<?php' . "\n" . $setup . "\n"
 		. '$GLOBALS[\'disabled\'] = ' . var_export($disabled, true) . ";\n"

@@ -250,6 +250,24 @@ function pg_gift_card_form_expiration($value)
 }
 
 /**
+ * The expiration date a save of Edit Gift Card writes: the stored one while
+ * the box still says the date the screen opened with, so a date set
+ * meanwhile stays, else the typed one. Without the opened date (a form
+ * opened before it was sent) it is the typed one. Pure.
+ *
+ * @param mixed  $typed  the posted box
+ * @param mixed  $was    the date the screen opened with, null when not sent
+ * @param string $stored the date read now
+ * @return string pg_gift_card_form_expiration()
+ */
+function pg_gift_card_form_expiration_kept($typed, $was, $stored)
+{
+    $date = pg_gift_card_form_expiration($typed);
+
+    return (is_string($was) && ($was !== '') && ($date === $was)) ? (string) $stored : $date;
+}
+
+/**
  * The quantity typed on the create screen as a whole number of cards above
  * 0, or false. Spaces around are dropped; a separator, a fraction, an
  * exponent or a sign is refused, since the create loop would make only the

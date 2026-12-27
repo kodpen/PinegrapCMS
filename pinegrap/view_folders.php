@@ -1800,7 +1800,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #file_scope_label { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 }</style>
 
-<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>">
+<div id="explorer_app" class="my-3" data-area="<?php echo $explorer_area; ?>"<?php echo ($explorer_area == 'catalog') ? ' data-pg-records="product_group product"' : ''; ?>>
     <!-- Drawn in the order of a phone's two rows: New, the search box and
          the more menu, then the tools on one line that scrolls sideways.
          From 768 px up each part takes its old place in the one bar by
@@ -4818,6 +4818,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function reload(done) {
         load(insideCatalog() ? state.groupId : state.folderId, done);
     }
+
+    // A group or a product was changed elsewhere (pg_record_follow.js): the
+    // listing is read again and what was selected stays selected. While a
+    // name is typed it waits for the box to be left.
+    document.getElementById('explorer_app').pgRecordsList = {
+        again: function again() {
+            var typing = document.activeElement;
+
+            if (state.mode !== 'catalog') { return; }
+            if (typing && typing.closest('#explorer_content') && /^(INPUT|TEXTAREA)$/.test(typing.tagName)) {
+                typing.addEventListener('blur', function () { window.setTimeout(again, 1000); }, { once: true });
+                return;
+            }
+
+            var kept = selectedItems();
+
+            return new Promise(function (done) {
+                reload(function () {
+                    kept = kept.map(function (item) { return findItem(item.kind, item.id); }).filter(Boolean);
+                    if (kept.length) { setSelection(kept, kept[0]); }
+                    done();
+                });
+            });
+        }
+    };
 
     // Expansion follows navigation: exactly the folders on the current path
     // stay open, so stepping back up folds what was opened on the way down.

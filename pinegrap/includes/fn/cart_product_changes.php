@@ -452,7 +452,7 @@ function pg_cart_priced_as($order_id)
     $market = pg_market_cart($order_id);
     $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $move = pg_base_move_now();
-    $now = pg_cart_priced_key($market, $base, defined('USER_ID') ? (int) USER_ID : 0, $move);
+    $now = pg_cart_priced_key($market, $base, pg_buyer()['id'], $move);
     $before = $_SESSION['ecommerce']['priced_as'][$order_id] ?? null;
     $_SESSION['ecommerce']['priced_as'] = array($order_id => $now);
 

@@ -21,6 +21,7 @@ if (!validate_erp_access($user)) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_quote');
 
@@ -353,7 +354,7 @@ if ($editable) {
     unset($_SESSION['software']['erp_quote_shown'][$quote_id]);
 
     $output_body = '
-            <form name="form" action="' . $self_action . '" method="post" autocomplete="off">
+            <form name="form" action="' . $self_action . '" method="post" autocomplete="off"' . pg_record_form_attributes('erp_quote', $quote_id, (bool) $liveform->check_form_errors()) . '>
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $quote_id . '" />
                 <input type="hidden" name="erp_action" value="save" />
@@ -693,7 +694,6 @@ $output_toolbar = pg_screen_toolbar(array(
 ));
 
 // The record this screen shows, named to the top bar's "Ask the assistant".
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_subject('erp_quote', $quote_id);
 
 echo
@@ -730,7 +730,7 @@ pg_page_shell([
             line editor needs about 1,060px, so an open quote splits only
             from 2xl; below that its cards follow the editor.
         -->
-        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
+        <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1"' . ($editable ? '' : pg_record_form_attributes('erp_quote', $quote_id)) . '>
             ' . $output_invoice . '
             ' . erp_quote_answers_panel_html($customer_answers, true) . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)

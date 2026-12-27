@@ -105,6 +105,7 @@ foreach ($currencies as $currency) {
 
 $list = pg_list_table_printed(array(
     'list' => 'view_currencies',
+    'records' => 'currency',
     'columns' => pg_currency_list_columns(true, $keep_rate),
     'levels' => $sort_levels,
     'rows' => $list_rows,

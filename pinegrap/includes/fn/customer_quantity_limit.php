@@ -270,7 +270,7 @@ function pg_customer_quantity_lines($order_id)
  */
 function pg_customer_quantity_may_tell()
 {
-    $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    $user_id = pg_buyer()['id'];
 
     return ($user_id > 0)
         && (pg_proven_email_address($user_id, (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'")) !== '');
@@ -413,7 +413,7 @@ function pg_customer_quantity_check_order($order_id)
         return array('state' => 'ok', 'over' => array());
     }
 
-    $user_id = (defined('USER_ID') && USER_ID) ? (int) USER_ID : 0;
+    $user_id = pg_buyer()['id'];
     $emails = array((string) db_value("SELECT billing_email_address FROM orders WHERE id = '" . (int) $order_id . "'"));
     $contact_id = 0;
 
