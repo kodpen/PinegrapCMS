@@ -1090,6 +1090,9 @@ function ws_api_agent_request_answer($params)
         }
 
         $reply_id = (int) $sent['message_id'];
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $everyone = ws_api_everyone_notice($place['channel'], (int) $agent['app_id'], $text, $sent) + ws_api_mention_notice($sent);
 
         db("UPDATE ws_ai_requests SET reply_message_id = '" . $reply_id . "' WHERE id = '" . (int) $row['id'] . "'");
@@ -1100,9 +1103,7 @@ function ws_api_agent_request_answer($params)
 
         // The answer wakes the agents it names, the asking one included, or
         // the one whose rule wakes it on answers to its messages.
-        if (function_exists('ws_api_assistants_carry_on')) {
-            ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
-        }
+        ws_api_assistants_carry_on(ws_agent_after_app_send($place['writer'], $place['channel'], $reply_id, $text));
 
         ws_api_log(lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $place['channel']['name']))));
     }

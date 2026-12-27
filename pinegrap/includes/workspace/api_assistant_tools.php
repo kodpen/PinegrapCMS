@@ -245,6 +245,8 @@ function ws_api_records_scope($type, $scopes)
  */
 function ws_api_record_reached($viewer, $type, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $claude = ws_api_is_claude();
 
     if ($type === 'task') {

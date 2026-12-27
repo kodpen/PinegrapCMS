@@ -19,8 +19,9 @@
  * in on their own device is that colleague, and writes in their own name
  * (ws_api_writer_app_id()).
  *
- * The handlers and presenters are in api_resources.php beside this file, and
- * in the api_*.php files it loads.
+ * The handlers and presenters are in the api_*.php files beside this file:
+ * those it loads give rows of their own, those of the rows below are loaded
+ * by the route that is called (ws_api_route_files()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,7 +39,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/writing_rules.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_caller.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_highlights.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_read_all.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_link_preview.php');
@@ -46,15 +47,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_proposals.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assist_jobs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_customer.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_templates.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_threads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_channel_reads.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_sync.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_inbox.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mcp.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_commands.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail_drafts.php');
@@ -305,6 +298,12 @@ function ws_webhook_event_scopes()
  */
 function ws_openapi_objects()
 {
+    // The description passes over an object whose function is not there
+    // (api_openapi_components()), so the files they stand in come first.
+    foreach (array_unique(array_merge(array('api_resources'), array_values(ws_api_route_files()))) as $file) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
+    }
+
     return array(
         'WorkspaceChannel'    => 'ws_api_channel_schema',
         'WorkspaceChannelDetail'    => 'ws_api_channel_detail_schema',
@@ -543,6 +542,61 @@ function ws_openapi_objects()
         'WorkspaceMailBlock'        => 'ws_api_mail_block_schema',
         'WorkspaceMailSignature'    => 'ws_api_mail_signature_schema',
     );
+}
+
+/**
+ * The files the handlers of ws_api_routes()'s own rows are in, by the
+ * beginning of the route's id: a call loads the one of its route
+ * (api_route_load()), every other row's handler is in api_resources.php. Of
+ * two beginnings that fit, the later one counts. Pure.
+ *
+ * @return string[]
+ */
+function ws_api_route_files()
+{
+    return array(
+        'workspace.flows.'                      => 'api_flows',
+        'workspace.flow_'                       => 'api_flows',
+        'workspace.threads.'                    => 'api_threads',
+        'workspace.scheduled_messages.'         => 'api_threads',
+        'workspace.channels.status'             => 'api_threads',
+        'workspace.checkins.'                   => 'api_threads',
+        'workspace.notes.versions.'             => 'api_threads',
+        'workspace.plan_items.'                 => 'api_day',
+        'workspace.my_day.'                     => 'api_day',
+        'workspace.search'                      => 'api_day',
+        'workspace.sync'                        => 'api_sync',
+        'workspace.inbox.'                      => 'api_inbox',
+        'workspace.mcp_servers.'                => 'api_mcp',
+        'workspace.commands.'                   => 'api_commands',
+        'workspace.templates.'                  => 'api_templates',
+        'workspace.channels.customer'           => 'api_customer',
+        'workspace.channels.customer_followup'  => 'api_resources',
+        'workspace.highlights.'                 => 'api_highlights',
+        'workspace.messages.highlights.'        => 'api_highlights',
+        'workspace.channels.apply_template'     => 'api_templates',
+    );
+}
+
+/**
+ * The rows with the file each one's handler is in, under includes/. Pure.
+ *
+ * @param array[] $routes
+ * @return array[]
+ */
+function ws_api_routes_with_files($routes)
+{
+    foreach ($routes as $index => $route) {
+        $routes[$index]['file'] = 'workspace/api_resources.php';
+
+        foreach (ws_api_route_files() as $start => $file) {
+            if (strpos($route['id'], $start) === 0) {
+                $routes[$index]['file'] = 'workspace/' . $file . '.php';
+            }
+        }
+    }
+
+    return $routes;
 }
 
 /**
@@ -3898,6 +3952,8 @@ function ws_api_routes()
         ),
 
     );
+
+    $routes = ws_api_routes_with_files($routes);
 
     // One channel's detail, its Files and Board tabs, the versions of its
     // conversation and its export (api_channel_reads.php).

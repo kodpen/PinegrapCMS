@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_day.php');
 
 /** What a script returns over the records of change_form_reply_run.php; null where SQLite is missing. */
 function _test_contact_values($script)

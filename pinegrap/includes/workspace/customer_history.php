@@ -722,6 +722,7 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     foreach (ws_ref_notes_open($viewer, $sources['note'], $before) as $note) {
         if ($claude) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
         }
 
         if ($claude && !ws_api_note_reachable($viewer, $note)) {

@@ -191,6 +191,8 @@ function ws_api_note_group_present($group, $access, $shared, $note_ids = null, $
 {
     $brief = ws_note_group_present($group);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     return array(
         'id'         => $brief['id'],
         'name'       => $brief['name'],
@@ -289,6 +291,9 @@ function ws_api_note_groups_shared_ids($viewer)
     $others = ws_viewer_answers_others($viewer);
     $me = $others ? 0 : (int) $viewer['id'];
     $where = $others ? array('1 = 0') : array("s.user_id = '" . $me . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
     $channels = ws_api_readable_channel_ids($viewer);
 
     if ($channels) {
@@ -329,6 +334,8 @@ function ws_api_note_groups_reached($viewer, $ids)
     foreach ((array) db_items("SELECT * FROM ws_note_group_shares WHERE group_id IN (" . $list . ")") as $share) {
         $shares[(int) $share['group_id']][] = $share;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $channels = ws_api_readable_channel_ids($viewer);
     $readable = ws_api_note_groups_readable_counts($viewer, $ids, $channels);
@@ -474,6 +481,8 @@ function ws_api_note_group_or_404($viewer, $group_id)
     if (!$entry) {
         api_fail_not_found(lang('Group'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note_ids = array();
     // Behind the closed lock the group lists none of its notes.
@@ -665,6 +674,8 @@ function ws_api_notes_place($params)
     $viewer = ws_api_viewer();
 
     ws_api_note_groups_ready_or_503();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $note = ws_api_note_or_404($viewer, $params['id']);
     ws_api_note_locked_stop($viewer, $note);
