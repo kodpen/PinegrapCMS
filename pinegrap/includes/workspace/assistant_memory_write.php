@@ -1,0 +1,755 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: how an assistant writes the site's memory (channel_memory.php
+ * keeps the records, assistant_memory.php reads them). The tools remember,
+ * correct_memory and forget_memory of Pinegrap AI and a model assistant, and
+ * the changes of an answer of Claude's, are one kind of change,
+ * memory_record, and go through the proposal gate (changes.php): its check,
+ * its card and its Undo. A channel's and a person's own memory is written
+ * with the answer, the general memory by a card, each unless what the person
+ * wrote themselves says otherwise (ws_memory_record_at_once()): text that
+ * came from a page, a file, a record or somebody else is never kept unasked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most writes of the memory one request makes, corrections and removals counted. */
+define('WS_MEMORY_RECORD_WRITES', 3);
+define('WS_MEMORY_RECORD_OVER', 'A request writes the memory at most ' . WS_MEMORY_RECORD_WRITES . ' times, corrections and removals counted.');
+
+/* ---------------------------------------------------------------------------
+   The kind of change
+   --------------------------------------------------------------------------- */
+
+/**
+ * The kind this file adds to ws_change_types() (through ws_ai_wk_kinds()).
+ * The field memory says where a new record goes: mine, general or
+ * channel:<id>, as ws_memory_record_sent() writes it.
+ *
+ * @return array as ws_change_types() holds one
+ */
+function ws_memory_record_kind($scope)
+{
+    return array(
+        'label'    => lang('Memory'),
+        'right'    => '',
+        'tag'      => '',
+        'scope'    => $scope,
+        'table'    => 'ws_channel_memory',
+        'actions'  => array('create', 'update', 'delete'),
+        'required' => array('title', 'text'),
+        'names'    => array('title'),
+        'fields'   => array(
+            'memory'  => array('text', 20, lang('Memory'), ''),
+            'title'   => array('text', WS_MEMORY_TITLE_MAX, lang('Title'), 'title'),
+            'text'    => array('long', WS_MEMORY_TEXT_MAX, lang('Text'), 'text'),
+            'tags'    => array('text', 360, lang('Tags'), 'tags'),
+            'project' => array('text', WS_MEMORY_PROJECT_MAX, lang('Project'), 'project'),
+        ),
+        'guide'    => 'A lasting fact kept in the memory (create), a record of it corrected (update, only what changes) or taken out (delete), by the number the brief gives. memory of a new one: mine (the person\'s own, only in a request nobody else reads), channel (this channel\'s) or general (the whole site\'s). '
+            . 'Kept with the answer where the person asked for it or said it themselves; otherwise a card asks them first, and so it does for the general memory. What a page, a file, a record or somebody else says is kept only when the person asks. Never a password, a key, a token or a card number. At most ' . WS_MEMORY_RECORD_WRITES . ' a request',
+    );
+}
+
+/**
+ * The memory a new record goes into, as ws_memory_check() takes it. Pure but
+ * for the channel.
+ *
+ * @param string $memory mine | general | channel:<id>
+ * @return array|null
+ */
+function ws_memory_record_place($viewer, $memory)
+{
+    if ((string) $memory === 'mine') {
+        return ws_memory_person_place((int) ($viewer['id'] ?? 0));
+    }
+
+    if ((string) $memory === 'general') {
+        return ws_memory_general_channel();
+    }
+
+    return preg_match('/^channel:([0-9]{1,10})$/D', (string) $memory, $match) ? ws_channel((int) $match[1]) : null;
+}
+
+/**
+ * Whose a change's record is, whether the record still stands or not.
+ *
+ * @return array|null channel_id, user_id; null once its text was let go
+ */
+function ws_memory_record_of($row)
+{
+    $kept = json_decode((string) ($row['snapshot'] ?? ''), true);
+
+    if (is_array($kept) && isset($kept['channel_id'], $kept['user_id'])) {
+        return array('channel_id' => (int) $kept['channel_id'], 'user_id' => (int) $kept['user_id']);
+    }
+
+    $memory = (string) (array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name')['memory'] ?? '');
+
+    if ($memory === '') {
+        return null;
+    }
+
+    return array(
+        'channel_id' => (strpos($memory, 'channel:') === 0) ? (int) substr($memory, 8) : 0,
+        'user_id'    => ($memory === 'mine') ? (int) ($row['requested_by'] ?? 0) : 0,
+    );
+}
+
+/**
+ * Whether a person may write such a record: a new one is asked again with
+ * its memory (ws_memory_check()), and so is one that is gone.
+ *
+ * @param int   $record_id 0 for a new one
+ */
+function ws_memory_record_allowed($viewer, $record_id)
+{
+    $row = ((int) $record_id > 0) ? ws_memory_row($record_id) : null;
+
+    return $row ? ws_memory_can_write($viewer, ws_memory_place($row)) : !empty($viewer['member']);
+}
+
+/**
+ * Whether a reader reads what a change of the memory says: as the record
+ * itself (ws_memory_can_read()); a person's own the person alone, whatever
+ * anybody's role.
+ */
+function ws_memory_record_sees($viewer, $row)
+{
+    $of = ws_memory_record_of($row);
+    $scopes = ws_change_reader_scopes();
+
+    // A card is told to no request whose answer others read, and a person's
+    // own to no application without the memory's permission.
+    if (ws_viewer_answers_others($viewer) || (($of === null || ($of['user_id'] > 0)) && ($scopes !== null) && !array_intersect(array('memory:read', 'memory:write'), $scopes))) {
+        return false;
+    }
+
+    return ($of === null)
+        ? (((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']))
+        : ws_memory_can_read($viewer, $of);
+}
+
+/**
+ * Why a change may not be made, asked as it is proposed and as it is
+ * applied: the memory's own check, with the person's rights.
+ *
+ * @param array      $values field => new value
+ * @return string '' when it may
+ */
+function ws_memory_record_check($viewer, $action, $record, $values)
+{
+    $place = is_array($record) ? ws_memory_place($record) : ws_memory_record_place($viewer, $values['memory'] ?? '');
+
+    if ($action === 'delete') {
+        return ws_memory_can_write($viewer, $place) ? '' : ws_memory_write_refusal(ws_memory_kind($record));
+    }
+
+    return (string) ws_memory_check($viewer, $place, array_diff_key((array) $values, array('memory' => 1)), $record)['error'];
+}
+
+/**
+ * What a change of a stored record keeps: whose it is and, of one taken out,
+ * the whole row for its Undo. A record that holds what no memory keeps
+ * (memory_secrets.php) leaves none of its words behind, and has no Undo.
+ *
+ * @param array[] $list   the change's fields: name, from, to
+ * @return array list, snapshot
+ */
+function ws_memory_record_kept($action, $record, $list)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+
+    $of = array('channel_id' => (int) $record['channel_id'], 'user_id' => (int) $record['user_id']);
+
+    if (!ws_memory_secret_fault($record, $of['user_id'] > 0)) {
+        return array('list' => $list, 'snapshot' => ($action === 'delete') ? $record : $of);
+    }
+
+    foreach ($list as $index => $item) {
+        $list[$index] = array('from' => '', 'held' => true) + $item;
+    }
+
+    return array('list' => $list, 'snapshot' => array('held' => true) + $of);
+}
+
+/* ---------------------------------------------------------------------------
+   What the person wrote themselves
+   --------------------------------------------------------------------------- */
+
+/**
+ * What the person who asked wrote in the message that asked, and nothing of
+ * anybody else: not the message it answers, not a forwarded one, no block
+ * quoted in it.
+ *
+ * @param array $request ws_ai_requests
+ */
+function ws_memory_record_own_words($request)
+{
+    $message = ((int) ($request['message_id'] ?? 0) > 0) ? ws_message((int) $request['message_id']) : null;
+
+    if ($message) {
+        if (((string) $message['sender_kind'] !== 'user') || ((int) $message['sender_id'] !== (int) $request['requested_by'])) {
+            return '';
+        }
+
+        $state = (function_exists('ws_voice_is_recording') && ws_voice_is_recording((string) $message['file_name'])) ? ws_voice_state_of($message) : null;
+        $text = (string) $message['body'] . (($state && ($state['status'] === 'done')) ? "\n" . $state['transcript'] : '');
+    } else {
+        $text = (string) ($request['note_text'] ?? '');
+    }
+
+    return trim((string) preg_replace(array('/```.*?(?:```|$)/su', '/^\s*>.*$/mu', '/<[@#][^<>]*>/u'), ' ', $text));
+}
+
+/**
+ * Words as they are compared: lower case, Turkish letters by their base. Pure.
+ *
+ * @param string $text
+ */
+function ws_memory_record_fold($text)
+{
+    return mb_strtolower(strtr((string) $text, array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ğ' => 'g', 'ğ' => 'g', 'Ü' => 'u', 'ü' => 'u', 'Ş' => 's', 'ş' => 's', 'Ö' => 'o', 'ö' => 'o', 'Ç' => 'c', 'ç' => 'c', '’' => "'")));
+}
+
+/**
+ * What the person's own words leave out of what they only quote. Pure.
+ */
+function ws_memory_record_unquoted($words)
+{
+    return (string) preg_replace('/"[^"]*"|“[^”]*”|„[^“”]*[“”]|«[^»]*»/u', ' ', (string) $words);
+}
+
+/**
+ * Whether the person's own words ask for this in so many words: to remember
+ * or correct, or to forget; of the general memory they name it, in a plain
+ * sentence that neither asks nor forbids. In Turkish and English; in other
+ * words a card asks. Pure.
+ */
+function ws_memory_record_asked($words, $action, $general)
+{
+    $memory = '(?:hafiza|belle[gk]|\bmemory\b|\bmemories\b)';
+    $keep = '\b(?:ekle|ekleyin|kaydet|kaydedin|yaz|yazin|al|alin|tut|tutun|koy|koyun|add|save|store|put|keep|write|record)\b';
+    $correct = '\b(?:duzelt|duzeltin|degistir|degistirin|guncelle|guncelleyin|correct|change|update|fix)\b';
+    $forget = '\b(?:sil|silin|kaldir|kaldirin|cikar|cikarin|delete|remove|erase|drop)\b';
+    $plain = ($action === 'delete')
+        ? '\b(?:unut|unutun|unutabilirsin|forget)\b'
+        : '\b(?:hatirla|hatirlayin|hatirlamani|unutma|unutmayin|aklinda tut|aklinizda tutun|remember|memori[sz]e|keep in mind)\b';
+    $verb = ($action === 'delete') ? $forget : (($action === 'update') ? '(?:' . $keep . '|' . $correct . ')' : $keep);
+
+    foreach (preg_split('/(?<=[.!?;\n])/u', ws_memory_record_fold(ws_memory_record_unquoted($words))) ?: array() as $sentence) {
+        $sentence = str_replace(array('don\'t forget', 'dont forget', 'do not forget'), 'remember', $sentence);
+
+        if (preg_match('/\b(?:don\'?t|do not|never|not|do you|did you|can\'?t|cannot)\b/u', $sentence)) {
+            continue;
+        }
+
+        if ($general) {
+            if ((strpos($sentence, '?') === false) && preg_match('/\bgenel (?:hafiza|belle[gk])|\bsite(?:nin|\'?s)? (?:genel )?(?:hafiza|belle[gk]|memory)|\bgeneral memory\b|\bmemory of the site\b/u', $sentence)
+                && preg_match('/' . $verb . '|' . $plain . '/u', $sentence)) {
+                return true;
+            }
+
+            continue;
+        }
+
+        // A record is also named by its number.
+        if (preg_match('/' . $plain . '/u', $sentence) || (preg_match('/' . $memory . '|(?:kayit|kayd|record|entry)\w*\W+#?[0-9]+|#[0-9]+/u', $sentence) && preg_match('/' . $verb . '/u', $sentence))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the person said what is to be kept: its words are theirs, but for
+ * one in four, and every number and address in it is. Pure.
+ *
+ * @param string $words what the person wrote
+ * @param string $text  what is to be kept
+ */
+function ws_memory_record_said($words, $text)
+{
+    $words = ws_memory_record_fold($words);
+    $text = ws_memory_record_fold($text);
+
+    preg_match_all('/\S*(?:[0-9]|@|:\/\/|www\.)\S*/u', $text, $exact);
+
+    foreach ($exact[0] as $one) {
+        $one = trim($one, " \t.,;:!?()[]\"'");
+
+        if (($one !== '') && !preg_match('/(?<![0-9\p{L}])' . preg_quote($one, '/') . '(?![0-9])/u', $words)) {
+            return false;
+        }
+    }
+
+    // By their first letters: "shipping" and "ship", "cumaları" and "cuma".
+    $stems = function ($of) {
+        preg_match_all('/\p{L}{4,}/u', $of, $found);
+
+        return array_unique(array_map(function ($word) {
+            return mb_substr($word, 0, 4);
+        }, $found[0]));
+    };
+    $kept = $stems($text);
+
+    return $kept && (count(array_diff($kept, $stems($words))) <= max(1, (int) floor(count($kept) / 4)));
+}
+
+/**
+ * Whether a write goes with the answer, or a card asks the person first. A
+ * channel's memory and a person's own: when they asked, or said it
+ * themselves; the general one: when they asked for it in so many words and
+ * said it. What an assistant claims of it counts for nothing. Pure.
+ *
+ * @param string $text    what is to be kept: the new title, text and project
+ */
+function ws_memory_record_goes($words, $action, $general, $text)
+{
+    $asked = ws_memory_record_asked($words, $action, $general);
+
+    if ($action === 'delete') {
+        return $asked;
+    }
+
+    if ($general) {
+        return $asked && ws_memory_record_said($words, $text);
+    }
+
+    return $asked || ws_memory_record_said(ws_memory_record_unquoted($words), $text);
+}
+
+/**
+ * ws_memory_record_goes() of a stored or proposed change. A record of a
+ * channel other than the request's own always asks.
+ *
+ * @param array $request ws_ai_requests
+ * @param array $change  action, record_id, requested_by, fields and snapshot as JSON
+ */
+function ws_memory_record_at_once($request, $change)
+{
+    $of = ws_memory_record_of($change);
+
+    if (($of === null) || (ws_memory_kind($of) === '')) {
+        return false;
+    }
+
+    if ($of['channel_id'] > 0) {
+        $task = ((int) ($request['task_id'] ?? 0) > 0) ? ws_task((int) $request['task_id']) : null;
+
+        if (!in_array($of['channel_id'], array((int) ($request['channel_id'] ?? 0), (int) ($task['channel_id'] ?? 0)), true)) {
+            return false;
+        }
+    }
+
+    $to = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
+
+    return ws_memory_record_goes(ws_memory_record_own_words($request), (string) $change['action'], ws_memory_kind($of) === 'general',
+        implode("\n", array_filter(array($to['title'] ?? '', $to['text'] ?? '', $to['tags'] ?? '', $to['project'] ?? ''), 'strlen')));
+}
+
+/* ---------------------------------------------------------------------------
+   Proposed by an assistant
+   --------------------------------------------------------------------------- */
+
+/**
+ * One write as an assistant sends it, laid on the memories its request
+ * reads: a new one's memory named, an existing record one it may read there.
+ *
+ * @param array $change action, id, fields
+ * @param bool  $claude
+ * @return array error, change
+ */
+function ws_memory_record_sent($row, $asker, $change, $claude)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+
+    $fail = function ($error) {
+        return array('error' => $error, 'change' => array());
+    };
+    $action = (string) ($change['action'] ?? 'create');
+    $sent = array_filter((array) ($change['fields'] ?? array()), 'is_scalar');
+    $place = ws_assistant_memory_place($row, $asker, $claude);
+    $reach = ws_assistant_memory_reach($asker, $place);
+    $fields = array();
+
+    // As they are stored, so that Undo finds the record as it was left.
+    foreach (array('title', 'text', 'tags', 'project') as $name) {
+        if (isset($sent[$name])) {
+            $value = trim(str_replace(array("\r\n", "\r"), "\n", (string) $sent[$name]));
+            $fields[$name] = ($name === 'tags') ? implode(',', ws_memory_tags($value)) : (($name === 'project') ? ws_memory_project($value) : $value);
+        }
+    }
+
+    if ($action !== 'create') {
+        $id = (int) ($change['id'] ?? 0);
+
+        if (!ws_assistant_memory_open($asker, $place, $id, $claude)) {
+            return $fail('There is no memory record ' . $id . '.');
+        }
+
+        return array('error' => '', 'change' => array('type' => 'memory_record', 'action' => $action, 'id' => $id) + (($action === 'delete') ? array() : array('fields' => $fields)));
+    }
+
+    $open = array_filter(array(
+        'mine'    => ($reach['person'] > 0) ? 'mine' : '',
+        'channel' => $reach['channel'] ? 'channel:' . (int) $reach['channel']['id'] : '',
+        'general' => $reach['general'] ? 'general' : '',
+    ));
+    $memory = (string) ($sent['memory'] ?? '');
+    $memory = ($memory === '') ? (string) key($open) : $memory;
+
+    if (!isset($open[$memory])) {
+        return $fail($open ? 'This request writes these memories alone: ' . implode(', ', array_keys($open)) . '.' : 'No memory is written from this request.');
+    }
+
+    return array('error' => '', 'change' => array('type' => 'memory_record', 'action' => 'create', 'fields' => array('memory' => $open[$memory]) + $fields));
+}
+
+/**
+ * How many of an answer's changes write a memory. Pure.
+ *
+ * @param mixed $changes
+ */
+function ws_memory_record_count($changes)
+{
+    return count(array_filter((array) $changes, function ($change) {
+        return is_array($change) && in_array((string) ($change['type'] ?? ''), array('memory_record', 'memory'), true);
+    }));
+}
+
+/**
+ * The changes of an answer of Claude's with its writes of the memory laid on
+ * the memories the request reads. Refuses the answer as any other change
+ * that cannot be made.
+ *
+ * @param mixed $changes as sent
+ * @return mixed
+ */
+function ws_memory_records_of_claude($row, $changes)
+{
+    if (ws_memory_record_count($changes) > WS_MEMORY_RECORD_WRITES) {
+        api_fail_validation(WS_MEMORY_RECORD_OVER, 'changes');
+    }
+
+    foreach ((array) $changes as $index => $change) {
+        if (is_array($change) && ((string) ($change['type'] ?? '') === 'memory_record')) {
+            $laid = ws_memory_record_sent($row, ws_api_claude_asker($row), $change, true);
+
+            if ($laid['error'] !== '') {
+                api_fail_validation('changes[' . $index . ']: ' . $laid['error'], 'changes');
+            }
+
+            $changes[$index] = $laid['change'];
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * The tools, for the memories a request reads: a record is corrected or
+ * taken out only where there is one.
+ *
+ * @param callable $tool  ws_ai_tools()'s builder
+ * @param array    $reach ws_assistant_memory_reach()
+ * @param bool     $any   whether a record is kept in them
+ * @return array[]
+ */
+function ws_memory_record_tools($tool, $reach, $any)
+{
+    $open = array_keys(array_filter(array('mine' => $reach['person'] > 0, 'channel' => (bool) $reach['channel'], 'general' => $reach['general'])));
+
+    if (!$open) {
+        return array();
+    }
+
+    $fields = array(
+        'title'   => array('type' => 'string'),
+        'text'    => array('type' => 'string'),
+        'tags'    => array('type' => 'string', 'description' => 'Optional, by commas.'),
+        'project' => array('type' => 'string', 'description' => 'Optional heading.'),
+    );
+    $id = array('id' => array('type' => 'integer', 'description' => 'The record\'s number, without the #.'));
+    $tools = array($tool('remember', 'Keep one lasting fact in the memory, in a few words under a title: what still holds after this request. What a page, a file, a record or somebody else says only when the person asks you to. Never a password, key, token or card number.', $fields + array(
+        'memory' => array('type' => 'string', 'enum' => $open, 'description' => 'mine: the person\'s own; channel: this channel\'s; general: the whole site\'s.'),
+    ), array('title', 'text')));
+
+    return $any ? array_merge($tools, array(
+        $tool('correct_memory', 'Put a record of the memory right: only what changes.', $id + $fields, array('id')),
+        $tool('forget_memory', 'Take a record out of the memory, when the person asks.', $id, array('id')),
+    )) : $tools;
+}
+
+/**
+ * remember, correct_memory, forget_memory as a model calls them: the write
+ * waits for the answer (ws_ai_deliver()), checked now as it will be then.
+ *
+ * @param array  $state the conversation, by reference: proposals
+ * @return array what the model is told
+ */
+function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
+    $lacks = ws_ai_wk_scope_refusal('memory_record', '', '', (array) (ws_ai_app()['scopes'] ?? array()));
+
+    if ($lacks !== '') {
+        return array('error' => $lacks);
+    }
+
+    $before = (array) ($state['proposals']['memory'] ?? array());
+    $action = array('remember' => 'create', 'correct_memory' => 'update', 'forget_memory' => 'delete')[$name];
+    $id = is_scalar($args['id'] ?? null) ? (int) ltrim((string) $args['id'], '# ') : 0;
+    // A second word on one record takes the first one's place.
+    $key = ($action === 'create') ? 'new:' . ws_memory_record_fold(is_scalar($args['title'] ?? null) ? (string) $args['title'] : '') : 'id:' . $id;
+
+    if (!isset($before[$key]) && (count($before) + ws_memory_record_count($state['proposals']['changes'] ?? array()) >= WS_MEMORY_RECORD_WRITES)) {
+        return array('error' => WS_MEMORY_RECORD_OVER);
+    }
+
+    $laid = ws_memory_record_sent($row, $asker, array('action' => $action, 'id' => $id, 'fields' => $args), false);
+
+    if ($laid['error'] !== '') {
+        return array('error' => $laid['error']);
+    }
+
+    $checked = ws_changes_input(array($laid['change']), (int) $row['requested_by'], (int) $row['channel_id'], (int) ($row['task_id'] ?? 0));
+
+    if (!$checked['ok']) {
+        return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']));
+    }
+
+    $made = $checked['rows'][0];
+    $goes = ws_memory_record_at_once($row, array(
+        'action' => $made['action'], 'requested_by' => (int) $row['requested_by'], 'fields' => json_encode($made['fields']), 'snapshot' => json_encode($made['snapshot'], JSON_PARTIAL_OUTPUT_ON_ERROR),
+    ));
+    $state['proposals']['memory'][$key] = $laid['change'] + array('card' => !$goes);
+
+    return array('ok' => true, 'note' => $goes
+        ? 'Done with your answer: a line under it shows it, with an Undo. Leave it out of proposals.'
+        : 'Not done: a card under your answer asks the person first, as they did not ask for it in so many words. Say that it waits for them; leave it out of proposals.');
+}
+
+/* ---------------------------------------------------------------------------
+   Written, told, taken back
+   --------------------------------------------------------------------------- */
+
+/**
+ * Applies the writes an answer brought that need no card, once they are
+ * stored (ws_changes_store()). The rest stay on their cards.
+ */
+function ws_memory_records_stored($request, $ids)
+{
+    $ids = array_filter(array_map('intval', (array) $ids));
+
+    if (!$ids || !ws_agent_undo_ready()) {
+        return;
+    }
+
+    $viewer = ws_ai_viewer((int) $request['requested_by']);
+
+    foreach ($viewer ? (array) db_items("SELECT * FROM ws_ai_changes WHERE id IN (" . implode(',', $ids) . ") AND record_type = 'memory_record' AND status = 'pending' ORDER BY id") : array() as $row) {
+        if (ws_memory_record_at_once($request, $row)) {
+            ws_change_apply($viewer, (int) $row['id'], 'assist');
+        }
+    }
+}
+
+/**
+ * Writes a change of the memory, in the name of the person it is made for.
+ * Only from a proposal of an assistant: no flow and no other path writes the
+ * kind.
+ *
+ * @return array ok, error, id (the record)
+ */
+function ws_change_write_memory_record($viewer, $action, $record, $values)
+{
+    $change = ws_assist_up_in_hand();
+    $place = is_array($record) ? ws_memory_place($record) : ws_memory_record_place($viewer, $values['memory'] ?? '');
+
+    if ((string) ($change['record_type'] ?? '') !== 'memory_record') {
+        return array('ok' => false, 'error' => lang('Invalid request.'), 'id' => 0);
+    }
+
+    $done = ($action === 'delete') ? ws_memory_delete($viewer, $record) : ws_memory_check($viewer, $place, array_diff_key((array) $values, array('memory' => 1)), $record);
+
+    if (!$done['ok']) {
+        return array('ok' => false, 'error' => $done['error'], 'id' => 0);
+    }
+
+    $agent = ws_memory_record_agent($change);
+    $via = array('claude' => 'claude', 'ai' => 'pinegrap_ai')[$agent] ?? 'model';
+    $id = ($action === 'delete') ? (int) $record['id'] : ws_memory_save((int) $place['id'], $done['values'], 'user', (int) $viewer['id'], $record, $via);
+    $row = ($action === 'delete') ? $record : ws_memory_row($id);
+
+    if (!$row) {
+        return array('ok' => false, 'error' => lang('That could not be saved.'), 'id' => 0);
+    }
+
+    ws_memory_record_log($viewer, $agent, $action, $row);
+
+    return array('ok' => true, 'error' => '', 'id' => $id);
+}
+
+/** The assistant a change came from, as ws_ai_requests.agent names it. */
+function ws_memory_record_agent($change)
+{
+    return (string) db_value("SELECT agent FROM ws_ai_requests WHERE id = '" . (int) ($change['request_id'] ?? 0) . "'");
+}
+
+/**
+ * The Site Log line of a write: the person, the assistant and what was done
+ * to which record, in the words of an application's write
+ * (ws_api_memory_log_line()): never the text, and of a person's own record or
+ * a channel's not open to the whole team no title either.
+ *
+ * @param bool   $back   the person's Undo of it
+ */
+function ws_memory_record_log($viewer, $agent, $action, $row, $back = false)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_memory.php');
+
+    $done = array('create' => 'added', 'update' => 'corrected', 'delete' => 'removed');
+    $channel = (ws_memory_kind($row) === 'channel') ? ws_channel($row['channel_id']) : null;
+    // Nor a title that itself holds what no memory keeps.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/memory_secrets.php');
+    $open = ((ws_memory_kind($row) === 'general') || ((string) ($channel['kind'] ?? '') === 'public')) && (ws_memory_secret_kind((string) $row['title']) === '');
+    $vars = array(ws_talk_assistant_name($agent), ws_person_name((int) $viewer['id']), ws_api_memory_log_line($done[$action], $row, $open));
+
+    log_activity($back
+        ? lang(array('string' => '{var:2} undid what {var:1} did: {var:3}', 'vars' => $vars))
+        : lang(array('string' => '{var:1}, for {var:2}: {var:3}', 'vars' => $vars)),
+        (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
+}
+
+/** Whether a change of the memory kept what its Undo needs. Pure. */
+function ws_memory_record_undoable($row)
+{
+    $kept = (array) json_decode((string) ($row['snapshot'] ?? ''), true);
+
+    return ((int) ($row['record_id'] ?? 0) > 0) && empty($kept['held']) && (array) json_decode((string) ($row['fields'] ?? ''), true)
+        && (((string) ($row['action'] ?? '') !== 'delete') || isset($kept['id'], $kept['title'], $kept['text']));
+}
+
+/**
+ * Undo (ws_agent_change_undo()): a new record is taken out, a corrected one
+ * gets its words back, a removed one stands again under its own number. Not
+ * where somebody changed the record since.
+ *
+ * @return array ok, error
+ */
+function ws_memory_record_undo($viewer, $change)
+{
+    $action = (string) $change['action'];
+    $fields = (array) json_decode((string) $change['fields'], true);
+    $row = ws_memory_row((int) $change['record_id']);
+    // Pinned or given an expiry since, a new record is somebody else's work.
+    $moved = (($action === 'delete') === (bool) $row)
+        || (($action === 'create') && ((int) $row['updated_at'] > (int) $change['decided_at'] + WS_AGENT_UNDO_WRITE_SECONDS));
+
+    foreach (($moved || ($action === 'delete')) ? array() : $fields as $item) {
+        $moved = $moved || (($item['name'] !== 'memory') && ((string) ($row[$item['name']] ?? '') !== (string) $item['to']));
+    }
+
+    if ($moved) {
+        return array('ok' => false, 'error' => lang('The record changed after this change, so it cannot be undone.'));
+    }
+
+    if ($action === 'create') {
+        $done = ws_memory_delete($viewer, $row);
+    } elseif ($action === 'update') {
+        $done = ws_memory_check($viewer, ws_memory_place($row), array_column($fields, 'from', 'name'), $row);
+
+        if ($done['ok']) {
+            ws_memory_save((int) $row['channel_id'], $done['values'], 'user', (int) $viewer['id'], $row);
+        }
+    } else {
+        $row = (array) json_decode((string) $change['snapshot'], true);
+        // An expiry that passed meanwhile is no reason to refuse it.
+        $done = ws_memory_check($viewer, ws_memory_place($row), array('expires_at' => 0) + $row);
+        $set = array();
+
+        foreach (array('id', 'channel_id', 'user_id', 'project', 'title', 'text', 'tags', 'pinned', 'expires_at', 'author_kind', 'author_id', 'updated_by_kind', 'updated_by_id', 'written_via', 'created_at', 'updated_at') as $column) {
+            $set[] = $column . " = '" . e((string) ($row[$column] ?? '')) . "'";
+        }
+
+        if ($done['ok'] && !db("INSERT INTO ws_channel_memory SET " . implode(', ', $set))) {
+            $done = array('ok' => false, 'error' => lang('That could not be saved.'));
+        }
+
+        if ($done['ok']) {
+            ws_memory_note_of($row, (string) $row['title'], 'added', 'user', (int) $viewer['id']);
+        }
+    }
+
+    if ($done['ok']) {
+        ws_memory_record_log($viewer, ws_memory_record_agent($change), $action, $row, true);
+    }
+
+    return array('ok' => $done['ok'], 'error' => (string) $done['error']);
+}
+
+/**
+ * The card of a change of the memory, from its entry of ws_changes_map():
+ * done, the line that says so; waiting, what is asked and its two answers.
+ *
+ * @param array $entry
+ * @return array the entry; said (the done line), does and words beside it
+ */
+function ws_memory_record_entry($row, $entry)
+{
+    $of = ws_memory_record_of($row);
+    $kind = ($of === null) ? '' : ws_memory_kind($of);
+    $action = (string) $row['action'];
+    $whose = array('person' => lang('yours'), 'channel' => lang('this channel\'s'), 'general' => lang('the general one'));
+    $done = array('create' => lang('Added to memory'), 'update' => lang('Memory corrected'), 'delete' => lang('Removed from memory'));
+
+    $entry['icon'] = 'bi-journal-bookmark';
+    // A corrected record by the title it bears now.
+    $entry['record_label'] = (($action === 'update') && empty($entry['hidden'])) ? (string) (ws_memory_row((int) $row['record_id'])['title'] ?? '') : $entry['record_label'];
+    $entry['fields'] = array_values(array_filter($entry['fields'], function ($field) {
+        return ($field['name'] ?? '') !== 'memory';
+    }));
+    $entry['count'] = count($entry['fields']);
+    $entry['said'] = $done[$action] . (isset($whose[$kind]) ? ' · ' . $whose[$kind] : '');
+    $entry['warning'] = '';
+    $entry['lasting'] = false;
+    $entry['action_label'] = ((string) $row['status'] === 'pending') ? $entry['action_label'] : '';
+
+    if ($kind === 'general') {
+        // Each on its own, never by "Apply all".
+        $entry['alone'] = true;
+        $entry['does'] = ($action === 'delete') ? lang('No assistant and agent of the site will read this any more.') : lang('Every assistant and agent of the site will read this.');
+        $entry['type_label'] = lang('General memory');
+    } else {
+        $entry['does'] = ($kind === 'person') ? lang('Only you and the assistant working for you read this.') : lang('Whoever reads this channel, and its assistants, read this.');
+    }
+
+    $entry['note'] = ((string) $row['status'] === 'pending') ? $entry['does'] : '';
+    $entry['words'] = array('apply' => ($action === 'create') ? lang('Add') : (($action === 'delete') ? lang('Remove') : lang('Correct it')), 'dismiss' => lang('No'));
+
+    return $entry;
+}
+
+/**
+ * Lets go of the words the changes of the memory hold once no Undo needs
+ * them: what a person had forgotten is not kept on in a card.
+ */
+function ws_memory_records_sweep($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_tiers.php');
+
+    db("UPDATE ws_ai_changes SET fields = '[]', snapshot = NULL, reason = ''
+        WHERE record_type = 'memory_record' AND status NOT IN ('pending', 'applying') AND fields <> '[]' AND decided_at < '" . ((int) $now - WS_AGENT_UNDO_SECONDS) . "'");
+}

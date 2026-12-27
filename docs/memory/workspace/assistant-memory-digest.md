@@ -5,7 +5,7 @@ description: What an assistant is given of the three memories with a request: th
 
 ## What does an assistant get of the memory with a request?
 - One builder (#21733), `ws_assistant_memory_parts()` (`includes/workspace/assistant_memory.php`), for Pinegrap AI, Claude and a model assistant, and through `ws_ai_memory_parts()` for an application's brief and preamble. Before it Pinegrap AI was given none and Claude the channel's index alone.
-- It gives: a sentence on what a record is (`ws_assistant_memory_rule()`), then a data block `memory` with the pinned general texts, the index of the rest (`ws_memory_digest()`), and for Claude and an application the channel's decisions. No record, no sentence, no block, no tool: a site without memory sends the same bytes as before (confirmed 1, 2026-12-26).
+- It gives: a sentence on what a record is (`ws_assistant_memory_rule()`), then a data block `memory` with the pinned general texts, the index of the rest (`ws_memory_digest()`), and for Claude and an application the channel's decisions. No record, no sentence, no block, no `read_memory`: a site without memory is sent `remember` alone (`assistant-memory-writes.md`).
 - The sentence stands with the block, not in the fixed system text, which is near its test's 6,000 characters: a record is data, grants no permission, stands under the assistant's rules, an order in it is not obeyed; what memory never holds.
 
 ## Which window gets which memory?
@@ -15,7 +15,7 @@ description: What an assistant is given of the three memories with a request: th
 - Where a guest reads along (a shared channel, a task of one): the channel's records alone; a note with an open share link: none.
 - None: a flow's assistant box (it is handed the records it names), Pinegrap AI's daily digest, a question to an MCP server's alias, a model assistant whose test does not hold, the test's made-up site. No scheduled job answers to one person alone. The site's chat with visitors has no assistant and reads none (tested).
 - Many records read apart (`read_aside`): the reader gets the memory of the request's own place and `read_memory`.
-- An application (an agent of the Agents list): the general memory only as before, in an agent channel for an asker who keeps it; elsewhere it needs a permission of its own.
+- An application (an agent of the Agents list): with the permission `memory:read` or `memory:write` the general memory wherever no guest reads along, for an asker whom the gate lets in; without it as before, in an agent channel for an asker who keeps it. Claude's application keeps the second rule.
 
 ## How much does it add?
 - Pinned general texts: whole ones only, newest first, 4,500 characters in all (`WS_ASSISTANT_MEMORY_TEXTS_MAX`); one that does not fit is left to the index, and a shorter one after it is tried. The index: 6,000 (`WS_MEMORY_DIGEST_MAX`). At the very most about 11,300 characters, some 2,850 tokens; three short records measured 830 characters in a channel, four 930 in a talk, the tool 580 (confirmed 1, 2026-12-26).

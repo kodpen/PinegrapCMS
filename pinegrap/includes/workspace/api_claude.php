@@ -1254,8 +1254,9 @@ function ws_api_claude_record($params)
     $record_id = (int) $params['record_id'];
     $types = ws_change_types();
 
-    // A person's own plan answers no application's key, whoever asked.
-    if (!isset($types[$type]) || ($type === 'own_plan')) {
+    // A person's own plan answers no application's key, whoever asked; a
+    // record of the memory has a route of its own.
+    if (!isset($types[$type]) || in_array($type, array('own_plan', 'memory_record'), true)) {
         api_fail_not_found(lang('Record'));
     }
 
@@ -2750,6 +2751,12 @@ function ws_api_claude_answer($params)
 
     if (!empty($params['no_answer'])) {
         ws_api_claude_close_unanswered($viewer, $row);
+    }
+
+    // Its writes of the memory, laid on the memories the request reads.
+    if (!empty($params['changes'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+        $params['changes'] = ws_memory_records_of_claude($row, $params['changes']);
     }
 
     // Asked from the Visual Page Editor: the words go on the request, where

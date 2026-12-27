@@ -108,6 +108,9 @@ function ws_talk_leave_kinds()
         'flow_state'     => 'may',
         'plan_item'      => 'may',
         'memory'         => 'may',
+        // Written with the answer or asked by its own rule
+        // (assistant_memory_write.php), whatever the leave.
+        'memory_record'  => 'asks',
         'mail_reply'     => 'may',
         // An e-mail conversation's status and holder go back as they were
         // (ai_mail_kinds.php).
