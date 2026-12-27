@@ -2485,6 +2485,8 @@ function ws_ai_response_problem($response)
 function ws_ai_quota_step_end($row, $state, $problem, $response = array())
 {
     if (in_array($problem, array('too_long', 'refused'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+
         return ws_ai_refusal_step_end($row, $state, $problem, $response);
     }
 

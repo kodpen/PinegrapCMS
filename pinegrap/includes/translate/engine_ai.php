@@ -169,6 +169,8 @@ function pg_ai_chat($messages, $options = array())
     $problem = ws_ai_response_problem($response);
 
     if (in_array($problem, array('too_long', 'refused'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+
         return array('ok' => false, 'text' => '', 'error' => ws_ai_refusal_words(ws_ai_refusal_name(), $problem, $response), 'cut' => false, 'refused' => true);
     }
 

@@ -79,6 +79,7 @@ function log_activity($line, $owner = '') { refused_stand::$log[] = $line; }
 function ws_message_touch($id) {}
 function ws_channel_is_assistant_talk($channel) { return false; }
 function ws_talk_canvas_asked($id) { return array(); }
+function ws_talk_work_file($id) { return array(); }
 function ws_claude_is_summary_request($row) { return false; }
 function ws_model_test_tools() { return array(array('type' => 'function', 'function' => array('name' => 'answer'))); }
 
@@ -108,6 +109,10 @@ function ws_model_test_saved($state, $steps)
 	db("UPDATE ws_ai_requests SET ai_attempts = 0 WHERE id = 0");
 }
 function ws_model_test_problem($agent, $response) { return ws_model_response_problem($agent, $response); }
+
+require __DIR__ . '/stand_in_files.php';
+// Loaded at their call, over the stand-ins above.
+pg_test_stand_in_files(array('/includes/workspace/model_test_jobs.php', '/includes/workspace/model_test_run.php'));
 
 require PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ai_quota.php';
