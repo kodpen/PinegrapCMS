@@ -356,8 +356,8 @@ function test_commission_status_event_payload()
 
 	pg_assert_same(array(
 		'id' => 12, 'reference_code' => 'K7Q2M9', 'status' => 'payable', 'previous_status' => 'pending',
-		'affiliate_code' => 'Ayse', 'order_id' => 305, 'amount' => 1250,
-	), pg_commission_status_event($row, 'payable'));
+		'affiliate_code' => 'Ayse', 'order_id' => 305, 'order_number' => '1729', 'amount' => 1250,
+	), pg_commission_status_event($row + array('order_number' => '1729'), 'payable'));
 
 	pg_assert_same(null, pg_commission_status_event(array('order_id' => '0') + $row, 'payable')['order_id'], 'a recurring commission without an order');
 }
