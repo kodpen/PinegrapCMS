@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
 /**
  * The orders of the list's dates, search and profit filter, counted in cells:
  * one row for each day (or month) and each answer to "does the Status filter
@@ -138,7 +140,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
         FROM (SELECT orders.id, " . $bucket . " AS bucket,
                 " . $one($status) . " AS in_status,
                 " . $one($type) . " AS in_type,
-                " . pg_order_base_sql('orders.total') . " AS total,
+                " . pg_order_revenue_base_sql() . " AS total,
                 " . pg_order_base_sql($refunded) . " AS refunded,
                 " . $foreign . " AS other_currency,
                 " . $asked(array('awaiting_payment'), $one($condition('awaiting_payment')) . ', 0') . " AS awaiting,

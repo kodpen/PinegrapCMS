@@ -30,6 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
 
 // pg_order_cart_lines_sql(): which incomplete orders are carts.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
 
 /**
  * Which tasks the Pipeline card's tasks box counts for a person: the ones
@@ -585,7 +586,7 @@ function pg_dashboard_v2_pipeline_orders_sql()
  */
 function pg_dashboard_v2_pipeline_average_sql($start, $base, $own = '')
 {
-    return "SELECT AVG(" . $base('orders.total') . ") FROM orders WHERE orders.order_date >= " . (int) $start
+    return "SELECT AVG(" . $base(pg_order_revenue_sql()) . ") FROM orders WHERE orders.order_date >= " . (int) $start
         . " AND orders.status IN ('complete', 'exported')" . $own;
 }
 

@@ -870,6 +870,10 @@ if (!$_POST) {
     // What each picked order sold in gift cards, shown apart from the goods.
     $gift_card_sales = pg_gift_card_sales("SELECT orders.id FROM orders $join_order_items $join_ship_tos $where");
 
+    // The goods an exchange took back, out of its net sales.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_exchange_lines.php');
+    $taken_back = pg_order_exchange_lines_sum(pg_order_exchange_lines("orders.id IN (SELECT picked.id FROM (SELECT DISTINCT orders.id FROM orders $join_order_items $join_ship_tos $where) AS picked)"), 'order_id', 'net');
+
     // With order details on, the last level keeps the orders to list: their
     // ids, or the orders themselves on the page that lists every one
     // (&orders=all, for a print).
@@ -877,7 +881,7 @@ if (!$_POST) {
     $list_all = $detail && (($_GET['orders'] ?? '') === 'all');
 
     while ($row = mysqli_fetch_array($result)) {
-        $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null, $gift_card_sales[(int) $row['id']]['sold'] ?? 0);
+        $order = pg_order_report_order($row, $incomplete_orders[$row['id']] ?? null, $gift_card_sales[(int) $row['id']]['sold'] ?? 0, $taken_back[(int) $row['id']] ?? 0);
         $kept = $detail ? ($list_all ? $order : (int) $order['id']) : false;
         $grand = pg_order_report_add($grand, $order);
 
@@ -909,14 +913,14 @@ if (!$_POST) {
     $grand_total = $grand['total'];
 
     // The totals keep what was refunded on the report's orders.
-    // Exchanges and goods sent again are in every sum, and are named in a line
+    // Exchanges, for what came in, and goods sent again are in every sum, and are named in a line
     // of their own under the table.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $follows_sql = pg_order_own_sale_sql() === '' ? '0' : '(CASE WHEN 1 = 1' . pg_order_own_sale_sql() . " THEN 0 ELSE 1 END)";
     $grand_extra = db_item(
         "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0) AS refunded,
             COALESCE(SUM(" . $follows_sql . "), 0) AS follows,
-            COALESCE(SUM(" . $follows_sql . " * " . pg_order_base_sql('orders.total') . "), 0) AS follows_total
+            COALESCE(SUM(" . $follows_sql . " * " . pg_order_revenue_base_sql() . "), 0) AS follows_total
         FROM orders
         WHERE orders.id IN (SELECT picked.id FROM (SELECT DISTINCT orders.id FROM orders $join_order_items $join_ship_tos $where) AS picked)");
     $grand_refunded = (int) $grand_extra['refunded'];
@@ -927,6 +931,7 @@ if (!$_POST) {
         'gift_card_discount' => lang('Gift card'),
         'surcharge' => lang('Card surcharge'),
         'installment_charges' => lang('Installment Charge'),
+        'return_paid' => lang('Paid by a return'),
     );
     $charge_columns = pg_order_report_charge_columns($grand);
 
@@ -1395,6 +1400,7 @@ if (!$_POST) {
                     </div>
                 </section>
                 ' . (((int) $grand_extra['follows'] > 0) ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang(array('string' => 'Exchanges and goods sent again in these sums: {var:1}, with a total of {var:2}.', 'vars' => array(number_format((int) $grand_extra['follows']), prepare_amount((int) $grand_extra['follows_total'] / 100))))) . '</p>' : '') . '
+                ' . (((int) $grand['return_paid'] !== 0) ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('Paid by a return is what the goods taken back paid of an exchange. The first order counts that money already, so the total leaves it out.')) . ($sale_columns ? ' ' . h(lang('Net sales leaves out the goods taken back as well.')) : '') . '</p>' : '') . '
                 ' . ($sale_columns ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('Total is what customers paid; gift cards on the day they are sold.')) . ' ' . h(lang('Net sales is the subtotal less the discount and the gift cards sold, without tax and shipping. A gift card counts there when it is spent. Gift cards sold is after the cards\' share of the discount.')) . '</p>' : '') . '
                 ' . (($by_offer && ($grand_count > 0)) ? '<p class="pg-text-meta fg-secondary my-3">' . h(lang('An order changed by two offers is counted under both, so the rows can add up to more than the Grand Total. What product discounts and gifts took off is already in the prices, not in the Discount column.')) . '</p>' : '') . '
             </div>

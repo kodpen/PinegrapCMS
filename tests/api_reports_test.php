@@ -163,7 +163,7 @@ function test_api_reports_sales_tally_adds_up_every_period()
 	pg_assert_same($max * 18, $tally['totals']['tax'], 'tax too');
 	pg_assert_same(array('period' => '2015-01-01', 'orders' => 1, 'subtotal' => 100, 'discount' => 0,
 		'tax' => 18, 'shipping' => 0, 'gift_card_discount' => 0, 'surcharge' => 0,
-		'installment_charges' => 0, 'total' => 100, 'gift_cards_sold' => 0, 'net_sales' => 100), $tally['periods'][0], 'one period');
+		'installment_charges' => 0, 'return_paid' => 0, 'total' => 100, 'gift_cards_sold' => 0, 'returned_goods' => 0, 'net_sales' => 100), $tally['periods'][0], 'one period');
 }
 
 // A period's figures add up to its total: the gift card and the installment
