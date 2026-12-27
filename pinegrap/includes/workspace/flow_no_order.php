@@ -335,7 +335,7 @@ function ws_flow_no_order_scan($viewer, $flow, $version, $trigger, $fill)
  */
 function ws_flow_no_order_start($flow, $version, $trigger, $fill, $pick)
 {
-    $row = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . (int) $pick['contact_id'] . "'");
+    $row = db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . (int) $pick['contact_id'] . "'");
 
     if (!$row) {
         return 0;

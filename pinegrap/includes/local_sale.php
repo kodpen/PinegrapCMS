@@ -2628,7 +2628,7 @@ function local_sale_render_recent($user)
 
     $rows = db_items(
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
-                c.first_name, c.last_name, c.company, c.email_address,
+                c.first_name, c.last_name, c.company, c.email_address, c.business_country,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
         . ($erp ? ", o.erp_invoice_id, o.erp_account_id, " . (pg_schema_has('orders', 'erp_invoiced_outside') ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o

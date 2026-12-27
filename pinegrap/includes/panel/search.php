@@ -343,7 +343,7 @@ function pg_panel_backend_search($request, $action)
         // The picture's file is read apart, as the join is this box's alone.
         $rows = $find(
             'contact',
-            "contacts.first_name, contacts.last_name, contacts.company, contacts.email_address,
+            "contacts.first_name, contacts.last_name, contacts.company, contacts.email_address, contacts.business_country,
              COALESCE(NULLIF(contacts.email_address,''), NULLIF(contacts.company,'')) AS sub,
              (SELECT files.name FROM files WHERE files.id = contacts.file_id AND contacts.file_id > 0) AS file_name,
              contacts.image"

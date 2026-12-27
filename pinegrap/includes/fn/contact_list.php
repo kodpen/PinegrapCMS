@@ -1199,7 +1199,7 @@ function pg_contact_list_search_columns($filter, $shows_groups, $groups)
 function pg_contact_list_select($filter, $scores = false)
 {
     $select = 'contacts.image, contacts.file_id, contacts.id, contacts.first_name, contacts.last_name, contacts.company,
-        contacts.business_phone, contacts.home_phone, contacts.mobile_phone, contacts.email_address, contacts.opt_in, ';
+        contacts.business_phone, contacts.home_phone, contacts.mobile_phone, contacts.email_address, contacts.business_country, contacts.opt_in, ';
     $prefix = pg_contact_list_address_prefix($filter);
 
     if ($prefix !== '') {
@@ -1209,7 +1209,8 @@ function pg_contact_list_select($filter, $scores = false)
     } elseif ($filter == 'all_duplicate_contacts') {
         foreach (array('business_', 'home_') as $kind) {
             foreach (array('address_1', 'address_2', 'city', 'state', 'country', 'zip_code') as $column) {
-                $select .= 'contacts.' . $kind . $column . ', ';
+                // The work country is read above, for the name.
+                $select .= ($kind . $column === 'business_country') ? '' : 'contacts.' . $kind . $column . ', ';
             }
         }
     }

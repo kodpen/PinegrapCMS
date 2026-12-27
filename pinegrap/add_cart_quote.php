@@ -54,7 +54,7 @@ if ($request !== '') {
             // contact groups: each hit shows a name, an e-mail address and a phone.
             $scope = pg_cart_quote_contact_scope_sql(defined('USER_ROLE') ? (int) USER_ROLE : 3, defined('USER_ID') ? (int) USER_ID : 0, 'contacts.id');
 
-            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts
+            foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts
                 WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
                     OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q) . ")" . $scope . "
@@ -200,7 +200,7 @@ $selected = function ($value, $text) {
 };
 
 $contact_value = (int) $liveform->get_field_value('contact_id');
-$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
+$contact_row = ($contact_value > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts WHERE contacts.id = '" . $contact_value . "'" . pg_cart_quote_contact_scope_sql($user['role'], $user['id'], 'contacts.id')) : null;
 
 // The back arrow, Cancel and the breadcrumb go where Save goes: the list of
 // the chosen contact's quotes.

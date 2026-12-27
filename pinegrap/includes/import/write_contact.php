@@ -725,7 +725,7 @@ function pg_import_contact_in_use($contact_id)
 function pg_import_unwrite_contact($contact_id)
 {
     $contact_id = (int) $contact_id;
-    $row = db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'");
+    $row = db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'");
 
     if (!$row) {
         return true;

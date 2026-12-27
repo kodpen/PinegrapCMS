@@ -478,7 +478,7 @@ function ws_ai_module_reads_plan($asker, $args, $scopes)
     $contacts = array();
 
     if ($ids && ws_event_contacts_ready()) {
-        $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
+        $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
         $contacts = ws_api_plan_item_contact_names($rows, ws_viewer_contacts_open($asker, array_values($ids)), $scopes);
     }
 

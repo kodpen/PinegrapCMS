@@ -2009,7 +2009,8 @@ function ws_order_ref_kept_sql()
  * which reads as empty. Pure.
  *
  * @param array $row contacts row (first_name, last_name, company,
- *                   email_address, mobile_phone, business_phone, home_phone)
+ *                   email_address, mobile_phone, business_phone, home_phone,
+ *                   business_country for the name's order)
  * @return array label ('' when nothing is known), meta
  */
 function ws_contact_ref_text($row)
@@ -2032,8 +2033,8 @@ function ws_contact_ref_text($row)
  * Pure.
  *
  * @param array  $row  cart_quotes row (id, status, valid_until) with its
- *                     contact's first_name, last_name, company and its
- *                     line_count
+ *                     contact's first_name, last_name, company,
+ *                     business_country and its line_count
  * @param int    $now
  * @param string $base the panel's address, ending in /
  * @return array label, url, meta, status
@@ -2273,7 +2274,7 @@ function ws_refs_resolve($viewer, $tokens)
         // contact merged into another shows the one that stayed, under the
         // number the text holds, and the right is asked for the one shown.
         $contact_rows = function ($contact_ids) {
-            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
+            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone, business_country FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
         };
         $rows = $contact_rows($ids['contact']);
         $gone = array_diff($ids['contact'], array_keys($rows));
@@ -2401,7 +2402,7 @@ function ws_refs_resolve($viewer, $tokens)
         // query. The contact's name is shown to whoever opens the cart quote
         // list, which names it too: the ecommerce right.
         $rows = ((defined('ECOMMERCE') && ECOMMERCE === true) && pg_cart_quotes_ready())
-            ? (array) db_items("SELECT q.id, q.status, q.valid_until, c.first_name, c.last_name, c.company,
+            ? (array) db_items("SELECT q.id, q.status, q.valid_until, c.first_name, c.last_name, c.company, c.business_country,
                     (SELECT COUNT(*) FROM cart_quote_items AS i WHERE i.cart_quote_id = q.id) AS line_count
                 FROM cart_quotes AS q
                 LEFT JOIN contacts AS c ON c.id = q.contact_id

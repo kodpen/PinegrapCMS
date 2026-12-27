@@ -127,7 +127,7 @@ function ws_api_plan_item_contacts($viewer, $events)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
+    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
 
     return ws_api_plan_item_contact_names($rows, ws_viewer_contacts_open($viewer, array_values($ids)), api_current_scopes());
 }
@@ -137,7 +137,7 @@ function ws_api_plan_item_contacts($viewer, $events)
  * customers:read and a contact the owner may open.
  *
  * @param array[]  $rows   contacts rows (id, first_name, last_name, company,
- *                         email_address)
+ *                         email_address, business_country)
  * @param int[]    $open   ws_viewer_contacts_open() of the owner
  * @param string[] $scopes the key's scopes
  * @return array contact id => label, or null when hidden

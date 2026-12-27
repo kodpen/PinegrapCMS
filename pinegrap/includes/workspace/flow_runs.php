@@ -2526,7 +2526,7 @@ function ws_flow_run_channel_check($viewer, $flow, $channel_id, $owner = null)
 function ws_flow_run_contact_check($viewer, $contact_id)
 {
     $contact_id = (int) $contact_id;
-    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'") : null;
+    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!$row || !ws_flow_run_contact_readable($viewer, ws_viewer_contacts_open($viewer, array($contact_id)), $contact_id)) {
         return ws_flow_refusal(lang('That customer could not be found.'), 422, 'contact_id');

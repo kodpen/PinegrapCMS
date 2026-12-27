@@ -184,6 +184,7 @@ if (!$_POST) {
                 contacts.last_name AS contact_last_name,
                 contacts.email_address AS contact_email_address,
                 contacts.company AS contact_company,
+                contacts.business_country AS contact_country,
                 contacts.member_id,
                 contacts.file_id as contact_file_id,
                 contacts.image AS contact_image,
@@ -423,6 +424,7 @@ if (!$_POST) {
     $contact_last_name = $row['contact_last_name'];
     $contact_email_address = $row['contact_email_address'];
     $contact_company = $row['contact_company'];
+    $contact_country = $row['contact_country'];
     $member_id = $row['member_id'];
     $contact_tax_number = $row['contact_tax_number'] ?? '';
     $contact_tax_office  = $row['contact_tax_office']  ?? '';
@@ -740,7 +742,7 @@ if (!$_POST) {
     if ($contact_id != '') {
         // The contact's name, else the company, the e-mail address or the
         // id marked as one (a card with none of them read as a bare number).
-        $output_contact = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address);
+        $output_contact = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address, $contact_country);
         $contact_orders_count = pg_order_view_contact_orders_count($contact_id);
         // An exchange or goods sent again is not among them, so it is never the first.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
@@ -3123,7 +3125,7 @@ if (!$_POST) {
 
     $head_customer = '';
     if ($contact_id != '') {
-        $head_customer = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address);
+        $head_customer = pg_order_view_contact_text($contact_id, $contact_first_name, $contact_last_name, $contact_company, $contact_email_address, $contact_country);
         if (pg_can_open_contact($user, $contact_id)) {
             $head_customer = '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $contact_id . '">' . $head_customer . '</a>';
         }
