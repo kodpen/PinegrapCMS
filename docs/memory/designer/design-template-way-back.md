@@ -1,6 +1,7 @@
 ---
 name: design-template-way-back
 description: "Back to my account" and "Back to the staff page" on the pages of a shipped design template: which pages get one, where it stands, who sees it, how it is put in
+module: design_template_way_back
 ---
 
 ## Which pages lead back to My Account?
@@ -17,7 +18,8 @@ description: "Back to my account" and "Back to the staff page" on the pages of a
 - The Forum's breadcrumb stays above it; the link is the same on every template.
 
 ## Who sees it on Favourites and an order's page?
-- A signed-in visitor only: the line has the condition `__visit_signed_in` ([[page-conditions]]), as both pages open without an account. An order opened by its reference looks as before to a visitor.
+- A signed-in visitor only, by the condition `__visit_signed_in` ([[page-conditions]]): Favourites opens without an account, and a guest sees the order just placed. Any other order's address sends a guest to sign in.
+- The condition is on the line; where the line has a container of its own, on that container, so a guest gets no empty space.
 
 ## How is it put in?
 - `pg_design_template_way_back()` as a shipped template is opened (`_pg_tpl_builtin_load()`), beside the footer's withdrawal link ([[commerce/withdrawal-links]]). `_pg_tpl_include()` gives the file without it.

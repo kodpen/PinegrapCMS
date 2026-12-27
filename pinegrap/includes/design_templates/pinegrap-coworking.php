@@ -217,7 +217,7 @@ $booking_hours = array_fill_keys(array(1, 2, 3, 4, 5), array(array('08:00', '18:
 
 return array(
     'name'        => lang('Coworking'),
-    'version'     => '2.2.13',
+    'version'     => '2.2.14',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units. No staff member takes a booking: a room is free or it is
