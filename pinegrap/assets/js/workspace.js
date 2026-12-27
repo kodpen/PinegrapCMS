@@ -29271,7 +29271,7 @@
             head.appendChild(document.createTextNode(card.only_you));
             box.appendChild(head);
             box.appendChild(el('div', 'ws-talk-ask-question', card.question));
-            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.waits));
+            box.appendChild(el('p', 'ws-talk-ask-text', card.public + ' ' + card.memory + ' ' + card.waits));
             foot.appendChild(yes);
             foot.appendChild(no);
             foot.appendChild(el('span', 'ws-talk-ask-once', card.once));

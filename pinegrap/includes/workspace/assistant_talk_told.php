@@ -658,6 +658,7 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
 
         $out[] = array(
             'id'          => (int) $row['id'],
+            'kind'        => (string) $row['kind'],
             'sender_kind' => (string) $row['sender_kind'],
             'sender_id'   => (int) $row['sender_id'],
             'created_at'  => (int) $row['created_at'],
@@ -914,9 +915,12 @@ function ws_talk_reply_line($asker, $channel, $message)
  * @param array $asker
  * @param array $channel the talk
  * @param array $args    words, place, before
+ * @param bool  $away    for a request asked in a channel, whose members read
+ *                       the answer: without what stays in the talk
+ *                       (assistant_talk_kept.php)
  * @return array lines, more, before (the id to read on from, 0 for none)
  */
-function ws_talk_read_lines($asker, $channel, $args)
+function ws_talk_read_lines($asker, $channel, $args, $away = false)
 {
     $where = '';
     $before = (int) ($args['before'] ?? 0);
@@ -931,7 +935,14 @@ function ws_talk_read_lines($asker, $channel, $args)
     }
 
     $rows = ws_talk_lines($asker, $channel, $where, 'DESC', WS_TALK_READ_ROWS);
-    $picked = ws_talk_read_pick($rows, (int) $channel['created_by'],
+    $given = $rows;
+
+    if ($away) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');
+        $given = ws_talk_kept_rows($rows, ws_talk_kept_since($channel), ws_talk_kept_titles_of((int) $channel['created_by']));
+    }
+
+    $picked = ws_talk_read_pick($given, (int) $channel['created_by'],
         is_scalar($args['place'] ?? null) ? mb_substr((string) $args['place'], 0, 100) : '');
 
     return ws_talk_read_next($picked, array_column($rows, 'id'), WS_TALK_READ_ROWS);
@@ -991,13 +1002,7 @@ function ws_talk_read_tool_run($row, $asker, $args)
         return array('error' => ($refused === 'closed') ? 'The request is no longer open.' : 'Only the talk of the person who asked, from a request asked in it, is read.');
     }
 
-    $read = ws_talk_read_lines($asker, $channel, (array) $args);
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
-
-    // The channel's members read the answer: the talk's answers that may
-    // hold the person's own plans are not given there (ai_own_plans.php).
-    return $away ? ws_ai_own_plans_left_out($read, ws_ai_own_plans_since($channel)) : $read;
+    return ws_talk_read_lines($asker, $channel, (array) $args, $away);
 }
 
 /**
