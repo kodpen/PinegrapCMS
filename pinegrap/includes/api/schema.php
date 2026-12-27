@@ -5819,6 +5819,23 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'pages.content',
+			'method'  => 'GET',
+			'path'    => '/site-content',
+			'scope'   => 'pages:read',
+			'handler' => 'api_pages_content',
+			'returns' => array('list' => 'SiteContent'),
+			'summary' => 'What the site already says',
+			'description' => 'The published pages, blog posts and other records any visitor can open, with title, address, language, summary and key words. Give about (a subject, or a whole text) for the nearest first: do so before you write a new article, and renew the one that is there instead of writing a second on its subject. Drafts, pages closed to search engines, pages for members and pages kept out of the site search are not listed.',
+			'details' => 'Read from the site search index, which follows a change within the hour. date is a page\'s last change and a record\'s day; summary is its description, else the opening of its text. At most 60 rows for a subject.',
+			'params'  => array(
+				array('name' => 'about',  'in' => 'query', 'type' => 'string', 'max_length' => 4000, 'description' => 'A subject or a text: the nearest rows first.'),
+				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 50, 'default' => 20, 'description' => 'Rows per page.'),
+				array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'description' => 'next_cursor from the previous page.')
+			)
+		),
+
+		array(
 			'id'      => 'pages.get',
 			'method'  => 'GET',
 			'path'    => '/pages/{id}',

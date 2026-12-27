@@ -1146,6 +1146,7 @@ function api_openapi_objects()
         'CustomerAffiliate' => 'api_customer_affiliate_schema',
         'CustomerTaxExemption' => 'api_customer_exemption_schema',
         'Page'         => 'api_page_schema',
+        'SiteContent'  => 'api_site_content_schema',
         'Folder'       => 'api_folder_schema',
         'Menu'         => 'api_menu_schema',
         'MenuItem'     => 'api_menu_item_schema',

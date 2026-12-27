@@ -89,6 +89,7 @@ function api_route_files() {
 		'orders.proofs.'                     => 'order_proofs',
 		'orders.refund.'                     => 'order_payment_refund',
 		'pages.'                             => 'pages',
+		'pages.content'                      => 'site_content',
 		'pick_waves.'                        => 'pick_waves',
 		'privacy.'                           => 'privacy',
 		'product_attributes.'                => 'product_attributes',

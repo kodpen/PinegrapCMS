@@ -63,7 +63,7 @@ function ws_assist_reading_rows()
             'own:campaigns'  => array('campaigns', 'campaign_recipients', 'sms_campaigns', 'campaign_profiles'),
         )),
         'read_site'              => $of(array(
-            'page_info'      => array('pages', 'folders', 'menus'),
+            'page_info'      => array('pages', 'site_content', 'folders', 'menus'),
             'redirects'      => array('short_links'),
             'comments'       => array('comments'),
             'files'          => array('files', 'artifacts'),
