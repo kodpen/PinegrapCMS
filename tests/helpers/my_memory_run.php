@@ -24,6 +24,7 @@ define('SOFTWARE_DIRECTORY', 'pinegrap');
 $case = json_decode((string) $argv[1], true) + array('member' => true, 'schema' => true, 'workspace' => true, 'direct' => false, 'off' => false,
 	'action' => 'create', 'status' => 'applied', 'hidden' => false, 'record' => 4);
 $writes = array();
+$reads = array();
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes((string) $text); }
@@ -43,6 +44,8 @@ function db_value($sql) { return $GLOBALS['case']['off'] ? '1' : '0'; }
 
 function db_item($sql)
 {
+	$GLOBALS['reads'][] = $sql;
+
 	return (strpos($sql, "'4'") !== false) ? array('id' => 4, 'channel_id' => 0, 'user_id' => 7, 'title' => 'Mine', 'text' => 'Text') : null;
 }
 
@@ -72,4 +75,4 @@ switch ($case['do']) {
 		$answer = array_intersect_key(ws_memory_record_entry($row, array('fields' => array(), 'record_label' => 'Mine', 'action_label' => '', 'type_label' => 'Memory', 'hidden' => $case['hidden'])), array('record_url' => 1, 'changed' => 1));
 }
 
-print json_encode(array('answer' => $answer, 'writes' => $writes));
+print json_encode(array('answer' => $answer, 'writes' => $writes, 'reads' => $reads));

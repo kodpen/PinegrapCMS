@@ -72,8 +72,8 @@ function test_assistant_my_memory_switch()
 	pg_assert_contains("'ws_memory_use'", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/actions.php'));
 }
 
-// The line of a written record names it as a link; one that is gone, removed,
-// waiting or not the reader's to see has none.
+// The line of a written record names it as a link; one removed, taken
+// back, waiting or not the reader's to see has none.
 function test_assistant_my_memory_record_link()
 {
 	$at = '/pinegrap/workspace.php?view=home&panel=memory&tab=mine&record=4';
@@ -81,9 +81,11 @@ function test_assistant_my_memory_record_link()
 	pg_assert_same($at, assistant_my_memory_test_run(array('do' => 'entry'))['answer']['record_url']);
 	pg_assert_same($at, assistant_my_memory_test_run(array('do' => 'entry', 'action' => 'update'))['answer']['record_url']);
 
-	foreach (array(array('action' => 'delete'), array('status' => 'pending'), array('status' => 'undone'), array('hidden' => true), array('record' => 99), array('workspace' => false)) as $case) {
+	foreach (array(array('action' => 'delete'), array('status' => 'pending'), array('status' => 'undone'), array('hidden' => true), array('record' => 0), array('workspace' => false)) as $case) {
 		pg_assert_same('', assistant_my_memory_test_run($case + array('do' => 'entry'))['answer']['record_url'], json_encode($case));
 	}
+
+	pg_assert_same(array(), assistant_my_memory_test_run(array('do' => 'entry'))['reads'], 'no read a card');
 
 	// What an open Memory screen is told, never the record's words.
 	pg_assert_same(array(array('kind' => 'memory_record', 'id' => 4)), assistant_my_memory_test_run(array('do' => 'entry'))['answer']['changed']);
