@@ -1799,6 +1799,13 @@ function ws_assist_request_add($job, $config)
 {
     list($pv_column, $pv_value) = pg_ai_prompt_version_insert();
 
+    // A run of the Site keeper a person asked for counts on that person.
+    if (pg_user_id_is_keeper($job['actor_id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_person.php');
+        $pv_column .= ', mcp_task_note';
+        $pv_value .= ", '" . e(ws_keeper_person_mark(ws_keeper_asked_by($job))) . "'";
+    }
+
     db("INSERT INTO ws_ai_requests (channel_id, message_id, note_text, requested_by, status, agent, created_at, assist_job_id" . $pv_column . ")
         VALUES ('" . (int) $job['channel_id'] . "', '0', '" . e(mb_substr((string) $config['instruction'], 0, WS_ASSIST_INSTRUCTION_MAX)) . "', '" . (int) $job['actor_id'] . "',
             'queued', '" . e((string) $config['assistant']) . "', '" . time() . "', '" . (int) $job['id'] . "'" . $pv_value . ")");

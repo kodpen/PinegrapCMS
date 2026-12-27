@@ -72,7 +72,7 @@ function test_assistant_use_query()
 	pg_assert_contains('FROM ws_ai_requests r USE INDEX (idx_status)', $sql, 'bounded on the status index');
 	pg_assert_contains('created_at >= 1000', $sql, 'the period\'s start');
 	pg_assert_contains('created_at <= 2000', $sql, 'the period\'s end');
-	pg_assert_contains('GROUP BY r.requested_by', $sql, 'one row a person');
+	pg_assert_contains('GROUP BY r.requested_by', ws_assistant_use_sql(1000, 2000, false), 'one row a person');
 	pg_assert_contains('requested_by > 0', $sql, 'a person asked it');
 	pg_assert_contains('assist_job_id = 0', $sql, 'a flow\'s job is no person\'s');
 	pg_assert_contains("status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled')", $sql, 'every status, so the status index bounds the period');
@@ -135,6 +135,14 @@ function test_assistant_use_counts_what_a_person_asked()
 	// Pinegrap AI goes on with the answer to its question.
 	$add(8, 'ai', 50, 1700, '', 40);
 
+	// The Site keeper's own wake is nobody's; the run user 9 asked it for is
+	// theirs, whichever assistant is the keeper. The mark counts on the
+	// keeper's rows alone: an outside server writes that column too.
+	$add(PG_SITE_KEEPER_ID, 'ai', 0, 1500, '', 500, 6);
+	$add(PG_SITE_KEEPER_ID, 'ai', 0, 1550, 'person:9', 30, 7);
+	$add(PG_SITE_KEEPER_ID, 'model:4', 0, 1560, 'person:9', 12, 8);
+	$add(8, 'mcp', 73, 1540, 'person:9', 5);
+
 	$rows = array();
 
 	foreach ($pdo->query(str_replace(' USE INDEX (idx_status)', '', ws_assistant_use_sql(1000, 2000, true, true, true))) as $row) {
@@ -142,7 +150,9 @@ function test_assistant_use_counts_what_a_person_asked()
 	}
 
 	pg_assert_same(array(0, 0, 0), $rows[7] ?? array(0, 0, 0), 'the owner of an agent asked nothing');
-	pg_assert_same(array(4, 140, 1530), $rows[8] ?? null, 'four questions; the answered one adds its tokens alone');
+	pg_assert_same(array(5, 145, 1540), $rows[8] ?? null, 'five questions; the answered one adds its tokens alone');
+	pg_assert_same(array(2, 42, 1560), $rows[9] ?? null, 'what they asked the Site keeper for');
+	pg_assert_false(isset($rows[PG_SITE_KEEPER_ID]) && ($rows[PG_SITE_KEEPER_ID][1] === 0), 'the keeper has no empty row');
 
 	$table = ws_assistant_use_table(array(array('requested_by' => 7, 'requests' => 0, 'tokens' => 0, 'last_at' => 0)), array(7), array(7 => assistant_use_test_person(7, 'Erdal')), array(7 => true), 2000);
 	pg_assert_same(lang('Never asked'), $table['people'][0]['last']);

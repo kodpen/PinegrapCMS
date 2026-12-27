@@ -189,7 +189,7 @@ function ws_keeper_spent($assistant, $from)
 
     return $spent + (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests USE INDEX (idx_status)
         WHERE status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled') AND created_at >= '" . (int) $from . "'
-            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%')");
+            AND assist_job_id > 0 AND requested_by = '" . PG_SITE_KEEPER_ID . "' AND (" . ($agent ? '' : "agent = '" . e((string) $assistant) . "' OR ") . "note_text LIKE '" . e(WS_ASSIST_SECOND_MARK) . "%') AND mcp_task_note NOT LIKE 'person:%'");
 }
 
 /**
@@ -311,9 +311,10 @@ function ws_keeper_start_code($keeper, $allowance, $estimate, $now)
  *
  * @param array|null $graph the flow's live version
  * @param int        $now
+ * @param bool       $person a person asked for it: the keeper's share does not hold it, and they read the answer
  * @return string
  */
-function ws_keeper_start_waits($graph, $now)
+function ws_keeper_start_waits($graph, $now, $person = false)
 {
     $keeper = ws_site_keeper();
 
@@ -352,8 +353,12 @@ function ws_keeper_start_waits($graph, $now)
     $allowance = ws_keeper_allowance($keeper, $now);
     $code = ws_keeper_start_code($keeper, $allowance, $estimate, $now);
 
-    if ($code === '') {
+    if (($code === '') || ($person && ($code === 'share_spent'))) {
         return '';
+    }
+
+    if ($person) {
+        return ws_keeper_stop_sentence($code);
     }
 
     // A faulty version is told once, the others once a day.

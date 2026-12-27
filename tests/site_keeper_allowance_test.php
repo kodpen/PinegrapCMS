@@ -275,6 +275,21 @@ function test_site_keeper_allowance_waits_until_the_day_turns()
 		'Shop: Too little is left of its share of the day\'s tokens, so a duty waits until the day turns'), $out);
 }
 
+// What a person asks for is not held by the keeper's share and does not count
+// on it; the licence's own day holds it, and they read why without a mail.
+function test_site_keeper_allowance_leaves_a_persons_run_to_them()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000, 0, $noon + 5 * 86400); job($noon, 200); job($noon, 700, array(), array("mcp_task_note" => "person:7"));
+		$out[] = ws_keeper_allowance(ws_site_keeper(), $noon)["used"];
+		$out[] = array(ws_keeper_start_waits(graph(150), $noon) === "", ws_keeper_start_waits(graph(150), $noon, true)); $mails = array();
+		quota(1000, 1000, $noon + 5 * 86400); $out[] = array(ws_keeper_start_waits(graph(150), $noon, true), count($mails));');
+
+	if ($out !== null) {
+		pg_assert_same(array(200, array(false, ''), array('The assistant\'s allowance is used up, so the Site keeper starts no duty.', 0)), $out);
+	}
+}
+
 function test_site_keeper_allowance_names_what_stands_first_in_the_way()
 {
 	$out = site_keeper_allowance_test_run('

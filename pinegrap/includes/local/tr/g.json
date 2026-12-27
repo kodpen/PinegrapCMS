@@ -555,6 +555,7 @@
     "Give {var:1} a contact of its own? The current contact stays with {var:2}, with its membership (member ID and end date) and every counter sale made to it.": "{var:1} hesabına kendi kişi kaydı verilsin mi? Şimdiki kişi; üyeliği (üye numarası ve bitiş tarihi) ve ona yapılan bütün tezgâh satışlarıyla birlikte {var:2} hesabında kalır.",
     "Give {var:1} access on “{var:2}”? It reaches {var:3} group{suffix:3} inside it and {var:4} channel{suffix:4} ({var:5} of them private): {var:6} new membership{suffix:6}. Channels moved into these groups later are opened to them too.": "{var:1} kişisine “{var:2}” grubunda yetki verilsin mi? Yetki {var:3} alt grubu ve {var:4} kanalı kapsar ({var:5} tanesi özel): {var:6} yeni üyelik açılır. Sonradan bu gruplara taşınan kanallara da erişirler.",
     "Give {var:1} conversations to {var:2}": "{var:1} yazışmayı {var:2} üstlensin",
+    "Give {var:1} to {var:2} minutes.": "{var:1} ile {var:2} dakika arasında bir değer verin.",
     "Give {var:1}'s application the permission to read and change page designs?": "{var:1} asistanının uygulamasına sayfa tasarımlarını okuma ve değiştirme izni verilsin mi?",
     "Give {var:1}'s application this permission?": "{var:1} asistanının uygulamasına bu izin verilsin mi?",
     "Give {var}": "{var} bağışla",

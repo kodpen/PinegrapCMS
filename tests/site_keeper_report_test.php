@@ -66,7 +66,8 @@ function log_activity($line, $who = '') { $GLOBALS['log'][] = $line; }
 function db_value($sql) { return 0; }
 function db_items($sql) { $GLOBALS['asked'][] = $sql; return $GLOBALS['rows']; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
-function pg_config_text_claim($name, $was, $value) { if (($GLOBALS['config'][$name] ?? '') !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+function &pg_config_texts_kept() { static $kept = array(); return $kept; }
+function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function email($mail) { if (($GLOBALS['mail_works'] !== true) && !in_array($GLOBALS['mail_works'], $mail['to'], true) && (($mail['keep_refused'] ?? true) !== 'handed')) { return false; } $GLOBALS['mails'][] = $mail; return true; }
 function ws_scheduled_draft_line($value, $max) { return is_scalar($value) ? mb_substr(trim((string) $value), 0, $max) : ''; }
@@ -96,6 +97,7 @@ function test_site_keeper_report_goes_to_each_reader()
 	$out = site_keeper_report_test_run('
 		$rows = array(array("id" => 41, "order_number" => "1041"));
 		$out["done"] = ws_keeper_tell_now($keeper, array("saw" => array($failed(41)), "did" => array(array("code" => "nothing")), "waits" => array(array("code" => "look", "type" => "order", "id" => 41))), 0, $noon);
+		$out["first"] = count($mails); ws_keeper_seen_look($keeper, $noon + 7200);
 		$out["mails"] = $mails;');
 
 	if ($out === null) {
@@ -103,6 +105,7 @@ function test_site_keeper_report_goes_to_each_reader()
 	}
 
 	pg_assert_same(array('sent' => true, 'why' => ''), $out['done']);
+	pg_assert_same(1, $out['first'], 'the first of the list alone, the next one where nobody has seen it');
 	pg_assert_same(array(array('ada@shop.example'), array('out@else.example')), array_column($out['mails'], 'to'));
 	pg_assert_contains('lang="panel"', $out['mails'][0]['body']);
 	pg_assert_contains('lang="site"', $out['mails'][1]['body']);
@@ -116,7 +119,7 @@ function test_site_keeper_report_goes_to_each_reader()
 	}
 
 	pg_assert_same(1, substr_count($body, 'href='));
-	pg_assert_contains('href="https://shop.example/pinegrap/settings_workspace_assistants.php"', $body);
+	pg_assert_true(preg_match('~href="https://shop\.example/pinegrap/settings_workspace_assistants\.php\?keeper_seen=[0-9a-f]{24}"~', $body) === 1);
 	pg_assert_false(strpos($body, '<form') !== false);
 }
 
@@ -194,13 +197,13 @@ function test_site_keeper_report_keeps_the_mail_one_reader_missed()
 {
 	$out = site_keeper_report_test_run('
 		$matter = array("saw" => array(array("code" => "stock_low")));
-		$mail_works = "out@else.example";
-		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon)["why"];
-		$out[] = array_map(function ($mail) { return array($mail["to"][0], $mail["keep_refused"]); }, $mails);
+		$mail_works = "out@else.example"; $list = function () use (&$mails) { $sent = array_map(function ($mail) { return array($mail["to"][0], $mail["keep_refused"]); }, $mails); $mails = array(); return $sent; };
+		$out[] = ws_keeper_report_send($keeper, function () { return array("s", "b"); })["why"]; $out[] = $list();
+		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon)["why"]; $out[] = $list();
 		$out[] = ws_keeper_tell_now($keeper, $matter, 0, $noon + 3600)["why"];');
 
 	if ($out !== null) {
-		pg_assert_same(array('', array(array('out@else.example', false), array('ada@shop.example', 'handed')), 'told'), $out);
+		pg_assert_same(array('', array(array('out@else.example', false), array('ada@shop.example', 'handed')), '', array(array('out@else.example', false)), 'told'), $out, 'a mail to all keeps the refused one; one told at once goes to the next address');
 	}
 }
 
@@ -289,7 +292,7 @@ function test_site_keeper_quiet_hours_hold_what_a_visitor_sees()
 		$out["night"] = array(ws_keeper_held_until("customer_mail", $at(23)) - $at(23), ws_keeper_held_until("publish", $at(3)) - $at(3), ws_keeper_held_until("report", $at(3)));
 		$out["edges"] = array(ws_keeper_held_until("publish", $at(21, 59)), ws_keeper_held_until("publish", $at(22)) > 0, ws_keeper_held_until("publish", $at(7, 59)) > 0, ws_keeper_held_until("publish", $at(8)));
 		$out["sent"] = ws_keeper_tell_now($keeper, array("saw" => array(array("code" => "stock_low"))), 0, $at(3))["sent"];
-		$out["refused"] = array(ws_keeper_quiet_save($manager, "", "")["ok"], ws_keeper_quiet_save($admin, "25:00", "08:00")["field"], $config);
+		$out["refused"] = array(ws_keeper_quiet_save($manager, "", "")["ok"], ws_keeper_quiet_save($admin, "25:00", "08:00")["field"], array_diff_key($config, array("ws_site_keeper_seen" => 1)));
 		$out["none"] = array(ws_keeper_quiet_save($admin, "", "")["ok"], ws_keeper_held_until("publish", $at(3)));
 		$out["day"] = array(ws_keeper_quiet_save($admin, "12:00", "13:00")["ok"], ws_keeper_held_until("publish", $at(12, 30)) - $at(12, 30), ws_keeper_held_until("publish", $at(3)));');
 
