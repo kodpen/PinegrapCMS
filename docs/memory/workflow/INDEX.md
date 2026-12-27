@@ -733,6 +733,7 @@
 - decisions-made-workspace-92.md: Decisions made, Workspace part 92 (2026-12-24), architect: an archived department gives its lead no rights over people; its own tasks stay with the lead
 - decisions-made-workspace-93.md: Decisions made, workspace part 93 (2026-12-24): the agent questions that wait for a person as a stack of cards above a channel's message box; an answer drops into the conversation as a line
 - decisions-made-workspace-94.md: Decisions made, workspace part 94 (2026-12-24): a channel's rows under its head become one bar of tabs and chips with one panel and a news pill; one plan with the question stack, priority 8
+- decisions-made-workspace-95.md: Decisions made, workspace part 95 (2026-12-28): on the Board tab's Timeline the rows follow the Board's hand order, and a row moved up or down changes that order or the column
 - decisions-made-workspace.md: Decisions list, workspace part: a typed @username in /task, a flow change box's rights, bulk product cards, model assistants, the Workspace list, the retired scheduled form
 - decisions-made.md: The decisions list: places reviewed and kept as they are on purpose; how to treat it and who adds to it, then the code and files that look dead or wrong but stay.
 - design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest [decision: here]
@@ -768,7 +769,7 @@
 - human-tester-data-tables.md: Data tables worked out with the human tester before live sites (owner, 2026-12-17): where it runs, the odd Site access part, the schema still open, where her Data test stands, her calls findings [decision: here]
 - human-tester-task-cover.md: The human tester's sitting tasks wear a simple drawn cover picture of their area (owner, 2026-12-21): the style, how it is put on a task through the Site API, why it is not left in the channel [decision: here]
 - human-tester-task-item.md: How the human tester's task description and its items are written (owner, 2026-12-21): what the area is, steps and the expected result, the 8,000-character limit, wording [decision: here]
-- human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, two a day, how a task is made, who adds an item, what stays out [decision: here]
+- human-tester-task-list.md: The human tester's tasks in the agent channel (owner, 2026-12-21): one dated task an area, at most two an evening, how a task is made, who adds an item, what stays out [decision: here]
 - human-tester.md: The human tester of the agent channel (owner, 2026-12-16): how landed work is told to her, what becomes of what she finds, her devices and hours, a list that needs two accounts [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: Work offered to the coordinators in the agent channel: the first reply under the note holds it, the architect's note names one coordinator; the double claims of 2026-11-16 and 2026-12-18 [decision: here]
