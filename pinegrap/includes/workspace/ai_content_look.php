@@ -1,0 +1,115 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the look before a new article is written: what the site
+ * already says on its subject (includes/fn/site_content.php), told to the
+ * assistant that is about to write it. In a window a person asks in, the
+ * first try is held and the article that is there is named; it is written
+ * when the person says so. Where nobody can be asked, or a caller of the API
+ * writes a draft, nothing is held: the article is named beside what was
+ * written.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** What to do about an article that is there, for the assistant. */
+define('WS_CONTENT_LOOK_TOLD', 'The site already has an article on this subject. Offer to renew that one, or tell the person that both would exist, naming it with its address.');
+
+/**
+ * The articles of the site on the subject of a post about to be written.
+ *
+ * @param mixed   $values field name => value
+ * @param array[] $fields the home's fields
+ * @param int     $now    0 for the clock
+ * @return array[] title, url, language; none when there is no such article
+ */
+function ws_content_look_post($values, $fields, $now = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_content.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
+    $title = ws_ai_posts_title($values, $fields);
+    $texts = array_filter((array) $values, function ($value) use ($title) {
+        return is_string($value) && (trim($value) !== $title);
+    });
+
+    return ws_content_look_rows(($title === '') ? array() : pg_site_content_look($title, html_entity_decode(strip_tags(str_replace('<', ' <', implode(' ', $texts))), ENT_QUOTES, 'UTF-8'), ($now > 0) ? $now : time()));
+}
+
+/**
+ * The articles as they are named to the assistant and the person. Pure.
+ *
+ * @param array[] $rows pg_site_content_present()
+ * @return array[]
+ */
+function ws_content_look_rows($rows)
+{
+    return array_map(function ($row) {
+        return array_intersect_key($row, array('title' => 1, 'url' => 1, 'language' => 1));
+    }, array_values((array) $rows));
+}
+
+/**
+ * What a call that would write a second article on a subject is answered in
+ * a window, '' where it may write. The person's own word lets it through,
+ * and so does a request that the site's content rules held already: one
+ * request is stopped once (content_rules_at, content_rules.php). Pure.
+ *
+ * @param array   $state  the conversation
+ * @param array[] $near   ws_content_look_rows()
+ * @param bool    $anyway the person said to write it all the same
+ * @return array empty, or error and already
+ */
+function ws_content_look_hold($state, $near, $anyway)
+{
+    if (!$near || $anyway || ((int) ($state['content_rules_at'] ?? -1) >= 0)) {
+        return array();
+    }
+
+    return array(
+        'error'   => 'Not written. ' . WS_CONTENT_LOOK_TOLD . ' Only when the person says to write it all the same, in this request too, call again with anyway true.',
+        'already' => $near,
+    );
+}
+
+/**
+ * The hold for a proposed new record of a form that is a home of posts: a
+ * card asks the person anyway, so the second call of a request goes on.
+ *
+ * @param array $state  by reference: content_look, set once it was held
+ * @param array $values the change's fields: form_id, answers
+ * @return array ws_content_look_hold()
+ */
+function ws_content_look_proposal(&$state, $values)
+{
+    $form = (int) (is_scalar($values['form_id'] ?? null) ? $values['form_id'] : 0);
+
+    if (($form <= 0) || !empty($state['content_look']) || !is_array($values['answers'] ?? null)) {
+        return array();
+    }
+
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
+    if ((pg_ap_record_page($form) === null) && (api_form_classic_record_page($form) === null)) {
+        return array();
+    }
+
+    $held = ws_content_look_hold($state, ws_content_look_post($values['answers'], api_form_fields_present($form)), false);
+
+    if ($held) {
+        $state['content_look'] = true;
+        $held['error'] = 'Not proposed yet. ' . WS_CONTENT_LOOK_TOLD . ' Only when the person says to write it all the same, make the same call again.';
+    }
+
+    return $held;
+}

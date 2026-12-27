@@ -822,6 +822,10 @@ function ws_step_post_box_settlement($written, $publish)
         $text = lang(array('string' => 'The post “{var:1}” was saved as a draft in “{var:2}”.', 'vars' => array($title, $home)));
     }
 
+    if (!empty($written['near'])) {
+        $text .= ' ' . lang(array('string' => 'The site already has an article on this subject: “{var:1}” {var:2}', 'vars' => array($written['near']['title'], $written['near']['url'])));
+    }
+
     return array('ok' => $error === '', 'text' => $text, 'data' => array(
         'title' => $title,
         'link' => (string) ($written['panel'] ?? ''),
@@ -964,7 +968,12 @@ function ws_step_post_box_write($ready, $values, $publish, $depth)
     try {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
-        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish);
+        // Nobody is there to ask: it is written, and the article that is
+        // there is named in the box's sentence.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+        $near = ws_content_look_post($values, $ready['home']['__fields'] ?? array());
+
+        return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish) + ($near ? array('near' => $near[0]) : array());
     } catch (Exception $fault) {
         return array('error' => $fault->getMessage(), 'why' => '', 'unsure' => true);
     } catch (Error $fault) {

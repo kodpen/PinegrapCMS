@@ -4211,6 +4211,15 @@ function ws_ai_propose_change($row, &$state, $args)
         $values[$field] = $value;
     }
 
+    // A new post on a subject the site has an article on (ai_content_look.php).
+    if (($type === 'form') && ($action === 'create')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+
+        if ($held = ws_content_look_proposal($state, $values)) {
+            return $held;
+        }
+    }
+
     if (empty($values)) {
         return ws_ai_fields_refused($errors, $sent);
     }

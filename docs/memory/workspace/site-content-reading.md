@@ -1,6 +1,6 @@
 ---
 name: site-content-reading
-description: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from
+description: How an assistant knows what the site already says: read_site kind site_content and GET /site-content, what is listed and left out, where summary and key words come from, whose rights count
 module: site_content
 ---
 
@@ -26,9 +26,12 @@ module: site_content
 ## What does it cost?
 - 205 characters in `read_site`'s description (about 93 tokens), only in a step that has that tool. 20 rows are about 5,800 characters (2,650 tokens). 13 ms on 32 rows (2026-12-27, sandbox).
 
+## Whose rights count?
+- Nobody's: a manager's request is told what a signed-out visitor sees, as the text goes to an outside service and into an article everybody reads.
+
 ## What can the Site keeper's step for links call?
 - `pg_site_content_list($text, …)` gives the nearest open addresses for a text in hand; links go only to addresses of that list, in the article's language.
 
 Tests: `tests/site_content_test.php` (each closed door, on SQLite). On a sandbox all 32 addresses listed opened signed out with 200 and no noindex.
 
-Related: workspace-ai-read-site.md, assistant-windows-list.md, docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/site-search-index-text.md
+Related: site-content-look.md, workspace-ai-read-site.md, assistant-windows-list.md, docs/memory/designer/site-search-query-and-freshness.md, docs/memory/designer/site-search-index-text.md

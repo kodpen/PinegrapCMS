@@ -101,7 +101,7 @@ function ws_assistant_tool_api_routes()
             'status'      => 201,
             'returns'     => 'WorkspacePostDraft',
             'summary'     => 'Write a new post as a draft',
-            'description' => 'Writes a new post in one home of GET /workspace/post-homes as a draft: saved for later, never live; the person publishes it on its own screen (url). A form\'s home needs forms:write, a home of article pages pages:write. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); removed lists what was taken out: tell the person.',
+            'description' => 'Writes a new post in one home of GET /workspace/post-homes as a draft: saved for later, never live; the person publishes it on its own screen (url). A form\'s home needs forms:write, a home of article pages pages:write. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); removed lists what was taken out: tell the person. similar_content names an article the site already has on the subject: always name it to the person.',
             'details'     => 'A Status field is set to its draft choice whatever is sent. A home of kind page takes title, body (HTML) and description and makes a draft page, a copy of the folder\'s newest article: its other texts (a date, an author, a lead) are still that article\'s. A file field takes the id of a file on the site. 404 for a home the caller may not write in, 422 for values the home does not take. A dry run makes every check and writes nothing.',
             'params'      => array(
                 array('name' => 'home', 'in' => 'body', 'type' => 'int', 'required' => true, 'description' => 'home of GET /workspace/post-homes, as given: one of article pages is below 0.'),
@@ -150,6 +150,7 @@ function ws_api_post_draft_schema()
         'visible' => 'boolean',
         'removed' => 'object[]',
         'url'     => 'string',
+        'similar_content' => 'object?',
     );
 }
 
@@ -438,7 +439,8 @@ function ws_api_post_drafts_create($params)
 {
     $viewer = ws_api_viewer();
 
-    $made = ws_api_as_tool_caller($viewer, function () use ($viewer, $params) {
+    $near = null;
+    $made = ws_api_as_tool_caller($viewer, function () use ($viewer, $params, &$near) {
         $all = ws_api_post_homes($viewer, true);
         $home = $all['homes'][(int) $params['home']] ?? null;
 
@@ -454,7 +456,11 @@ function ws_api_post_drafts_create($params)
             api_fail_validation($refusal, 'values');
         }
 
-        api_dry_run_stop('created', 'post_draft', array('home' => (int) $home['home'], 'name' => (string) $home['name'], 'visible' => false));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
+        $look = ws_content_look_post($params['values'], $home['__fields'] ?? array());
+        $near = $look ? $look[0] + array('what_to_do' => WS_CONTENT_LOOK_TOLD) : null;
+
+        api_dry_run_stop('created', 'post_draft', array('home' => (int) $home['home'], 'name' => (string) $home['name'], 'visible' => false, 'similar_content' => $near));
 
         // A page made is written to the Site Log under the owner's name.
         return ws_api_as_owner(function () use ($viewer, $all, $home, $params) {
@@ -485,6 +491,7 @@ function ws_api_post_drafts_create($params)
         'visible' => !empty($made['visible']),
         'removed' => array_values($removed),
         'url'     => (string) $made['panel'],
+        'similar_content' => $near,
     ), 201);
 }
 

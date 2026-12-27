@@ -5,7 +5,9 @@
  * What the site already says: its published pages and records (blog posts,
  * news, collection entries) as any visitor may open them, by title,
  * address, language, date, summary and key words, the newest first or the
- * nearest to a subject first (pg_site_content_list()).
+ * nearest to a subject first (pg_site_content_list()), and the look for an
+ * article on the same subject before a new one is written
+ * (pg_site_content_look()).
  *
  * Read from the site search index (search_items), which keeps the title,
  * description, keywords and text of each; nothing is stored here. The index
@@ -31,6 +33,18 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_order.php');
 
 /** Rows ranked for a subject at most. */
 define('PG_SITE_CONTENT_NEAR_ROWS', 60);
+
+/** Titles the look before writing compares at most, the newest first. */
+define('PG_SITE_CONTENT_LOOK_TITLES', 5000);
+
+/** How far back the look reads records the index may not hold yet, in seconds. */
+define('PG_SITE_CONTENT_LOOK_BACK', 172800);
+
+/** From this nearness (0 to 1) two titles alone say the same subject. */
+define('PG_SITE_CONTENT_SAME', 0.7);
+
+/** From this one they do when the texts share their words as well. */
+define('PG_SITE_CONTENT_CLOSE', 0.5);
 
 /**
  * Words that carry no subject, folded (pg_search_order_fold()): by them the
@@ -76,25 +90,30 @@ function pg_site_content_language($text)
 }
 
 /**
+ * The words of a text that carry its subject, folded, with how often it says
+ * each, in their order. Pure.
+ */
+function pg_site_content_said($text)
+{
+    $said = array();
+    $small = pg_site_content_small_words();
+
+    foreach (array_filter(explode(' ', pg_search_order_fold($text)), 'strlen') as $word) {
+        foreach ((isset($small['tr'][$word]) || isset($small['en'][$word])) ? array() : pg_search_order_word_parts($word) as $part) {
+            $said[$part] = ($said[$part] ?? 0) + 1;
+        }
+    }
+
+    return $said;
+}
+
+/**
  * The words of a text that carry its subject, folded, each once, in their
  * order. Pure.
  */
 function pg_site_content_words($text)
 {
-    $out = array();
-    $small = pg_site_content_small_words();
-
-    foreach (explode(' ', pg_search_order_fold($text)) as $word) {
-        if (($word === '') || isset($small['tr'][$word]) || isset($small['en'][$word])) {
-            continue;
-        }
-
-        foreach (pg_search_order_word_parts($word) as $part) {
-            $out[$part] = true;
-        }
-    }
-
-    return array_map('strval', array_keys($out));
+    return array_map('strval', array_keys(pg_site_content_said($text)));
 }
 
 /**
@@ -148,6 +167,56 @@ function pg_site_content_near($a, $b, $often = array())
 }
 
 /**
+ * The words a text says most, folded, words of four letters or more: what
+ * two articles are compared by beside their titles. Pure.
+ */
+function pg_site_content_main_words($text, $count = 12)
+{
+    $said = array_filter(pg_site_content_said(mb_substr((string) $text, 0, 20000)), function ($word) {
+        return (mb_strlen((string) $word) >= 4) || preg_match('/\p{Han}|\p{Katakana}/u', (string) $word);
+    }, ARRAY_FILTER_USE_KEY);
+
+    // The same order on every PHP: by count, then by the word.
+    uksort($said, function ($a, $b) use ($said) {
+        return ($said[$b] - $said[$a]) ?: strcmp((string) $a, (string) $b);
+    });
+
+    return array_map('strval', array_slice(array_keys($said), 0, $count));
+}
+
+/**
+ * Whether a title and text say the subject of an article that is there: the
+ * titles say it alone, or they are close and the texts share half of their
+ * main words. The same article in another language is no second one. Pure.
+ */
+function pg_site_content_same_subject($near, $text, $old)
+{
+    if ($near < PG_SITE_CONTENT_CLOSE) {
+        return false;
+    }
+
+    $languages = array(pg_site_content_language($text), pg_site_content_language($old));
+
+    if (!in_array('', $languages, true) && ($languages[0] !== $languages[1])) {
+        return false;
+    }
+
+    if ($near >= PG_SITE_CONTENT_SAME) {
+        return true;
+    }
+
+    $main = pg_site_content_main_words($text);
+    $there = pg_site_content_main_words($old, 24);
+    $shared = array_filter($main, function ($word) use ($there) {
+        return (bool) array_filter($there, function ($other) use ($word) {
+            return pg_site_content_word_same($word, $other);
+        });
+    });
+
+    return (count($main) >= 6) && (count($shared) * 2 >= count($main));
+}
+
+/**
  * A subject or a whole text as a query of the site search: its words, the
  * ones said most first, without an ending of a long one ("değirmeni" finds
  * "değirmenleri"). Pure.
@@ -188,10 +257,6 @@ function pg_site_content_query($about)
  * The page an index row's address opens beside the one it stands on, by its
  * name: the record page of "name?r=", the page
  * itself, or null for an address no page of the row explains. Pure.
- *
- * @param string $url       search_items.url
- * @param string $page_name the row's page
- * @return string|null
  */
 function pg_site_content_opener($url, $page_name)
 {
@@ -434,11 +499,6 @@ function pg_site_content_record_facts($rows, $forms)
  * A row as it is told: title, url, kind, language, date (a page's last
  * change, a record's day), summary (the description, else the opening of the
  * text) and key words. Pure.
- *
- * @param array  $row    pg_site_content_open()
- * @param string $base   the site's address, ending in /
- * @param string $source the site's own language
- * @return array
  */
 function pg_site_content_present($row, $base, $source)
 {
@@ -526,10 +586,6 @@ function pg_site_content_list($about, $limit, $after = 0)
 /**
  * The open rows nearest to a subject or a text: by the site search's own
  * score, a title that says the subject before one that does not.
- *
- * @param string $about
- * @param int[]  $folders
- * @return array[]
  */
 function pg_site_content_nearest($about, $folders)
 {
@@ -551,4 +607,112 @@ function pg_site_content_nearest($about, $folders)
     });
 
     return $rows;
+}
+
+/**
+ * The articles of the site on the subject of a new one, in its language, the
+ * nearest first. Every title of the index is compared, and the records of
+ * the last two days as they stand, which the index may not hold yet.
+ *
+ * @param string $title the new article's title, or its subject
+ * @param string $text  its text, '' when there is none yet
+ * @param int    $now
+ * @return array[] at most 3, pg_site_content_present() with near
+ */
+function pg_site_content_look($title, $text, $now)
+{
+    $words = pg_site_content_words($title);
+    $folders = $words ? pg_site_content_folders() : array();
+
+    if (!$folders) {
+        return array();
+    }
+
+    $lists = pg_search_open_lists();
+    $rows = pg_site_content_fresh($lists, $folders, $now);
+    $rows = array_merge($rows, pg_site_content_rows($folders, '', array(), 'ORDER BY search_items.id DESC LIMIT ' . PG_SITE_CONTENT_LOOK_TITLES));
+    $often = array();
+    $close = array();
+
+    foreach ($rows as $at => $row) {
+        $rows[$at]['words'] = pg_site_content_words($row['title']);
+
+        foreach ($rows[$at]['words'] as $word) {
+            $often[$word] = ($often[$word] ?? 0) + 1;
+        }
+    }
+
+    foreach ($rows as $row) {
+        $row['near'] = pg_site_content_near($words, $row['words'], $often);
+
+        if (($row['near'] >= PG_SITE_CONTENT_CLOSE) && !isset($close[$row['url']])) {
+            $close[$row['url']] = $row;
+        }
+    }
+
+    usort($close, function ($a, $b) {
+        return ($a['near'] == $b['near']) ? ((int) $b['id'] - (int) $a['id']) : (($a['near'] < $b['near']) ? 1 : -1);
+    });
+    $close = array_slice($close, 0, 20);
+    $kept = pg_site_content_open(array_filter($close, function ($row) {
+        return !isset($row['fresh']);
+    }), $folders, $lists);
+    $fresh = array_filter($close, function ($row) {
+        return isset($row['fresh']);
+    });
+    $texts = $kept ? array_column((array) db_items("SELECT id, SUBSTR(content, 1, 20000) AS content FROM search_items WHERE id IN (" . implode(',', array_map('intval', array_column($kept, 'id'))) . ")"), 'content', 'id') : array();
+    $out = array();
+    $base = URL_SCHEME . HOSTNAME_SETTING . PATH;
+
+    foreach (array_merge($fresh, $kept) as $row) {
+        $row['content'] = (string) ($row['content'] ?? ($texts[$row['id']] ?? ''));
+
+        if (pg_site_content_same_subject($row['near'], $text, $row['content'])) {
+            $out[] = array('near' => $row['near']) + pg_site_content_present($row, $base, pg_tr_source_language());
+        }
+    }
+
+    usort($out, function ($a, $b) {
+        return ($a['near'] == $b['near']) ? 0 : (($a['near'] < $b['near']) ? 1 : -1);
+    });
+
+    return array_slice($out, 0, 3);
+}
+
+/**
+ * The records written or changed lately that a list of the site shows now,
+ * as rows of the index.
+ */
+function pg_site_content_fresh($lists, $folders, $now)
+{
+    $rows = array();
+
+    foreach ($lists as $open) {
+        $page = $open['page'];
+
+        if (!isset($folders[(int) $page['page_folder']])
+            || (pg_page_noindex_ready() && ((int) db_value("SELECT noindex FROM page WHERE page_id = '" . (int) $page['page_id'] . "'") !== 0))) {
+            continue;
+        }
+
+        foreach (pg_search_open_list_records($open, 30, " AND (forms.last_modified_timestamp > '" . ((int) $now - PG_SITE_CONTENT_LOOK_BACK) . "')") as $record) {
+            if (isset($rows[$record['url']])) {
+                continue;
+            }
+
+            $values = pg_form_list_view_search_fields((array) db_items(
+                "SELECT form_fields.name, form_fields.rss_field, form_fields.office_use_only, form_data.data, form_data.type
+                FROM form_data LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+                WHERE form_data.form_id = '" . (int) $record['id'] . "'
+                ORDER BY form_fields.sort_order ASC, form_data.id ASC"), false);
+            $texts = pg_sw_search_index_record_texts($open['view'], $values, $record['reference_code']);
+            $rows[$record['url']] = array(
+                'id' => 0, 'url' => $record['url'], 'title' => $texts['title'], 'description' => $texts['description'], 'keywords' => '', 'page_meta_keywords' => '',
+                'kind' => 'record', 'fresh' => true, 'date' => (int) $now,
+                'content' => trim(html_entity_decode(strip_tags(str_replace('<', ' <', implode(' ', array_column($values, 'data')))), ENT_QUOTES, 'UTF-8')),
+            );
+        }
+    }
+
+    return array_values($rows);
 }

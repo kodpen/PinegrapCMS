@@ -423,7 +423,7 @@ function ws_ai_posts_scope_refusal($scope, $app_has)
  * the record gets no Open and a line saying where the draft is kept. Pure
  * but for lang().
  *
- * @param array $post  id, title, home, url
+ * @param array $post  id, title, home, url, near (the article the site had on its subject)
  * @param bool  $opens whether the reader may open the post's address
  * @return array
  */
@@ -433,6 +433,12 @@ function ws_ai_posts_card($post, $opens = true)
     $line = (!$opens && (ws_ai_posts_record_id((string) ($post['url'] ?? '')) > 0))
         ? lang('Saved as a draft in Submitted Forms. It is opened there by someone who manages this form\'s records.')
         : lang('Saved as a draft. It is published only from its own screen.');
+    $rows = array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => ''));
+
+    if (preg_match('~^https?://~i', (string) ($post['near']['url'] ?? ''))) {
+        $rows[] = array('label' => lang('Already on the site'), 'from' => '', 'to' => (string) $post['near']['title'],
+            'html' => '<a href="' . h($post['near']['url']) . '" target="_blank" rel="noopener">' . h($post['near']['title']) . '</a>');
+    }
 
     return array(
         'id'          => 0,
@@ -443,7 +449,7 @@ function ws_ai_posts_card($post, $opens = true)
         'action'      => lang('Draft'),
         'name'        => ((string) ($post['title'] ?? '') !== '') ? (string) $post['title'] : lang('Untitled'),
         'record_html' => '',
-        'rows'        => array(array('label' => lang('Where'), 'from' => '', 'to' => (string) ($post['home'] ?? ''), 'html' => '')),
+        'rows'        => $rows,
         'more'        => 0,
         'hidden'      => false,
         'warning'     => '',
@@ -584,7 +590,9 @@ function ws_ai_posts_tools($tool, $row, $asker)
     }
 
     return array(
-        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(), array()),
+        $tool('find_post_homes', 'Find where the site keeps its posts (blog articles, news, collection records shown on a page, or article pages: a folder of pages made with one design): each home\'s id, name, kind, its fields and whether it holds a status and a date. Use it before writing a post.', array(
+            'about' => array('type' => 'string', 'description' => 'The subject of the post to write: what the site already has on it comes as already. Renew that one instead of writing a second.'),
+        ), array()),
         $tool('read_posts', 'Read the newest live posts of one home: every field\'s value, a body as its shape (headings, length, pictures). Write a new post in the same shape and language.', array(
             'home'  => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'count' => array('type' => 'integer', 'description' => 'How many, 1 to ' . WS_AI_POSTS_READ_MAX . '. ' . WS_AI_POSTS_READ_MAX . ' when left out.'),
@@ -592,6 +600,7 @@ function ws_ai_posts_tools($tool, $row, $asker)
         $tool('draft_post', 'Write a new post in one home as a draft: saved for later, never live; the person publishes it on its own screen. Rich text keeps only clean HTML (no class, no h1, pictures only from this site); what was removed is told back.', array(
             'home'   => array('type' => 'integer', 'description' => 'The home\'s id, from find_post_homes.'),
             'values' => array('type' => 'object', 'description' => 'Field name => value, by the names find_post_homes gives: text, HTML for a rich text field, a list of option values for a multiple choice, a file id for a picture field. A Status field is set to the draft option for you. A home of kind page takes title, body (HTML) and description, and is made as a draft page copying its newest article.'),
+            'anyway' => array('type' => 'boolean', 'description' => 'Only when the person said to write it although the site has an article on the subject.'),
         ), array('home', 'values')),
     );
 }
@@ -1007,6 +1016,7 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         return array('error' => 'Posts are not read or written for a channel closed to the assistant.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_content_look.php');
     $all = ws_ai_posts_all_homes($asker, $name === 'draft_post');
 
     if ($all['error'] !== '') {
@@ -1025,7 +1035,11 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
             }, ARRAY_FILTER_USE_KEY);
         }
 
-        return array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
+        $about = is_string($args['about'] ?? null) ? trim(mb_substr($args['about'], 0, 300)) : '';
+        $already = ($about === '') ? array() : ws_content_look_post(array('title' => $about), array());
+
+        return ($already ? array('already' => $already, 'already_note' => WS_CONTENT_LOOK_TOLD) : array())
+            + array('homes' => $list, 'note' => ws_ai_posts_homes_note(count($list)));
     }
 
     $id = is_scalar($args['home'] ?? null) ? (int) $args['home'] : 0;
@@ -1071,18 +1085,25 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $values = is_array($args['values'] ?? null) ? $args['values'] : null;
+    $near = ws_content_look_post($values, $home['__fields'] ?? array());
+    $held = ws_content_look_hold($state, $near, ($args['anyway'] ?? false) === true);
+
+    if ($held) {
+        return $held;
+    }
+
     $written = ws_ai_posts_save($asker, $caller, $home, $values);
 
     if (!empty($written['error'])) {
         return array('error' => $written['error']);
     }
 
-    $post = $written['post'];
+    $post = $written['post'] + ($near ? array('near' => $near[0]) : array());
 
     ws_ai_posts_keep($row, $post);
     $state['post_drafted'] = (int) ($state['post_drafted'] ?? 0) + 1;
 
-    return array(
+    return ($near ? array('already' => $near, 'already_note' => WS_CONTENT_LOOK_TOLD) : array()) + array(
         'drafted' => true,
         'id'      => $post['id'],
         'visible' => $written['visible'],

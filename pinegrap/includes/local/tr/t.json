@@ -10250,6 +10250,7 @@
     "The site access could not be saved.": "Site erişimi kaydedilemedi.",
     "The site access was saved.": "Site erişimi kaydedildi.",
     "The site address on its own (/) opens this page. A home page cannot be a draft; when several pages are marked, the site shows one of them at random.": "Sitenin yalın adresi (/) bu sayfayı açar. Ana sayfa taslak olamaz; birden çok sayfa ana sayfa olarak işaretliyse site her açılışta rastgele birini gösterir.",
+    "The site already has an article on this subject: “{var:1}” {var:2}": "Sitede bu konuda zaten bir yazı var: “{var:1}” {var:2}",
     "The site and its content are yours, with every login handed over": "Site ve içeriği sizindir; tüm giriş bilgileri size teslim edilir",
     "The site answers over HTTPS": "Site HTTPS üzerinden yanıt veriyor",
     "The site as an account of the fediverse": "Site, fediverse'te bir hesap olarak",
