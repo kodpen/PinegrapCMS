@@ -636,6 +636,38 @@ function pg_market_cart_sync()
 }
 
 /**
+ * The market the request's cart is priced in: the visitor's, or the one named
+ * by a storefront API call, which comes from a shop's server and not from the
+ * country its shopper is in.
+ *
+ * @param int|false|null $set an enabled market's id (0 for none); false ends it
+ * @return array market_id, code, exchange_rate
+ */
+function pg_market_cart_place($set = null)
+{
+    static $named = null;
+
+    if ($set !== null) {
+        $named = null;
+
+        if ($set !== false) {
+            $market = pg_market_site_markets()[(int) $set] ?? null;
+            $currency = ($market === null) ? array() : pg_visitor_currency_row(db_item(
+                "SELECT id, code, symbol, exchange_rate FROM currencies WHERE code = '" . e($market['currency_code']) . "'"));
+            $named = $currency
+                ? array('market_id' => $market['id'], 'code' => (string) $currency['code'], 'exchange_rate' => $currency['exchange_rate'])
+                : array('market_id' => 0, 'code' => '', 'exchange_rate' => 0);
+        }
+    }
+
+    return ($named !== null) ? $named : array(
+        'market_id' => defined('VISITOR_MARKET_ID') ? VISITOR_MARKET_ID : 0,
+        'code' => defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '',
+        'exchange_rate' => defined('VISITOR_CURRENCY_EXCHANGE_RATE') ? VISITOR_CURRENCY_EXCHANGE_RATE : 0,
+    );
+}
+
+/**
  * Writes the visitor's market, its currency and rate on an incomplete order
  * that has another one (pg_market_cart_sync()).
  *
@@ -654,12 +686,8 @@ function pg_market_cart_point($order_id)
         return false;
     }
 
-    $target = pg_market_cart_target(
-        defined('VISITOR_MARKET_ID') ? VISITOR_MARKET_ID : 0,
-        defined('VISITOR_CURRENCY_CODE') ? VISITOR_CURRENCY_CODE : '',
-        defined('VISITOR_CURRENCY_EXCHANGE_RATE') ? VISITOR_CURRENCY_EXCHANGE_RATE : 0,
-        defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''
-    );
+    $place = pg_market_cart_place();
+    $target = pg_market_cart_target($place['market_id'], $place['code'], $place['exchange_rate'], defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
 
     if (((int) $row['market_id'] === $target['market_id'])
         && (pg_order_currency_code($row['charged_currency']) === $target['currency'])) {

@@ -31,6 +31,7 @@ External API (integration.php, includes/api/): endpoints, scopes, device and OAu
 - `api-mcp-*`: 6 files.
 - `api-order-*`: 9 files.
 - `api-store-*`: 7 files.
+- `api-storefront-*`: 7 files.
 - `api-webhook-*`: 9 files.
 - `application-access-*`: 14 files; start at `application-access-overview.md`.
 - `claude-connector-*`: 7 files.

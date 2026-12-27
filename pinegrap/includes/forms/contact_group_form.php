@@ -390,7 +390,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
                                     <div class="collapse" id="pg_audience_rules_row">
                                         ' . $output_review . $output_idle . '
                                         <input type="hidden" name="rules" id="rules" value="' . h(json_encode($rules, JSON_UNESCAPED_UNICODE)) . '">
-                                        <div id="pg_audience_editor" class="my-5" data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
+                                        <div id="pg_audience_editor" class="my-5" data-pg-records-own data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
                                         <p class="fw-bold my-3" id="pg_audience_count" role="status" aria-live="polite"></p>
                                         <div class="d-flex flex-wrap align-items-center gap-3 my-3">
                                             <span id="pg_audience_last_run">' . $last_run . '</span>' . $output_refresh . '
@@ -412,4 +412,45 @@ function pg_contact_group_rules_scripts()
     return pg_fields_script()
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_typed_amount.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . '" defer></script>'
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_audience_editor.js?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_audience_editor.js') . '" defer></script>';
+}
+
+/**
+ * What the form holds for a stored group, for its opened values: who is in
+ * it as a save cleans the rules.
+ *
+ * @param array $stored field => stored value, without the fields this user
+ *                      does not see
+ * @return array field => value
+ */
+function pg_contact_group_form_now($stored)
+{
+    $now = array('email_subscription' => !empty($stored['email_subscription'])) + array_map('strval', $stored);
+
+    return isset($now['rules']) ? array_intersect_key(pg_audience_editor_posted($now), $now) + $now : $now;
+}
+
+/**
+ * The posted group with what is stored now in each field nobody changed. Its
+ * kind and its rules are one choice.
+ *
+ * @param array $post
+ * @param array $now pg_contact_group_form_now()
+ * @return array
+ */
+function pg_contact_group_form_keep($post, $now)
+{
+    if (isset($now['rules'])) {
+        $rules = pg_audience_editor_posted($post);
+        $post = array('kind' => $rules['kind'], 'rules' => $rules['rules']) + $post;
+    }
+
+    return pg_form_opened_post($post, $now, pg_contact_group_form_own_kinds(), array(array('kind', 'rules')));
+}
+
+/**
+ * @return array field => kind (pg_form_opened_field_kinds())
+ */
+function pg_contact_group_form_own_kinds()
+{
+    return array('minimum_order' => 'amount');
 }

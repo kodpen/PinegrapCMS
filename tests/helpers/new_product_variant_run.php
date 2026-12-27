@@ -77,18 +77,12 @@ function lang($text)
 }
 
 // The functions asked, without the files' other needs.
-foreach (array('product_reach' => array('ws_pr_field_names', 'ws_pr_fit_sentence', 'ws_pr_address_taken_sql', 'ws_pr_check'), 'product_reach_fields' => array('ws_pf_show'), 'bulk' => array('ws_bulk_create_variants')) as $file => $names) {
-	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'));
-
-	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\\(.*?^}/ms', $source, $found)) {
-			echo $name . ' is not in ' . $file . '.php';
-			exit;
-		}
-
-		eval($found[0]);
-	}
-}
+require_once(__DIR__ . '/function_text.php');
+pg_test_functions_define(array(
+	'includes/workspace/product_reach.php' => array('ws_pr_field_names', 'ws_pr_fit_sentence', 'ws_pr_address_taken_sql', 'ws_pr_check'),
+	'includes/workspace/product_reach_fields.php' => array('ws_pf_show'),
+	'includes/workspace/bulk.php' => array('ws_bulk_create_variants'),
+));
 
 $input = json_decode((string) $argv[1], true);
 $out = array('check' => array(), 'rows' => array(), 'groups' => ws_pf_show('product', 'group_ids', array(6, 5, 77)));

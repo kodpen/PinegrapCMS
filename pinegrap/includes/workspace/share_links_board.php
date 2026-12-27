@@ -475,7 +475,7 @@ function ws_share_link_board_make_check($viewer, $channel, $days, $maker, $now =
         return $fail(lang('Only an agent the channel allows can share its items by link.'), 'id', 403);
     }
 
-    $days = ws_share_link_days_clean($days);
+    $days = ws_share_link_days_for($maker, $days);
 
     if ($days <= 0) {
         return $fail(lang(array('string' => 'A link lasts {var:1} days.', 'vars' => str_replace(',', ', ', WS_SHARE_LINK_DAYS))), 'days');

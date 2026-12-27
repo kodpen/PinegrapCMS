@@ -9,7 +9,7 @@ description: An assistant's or application's change (kind form) that completes a
 - The rest is in `includes/workspace/change_form_complete.php`, which `changes.php` loads where the kind `form` needs it.
 
 ## When is it refused?
-- An empty required field refuses it with the function's words ("City is required."), nothing written, neither the status nor an answer. An answer given in the same change counts as filled (`pg_submitted_form_complete_missing()`, third argument).
+- An empty required field refuses it with the function's words ("City is required."), nothing written, neither the status nor an answer. An answer or an upload field's file given in the same change counts as filled (`pg_submitted_form_complete_missing()`, third argument); the file is written after the check, in the same revision.
 - Asked when the change is proposed (Site API and MCP: 422), again before the write. A field emptied in between makes the card say "Could not be applied" with the reason.
 
 ## Who applies it?

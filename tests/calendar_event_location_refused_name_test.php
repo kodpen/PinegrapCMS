@@ -22,7 +22,7 @@ function test_calendar_event_location_refused_name_is_kept()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event_location.php');
 
-	$guard = strpos($source, "if (!\$liveform->field_in_session('name')) {");
+	$guard = strpos($source, "\$typed = \$liveform->field_in_session('name');\n\n    if (!\$typed) {");
 	$assign = strpos($source, "\$liveform->assign_field_value('name', \$row['name']);");
 	$select = strpos($source, "FROM calendar_event_locations\n        LEFT JOIN user");
 

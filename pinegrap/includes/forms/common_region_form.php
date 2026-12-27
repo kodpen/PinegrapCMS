@@ -392,3 +392,55 @@ function pg_region_form_lookup($sql, $values)
 
     return $row ? $row[0] : null;
 }
+
+/**
+ * The fields of Edit Common Region compared with what the form was drawn
+ * with.
+ *
+ * @return array field => kind (includes/fn/form_opened_values.php)
+ */
+function pg_common_region_form_opened_kinds()
+{
+    return array('name' => 'text', 'content' => 'text');
+}
+
+/**
+ * The hidden field that says the rich text editor was left alone. The editor
+ * writes even a text nobody touched its own way, so the posted content does
+ * not tell; the editor itself does, when the form is sent. Printed only with
+ * the stored content, not with what a refused save posted.
+ *
+ * @return string HTML
+ */
+function pg_common_region_form_untouched_field()
+{
+    return '<input type="hidden" name="content_untouched" value="" autocomplete="off">
+                    <script>
+                        (function (field) {
+                            field.form.addEventListener("submit", function () {
+                                var editor = window.CKEDITOR && CKEDITOR.instances.content_textarea;
+                                field.value = (editor && !editor.checkDirty()) ? "1" : "";
+                            });
+                        })(document.currentScript.previousElementSibling);
+                    </script>';
+}
+
+/**
+ * The fields a save leaves alone because nobody changed them on the form.
+ * Pure.
+ *
+ * @param array $post
+ * @return array 'name', 'content' or both
+ */
+function pg_common_region_form_untouched($post)
+{
+    list($name, $content) = pg_common_region_form_values($post);
+    $opened = $post['opened_values'] ?? null;
+    $untouched = pg_form_opened_untouched($opened, array('name' => $name, 'content' => $content), pg_common_region_form_opened_kinds());
+
+    if (is_string($opened) && ($opened !== '') && (($post['content_untouched'] ?? '') === '1')) {
+        $untouched[] = 'content';
+    }
+
+    return array_values(array_unique($untouched));
+}

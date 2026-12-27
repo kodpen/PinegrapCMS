@@ -5,6 +5,7 @@
 - abandoned-carts-hunt.md: Bug hunt of abandoned carts and orders (2026-12-02, #12950): the abandoned-order pass and mail, carts on the Orders list, View Order and dashboard; five fixes, what read clean, what is left
 - accessibility-compliance.md: Why Pinegrap has accessibility and consent tools (Circular 2025/10, EU Accessibility Act, KVKK cookie guide), which piece covers what, and what is left for later
 - accessibility-report-check-rules.md: What each server-side accessibility check reads and leaves alone: alt, link text, pop-up templates, noscript, hidden markup, contrast and target size sizes
+- accessibility-report-filter.md: Accessibility report's Findings table narrowed to one check or one WCAG criterion (view_accessibility.php?code=), the checklist's criterion links, the line naming the filter, counts that agree
 - accessibility-report-hunt.md: Bug hunt in the accessibility report checks (includes/fn/a11y.php) and the readers of their findings: what was fixed, what read clean, what was left
 - accessibility-report.md: Accessibility report (seo_a11y_job.php, includes/fn/a11y.php, view_accessibility.php): server-side WCAG 2.2 checks, a11y_ codes in seo_issue, the resumable pass, screen, PDF, API filter
 - accessibility-statement-hunt.md: Bug hunt of the accessibility statement (2026-12-18): widget claimed no limitations before the first check, missing Assessment section, ISO dates, lost line breaks; what read clean

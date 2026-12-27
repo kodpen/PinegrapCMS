@@ -157,16 +157,11 @@ foreach (array('order_line_title', 'preorder', 'preorder_access', 'order_gift_ca
 	eval('namespace PgOrderAccessPaid; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
 }
 
-foreach (array('pg_order_item_active_sql', 'pg_order_payment_settled_sql', 'pg_order_gift_card_short_ready', 'pg_order_gift_card_short_none_sql') as $name) {
-	if (!preg_match('/^function ' . $name . '\(.*?^\}/ms', source('includes/fn/ecommerce.php'), $found)) {
-		throw new \Exception('Not found: ' . $name);
-	}
-
-	eval('namespace PgOrderAccessPaid; ' . $found[0]);
-}
-
-preg_match('/^function pg_order_access_folder_and_above\(.*?^\}/ms', source('includes/fn/order_access_account.php'), $found);
-eval('namespace PgOrderAccessPaid; ' . $found[0]);
+require_once(__DIR__ . '/function_text.php');
+\pg_test_functions_define(array(
+	'includes/fn/ecommerce.php' => array('pg_order_item_active_sql', 'pg_order_payment_settled_sql', 'pg_order_gift_card_short_ready', 'pg_order_gift_card_short_none_sql'),
+	'includes/fn/order_access_account.php' => array('pg_order_access_folder_and_above'),
+), 'PgOrderAccessPaid');
 
 // Buyer 7 (contact 70), a shop with one folder product, one membership and
 // one that sells both; $products and $order change them for a story.

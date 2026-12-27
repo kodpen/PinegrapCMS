@@ -4573,8 +4573,13 @@ function _pg_cart_item_forms_keep($items, $form = 'form')
             $products[(int)$it['product_id']] = array();
             $lines[(int)$it['item_id']] = array();
         }
+        // The forms of a set's parts, on a page that asks them.
+        foreach ($it['part_forms'] ?? array() as $part => $asked) {
+            $products[(int)$part] = array();
+            $lines[(int)$it['item_id']] = array();
+        }
     }
-    if ((count($lines) < 2) || !pg_db_is_keeping()) return;
+    if (((count($lines) < 2) && (count($products) < 2)) || !pg_db_is_keeping()) return;
     $deal = function ($rows, $column, &$groups) {
         foreach ($rows as $row) {
             $id = (int)$row[$column];

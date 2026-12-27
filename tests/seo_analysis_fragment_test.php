@@ -53,3 +53,12 @@ function test_seo_analysis_fragment_keeps_commerce_gate()
 	pg_assert_contains("(\$user['role'] > 2) && !\$user['manage_ecommerce']", $code);
 	pg_assert_contains("log_activity(lang('access denied to commerce')", $code);
 }
+
+// The fresh score sent back to the list is judged by seo_checked_at: a query
+// without it takes a stored but out-of-date score for one never calculated.
+function test_seo_analysis_fragment_reads_when_the_score_was_calculated()
+{
+	$code = seo_analysis_fragment_source();
+
+	pg_assert_same(3, substr_count($code, 'seo_flags, seo_checked_at,'), 'page, product and product group');
+}

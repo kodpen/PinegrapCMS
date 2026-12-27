@@ -135,7 +135,7 @@ function api_schema() {
 			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => array('list' => 'Product'),
 			'summary' => 'List products',
-			'description' => 'Cursor paged. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. Pass updated_since to fetch only what changed, which is how a marketplace keeps itself in step without reading the whole catalogue every time. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
+			'description' => 'Cursor paged. full_description and details are left out, not empty. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. Pass updated_since to fetch only what changed. A product moved to the Recycle Bin leaves this list, and GET /changes/deleted does not name it, as it can come back: the webhook product.deleted tells you, with recycled true. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only products changed at or after this moment.'),
 				array('name' => 'sku',           'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'The product\'s id: in this API sku is the numeric id. The shop\'s own article code is name, found with search.'),
@@ -161,7 +161,7 @@ function api_schema() {
 			'details' => 'Offer inventory.web_order_quantity, not inventory.quantity: it is what one order of the web shop can take. With several stock locations an order takes its units from one of them, so it is the most one holds of those the public\'s shipping methods sell from, and inventory.quantity is their total. Without locations the two are the same.',
 			'returns' => 'Product',
 			'summary' => 'One product',
-			'description' => 'prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
+			'description' => 'The long texts (full_description, details, meta_description, keywords) are not in the answer, which does not mean they are empty; seo.note says when the analysis is older than the product. prices_include_tax says the shop\'s setting: true, price is what a buyer pays and holds its tax; false, the checkout adds the tax to it. weight is in weight_unit, length, width and height are in dimension_unit, null for none.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'units', 'in' => 'query', 'type' => 'enum', 'values' => array('stored', 'site'), 'default' => 'stored', 'description' => 'stored: pounds and inches; site: the units the site\'s screens show (Units of measure). weight_unit and dimension_unit name those answered.')
@@ -5265,8 +5265,9 @@ function api_schema() {
 			'scope'   => 'seo:read',
 			'handler' => 'api_seo_issues_list',
 			'returns' => array('list' => 'SeoIssue'),
+			'details' => 'stale is true, occurrences null and detail without its figure where the record changed after the analysis: the finding may be gone.',
 			'summary' => 'What the SEO analysis found',
-			'description' => 'Every finding on the site in one cursor-paged list, with the record each one is about. The same findings ride on the record itself through /pages, /products and /product-groups; this is the other direction - "show me everything that is wrong" - which is how the work is actually done on a site with four hundred pages. occurrences counts repeats of one finding on one record: eleven images with no alt text is one finding of eleven, not eleven findings. Nothing is written here: a finding is cleared by fixing what it is about and letting the next analysis run notice.',
+			'description' => 'Every finding on the site in one cursor-paged list, with the record each one is about. The same findings ride on the record itself through /pages, /products and /product-groups; this is the other direction - "show me everything that is wrong". occurrences counts repeats of one finding on one record: eleven images with no alt text is one finding of eleven, not eleven findings. stale: the record changed since. Nothing is written here: a finding is cleared by fixing what it is about and letting the next analysis run notice.',
 			'params'  => array(
 				array('name' => 'entity_type', 'in' => 'query', 'type' => 'enum', 'values' => array('page', 'product', 'product_group'), 'description' => 'Limit to one kind of record.'),
 				array('name' => 'entity_id',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Limit to one record, with entity_type.'),
@@ -5702,7 +5703,7 @@ function api_schema() {
 			'handler' => 'api_pages_list',
 			'returns' => array('list' => 'Page'),
 			'summary' => 'List pages',
-			'description' => 'The search settings of every page and the scores already on file. Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. The findings are on the single page endpoint.',
+			'description' => 'The search settings of every page and the scores already on file; a page changed since it was scored has none (seo.note says so). Cursor paged, and max_score narrows the listing to the pages that are scoring worst, which is where work on a site starts. The page text is not returned: fetch the address in the url field. The findings are on the single page endpoint.',
 			'params'  => array(
 				array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only pages changed at or after this moment.'),
 				array('name' => 'folder_id',     'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'Pages in one folder.'),
@@ -5727,7 +5728,7 @@ function api_schema() {
 			'handler' => 'api_pages_get',
 			'returns' => 'Page',
 			'summary' => 'One page, with its SEO findings',
-			'description' => 'Adds the list of what is wrong with the page: the meta checks from the score record and the structure and link findings from the nightly analysis, each with a stable code and a sentence. Nothing is rendered or recalculated to answer this - the seo block reports when each half was last examined and whether it is waiting for a recalculation.',
+			'description' => 'Adds the list of what is wrong with the page: the meta checks from the score record and the structure and link findings from the nightly analysis, each with a stable code and a sentence. Nothing is rendered or recalculated to answer this: a half of the analysis that is older than the last change is marked in stale, its scores are null and its findings left out, and note says so.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -8291,7 +8292,13 @@ function api_error_catalogue() {
 		'customer_token_invalid'   => array(401, 'The customer token or the refresh token is unknown, was given to another application, or its session has ended. Sign the customer in again.'),
 		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
+		'cart_token_required'      => array(401, 'The endpoint is about a cart. Send the guest\'s cart token in Pinegrap-Cart-Token, or a customer token in Pinegrap-Customer-Token.'),
+		'cart_token_invalid'       => array(401, 'The cart token opens no cart of this application, or its cart became a customer\'s, whose token opens it now. Start a new cart with POST /storefront/cart.'),
+		'cart_token_expired'       => array(401, 'The cart token is older than thirty days. Start a new cart with POST /storefront/cart.'),
+
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
+		'memory_no_person'         => array(403, 'The application answers whoever writes to it, as an assistant\'s or an agent\'s does, so no person\'s own memory belongs to it. Use the general or a channel\'s memory.'),
+		'memory_paused'            => array(403, 'The person has paused their own memory: it is neither read nor written until they turn it on again. Work without it, and do not keep the same facts elsewhere.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
 		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),
@@ -8314,6 +8321,7 @@ function api_error_catalogue() {
 
 		'method_not_allowed'       => array(405, 'The address exists but not with that verb.'),
 
+		'cart_closed'              => array(410, 'The cart is no longer open. order_number names the order it became; without it the cart was cancelled or removed. Start a new cart.'),
 		'since_too_old'            => array(410, 'since is older than the audit trail keeps, so deletes before it are not known. Read the lists whole again, then ask from the time of that read.'),
 
 		'idempotency_key_reused'   => array(409, 'The same Idempotency-Key was used for a different request.'),
@@ -8333,7 +8341,9 @@ function api_error_catalogue() {
 
 		'door_not_answered'        => array(422, 'The push address did not answer the trial knock with a 2xx; http_status is what it answered, 0 for nothing. Nothing was saved.'),
 		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
+		'unsupported_cart'         => array(422, 'The product asks for more than the storefront API takes, as a form\'s answers, a gift card\'s recipient or an event\'s date. The website sells it.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
+		'memory_not_kept'          => array(422, 'The memory entry holds something memory does not keep; kind says what: password, key, private_key, card, email or phone. Take it out and send the entry again. The value is never repeated.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
 		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes delivery notes of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
