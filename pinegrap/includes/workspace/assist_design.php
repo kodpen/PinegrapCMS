@@ -96,6 +96,11 @@ function ws_assist_design_counted($state)
         $out['page_design:update:' . (int) $page['page_id']] = $page;
     }
 
+    // Others' live pages it changed (assist_live.php).
+    foreach ((array) ($state['live_edits'] ?? array()) as $id) {
+        $out['live_page:update:' . (int) $id] = array();
+    }
+
     return $out;
 }
 

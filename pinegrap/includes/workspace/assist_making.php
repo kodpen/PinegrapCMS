@@ -199,12 +199,13 @@ function ws_assist_made_refusal($made, $max, $day_spent, $spent, $budget)
 /**
  * A job's made things that stand, the ones being made left out. Pure.
  *
- * @param array $config the job's config, decoded
+ * @param array  $config the job's config, decoded
+ * @param string $list   made, or live_pages (assist_live.php)
  * @return array[]
  */
-function ws_assist_made_done($config)
+function ws_assist_made_done($config, $list = 'made')
 {
-    return array_values(array_filter((array) (is_array($config) ? ($config['made'] ?? array()) : array()), function ($one) {
+    return array_values(array_filter((array) (is_array($config) ? ($config[$list] ?? array()) : array()), function ($one) {
         return is_array($one) && ((string) ($one['token'] ?? '') === '') && ((int) ($one['file_id'] ?? 0) > 0);
     }));
 }
@@ -301,15 +302,16 @@ function ws_assist_made_change($made, $token, $with)
  * @param int        $job_id
  * @param string     $token
  * @param array|null $with
+ * @param string     $list   made | live_pages
  * @return array|null the entry, null when the token holds none any more
  */
-function ws_assist_made_write($job_id, $token, $with)
+function ws_assist_made_write($job_id, $token, $with, $list = 'made')
 {
     $held = null;
-    $written = ws_assist_config_change((int) $job_id, function ($config) use ($token, $with, &$held) {
-        $changed = ws_assist_made_change($config['made'] ?? array(), $token, $with);
+    $written = ws_assist_config_change((int) $job_id, function ($config) use ($token, $with, $list, &$held) {
+        $changed = ws_assist_made_change($config[$list] ?? array(), $token, $with);
         $held = $changed['held'];
-        $config['made'] = $changed['made'];
+        $config[$list] = $changed['made'];
 
         return $config;
     });
@@ -331,6 +333,10 @@ function ws_assist_made_brief($config)
 
     foreach (ws_assist_made_done($config) as $one) {
         $lines[] = '- ' . $one['id'] . ': ' . (($one['kind'] === 'design') ? 'a design' : 'a picture') . ', ' . (string) ($one['name'] ?? '');
+    }
+
+    foreach (ws_assist_made_done($config, 'live_pages') as $one) {
+        $lines[] = '- a live page in message ' . (int) $one['message_id'] . ', ' . (string) $one['name'];
     }
 
     return $lines ? "\n\nThis run has made these already, kept under its card; do not make them again:\n" . pg_ai_data_block('made', implode("\n", $lines)) : '';
@@ -529,33 +535,23 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
         return ws_assist_trial_held($job, $name, $args);
     }
 
-    $spent = (int) $job['tokens_in'] + (int) $job['tokens_out']
-        + (int) db_value("SELECT tokens_in + tokens_out FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
-    $stop = function ($refusal) use (&$state, $job) {
-        if (empty($state['made_logged'])) {
-            $state['made_logged'] = 1;
-            ws_assist_log((int) $job['id'], 'stopped', array('why' => $refusal['why']));
-        }
-
-        return array('error' => $refusal['error']);
-    };
     // A design changed is no new thing: only the tokens hold it.
-    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant']), $spent, (int) ($config['token_budget'] ?? 0));
+    $refusal = ws_assist_made_spent($row, $state, $job, $config);
 
-    if ($refusal['why'] !== '') {
-        return $stop($refusal);
+    if ($refusal !== null) {
+        return $refusal;
     }
 
     if ($name === 'edit_canvas') {
         return ws_assist_making_edit($row, $state, $job, $config, $actor, $args);
     }
 
-    $max = (int) ws_assist_job_settings($job)['made_max'];
-
     if ($name === 'draw_3d') {
+        $max = ws_assist_made_room($job, $config, 'made');
+
         // A draft for a design there is no more room for would be for nothing.
         if ((trim((string) (is_scalar($args['made'] ?? null) ? $args['made'] : '')) === '') && (count(ws_assist_made_done($config)) >= $max)) {
-            return $stop(ws_assist_made_refusal($max, $max, false, 0, 0));
+            return ws_assist_made_stop($state, $job, ws_assist_made_refusal($max, $max, false, 0, 0));
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_drawing.php');
@@ -564,32 +560,20 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     }
 
     $token = bin2hex(random_bytes(8));
-    $want = array(
+    $place = ws_assist_made_begin($row, $state, $job, $name, $args, array(
         'key'   => (int) $row['id'] . ':' . (int) ($state['made_n'] ?? 0),
-        'sum'   => sha1($name . "\n" . json_encode($args)),
         'token' => $token,
         'kind'  => ($name === 'draw_canvas') ? 'design' : 'picture',
-    );
-    $place = null;
-    $written = ws_assist_config_change((int) $job['id'], function ($config) use ($want, $max, &$place) {
-        $place = ws_assist_made_reserve($config['made'] ?? array(), $want, $max, time());
-        $config['made'] = $place['made'];
+    ));
 
-        return $config;
-    });
-
-    if (!$written) {
-        return array('error' => 'The job is busy. Call ' . $name . ' again.');
+    if (isset($place['error'])) {
+        return $place;
     }
 
     if ($place['had'] !== null) {
         $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
 
         return ws_assist_made_answer($place['had'], 'It was made earlier in this run and is not made again. Call ' . $name . ' again only for another one.');
-    }
-
-    if ($place['full']) {
-        return $stop(ws_assist_made_refusal($max, $max, false, 0, 0));
     }
 
     if ($place['left'] > 0) {
@@ -616,6 +600,100 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
     $state['made_n'] = (int) ($state['made_n'] ?? 0) + 1;
 
     return ws_assist_made_answer($kept, '') + ($made['words'] ?? array());
+}
+
+/**
+ * How many things of one list a run may still hold: "Made things a run"
+ * counts pictures, designs and live pages together.
+ *
+ * @param array  $job
+ * @param array  $config the job's config, decoded
+ * @param string $list   made | live_pages
+ * @return int
+ */
+function ws_assist_made_room($job, $config, $list)
+{
+    return max(0, (int) ws_assist_job_settings($job)['made_max'] - count(ws_assist_made_done($config, ($list === 'live_pages') ? 'made' : 'live_pages')));
+}
+
+/**
+ * A limit told to the model, and once to the job record.
+ *
+ * @param array $state   by reference: made_logged
+ * @param array $job
+ * @param array $refusal ws_assist_made_refusal()
+ * @return array error
+ */
+function ws_assist_made_stop(&$state, $job, $refusal)
+{
+    if (empty($state['made_logged'])) {
+        $state['made_logged'] = 1;
+        ws_assist_log((int) $job['id'], 'stopped', array('why' => $refusal['why']));
+    }
+
+    return array('error' => $refusal['error']);
+}
+
+/**
+ * The refusal of a job whose tokens are spent, null while they are not.
+ *
+ * @param array $row
+ * @param array $state  by reference
+ * @param array $job
+ * @param array $config the job's config, decoded
+ * @return array|null error
+ */
+function ws_assist_made_spent($row, &$state, $job, $config)
+{
+    $spent = (int) $job['tokens_in'] + (int) $job['tokens_out']
+        + (int) db_value("SELECT tokens_in + tokens_out FROM ws_ai_requests WHERE id = '" . (int) $row['id'] . "' AND status IN ('queued', 'sent', 'running')");
+    $refusal = ws_assist_made_refusal(0, 1, ws_assist_made_day_spent((string) $job['assistant']), $spent, (int) ($config['token_budget'] ?? 0));
+
+    return ($refusal['why'] !== '') ? ws_assist_made_stop($state, $job, $refusal) : null;
+}
+
+/**
+ * Takes a place in the run's list for a thing about to be made, past the
+ * tokens and "Made things a run" (ws_assist_made_reserve()).
+ *
+ * @param array  $row
+ * @param array  $state by reference
+ * @param array  $job
+ * @param string $name  the tool
+ * @param array  $args
+ * @param array  $want  key, token, kind
+ * @param string $list  made | live_pages
+ * @return array error, or ws_assist_made_reserve()'s
+ */
+function ws_assist_made_begin($row, &$state, $job, $name, $args, $want, $list = 'made')
+{
+    $config = json_decode((string) $job['config'], true);
+    $refusal = ws_assist_made_spent($row, $state, $job, is_array($config) ? $config : array());
+
+    if ($refusal !== null) {
+        return $refusal;
+    }
+
+    $want['sum'] = sha1($name . "\n" . json_encode($args));
+    $place = null;
+    $written = ws_assist_config_change((int) $job['id'], function ($config) use ($want, $job, $list, &$place) {
+        $place = ws_assist_made_reserve($config[$list] ?? array(), $want, ws_assist_made_room($job, $config, $list), time());
+        $config[$list] = $place['made'];
+
+        return $config;
+    });
+
+    if (!$written) {
+        return array('error' => 'The job is busy. Call ' . $name . ' again.');
+    }
+
+    if ($place['full']) {
+        $max = (int) ws_assist_job_settings($job)['made_max'];
+
+        return ws_assist_made_stop($state, $job, ws_assist_made_refusal($max, $max, false, 0, 0));
+    }
+
+    return $place;
 }
 
 /**

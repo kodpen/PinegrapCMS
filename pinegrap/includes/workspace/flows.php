@@ -5239,7 +5239,7 @@ function ws_flow_js_strings()
         'fl_assist_made_folder_none' => lang('The report channel\'s folder'),
         'fl_assist_made_folder_help' => lang('Only folders no visitor may open are listed.'),
         'fl_assist_made_max'     => lang('Made things a run'),
-        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings and documents count; a photo chosen from the free library does not.'),
+        'fl_assist_made_max_help' => lang('Pictures, designs, 3D drawings, live pages and documents count; a photo chosen from the free library does not.'),
         'fl_assist_report_group' => lang('Report'),
         'fl_assist_live'         => lang('Show progress live on the card'),
         'fl_assist_quiet'        => lang('No card when there is nothing to do'),
