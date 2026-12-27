@@ -644,7 +644,7 @@ function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roo
 }
 
 // Whether the person may edit the place a binned file came from, or a folder
-// above it: the walk of pg_folder_edit_access() on the way it had then.
+// above it: the walk of pg_folder_edit_right() on the way it had then.
 function pg_file_open_can_edit_place($ask, $bin)
 {
     $viewer = pg_file_open_viewer($ask);
@@ -751,7 +751,7 @@ function pg_file_open_can_edit($ask, $folder_id)
     return pg_file_open_memo($ask, 'edit ' . $folder_id, function () use ($ask, $folder_id) {
         $viewer = pg_file_open_viewer($ask);
 
-        return $viewer['signed_in'] && pg_folder_edit_access($folder_id, $viewer['id'], $viewer['role']);
+        return $viewer['signed_in'] && pg_folder_edit_right($folder_id, $viewer['id'], $viewer['role']);
     });
 }
 
@@ -787,6 +787,59 @@ function pg_file_open_in_channel($ask, $channel_id)
         return $viewer['signed_in'] && (bool) pg_file_open_rows("SELECT 1 FROM ws_channel_members
             WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . $viewer['id'] . "' LIMIT 1");
     });
+}
+
+// Whether a note is shared with the person or in a channel they are in.
+function pg_file_open_note_shared($ask, $note_id)
+{
+    return pg_file_open_memo($ask, 'shared ' . (int) $note_id, function () use ($ask, $note_id) {
+        return (bool) pg_file_open_rows(pg_file_open_shared_sql(pg_file_open_viewer($ask)['id']) . " AND s.note_id = '" . (int) $note_id . "' LIMIT 1");
+    });
+}
+
+function pg_file_open_shared_sql($user_id)
+{
+    return "SELECT s.note_id FROM ws_note_shares s
+        LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . (int) $user_id . "'
+        WHERE (s.user_id = '" . (int) $user_id . "' OR m.user_id IS NOT NULL)";
+}
+
+// What the answers ask of the person for each channel and each note, read
+// ahead for a question about hundreds of their folders: the channels the
+// person is in, the notes shared with them and whether they have a notes lock.
+function pg_file_open_person_ahead($ask)
+{
+    $viewer = pg_file_open_viewer($ask);
+
+    if (!$viewer['signed_in']) {
+        return;
+    }
+
+    foreach (array(
+        'channel' => array('ws_channels', "SELECT channel_id AS id FROM ws_channel_members WHERE user_id = '" . $viewer['id'] . "'"),
+        'shared' => array('ws_notes', pg_file_open_shared_sql($viewer['id']))) as $key => $read) {
+        $all = pg_file_open_rows("SELECT id FROM " . $read[0]);
+        $own = pg_file_open_rows($read[1]);
+
+        foreach (is_array($all) && is_array($own) ? $all : array() as $row) {
+            $ask->memo[$key . ' ' . (int) $row['id']] = false;
+        }
+
+        foreach ($own ? $own : array() as $row) {
+            $ask->memo[$key . ' ' . (int) reset($row)] = true;
+        }
+    }
+
+    $rows = pg_file_open_rows("SELECT folder_id FROM ws_notes WHERE folder_id > 0 AND EXISTS (SELECT 1 FROM ws_note_locks WHERE user_id = '" . $viewer['id'] . "')");
+
+    $ask->memo['locked'] = array();
+
+    if ($rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+        $folders = array_map('intval', array_column($rows, 'folder_id'));
+        $ask->memo['locked'] = array_flip(ws_note_lock_folders_closed($folders, $viewer['id']));
+    }
 }
 
 // Whether staff opened a channel for inspection, and no member of staff is in
@@ -1182,10 +1235,7 @@ function pg_file_open_answer($file, $ask)
                 return pg_file_open_in_channel($ask, $note['owner_channel_id']);
             }
 
-            return ((int) $note['user_id'] === $viewer['id']) || (bool) pg_file_open_rows("SELECT 1 FROM ws_note_shares s
-                LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $viewer['id'] . "'
-                WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $viewer['id'] . "' OR m.user_id IS NOT NULL)
-                LIMIT 1");
+            return ((int) $note['user_id'] === $viewer['id']) || pg_file_open_note_shared($ask, $note['id']);
         });
 
         $refused = (pg_ws_note_file_verdict($viewer['role'], $reader, pg_file_open_team($ask)) === 'refuse');
@@ -1202,6 +1252,10 @@ function pg_file_open_answer($file, $ask)
     // file in a note's folder loads the Workspace.
     if (isset(pg_file_open_facts($ask, 'note_locks')[$folder]) && pg_file_open_viewer($ask)['signed_in']) {
         $closed = pg_file_open_memo($ask, 'lock ' . $folder, function () use ($ask, $folder) {
+            if (isset($ask->memo['locked'])) {
+                return isset($ask->memo['locked'][$folder]);
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
             return ws_note_lock_folder_closed($folder, pg_file_open_viewer($ask)['id']);

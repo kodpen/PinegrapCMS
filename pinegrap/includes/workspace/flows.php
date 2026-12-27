@@ -4335,6 +4335,8 @@ function ws_flow_js_strings()
         // The chosen records it leaves out (ws_assist_memory_warnings()).
         'fl_assist_mem_left_readers' => ws_js_template('Left out: {var:1}. Not everybody who reads what the job writes may open it.', 1),
         'fl_assist_mem_left_assistant' => ws_js_template('Left out: {var:1}. The assistant is not let into its channel.', 1),
+        'fl_assist_held_place' => lang('The job reads nothing of the channel it reports to: not everybody who reads what it writes may open that channel.'),
+        'fl_assist_held_guest' => lang('The job reads nothing of any channel: what it writes goes to more than one place and a guest reads one of them.'),
         'fl_assist_mem_left_tag' => lang('Some records of this tag are left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.'),
         'fl_assist_mem_pick'  => lang('Choose an entry'),
         'fl_assist_mem_add'   => lang('Add'),

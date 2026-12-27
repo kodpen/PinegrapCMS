@@ -1097,9 +1097,14 @@ function pg_user_form_written_folders($folder_ids, $bin_folder_ids)
  */
 function pg_user_form_rights_left_out($user_id, $role, $post, $person = null)
 {
-    // The folder trees leave the Recycle Bin out, so nothing was asked there.
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+
+    // The folder trees leave the Recycle Bin and the folders hidden from the
+    // person out, so nothing was asked there.
     $refused = ($role == 3)
-        ? pg_folders_right_refused_ids(pg_user_form_written_folders(db_values("SELECT folder_id FROM folder"), pg_recycle_bin_folder_ids()), $person) : array();
+        ? pg_folders_right_refused_ids(pg_user_form_written_folders(db_values("SELECT folder_id FROM folder"), array_merge(pg_recycle_bin_folder_ids(), pg_folders_hidden_ids($person))), $person) : array();
 
     if (!$refused) {
         return false;
@@ -1149,7 +1154,8 @@ function pg_user_form_rights_left_out_warning()
  * keeps what tells it as the author of a deleted note's files
  * (PG_FILE_AUTHOR_KEPT): its screen shows no folder rights. A folder a deleted
  * note or conversation left behind is passed over unless the person saving may
- * open its files (pg_folders_right_refused_ids()).
+ * open its files (pg_folders_right_refused_ids()), and so is one the File
+ * Manager keeps from them (pg_folders_hidden_ids()).
  *
  * @param int|string $user_id
  * @param int $role  The role the user is saved with
@@ -1167,7 +1173,10 @@ function pg_user_form_save_access($user_id, $role, $post, $replace, $person = nu
         $folder_ids[] = (int) $row['folder_id'];
     }
 
-    $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person));
+    if (!function_exists('pg_folder_hidden')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+    }
+    $kept_folder_ids = array_merge(array_map('intval', pg_recycle_bin_folder_ids()), pg_folders_right_refused_ids($folder_ids, $person), pg_folders_hidden_ids($person));
 
     $ends = $replace ? pg_user_form_marked_ends($user_id) : array();
 

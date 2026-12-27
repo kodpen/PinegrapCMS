@@ -40,6 +40,9 @@ function workspace_note_channel_readers_exempt()
 		'includes/fn/user_left_behind.php' => array(
 			'pg_privacy_own_notes_where(' => 'the notes that go with the account; the rule leaves a channel\'s note out itself (owner_channel_id = 0)',
 		),
+		'includes/fn/file_open.php' => array(
+			'folder_id > 0 AND EXISTS' => 'the folders of a person with a notes lock; ws_note_lock_folders_closed() reads whose the notes are',
+		),
 		'includes/workspace/meetings.php' => array(
 			'ORDER BY (user_id' => 'the writer only sorts the hits; each is opened through ws_note_for()',
 		),

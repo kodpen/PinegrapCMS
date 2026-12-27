@@ -18,6 +18,7 @@ description: The mark of an assistant's job that knows words from outside the te
 
 ## What counts as inside?
 - What `ws_outside_words_inside()` names: kinds of record, starts, boxes, tools, kinds of the reading tools. Anything not listed is outside, a new tool or kind too, until it is placed there and in `tests/workspace_outside_words_test.php`.
+- `read_watch` is inside as counts, outside with an id (`watch-reads.md`).
 
 ## Who asks it?
 - `ws_assist_gate()` for `page_publish` alone: with it the publication is a card, whatever "May publish" says. The page is still made as a draft.

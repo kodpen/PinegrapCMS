@@ -1034,6 +1034,7 @@ function pg_bundle_item_part_forms_html(array $item, $form_id)
 
     foreach (pg_bundle_line_forms(array('form' => 0) + $item, $item['part_forms'] ?? array()) as $form) {
         if ($form['quantity'] > 0) {
+            pg_widget_load('catalog');
             // As many pieces as the save keeps.
             $html .= _pg_render_cart_item_form_data((int) $item['item_id'], $form['product_id'],
                 pg_product_form_pieces($form['form_quantity_type'], $form['quantity'], 0), $form['part_name'], $form['form_quantity_type'], $form_id, $form['form_name']);
@@ -1059,6 +1060,8 @@ function pg_bundle_item_part_form_blocks(array $item)
         if ($form['quantity'] < 1) {
             continue;
         }
+
+        pg_widget_load('catalog');
 
         foreach (_pg_cart_item_form((int) $item['item_id'], $form['product_id'], pg_product_form_pieces($form['form_quantity_type'], $form['quantity'], 0),
             $form['part_name'], $form['form_quantity_type'], $form['form_name']) as $block) {

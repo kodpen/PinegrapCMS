@@ -3828,7 +3828,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             return ws_ai_ws_note_check($viewer, $action, $record, (array) $values);
 
         case 'erp_invoice':
-            return ws_erp_invoice_check($action, $record, (array) $values);
+            return ws_erp_invoice_check($action, $record, (array) $values, $viewer);
 
         case 'erp_quote':
             return ($action === 'create') ? ws_change_erp_quote_refusal($values) : ws_change_erp_quote_move_refusal($action, $record, (array) $values);
@@ -4761,6 +4761,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             }
 
             $list = ws_erp_invoice_fill($action, $record, $list);
+            // What a flow or an application is told is kept for others.
+            $asker['names_order'] = ($action === 'payment') && !$for_proposal && !$typed && ws_erp_payment_order_told($asker_id, $channel_id, $task_id);
         } elseif (($type === 'erp_account') && ($action === 'remind')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
             $list = ws_erp_reminder_fill($record, $list);
@@ -4825,8 +4827,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
         if ($check !== '') {
-            return $refuse($check) + array('held' => true, 'same' => (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already'))
-                || (($type === 'erp_account') && ($action === 'remind') && (ws_erp_reminder_read($record_id)['key'] === 'already')));
+            // Its order is named to the asker alone, who may see it: what a
+            // flow or an application is told is kept for other readers.
+            $remind = (($type === 'erp_account') && ($action === 'remind'))
+                ? ws_erp_reminder_read($record_id, !$for_proposal && !$typed && !empty($asker['ecommerce'])) : array('why' => '', 'key' => '');
+
+            return $refuse(($remind['why'] !== '') ? $remind['why'] : $check) + array('held' => true, 'same' => ($remind['key'] === 'already')
+                || (($type === 'erp_invoice') && ($action !== 'create') && (ws_erp_invoice_read($action, $record_id)['key'] === 'already')));
         }
 
         if (($type === 'order') && ($action === 'update')) {
@@ -4948,6 +4955,18 @@ function ws_change_required_refusal($type, $record, $values)
 }
 
 /**
+ * Does a field's value say something? A list does once one of its entries
+ * does. Pure.
+ *
+ * @param mixed $value as ws_change_value() gives it
+ * @return bool
+ */
+function ws_change_value_filled($value)
+{
+    return is_array($value) ? (bool) array_filter($value, 'ws_change_value_filled') : (trim((string) $value) !== '');
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -4965,7 +4984,7 @@ function ws_change_create_check($type, $list)
 
     $required = $types[$type]['required'] ?? array();
     $has = array_filter($required, function ($name) use ($values) {
-        return isset($values[$name]) && (trim((string) $values[$name]) !== '');
+        return isset($values[$name]) && ws_change_value_filled($values[$name]);
     });
 
     if (!empty($required) && empty($has)) {

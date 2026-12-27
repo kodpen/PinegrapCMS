@@ -25,7 +25,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/import/media.php');
  * Why a file is not fetched (pg_import_refusal()): an address that is none,
  * and in the check a file an earlier import fetched for a body. The run
  * leaves that one to the writer, which first gives the file to the record
- * that waits for it. Whether the address answers, only the run knows.
+ * that waits for it, also when the files are left out: nothing is fetched for
+ * it. Whether the address answers, only the run knows.
  *
  * @param array $item
  * @param array $import pg_import_get()
@@ -39,7 +40,12 @@ function pg_import_precheck_file($item, $import = array())
         return array('result' => 'failed', 'reason' => lang('The address is not a web address.'));
     }
 
-    $known = isset($import['check']) ? pg_import_media_known(pg_import_related_ids($import), pg_import_media_tries($url)) : null;
+    $left_out = pg_import_left_out($import, 'file_folder');
+    $known = ($left_out || isset($import['check'])) ? pg_import_media_known(pg_import_related_ids($import), pg_import_media_tries($url)) : null;
+
+    if ($left_out) {
+        return array('result' => 'skipped', 'reason' => ($known === null) ? lang('Files are left out of this import.') : '');
+    }
 
     return array('result' => 'skipped', 'reason' => ($known !== null) ? lang('Imported already.') : '');
 }

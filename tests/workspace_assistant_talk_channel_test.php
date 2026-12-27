@@ -140,7 +140,7 @@ function test_workspace_assistant_talk_channel_what_is_told()
 	$lines = implode("\n", ws_talk_channel_told_lines(false, 41));
 
 	pg_assert_contains('read_talk', $lines);
-	pg_assert_contains('Decide yourself whether to look', $lines);
+	pg_assert_contains('decide yourself whether to look', $lines);
 	pg_assert_false(strpos($lines, '<' . WS_TALK_TOLD_BLOCK) !== false, 'the talk itself is not put into a channel request');
 	pg_assert_contains('/workspace/claude/requests/41/talk', implode("\n", ws_talk_channel_told_lines(true, 41)));
 

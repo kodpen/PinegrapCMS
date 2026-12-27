@@ -22,11 +22,11 @@ description: Who reads what the flow box "Complete with an assistant" makes, and
 - A new box starts at General where the person may read the general memory; a saved one keeps its choice.
 
 ## What when the readers change while a run is under way?
-- A job keeps in its config whose memory it was given (`memory_of`: 0 the general one, else channel ids). Before a box writes a value of the job into a channel, `ws_assist_post_hold()` (from `ws_step_run()` and `ws_flow_step_task()`) asks the readers again; where one may not open what was read, or the job does not say what it read, the box waits for the flow's person: an approval request in the job's report channel, as an MCP box asks.
+- A job keeps in its config whose memory it was given (`memory_of`: 0 the general one, else channel ids). Before a box writes a value of the job into a channel, `ws_assist_post_hold()` (from `ws_step_run()` and `ws_flow_step_task()`) asks the readers again; where one may not open what was read, or the job does not say what it read (its other readings: `workspace-flows-assist-readings.md`), the box waits for the flow's person: an approval request in the job's report channel, as an MCP box asks.
 - The request shows the text only where the report channel's readers may open what was read. Approved, the box writes that text; a text that changed meanwhile is asked again; rejected or expired, the box writes nothing and leaves on failed.
-- A value kept in a variable may come from an earlier run: the box's last 50 jobs are asked.
+- A value kept in a variable may come from an earlier run: the box's last 50 jobs are asked, beside all of the run's own.
 - `ws_channel_share_open()` keeps its answer for the process; `ws_channel_share_open(null, true)` forgets it, as a job is handed its memory, as the daily digest starts and before each such post.
 
 Tests: `tests/assistant_memory_job_test.php`.
 
-Related: workspace-flows-assist-memory.md, assistant-answer-readers.md, workspace-flows-approval-box.md
+Related: workspace-flows-assist-readings.md, workspace-flows-assist-memory.md, assistant-answer-readers.md, workspace-flows-approval-box.md

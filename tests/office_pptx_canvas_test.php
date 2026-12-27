@@ -167,6 +167,21 @@ function test_office_pptx_canvas_wrap()
 	pg_assert_true(pg_pptx_canvas_measure('abc', array('weight' => 700) + $layer) > pg_pptx_canvas_measure('abc', $layer), 'bold measures wider');
 }
 
+// A letter with a mark is as wide as the letter it is drawn on.
+function test_office_pptx_canvas_measure_marked_letters()
+{
+	$layer = array('size' => 100, 'spacing' => 0, 'weight' => 400);
+
+	foreach (array(
+		'İ' => 'I', 'Í' => 'I', 'Ì' => 'I', 'Î' => 'I', 'Ï' => 'I', 'ı' => 'i', 'í' => 'i', 'ì' => 'i', 'î' => 'i', 'ï' => 'i',
+		'Ğ' => 'G', 'Ş' => 'S', 'Ç' => 'C', 'Ö' => 'O', 'Ü' => 'U', 'Â' => 'A', 'Û' => 'U', 'Ä' => 'A', 'É' => 'E', 'Ñ' => 'N',
+		'ğ' => 'g', 'ş' => 's', 'ç' => 'c', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'û' => 'u', 'ä' => 'a', 'é' => 'e', 'ñ' => 'n', 'ÿ' => 'y', 'ß' => 'b',
+		'œ' => 'm', 'æ' => 'm', 'Œ' => 'M', 'Æ' => 'M', '’' => "'", '‘' => "'", '¡' => '!',
+	) as $letter => $base) {
+		pg_assert_same(pg_pptx_canvas_measure($base, $layer), pg_pptx_canvas_measure($letter, $layer), $letter);
+	}
+}
+
 // A text layer: sizes by the census's sums, the font, its place.
 function test_office_pptx_canvas_text()
 {

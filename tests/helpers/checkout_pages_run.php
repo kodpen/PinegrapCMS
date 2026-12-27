@@ -73,6 +73,7 @@ function waf_config_row() { return array('recycle_folder_id' => '7'); }
 function pg_multi_page_design_ready() { return true; }
 function pg_page_tree_json($page_id) { return $GLOBALS['run_trees'][(int) $page_id] ?? ''; }
 function pg_recycle_page_binned($page_id) { return ($GLOBALS['run_pages'][(int) $page_id][1] ?? 0) === 7; }
+function pg_folder_hidden($id, $person = null) { return false; }
 function pg_recycle_bin_folder_ids() { return array(7); }
 function pg_designer_not_binned_sql_for($ids, $column) { return ''; }
 function pg_page_off_site_folder_ids() { return array(7); }

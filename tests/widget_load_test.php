@@ -40,7 +40,7 @@ function test_a_widget_family_comes_alone()
 {
 	$families = array_diff_key(widget_load_test_families(), array('template' => true));
 
-	pg_assert_same(23, count($families), 'the families apart');
+	pg_assert_same(25, count($families), 'the families apart');
 
 	list($exit, $output) = pg_load_run('
 $files = function () { return array_map("basename", get_included_files()); };
@@ -159,7 +159,32 @@ function test_a_drawn_account_widget_brings_its_family()
 		'registration' => array(),
 		'membership' => array(),
 		'forgot_password' => array(),
-		'wishlist' => array(),
+	);
+
+	foreach ($kinds as $kind => $families) {
+		$answer = widget_load_test_draw(array($kind));
+		$files = $answer['kinds'][$kind]['files'];
+		sort($files);
+
+		pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
+		pg_assert_same(array_map(function ($family) { return 'widgets_' . $family . '.php'; }, $families), $files, $kind . ' brings what it asks');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+
+	$answer = widget_load_test_draw(array_keys($kinds));
+
+	foreach (array_keys($kinds) as $kind) {
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' beside the others');
+	}
+}
+
+// The shop's widgets, each in a process where it is the first of its family.
+function test_a_drawn_shop_widget_brings_its_family()
+{
+	$kinds = array(
+		'catalog_listing' => array('catalog'),
+		'catalog_item_view' => array('catalog'),
+		'wishlist' => array('wishlist'),
 	);
 
 	foreach ($kinds as $kind => $families) {

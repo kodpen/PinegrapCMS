@@ -2041,6 +2041,9 @@
                 dialog = el('dialog', 'dialog ws-ask-modal pg-dialog-centered');
                 dialog.id = 'ws-ask';
                 dialog.tabIndex = -1;
+                dialog.setAttribute('aria-modal', 'true');
+                // The Assistant column waits behind it (pg_assistant_panel.js).
+                dialog.setAttribute('data-pg-question', '');
                 dialog.setAttribute('aria-labelledby', 'ws-ask-text');
                 dialog.innerHTML = '<div class="dialog-body"><p class="mb-3" id="ws-ask-text" data-ws-ask-text></p><div data-ws-ask-details></div></div>'
                     + '<div class="dialog-footer"><button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-dismiss="dialog" data-ws-ask-cancel></button>'
@@ -16791,9 +16794,8 @@
         },
 
         // A talk of the chat's (a visitor's, a customer's, an account's
-        // outside the team, staff's AI Chat) in the channel view's place,
-        // drawn by the chat's own script (chat_backend.src.js) with its
-        // head's Close, Delete conversation and Make a support request.
+        // outside the team) in the channel view's place, drawn by the
+        // chat's own script (chat_backend.src.js) with its head's Close, Delete conversation and Make a support request.
         // Leaving it comes back to the screen with nothing chosen.
         showChat: function (talk) {
             var self = this;

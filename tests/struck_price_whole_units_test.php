@@ -26,7 +26,7 @@ function struck_price_test_shop($base, $symbol)
 	$code = 'define("BASE_CURRENCY_CODE", ' . var_export($base, true) . '); define("BASE_CURRENCY_SYMBOL", ' . var_export($symbol, true) . ');'
 		. 'define("VISITOR_CURRENCY_CODE", BASE_CURRENCY_CODE); define("VISITOR_CURRENCY_SYMBOL", BASE_CURRENCY_SYMBOL);'
 		. 'define("VISITOR_CURRENCY_CODE_FOR_OUTPUT", ""); define("VISITOR_CURRENCY_EXCHANGE_RATE", 1); define("VISITOR_MARKET_ID", 0);'
-		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';'
+		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . '; pg_widget_load("catalog");'
 		. '$items = array(1 => array("price" => 674910), 2 => array("price" => 674910), 3 => array("price" => 359600));'
 		. '$references = array(1 => array("price" => 674940, "kind" => "manual", "days" => 0), 2 => array("price" => 674910, "kind" => "lowest", "days" => 30), 3 => array("price" => 399550, "kind" => "manual", "days" => 0));'
 		. '$parts = array(array("product_id" => 45, "quantity" => 2, "price" => 3995), array("product_id" => 46, "quantity" => 1, "price" => 5000));'

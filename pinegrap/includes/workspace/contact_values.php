@@ -17,6 +17,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+/** What a reading without its contact values says of them (ws_contact_values_read()). */
+define('WS_CONTACT_VALUES_OUTSIDE', 'Somebody outside the team reads this answer: no e-mail address, telephone number, postal address, identity or tax number and no bank account is given here. Write none, not even one you read elsewhere.');
+
 /**
  * The fields that hold a contact value, by the kind of record: the kinds of
  * change by their catalogue's keys, the kinds only read by the names
@@ -49,7 +52,7 @@ function ws_contact_value_fields()
         // Where the mail of a submission's reply goes (change_form_reply.php).
         'form'                 => array('reply_to'),
         // The names the Site API's rows give (contact_values_reads.php).
-        'reading'              => array('email', 'recipient_email', 'contact_email', 'invoice_email', 'from_email', 'mail', 'phone', 'address', 'billing_address', 'ship_to', 'address_1', 'address_2',
+        'reading'              => array('email', 'recipient_email', 'contact_email', 'invoice_email', 'from_email', 'mail', 'phone', 'address', 'billing_address', 'delivery_addresses', 'ship_to', 'address_1', 'address_2',
             'city', 'state_id', 'state_code', 'country_code', 'zip_code', 'tax_number', 'tax_office', 'account_tax_number', 'supplier_tax_number', 'carrier_tax_number',
             'vat_id', 'vat_request_id', 'iban', 'account_number', 'swift_code', 'bank_name', 'statement_url'),
     );
@@ -215,7 +218,7 @@ function ws_contact_values_read($row, $name, $result)
     // The asker's own past goes by its look, so the note comes with all of it.
     if (($out !== $result) || in_array($name, array('read_talk', 'read_card'), true)) {
         $says = ws_ai_answer_own_talk_says($row);
-        $out['note'] = trim((is_string($out['note'] ?? null) ? $out['note'] : '') . ' Somebody outside the team reads this answer: no e-mail address, telephone number, postal address, identity or tax number and no bank account is given here. Write none, not even one you read elsewhere.'
+        $out['note'] = trim((is_string($out['note'] ?? null) ? $out['note'] : '') . ' ' . WS_CONTACT_VALUES_OUTSIDE
             . (($says !== '') ? ' End the answer with this sentence, in the language of the request: "' . $says . '"' : ''));
     }
 

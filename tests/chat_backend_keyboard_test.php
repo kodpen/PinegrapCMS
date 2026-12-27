@@ -52,7 +52,6 @@ function test_chat_rows_are_buttons_that_answer_enter_and_space()
 	pg_assert_contains("setAttribute('data-pg-chat-key'", $activatable, 'a row carries the key focus is restored by');
 
 	pg_assert_contains("activatable(row, 'user:'", chat_backend_keyboard_function('userRow'), 'a user row opens from the keyboard');
-	pg_assert_contains("activatable(row, 'ai'", chat_backend_keyboard_function('aiRow'), 'the AI Chat row opens from the keyboard');
 	pg_assert_contains("activatable(row, 'conversation:'", chat_backend_keyboard_function('renderConversations'), 'a conversation row opens from the keyboard');
 }
 

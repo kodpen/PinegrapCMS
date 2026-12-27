@@ -230,6 +230,11 @@ $import_mapping_rows = function ($kind, $file = '') use ($import_choices) {
         $row['type'] = $type;
         $row['choices'] = ($type === 'select') ? (array) ($row['choices'] ?? array()) : (($type === 'text') ? array() : $import_choices($type));
 
+        // A folder row's last choice leaves its kind out.
+        if (isset($row['leave_out'])) {
+            $row['choices'][PG_IMPORT_LEAVE_OUT] = (string) $row['leave_out'];
+        }
+
         // A field row offers only the field types its writer fills; the
         // choices are the save's whitelist too.
         if ($type === 'form_field') {
@@ -386,7 +391,7 @@ $card = function ($title, $body) {
 // Text that follows a mapping row: what holds while a choice is made in it,
 // and what holds while it is left out. The screen's script swaps the two.
 $by_row = function ($row, $chosen, $left_out) {
-    return ' data-pg-import-by="map_' . h($row['name']) . '" data-pg-import-chosen="' . h($chosen) . '" data-pg-import-left-out="' . h($left_out) . '">' . h($row['chosen'] ? $chosen : $left_out);
+    return ' data-pg-import-by="map_' . h($row['name']) . '" data-pg-import-out="' . h($row['out']) . '" data-pg-import-chosen="' . h($chosen) . '" data-pg-import-left-out="' . h($left_out) . '">' . h($row['chosen'] ? $chosen : $left_out);
 };
 
 // $by_rows: the kinds a mapping row makes or leaves out (kind => row).
@@ -396,7 +401,7 @@ $counts_table = function ($counts, $labels, $by_rows = array()) use ($writer_kin
     foreach ((array) $counts as $kind => $row) {
         $rows .= '<tr><th scope="row">' . h($writer_kinds[$kind] ?? $kind) . '</th>';
 
-        $left_out = isset($by_rows[$kind]) ? pg_import_counts_left_out($counts, $kind)[$kind] : $row;
+        $left_out = isset($by_rows[$kind]) ? pg_import_counts_left_out($counts, $kind, $by_rows[$kind]['moves'])[$kind] : $row;
 
         foreach (array_keys($labels) as $key) {
             $figure = pg_format_number((int) ($row[$key] ?? 0), 0);
@@ -518,15 +523,10 @@ if ($import === null) {
 
         $dry = (array) ($import['report']['dry'] ?? array());
         $mapping_rows = $import_mapping_rows($import['kind'], pg_import_source_path($import_id, $import['file_name']));
-        $by_rows = array();
 
         // The check ran before the choice, so what it counts of a kind that
         // can be left out follows the row.
-        foreach ($mapping_rows as $name => $row) {
-            if (isset($row['makes'])) {
-                $by_rows[$row['makes']] = array('name' => $name, 'chosen' => ((string) ($row['default'] ?? '') !== ''), 'left_out' => (string) $row['left_out']);
-            }
-        }
+        $by_rows = pg_import_rows_by_kind($mapping_rows, (int) ($dry['page_comments'] ?? 0));
 
         // The dry run tallies what the writer will refuse under failed.
         $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')), $by_rows)
@@ -557,7 +557,7 @@ if ($import === null) {
                 continue;
             }
 
-            $options = '<option value="">' . h(empty($row['required']) ? lang('Leave out') : lang('Choose')) . '</option>';
+            $options = '<option value="">' . h((string) ($row['first'] ?? (empty($row['required']) ? lang('Leave out') : lang('Choose')))) . '</option>';
             $for = '';
 
             if ($row['type'] === 'form_field') {
@@ -610,6 +610,7 @@ if ($import === null) {
 
         foreach ((array) ($dry['lines'] ?? array()) as $line) {
             $by = $by_rows[$line['kind'] ?? ''] ?? null;
+            $by = (($line['kind'] ?? '') !== 'comment' || !empty($line['with_page'])) ? $by : null;
             $new = empty($line['gone']) && empty($line['seen']) && ((string) ($line['refusal'] ?? '') === '');
             $sample .= '<tr>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
@@ -831,7 +832,7 @@ pg_page_shell(
     var follow = function () {
         document.querySelectorAll("[data-pg-import-by]").forEach(function (cell) {
             var row = document.getElementById(cell.getAttribute("data-pg-import-by"));
-            if (row) { cell.textContent = cell.getAttribute(row.value === "" ? "data-pg-import-left-out" : "data-pg-import-chosen"); }
+            if (row) { cell.textContent = cell.getAttribute(row.value === cell.getAttribute("data-pg-import-out") ? "data-pg-import-left-out" : "data-pg-import-chosen"); }
         });
     };
     document.addEventListener("change", follow);

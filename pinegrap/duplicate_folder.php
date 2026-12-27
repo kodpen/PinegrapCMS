@@ -42,7 +42,9 @@ $folder = db_item(
     FROM folder
     WHERE folder_id = '" . e($_REQUEST['id']) . "'");
 
-if (!$folder) {
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+if (!$folder || pg_folder_hidden($folder['id'])) {
     output_error(lang('Sorry, the folder could not be found.'));
 }
 
