@@ -17,6 +17,7 @@ module: calendar_event_days
 ## What does the change card say?
 - When the start or the end changes: "This event repeats daily: 3 dates in all, the last now on 12/30/2026. The change applies to all of them." (`ws_event_repeats_move_said()`, `includes/workspace/event_repeats.php`, through `ws_change_calendar_event_dates_warning()`). "Now", because the last date moves with the first. As with every card that has a warning, Apply asks once more with the same sentence.
 - The line about cancelled dates that take place again (`workspace-change-event-moved.md`) follows it. A change of the name or the text has no line.
+- The assistant that proposes the move is told both lines (`workspace-change-card-warning-told.md`).
 
 ## What is left as it was?
 - A change applied at once, without a card, keeps its decision message: it names cleared dates only.

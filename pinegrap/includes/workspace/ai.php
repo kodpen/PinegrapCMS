@@ -4617,6 +4617,7 @@ function ws_ai_propose_change($row, &$state, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_card_warning.php');
 
     // The rest of what was asked for together: a step of one chain, or a
     // task on a card of its own (ai_chain.php).
@@ -4637,7 +4638,8 @@ function ws_ai_propose_change($row, &$state, $args)
             . ws_ai_cover_told($type, $checked['ok'] ? $checked['rows'] : array())
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : ''),
-    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
+    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']))
+        + ws_change_card_warns_answer($row, ($checked['ok'] && !$waits) ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**

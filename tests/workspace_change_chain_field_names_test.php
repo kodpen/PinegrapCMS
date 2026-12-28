@@ -34,7 +34,7 @@ function api_fail_validation($text, $field = null) { $stop = new refused_at_the_
 function refused($door) { try { $door(); } catch (refused_at_the_door $stop) { return array($stop->getMessage(), $stop->field); } return array('', ''); }
 function ws_off_sale_told($rows, $viewer) { return array(); }
 function ws_off_sale_proposed_text($rows, $viewer) { return ''; }
-function ws_ai_viewer($id) { return array('id' => (int) $id, 'role' => 0); }
+function ws_ai_viewer($id) { return empty($GLOBALS['no_viewer']) ? array('id' => (int) $id, 'role' => 0) : null; }
 function ws_change_item_show($type, $item, $most, $id) { return ws_change_show($type, $item['name'], is_array($item['to']) ? implode(', ', $item['to']) : $item['to'], $most); }
 $first = array('type' => 'order', 'action' => 'update', 'id' => 7, 'fields' => array('title' => 'B'));
 $named = array($first, array('type' => 'product', 'action' => 'update', 'id' => 20, 'fields' => array('product_name' => 'New shirt')));
@@ -50,6 +50,8 @@ function pg_test_chain_names_tool($scene)
 function ws_ai_propose_refusal($row, $state, $type, $action, $id, $field, $value) { $GLOBALS['asked'][] = $field; return ''; }
 function ws_change_measures_unsaid($kind, $fields) { return ''; }
 function ws_ai_answer_place($row) { return array('alone' => true); }
+// The warnings of the cards have their own test (workspace_change_card_warning_test.php).
+$GLOBALS['no_viewer'] = true;
 take('ai', array('ws_ai_changes_count', 'ws_ai_change_out'));
 take('ai_standing', array('ws_ai_standing_id'));
 take('ai_change_kinds', array('ws_ai_change_kinds_gate'));
