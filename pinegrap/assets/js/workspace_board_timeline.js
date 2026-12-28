@@ -914,12 +914,14 @@
         }
 
         // The mark drawn at next, the dashed outline at its old place and
-        // the pill under it.
+        // the pill under it. The board waits while the dates are in hand: a
+        // new drawing would take the bar from under the pointer or the keys.
         function show(mode, next) {
             var box = boxOf(next);
             var text = pillText(ctx, item, mode, next);
 
             if (!ghost) {
+                ctx.still(item);
                 ghost = k.el('span', 'ws-btl-ghost' + (row.span.one ? ' is-one' : ''));
                 ghost.style.left = mark.box.left + 'px';
                 ghost.style.width = mark.box.width + 'px';
@@ -961,11 +963,17 @@
             }
         }
 
+        // Let go without a save.
+        function leave() {
+            putBack();
+            ctx.still(null);
+        }
+
         function save(mode, next) {
             var request = moveRequest(item, row.span, mode, next);
 
             if (!request) {
-                putBack();
+                leave();
                 return;
             }
 
@@ -976,6 +984,7 @@
                 ctx.state.focusId = 0;
                 putBack();
             });
+            ctx.still(null);
         }
 
         function onKeyEsc(event) {
@@ -1007,7 +1016,7 @@
             }
 
             if (!event || (event.type === 'pointercancel')) {
-                putBack();
+                leave();
                 return;
             }
 
@@ -1091,7 +1100,7 @@
                 event.preventDefault();
                 window.clearTimeout(timer);
                 keyed = null;
-                putBack();
+                leave();
                 return;
             }
 

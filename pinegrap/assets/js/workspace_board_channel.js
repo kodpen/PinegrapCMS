@@ -1006,6 +1006,15 @@
                         released(self);
                     }
                 },
+                // The dates of a bar held (item) or let go (null): what is
+                // read meanwhile waits.
+                still: function (item) {
+                    self.drag = item ? { item: item } : null;
+
+                    if (!item) {
+                        released(self);
+                    }
+                },
                 near: function (x, y) {
                     if (self.edge) {
                         self.edge.move(x, y);

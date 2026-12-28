@@ -346,7 +346,7 @@ function workspace_board_timeline_fake_dom()
 		. "window.setTimeout = function () { return 0; }; window.clearTimeout = function () {};\n"
 		. "var k = { el: function (tag, cls, text) { return new El(tag, cls, text); }, icon: function (name) { return new El('i', 'bi ' + name); } };\n"
 		. "var fmt = { format: function (d) { return d.toISOString().slice(0, 10); } };\n"
-		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {} };";
+		. "var ctx = { k: k, t: function (key, a) { return key + (a === undefined ? '' : ':' + a); }, fmt: { short: fmt }, byId: {}, state: T.freshState(), live: new El('div'), open: function () {}, still: function () {} };";
 }
 
 function test_workspace_board_timeline_move_waits_for_its_save()
