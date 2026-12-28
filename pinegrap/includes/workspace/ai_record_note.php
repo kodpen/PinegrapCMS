@@ -138,7 +138,8 @@ function ws_ai_record_order_told($present, $told = null)
  * A record's fields as the text of a job's turn holds them, one a line: the
  * amounts written with their currency, an order's number first and its
  * amounts last. The minor units beside an amount are left out: a turn's text
- * holds what the record's screen shows.
+ * holds what the record's screen shows. An invoice whose order waits for its
+ * payment says so last, for a turn that changes no other record.
  *
  * @param string $type    the kind asked for, or its tag
  * @param array  $present ws_ai_record_present()
@@ -151,5 +152,13 @@ function ws_ai_record_text($type, $present)
     $order = ws_ai_record_order_told($present, $told);
     $number = $order ? array('order_number' => $order['order_number'] ?? 'none, it is a cart') : array();
 
-    return ws_assist_fields_text($number + ($told['fields'] ?? array()) + array_filter($order['amounts'] ?? array(), 'is_string'));
+    $waiting = array();
+
+    if (isset($present['order_waiting'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $named = is_string($present['order_waiting']);
+        $waiting = array('order_waiting' => $named ? $present['order_waiting'] : 'true', 'order_waiting_note' => ws_erp_payment_waiting_note($named, 'turn'));
+    }
+
+    return ws_assist_fields_text($number + ($told['fields'] ?? array()) + array_filter($order['amounts'] ?? array(), 'is_string') + $waiting);
 }

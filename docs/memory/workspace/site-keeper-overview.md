@@ -19,15 +19,17 @@ description: Start file of the site-keeper-* cluster: an assistant that keeps th
 
 ## Which file holds what?
 - The record, its states and who may change it, the row in Site Settings › Assistants and agents: `site-keeper-row.md`.
+- What it writes down for its next run: `site-keeper-notebook.md`; how that is kept clean, and the lesson from an Undo: `site-keeper-upkeep.md`.
 - Who acts in its runs, and whom a failure is told to: `site-keeper-actor.md`.
 - What a plan holds, its check, the cut to a person's rights, the estimate: `site-keeper-plan.md`.
 - How the assistant is asked for the plan, and what a changed plan asks again: `site-keeper-plan-question.md`.
 - Propose, Allow, taking away, the history, the trial week: `site-keeper-permission-kept.md`.
 - The permission in a job: reads, changes, tools, MCP servers, who decides on a proposal: `site-keeper-gate.md`.
-- The duties as flows, their wakes and the report channel: `site-keeper-duties.md`.
+- What a run applies by itself, the guard before the write, the name on what it writes: `site-keeper-alone.md`; its open proposals: `site-keeper-waiting.md`.
+- The duties as flows and the report channel: `site-keeper-duties.md`; their wakes, and the alert of a silent keeper: `site-keeper-wakes.md`.
 - What it may spend, what cuts a run, what pauses a duty: `site-keeper-allowance.md`.
 - The mail at once: `site-keeper-report.md`; the summary by mail: `site-keeper-summary.md`.
-- The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`.
+- The ready duty "Daily digest" and whose the day's digest is: `keeper-digest-duty.md`; the ready duty "Watch security": `keeper-security-duty.md`.
 - What a run is given and reads: `site-keeper-reads.md`; its ceilings of records and calls, what a cut run counts as: `site-keeper-ceilings.md`.
 - What a run may claim, and what is refused: `site-keeper-checks.md`.
 - What was tried of the box "Complete with an assistant" with nobody signed in: `site-keeper-proofs.md`.

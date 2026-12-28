@@ -14152,6 +14152,7 @@
             // The drawer form parts in look A (formParts).
             form: formParts,
             openTask: function (taskId) { taskDrawer.open(taskId, null, taskDrawer.onSaved); },
+            flowOpened: flowOpened,
             // The task drawer and the plan item form, each calling done()
             // after a save, for a screen that draws them again (My calendar).
             taskDrawer: function (taskId, defaults, done) { taskDrawer.open(taskId, defaults || null, done); },

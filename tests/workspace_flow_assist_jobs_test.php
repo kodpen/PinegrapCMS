@@ -122,7 +122,8 @@ function test_workspace_flow_assist_jobs_gate_refusal()
 
 	pg_assert_same(4, substr_count($run, 'ws_assist_gate($job'), 'read, search, propose and ask each pass the gate');
 	pg_assert_contains("ws_assist_log((int) \$job['id'], 'refused'", $run);
-	pg_assert_contains('Outside the job\\\'s permission', $run);
+	pg_assert_contains("ws_assist_refused_told(\$job, \$name, \$action, \$type, \$id)", $run);
+	pg_assert_contains('Outside the job\\\'s permission', workspace_flow_assist_jobs_test_source('ws_assist_refused_told'));
 
 	$play = workspace_flow_assist_jobs_test_play(array(array('refused', 'order', 4), array('read', 'page', 9)));
 	pg_assert_same('nothing', $play['outcome'], 'a refusal is no failure');
@@ -157,7 +158,7 @@ function test_workspace_flow_assist_jobs_tools()
 	pg_assert_contains('ws_ai_request_turns($row, $state)', workspace_flow_assist_jobs_test_source('ws_ai_step'));
 	pg_assert_contains('ws_assist_turns($row)', workspace_flow_assist_jobs_test_source('ws_ai_request_turns'));
 	pg_assert_contains('WS_ASSIST_STEPS_SINGLE', workspace_flow_assist_jobs_test_source('ws_assist_turns'));
-	pg_assert_contains('ws_assist_deliver($row, $text, $checked[\'rows\'], $channel, $pages)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'), 'a job posts no answer: its card shows the proposals');
+	pg_assert_contains('ws_assist_deliver($row, $text, array_merge($checked[\'rows\'], ws_ai_flow_rows($proposals)), $channel, $pages)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'), 'a job posts no answer: its card shows the proposals');
 	pg_assert_contains('ws_assist_answered($row, $text)', workspace_flow_assist_jobs_test_source('ws_assist_deliver'));
 	pg_assert_contains('ws_assist_changes_input($changes, $row)', workspace_flow_assist_jobs_test_source('ws_ai_deliver'));
 	pg_assert_contains('ws_assist_request_failed($row, $reason)', workspace_flow_assist_jobs_test_source('ws_ai_finish_fail'));

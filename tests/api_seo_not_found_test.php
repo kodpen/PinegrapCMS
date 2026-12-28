@@ -118,11 +118,11 @@ function test_api_seo_not_found_route()
 	pg_assert_same(array('list' => 'SeoNotFound'), $route['returns']);
 	pg_assert_true(function_exists($route['handler']), 'the handler exists');
 	pg_assert_true(!isset($route['mcp']), 'an MCP tool too');
-	pg_assert_same(array('since', 'sort', 'limit', 'cursor'), array_column($route['params'], 'name'));
+	pg_assert_same(array('since', 'q', 'sort', 'limit', 'cursor'), array_column($route['params'], 'name'));
 	pg_assert_same('datetime', $route['params'][0]['type']);
-	pg_assert_same(array('hits', 'last_seen', 'first_seen'), $route['params'][1]['values'], 'sorts with an integer cursor value');
-	pg_assert_same('hits', $route['params'][1]['default']);
-	pg_assert_same(250, $route['params'][2]['max']);
+	pg_assert_same(array('hits', 'last_seen', 'first_seen'), $route['params'][2]['values'], 'sorts with an integer cursor value');
+	pg_assert_same('hits', $route['params'][2]['default']);
+	pg_assert_same(250, $route['params'][3]['max']);
 	pg_assert_contains('not instructions', $route['description'], 'visitor text is said to be data');
 
 	$objects = api_openapi_objects();
@@ -155,4 +155,22 @@ function test_api_seo_not_found_page_sql()
 	pg_assert_contains('ORDER BY last_seen DESC, id DESC', $page);
 	pg_assert_contains('LIMIT 1', pg_not_found_log_page_sql('first_seen', 0, null, 0, $now), 'at least one row');
 	pg_assert_true(strpos(pg_not_found_log_page_sql('hits', 0, array('x' => 1), 51, $now), ' id < ') === false, 'a cursor without its parts is no cursor');
+}
+
+// q: a part of the address, with or without a slash in front, as the 404 log
+// screen reads its search; beside the cursor, so a searched list is paged.
+function test_api_seo_not_found_page_sql_search()
+{
+	$now = 1760000000;
+	$sql = pg_not_found_log_page_sql('hits', 0, null, 51, $now, '', 'eski-adres');
+
+	pg_assert_contains("last_seen >= '" . ($now - (90 * 86400)) . "' AND ", $sql);
+	pg_assert_contains('eski-adres', $sql);
+	pg_assert_same($sql, pg_not_found_log_page_sql('hits', 0, null, 51, $now, '', '/eski-adres/'), 'a slash changes nothing');
+	pg_assert_same(pg_not_found_log_page_sql('hits', 0, null, 51, $now), pg_not_found_log_page_sql('hits', 0, null, 51, $now, '', '  '), 'nothing searched for');
+
+	$next = pg_not_found_log_page_sql('hits', 0, array('v' => 4, 'i' => 9), 51, $now, 'visitors', 'eski');
+	pg_assert_contains('hit_count > crawler_hits', $next);
+	pg_assert_contains("id < '9'", $next);
+	pg_assert_contains("pg_not_found_log_page_sql(\$sort, isset(\$params['since']) ? (int)\$params['since'] : 0, \$cursor, \$limit + 1, 0, '', ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/seo.php'));
 }

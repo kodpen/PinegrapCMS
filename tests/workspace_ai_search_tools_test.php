@@ -429,6 +429,48 @@ function test_workspace_ai_search_tools_dated_sql()
 	pg_assert_false(strpos($plan, 'starts_at <') !== false, 'open at the end');
 }
 
+// A repeating calendar event is read apart: those that can reach the range,
+// however long ago they began.
+function test_workspace_ai_search_tools_repeating_events()
+{
+	$filter = array('from' => '2027-01-04', 'to' => '2027-01-10');
+	$repeating = "(recurrence = 1 AND recurrence_number > 0 AND recurrence_type <> '')";
+	$sql = ws_search_ai_repeating_sql('yoga', $filter, 1000);
+
+	pg_assert_contains('AND ' . $repeating, $sql);
+	pg_assert_contains("start_time < '2027-01-11 00:00:00'", $sql, 'begun before the range ends');
+	pg_assert_contains(">= '2027-01-04 00:00:00'", $sql, 'its latest possible end');
+	pg_assert_contains("name LIKE '%yoga%'", $sql);
+	pg_assert_contains('LIMIT 1000', $sql);
+	pg_assert_contains('NOT ' . $repeating, ws_search_ai_dated_sql('calendar_event', '', $filter, 30), 'not read twice');
+	pg_assert_false(strpos(ws_search_ai_repeating_sql('', array('from' => '', 'to' => '2027-01-10'), 1000), 'DATE_ADD') !== false, 'open at the start');
+}
+
+// They stand together by their date on the range, each once.
+function test_workspace_ai_search_tools_events_placed()
+{
+	$event = function ($id, $start, $with = array()) {
+		$row = $with + array('id' => $id, 'start_time' => $start, 'end_time' => substr($start, 0, 10) . ' 23:00:00', 'all_day' => 0,
+			'recurrence' => 1, 'recurrence_number' => 60, 'recurrence_type' => 'week', 'recurrence_month_type' => 'day_of_the_month');
+
+		foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+			$row += array('recurrence_day_' . $day => 1);
+		}
+
+		return $row;
+	};
+	$single = array(array('id' => 3, 'start_time' => '2027-01-05 09:00:00'), array('id' => 8, 'start_time' => '2027-01-09 09:00:00'));
+	$weekly = $event(5, '2026-11-02 14:00:00');
+	$daily = $event(7, '2027-01-01 08:00:00', array('recurrence_type' => 'day', 'recurrence_number' => 30));
+	$removed = $event(9, '2026-11-03 10:00:00');
+	$placed = ws_search_ai_events_placed($single, array($weekly, $daily, $removed), array(9 => array(9)), ws_search_ai_range_times('2027-01-04', '2027-01-10'));
+
+	pg_assert_same(array(7, 5, 3, 8), $placed['ids'], 'by the day and the hour on the range');
+	pg_assert_same(array(5, 7), array_keys($placed['on_range']), 'an event of one date says nothing more');
+	pg_assert_contains('on 2027-01-04.', $placed['on_range'][5]);
+	pg_assert_contains("\$item['on_range']", workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_records_seen'));
+}
+
 // The records found are resolved for the asker; a task in a channel only
 // where whoever answers may be asked.
 function test_workspace_ai_search_tools_records_reach()

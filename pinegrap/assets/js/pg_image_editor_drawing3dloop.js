@@ -10,15 +10,21 @@
  * move the movement chosen for a thing by its id ('' for none), of the
  * drawing the loop is made of, want the loop still to come (its id; until
  * the site has answered a word of this page's own), made the finished one
- * { id, clear, seconds, width, height, fileId, name, url }.
+ * { id, clear, film, seconds, width, height, fileId, name, url }.
  *
- * With a ground the loop is a video layer (loop3d: the drawing's layer)
- * right over the drawing and under its words: locked, so that a press
- * reaches the drawing, always in the drawing's box and with its animation.
- * It is made from the field alone (drawing3dLoopSync()): it goes when the
- * drawing goes or is drawn anew and is back with an undo. The drawing under
- * it is the still. Without a ground, which a video layer cannot show, the
- * canvas keeps the still and a save lays the loop beside it as a file.
+ * The loop is a video layer (loop3d: the drawing's layer) right over the
+ * drawing and under its words: locked, so that a press reaches the drawing,
+ * always in the drawing's box and with its animation. It is made from the
+ * field alone (drawing3dLoopSync()): it goes when the drawing goes or is
+ * drawn anew and is back with an undo. The drawing under it is the still.
+ *
+ * Without a ground the loop is an animated WebP, a picture clip (picture:
+ * true). A save lays it beside the canvas as a file; until then its layer's
+ * address is loop3d:<id>, whose bytes the site is asked for (action
+ * drawing3d_loop_file). The drawing would show through it, so it is not
+ * drawn while the film shows (drawing3dFilmOver()), and the film casts its
+ * shadow. film marks the ones made for the canvas: one made before there
+ * was such a layer stays the file it is.
  *
  * A loop takes minutes, so the site is asked how far it is (actions
  * drawing3d_loop, _read, _stop and _place, includes/fn/drawing_3d_loop.php).
@@ -43,6 +49,8 @@
 
     var MOVES = ['float', 'spin', 'sway', 'swing', 'pulse', 'hop'];
     var LEAST = 2, MOST = 8, OWN = 4;
+    // Before a loop's id: the address of one that is no file yet.
+    var SITE = 'loop3d:';
 
     // What a drawing may carry and still be shown moving: a video layer
     // cannot be cropped, mirrored or filtered as a picture is; its shadow is
@@ -106,7 +114,7 @@
         return Math.max(LEAST, Math.min(MOST, n));
     }
 
-    // Without a ground: the loop is a file, no layer.
+    // Without a ground: the loop is an animated picture, kept as a file too.
     function drawing3dLoopClear(field) {
         var stage = sceneOf(field).stage;
 
@@ -127,6 +135,11 @@
     // The open page's layers and each closed one's, with their timeline.
     function pages(doc) {
         return [doc].concat((Array.isArray(doc.scenes) ? doc.scenes : []).filter(function (s) { return s && Array.isArray(s.layers); }));
+    }
+
+    // The address a finished loop's layer plays from, '' for no layer.
+    function filmSource(made) {
+        return made.clear ? (made.film ? (made.url || (SITE + made.id)) : '') : (made.url || '');
     }
 
     // The order of layers and what their loops hold.
@@ -153,7 +166,7 @@
             }
         });
         layers.forEach(function (l) {
-            var made, length, box, own, need;
+            var made, length, box, own, need, src;
 
             if (l.loop3d) {
                 return;
@@ -162,7 +175,9 @@
             out.push(l);
             made = M.drawing3dOn(l) ? loopOf(l).made : null;
 
-            if (!made || made.clear || !made.url || !drawing3dLoopStands(l) || !drawing3dLoopPlain(l)) {
+            src = made ? filmSource(made) : '';
+
+            if (!src || !drawing3dLoopStands(l) || !drawing3dLoopPlain(l)) {
                 return;
             }
 
@@ -196,13 +211,18 @@
 
             box = (Math.abs(made.width / made.height / (l.w / l.h) - 1) < 0.02) ? l : M.clipFit(made.width, made.height, l);
             own.forEach(function (v) {
-                if (v.src !== made.url) {
-                    Object.assign(v, { src: made.url, fileId: made.fileId, name: made.name, length: length, width: made.width, height: made.height, from: 0, to: length });
+                if (v.src !== src) {
+                    Object.assign(v, { src: src, fileId: made.fileId || 0, name: made.name || '', length: length, width: made.width, height: made.height, from: 0, to: length });
+                    delete v.picture;
+
+                    if (made.clear) {
+                        v.picture = true;
+                    }
                 }
 
                 Object.assign(v, { x: box.x, y: box.y, w: box.w, h: box.h, rot: l.rot || 0 });
-                ['anim', 'grp', 'gfx', 'att'].forEach(function (k) {
-                    if (l[k]) {
+                ['anim', 'grp', 'gfx', 'att', 'shadow'].forEach(function (k) {
+                    if (l[k] && ((k !== 'shadow') || made.clear)) {
                         v[k] = M.clone(l[k]);
                     } else {
                         delete v[k];
@@ -219,6 +239,14 @@
         page.layers = out;
 
         return true;
+    }
+
+    // The loop without a ground shown over drawing l at time (ms), null for
+    // none: at rest, over a hidden drawing and where its layer is hidden.
+    function drawing3dFilmOver(layers, l, time) {
+        return (layers || []).filter(function (v) {
+            return v && v.picture && (v.loop3d === l.id) && !v.hidden && (M.clipShowAt(layers, v, time).at !== null);
+        })[0] || null;
     }
 
     // What became of the loops awaited, into every page of doc. ended: what
@@ -256,7 +284,8 @@
 
     Object.assign(M, {
         drawing3dMoves: drawing3dMoves, drawing3dLoopScene: drawing3dLoopScene, drawing3dLoopSeconds: drawing3dLoopSeconds, drawing3dLoopClear: drawing3dLoopClear,
-        drawing3dLoopPlain: drawing3dLoopPlain, drawing3dLoopStands: drawing3dLoopStands, drawing3dLoopSync: drawing3dLoopSync, drawing3dLoopTake: drawing3dLoopTake
+        drawing3dLoopPlain: drawing3dLoopPlain, drawing3dLoopStands: drawing3dLoopStands, drawing3dLoopSync: drawing3dLoopSync, drawing3dLoopTake: drawing3dLoopTake,
+        drawing3dFilmOver: drawing3dFilmOver
     });
 
     // After every change: the model's attachment, the last to touch the
@@ -302,7 +331,7 @@
             }
 
             if (made && !(self.selected().length === 1 && M.drawing3dOn(self.selected()[0]) && (self.selected()[0].drawing3d.id === job.of))) {
-                self.showMessage(t(made.clear ? 'drawing3dLoopSave' : 'drawing3dLoopReady'));
+                self.showMessage(t(!made.clear ? 'drawing3dLoopReady' : (drawing3dLoopPlain(X.find(self.doc, l.id) || l) ? 'drawing3dLoopLies' : 'drawing3dLoopSave')));
             }
 
             self.drawing3dShow();
@@ -352,7 +381,7 @@
             if (d.state !== 'done') {
                 end(d);
             } else if (d.loop.clear) {
-                end(d, { id: d.id, clear: true, seconds: d.loop.seconds, width: d.loop.width, height: d.loop.height });
+                end(d, { id: d.id, clear: true, film: true, seconds: d.loop.seconds, width: d.loop.width, height: d.loop.height });
             } else {
                 place(self, d).then(function (made) { end(d, made); }, function (e) { end({ state: 'failed', message: e.message || t('drawing3dFailed') }); });
             }
@@ -449,16 +478,125 @@
                 }
 
                 if (loops[made.id]) {
+                    // The film on the canvas goes on from the bytes it has.
+                    if (this.clipSources && this.clipSources[SITE + made.id] && !this.clipFailed[SITE + made.id]) {
+                        this.clipSources[loops[made.id].url] = this.clipSources[SITE + made.id];
+                        this.clipStills[loops[made.id].url] = this.clipStills[SITE + made.id];
+                    }
+
                     Object.assign(made, { fileId: loops[made.id].id, name: loops[made.id].name, url: loops[made.id].url });
                 } else {
                     delete loop.made;
                     delete loop.of;
                     st.told[l.drawing3d.id] = t('drawing3dLoopLost');
                 }
-            });
+            }, this);
+            pages(this.doc).forEach(function (page) { drawing3dLoopSync(page, null); });
+            this.layersDirty = true;
         }
 
         return sent.apply(this, arguments);
+    };
+
+    // ---- a loop without a ground on the stage and in a frame ----
+
+    // The bytes of one that is no file yet.
+    var clipSource = Editor.prototype.clipSource;
+
+    Editor.prototype.clipSource = function (src) {
+        var id = (String(src).indexOf(SITE) === 0) ? String(src).slice(SITE.length) : '', entry;
+
+        if (!id || this.clipSources[src]) {
+            return clipSource.apply(this, arguments);
+        }
+
+        entry = this.clipSources[src] = X.post({ action: 'drawing3d_loop_file', id: id }).then(function (r) {
+            if (!r.ok || !/^image\//.test(r.headers.get('Content-Type') || '')) {
+                throw new Error('video-broken');
+            }
+
+            return r.arrayBuffer();
+        }).then(function (bytes) {
+            return X.video.open(bytes);
+        });
+        this.clipOpened(src, entry);
+
+        return entry;
+    };
+
+    // The film casts the drawing's shadow while it stands in its place.
+    var layerShadow = Editor.prototype.layerShadow;
+
+    Editor.prototype.layerShadow = function (l) {
+        return (l && l.loop3d && l.picture && !this.svgFileId) ? M.shadowNorm(l.shadow) : layerShadow.apply(this, arguments);
+    };
+
+    // The stage's nodes of the drawings under such a loop. A closed scene's
+    // thumbnail and a saved SVG, which nothing plays, show the still alone.
+    var layerNode = Editor.prototype.layerNode;
+
+    Editor.prototype.layerNode = function (l, layers) {
+        var own = !layers || (layers === this.doc.layers), n;
+
+        if (l.loop3d && l.picture && (!own || this.svgWriting)) {
+            return null;
+        }
+
+        n = layerNode.apply(this, arguments);
+
+        if (n && own && this.d3loop && M.drawing3dOn(l) && this.doc.layers.some(function (v) { return v.picture && (v.loop3d === l.id); })) {
+            this.d3loop.stills.push({ node: n, layer: l });
+        }
+
+        return n;
+    };
+
+    // The still goes once its film has a picture to show and is back at
+    // rest, or where the film cannot be read.
+    Editor.prototype.drawing3dStills = function () {
+        var self = this, st = this.d3loop, time;
+
+        if (!st || !st.stills.length) {
+            return;
+        }
+
+        st.stills = st.stills.filter(function (s) { return s.node.isConnected; });
+        time = (this.time === null) ? null : this.motionNow();
+        st.stills.forEach(function (s) {
+            var film = drawing3dFilmOver(self.doc.layers, s.layer, time), state = film ? self.clipStates[film.id] : null;
+
+            s.node.style.visibility = (state && (state.shown !== null)) ? 'hidden' : '';
+        });
+    };
+
+    ['clipsUpdate', 'clipShow'].forEach(function (name) {
+        var own = Editor.prototype[name];
+
+        Editor.prototype[name] = function () {
+            var out = own.apply(this, arguments);
+
+            this.drawing3dStills();
+
+            return out;
+        };
+    });
+
+    // After the layers and the play bar are drawn.
+    Editor.views.push(function () { this.drawing3dStills(); });
+
+    // The timeline's docks keep the clips' own update: at each step of the
+    // playhead this one, after it. A step may draw no new frame at all.
+    Editor.motionDocks.push({ key: function () { return ''; }, node: function () { return null; }, update: Editor.prototype.drawing3dStills, note: function () { return null; } });
+
+    // In a frame of a video: not drawn under the film's picture of then.
+    var paint = Editor.layerTypes.image.paint;
+
+    Editor.layerTypes.image.paint = function (g, l) {
+        var frames = this.clipFrames, film = (frames && l.drawing3d) ? drawing3dFilmOver(this.doc.layers, l, this.frameTime) : null;
+
+        if (!film || !frames[film.id]) {
+            paint.apply(this, arguments);
+        }
     };
 
     // ---- by hand ----
@@ -568,6 +706,7 @@
         var stands = drawing3dLoopStands(l), job = (stands && loop.want) ? st.jobs[loop.want] : null, runs = !!job && (job.state === 'running');
         var last = Object.keys(st.jobs).map(function (k) { return st.jobs[k]; }).filter(function (j) { return j.of === field.id; }).pop();
         var out = [], rows = [], why = kept(this, l, moves), made = stands ? loop.made : null;
+        var film = made ? this.doc.layers.filter(function (v) { return v.loop3d === l.id; })[0] : null;
 
         out.push(X.part(null, [el('button', { type: 'button', class: 'pgie-fold pgie-d3move', 'aria-expanded': st.open ? 'true' : 'false', onclick: function () {
             st.open = !st.open;
@@ -593,7 +732,15 @@
             st.line.pgieJob = job;
             rows.push(el('p', { class: 'pgie-d3state' }, [el('span', { class: 'pgie-followspin', 'aria-hidden': 'true' }), st.line]), note(t('drawing3dLoopTab')));
         } else if (made) {
-            rows.push(el('p', { class: 'pgie-d3state', role: 'status' }, [el('span', { text: !made.clear ? t('drawing3dLoopReady') : (made.fileId ? t('drawing3dLoopFile').replace('{name}', function () { return made.name; }) : t('drawing3dLoopSave')) })]));
+            rows.push(el('p', { class: 'pgie-d3state', role: 'status' }, [el('span', { text: t((!made.clear || (film && made.fileId)) ? 'drawing3dLoopReady' : (film ? 'drawing3dLoopLies' : (made.fileId ? 'drawing3dLoopFile' : 'drawing3dLoopSave'))).replace('{name}', function () { return made.name; }) })]));
+
+            if (film && made.clear && made.fileId) {
+                rows.push(note(t('drawing3dLoopFile').replace('{name}', function () { return made.name; })));
+            }
+
+            if (film && this.clipStill && this.clipStill(film)) {
+                rows.push(el('p', { class: 'pgie-note pgie-warn', text: t('clipPictureStillNote') }));
+            }
         } else if (loop.made) {
             rows.push(note(t('drawing3dLoopOld')));
         }
@@ -649,7 +796,8 @@
     Editor.inits.push(function () {
         // jobs: the loops asked for, by what a drawing awaits; ended: what
         // became of them (drawing3dLoopTake()); told: what a save could not
-        // lay beside the canvas, by drawing; line: the state shown.
-        this.d3loop = { jobs: {}, ended: {}, told: {}, open: false, count: 0, line: null };
+        // lay beside the canvas, by drawing; line: the state shown; stills: the
+        // nodes of the drawings under a loop without a ground.
+        this.d3loop = { jobs: {}, ended: {}, told: {}, open: false, count: 0, line: null, stills: [] };
     });
 }(window.PgImageEditor.parts));

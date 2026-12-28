@@ -118,13 +118,15 @@ function ws_assist_log_lines($text) { return array_values(array_filter(array_map
 function db_values($sql) { return $GLOBALS['pdo']->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function pg_config_text($name) { return $GLOBALS['settings'] ?? ''; }
 function ws_ai_seen_record(&$state, $type, $id) { $state['seen'][] = $type . ':' . $id; }
+function ws_assist_job($id) { return db_item('SELECT * FROM ws_assist_jobs WHERE id = ' . (int) $id); }
+function ws_assist_area_rows() { return array(); }
 function ws_change_types() { return array('comment' => array('tag' => ''), 'order' => array('tag' => 'order')); }
 function ws_assist_config_change($id, $change) { $config = json_encode($change(json_decode(db_value("SELECT config FROM ws_assist_jobs WHERE id = " . $id), true))); $GLOBALS['pdo']->prepare("UPDATE ws_assist_jobs SET config = ? WHERE id = ?")->execute(array($config, $id)); return true; }
 function ws_ai_tool_run($row, &$state, $name, $args) { $GLOBALS['asked'][] = array($name, $args, !empty($state['keeper_in'])); $answer = $GLOBALS['answer']; return $answer($name, $args); }
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY, living INTEGER NULL, state TEXT, assistant TEXT, permission TEXT NULL, share INTEGER, report TEXT, allowed_by INTEGER, allowed_at INTEGER, created_by INTEGER, created_at INTEGER, updated_by INTEGER, updated_at INTEGER, ended_at INTEGER)");
 function pg_schema_has($table) { return true; }
 function api_load_owner($id) { return ($id === 5) ? array('id' => 5) : null; }
-function lang($text) { return $text; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function ws_viewer_rights($viewer, $user) { return $viewer + array('ecommerce' => true, 'contacts' => true, 'forms' => true, 'calendars' => true, 'emails' => true, 'erp' => false, 'erp_cash' => false); }
 function ws_channel($id) { return array('id' => $id, 'kind' => 'public', 'archived_at' => 0); }
 function ws_channel_share_guests($id, $fresh) { return array(); }

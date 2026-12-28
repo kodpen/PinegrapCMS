@@ -126,7 +126,7 @@ function ws_assist_area_rows()
         ), true),
         'review_dates' => $area(array('review_date' => array('update'), 'record_review_date' => array('update')), true),
         'workspace'    => $area(array(
-            'task'           => array('update'),
+            'task'           => array('update', 'create'),
             'task_note'      => array('create'),
             'task_file'      => array('create'),
             'note'           => array('create'),
@@ -154,7 +154,7 @@ function ws_assist_areas()
         'comments'     => array(lang('Comments'), lang('answer, publish, hide')),
         'redirects'    => array(lang('Redirects'), ''),
         'files'        => array(lang('Files'), ''),
-        'makes'        => array(lang('Pictures and designs'), lang('kept in the box\'s folder')),
+        'makes'        => array(lang('Pictures and designs'), lang('and documents, kept in the box\'s folder')),
         'products'     => array(lang('Products and stock'), ''),
         'review_dates' => array(lang('Review dates'), ''),
         'workspace'    => array(lang('Workspace'), lang('task, note, calendar event')),

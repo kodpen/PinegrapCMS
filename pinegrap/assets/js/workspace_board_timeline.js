@@ -122,9 +122,9 @@
         };
     }
 
-    // The board's columns as groups of dated rows, by start day then due
-    // day; a column without a dated task is left out. The tasks without a
-    // date come back apart, in the columns' order.
+    // The board's columns as groups of dated rows, in the order the Board
+    // keeps in that column; a column without a dated task is left out. The
+    // tasks without a date come back apart, in the columns' order.
     function rows(columns) {
         var groups = [];
         var undated = [];
@@ -140,10 +140,6 @@
                 } else {
                     undated.push({ item: item, column: column });
                 }
-            });
-
-            dated.sort(function (a, b) {
-                return (a.span.start - b.span.start) || (a.span.end - b.span.end) || (a.item.id - b.item.id);
             });
 
             if (dated.length) {
@@ -278,6 +274,87 @@
         }
 
         return { mode: shift ? 'end' : (alt ? 'start' : 'bar'), delta: delta };
+    }
+
+    // What a drag of dx, dy px does, told by its first pixels: 'row' takes
+    // the row up or down, 'days' moves the dates; '' while it is still a
+    // press. grip: an end held, which moves sideways only; rows: whether the
+    // row may be moved.
+    function dragWay(dx, dy, grip, rows) {
+        if (rows && !grip && (Math.abs(dy) >= 4) && (Math.abs(dy) > Math.abs(dx))) {
+            return 'row';
+        }
+
+        return (Math.abs(dx) >= 4) ? 'days' : '';
+    }
+
+    // Where a row held at y stands among the rows drawn: the group and the
+    // place in it (0 first), the held row counted. groups: {top, count,
+    // folded}, top of the first row; a folded group takes nothing. The upper
+    // half of a group's head ends the group above it.
+    function rowSpot(groups, y) {
+        var spot = null;
+
+        groups.forEach(function (group, index) {
+            if (!group.folded && (!spot || (y >= group.top - GROUP / 2))) {
+                spot = { group: index, index: Math.max(0, Math.min(group.count, Math.round((y - group.top) / ROW))) };
+            }
+        });
+
+        return spot;
+    }
+
+    // A spot's place without the row itself, which stands in the group own
+    // at index.
+    function spotPlace(spot, own, index) {
+        return ((spot.group === own) && (spot.index > index)) ? spot.index - 1 : spot.index;
+    }
+
+    // The spot one place up or down, null at either end: past a group's last
+    // place the first one of the next group that is not folded.
+    function nextSpot(groups, own, index, spot, step) {
+        var group = spot.group;
+        var place = spotPlace(spot, own, index) + step;
+        var last = function () { return groups[group].count - ((group === own) ? 1 : 0); };
+
+        if ((place < 0) || (place > last())) {
+            do {
+                group += step;
+            } while (groups[group] && groups[group].folded);
+
+            if (!groups[group]) {
+                return null;
+            }
+
+            place = (step > 0) ? 0 : last();
+        }
+
+        return { group: group, index: ((group === own) && (place > index)) ? place + 1 : place };
+    }
+
+    // The cards a row dropped at a place among a group's rows lands between,
+    // as the column knows them, tasks without a date too: directly under the
+    // row above it, else directly over the row below it. null where it
+    // stands already. items: the column's; ids: its rows; index: the place
+    // without the row itself.
+    function dropBetween(items, ids, id, index) {
+        var rest = items.map(function (item) { return item.id; }).filter(function (other) { return other !== id; });
+        var shown = ids.filter(function (other) { return other !== id; });
+        var at;
+
+        if (ids.indexOf(id) === index) {
+            return null;
+        }
+
+        if (index > 0) {
+            at = rest.indexOf(shown[index - 1]);
+
+            return { after: rest[at], before: rest[at + 1] || 0 };
+        }
+
+        at = rest.indexOf(shown[0]);
+
+        return { after: rest[at - 1] || 0, before: rest[at] || 0 };
     }
 
     // Who may move a task's mark: who may change the task.
@@ -438,6 +515,10 @@
         var marks = {};
         var y = 0;
 
+        // Where each group's rows stand, for a row moved up or down.
+        ctx.groups = [];
+        ctx.frame = frame;
+        ctx.body = body;
         canvas.style.width = Math.round(days.days * w) + 'px';
         left.appendChild(navs(ctx, right, w, origin));
         canvas.appendChild(scaleHead(ctx, origin, days.days, w));
@@ -459,6 +540,7 @@
             left.appendChild(head);
             body.appendChild(k.el('div', 'ws-btl-lane ws-btl-lane-group'));
             y += GROUP;
+            ctx.groups.push({ column: group.column, top: y, count: group.rows.length, folded: folded, ids: group.rows.map(function (row) { return row.item.id; }) });
 
             if (folded) {
                 return;
@@ -477,16 +559,21 @@
                     paneRow.appendChild(person);
                 }
 
-                paneRow.addEventListener('click', function () { ctx.open(item); });
+                paneRow.addEventListener('click', function () {
+                    if (!paneRow.hasAttribute('data-moved')) {
+                        ctx.open(item);
+                    }
+                });
                 left.appendChild(paneRow);
 
                 var mark = barNode(ctx, row, origin, w);
 
                 mark.nodes.forEach(function (node) { lane.appendChild(node); });
                 body.appendChild(lane);
-                marks[item.id] = { row: row, y: y + ROW / 2, top: y, box: mark.box, bar: mark.bar };
+                marks[item.id] = { row: row, y: y + ROW / 2, top: y, box: mark.box, bar: mark.bar, pane: paneRow, lane: lane, group: ctx.groups.length - 1 };
                 hover(ctx, body, paneRow, lane, mark.bar, marks[item.id]);
                 steer(ctx, root, lane, marks[item.id], origin, w);
+                carryByTitle(ctx, root, marks[item.id]);
                 y += ROW;
             });
         });
@@ -509,6 +596,12 @@
         }
 
         ctx.state.focusId = 0;
+
+        // Said by the region the new drawing put in the page.
+        if (ctx.state.said) {
+            ctx.live.textContent = ctx.state.said;
+            ctx.state.said = '';
+        }
     }
 
     // "‹", "Today", "›" in the task pane's head.
@@ -712,6 +805,7 @@
         bar.style.left = box.left + 'px';
         bar.tabIndex = 0;
         bar.setAttribute('role', 'button');
+        bar.setAttribute('data-ws-btl-bar', String(item.id));
         bar.setAttribute('aria-label', item.title + ', ' + daysText(ctx, item, row.span));
 
         // Who may change the task gets a grip at each end of a bar wide
@@ -719,7 +813,7 @@
         // (the keys still move one end).
         if (mayMove(item)) {
             bar.classList.add('is-movable');
-            bar.setAttribute('aria-description', ctx.t(row.span.one ? 'cb_tl_keys_one' : 'cb_tl_keys'));
+            bar.setAttribute('aria-description', ctx.t(row.span.one ? 'cb_tl_keys_one' : 'cb_tl_keys') + (mayPlace(ctx, item) ? ' ' + ctx.t('cb_tl_keys_row') : ''));
 
             if (!row.span.one && (box.width >= GRIPS_FIT)) {
                 bar.insertBefore(k.el('span', 'ws-btl-grip is-start'), bar.firstChild);
@@ -797,6 +891,9 @@
         var timer = 0;
         var ghost = null;
         var pill = null;
+
+        // The row taken up or down, by the pointer or the keys.
+        var taken = mayPlace(ctx, item) ? carry(ctx, root, mark) : null;
 
         // A move is being saved: the dates it was drawn from are old until
         // the board is read again, so another move waits.
@@ -884,6 +981,7 @@
         function onKeyEsc(event) {
             if ((event.key === 'Escape') && drag) {
                 event.preventDefault();
+                event.stopPropagation();
                 end(null);
             }
         }
@@ -903,6 +1001,11 @@
             bar.setAttribute('data-moved', '1');
             window.setTimeout(function () { bar.removeAttribute('data-moved'); }, 0);
 
+            if (done.way === 'row') {
+                taken.end(!!event && (event.type !== 'pointercancel'), false);
+                return;
+            }
+
             if (!event || (event.type === 'pointercancel')) {
                 putBack();
                 return;
@@ -914,11 +1017,11 @@
         bar.addEventListener('pointerdown', function (event) {
             var grip = event.target.closest('.ws-btl-grip');
 
-            if ((event.button !== 0) || keyed || busy) {
+            if ((event.button !== 0) || keyed || busy || (taken && taken.held())) {
                 return;
             }
 
-            drag = { x: event.clientX, started: false, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
+            drag = { x: event.clientX, y: event.clientY, started: false, way: '', grip: !!grip, mode: row.span.one ? 'bar' : (grip ? (grip.classList.contains('is-start') ? 'start' : 'end') : 'bar') };
             bar.setPointerCapture(event.pointerId);
             document.addEventListener('keydown', onKeyEsc, true);
         });
@@ -927,8 +1030,21 @@
                 return;
             }
 
-            // A few pixels first, so a click still opens the drawer.
-            if (!drag.started && (Math.abs(event.clientX - drag.x) < 4)) {
+            // A few pixels first, so a click still opens the drawer; they
+            // decide what the drag does until it ends.
+            drag.way = drag.way || dragWay(event.clientX - drag.x, event.clientY - drag.y, drag.grip, !!taken);
+
+            if (!drag.way) {
+                return;
+            }
+
+            if (drag.way === 'row') {
+                if (!drag.started) {
+                    taken.start(drag.y);
+                }
+
+                drag.started = true;
+                taken.to(event.clientX, event.clientY);
                 return;
             }
 
@@ -941,6 +1057,10 @@
 
         bar.addEventListener('keydown', function (event) {
             var step = keyMove(event.key, event.shiftKey, event.altKey);
+
+            if (taken && !busy && !drag && taken.key(event, keyed)) {
+                return;
+            }
 
             if (step) {
                 event.preventDefault();
@@ -985,6 +1105,10 @@
             if (keyed) {
                 flush();
             }
+
+            if (taken && taken.held() && !drag) {
+                taken.end(false, true);
+            }
         });
 
         // The keys' move saved; the bar keeps the focus when the board is
@@ -1005,6 +1129,198 @@
 
             save(done.mode, moved(row.span, done.mode, done.delta));
         }
+    }
+
+    // Whether a row may be moved up and down: as a card on the Board.
+    function mayPlace(ctx, item) {
+        return !!ctx.place && mayMove(item);
+    }
+
+    // A row held: it goes with the pointer, a line between the rows shows
+    // where it lands; the drop is the Board's (ctx.place()). From the
+    // keyboard, as a card there: Space picks it up, Up and Down choose the
+    // place, on into the group above or below, Enter puts it down, Esc puts
+    // it back.
+    function carry(ctx, root, mark) {
+        var k = ctx.k;
+        var item = mark.row.item;
+        var own = ctx.groups[mark.group];
+        var line = null;
+        var spot = null;
+        var from = 0;
+        var y = 0;
+        var index = own.ids.indexOf(item.id);
+
+        function draw() {
+            var group = ctx.groups[spot.group];
+
+            line.style.top = (ctx.body.getBoundingClientRect().top - ctx.frame.getBoundingClientRect().top + group.top + spot.index * ROW) + 'px';
+        }
+
+        function follow() {
+            var by = y - from - ctx.body.getBoundingClientRect().top;
+
+            [mark.pane, mark.lane].forEach(function (node) { node.style.transform = 'translateY(' + by + 'px)'; });
+            spot = rowSpot(ctx.groups, mark.top + ROW / 2 + by);
+            draw();
+        }
+
+        function begin() {
+            spot = { group: mark.group, index: index };
+            line = k.el('span', 'ws-btl-drop');
+            ctx.frame.appendChild(line);
+            root.classList.add('is-moving');
+            mark.pane.classList.add('is-held');
+            mark.lane.classList.add('is-held');
+            ctx.hold(item);
+            draw();
+        }
+
+        function say(text) {
+            ctx.live.textContent = text;
+        }
+
+        return {
+            held: function () { return !!line; },
+            start: function (at) {
+                from = at - ctx.body.getBoundingClientRect().top;
+                begin();
+                // The page scrolls under a pointer that rests.
+                document.addEventListener('scroll', follow, true);
+            },
+            to: function (toX, toY) {
+                y = toY;
+                ctx.near(toX, y);
+                follow();
+            },
+            // drop: put down where the line stands; keys: the bar keeps the focus.
+            end: function (drop, keys) {
+                var group = ctx.groups[spot.group];
+                var between = drop ? dropBetween(group.column.items, group.ids, item.id, spotPlace(spot, mark.group, index)) : null;
+                var columns = ctx.data.columns;
+
+                document.removeEventListener('scroll', follow, true);
+                line.remove();
+                line = null;
+                root.classList.remove('is-moving');
+                [mark.pane, mark.lane].forEach(function (node) {
+                    node.classList.remove('is-held');
+                    node.style.transform = '';
+                });
+
+                if (!between) {
+                    say(keys ? ctx.t('cb_cancel_move') : '');
+                    ctx.hold(null);
+                    return;
+                }
+
+                ctx.state.focusId = (document.activeElement === mark.bar) ? item.id : 0;
+                ctx.state.said = keys ? ctx.t('cb_dropped', group.column.title) : '';
+                ctx.place(item, columns.indexOf(own.column), columns.indexOf(group.column), between.after, between.before);
+            },
+            // Whether the key was one of the row's. dating: the keys are
+            // moving the dates.
+            key: function (event, dating) {
+                if (!line) {
+                    if ((event.key !== ' ') || dating) {
+                        return false;
+                    }
+
+                    event.preventDefault();
+                    begin();
+                    say(ctx.t('cb_tl_lifted', item.title));
+                    return true;
+                }
+
+                if (event.key === 'Tab') {
+                    return false;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                if ((event.key === 'ArrowUp') || (event.key === 'ArrowDown')) {
+                    var next = nextSpot(ctx.groups, mark.group, index, spot, (event.key === 'ArrowDown') ? 1 : -1);
+
+                    if (next) {
+                        var other = (next.group !== spot.group) ? ctx.t('cb_target', ctx.groups[next.group].column.title) + ' ' : '';
+
+                        spot = next;
+                        draw();
+                        line.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+                        say(other + ctx.t('cb_place_at', spotPlace(spot, mark.group, index) + 1, ctx.groups[spot.group].count + ((spot.group === mark.group) ? 0 : 1)));
+                    }
+                } else if ((event.key === 'Enter') || (event.key === ' ')) {
+                    this.end(true, true);
+                } else if (event.key === 'Escape') {
+                    this.end(false, true);
+                }
+
+                return true;
+            }
+        };
+    }
+
+    // The row's title moves it too, with the mouse; a finger there scrolls
+    // the page.
+    function carryByTitle(ctx, root, mark) {
+        var pane = mark.pane;
+        var row = null;
+        var drag = null;
+
+        if (!mayPlace(ctx, mark.row.item)) {
+            return;
+        }
+
+        row = carry(ctx, root, mark);
+
+        function onKeyEsc(event) {
+            if ((event.key === 'Escape') && drag) {
+                event.preventDefault();
+                event.stopPropagation();
+                end(null);
+            }
+        }
+
+        function end(event) {
+            var done = drag;
+
+            drag = null;
+            document.removeEventListener('keydown', onKeyEsc, true);
+
+            if (!done || !done.started) {
+                return;
+            }
+
+            // The click after the drop opens nothing.
+            pane.setAttribute('data-moved', '1');
+            window.setTimeout(function () { pane.removeAttribute('data-moved'); }, 0);
+            row.end(!!event && (event.type !== 'pointercancel'), false);
+        }
+
+        pane.addEventListener('pointerdown', function (event) {
+            if ((event.button !== 0) || (event.pointerType === 'touch')) {
+                return;
+            }
+
+            drag = { x: event.clientX, y: event.clientY, started: false };
+            pane.setPointerCapture(event.pointerId);
+            document.addEventListener('keydown', onKeyEsc, true);
+        });
+        pane.addEventListener('pointermove', function (event) {
+            if (!drag || (!drag.started && (dragWay(event.clientX - drag.x, event.clientY - drag.y, false, true) !== 'row'))) {
+                return;
+            }
+
+            if (!drag.started) {
+                row.start(drag.y);
+            }
+
+            drag.started = true;
+            row.to(event.clientX, event.clientY);
+        });
+        pane.addEventListener('pointerup', end);
+        pane.addEventListener('pointercancel', end);
     }
 
     // Pointing at a row or a bar marks the row in both panes and lifts the
@@ -1264,6 +1580,11 @@
         moved: moved,
         keyMove: keyMove,
         mayMove: mayMove,
+        dragWay: dragWay,
+        rowSpot: rowSpot,
+        spotPlace: spotPlace,
+        nextSpot: nextSpot,
+        dropBetween: dropBetween,
         dayDate: dayDate,
         moveRequest: moveRequest,
         steer: steer,

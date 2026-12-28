@@ -88,6 +88,14 @@ function ws_scheduled_draft_line($text) { return $text; }
 function ws_scheduled_draft_addresses($list) { return array_values(array_filter((array) $list, 'is_string')); }
 function ws_ai_tokens_ready() { return true; }
 function ws_ai_license_problem() { return $GLOBALS['licence']; }
+// The site's one assistant beside the model 4 is Pinegrap AI.
+function ws_ai_config() { return array('enabled' => true, 'app_id' => 5, 'license_set' => true); }
+function ws_agent_assistants() { return array('model:4' => array('key' => 'model:4'), 'model:5' => array('key' => 'model:5')); }
+function ws_model_test_passed() { return true; }
+function waf_table_has_column() { return true; }
+function ws_ai_schema_ready() { return true; }
+function ws_claude_schema_ready() { return true; }
+function ws_claude_config() { return array('enabled' => false, 'app_id' => 0); }
 function ws_agent_token_limit() { return $GLOBALS['month'][0]; }
 function ws_agent_month_tokens() { return $GLOBALS['month'][1]; }
 function ws_agent_token_refusal() { return $GLOBALS['refusal']; }
@@ -196,6 +204,26 @@ function test_site_keeper_allowance_counts_its_own_requests_of_the_day()
 	pg_assert_same(array('base' => 1000, 'day' => 300, 'used' => 120, 'left' => 180, 'spent' => false), $out['ai']);
 	pg_assert_same(array(0, false), array($out['turned']['used'], $out['turned']['spent']));
 	pg_assert_same(array('base' => 1000, 'day' => 300, 'used' => 5000, 'left' => 0, 'spent' => true), $out['key']);
+}
+
+// An assistant whose test holds no more starts nothing, and one mail says so;
+// it is asked before the licence and the share.
+function test_site_keeper_allowance_starts_no_duty_with_an_untested_assistant()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(1000, 0, $noon + 5 * 86400); $licence = "gone";
+		$ask = function ($at) { return array(ws_keeper_start_waits(graph(), $at), count($GLOBALS["mails"])); };
+		keeper(array("assistant" => "agent:9"));
+		$out[] = $ask($noon); $out[] = $ask($noon + 60);
+		keeper(array("assistant" => "ai")); $licence = "";
+		$out[] = $ask($noon + 120); $out[] = $mails[0];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('Choose an assistant of this site.', 1), array('Choose an assistant of this site.', 1), array('', 1),
+		'Shop: Its assistant has not passed its test, or its model changed since, so no duty starts'), $out);
 }
 
 // What an application agent uses is not seen here: the setting is its day and
@@ -325,7 +353,39 @@ function test_site_keeper_allowance_pauses_a_failing_duty()
 	pg_assert_same(1, count($out['mails']));
 	pg_assert_same(1, $out['marks']['failed']['b']);
 	pg_assert_same(array('a'), array_keys($out['marks']['paused']));
-	pg_assert_same(array('failed' => array(), 'paused' => array()), $out['other']);
+	pg_assert_same(array('failed' => array(), 'paused' => array(), 'by' => array()), $out['other']);
+	pg_assert_same(array(), $out['marks']['by'], 'no person paused it');
+}
+
+// A person's pause of one duty: a run at work stops at its next step, which
+// is no failure; another duty goes on; "Go on" takes the whole mark back.
+function test_site_keeper_allowance_a_person_pauses_one_duty()
+{
+	$out = site_keeper_allowance_test_run('
+		quota(10000000, 0, time() + 90000);
+		$admin = array("id" => 7, "role" => 0, "member" => true);
+		function ws_flows_ready() { return false; }
+		function ws_keeper_plan($plan) { return $plan; }
+		function ws_keeper_plan_duty($plan, $key) { foreach ($plan["duties"] as $duty) { if ($duty["key"] === $key) { return $duty; } } }
+		eval(preg_replace("/require_once\\(PG_FUNCTIONS_DIR \\. .\\/includes\\/workspace\\/site_keeper_plan\\.php.\\);/", "", str_replace("function ws_keeper_duty_pause(", "function pause(", pg_test_function_text("includes/workspace/site_keeper_allowance.php", "ws_keeper_duty_pause"))));
+		keeper(array("permission" => json_encode(array("v" => 1, "allowed" => array("duties" => array(array("key" => "a"), array("key" => "b")))))));
+		$a = ws_assist_job(job(time(), 10)); $b = ws_assist_job(job(time(), 10, array("node_id" => "d_b")));
+		$out["before"] = ws_keeper_job_stop($a, 0, time());
+		$out["refused"] = array(pause(array("id" => 8, "role" => 2, "member" => true), "a", 50)["ok"], pause($admin, "none", 50)["ok"], ws_keeper_stops(3)["stops"]["paused"]);
+		$out["pause"] = array(pause($admin, "a", 50), pause($admin, "a", 60)["ok"], ws_keeper_stops(3)["stops"]);
+		$out["run"] = array(ws_keeper_job_stop($a, 0, time()), ws_keeper_job_stop($b, 0, time()), ws_keeper_run_failed("done", "duty_held", 9), ws_assist_card_stop_reason(ws_assist_log_lines(ws_assist_job($a["id"])["log"])));
+		$out["on"] = array(ws_keeper_duty_resume($admin, "a", 70)["ok"], ws_keeper_stops(3)["stops"], ws_keeper_job_stop($a, 0, time()));');
+
+	if ($out === null) {
+		return;
+	}
+
+	$none = array('failed' => array(), 'paused' => array(), 'by' => array());
+	pg_assert_same('', $out['before']);
+	pg_assert_same(array(false, false, array()), $out['refused'], 'an administrator alone, and a duty that is allowed');
+	pg_assert_same(array(array('ok' => true, 'error' => ''), false, array('failed' => array(), 'paused' => array('a' => 50), 'by' => array('a' => 7))), $out['pause']);
+	pg_assert_same(array('duty_held', '', null, 'A person paused this duty.'), $out['run']);
+	pg_assert_same(array(true, $none, ''), $out['on']);
 }
 
 // A run cut by a ceiling, whichever of the three, failed only when it opened
@@ -405,6 +465,7 @@ function test_site_keeper_allowance_keeps_a_paused_duty_paused()
 		function ws_flow_graph_of($row) { return array("nodes" => array(array("kind" => "assist", "id" => $row["node"]))); }
 		function ws_flow_bin_write($flow) { $GLOBALS["binned"][] = $flow["id"]; }
 		$pdo->exec("CREATE TABLE ws_flows (id INTEGER, owner_id INTEGER, status TEXT, node TEXT)");
+		$pdo->exec("CREATE TABLE ws_scheduled_actions (id INTEGER, flow_id INTEGER, rules TEXT, status TEXT)");
 		foreach (array("d_a", "d_b", "d_c") as $n => $node) { db_q("INSERT INTO ws_flows VALUES (?, ?, ?, ?)", array($n + 1, PG_SITE_KEEPER_ID, "live", $node)); }
 		require $pg_dir . "/includes/workspace/site_keeper_duties.php";
 		function ws_keeper_plan($plan) { return $plan; }

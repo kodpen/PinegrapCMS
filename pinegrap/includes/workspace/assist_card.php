@@ -238,6 +238,9 @@ function ws_assist_card_stop_reason($log, $name = '')
 
         case 'paused':
             return lang('The Site keeper was paused.');
+
+        case 'duty_held':
+            return lang('A person paused this duty.');
     }
 
     return lang('The job ended before its list did.');
@@ -316,8 +319,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     $edited = ws_assist_diff_edited_ids(ws_assist_log_lines((string) ($job['log'] ?? '')));
 
     foreach ((array) $changes as $change) {
-        // A translation's row stands under its page or record.
-        $by_record[ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id']][] = $change;
+        $by_record[ws_assist_change_item($change, $items)][] = $change;
     }
 
     $card = array(
@@ -390,15 +392,33 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $entry = $entries[(int) $change['id']] ?? null;
 
+            if ((string) $change['record_type'] === 'flow') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
+                $card['rows'][] = ws_assist_work_flow_row($state, $change, $entry);
+                continue;
+            }
+
             if (is_array($entry) && isset($edited[(int) $change['id']])) {
                 $entry['edited'] = true;
             }
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
+            // Many records at once say how many, and how far it is.
+            if ((($entry['action'] ?? '') === 'bulk') && $seen) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
+                $row['line'] .= (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_bulk_line($entry);
+            }
+
             // One still to be made is named as "See the difference" names it,
             // by its Product ID, title or first answer: it has no record yet.
-            $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers')[$type] ?? '') : '';
+            $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers', 'task_note' => 'text')[$type] ?? '') : '';
+
+            // Another without a record is named by its own words: a task by its
+            // title, a note by its text, many records by what is done to them.
+            if ($seen && ((int) $item['record_id'] === 0) && ((string) ($entry['record_label'] ?? '') !== '')) {
+                $row['title'] = (string) $entry['record_label'];
+            }
 
             foreach (($by !== '') ? (array) ($entry['fields'] ?? array()) : array() as $field) {
                 if ((($field['name'] ?? '') === $by) && ((string) ($field['to'] ?? '') !== '')) {
@@ -526,7 +546,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $entry = $entries[(int) $change['id']] ?? array();
                 // One asked every time is answered on its own row, never by
                 // "Approve all".
-                $asks = !empty($entry['asks']) && !empty($entry['can_apply']);
+                // A drafted scheduled action is opened there (assist_work.php).
+                $asks = (!empty($entry['asks']) && !empty($entry['can_apply'])) || !empty($entry['draft']);
                 $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
                 $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
@@ -928,6 +949,11 @@ function ws_assist_card_row_html($row, $pill)
             continue;
         }
 
+        if ($button === 'open-flow') {
+            $side .= '<button type="button" class="pg-button pg-button-fill pg-button-sm" data-ws-assist="open-flow" data-change="' . (int) $row['change'] . '"><i class="bi bi-diagram-3" aria-hidden="true"></i>' . h(lang('Open as a flow')) . '</button>';
+            continue;
+        }
+
         if ($button === 'undo') {
             $label = lang(array('string' => 'Undo the change to {var:1}', 'vars' => $row['title']));
             $side .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="undo" data-change="' . (int) $row['change'] . '" aria-label="' . h($label) . '">'
@@ -1031,7 +1057,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     // The files every card's job made, by the reader's right on each
     // (assist_making.php).
     foreach ($jobs as $job) {
-        if (strpos((string) $job['config'], '"made":[{') !== false) {
+        if ((strpos((string) $job['config'], '"made":[{') !== false) || (strpos((string) $job['config'], '"posts":[{') !== false)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
             $made[(int) $job['id']] = json_decode((string) $job['config'], true);
         }
@@ -1057,7 +1083,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
         $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, fields
-            FROM ws_ai_changes WHERE id IN (" . implode(',', $holders) . ")")));
+            FROM ws_ai_changes WHERE action <> 'bulk' AND id IN (" . implode(',', $holders) . ")")));
     }
 
     foreach ($jobs as $job) {

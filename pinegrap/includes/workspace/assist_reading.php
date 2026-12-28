@@ -81,7 +81,7 @@ function ws_assist_reading_rows()
         )),
         // Only the kinds the box names (watch_reads.php).
         'read_watch'             => $of(array(
-            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs'),
+            'own:watch'      => array('site_alerts', 'firewall_counts', 'backup_state', 'missing_pages', 'scheduled_jobs', 'sign_in_counts', 'file_integrity', 'update_state'),
         )),
     );
 }
@@ -156,7 +156,7 @@ function ws_assist_reading_groups()
     return array(
         'module' => array(
             'tools' => array('read_module'),
-            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns, plans',
+            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns',
             'words' => array('cari hesap', 'fatura', 'invoice', 'muhasebe', 'accounting', 'gider', 'expense', 'takvim', 'calendar', 'randevu', 'booking', 'appointment',
                 'kampanya', 'campaign', 'gönüllü', 'volunteer', 'sözlük', 'glossary'),
         ),
@@ -193,17 +193,20 @@ function ws_assist_reading_groups()
             'words' => array('mesajlar', 'messages', 'kanalda', 'kanalın', 'in the channel'),
         ),
         'post' => array(
-            'tools' => array('find_post_homes', 'read_posts'),
-            'about' => 'the site\'s posts',
-            'words' => array('koleksiyon', 'collection', 'diğer yazı', 'other posts', 'önceki yazı', 'earlier posts', 'son yazı', 'latest posts'),
+            'tools' => array('find_post_homes', 'read_posts', 'draft_post'),
+            'named' => array('draft_post'),
+            'about' => 'posts',
+            'words' => array('taslak yaz', 'taslağını yaz', 'draft post', 'draft of a post', 'koleksiyon', 'collection', 'diğer yazı', 'other posts', 'önceki yazı', 'earlier posts', 'son yazı', 'latest posts'),
         ),
         'flow' => array(
             'tools' => array('read_flow', 'read_flow_runs'),
+            'named' => array('read_flow'),
             'about' => 'flows',
             'words' => array('akışın', 'akışlar', 'this flow', 'flow run', 'flows', 'otomasyon', 'automation'),
         ),
         'file' => array(
             'tools' => array('read_file', 'view_image'),
+            'named' => array('read_file'),
             'about' => 'of a message',
             'words' => array('dosyayı', 'dosyası', 'dosyada', ' ekli ', ' ekte', 'pdf', 'excel', 'attach', 'spreadsheet', 'ekran görüntü', 'screenshot'),
         ),
@@ -219,6 +222,29 @@ function ws_assist_reading_groups()
                 'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
                 'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
         ),
+        'document' => array(
+            'tools' => array('write_document'),
+            'about' => '',
+            'words' => array('belge yaz', 'belge hazırla', 'doküman', 'rapor yaz', 'raporu yaz', 'rapor hazırla', 'bir mektup', 'a document', 'write a report', 'a letter'),
+        ),
+        // assist_work.php
+        'task' => array(
+            'tools' => array('propose_task', 'add_task_note'),
+            'named' => array('propose_task'),
+            'about' => '',
+            'words' => array('görev aç', 'görev oluştur', 'görev ekle', 'görev ver', 'göreve not', 'open a task', 'create a task', 'add a task', 'a task for', 'tasks for', 'note on the task'),
+        ),
+        // assist_bulk.php
+        'bulk' => array(
+            'tools' => array('propose_bulk_change'),
+            'about' => '',
+            'words' => array('toplu', 'hepsinin', 'hepsini', 'tüm ürün', 'bütün ürün', 'tüm görev', 'tüm sayfa', 'in bulk', 'all products', 'every product', 'all tasks', 'all pages', 'all of them'),
+        ),
+        'schedule' => array(
+            'tools' => array('propose_scheduled_action'),
+            'about' => '',
+            'words' => array('zamanlanmış', 'zamanlı işlem', 'scheduled action', 'hatırlatma kur', 'set a reminder'),
+        ),
         // assist_design.php. Its words name a page's design: a job on a page's
         // words or details has tools of its own.
         'design' => array(
@@ -233,7 +259,7 @@ function ws_assist_reading_groups()
         'live_page' => array(
             'tools' => ws_assist_live_names(),
             'named' => array('make_live_page'),
-            'about' => 'a page to use',
+            'about' => '',
             'words' => array('canlı sayfa', 'live page', 'interaktif', 'interactive', 'hesaplayıcı', 'calculator', 'dashboard'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.

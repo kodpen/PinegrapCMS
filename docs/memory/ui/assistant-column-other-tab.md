@@ -1,6 +1,6 @@
 ---
 name: assistant-column-other-tab
-description: A question asked in the Assistant column of one browser tab shows in the others: when a tab reads its talk once (entered again, column opened again, told of a sent line) and when it asks nothing
+description: The Assistant column between browser tabs: when a tab reads its talk once, when it asks nothing, and how the reactions under a line already drawn follow
 module: assistant_panel
 ---
 
@@ -18,7 +18,14 @@ module: assistant_panel
 - BroadcastChannel `pg_assistant_talk`, `{wrote: <assistant key>, page: PAGE}`, once the server took the line. A tab passes over its own page's number; a line sent by "Go on" goes with an empty one, so another talk on the same page reads too.
 - `designer_ai.js` listens on the same channel and looks at `began` alone.
 
+## How do the reactions under a line already drawn follow?
+- `assistant_talk_open` and `assistant_talk_sync` say the `moment` they read at (the server's clock, taken before anything is read); the next `assistant_talk_sync` sends it as `since`, and `reacted` answers the lines up to `after_id` whose reactions may have changed since: `{id, reactions}`, an empty list where the last one went (`ws_talk_reacted()`, `assistant_talk_view.php`, over `ws_messages_touched()`).
+- So the 👀 of a question and the ✅ of its answer come with the reading that brings them: no request more (three readings of a 6 s job before and now), one indexed query more. A failed request loses its 👀; a stopped one keeps it, as the server does.
+- `takeReactions()` changes the lines it knows and adds none. While a press of the person's is on its way, or came after the reading was sent, it takes nothing and the moment stays: the next reading brings it, or one `refresh(true)` where none is due.
+- The whole channel view has its own reading for this (`ws_sync`, `since_ts` and `changed`).
+
 ## What was wrong before?
+- A reading took only the lines after the newest one, so a question kept its 👀, or showed none, until the talk was loaded again.
 - A tab entered again read only when a card stood open or its last reading had failed, a column opened again the same, and a sent line was told to nobody. A question asked in one tab never showed in the other, not even its answer.
 
 ## How many requests? (measured in a browser with two tabs)
@@ -32,6 +39,6 @@ module: assistant_panel
 - The words being typed, the caret, a selection and a talk scrolled up stay as they are.
 
 ## Test?
-- `tests/assistant_column_place_test.php`. PR #22272.
+- `tests/assistant_column_place_test.php` (PR #22272), `tests/assistant_reactions_follow_test.php` (PR #22380).
 
 Related: assistant-column-place-kept.md, workspace/assistant-job-goes-on.md

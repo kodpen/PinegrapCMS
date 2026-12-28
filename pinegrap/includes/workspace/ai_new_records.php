@@ -483,12 +483,14 @@ function ws_ai_new_settles($row)
  * @param array $row   the request
  * @param array $state
  * @return array proposals, left (key in changes, name, why, said: why as the person reads
- *               it, stays: the waiting cards it leaves as they are), twins, cards (how many proposals stand under the answer)
+ *               it, stays: the waiting cards it leaves as they are), gone (the chains
+ *               another one took the place of, ws_ai_chain_undone()), twins, cards (how many proposals stand under the answer)
  */
 function ws_ai_new_settle($row, $state)
 {
     $proposals = (array) ($state['proposals'] ?? array());
     $left = array();
+    $gone = array();
     $twins = 0;
 
     if (ws_ai_new_settles($row)) {
@@ -540,9 +542,14 @@ function ws_ai_new_settle($row, $state)
         foreach ($left as $key => $one) {
             $left[$key]['stays'] = ws_change_twins_left_told(array('proposals' => $proposals) + $state, $key);
         }
+
+        if (!empty($state['chain_gone'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+            $gone = ws_ai_chain_undone($state, $proposals);
+        }
     }
 
-    return array('proposals' => $proposals, 'left' => array_values($left), 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
+    return array('proposals' => $proposals, 'left' => array_values($left), 'gone' => $gone, 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
 }
 
 /**
@@ -621,6 +628,37 @@ function ws_ai_new_labelled($why, $kind, $type = '')
 }
 
 /**
+ * The records whose chain gave its place to another one of the answer, as
+ * the words of the answer name them; '' for none.
+ *
+ * @param array $settled ws_ai_new_settle()
+ * @return string
+ */
+function ws_ai_new_gone($settled)
+{
+    if (empty($settled['gone'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+
+    return implode(', ', array_unique(array_map('ws_ai_chain_about_said', $settled['gone'])));
+}
+
+/**
+ * The same for the model, as a line of what is not kept.
+ *
+ * @param array $settled ws_ai_new_settle()
+ * @return string
+ */
+function ws_ai_new_gone_told($settled)
+{
+    $gone = ws_ai_new_gone($settled);
+
+    return ($gone !== '') ? "\n- The chain about " . $gone . ' has no card, as an answer holds one chain. Do not send it again now: say that the person can ask for it in the next message.' : '';
+}
+
+/**
  * What the model is told once before its answer is written, when its words
  * and the proposals that are kept do not agree. Read from counts alone. Pure.
  *
@@ -646,6 +684,7 @@ function ws_ai_new_told($said, $settled, $refused)
     return (($cards === 0) ? 'Nothing you proposed is kept: no card stands under this answer.' : 'Only ' . $cards . ' of your proposals stand under this answer.')
         . ($lines ? "\n" . implode("\n", $lines) : '')
         . (($settled['twins'] > 0) ? "\n- " . $settled['twins'] . ' equal another new record of this answer and are one card with it. When the request asks for equal ones, propose them with again true.' : '')
+        . ws_ai_new_gone_told($settled)
         . "\nPropose again what the request asks for and can be mended, then call answer with words that name only what is kept, and proposals as their number.";
 }
 
@@ -668,6 +707,13 @@ function ws_ai_new_line($said, $settled, $refused, $over)
 
     foreach ($settled['left'] as $one) {
         $lines[] = lang(array('string' => 'Not proposed: {var:1}. {var:2}', 'vars' => array($one['name'], $one['said'] ?? $one['why'])));
+    }
+
+    $gone = ws_ai_new_gone($settled);
+
+    if ($gone !== '') {
+        // Named by its record, so the line below, which names none, is not needed.
+        $lines[] = lang(array('string' => 'The steps for {var:1} are not proposed yet: an answer holds one set of steps applied in order. Ask for them in your next message.', 'vars' => $gone));
     }
 
     if (($cards === 0) && ($lines || (($said !== null) ? ((int) $said > 0) : $refused))) {
@@ -785,7 +831,7 @@ function ws_ai_new_final_told($settled, $refused)
         }
 
         return ' ' . (int) $settled['cards'] . ' proposals are shown under your answer and nothing else' . ($names ? ': ' . implode(', ', $names) : '')
-            . '. Say that you propose them, never that they are done, and name no other card.' . $stays;
+            . '. Say that you propose them, never that they are done, and name no other card.' . $stays . str_replace("\n- ", ' ', ws_ai_new_gone_told($settled));
     }
 
     return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' . $stays : '';

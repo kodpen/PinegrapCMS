@@ -1694,6 +1694,8 @@ function ws_channel_board_js_strings()
         'cb_tl_start'      => ws_js_template('Starts {var:1}', 1),
         'cb_tl_keys'       => lang('Left and Right move the task a day, with Shift its due date, with Alt its start date. Enter opens it.'),
         'cb_tl_keys_one'   => lang('Left and Right move the task a day. Enter opens it.'),
+        'cb_tl_keys_row'   => lang('Space picks the row up, up and down arrows choose its place.'),
+        'cb_tl_lifted'     => ws_js_template('{var:1} picked up. Up and down arrows choose a place, Enter puts it down, Esc leaves it where it was.', 1),
         'cb_tl_week_last'  => lang('Last week'),
         'cb_tl_week_this'  => lang('This week'),
         'cb_tl_week_next'  => lang('Next week'),

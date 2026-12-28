@@ -5362,6 +5362,30 @@ function ws_flow_labels_offered($viewer)
 }
 
 /**
+ * The kinds of record a box offers, each field that holds an amount in the
+ * shop's own currency marked money: the script writes the currency beside
+ * its box. An amount in the currency of its own record (a refund, a return,
+ * an ERP document) is not marked.
+ *
+ * @param array $kinds type => fields (name => kind, label, ...)
+ * @return array
+ */
+function ws_flow_shop_money($kinds)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+
+    foreach ($kinds as $type => $info) {
+        foreach ((array) ($info['fields'] ?? array()) as $name => $field) {
+            if ((($field['kind'] ?? '') === 'money') && (ws_change_currency_own((string) $type, 'update', (string) $name, array('money'), null, array()) === null)) {
+                $kinds[$type]['fields'][$name]['money'] = true;
+            }
+        }
+    }
+
+    return $kinds;
+}
+
+/**
  * What the Workspace script is told about flows: whether its menus show
  * them, and on the flows screen whether the person builds them, the kinds of
  * record a start box may be about and the limits of a graph.
@@ -5398,7 +5422,9 @@ function ws_flow_js_config($viewer, $mode)
     $member = ws_flow_js_member(ws_flow_builder_kind($viewer));
     $build = ws_flows_ready() && (ws_can_schedule($viewer) || ($member['member'] && ws_flow_member($viewer)));
     $steps = array('metrics' => array(), 'digest_only' => array(), 'targets' => array(), 'changes' => (object) array(),
-        'records' => (object) array(), 'operators' => (object) array(), 'counts' => array(), 'repeats' => (object) array(), 'events' => null, 'tables' => array(), 'reads' => array(), 'mcp' => array());
+        'records' => (object) array(), 'operators' => (object) array(), 'counts' => array(), 'repeats' => (object) array(), 'events' => null, 'tables' => array(), 'reads' => array(), 'mcp' => array(),
+        // Written beside an amount in the shop's own currency (money).
+        'currency' => pg_shop_currency_code());
 
     // The boxes that may try again on their own after a failure, and how
     // many times at most (flow_runs.php).
@@ -5410,7 +5436,8 @@ function ws_flow_js_config($viewer, $mode)
     if ($build && function_exists('ws_scheduled_metrics')) {
         foreach (ws_scheduled_metrics() as $key => $metric) {
             if (($metric['right'] === '') || !empty($viewer[$metric['right']])) {
-                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope'], 'help' => (string) ($metric['help'] ?? ''));
+                $steps['metrics'][] = array('key' => (string) $key, 'label' => (string) $metric['label'], 'scope' => (string) $metric['scope'], 'help' => (string) ($metric['help'] ?? ''))
+                    + (($metric['kind'] === 'money') ? array('money' => true) : array());
             }
         }
 
@@ -5420,11 +5447,11 @@ function ws_flow_js_config($viewer, $mode)
         // The kinds of record the person may change, with their actions and
         // fields, as the scheduled form offers them.
         $scheduled = function_exists('ws_scheduled_js_config') ? ws_scheduled_js_config($viewer, true) : null;
-        $steps['changes'] = (object) (is_array($scheduled) ? ws_flow_change_offers(ws_change_flow_kinds($scheduled['changes'])) : array());
+        $steps['changes'] = (object) (is_array($scheduled) ? ws_flow_shop_money(ws_flow_change_offers(ws_change_flow_kinds($scheduled['changes']))) : array());
 
         // What a condition box looks at: the kinds of record with their
         // fields, and how a value or a count is compared.
-        $steps['records'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['records']) : array());
+        $steps['records'] = (object) (is_array($scheduled) ? ws_flow_shop_money(ws_change_flow_kinds($scheduled['records'])) : array());
         $steps['operators'] = (object) (is_array($scheduled) ? $scheduled['operators'] : array());
         $steps['counts'] = is_array($scheduled) ? $scheduled['counts'] : array();
 

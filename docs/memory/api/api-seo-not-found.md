@@ -18,10 +18,11 @@ description: GET /seo/not-found (seo.not_found, scope seo:read): the 404 log ove
 
 ## How is it paged?
 - `sort` = `hits` (default, most first), `last_seen` or `first_seen` (newest first), all integers, so the usual cursor (`api_cursor_encode()`: the sort value and the id) works; the SQL is `pg_not_found_log_page_sql()` in `includes/fn/not_found_log.php`, keyset on the column then the id, both descending.
-- Its sixth argument `$who` is the log's "Who asked" filter (`pg_not_found_log_who_sql()`, shared with `pg_not_found_log_where()`): the API passes none (everyone); the dashboard's 404 card passes `visitors` (`ui/dashboard-v2-notfound-card.md`).
+- Its argument `$who` is the log's "Who asked" filter (`pg_not_found_log_who_sql()`, shared with `pg_not_found_log_where()`): the API passes none (everyone); the dashboard's 404 card passes `visitors` (`ui/dashboard-v2-notfound-card.md`).
 - The cursor starts with its sort (`h.`, `l.`, `f.`: `api_seo_not_found_cursor_mark()`); under another sort it is 400 `invalid_cursor`. Without the mark a hits cursor read as a time gave an empty last page, and a time read as hits restarted the list.
 - `since` (datetime) keeps addresses asked for at or after it; it narrows the 90 days, never widens them.
 - A row still being asked for can move between pages under `hits` and `last_seen`; `first_seen` does not move.
-- No `q` filter or path sort: a text cursor value is not what the cursor helpers carry.
+- `q` narrows to a part of the address, with or without a leading slash, or a full one: read as the log's screen reads its search (`pg_not_found_log_where()`), beside the cursor (#22390).
+- No path sort: a text cursor value is not what the cursor helpers carry.
 
 Tests: `tests/api_seo_not_found_test.php` (shape against the declaration, `answered_by`, the cursor mark, the route, the page SQL); `tools/check_api_schema.php` pairs the presenter with its schema. PR: #1423.

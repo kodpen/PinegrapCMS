@@ -636,6 +636,10 @@ function ws_assist_mcp_store($row, $job, $actor, $changes)
     $misread = ws_change_fields_misread($changes);
     $checked = ($misread !== '') ? array('ok' => false, 'error' => $misread) : ws_changes_input($changes, (int) $actor['id'], (int) $job['channel_id'], 0, true);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency.php');
+    $unsaid = $checked['ok'] ? ws_change_currency_job_refusal($job, $row, $changes) : '';
+    $checked = ($unsaid !== '') ? array('ok' => false, 'error' => $unsaid) : $checked;
+
     if (!$checked['ok']) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => 'mcp_answer', 'error' => mb_substr((string) $checked['error'], 0, 250)));
         return;

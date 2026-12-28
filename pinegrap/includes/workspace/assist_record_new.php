@@ -213,7 +213,7 @@ function ws_assist_checks_card($card, $job, $items, $changes)
     $by_title = array();
 
     foreach ((array) $changes as $change) {
-        $by_change[(int) $change['id']] = ws_assist_item_type((string) $change['record_type']) . ':' . (int) $change['record_id'];
+        $by_change[(int) $change['id']] = ws_assist_change_item($change, $items);
     }
 
     foreach ((array) $items as $item) {
@@ -307,11 +307,14 @@ function ws_assist_rn_apply_refusal($change)
         return '';
     }
 
-    if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
+    // What the Site keeper's permission names is not asked again.
+    $asks = !ws_change_keeper_writes($change, 'assist');
+
+    if ($asks && ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
         return lang('A new product goes on sale only once a person applies it.');
     }
 
-    if (ws_change_row_asks_always($change)) {
+    if ($asks && ws_change_row_asks_always($change)) {
         return lang('Only a person applies this change, with the button on its card.');
     }
 

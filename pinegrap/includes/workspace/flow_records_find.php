@@ -1043,15 +1043,20 @@ function ws_step_records_find_text($action)
  * conditions take and those it may sum. Pure but for lang().
  *
  * @param string $kind
- * @return array where (id, name, type, options), sums (key, label)
+ * @return array where (id, name, type, options, money: true on an amount in
+ *               the shop's own currency), sums (key, label)
  */
 function ws_step_records_find_form($kind)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_currency_draft.php');
+
     $where = array();
     $sums = array();
+    $money = ws_change_currency_read_money($kind);
 
     foreach (ws_step_records_find_columns($kind) as $column) {
-        $where[] = array_intersect_key($column, array('id' => 1, 'name' => 1, 'type' => 1, 'options' => 1));
+        $where[] = array_intersect_key($column, array('id' => 1, 'name' => 1, 'type' => 1, 'options' => 1))
+            + (in_array((string) $column['id'], $money, true) ? array('money' => true) : array());
     }
 
     foreach (ws_step_records_find_sums($kind) as $key => $label) {

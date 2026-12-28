@@ -389,6 +389,32 @@ function ws_talk_since($viewer, $channel, $after_id)
 }
 
 /**
+ * The reactions of the lines a screen holds that changed since a moment: a
+ * line left with none comes with an empty list. A screen that names no
+ * moment is told nothing.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $channel the talk
+ * @param mixed $since   the moment the screen last read at
+ * @param mixed $upto_id the newest line it holds
+ * @return array[] id, reactions
+ */
+function ws_talk_reacted($viewer, $channel, $since, $upto_id)
+{
+    $ids = array();
+
+    foreach (ws_messages_touched((int) $channel['id'], is_scalar($since) ? (int) $since : 0, is_scalar($upto_id) ? (int) $upto_id : 0, 0, 200) as $row) {
+        $ids[] = (int) $row['id'];
+    }
+
+    $map = $ids ? ws_reactions_map($ids, $viewer) : array();
+
+    return array_map(function ($id) use ($map) {
+        return array('id' => $id, 'reactions' => $map[$id] ?? array());
+    }, $ids);
+}
+
+/**
  * The open requests of a talk its person asked: queued, sent or running.
  *
  * @param array $viewer  ws_viewer()

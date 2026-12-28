@@ -9,8 +9,8 @@ description: Flows quick setup server (flow_quick.php): catalogue of areas, star
 
 ## What does the catalogue give?
 - `ws_flow_quick_catalogue($fill)` (pure, filled by `ws_flow_quick_for()`): `areas` (key, label, icon, part top/site/other for the rail's lines, starts), `starts` by key, `groups` (key, label, kinds), `recipes`, `limits` (60 boxes, 5 conditions, depth 3).
-- A start key is `event:<event>` or a start box kind. A start: kind, event, label (the "when" sentence or box label), name, record, read (Read a record's record and id, or null), fields `trigger.<key>` / `record.<key>` for "Only when" (none for row and web).
-- Areas (`ws_flow_quick_areas()`): every catalogue event and start box in one site/other area, Often used repeats six (a test fails for a new one without). Groups (`ws_flow_quick_groups()`): every step kind in one group or in `ws_flow_quick_kinds_left_out()` (End, End for each, value boxes, Complete with an assistant); a new box kind (WA7's `whatsapp`) gets its line there.
+- A start key is `event:<event>` or a start box kind. A start: kind, event, label (the "when" sentence or box label), name, record, read (Read a record's record and id, or null), fields `trigger.<key>` / `record.<key>` for "Only when" (none for row and web), `money` on an amount in the catalogue's `currency` (`workspace-flows-amount-currency.md`).
+- Areas (`ws_flow_quick_areas()`): every catalogue event and start box in one site/other area, Often used repeats six. Groups (`ws_flow_quick_groups()`): every step kind in one group or in `ws_flow_quick_kinds_left_out()` (End, End for each, value boxes, Complete with an assistant).
 - Recipes (`ws_flow_quick_recipes()`), one file an area: [[workspace-flows-recipe-format]]; each with `usable` and its sentence. `first` (six keys), `recipe_areas`.
 - The dialog drops what the palette drops (`PGWsFlow.boxOffered()`).
 

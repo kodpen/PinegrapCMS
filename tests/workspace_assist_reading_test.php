@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_mending.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/function_text.php');
@@ -276,10 +277,10 @@ function test_workspace_assist_reading_pick()
 	pg_assert_same(workspace_assist_reading_names($own), workspace_assist_reading_names(ws_assist_reading_pick($own, array('request' => 'x'))), 'nothing left to load, no load_tools');
 
 	$grouped = array_merge(...array_values(array_column(ws_assist_reading_groups(), 'tools')));
-	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names());
+	$all = array_merge(array_keys(ws_assist_reading_rows()), ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds()), ws_assist_live_names(), ws_assist_work_names(), array('propose_bulk_change'));
 	sort($grouped);
 	sort($all);
-	pg_assert_same($all, $grouped, 'every reading, making and page tool is in one group');
+	pg_assert_same($all, $grouped, 'every reading, making, page and work tool is in one group');
 
 	$page = function ($name) {
 		return array('type' => 'function', 'function' => array('name' => $name));

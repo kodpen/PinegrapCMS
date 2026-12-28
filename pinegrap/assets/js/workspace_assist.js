@@ -380,6 +380,9 @@
                 send(all(), view, h, 'ws_assist_decide_all', { job_id: card.job_id, decision: 'dismiss' }, function (answer) {
                     h.toast(answer.text, answer.left ? 'warning' : 'success');
                 });
+            } else if (what === 'open-flow') {
+                // A scheduled action opens as a flow of the one it waits for.
+                send([button], view, h, 'ws_flow_from_draft', { change_id: changeId }, function (answer) { h.flowOpened(answer); });
             } else if (what === 'undo') {
                 send([button], view, h, 'ws_agent_change_undo', { change_id: changeId }, function () {
                     h.toast(h.t('assist_undone'), 'success');

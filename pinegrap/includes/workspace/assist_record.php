@@ -25,6 +25,19 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * What a job made, by its kind in the log. Pure but for lang().
+ *
+ * @param string $thing
+ * @return string
+ */
+function ws_assist_made_thing($thing)
+{
+    $things = array('design' => lang('Design'), 'page' => lang('Live page'), 'document' => lang('Document'), 'post' => lang('Draft post'), 'schedule' => lang('Scheduled action'), 'bulk' => lang('Records'));
+
+    return $things[(string) $thing] ?? lang('Picture');
+}
+
+/**
  * The tile of a log line: its icon and tone. A refusal is rose, a question
  * violet, a proposal amber, an applied change teal. Pure.
  *
@@ -41,6 +54,7 @@ function ws_assist_record_tile($kind, $values)
         'record_read' => array('bi-journal-text', ''),
         'looked'      => array('bi-search', ''),
         'made'        => array('bi-image', 'teal'),
+        'would'       => array('bi-image', 'amber'),
         'skipped'     => array('bi-skip-forward', ''),
         'proposed'    => array('bi-pencil', 'amber'),
         'rule'        => array('bi-bookmark-check', ''),
@@ -190,11 +204,16 @@ function ws_assist_record_sentence($line, $context)
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
-            $things = array('design' => lang('Design'), 'page' => lang('Live page'));
-            $detail[] = $things[(string) ($values['thing'] ?? '')] ?? lang('Picture');
+            $detail[] = ws_assist_made_thing((string) ($values['thing'] ?? ''));
             $detail[] = (string) ($values['id'] ?? '');
 
             return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
+
+        // What a trial held back (assist_trial.php); its row says the name.
+        case 'would':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+            return array('text' => $place . ws_assist_trial_would_text($values, false), 'detail' => array());
 
         case 'skipped':
             return array('text' => $place . lang('Skipped'), 'detail' => array(lang('not changed since the last look')));
@@ -226,8 +245,20 @@ function ws_assist_record_sentence($line, $context)
                 return array('text' => lang('Not done: words from outside were read'), 'detail' => array());
             }
 
+            if ((string) ($values['why'] ?? '') === 'undone') {
+                return array('text' => lang('Not done: people undid this kind of change twice'), 'detail' => array());
+            }
+
             if ((string) ($values['why'] ?? '') === 'site') {
                 return array('text' => lang('Not done: the site\'s settings'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'waits') {
+                return array('text' => lang('Not done: the same proposal waits for a person already'), 'detail' => array());
+            }
+
+            if ((string) ($values['why'] ?? '') === 'full') {
+                return array('text' => lang('Not done: too many proposals of this duty wait for a person'), 'detail' => array());
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
@@ -367,7 +398,7 @@ function ws_assist_record_sentence($line, $context)
             // A publication kept for a person (ws_assist_pn_held_why()), and what
             // the Site keeper's run was cut before (ws_keeper_job_stop()).
             $why = array('ceiling' => lang('the run stopped at its ceiling first'), 'share' => lang('the Site keeper\'s share of the day was used up first'),
-                'paused' => lang('the Site keeper was paused first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
+                'paused' => lang('the Site keeper was paused first'), 'duty_held' => lang('a person paused this duty first'), 'not_own' => lang('this job did not make the draft'), 'outside_words' => lang('it read words from outside, so a person publishes it'));
 
             if (isset($why[(string) ($values['why'] ?? '')])) {
                 $detail[] = $why[(string) $values['why']];

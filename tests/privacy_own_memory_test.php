@@ -133,6 +133,7 @@ function test_privacy_own_memory_an_erasure_reads_every_memory()
 		array(5, 0, 8, 'Hidden title', 'Hidden: Ada Deniz'),
 		array(6, 0, 9, 'Hidden title', 'Mert Kaya'),
 		array(7, 0, 7, 'Mine', 'I am Ada Deniz'),
+		array(8, 0, 2147483646, 'Notebook', 'Wrote to Ada Deniz'),
 	);
 	$out = privacy_copied_texts_test_run(array(
 		'scope' => array('user_ids' => array(7), 'plain_emails' => array('ada@example.com'), 'phones' => array('905321234567')),
@@ -148,6 +149,7 @@ function test_privacy_own_memory_an_erasure_reads_every_memory()
 	pg_assert_same(1, $out['left1']['ws_memory']['rows'], 'the general memory, by the name');
 	pg_assert_same(array(1, array(5)), array($out['left1']['ws_channel_memory']['rows'], $out['left1']['ws_channel_memory']['ids']), 'a channel\'s, by the number: the channel to open');
 	pg_assert_same(array(1, array(8)), array($out['left1']['ws_own_memory']['rows'], $out['left1']['ws_own_memory']['ids']), 'one person, though two records hold it');
+	pg_assert_same(1, $out['left1']['ws_keeper_notebook']['rows'], 'the Site keeper\'s notebook is named as its own');
 	pg_assert_same(array('rows' => 1), $out['entry1']['ws_own_memory']);
 
 	pg_assert_contains('bora.', $out['html1'], 'whose');
