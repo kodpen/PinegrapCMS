@@ -880,7 +880,7 @@
     "Left out of the widget, still drawn by the region: {var}": "Absents du widget, toujours dessinés par la zone : {var}",
     "Left out of the widget: {var}": "Absents du widget : {var}",
     "Left out of what it reads": "Exclu de ce qu’il lit",
-    "Left out unless it is ticked under Gather.": "Exclu, sauf si c’est coché sous Collecter.",
+    "Left out unless it is ticked under Gather.": "Exclu, sauf si c’est coché sous Rassembler.",
     "Left out, a new message came in: {var:1}": "Laissés de côté, un nouveau message est arrivé : {var:1}",
     "Left out, dated before the last run:": "Laissés de côté, datés d’avant la dernière exécution :",
     "Left out, dated before the last run: {var:1}.": "Laissés de côté, datés d’avant la dernière exécution : {var:1}.",
