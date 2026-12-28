@@ -96,6 +96,44 @@ function test_erp_movement_words_keep_what_the_software_wrote()
 	pg_assert_same('Total', erp_outsider_movement_text(array('heading' => true, 'description' => 'Total'), $facts), 'a line that is no movement');
 }
 
+// The words the software makes are stored in the bookkeeper's language; the
+// customer reads the paper's.
+function test_erp_movement_words_word_again_what_the_software_wrote()
+{
+	$facts = erp_movement_words_test_facts() + array(
+		'numbers' => array(1 => 'F-1', 30 => 'F-30'),
+		'orders' => array(5 => '1042'),
+		'rounded' => array(12 => array('doc_type' => 'collection', 'first_id' => '40'), 13 => array('doc_type' => 'payment', 'first_id' => '42')),
+		'movements' => array(
+			50 => array('id' => '50', 'kind' => 'fx_diff', 'doc_type' => 'fx_diff', 'doc_id' => '1', 'currency' => 'TRY', 'amount_base' => '900', 'description' => 'F-1 kur farkı'),
+			51 => array('id' => '51', 'currency' => 'EUR'),
+			52 => array('id' => '52', 'kind' => 'fx_diff', 'doc_type' => 'fx_square', 'doc_id' => '51', 'currency' => 'TRY', 'amount_base' => '80008', 'description' => 'Kur farkı'),
+		),
+	);
+	$read = function ($id, $doc_type, $doc_id, $kind, $direction = 'debit', $stored = 'defter dilinde') use ($facts) {
+		return erp_outsider_movement_text(array('amount_base' => '80008') + erp_movement_words_test_row($id, $doc_type, $doc_id, $stored, $direction, $kind), $facts);
+	};
+
+	pg_assert_same('Exchange difference on F-1', $read(1, 'fx_diff', 1, 'fx_diff'));
+	pg_assert_same('Exchange difference, the balance in EUR is zero', $read(2, 'fx_square', 51, 'fx_diff'));
+	pg_assert_same('Exchange difference on F-1 cancelled', $read(3, 'cancel', 50, 'fx_diff'));
+	pg_assert_same('Exchange difference, the balance in EUR is zero cancelled', $read(4, 'cancel', 52, 'fx_diff'));
+	pg_assert_same('Remainder of F-1 closed', $read(5, 'remainder', 1, 'writeoff'));
+	pg_assert_same('Remainder of F-1 open again', $read(6, 'cancel', 1, 'writeoff'));
+	pg_assert_same('Cash rounding of receipt #12', $read(40, 'cash_rounding', 12, 'writeoff'));
+	pg_assert_same('Cash rounding of #12 taken back', $read(41, 'cash_rounding', 12, 'writeoff'));
+	pg_assert_same('Cash rounding of payment #13', $read(42, 'cash_rounding', 13, 'writeoff'));
+	pg_assert_same('F-1 - Gift Card', $read(43, 'gift_card', 1, 'collection', 'credit'));
+	pg_assert_same('F-1 - Store credit', $read(44, 'gift_card', 1, 'adjustment'));
+	pg_assert_same('F-1 - Store credit', $read(45, 'store_credit', 1, 'adjustment'));
+	pg_assert_same('Order #1042 - Store credit', $read(46, 'store_credit_order', 5, 'adjustment'));
+	pg_assert_same('Exchange difference on Order #1042', $read(47, 'store_credit_order', 5, 'fx_diff'));
+	pg_assert_same('F-30 cancelled', $read(48, 'cancel', 30, 'adjustment', 'credit', 'F-30 iptal edildi'));
+	pg_assert_same('F-30 - Gift Card cancelled', $read(49, 'cancel', 30, 'adjustment', 'debit', 'F-30 - Hediye Kartı iptal edildi'));
+
+	pg_assert_same('defter dilinde', $read(50, 'fx_diff', 77, 'fx_diff'), 'an invoice that cannot be read leaves the stored words');
+}
+
 function test_erp_movement_words_name_a_cheque_by_its_step()
 {
 	$facts = erp_movement_words_test_facts();
